@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_manual_physical_session.py::test_ordinary_population_binding_remains_exclusive_and_integrated",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "E   AssertionError: ENV must expose the manual binding refusal contract\n    assert False\n     +  where False = callable(None)",
-  "candidate_tree": "39a39a74ee1af21569927696e119fb5851c18492"
-}

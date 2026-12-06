@@ -8,44 +8,40 @@ from typing import Any
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     FAMILIES,
     IDS,
     equal,
     make_parent,
     observe_runtime,
-    policy,
 )
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     compiled as compiled,
 )
-from townlet.config.bac_options import BaCOptions
 from townlet.config.drive_as_code import (
     CompositionConfig,
+    ConstantBaseExtrinsicConfig,
     DriveAsCodeConfig,
     EfficiencyBonusConfig,
-    ExtrinsicStrategyConfig,
-    IntrinsicStrategyConfig,
     ModifierConfig,
     RangeConfig,
 )
 from townlet.config.exploration_policy import resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.environment.dac_engine import DACEngine
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 from townlet.universe.compiler import UniverseCompiler
 
 
 def controlled_policy(compiled: Any, scope: str, scale: float) -> Any:
-    """Resolve the actual authored training scale; preserve genuine scope/service declarations."""
     selected = compiled.get_level(compiled.metadata.primary_level)
-    template = policy(compiled, "icm", scope, "paced_fifo")
-    training_data = selected.training.model_dump()
-    training_data["intrinsic"]["initial_weight"] = scale
-    training = TrainingV2Config.model_validate(training_data)
-    options = BaCOptions.model_validate(template.to_dict()["authored_parameters"]["bac_options"])
-    drive = IntrinsicStrategyConfig(strategy="icm", base_weight=0.25, apply_modifiers=[])
-    resolved = resolve_exploration_policy(drive, training, options)
+    drive = declare_intrinsic("icm", scope=scope, base_weight=0.25, initial_weight=scale)
+    resolved = resolve_exploration_policy(
+        drive,
+        behaviour=selected.learner.behaviour,
+        worlds=selected.run.identity.worlds,
+        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+    )
     assert resolved.initial_intrinsic_weight == scale
     return resolved
 
@@ -54,7 +50,6 @@ def install_raw_two(runtime: Any, scope: str) -> None:
     """Ordinary INITIAL model control via owned public transport; no invented training/RMS."""
     saved = runtime.checkpoint_state()
     bank = saved["bank"]
-    assert bank["initialization_origin"] is None
     if scope == "shared":
         natives = [bank["shared_backend"]["native"]]
     else:
@@ -72,14 +67,13 @@ def install_raw_two(runtime: Any, scope: str) -> None:
 
 def real_composer(env: Any, base: float) -> None:
     config = DriveAsCodeConfig(
-        version="1.0",
-        intrinsic=IntrinsicStrategyConfig(strategy="icm", base_weight=base, apply_modifiers=["double"]),
-        extrinsic=ExtrinsicStrategyConfig(
-            type="constant_base_with_shaped_bonus", base_reward=1.0, bars=[], bar_bonuses=[], variable_bonuses=[], apply_modifiers=[]
+        intrinsic=declare_intrinsic("icm", scope="shared", base_weight=base, apply_modifiers=("double",)),
+        extrinsic=ConstantBaseExtrinsicConfig(
+            type="constant_base_with_shaped_bonus", base_reward=1.0, bar_bonuses=[], variable_bonuses=[], apply_modifiers=[]
         ),
         modifiers={"double": ModifierConfig(bar="energy", ranges=[RangeConfig(name="all", min=0.0, max=1.0, multiplier=2.0)])},
         shaping=[EfficiencyBonusConfig(type="efficiency_bonus", weight=0.1, bar="energy", threshold=0.7)],
-        composition=CompositionConfig(normalize=False, clip=None, log_components=True, log_modifiers=True),
+        composition=CompositionConfig(normalize=False, clip=None),
     )
     env.dac_engine = DACEngine(
         dac_config=config,
@@ -87,6 +81,7 @@ def real_composer(env: Any, base: float) -> None:
         device=env.device,
         num_agents=env.num_agents,
         bar_index_map=env.meter_name_to_index,
+        level_name=env.level_name,
     )
 
 
@@ -95,8 +90,8 @@ def wait_control(monkeypatch: Any, rig: Any) -> None:
     select = rig.runtime.select_actions
     wait = rig.env.action_ids["WAIT"]
 
-    def controlled(q_values: Any, agent_states: Any, action_masks: Any) -> Any:
-        actions = select(q_values, agent_states, action_masks)
+    def controlled(q_values: Any, agent_states: Any, action_masks: Any, *, draws: Any) -> Any:
+        actions = select(q_values, agent_states, action_masks, draws=draws)
         assert bool(action_masks[:, wait].all())
         return torch.full_like(actions, wait)
 
@@ -139,12 +134,9 @@ def test_real_composer_applies_runtime_scale_once(
         torch.testing.assert_close(actual, torch.full_like(actual, expected))
     receipts = calls["service"][0][1]
     assert sum(receipt.admitted_rows for receipt in receipts) == len(IDS)  # Includes genuine scale0 work.
-    request = ReplayRequest(len(IDS), 1, 2, "uniform_without_replacement", "feedforward", "transition")
+    request = FlatReplayRequest(len(IDS), 2, UniformReplayPolicy(type="uniform"))
     batch = rig.population.replay_buffer.sample_batch(request, lineage=None)
     equal(batch.rewards, state.rewards[batch.unit_ids])
-    for name in ("extrinsic", "intrinsic", "shaping"):
-        assert bool(getattr(batch, f"rewards_{name}_present").all())
-        equal(getattr(batch, f"rewards_{name}"), state.info["reward_components"][name][batch.unit_ids])
     equal(batch.next_observations, state.observations[batch.unit_ids])
     equal(batch.next_action_masks, state.info["successor_action_masks"][batch.unit_ids])
 
@@ -288,29 +280,24 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
         assert all(float(component[0]) == 0.0 for component in later.info["reward_components"].values())
 
 
-def test_retirement_preserves_live_composition_then_adds_bonus(compiled: Any, monkeypatch: Any) -> None:
+def test_live_composition_carries_no_engine_bonus(compiled: Any, monkeypatch: Any) -> None:
     rig = make_parent(compiled, "icm", selected_policy=controlled_policy(compiled, "shared", 0.5))
     install_raw_two(rig.runtime, "shared")
-    # Explicit actual ENV lifespan control; all rows retire on their first eligible transition.
-    rig.env.agent_lifespan = 1
     rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
     rig.enter()
     real_composer(rig.env, 0.25)
     wait_control(monkeypatch, rig)
     state = rig.population.step_population(rig.env)
-    assert bool(state.info["newly_retired"].all())
+    assert not bool(state.info["newly_terminal"].any()) and not bool(state.dones.any())
     assert bool(state.info["active_on_entry"].all())
     components = state.info["reward_components"]
-    torch.testing.assert_close(components["intrinsic"], torch.full_like(state.rewards, 0.5))
-    torch.testing.assert_close(components["extrinsic"], torch.full_like(state.rewards, 2.0))
-    torch.testing.assert_close(state.rewards, torch.full_like(state.rewards, 2.6))
+    torch.testing.assert_close(components["intrinsic"], torch.full_like(components["intrinsic"], 0.5))
+    torch.testing.assert_close(components["extrinsic"], torch.full_like(components["extrinsic"], 1.0))
+    torch.testing.assert_close(state.rewards, torch.full_like(state.rewards, 1.6))
     equal(state.info["intrinsic_transition"].context.successor, state.observations)
-    request = ReplayRequest(len(IDS), 1, 2, "uniform_without_replacement", "feedforward", "transition")
+    request = FlatReplayRequest(len(IDS), 2, UniformReplayPolicy(type="uniform"))
     batch = rig.population.replay_buffer.sample_batch(request, lineage=None)
     equal(batch.rewards, state.rewards[batch.unit_ids])
-    for name in ("extrinsic", "intrinsic", "shaping"):
-        assert bool(getattr(batch, f"rewards_{name}_present").all())
-        equal(getattr(batch, f"rewards_{name}"), state.info["reward_components"][name][batch.unit_ids])
 
 
 @pytest.mark.parametrize("phase", ("bound", "role_frozen", "active"))

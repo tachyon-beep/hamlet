@@ -1,7 +1,0 @@
-{
-  "count": 133671,
-  "prefix": "docs/remediation/bac/evidence/",
-  "scope": "Git index skip-worktree entries. Executed source, config, protected-artifact hashes and runtime imports are checked independently.",
-  "sorted_nul_delimited_paths_sha256": "468172182a54784db647dff1aee65eb0f792511ef42af4b7ec87616e4794bef7",
-  "tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7"
-}

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.test_townlet.helpers.manual_episode import create_world_environment
+from tests.test_townlet._fixtures.lifecycle_programs import symbols_for_level
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -43,13 +43,12 @@ def test_compiler_handles_explicit_empty_variable_catalog():
 
 
 def test_command_namespace_includes_bars_and_globals():
-    """The environment's command namespace reads meters as bar.<m> and globals by bare id (VFS round-2 S5)."""
+    """The compiler's command namespace reads meters as bar.<m> and globals by bare id (VFS round-2 S5)."""
     from townlet.vfs.namespace import EFFECT_PIPELINE
 
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
     compiled = UniverseCompiler().compile(config_dir, primary_level="L0_effects", use_cache=False)
-    env = create_world_environment(compiled, level="L0_effects", worlds=("observer",), device="cpu")
-    schema = env.command_symbols.namespace.schema(EFFECT_PIPELINE)
+    schema = symbols_for_level(compiled, "L0_effects").namespace.schema(EFFECT_PIPELINE)
     assert schema["bar.energy"] == "float"
     assert schema["bar.health"] == "float"
     assert schema["day_count"] == "float"

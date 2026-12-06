@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/vfs/test_wp12_write_shapes.py::test_action_write_reading_agent_rows_and_globals_still_compiles_and_runs",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw0/test_action_write_reading_agen0')\n\n    def test_action_write_reading_agent_rows_and_globals_still_compiles_and_runs(tmp_path: Path) -> None:\n        \"\"\"The proof admits what the runtime always handled: agent rows and scalar globals.\"\"\"\n        pack = _pack(\n            tmp_path,\n            \"agent_ok\",\n            declarations=[],\n            action_write=_action_write(\"public_state\", \"hidden_score * immutable_scale\", condition=\"bar.energy >= 0.0\"),\n        )\n>       env = VectorizedHamletEnv.from_universe(_compile(pack), level_name=LEVEL, num_agents=2, device=\"cpu\")\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: VectorizedHamletEnv.from_universe() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/vfs/test_wp12_write_shapes.py:165: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

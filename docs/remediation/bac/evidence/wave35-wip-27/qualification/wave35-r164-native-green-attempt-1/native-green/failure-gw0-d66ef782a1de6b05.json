@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_native_rng_state.py::test_real_parent_can_stage_without_rewinding_but_cannot_install_outside_finalizer",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw0",
-  "longrepr": "E   RuntimeError: Unrelated same-thread RNG reentry is forbidden",
-  "candidate_tree": "9b82a469a1aa233a08666ca645a78296351cff7f"
-}

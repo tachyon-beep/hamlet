@@ -8,7 +8,6 @@ compile — no phase may compile green and then do nothing, or compile green and
 from __future__ import annotations
 
 import dataclasses
-import inspect
 import shutil
 from pathlib import Path
 from typing import Any
@@ -18,10 +17,10 @@ import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
+from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
-from townlet.vfs.schema_hashes import canonical_transition_graph_schema, compute_transition_graph_hash
 from townlet.vfs.transition_graph import DEFAULT_TRANSITION_PHASES, TransitionPhaseGraph
 from townlet.vfs.transition_schedule import VTCTransitionSchedule
 
@@ -94,7 +93,9 @@ def _transition_rule_pack(tmp_path: Path, phase: str, *, variable_id: str = "pub
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
     return pack
 
 
@@ -157,35 +158,8 @@ def test_transition_graph_hash_carries_no_reward_program(tmp_path: Path) -> None
     schedule = level.transition_schedule
 
     assert "reward_component_program" not in {field.name for field in dataclasses.fields(VTCTransitionSchedule)}
-    assert "reward_component_program" not in inspect.signature(compute_transition_graph_hash).parameters
-
-    payload = canonical_transition_graph_schema(
-        schedule.phase_graph,
-        schedule.action_write_program,
-        affordance_gate_program=schedule.affordance_gate_program,
-        interaction_progress_program=schedule.interaction_progress_program,
-        terminal_condition_program=schedule.terminal_condition_program,
-        threshold_cascade_program=schedule.threshold_cascade_program,
-        modulation_program=schedule.modulation_program,
-        passive_depletion_program=schedule.passive_depletion_program,
-        transition_rule_program=schedule.transition_rule_program,
-        bounds_clamp_program=schedule.bounds_clamp_program,
-    )
-    assert payload["phase_graph"]["phases"] == list(DEFAULT_TRANSITION_PHASES)
-    assert not [rule for rule in payload["rules"] if str(rule.get("kind", "")).startswith("reward")]
-    assert {rule["phase"] for rule in payload["rules"]} <= set(DEFAULT_TRANSITION_PHASES)
-    assert level.transition_graph_hash == compute_transition_graph_hash(
-        schedule.phase_graph,
-        schedule.action_write_program,
-        affordance_gate_program=schedule.affordance_gate_program,
-        interaction_progress_program=schedule.interaction_progress_program,
-        terminal_condition_program=schedule.terminal_condition_program,
-        threshold_cascade_program=schedule.threshold_cascade_program,
-        modulation_program=schedule.modulation_program,
-        passive_depletion_program=schedule.passive_depletion_program,
-        transition_rule_program=schedule.transition_rule_program,
-        bounds_clamp_program=schedule.bounds_clamp_program,
-    )
+    assert schedule.phase_graph.ordered_phases == DEFAULT_TRANSITION_PHASES
+    assert level.transition_graph_hash == identity(schedule)
 
 
 def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: Path) -> None:

@@ -29,7 +29,8 @@ class TestEpisodeLifecycle:
             assert isinstance(state, BatchedAgentState)
             assert state.batch_size == 1 and state.observations.shape == (1, parent.env.observation_dim)
             assert state.actions.shape == state.rewards.shape == state.dones.shape == (1,)
-            assert state.dones.item() == (tick == 6)
+            # Reaching the horizon is the caller's truncation, never an ENV terminal.
+            assert not state.dones.item()
         (event,) = parent.complete()
         assert event.outcome.survival_time == 6
 
@@ -67,4 +68,4 @@ class TestEpisodeLifecycle:
             assert state.rewards.shape == (1,) and torch.isfinite(state.rewards).all()
             assert state.info["step_counts"].tolist() == [tick]
             before = state.observations.clone()
-        assert state.dones.item()
+        assert not state.dones.item()

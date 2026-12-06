@@ -2,6 +2,7 @@
 
 import pytest
 
+from townlet.identity import identity
 from townlet.vfs.transition_graph import DEFAULT_TRANSITION_PHASES, TransitionPhaseGraph
 
 
@@ -21,7 +22,6 @@ def test_default_transition_phase_graph_is_the_executed_schedule() -> None:
         "apply_threshold_cascades",
         "apply_transition_rules",
         "clamp_and_validate",
-        "evaluate_terminal_conditions",
     )
     graph = TransitionPhaseGraph.default()
     assert graph.ordered_phases == DEFAULT_TRANSITION_PHASES
@@ -51,14 +51,8 @@ def test_transition_phase_graph_exposes_canonical_edges() -> None:
     graph = TransitionPhaseGraph(("phase_b", "phase_a", "phase_c"), "phase_a")
 
     assert graph.edges == (("phase_b", "phase_a"), ("phase_a", "phase_c"))
-    assert graph.to_canonical_payload() == {
-        "phases": ["phase_b", "phase_a", "phase_c"],
-        "edges": [
-            {"before": "phase_b", "after": "phase_a"},
-            {"before": "phase_a", "after": "phase_c"},
-        ],
-        "last_action_phase": "phase_a",
-    }
+    assert identity(graph) != identity(TransitionPhaseGraph(("phase_a", "phase_b", "phase_c"), "phase_a"))
+    assert identity(graph) != identity(TransitionPhaseGraph(graph.ordered_phases, "phase_c"))
     assert graph.action_phases == ("phase_b", "phase_a")
 
 

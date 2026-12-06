@@ -21,7 +21,7 @@ def _action_tensor(env, action_name: str) -> torch.Tensor:
 
 
 def _approach_bed(env, step):
-    target = env.affordances["Bed"].reshape(-1)
+    target = env.affordance_layout["Bed"].reshape(-1)
     for _ in range(64):
         if env.get_action_masks()[0, env.action_ids["INTERACT"]]:
             return

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_pw_scope_restore.py::test_completed_parent_correlation_refuses_before_install[prepared_status]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw2",
-  "longrepr": "compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))\ndefect = 'prepared_status'\n\n    @pytest.mark.parametrize(\"defect\", (\"parent_copy\", \"closure\", \"binding\", \"content\", \"prepared_status\", \"callback_late\"))\n    def test_completed_parent_correlation_refuses_before_install(compiled, defect):\n        source = Rig(compiled, \"rnd\", \"per_world\", IDS)\n        source.begin(1)\n        source.actual_step()\n        source.train()\n        world_state, _ = source.complete()\n>       history = source.bank.checkpoint_state()\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       AttributeError: 'CuriosityBank' object has no attribute 'checkpoint_state'\n\ntests/test_townlet/regressions/bac/test_pw_scope_restore.py:1267: AttributeError",
-  "candidate_tree": "35f03dd64a2a30a7f5d773b2e9086511f4e02b8b"
-}

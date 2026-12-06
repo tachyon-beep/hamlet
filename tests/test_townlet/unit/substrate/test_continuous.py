@@ -3,6 +3,7 @@
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.declaration_docs import geometry_only_arena
 from townlet.substrate.continuous import (
     Continuous1DSubstrate,
     Continuous2DSubstrate,
@@ -17,7 +18,6 @@ BASE_ARGS = dict(
     movement_delta=0.5,
     interaction_radius=0.8,
     distance_metric="euclidean",
-    action_discretization=BASE_ACTION_DISC,
 )
 
 
@@ -32,6 +32,7 @@ def make_cont1d(**overrides):
 def make_cont2d(**overrides):
     params = dict(min_x=0.0, max_x=10.0, min_y=0.0, max_y=10.0)
     params.update(BASE_ARGS)
+    params["action_discretization"] = BASE_ACTION_DISC
     params.update(overrides)
     return Continuous2DSubstrate(**params)
 
@@ -78,7 +79,6 @@ class TestContinuousInitialization:
                 boundary="clamp",
                 movement_delta=0.5,
                 interaction_radius=0.8,
-                action_discretization={"num_directions": 8, "num_magnitudes": 3},
                 distance_metric="euclidean",
             )
 
@@ -91,7 +91,6 @@ class TestContinuousInitialization:
                 boundary="clamp",
                 movement_delta=0.5,
                 interaction_radius=0.8,
-                action_discretization={"num_directions": 8, "num_magnitudes": 3},
                 distance_metric="euclidean",
             )
 
@@ -127,21 +126,21 @@ class TestContinuousPositionInitialization:
     def test_initialize_positions_1d_shape(self):
         """1D positions have correct shape [num_agents, 1]."""
         substrate = make_cont1d()
-        positions = substrate.initialize_positions(5, torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(5, torch.device("cpu"), generator=torch.Generator())
         assert positions.shape == (5, 1)
         assert positions.dtype == torch.float32
 
     def test_initialize_positions_2d_shape(self):
         """2D positions have correct shape [num_agents, 2]."""
         substrate = make_cont2d()
-        positions = substrate.initialize_positions(10, torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(10, torch.device("cpu"), generator=torch.Generator())
         assert positions.shape == (10, 2)
         assert positions.dtype == torch.float32
 
     def test_initialize_positions_in_bounds(self):
         """Initialized positions are within bounds."""
         substrate = make_cont2d(min_x=2.0, max_x=8.0, min_y=-5.0, max_y=5.0)
-        positions = substrate.initialize_positions(100, torch.device("cpu"), generator=None)
+        positions = substrate.initialize_positions(100, torch.device("cpu"), generator=torch.Generator())
 
         # Check X dimension
         assert (positions[:, 0] >= 2.0).all()
@@ -311,18 +310,6 @@ class TestContinuousUtilities:
         with pytest.raises(NotImplementedError, match="infinite positions"):
             substrate.get_all_positions()
 
-    def test_get_valid_neighbors_raises_error(self):
-        """Continuous substrates have no discrete neighbors."""
-        substrate = make_cont2d()
-        position = torch.tensor([5.0, 5.0], dtype=torch.float32)
-        with pytest.raises(NotImplementedError, match="continuous positions"):
-            substrate.get_valid_neighbors(position)
-
-    def test_supports_enumerable_positions(self):
-        """Continuous substrates do not support enumerable positions."""
-        substrate = make_cont2d()
-        assert not substrate.supports_enumerable_positions()
-
 
 class TestContinuousConfiguration:
     """Test configuration integration."""
@@ -334,17 +321,10 @@ class TestContinuousConfiguration:
 
         config = SubstrateConfig(
             type="continuous",
-            continuous=ContinuousConfig(
-                dimensions=1,
-                bounds=[(0.0, 10.0)],
-                boundary="clamp",
-                movement_delta=0.1,
-                interaction_radius=0.8,
-                distance_metric="euclidean",
-                action_discretization=BASE_ACTION_DISC,
-            ),
+            continuous=ContinuousConfig(dimensions=1, movement_delta=0.1, interaction_radius=0.8, distance_metric="euclidean"),
         )
-        substrate = SubstrateFactory.build(config, torch.device("cpu"))
+        arena = geometry_only_arena(bounds=[(0.0, 10.0)], boundary="clamp")
+        substrate = SubstrateFactory.build(config, arena)
 
         assert isinstance(substrate, Continuous1DSubstrate)
         assert substrate.position_dim == 1
@@ -359,15 +339,14 @@ class TestContinuousConfiguration:
             type="continuous",
             continuous=ContinuousConfig(
                 dimensions=2,
-                bounds=[(0.0, 10.0), (0.0, 10.0)],
-                boundary="clamp",
                 movement_delta=0.1,
                 interaction_radius=0.8,
                 distance_metric="euclidean",
                 action_discretization=BASE_ACTION_DISC,
             ),
         )
-        substrate = SubstrateFactory.build(config, torch.device("cpu"))
+        arena = geometry_only_arena(bounds=[(0.0, 10.0), (0.0, 10.0)], boundary="clamp")
+        substrate = SubstrateFactory.build(config, arena)
 
         assert isinstance(substrate, Continuous2DSubstrate)
         assert substrate.position_dim == 2
@@ -380,17 +359,10 @@ class TestContinuousConfiguration:
 
         config = SubstrateConfig(
             type="continuous",
-            continuous=ContinuousConfig(
-                dimensions=3,
-                bounds=[(0.0, 10.0), (0.0, 10.0), (0.0, 10.0)],
-                boundary="clamp",
-                movement_delta=0.1,
-                interaction_radius=0.8,
-                distance_metric="euclidean",
-                action_discretization=BASE_ACTION_DISC,
-            ),
+            continuous=ContinuousConfig(dimensions=3, movement_delta=0.1, interaction_radius=0.8, distance_metric="euclidean"),
         )
-        substrate = SubstrateFactory.build(config, torch.device("cpu"))
+        arena = geometry_only_arena(bounds=[(0.0, 10.0), (0.0, 10.0), (0.0, 10.0)], boundary="clamp")
+        substrate = SubstrateFactory.build(config, arena)
 
         assert isinstance(substrate, Continuous3DSubstrate)
         assert substrate.position_dim == 3
@@ -406,10 +378,18 @@ class TestDtypeIsolation:
 
         # Create both substrate types
         continuous = make_cont2d()
-        grid = Grid2DSubstrate(width=10, height=10, boundary="clamp", distance_metric="manhattan")
+        grid = Grid2DSubstrate(
+            width=10,
+            height=10,
+            boundaries=("clamp",) * 2,
+            distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
+        )
 
         # Continuous operations with float32
-        cont_positions = continuous.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=None)
+        cont_positions = continuous.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=torch.Generator())
         cont_deltas = torch.tensor([[-0.5, 0.5], [0.5, -0.5], [0.0, 0.0], [1.0, 1.0], [-1.0, -1.0]], dtype=torch.float32)
         cont_result = continuous.apply_movement(cont_positions, cont_deltas)
 
@@ -417,7 +397,7 @@ class TestDtypeIsolation:
         assert cont_result.dtype == torch.float32
 
         # Grid operations with long
-        grid_positions = grid.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=None)
+        grid_positions = grid.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=torch.Generator())
         grid_deltas = torch.tensor([[-1, 0], [1, 0], [0, 1], [0, -1], [0, 0]], dtype=torch.float32)
         grid_result = grid.apply_movement(grid_positions, grid_deltas)
 
@@ -429,11 +409,19 @@ class TestDtypeIsolation:
         from townlet.substrate.grid2d import Grid2DSubstrate
 
         # Create both substrate types
-        grid = Grid2DSubstrate(width=10, height=10, boundary="clamp", distance_metric="manhattan")
+        grid = Grid2DSubstrate(
+            width=10,
+            height=10,
+            boundaries=("clamp",) * 2,
+            distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
+        )
         continuous = make_cont2d()
 
         # Grid operations with long
-        grid_positions = grid.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=None)
+        grid_positions = grid.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=torch.Generator())
         grid_deltas = torch.tensor([[-1, 0], [1, 0], [0, 1], [0, -1], [0, 0]], dtype=torch.float32)
         grid_result = grid.apply_movement(grid_positions, grid_deltas)
 
@@ -441,7 +429,7 @@ class TestDtypeIsolation:
         assert grid_result.dtype == torch.long
 
         # Continuous operations with float32
-        cont_positions = continuous.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=None)
+        cont_positions = continuous.initialize_positions(num_agents=5, device=torch.device("cpu"), generator=torch.Generator())
         cont_deltas = torch.tensor([[-0.5, 0.5], [0.5, -0.5], [0.0, 0.0], [1.0, 1.0], [-1.0, -1.0]], dtype=torch.float32)
         cont_result = continuous.apply_movement(cont_positions, cont_deltas)
 
@@ -454,8 +442,25 @@ class TestDtypeIsolation:
         from townlet.substrate.grid3d import Grid3DSubstrate
 
         # Create multiple substrate types in same process
-        grid2d = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan")
-        grid3d = Grid3DSubstrate(width=8, height=8, depth=3, boundary="clamp", distance_metric="manhattan")
+        grid2d = Grid2DSubstrate(
+            width=8,
+            height=8,
+            boundaries=("clamp",) * 2,
+            distance_metric="manhattan",
+            topology="square",
+            enable_diagonals=True,
+            blocked=(),
+        )
+        grid3d = Grid3DSubstrate(
+            width=8,
+            height=8,
+            depth=3,
+            boundaries=("clamp",) * 3,
+            distance_metric="manhattan",
+            topology="cubic",
+            enable_diagonals=True,
+            blocked=(),
+        )
         continuous1d = make_cont1d()
         continuous2d = make_cont2d()
         continuous3d = make_cont3d()
@@ -468,11 +473,11 @@ class TestDtypeIsolation:
         assert continuous3d.position_dtype == torch.float32
 
         # Verify position initialization respects dtype
-        grid2d_pos = grid2d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=None)
-        grid3d_pos = grid3d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=None)
-        cont1d_pos = continuous1d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=None)
-        cont2d_pos = continuous2d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=None)
-        cont3d_pos = continuous3d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=None)
+        grid2d_pos = grid2d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=torch.Generator())
+        grid3d_pos = grid3d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=torch.Generator())
+        cont1d_pos = continuous1d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=torch.Generator())
+        cont2d_pos = continuous2d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=torch.Generator())
+        cont3d_pos = continuous3d.initialize_positions(num_agents=3, device=torch.device("cpu"), generator=torch.Generator())
 
         assert grid2d_pos.dtype == torch.long
         assert grid3d_pos.dtype == torch.long

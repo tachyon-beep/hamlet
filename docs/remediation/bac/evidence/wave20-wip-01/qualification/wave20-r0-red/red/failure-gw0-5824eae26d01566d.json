@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_pw_local_service.py::test_shared_direct_buffer_validates_every_row_before_reconciliation[True-adaptive]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw0",
-  "longrepr": "kind = 'adaptive', incomplete = True\n\n    @pytest.mark.parametrize(\"kind\", (\"rnd\", \"adaptive\"))\n    @pytest.mark.parametrize(\"incomplete\", (False, True))\n    def test_shared_direct_buffer_validates_every_row_before_reconciliation(kind: str, incomplete: bool) -> None:\n        # Existing API: reach the actual current preflight defect independently of\n        # new-clock ABI absence, with a valid configured real provider fixture.\n        backend = _build(kind, \"service_before_admit\", SHARED)\n        provider = _rnd(backend)\n        provider.obs_buffer.extend(row.clone() for row in _rows(1 if incomplete else 3, 300))\n        provider.obs_buffer[-1][-1] = float(\"nan\")\n        # External edits precede this baseline; rejection must preserve them as-is.\n        before = _native(backend)\n        counters = provider.predictor_service_counters()\n        clock = provider.step_counter\n        calls: list[Any] = []\n        handles = _watch_forwards(backend, calls)\n        try:\n>           with pytest.raises(ValueError):\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^\nE           Failed: DID NOT RAISE <class 'ValueError'>\n\ntests/test_townlet/regressions/bac/test_pw_local_service.py:921: Failed",
-  "candidate_tree": "0afbccc7148ee33ad50d65a9a2e6d4d533302618"
-}

@@ -5,15 +5,21 @@ import copy
 import pytest
 import torch
 
-from townlet.config.bac_options import RNDOptions
-from townlet.exploration.rnd import RNDExploration
+from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA, RNDExploration
 
 
-def provider(batch, capacity, mode, overflow):
-    rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=batch)
-    assert hasattr(rnd, "configure_service"), "bounded RND service interface missing"
-    rnd.configure_service(RNDOptions(service_mode=mode, max_updates_per_tick=1, max_pending_rows=capacity, overflow_policy=overflow))
-    return rnd
+def provider(batch, capacity):
+    cardinality = max(1, capacity // 2)
+    return RNDExploration(
+        rng=None,
+        service_clock_unit="vector_tick",
+        obs_dim=2,
+        embed_dim=3,
+        training_batch_size=batch,
+        cardinality=cardinality,
+    )
 
 
 def rows(count):
@@ -35,12 +41,12 @@ def equal(left, right):
         assert left == right
 
 
-def test_occupancy512_consumes_four_batches():
-    rnd = provider(128, 128, "occupancy_fifo", "service_before_admit")
+def test_oversized_admission_services_full_fifo_without_dropping_input():
+    rnd = provider(128, 128)
     before = copy.deepcopy(rnd.predictor_network.state_dict())
     target = copy.deepcopy(rnd.fixed_network.state_dict())
     receipt = rnd.admit_and_service(rows(512), vector_tick=0)
-    assert (receipt.admitted_rows, receipt.consumed_rows, receipt.pending_rows, receipt.optimizer_updates) == (512, 512, 0, 4)
+    assert (receipt.admitted_rows, receipt.consumed_rows, receipt.pending_rows, receipt.optimizer_updates) == (512, 384, 128, 3)
     assert receipt.dropped_rows == 0
     assert receipt.last_loss > 0
     assert any(not torch.equal(before[key], value) for key, value in rnd.predictor_network.state_dict().items())
@@ -49,7 +55,7 @@ def test_occupancy512_consumes_four_batches():
 
 
 def test_seven_rows_fifo_tail_and_normalizer_are_distinct():
-    rnd = provider(3, 3, "occupancy_fifo", "service_before_admit")
+    rnd = provider(3, 3)
     seen = []
     handle = rnd.predictor_network.register_forward_pre_hook(lambda _, args: seen.append(args[0].clone()))
     values = rows(7)
@@ -58,47 +64,30 @@ def test_seven_rows_fifo_tail_and_normalizer_are_distinct():
     equal(torch.cat(seen), values[:6])
     equal(torch.stack(rnd.obs_buffer), values[6:])
     assert (receipt.admitted_rows, receipt.consumed_rows, receipt.pending_rows) == (7, 6, 1)
-    assert rnd.reward_rms.count == 1e-4
+    assert rnd.reward_rms.count == 0
     novelty = rnd.compute_intrinsic_rewards(values[:2], update_stats=True)
-    assert rnd.reward_rms.count == 2.0001
+    assert rnd.reward_rms.count == 2
     assert torch.count_nonzero(novelty * 0.0) == 0
     assert torch.all(novelty > 0)
     values.fill_(99)
     equal(torch.stack(rnd.obs_buffer), rows(7)[6:])
 
 
-@pytest.mark.parametrize("policy", ["service_before_admit", "drop_oldest", "drop_newest"])
-def test_paced_retention_is_bounded(policy):
-    rnd = provider(128, 256, "paced_fifo", policy)
+def test_paced_retention_is_bounded():
+    rnd = provider(128, 256)
     for tick in range(3):
         result = rnd.admit_and_service(rows(512), vector_tick=tick)
         assert result.pending_rows <= 256
-        assert result.paced_optimizer_updates <= 1
+        assert result.paced_optimizer_updates == 1
         assert result.optimizer_updates == result.paced_optimizer_updates + result.overflow_optimizer_updates
-        if policy == "service_before_admit":
-            assert result.dropped_rows == 0
-            assert result.overflow_optimizer_updates > 0
-        else:
-            assert result.dropped_rows > 0
-            assert result.overflow_optimizer_updates == 0
+        assert result.dropped_rows == 0
+        assert result.overflow_optimizer_updates > 0
         state = rnd.checkpoint_state()["predictor_service"]
-        assert state["admitted_rows"] == state["consumed_rows"] + state["dropped_rows"] + result.pending_rows
-
-
-@pytest.mark.parametrize(
-    "policy,expected,dropped", [("service_before_admit", [6], 0), ("drop_oldest", [4, 5, 6], 1), ("drop_newest", [3, 4, 5], 1)]
-)
-def test_oversized_fifo_policy_retains_exact_rows(policy, expected, dropped):
-    rnd = provider(3, 3, "paced_fifo", policy)
-    result = rnd.admit_and_service(rows(7), vector_tick=0)
-    equal(torch.stack(rnd.obs_buffer), rows(7)[expected])
-    assert result.dropped_rows == dropped
-    assert result.admitted_rows == 7
-    assert result.paced_optimizer_updates == 1
+        assert state["admitted_rows"] == state["consumed_rows"] + result.pending_rows
 
 
 def test_same_tick_does_not_reset_paced_budget():
-    rnd = provider(3, 9, "paced_fifo", "service_before_admit")
+    rnd = provider(3, 9)
     assert rnd.admit_and_service(rows(3), vector_tick=4).optimizer_updates == 1
     assert rnd.admit_and_service(rows(3), vector_tick=4).optimizer_updates == 0
     assert rnd.admit_and_service(rows(0), vector_tick=5).optimizer_updates == 1
@@ -109,11 +98,11 @@ def test_same_tick_does_not_reset_paced_budget():
 
 
 def test_two_of_three_tail_resume():
-    uninterrupted = provider(3, 6, "paced_fifo", "service_before_admit")
+    uninterrupted = provider(3, 6)
     uninterrupted.compute_intrinsic_rewards(rows(2), update_stats=True)
     uninterrupted.admit_and_service(rows(2), vector_tick=2)
     state = uninterrupted.checkpoint_state()
-    resumed = provider(3, 6, "paced_fifo", "service_before_admit")
+    resumed = provider(3, 6)
     resumed.load_state(state)
     equal(state, resumed.checkpoint_state())
     a = uninterrupted.admit_and_service(rows(3)[2:], vector_tick=3)
@@ -128,7 +117,7 @@ def test_two_of_three_tail_resume():
 
 @pytest.mark.parametrize("damage", ["tail_shape", "tail_nan", "capacity", "policy", "count", "clock", "normalizer", "network", "optimizer"])
 def test_malformed_state_is_atomic(damage):
-    rnd = provider(3, 6, "paced_fifo", "service_before_admit")
+    rnd = provider(3, 6)
     rnd.admit_and_service(rows(5), vector_tick=2)
     before = rnd.checkpoint_state()
     bad = copy.deepcopy(before)
@@ -138,9 +127,9 @@ def test_malformed_state_is_atomic(damage):
     elif damage == "tail_nan":
         service["pending_observations"][0, 0] = float("nan")
     elif damage == "capacity":
-        service["options"]["max_pending_rows"] = 2
+        service["pending_capacity"] = 2
     elif damage == "policy":
-        service["options"]["overflow_policy"] = "drop_oldest"
+        service["options"] = {"overflow_policy": "drop_oldest"}
     elif damage == "count":
         service["admitted_rows"] += 1
     elif damage == "clock":
@@ -156,14 +145,8 @@ def test_malformed_state_is_atomic(damage):
     equal(before, rnd.checkpoint_state())
 
 
-def test_service_options_are_explicit_and_buffer_admission_validated():
-    rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
-    assert hasattr(rnd, "configure_service"), "bounded RND service interface missing"
-    with pytest.raises(ValueError):
-        rnd.configure_service(RNDOptions(service_mode="paced_fifo"))
-    with pytest.raises(ValueError):
-        rnd.admit_and_service(rows(1), vector_tick=0)
-    rnd = provider(3, 3, "paced_fifo", "drop_newest")
+def test_buffer_admission_validates_every_row():
+    rnd = provider(3, 3)
     for bad in (torch.ones(2, 3), torch.full((1, 2), float("nan")), torch.ones(1, 2, dtype=torch.int64)):
         before = rnd.checkpoint_state()
         with pytest.raises(ValueError):
@@ -172,7 +155,7 @@ def test_service_options_are_explicit_and_buffer_admission_validated():
 
 
 def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
-    rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    rnd = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     rnd.update({"observations": rows(7)})
     assert len(rnd.obs_buffer) == 4  # Preserve current one-minibatch direct update API.
     assert rnd.update_predictor() > 0
@@ -180,7 +163,7 @@ def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
     assert hasattr(rnd, "available_state"), "explicit available-state export missing"
     diagnostic = rnd.available_state()
     assert "predictor_service" not in diagnostic
-    restored = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    restored = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     assert not hasattr(restored, "load_available_state")
     for current in (rnd, restored):
         before = current.checkpoint_state()
@@ -189,8 +172,8 @@ def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
                 operation(diagnostic)
             equal(before, current.checkpoint_state())
     native = rnd.checkpoint_state()
-    assert native["schema"] == "rnd-state-v4"
-    assert native["predictor_service"]["version"] == 3
+    assert native["schema"] == RND_STATE_SCHEMA
+    assert native["predictor_service"]["version"] == RND_SERVICE_VERSION
     assert native["predictor_service"]["optimizer_epoch_origin"] == 0
     assert native["predictor_service"]["service_clock_unit"] == "vector_tick"
     restored.load_state(native)
@@ -207,12 +190,12 @@ def test_direct_minibatch_and_current_native_state_refuse_diagnostic_import():
 def test_invalid_minibatch_refuses_before_allocation():
     for batch in (0, -1, True, 1.5):
         with pytest.raises(ValueError):
-            RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=batch)
+            RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=batch)
 
 
 @pytest.mark.parametrize("damage", ["negative_moment", "orphan_moment", "fractional_batch", "false_clock_count"])
 def test_corrupt_optimizer_and_service_metadata_are_atomic(damage):
-    rnd = provider(3, 6, "paced_fifo", "service_before_admit")
+    rnd = provider(3, 6)
     rnd.admit_and_service(rows(5), vector_tick=2)
     before = rnd.checkpoint_state()
     bad = copy.deepcopy(before)
@@ -234,9 +217,9 @@ def test_corrupt_optimizer_and_service_metadata_are_atomic(damage):
 
 
 def test_paced_budget_survives_resume_and_service_instances_are_private():
-    first = provider(3, 6, "paced_fifo", "service_before_admit")
+    first = provider(3, 6)
     first.admit_and_service(rows(6), vector_tick=4)
-    second = provider(3, 6, "paced_fifo", "service_before_admit")
+    second = provider(3, 6)
     rng = torch.get_rng_state().clone()
     second.load_state(first.checkpoint_state())
     equal(rng, torch.get_rng_state())
@@ -247,9 +230,9 @@ def test_paced_budget_survives_resume_and_service_instances_are_private():
 
 
 def test_checkpoint_validation_does_not_install_valid_foreign_state():
-    source = provider(3, 6, "paced_fifo", "service_before_admit")
+    source = provider(3, 6)
     source.admit_and_service(rows(5), vector_tick=2)
-    destination = provider(3, 6, "paced_fifo", "service_before_admit")
+    destination = provider(3, 6)
     assert hasattr(destination, "validate_state"), "consumer checkpoint validation interface missing"
     before = destination.checkpoint_state()
     destination.validate_state(source.checkpoint_state())
@@ -257,7 +240,7 @@ def test_checkpoint_validation_does_not_install_valid_foreign_state():
 
 
 def test_configured_direct_operation_is_one_batch_and_update_adapter_advances_clock():
-    rnd = provider(3, 9, "paced_fifo", "service_before_admit")
+    rnd = provider(3, 9)
     rnd.admit_and_service(rows(9), vector_tick=4)
     assert len(rnd.obs_buffer) == 6
     assert rnd.update_predictor() > 0
@@ -287,20 +270,20 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     root = Path(__file__).resolve().parents[4]
     pack = tmp_path / "pack"
     shutil.copytree(root / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled"))
-    brain_path = pack / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    brain["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1000, "gamma": 0.5}
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
-    training_path = pack / "levels/L0_0_minimal/training.yaml"
-    doc = yaml.safe_load(training_path.read_text())
-    training = doc["training"]
-    training["population"]["size"] = 2
-    training["replay_buffer"].update(capacity=64, batch_size=5, min_size=5)
-    training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
-    training["training_loop"]["checkpointing"]["interval"] = 1
-    training["bac_options"]["rnd"]["max_pending_rows"] = 6
-    training["bac_options"]["curiosity_scope"] = {"scope": "shared", "seed_policy": "legacy_shared_v1"}
-    training_path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    level_dir = pack / "levels/L0_0_minimal"
+    doc = read_level_documents(level_dir)
+    doc["learner"]["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1000, "gamma": 0.5}
+    doc["run"]["identity"]["worlds"] = 2
+    doc["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
+    doc["run"]["identity"]["episodes"] = 3
+    doc["curriculum"]["episode"]["time_limit"] = 3
+    doc["learner"]["update"]["train_frequency"] = 1
+    doc["run"]["envelope"]["checkpoint_interval"] = 1
+    write_level_documents(level_dir, doc)
+    drive_path = level_dir / "drive.yaml"
+    drive = yaml.safe_load(drive_path.read_text())
+    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     world_roster = WorldRosterDeclaration(("native-world-A", "native-world-B"))
 
     def runner_kwargs(directory, episodes):
@@ -314,7 +297,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
         )
 
     def read_checkpoint(directory, episode):
-        artifact = directory / "checkpoints" / f"checkpoint_ep{episode:05d}.pt"
+        artifact = episode_publication(directory, episode)
         digest = artifact.with_suffix(".pt.sha256")
         assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
         payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
@@ -344,12 +327,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
     assert {int(moment["step"].item()) for moment in next_state["optimizer"]["state"].values()} == {3}
 
     def copy_artifact(directory):
-        (directory / "checkpoints").mkdir(parents=True)
-        shutil.copy2(uninterrupted / "run-world-roster.json", directory / "run-world-roster.json")
-        artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
-        for path in (artifact, artifact.with_suffix(".pt.sha256")):
-            shutil.copy2(path, directory / "checkpoints" / path.name)
-        return directory / "checkpoints" / artifact.name
+        return copy_episode_publication(uninterrupted, directory, 2)
 
     def receiver_state(receiver):
         population, env = receiver.population, receiver.env
@@ -357,7 +335,7 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
         return dict(
             population=copy.deepcopy(population.get_checkpoint_state()),
             curriculum=receiver.curriculum.checkpoint_state(),
-            layout=env.get_affordance_positions(),
+            layout=env.affordance_positions.clone(),
             persistent=env.vfs_registry.persistent_state(),
             vfs=env.vfs_random_state(),
             phase=env.world_phase,
@@ -451,7 +429,6 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
         for key in (
             "population_state",
             "curriculum_state",
-            "affordance_layout",
             "vfs_persistent_state",
             "vfs_random_state",
             "native_boundary",
@@ -463,15 +440,15 @@ def test_native_runner_checkpoint_retains_tail_and_rejects_corruption(tmp_path, 
         _equal(rnd_state(oracle), rnd_state(actual))
 
 
-@pytest.mark.parametrize("mode,count", [("paced_fifo", 5), ("occupancy_fifo", 8)])
-def test_configured_direct_buffer_api_retains_checkpointable_counters(mode, count):
-    rnd = provider(3, 9, mode, "service_before_admit")
+@pytest.mark.parametrize("count", [5, 8])
+def test_configured_direct_buffer_api_retains_checkpointable_counters(count):
+    rnd = provider(3, 9)
     rnd.obs_buffer.extend(rows(count).unbind())
     assert rnd.update_predictor() > 0
     assert len(rnd.obs_buffer) == count - 3
     saved = rnd.checkpoint_state()
     assert saved["predictor_service"]["admitted_rows"] == count
-    restored = provider(3, 9, mode, "service_before_admit")
+    restored = provider(3, 9)
     restored.load_state(saved)
     equal(saved, restored.checkpoint_state())
 
@@ -495,7 +472,7 @@ def corrupt_optimizer(state, damage):
 
 @pytest.mark.parametrize("damage", ["missing", "empty", "reset_steps", "capturable", "unknown_group_key", "wrong_flag_type"])
 def test_optimizer_continuation_refuses_corruption_before_install(damage):
-    rnd = provider(3, 6, "occupancy_fifo", "service_before_admit")
+    rnd = provider(3, 6)
     rnd.admit_and_service(rows(7), vector_tick=2)
     before = rnd.checkpoint_state()
     bad = copy.deepcopy(before)
@@ -508,7 +485,7 @@ def test_optimizer_continuation_refuses_corruption_before_install(damage):
 
 @pytest.mark.parametrize("historical_updates", [0, 3])
 def test_current_native_manual_optimizer_history_replaces_existing_service_counts(historical_updates):
-    source = provider(3, 9, "occupancy_fifo", "service_before_admit")
+    source = provider(3, 9)
     for _ in range(historical_updates):
         loss = (source.predictor_network(rows(3)) - source.fixed_network(rows(3))).square().mean()
         source.optimizer.zero_grad()
@@ -516,8 +493,9 @@ def test_current_native_manual_optimizer_history_replaces_existing_service_count
         source.optimizer.step()
     source.obs_buffer.extend(rows(2).unbind())
     assert source.update_predictor() == 0.0
-    destination = provider(3, 9, "occupancy_fifo", "service_before_admit")
-    destination.admit_and_service(rows(8), vector_tick=3)
+    destination = provider(3, 9)
+    destination.admit_and_service(rows(4), vector_tick=2)
+    destination.admit_and_service(rows(4), vector_tick=3)
     before = destination.checkpoint_state()
     for operation in (destination.validate_state, destination.prepare_state, destination.load_state):
         with pytest.raises(ValueError):
@@ -529,7 +507,7 @@ def test_current_native_manual_optimizer_history_replaces_existing_service_count
     assert before["predictor_service"]["optimizer_updates"] == 2
     assert state["predictor_service"]["optimizer_updates"] == 0
     assert state["predictor_service"]["optimizer_step_offset"] == historical_updates
-    restored = provider(3, 9, "occupancy_fifo", "service_before_admit")
+    restored = provider(3, 9)
     restored.load_state(state)
     equal(state, restored.checkpoint_state())
     for current in (destination, restored):
@@ -540,10 +518,10 @@ def test_current_native_manual_optimizer_history_replaces_existing_service_count
 
 
 def test_supported_optimizer_execution_options_survive_restore():
-    source = provider(3, 6, "paced_fifo", "service_before_admit")
+    source = provider(3, 6)
     source.optimizer = torch.optim.Adam(source.predictor_network.parameters(), lr=0.0002, amsgrad=True, maximize=True, foreach=True)
     source.admit_and_service(rows(5), vector_tick=0)
-    restored = provider(3, 6, "paced_fifo", "service_before_admit")
+    restored = provider(3, 6)
     restored.load_state(source.checkpoint_state())
     for current in (source, restored):
         current.admit_and_service(rows(1), vector_tick=1)
@@ -552,7 +530,7 @@ def test_supported_optimizer_execution_options_survive_restore():
 
 @pytest.mark.parametrize("steps", [1, 5])
 def test_public_manual_optimizer_steps_capture_their_live_clock(steps):
-    source = provider(3, 6, "paced_fifo", "service_before_admit")
+    source = provider(3, 6)
     for _ in range(steps):
         loss = (source.predictor_network(rows(3)) - source.fixed_network(rows(3))).square().mean()
         source.optimizer.zero_grad()
@@ -561,7 +539,7 @@ def test_public_manual_optimizer_steps_capture_their_live_clock(steps):
     state = source.checkpoint_state()
     assert state["predictor_service"]["optimizer_updates"] == 0
     assert state["predictor_service"]["optimizer_step_offset"] == steps
-    restored = provider(3, 6, "paced_fifo", "service_before_admit")
+    restored = provider(3, 6)
     restored.load_state(state)
     for current in (source, restored):
         current.admit_and_service(rows(3), vector_tick=0)
@@ -579,7 +557,7 @@ def service_counter_values(snapshot):
 
 
 def test_public_predictor_counters_follow_genuine_legacy_optimizer_work():
-    rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    rnd = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     before = copy.deepcopy(rnd.predictor_network.state_dict())
     steps = []
     handle = rnd.optimizer.register_step_post_hook(lambda *_: steps.append(1))
@@ -596,7 +574,7 @@ def test_public_predictor_counters_follow_genuine_legacy_optimizer_work():
 
 
 def test_public_predictor_counters_bracket_legacy_partial_and_full_direct_updates():
-    rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+    rnd = RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     rnd.obs_buffer.extend(rows(2).unbind())
     assert rnd.update_predictor() == 0.0
     assert rnd.optimizer.state == {}
@@ -624,9 +602,9 @@ def test_public_predictor_counters_bracket_legacy_partial_and_full_direct_update
 @pytest.mark.parametrize("configured", [False, True])
 def test_public_predictor_counters_count_real_zero_loss_steps(configured):
     rnd = (
-        provider(3, 9, "paced_fifo", "service_before_admit")
+        provider(3, 9)
         if configured
-        else RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+        else RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     )
     rnd.predictor_network.load_state_dict(rnd.fixed_network.state_dict())
     steps = []
@@ -652,10 +630,8 @@ def test_public_predictor_counters_count_real_zero_loss_steps(configured):
         handle.remove()
 
 
-@pytest.mark.parametrize("mode", ["paced_fifo", "occupancy_fifo"])
-@pytest.mark.parametrize("policy", ["service_before_admit", "drop_oldest", "drop_newest"])
-def test_public_predictor_counters_agree_with_configured_receipts(mode, policy):
-    rnd = provider(3, 3, mode, policy)
+def test_public_predictor_counters_agree_with_fifo_receipts():
+    rnd = provider(3, 3)
     steps = []
     handle = rnd.optimizer.register_step_post_hook(lambda *_: steps.append(1))
     totals = [0, 0, 0, 0]
@@ -688,9 +664,9 @@ def test_public_predictor_counters_are_frozen_owned_primitives_and_observational
     import numpy as np
 
     rnd = (
-        provider(3, 9, "paced_fifo", "service_before_admit")
+        provider(3, 9)
         if configured
-        else RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
+        else RNDExploration(cardinality=5, rng=None, service_clock_unit="vector_tick", obs_dim=2, embed_dim=3, training_batch_size=3)
     )
     rnd.update({"observations": rows(5)})
     before = rnd.checkpoint_state()  # One test oracle, never the per-step accounting path.
@@ -707,7 +683,7 @@ def test_public_predictor_counters_are_frozen_owned_primitives_and_observational
         pytest.fail("counter observation performed clone/model/optimizer/admission/service work")
 
     with monkeypatch.context() as guarded:
-        for name in ("checkpoint_state", "available_state", "update", "update_predictor", "admit_and_service", "configure_service"):
+        for name in ("checkpoint_state", "available_state", "update", "update_predictor", "admit_and_service"):
             guarded.setattr(rnd, name, forbidden)
         for network in networks:
             guarded.setattr(network, "forward", forbidden)

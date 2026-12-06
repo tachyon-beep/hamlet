@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_replay_rng_custody.py::test_flat_prepared_restore_is_stale_after_same_owner_clear",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "def test_flat_prepared_restore_is_stale_after_same_owner_clear() -> None:\n        \"\"\"RED: a destination-issued candidate must not overwrite newer same-size rows.\"\"\"\n        owner = _flat()\n        candidate = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1)\n        owner.clear()\n        owner.push_recorded(*_flat_rows(offset=20.0))\n        before = owner.serialize()\n>       with pytest.raises(ValueError, match=\"[Pp]repared|[Dd]estination|[Ss]tale\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntests/test_townlet/regressions/bac/test_replay_rng_custody.py:465: Failed",
-  "candidate_tree": "6fe4a41e45e35af808e98164b6015a34503cf97b"
-}

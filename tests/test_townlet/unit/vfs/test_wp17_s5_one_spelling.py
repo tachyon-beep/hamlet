@@ -29,6 +29,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet._fixtures.lifecycle_programs import symbols_for_level
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.context import ExecutionContext as EffectContext
@@ -145,7 +146,7 @@ def _pack(
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"version": "1.0", "transition_rules": rules})
+        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
     return pack
 
 
@@ -289,11 +290,15 @@ def test_profile_expression_canonical_spelling_computes(tmp_path: Path) -> None:
     assert _read(env, "double_energy") == [2.0 * value for value in _meter(env, "energy")]
 
 
-def test_profile_expression_old_spelling_refuses_at_the_declaration(tmp_path: Path) -> None:
+def test_profile_expression_old_spelling_refuses_at_the_expression(tmp_path: Path) -> None:
     pack = _pack(tmp_path, declarations=[_decl("doubled", expression="vfs.hidden_score * 2.0")])
     message = _refused(pack, "write 'hidden_score'")
-    line = next(number for number, text in enumerate((pack / "variables.yaml").read_text().splitlines(), 1) if "id: doubled" in text)
-    assert f"variables.yaml:{line}" in message  # follow-up 5: the variable's line, not variables.yaml:1
+    line = next(
+        number
+        for number, text in enumerate((pack / "variables.yaml").read_text().splitlines(), 1)
+        if "expression: vfs.hidden_score" in text
+    )
+    assert f"variables.yaml:{line}" in message
 
 
 def test_profile_cycle_is_located_at_a_variable_on_it(tmp_path: Path) -> None:
@@ -395,7 +400,7 @@ def _items_pack(tmp_path: Path, on_use: list[dict], *, spawn_when: str | None = 
         _dump(pack / "variables.yaml", variables)
     if spawn_when is not None:
         appearance = _yaml(pack / "levels" / ITEMS_LEVEL / "items.yaml")
-        appearance["items"][0]["when"] = spawn_when
+        appearance["items_appearance"]["items"][0]["when"] = spawn_when
         _dump(pack / "levels" / ITEMS_LEVEL / "items.yaml", appearance)
     return pack
 
@@ -483,21 +488,19 @@ def test_effect_runtime_reads_and_writes_this_worlds_rows(tmp_path: Path) -> Non
 def CommandCompiler_for(env: VectorizedHamletEnv):  # noqa: N802
     from townlet.effects.compiler import CommandCompiler
 
-    return CommandCompiler(
-        env.command_symbols.namespace, context=EFFECT_PIPELINE, time_enabled=True, expressions=env.command_symbols.expressions
-    )
+    symbols = symbols_for_level(env.universe, env.level_name)
+    return CommandCompiler(symbols.namespace, context=EFFECT_PIPELINE, time_enabled=True, expressions=symbols.expressions)
 
 
-def test_compiler_and_environment_build_one_command_namespace(tmp_path: Path) -> None:
+def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_path: Path) -> None:
     """The no-drift proof for command pipelines: the compiler's namespace, built from the raw declarations as stage 6
-    builds it, equals the environment's, built from the compiled artifact, entry for entry."""
+    builds it, equals the reconstructed schema, built from the compiled artifact, entry for entry."""
     from townlet.universe.compilers.effects import EffectsCompiler
     from townlet.universe.compilers.vfs import VFSCompiler
     from townlet.universe.declarations import DeclarationStore
     from townlet.universe.raw_configs_v21 import RawConfigsV21
 
     universe = _compile(ITEMS, ITEMS_LEVEL)
-    env, _ = _episode(universe, ITEMS_LEVEL)
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(ITEMS))
     compiled = (
         EffectsCompiler()
@@ -516,7 +519,7 @@ def test_compiler_and_environment_build_one_command_namespace(tmp_path: Path) ->
         EFFECT_PIPELINE,
         EFFECT_PIPELINE.with_item(ANY_ITEM),
     ):
-        assert compiled.entries(context) == env.command_symbols.namespace.entries(context)
+        assert compiled.entries(context) == symbols_for_level(universe, ITEMS_LEVEL).namespace.entries(context)
 
 
 def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_path: Path) -> None:
@@ -537,7 +540,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
     context = EffectContext(bars=bars, vfs_registry=registry, self_index=row, target_index=row, self_is_item=True, target_is_item=True)
     context.effect = _Effect()
     runtime = CommandExecutor()._make_eval_context(context)
-    schema = env.command_symbols.namespace.schema(EFFECT_PIPELINE.with_item(ANY_ITEM))
+    schema = symbols_for_level(universe, ITEMS_LEVEL).namespace.schema(EFFECT_PIPELINE.with_item(ANY_ITEM))
     medical = {name for name in schema if not name.startswith("item.")} | {f"item.{name}" for name in registry.item_profile_map["medical"]}
     for spelling in medical:
         runtime.get(spelling)
@@ -551,7 +554,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
 
 def test_spawn_predicate_canonical_spelling_compiles_and_old_refuses(tmp_path: Path) -> None:
     universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and bar.energy >= 0.0"), ITEMS_LEVEL)
-    rule = universe.get_level(ITEMS_LEVEL).items_appearance.items[0]
+    rule = universe.get_level(ITEMS_LEVEL).spawn_program.items[0]
     env, _ = _episode(universe, ITEMS_LEVEL)
     bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     context = SpawnPredicateReads.context(bars=bars, registry=env.vfs_registry, device=torch.device("cpu"))
@@ -574,7 +577,7 @@ def test_spawn_predicate_inlines_a_pure_tick_lifetime_expression(tmp_path: Path)
         spawn_when="ready",
         declarations=[_decl("ready", scope="global", type="bool", lifetime="tick", expression="tick >= 0.0")],
     )
-    rule = _compile(pack, ITEMS_LEVEL).get_level(ITEMS_LEVEL).items_appearance.items[0]
+    rule = _compile(pack, ITEMS_LEVEL).get_level(ITEMS_LEVEL).spawn_program.items[0]
     assert read_paths(rule.when_ast) == {"tick"}  # `ready` is substituted by its expression
 
 
@@ -619,8 +622,8 @@ def test_cached_artifact_inlines_exactly_as_the_fresh_compile(tmp_path: Path) ->
     )
     fresh = UniverseCompiler().compile(pack, primary_level=ITEMS_LEVEL, use_cache=True)
     cached = UniverseCompiler().compile(pack, primary_level=ITEMS_LEVEL, use_cache=True)
-    fresh_rule = fresh.get_level(ITEMS_LEVEL).items_appearance.items[0]
-    cached_rule = cached.get_level(ITEMS_LEVEL).items_appearance.items[0]
+    fresh_rule = fresh.get_level(ITEMS_LEVEL).spawn_program.items[0]
+    cached_rule = cached.get_level(ITEMS_LEVEL).spawn_program.items[0]
     assert fresh_rule.when_ast == cached_rule.when_ast
 
 
@@ -694,3 +697,27 @@ def test_a_reference_target_refuses_cross_typed_reads_and_arithmetic(tmp_path: P
         ("rule", {"rules": [_rule(target, expression, composition="overwrite")]}),
     ):
         _refused(_pack(tmp_path, declarations=REFS, name=f"{kind}_{target}", **payload), needle)
+
+
+def test_profile_cycle_refusal_is_the_same_under_every_hash_seed() -> None:
+    """The refusal names the cycle from its first-declared variable, whatever the process hash seed."""
+    import os
+    import subprocess
+    import sys
+
+    probe = (
+        "from pathlib import Path\n"
+        "from townlet.universe.compiler import UniverseCompiler\n"
+        "try:\n"
+        "    UniverseCompiler().compile(Path('configs/test/vfs_circular_dependency'), primary_level='L0_circular', use_cache=False)\n"
+        "except Exception as error:\n"
+        "    print(str(error))\n"
+    )
+    root = Path(__file__).resolve().parents[4]
+    messages = set()
+    for seed in ("1", "2", "5"):
+        env = {**os.environ, "PYTHONHASHSEED": seed, "CUDA_VISIBLE_DEVICES": ""}
+        result = subprocess.run([sys.executable, "-c", probe], cwd=root, env=env, capture_output=True, text=True, check=True)
+        messages.add(next(line for line in result.stdout.splitlines() if "Circular dependency" in line))
+    assert len(messages) == 1, messages
+    assert "variables.yaml:5 " in messages.pop()

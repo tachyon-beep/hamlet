@@ -13,20 +13,19 @@
 > **Do not quote a per-substrate action count from this file.** The action space is *composed* —
 > substrate movement actions (a function of substrate type *and* declared parameters such as
 > `diagonals`), then `INTERACT`, then custom actions in authored order, then item actions
-> (`docs/architecture/STRATA.md` §5). `WAIT` is a custom action on grid, continuous and aspatial
-> substrates and a substrate action only on `gridnd`/`continuousnd`; nothing sits at a fixed
+> (`docs/architecture/STRATA.md` §5). `WAIT` exists only as a custom action; nothing sits at a fixed
 > `[-2]`/`[-1]` (corrected 2026-11-01). Ask the compiled artifact.
 
 
 **Purpose**: Control which actions from global vocabulary are available in this config.
 
-**Location**: The required level-scope `training:` declaration → `training.enabled_actions`.
-`training.yaml` and pack-scope `actions.yaml` are conventions; keep their existing wrappers in
+**Location**: The required level-scope `curriculum:` declaration → `curriculum.enabled_actions`.
+`curriculum.yaml` and pack-scope `actions.yaml` are conventions; keep their existing wrappers in
 arbitrarily named nested `.yaml`/`.yml` documents. See [declaration discovery](declarations.md).
 
 **Pattern**: All curriculum levels share the same action vocabulary (same `action_dim`).
-Disabled actions are masked out at runtime but still occupy action IDs, so checkpoints stay compatible.
-The field is **required** (No-Defaults; `TrainingV2Config.enabled_actions` has no default, and
+Disabled actions are masked out at runtime but still occupy action IDs.
+The field is **required** (No-Defaults; `AuthoredCurriculumRoot.enabled_actions` has no default, and
 omitting it is a parse error). What it does (`ActionCompiler.build_action_space_metadata`):
 
 - `enabled_actions: null` — the vocabulary's own defaults: substrate and item actions enabled,
@@ -86,53 +85,25 @@ Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §13.2 for the contention semantics.
 
-### L0_0_minimal/training.yaml (excerpt)
+### Default curriculum (excerpts)
+
+`L0_0_minimal` adds REST to the pack defaults.
 
 ```yaml
-training:
-  device: cuda
-  max_episodes: 500
-  # ... other hyperparameters ...
-  enabled_actions:
-    - "UP"
-    - "DOWN"
-    - "LEFT"
-    - "RIGHT"
-    - "INTERACT"
-    - "WAIT"
-    - "REST"
+curriculum:
+  enabled_actions: {custom: [REST]}
 ```
 
-**Result**: 7 enabled, 3 disabled, action_dim = 10
-**Live reference**: `configs/default_curriculum/levels/L0_0_minimal/training.yaml`
-
-### L1_full_observability/training.yaml (excerpt)
+`L1_full_observability` also adds MEDITATE.
 
 ```yaml
-training:
-  # ...
-  enabled_actions:
-    - "UP"
-    - "DOWN"
-    - "LEFT"
-    - "RIGHT"
-    - "INTERACT"
-    - "WAIT"
-    - "REST"
-    - "MEDITATE"
+curriculum:
+  enabled_actions: {custom: [REST, MEDITATE]}
 ```
 
-**Result**: 10 enabled, 0 disabled, action_dim = 10
-**Live reference**: `configs/default_curriculum/levels/L0_5_dual_resource/training.yaml`
-
-## Checkpoint Transfer
-
-Both L0 and L1 have **action_dim = 10**, so checkpoints transfer!
-
-L0 Q-network outputs 10 Q-values (3 disabled actions get masked).
-L1 Q-network outputs 10 Q-values (all actions available).
-
-**Same architecture → checkpoint compatible.**
+Action IDs and counts come from compiled metadata. Matching counts alone do
+not permit resume or transfer. Resume checks the curriculum and other identity
+hashes, and token transfer applies its own compatibility rules.
 
 ## Implementation
 
@@ -158,6 +129,6 @@ TrainingConfig + Stage 1 validation enforce:
 
 ## Migration Checklist
 
-1. Add an explicit `enabled_actions` list under each level's `training:` declaration (see `configs/default_curriculum/levels/L0_0_minimal/training.yaml`).
+1. Add an explicit `enabled_actions` field under each level's `curriculum:` declaration (see `configs/default_curriculum/levels/L0_0_minimal/curriculum.yaml`).
 2. Keep the list ordered and documented (comments explain why certain custom actions stay disabled).
 3. Run `uv run pytest tests/test_townlet/unit/universe/test_raw_configs.py` to ensure Stage 1 sees the new mask and that action metadata reflects the intended unlocks.

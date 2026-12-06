@@ -14,7 +14,7 @@ budgets to describe what agents actually experienced. On the retained main basel
 dying at ticks 2 and 5 publish survival `[5,5]`, although only seven live transitions
 occurred. Real runtime probes also reproduce a later retirement reward, continued
 replay, novelty ingestion and episode completion after death.
-[Baseline evidence](../evidence/episode-lanes/baseline.md) records what was executed
+Baseline evidence records what was executed
 and what remains source-derived. Correct these boundaries before another learning
 budget, so improvements cannot be manufactured by phantom experience or inflated
 survival. This package establishes trustworthy inputs to a later learning study;
@@ -157,8 +157,8 @@ verified; this product checkpoint dispatches planning, not a learning campaign.
 
 ## Historical planning resolution — October 2
 
-[Implementation plan](../../plans/2026-10-02-truthful-episode-lanes.md) and
-[planning evidence](../evidence/episode-lanes/planning/receipt.md) complete
+Implementation plan and
+planning evidence complete
 `hamlet-87d3ef8e23`; execution is `hamlet-78ad37dd49`, unclaimed.
 Actual authored construction, real updates, persisted sinks and pinned-oracle
 probes now establish feasibility/parent defects; candidate acceptance remains absent.
@@ -198,12 +198,12 @@ All eight criteria and the review window remain in force, with implementation un
 
 Production candidate `462e8a3980845d76e7987cfea67fb63432bcb847` passes the complete
 unfiltered suite: 4,652 passed, 18 skipped, 31 warnings, 85% branch coverage.
-[Verification](../evidence/episode-lanes/verification.md) binds each criterion to
+Verification binds each criterion to
 actual authored lifecycle, sampled/learned targets, eligible RND/predictor rows,
 owned outcomes, ordinary persisted/replayed/observed sinks, explicit truncations,
 strict refusal and negative controls. Accounting error is zero with exact `[2,5]`.
 Astra found and independently verified the repair of exporter-side original WAL
-family mutation. The [final Astra review](../evidence/episode-lanes/implementation-review.md)
+family mutation. The final Astra review
 accepts all eight criteria at `7dc1d02e78d8b70bd096fc4c84b4d95a9822c94f`,
 with no blocking findings. That commit closes five test-only SQLite reader
 contexts; all 1,059 other execution files stay exact. Owning and independent

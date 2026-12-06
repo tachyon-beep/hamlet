@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/vfs/test_spatial_expression_variables.py::test_a_stacked_function_joins_a_literal_with_a_per_agent_argument",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw0/test_a_stacked_function_joins_0')\n\n    def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: Path) -> None:\n        \"\"\"`mean(bar.energy, 0.5)` is each agent's mean; the runtime broadcasts, so the proof joins.\"\"\"\n        universe = _compile(_pack(tmp_path, [_decl(\"half\", expression=\"mean(bar.energy, 0.5)\")]))\n>       env = universe.create_environment(num_agents=N, level_name=LEVEL, device=\"cpu\")\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: CompiledUniverse.create_environment() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/vfs/test_spatial_expression_variables.py:244: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

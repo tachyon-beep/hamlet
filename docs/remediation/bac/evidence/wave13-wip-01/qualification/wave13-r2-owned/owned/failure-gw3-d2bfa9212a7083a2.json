@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_curriculum_events.py::test_changed_duplicate_inside_single_preflight_refuses_atomically",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw3",
-  "longrepr": "def test_changed_duplicate_inside_single_preflight_refuses_atomically():\n        manager = curriculum()\n        event = outcome()\n        before = snapshot(manager)\n        method = getattr(manager, \"prepare_episode_outcomes\", None)\n>       assert callable(method), \"Preflight must compare duplicate content within a batch\"\nE       AssertionError: Preflight must compare duplicate content within a batch\nE       assert False\nE        +  where False = callable(None)\n\ntests/test_townlet/regressions/bac/test_curriculum_events.py:433: AssertionError",
-  "candidate_tree": "993b8092ff63aa22cfbdd95024191420960b77f8"
-}

@@ -129,7 +129,7 @@ async def test_policy_only_change_refuses_serving_and_resume_before_weight_mutat
     assert changed.current_checkpoint_path is None
 
     # Check the training receiver's own weights immediately around its real restore.
-    with DemoRunner(changed_pack, tmp_path / "resume.db", checkpoint_dir, level_name=LEVEL, world_roster=changed.world_roster) as runner:
+    with DemoRunner(changed_pack, tmp_path / "training.db", checkpoint_dir, level_name=LEVEL, world_roster=changed.world_roster) as runner:
         load = runner.load_checkpoint
         attempted = []
 

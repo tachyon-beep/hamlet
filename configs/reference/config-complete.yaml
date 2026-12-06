@@ -57,98 +57,31 @@ experiment:
   # Observation mode is defined in stratum.yaml (see Section 2).
 
 # =============================================================================
-# SECTION 2: stratum.yaml (World Topology & Vision Modes)
-# =============================================================================
-# Location: configs/my_experiment/stratum.yaml
-# Purpose: Defines world topology and the vision modes levels may select.
-# Tags: [BREAKING] where a declaration moves the compiled token layout.
-
+# SECTION 2: Pack stratum and level arena
+# stratum.yaml at pack scope declares the kind of space and its movement.
 stratum:
-  version: "1.0"
-
-  # ---------------------------------------------------------------------------
-  # [CONFIG] Substrate Definition
-  # [TAGS]   BREAKING, OBS_DIM
-  # ---------------------------------------------------------------------------
   substrate:
     type: grid
-    # Valid options:
-    #   grid        : 2D square or 3D cubic grid (selected by topology)
-    #   gridnd      : ND grid
-    #   continuous  : 2D continuous
-    #   continuousnd: ND continuous
-    #   aspatial    : No spatial embedding
-
     grid:
-      # [BREAKING] Axis sizes participate in compiled layout and position context.
-      width: 8   # Example: 8
-      height: 8  # Example: 8
-
-      # [CONFIG] Topology (does NOT change dims)
-      # | Option   | Behavior                          |
-      # | square   | 2D square grid                    |
-      # | cubic    | 3D cubic grid; depth is required  |
       topology: square
       diagonals: false
-
-      # [CONFIG] Boundary (value-only, non-breaking)
-      # | clamp  | Hard walls; agent stops at edges    |
-      # | wrap   | Toroidal; teleports to opposite edge|
-      # | bounce | Elastic reflection                  |
-      # | sticky | Gets stuck at edges                 |
-      boundary: clamp
-
-      # [CONFIG] Distance metric (non-breaking)
-      # | manhattan | L1                               |
-      # | euclidean | L2                               |
-      # | chebyshev | L∞                               |
       distance_metric: manhattan
-
-    # Example alternate (continuous):
-    # type: continuous
-    # continuous:
-    #   dimensions: 2
-    #   bounds:
-    #     - [0.0, 10.0]
-    #     - [0.0, 10.0]
-    #   boundary: clamp
-    #   movement_delta: 0.5
-    #   interaction_radius: 1.0
-    #   distance_metric: euclidean
-    #   action_discretization:
-    #     num_directions: 8  # REQUIRED, 8-32
-    #     num_magnitudes: 3  # REQUIRED, 3-7
-
-  # ---------------------------------------------------------------------------
-  # [CONFIG] Vision Support
-  # [TAGS]   BEHAVIOR
-  # ---------------------------------------------------------------------------
-  # Declares which curriculum vision modes this stratum admits. It does not
-  # allocate raster fields: the compiled TokenSpec owns one token layout.
-  vision_support: both
-  # Valid options:
-  #   global  : Levels may declare full visibility.
-  #   partial : Levels may declare token-filtered partial visibility.
-  #   both    : Levels may declare either mode.
-  #   none    : No level may activate a vision mode.
-
-  # ---------------------------------------------------------------------------
-  # [CONFIG] Temporal Support
-  # [TAGS]   BEHAVIOR
-  # ---------------------------------------------------------------------------
   temporal_support: enabled
-  # Valid options:
-  #   enabled  : Levels may activate authored temporal mechanics.
-  #   disabled : Temporal mechanics are unavailable.
 
-  # ---------------------------------------------------------------------------
-  # [DERIVED] Spatial Token Payloads
-  # ---------------------------------------------------------------------------
-  # Spatial substrates publish normalized absolute position on self tokens and
-  # bounded egocentric deltas on visible entity tokens. The fixed payload schema
-  # pads positions to MAX_POSITION_RANK; aspatial has zero live position lanes.
+# Put this declaration in levels/<level>/arena.yaml, not at pack scope.
+# Axes are in coordinate order (X, Y for a square grid).
+arena:
+  axes:
+    - {size: 8, boundary: clamp}
+    - {size: 8, boundary: clamp}
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances: {}
+  spawn: {type: random, zone: null, avoid_affordances: false}
+# Continuous levels instead declare bounds: [[0.0, 10.0], ...] plus boundary.
+# Aspatial levels have no arena declaration.
 
-# =============================================================================
 # SECTION 3: environment.yaml (World Vocabulary)
 # =============================================================================
 # Location: configs/my_experiment/environment.yaml
@@ -317,16 +250,7 @@ actions:
   version: "1.0"
 
   # ---------------------------------------------------------------------------
-  # [CONFIG] Substrate Actions
-  # [TAGS]   BREAKING
-  # ---------------------------------------------------------------------------
-  substrate_actions:
-    inherit: true
-    # Inherit movement actions from substrate:
-    #   Grid2D: UP, DOWN, LEFT, RIGHT, UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT (8)
-    #   Grid3D: Above plus UP_Z, DOWN_Z (10)
-    #   Aspatial: No movement actions (0)
-
+  # Substrate movement and INTERACT are composed automatically.
   # ---------------------------------------------------------------------------
   # [CONFIG] Custom Actions
   # [TAGS]   BREAKING
@@ -373,46 +297,32 @@ actions:
     #   math    : +X, -X, +Y, -Y, +Z, -Z, ...
 
 # =============================================================================
-# SECTION 5: brain.yaml (Network Architecture)
+# SECTION 5: brain.yaml (Network Slots)
 # =============================================================================
 # Location: configs/my_experiment/brain.yaml
-# Purpose: Defines the neural network architecture and optimization.
+# Purpose: Declares the network's encoder, memory and head.
 # Tags: NON-BREAKING (must still align with obs_dim/action_dim)
 
 brain:
-  version: "1.0"
   description: "Reference Brain Configuration"
 
-  architecture:
-    type: recurrent
-    recurrent:
-      token_embed_dim: 128
-      q_head_hidden_dim: 128
-      aggregator:
-        type: attention
-        num_heads: 4
-      lstm:
-        hidden_size: 128
-        num_layers: 1
-        dropout: 0.0
-  optimizer:
-    type: adam
-    learning_rate: 0.0001
-    adam_beta1: 0.9
-    adam_beta2: 0.999
-    adam_eps: 1.0e-8
-    weight_decay: 0.0
-    schedule:
-      type: constant
-  q_learning:
-    gamma: 0.99
-    target_update_frequency: 1000
-    use_double_dqn: true
-  loss:
-    type: smooth_l1
-  replay:
-    capacity: 10000
-    prioritized: false
+  encoder:
+    type: token_set
+    row_encoder:
+      mode: linear
+    token_embed_dim: 128
+    aggregator:
+      type: attention
+      num_heads: 4
+  memory:
+    type: lstm
+    hidden_size: 128
+    num_layers: 1
+    dropout: 0.0
+  head:
+    type: q
+    hidden:
+    - 128
 
 # =============================================================================
 # SECTION 6: curriculum.yaml (Curriculum-Level Visibility Control)
@@ -429,9 +339,6 @@ curriculum:
   # [TAGS]   BEHAVIOR
   # ---------------------------------------------------------------------------
   active_vision: global  # Options: global, partial
-  # Requirements:
-  #   active_vision: global  -> vision_support must be global|both
-  #   active_vision: partial -> vision_support must be partial|both
   # Behavior:
   #   global  -> pass None to substrate.visible(); all compiled tokens remain eligible
   #   partial -> pass vision_range to substrate.visible(); out-of-range spatial
@@ -632,10 +539,6 @@ affordances:
             end: 22    # 10 PM
       # If opening_hours.enabled: false, affordance always available
 
-      # Deployment (spatial placement for grid substrates)
-      deployment:
-        type: fixed  # Options: fixed, random, procedural
-        positions: [[2, 2], [5, 5]]  # Grid positions
 
     - name: SLEEP
       interaction_type: multi_tick     # multi-tick sleep affordance
@@ -660,9 +563,6 @@ affordances:
         on_failure: []
       opening_hours:
         enabled: false  # Always available
-      deployment:
-        type: fixed
-        positions: [[0, 0], [7, 7]]
 
     - name: WORK
       interaction_type: multi_tick
@@ -687,9 +587,6 @@ affordances:
         schedule:
           - start: 9   # 9 AM - 5 PM (standard work hours)
             end: 17
-      deployment:
-        type: fixed
-        positions: [[4, 4]]
 
     # ... (repeat for all 14 affordances)
 
@@ -719,7 +616,6 @@ affordances:
 # Tags: NON-BREAKING
 
 drive:
-  version: "1.0"
   modifiers:
     energy_crisis:
       type: range_multiplier
@@ -744,12 +640,20 @@ drive:
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    apply_modifiers: [energy_crisis]
-    annealing:
-      enabled: true
-      threshold: 50.0
+    apply_modifiers:
+    - energy_crisis
+    scope: per_world
+    initial_weight: 0.1
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
       decay_rate: 0.995
       min_weight: 0.01
+      min_survival_fraction: 0.5
+      survival_window: 100
   shaping:
     - type: approach_reward
       target: EAT
@@ -761,8 +665,6 @@ drive:
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true
 
 # =============================================================================
 # SECTION 10: training.yaml (Runtime Orchestration)
@@ -773,6 +675,7 @@ drive:
 
 training:
   version: "1.0"
+  seed: 42
 
   # ---------------------------------------------------------------------------
   # [CONFIG] Population Settings
@@ -786,7 +689,6 @@ training:
   # [TAGS]   NON-BREAKING
   # ---------------------------------------------------------------------------
   enabled_affordances: []         # [] = deploy no affordances; provide explicit list to deploy selected affordances (no implicit "all")
-  randomize_affordances: false    # true = randomize positions each episode; false = use configured positions/optimization data
 
   # ---------------------------------------------------------------------------
   # [CONFIG] Curriculum-Level Action Control (optional)
@@ -804,7 +706,7 @@ training:
   # [CONFIG] Q-Learning Hyperparameters (overrides)
   # [TAGS]   NON-BREAKING
   # ---------------------------------------------------------------------------
-  # Override agent.yaml brain settings for this curriculum level.
+  # The one declared home of these Q-learning parameters.
   q_learning:
     use_double_dqn: true      # Enable Double DQN for this level
     gamma: 0.99               # Discount factor
@@ -816,6 +718,11 @@ training:
   # [TAGS]   NON-BREAKING
   # ---------------------------------------------------------------------------
   replay_buffer:
+    type: sequential_uniform
+    sequence_length: 8
+    sequence_mode: fixed_full
+    retention_mode: whole_episode
+    sequence_objective: window_mean
     capacity: 100000
     batch_size: 256
     min_size: 1000  # Start training after N transitions
@@ -833,50 +740,27 @@ training:
   # [CONFIG] Intrinsic Exploration (if using adaptive_rnd)
   # [TAGS]   NON-BREAKING
   # ---------------------------------------------------------------------------
-  intrinsic:
-    rnd:
-      feature_dim: 128
-      learning_rate: 0.0001
-
-    annealing:
-      threshold: 100.0   # Survivors metric threshold
-      decay_rate: 0.995
-      min_weight: 0.01
-    initial_weight: 0.1
-    min_survival_fraction: 0.5
-    survival_window: 100
 
   # ---------------------------------------------------------------------------
   # [CONFIG] Training Loop
   # [TAGS]   NON-BREAKING
   # ---------------------------------------------------------------------------
+  evaluation:
+    seed: 42
+    epsilon: 0.01
+    policy_mode: greedy_eval
+    reward_metric: extrinsic
+    curiosity_initialization: fresh
+    curiosity_update_policy: reward_statistics_only
+
   training_loop:
     max_episodes: 100000
     max_steps_per_episode: 1000
     train_frequency: 4
-    sequence_length: 8
     max_grad_norm: 10.0
 
     checkpointing:
       interval: 5000  # Save checkpoint every N episodes
-
-  # ---------------------------------------------------------------------------
-  # [CONFIG] Curriculum Progression (strategy)
-  # [TAGS]   NON-BREAKING
-  # ---------------------------------------------------------------------------
-  curriculum:
-    strategy: static  # Options: static, adversarial
-
-    # Adversarial curriculum settings (when strategy: adversarial)
-    adversarial:
-      difficulty_metric: survival_rate
-      adaptation_rate: 0.1
-      min_difficulty: 0.2
-      max_difficulty: 1.0
-      survival_advance_threshold: 0.7
-      survival_retreat_threshold: 0.3
-      entropy_gate: 0.5
-      min_steps_at_stage: 1000
 
 # =============================================================================
 # COMPILED TOKEN OBSERVATION (for reference)
@@ -899,12 +783,12 @@ training:
 # BREAKING (moves a compiled layout, brain identity, or action identity):
 # ✅ substrate.type or rank (changes position payload/layout)
 # ✅ meters, affordances, items, effects or exposed variables (changes token bindings/capacity)
-# ✅ brain architecture or geometry (changes brain_hash)
+# ✅ brain slots or geometry (changes brain_hash)
 # ✅ actions (adding/removing changes action_dim)
 #
 # NOT BREAKING (behavior only):
-# ❌ substrate.boundary, distance_metric (same dims, different values)
-# ❌ vision_support, active_vision, vision_range (visibility, not token layout)
+# ❌ arena extent and boundaries, distance_metric (same dims, different values; arena_hash gates resume)
+# ❌ active_vision, vision_range (visibility, not token layout)
 # ❌ active_temporal, day_length (behavior, not an engine raster block)
 # ❌ meter parameters (depletion, recovery, bounds)
 # ❌ cascade parameters (threshold, strength)

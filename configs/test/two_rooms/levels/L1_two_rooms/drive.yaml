@@ -1,0 +1,35 @@
+drive:
+  modifiers:
+    neutral:
+      bar: energy
+      ranges:
+      - name: range_0
+        min: 0.0
+        max: 1.0
+        multiplier: 1.0
+  extrinsic:
+    type: constant_base_with_shaped_bonus
+    base_reward: 0.0
+    bar_bonuses: []
+    variable_bonuses: []
+    apply_modifiers: []
+  intrinsic:
+    strategy: adaptive_rnd
+    base_weight: 0.0
+    apply_modifiers: []
+    scope: shared
+    initial_weight: 0.0
+    rnd_config:
+      feature_dim: 8
+      learning_rate: 0.0005
+      predictor_batch_size: 8
+    adaptive_config:
+      threshold: 10.0
+      decay_rate: 0.99
+      min_weight: 0.0
+      min_survival_fraction: 0.3
+      survival_window: 5
+  shaping: []
+  composition:
+    normalize: false
+    clip: null

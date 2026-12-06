@@ -1,8 +1,0 @@
-{
-  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
-  "candidate_tree": "1288e9145b85070ef9d2c0f2be4704221c524c25",
-  "module": "/home/john/hamlet/runs/pw04-step1/nyx-forty-step-device-PO1boqwX/source/src/townlet/__init__.py",
-  "worker": "gw0",
-  "torch": "2.11.0+cu130",
-  "threads": 1
-}

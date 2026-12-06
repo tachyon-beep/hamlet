@@ -9,7 +9,7 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import controlled_act
 
 @pytest.fixture
 def parent(tmp_path):
-    return make_intrinsic_parent(tmp_path, weight=1.0, horizon=100, feature_dim=64, predictor_batch=16, adversarial=True)
+    return make_intrinsic_parent(tmp_path, weight=1.0, horizon=100, feature_dim=64, predictor_batch=16)
 
 
 def stored_survival(parent):
@@ -59,9 +59,9 @@ class TestCurriculumSignalPurity:
         assert stored_survival(parent) == 200
 
     def test_max_steps_survival_sends_done_signal(self, parent):
-        reading = commit_signal(parent, 500, reason="retirement")
+        reading = commit_signal(parent, 500, reason="cap")
         assert reading["survival_rate"] == 1.0
-        assert reading["completion_reason"] == "retirement"
+        assert reading["completion_reason"] == "cap"
 
 
 class TestCurriculumUpdateTiming:
@@ -121,9 +121,9 @@ class TestCurriculumSignalInterpretability:
         assert parent.population.clock_ledger.predictor_consumed_minibatches > 0
         assert parent.population.clock_ledger.completed_batch_episodes == 10
 
-    def test_curriculum_stage_advancement_uses_survival_rate_not_rewards(self, parent):
-        stages = []
-        for batch, steps in enumerate([90] * 5 + [30] * 5):
+    def test_curriculum_clock_uses_survival_time_not_rewards(self, parent):
+        dwell = 0
+        for batch, steps in enumerate([90] * 5 + [20] * 5):
             if batch:
                 parent.enter(batch)
             for state in wait_steps(parent, steps):
@@ -134,6 +134,6 @@ class TestCurriculumSignalInterpretability:
             assert stored_survival(parent) == steps
             assert reading["survival_rate"] == steps / 100
             assert reading["reward_intrinsic"] == event.reward_intrinsic > 0
-            stages.append(reading["current_stage"])
-        assert stages[0] > 1
-        assert stages[-1] < stages[4]
+            dwell += steps
+            assert reading["steps_at_stage"] == dwell
+            assert reading["episodes_at_stage"] == batch + 1

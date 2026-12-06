@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
 import networkx as nx  # type: ignore[import-untyped]
-from pyparsing import ParseBaseException
 
 from townlet.config.variables_config import VariableDeclaration
 from townlet.vfs.access_policy import validate_static_access
-from townlet.vfs.history import expression_history, same_instant_refs, walk
-from townlet.vfs.namespace import AGENT_EXPRESSION, ENGINE_TICK, GLOBAL_EXPRESSION, Namespace, ReadContext
+from townlet.vfs.history import same_instant_refs
+from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace, profile_read_context
 from townlet.vfs.schema import NormalizationSpec, VariableScope
-from townlet.world.expression import ASTNode, ExpressionParser, PathAccess, Variable
+from townlet.world.expression import ASTNode, PathAccess, Variable
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, FunctionCall, IfThenElse, UnaryOp
+from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_AGENT_ROWS, SHAPE_DRAW, SHAPE_POINTWISE
-from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.type_checker import TypeCheckError
 
 __all__ = [
     "VFSProfileCompiler",
@@ -34,11 +34,11 @@ class CompiledVariable:
 
     name: str
     type: str
-    exposed_to: tuple[str, ...]
+    exposed_to: tuple[str, ...] = field(metadata={"identity_unordered": True})
     lifetime: str
-    readable_by: tuple[str, ...]
-    writable_by: tuple[str, ...]
-    expression: str | None = None
+    readable_by: tuple[str, ...] = field(metadata={"identity_unordered": True})
+    writable_by: tuple[str, ...] = field(metadata={"identity_unordered": True})
+    expression: str | None = field(default=None, metadata={"identity": False})
     ast: ASTNode | None = None  # None if initial_value
     initial_value: int | float | bool | list | None = None
     result_type: str | None = None  # Inferred type from type checker
@@ -72,7 +72,7 @@ class CompiledItemProfile:
     """Compiled item VFS profile with variables in topological order."""
 
     profile_name: str  # Profile name (e.g., "food_stats")
-    variables: list[CompiledVariable]  # Variables in dependency order
+    variables: list[CompiledVariable] = field(metadata={"identity_unordered": True})  # Runtime uses dependency order.
 
     def __post_init__(self):
         # Make variables tuple for immutability
@@ -99,10 +99,10 @@ class VariableExpressionError(TypeCheckError):
 class VFSProfileCompiler:
     """Compiles VFS profiles with expression dependency resolution."""
 
-    def __init__(self):
-        self.parser = ExpressionParser()
-
     def build_dependency_graph(self, variables: Sequence[VariableDeclaration]) -> nx.DiGraph:
+        return self._dependency_graph(variables, self._check_profile(variables, {}, ()))
+
+    def _dependency_graph(self, variables: Sequence[VariableDeclaration], checked: Mapping[str, Expr]) -> nx.DiGraph:
         """Build the same-instant dependency graph of one profile (edges dependency -> dependent).
 
         An edge is a read of another in-profile variable's value at the current instant.
@@ -113,20 +113,17 @@ class VFSProfileCompiler:
         """
         graph: nx.DiGraph = nx.DiGraph()
         graph.add_nodes_from(var.id for var in variables)
-        variable_names = {v.id for v in variables}
+        # Edges are added in declaration order, never set order, so the sort and any reported cycle are the
+        # same under every process hash seed.
+        declared = [v.id for v in variables]
         for var in variables:
             if var.expression is None:
                 continue
-            for dep in same_instant_refs(self.parser.parse(var.expression)) - {ENGINE_TICK}:
-                if dep in variable_names:
+            reads = same_instant_refs(checked[var.id].ast)
+            for dep in declared:
+                if dep in reads:
                     graph.add_edge(dep, var.id)
         return graph
-
-    def _extract_variable_refs(self, expression: str) -> set[str]:
-        """Every variable an expression reads, at any instant (``lag`` reads included): its bare names.
-
-        A dotted path is a meter (``bar.<m>``) or item state (``item.<x>``), never a variable."""
-        return {node.name for node in walk(self.parser.parse(expression)) if isinstance(node, Variable)}
 
     def topological_sort(self, variables: Sequence[VariableDeclaration]) -> list[VariableDeclaration]:
         """Sort variables in dependency order.
@@ -134,19 +131,19 @@ class VFSProfileCompiler:
         Returns list of variables sorted topologically.
         Raises CircularDependencyError if dependency cycles exist.
         """
-        sorted_vars, _ = self._topological_sort_internal(variables)
+        sorted_vars, _ = self.topological_sort_with_dependencies(variables)
         return sorted_vars
 
     def topological_sort_with_dependencies(
         self, variables: Sequence[VariableDeclaration]
     ) -> tuple[list[VariableDeclaration], dict[str, tuple[str, ...]]]:
         """Return both sorted variables and dependency map."""
-        return self._topological_sort_internal(variables)
+        return self._topological_sort_internal(variables, self._check_profile(variables, {}, ()))
 
     def _topological_sort_internal(
-        self, variables: Sequence[VariableDeclaration]
+        self, variables: Sequence[VariableDeclaration], checked: Mapping[str, Expr]
     ) -> tuple[list[VariableDeclaration], dict[str, tuple[str, ...]]]:
-        graph = self.build_dependency_graph(variables)
+        graph = self._dependency_graph(variables, checked)
 
         # Check for cycles
         try:
@@ -154,10 +151,13 @@ class VFSProfileCompiler:
             sorted_names = list(nx.topological_sort(graph))
         except nx.NetworkXUnfeasible:
             # Find a cycle for error message
-            cycles = list(nx.simple_cycles(graph))
-            cycle_str = " -> ".join(cycles[0] + [cycles[0][0]])
+            order = {v.id: index for index, v in enumerate(variables)}
+            cycle = next(iter(nx.simple_cycles(graph)))
+            start = min(range(len(cycle)), key=lambda index: order[cycle[index]])
+            cycle = cycle[start:] + cycle[:start]
+            cycle_str = " -> ".join([*cycle, cycle[0]])
             raise CircularDependencyError(
-                cycles[0][0],
+                cycle[0],
                 f"Circular dependency detected in cycle: {cycle_str}. Each variable in it reads another's value at the "
                 "same instant; only a lag(x, n) read (the value n ticks ago) may close a cycle or a self-reference.",
             )
@@ -178,18 +178,19 @@ class VFSProfileCompiler:
         var: VariableDeclaration,
         schema: dict[str, str],
     ) -> CompiledVariable:
-        """Compile a VFS variable (parse expression, type check).
+        """Check a standalone declaration against its explicitly supplied schema."""
+        context = profile_read_context(var.scope)
+        namespace = Namespace(
+            variables=[(name, VariableScope.GLOBAL, kind) for name, kind in schema.items() if "." not in name],
+            meters=[name.removeprefix("bar.") for name in schema if name.startswith("bar.")],
+            item_profiles={},
+        )
+        expr = None
+        if var.expression is not None:
+            expr = check_expr(var.expression, Origin.synthetic("<variable>", var.id), context, namespace)
+        return self._lower_variable(var, expr)
 
-        Args:
-            var: Variable config
-            schema: Type schema for available variables
-
-        Returns:
-            Compiled variable with parsed AST
-
-        Raises:
-            TypeCheckError: If expression has type error
-        """
+    def _lower_variable(self, var: VariableDeclaration, expr: Expr | None) -> CompiledVariable:
         # Variable with a static init source (no expression). The DTO enforces at least one of
         # {initial_value, initial_value_mode, expression}; initial_value_mode is how tensor
         # variables initialize (zeros/ones/eye/random_*). An expression variable may ALSO
@@ -215,13 +216,8 @@ class VFSProfileCompiler:
                 normalization=var.normalization,
             )
 
-        # Variable with expression
-        # Parse expression to AST
-        ast = self.parser.parse(var.expression)
-
-        # Type check expression
-        type_checker = TypeChecker(schema=schema)
-        result_type = type_checker.check(ast)
+        assert expr is not None
+        ast, result_type = expr.ast, expr.type
 
         # Verify result type matches declared type
         if result_type != var.type and not (var.type == "scalar" and result_type in {"int", "float"}):
@@ -253,18 +249,37 @@ class VFSProfileCompiler:
         *,
         cross_scope: Sequence[VariableDeclaration],
     ) -> CompiledGlobalProfile:
-        """Compile one global or agent expression group.
+        """Check and lower a standalone profile."""
+        return self.lower_profile(variables, bar_schema or {}, cross_scope, self._check_profile(variables, bar_schema or {}, cross_scope))
 
-        Args:
-            variables: Canonical declarations sharing the compiled storage scope
-            bar_schema: Type schema for bars (e.g., {"energy": "float"})
-            cross_scope: The declarations of the other registry scope. Globals are
-                readable inputs for an agent profile; agent state is refused for a
-                global profile (scope widening), with a message naming both sides.
+    @staticmethod
+    def _check_profile(
+        variables: Sequence[VariableDeclaration], bars: Mapping[str, str], cross_scope: Sequence[VariableDeclaration]
+    ) -> dict[str, Expr]:
+        namespace = Namespace(
+            variables=[(var.id, var.scope, var.type) for var in (*variables, *cross_scope)],
+            meters=bars,
+            item_profiles={},
+        )
+        checked = {}
+        for var in variables:
+            if var.expression is None:
+                continue
+            context = profile_read_context(var.scope)
+            try:
+                checked[var.id] = check_expr(var.expression, Origin.synthetic("<variables>", var.id), context, namespace)
+            except TypeCheckError as exc:
+                raise VariableExpressionError(var.id, str(exc)) from exc
+        return checked
 
-        Returns:
-            Compiled profile with variables in dependency order
-        """
+    def lower_profile(
+        self,
+        variables: Sequence[VariableDeclaration],
+        bar_schema: Mapping[str, str],
+        cross_scope: Sequence[VariableDeclaration],
+        checked: Mapping[str, Expr],
+    ) -> CompiledGlobalProfile:
+        """Lower a checked global or agent expression group."""
         scopes = {var.scope for var in variables}
         if len(scopes) != 1:
             raise ValueError(f"A profile compiles one registry scope at a time; got {sorted(str(scope) for scope in scopes)}")
@@ -278,19 +293,7 @@ class VFSProfileCompiler:
                 f"cross_scope for a {scope} profile holds {other_scope} declarations only; got {sorted(str(s) for s in stray_scopes)}"
             )
 
-        # Every expression parses before anything orders or reads it, so a parse error
-        # is located at its declaration like every other refusal here.
-        for var in variables:
-            if var.expression is not None:
-                try:
-                    self.parser.parse(var.expression)
-                except (ParseBaseException, ValueError) as exc:
-                    raise VariableExpressionError(
-                        var.id, f"Variable '{var.id}' expression '{var.expression}' does not parse: {exc}"
-                    ) from exc
-
-        # Sort variables in dependency order
-        sorted_vars, dependencies = self.topological_sort_with_dependencies(variables)
+        sorted_vars, dependencies = self._topological_sort_internal(variables, checked)
 
         # The one resolver (VFS round-2 S5): the namespace of this profile's scope. An
         # agent expression reads every global by bare name (the runtime evaluates the
@@ -305,20 +308,12 @@ class VFSProfileCompiler:
             item_profiles={},
         )
         context = AGENT_EXPRESSION if scope == VariableScope.AGENT else GLOBAL_EXPRESSION
-        schema = namespace.schema(context)
         shapes = namespace.shapes(context)
         compiled_vars = []
 
-        # The reverse direction is scope widening: a global expression has no agent axis
-        # to hold per-agent state, so it refuses here, by name, before the namespace can
-        # only say the scope is unreadable.
-        widening_ids: set[str] = set()
-        if scope == VariableScope.GLOBAL:
-            widening_ids = {agent_var.id for agent_var in cross_scope}
-
         for var in sorted_vars:
             try:
-                compiled_vars.append(self._compile_profile_variable(var, schema, shapes, namespace, context, widening_ids))
+                compiled_vars.append(self._compile_profile_variable(var, shapes, checked.get(var.id)))
             except VariableExpressionError:
                 raise
             except TypeCheckError as exc:
@@ -329,26 +324,11 @@ class VFSProfileCompiler:
     def _compile_profile_variable(
         self,
         var: VariableDeclaration,
-        schema: dict[str, str],
         shapes: dict[str, str],
-        namespace: Namespace,
-        context: ReadContext,
-        widening_ids: set[str],
+        expr: Expr | None,
     ) -> CompiledVariable:
-        """One profile variable, its expression resolved, type-checked and shape-proved."""
-        if var.expression is not None and widening_ids:
-            widened = sorted(self._extract_variable_refs(var.expression) & widening_ids)
-            if widened:
-                raise TypeCheckError(
-                    f"Variable '{var.id}' is global-scope but its expression reads agent-scope "
-                    f"variable(s) {widened}; a global expression cannot widen to per-agent state. "
-                    f"Declare '{var.id}' with scope agent, or read global state only."
-                )
-        if var.expression is not None:
-            refusals = namespace.refusals(self.parser.parse(var.expression), context)
-            if refusals:
-                raise TypeCheckError(f"Variable '{var.id}' expression '{var.expression}': {' '.join(refusals)}")
-        compiled = self.compile_variable(var, schema)
+        """Prove that a checked expression fits its variable's scope and storage."""
+        compiled = self._lower_variable(var, expr)
         if compiled.ast is not None:
             if var.type not in {"scalar", "bool"}:
                 raise TypeCheckError(
@@ -357,10 +337,6 @@ class VFSProfileCompiler:
                     "by action writes, rules or effects. Read a vector through a function that consumes it "
                     "(distance, within_radius, gather) in a scalar or bool expression variable."
                 )
-            try:
-                expression_history(compiled.ast)
-            except TypeCheckError as exc:
-                raise TypeCheckError(f"Variable '{var.id}' expression '{var.expression}': {exc}") from exc
             expected_shape = "agent" if var.scope == VariableScope.AGENT else "scalar"
             try:
                 output_shape = self._shape(compiled.ast, shapes, draw_axis=expected_shape)
@@ -494,26 +470,16 @@ class VFSProfileCompiler:
                 )
 
         # Sort variables in dependency order
-        sorted_vars, _ = self.topological_sort_with_dependencies(variables)
-
-        # Build variable schema (item profiles can reference bars)
-        var_schema: dict[str, str] = {}
-
-        # Items can reference bars but not global/agent VFS
-        # (items are isolated instances)
-        var_schema.update(bar_schema)
+        sorted_vars, _ = self._topological_sort_internal(variables, {})
 
         # Compile each variable
         compiled_vars: list[CompiledVariable] = []
 
         for var in sorted_vars:
-            compiled = self.compile_variable(var, var_schema)
+            compiled = self._lower_variable(var, None)
             if var.type in {"agent_ref", "item_ref", "affordance_ref", "effect_ref"} and var.initial_value is None:
                 compiled.initial_value = -1
             compiled_vars.append(compiled)
-
-            # Add this variable to schema for subsequent variables
-            var_schema[var.id] = "float" if var.type == "scalar" else var.type
 
         return CompiledItemProfile(
             profile_name=profile_name,

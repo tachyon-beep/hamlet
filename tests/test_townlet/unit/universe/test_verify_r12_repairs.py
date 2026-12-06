@@ -53,9 +53,9 @@ def _step(env, step, steps: int = 4) -> None:
 
 
 def _placement_parent(pack, level, count):
-    path = pack / "levels" / level / "training.yaml"
+    path = pack / "levels" / level / "run.yaml"
     training = yaml.safe_load(path.read_text())
-    training["training"]["population"]["size"] = count
+    training["run"]["identity"]["worlds"] = count
     path.write_text(yaml.safe_dump(training, sort_keys=False))
     parent = build_authored_parent(pack, tuple(f"placement-{i}" for i in range(count)), level_name=level)
     parent.enter()
@@ -169,22 +169,21 @@ def test_d2_static_epistemic_access_runs_at_61_worlds(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     parent = _placement_parent(pack, SEA[1], 61)
     env = parent.env
-    assert env.randomize_affordances
     _next_placement(parent, batch=1, steps=4)
-    affordance_cells = {tuple(position.tolist()) for position in env.affordances.values()}
-    assert len(affordance_cells) == len(env.affordances)
-    assert not affordance_cells & {tuple(row) for row in env.positions.tolist()}
+    for lane, spawn in enumerate(env.positions):
+        affordance_cells = {tuple(pos[lane].tolist()) for _, pos in env.affordance_layout.items()}
+        assert len(affordance_cells) == len(env.affordance_slots)
+        assert tuple(spawn.tolist()) not in affordance_cells
 
 
-def test_d2_off_grid_declared_position_is_never_used_under_randomize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_d2_random_layout_never_uses_fixed_placement(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from townlet.environment.vectorized_env import VectorizedHamletEnv
 
     level = "L1_full_observability"
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, f"levels/{level}/affordances.yaml", "      - - 2\n        - 2", "      - - 99\n        - 2")
 
-    def _refuse_declared(self: VectorizedHamletEnv) -> None:
-        raise AssertionError("randomize_affordances: true read a declared position")
+    def _refuse_declared(self: VectorizedHamletEnv, placement) -> None:
+        raise AssertionError("The random layout tried to install fixed positions")
 
     monkeypatch.setattr(VectorizedHamletEnv, "_apply_configured_affordance_positions", _refuse_declared)
     # 51 worlds tripped the old fallback onto declared positions; under S1 placement is per world.
@@ -192,26 +191,23 @@ def test_d2_off_grid_declared_position_is_never_used_under_randomize(tmp_path: P
     env = parent.env
     for batch in range(1, 4):
         _next_placement(parent, batch=batch, steps=2)
-        for name, position in env.affordances.items():
-            assert 0 <= int(position[0]) < 8 and 0 <= int(position[1]) < 8, (name, position.tolist())
+        for name, position in env.affordance_layout.items():
+            assert bool(((position >= 0) & (position < 8)).all()), (name, position.tolist())
 
 
 def test_d2_substrate_too_small_for_one_world_refuses_at_compile(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
-    stratum = (pack / "stratum.yaml").read_text()
-    width = next(line for line in stratum.splitlines() if line.strip().startswith("width:"))
-    height = next(line for line in stratum.splitlines() if line.strip().startswith("height:"))
-    _edit(pack, "stratum.yaml", width, width.split(":")[0] + ": 1")
-    _edit(pack, "stratum.yaml", height, height.split(":")[0] + ": 1")
-    error = _refused(pack, SEA[1], ErrorCode.GRID_CAPACITY_EXCEEDED, "training.yaml")
-    assert "plus one agent per world" in str(error)
-    assert _located_line(pack, error, ErrorCode.GRID_CAPACITY_EXCEEDED).startswith("randomize_affordances:")
+    arena_path = pack / f"levels/{SEA[1]}/arena.yaml"
+    arena_path.write_text(arena_path.read_text().replace("size: 8", "size: 1"))
+    error = _refused(pack, SEA[1], ErrorCode.GRID_CAPACITY_EXCEEDED, "arena.yaml")
+    assert "the whole arena (zone: null)" in str(error) and "1 cell(s) free" in str(error)
+    assert _located_line(pack, error, ErrorCode.GRID_CAPACITY_EXCEEDED).startswith("arena:")
 
 
 def test_d2_capacity_is_per_world_not_per_population(tmp_path: Path) -> None:
     """A population far larger than the grid compiles: worlds do not share cells."""
     pack = _pack(tmp_path, SEA[0])
-    _edit(pack, f"levels/{SEA[1]}/training.yaml", "    size: 1\n", "    size: 4096\n")
+    _edit(pack, f"levels/{SEA[1]}/run.yaml", "    worlds: 1\n", "    worlds: 4096\n")
     _compile(pack, SEA[1])
 
 
@@ -237,7 +233,9 @@ def _rules_pack(tmp_path: Path, rules: list[dict], name: str) -> Path:
 
     pack = tmp_path / name
     shutil.copytree(CONFIGS / "default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+    )
     return pack
 
 
@@ -343,6 +341,26 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
     assert env.meters[:, env.meter_name_to_index["satiation"]].tolist() == [0.0, 0.0]
 
 
+def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Path) -> None:
+    """+0.8 and -0.8 on one meter in one phase cancel: the clamp applies once, at the phase commit.
+
+    Satiation starts at its upper bound 1.0, so a per-write clamp would end at 0.2.
+    """
+    baseline_pack = _rules_pack(tmp_path, [], "baseline")
+    (baseline_pack / "transition_rules.yaml").unlink()
+    cancelling = [
+        {"id": "up", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "0.8")]},
+        {"id": "down", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "-0.8")]},
+    ]
+    pack = _rules_pack(tmp_path, cancelling, "cancelling")
+    bars = yaml.safe_load((pack / "levels" / L1 / "bars.yaml").read_text())
+    (satiation,) = [meter for meter in bars["bars"]["meters"] if meter["name"] == "satiation"]
+    assert satiation["initial"] == satiation["bounds"]["max"] == 1.0  # at the upper bound, or the test is vacuous
+    baseline = _meters_after_one_wait(baseline_pack)
+    cancelled = _meters_after_one_wait(pack)
+    assert cancelled["satiation"] == pytest.approx(baseline["satiation"], abs=1e-6)
+
+
 # --- D4 + P3(a): substrate constructor rules refuse at parse, located ------------------
 
 
@@ -350,21 +368,20 @@ CONTINUOUS = ("test/action_space/continuous1d", "L0")
 GRIDND = ("test/gridnd_4d_pack", "L0_test")
 
 
-def test_d4_interaction_radius_wider_than_the_bounds_refuses_at_its_key(tmp_path: Path) -> None:
+def test_d4_interaction_radius_wider_than_the_bounds_refuses_at_arena(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "interaction_radius: 1.0", "interaction_radius: 20.0")
-    error = _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert "too small for affordance interaction" in str(error)
-    assert _located_line(pack, error, ErrorCode.LOAD_ERROR).startswith("interaction_radius:")
+    error = _refused(pack, CONTINUOUS[1], ErrorCode.ARENA_INVALID, "arena.yaml")
+    assert "Space too small for affordance interaction" in str(error)
 
 
-def test_d4_continuousnd_interaction_radius_refuses_at_parse(tmp_path: Path) -> None:
+def test_d4_continuousnd_interaction_radius_refuses_at_arena(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "type: continuous\n", "type: continuousnd\n")
     _edit(pack, "stratum.yaml", "dimensions: 1", "dimensions: 4")
-    _edit(pack, "stratum.yaml", "- [0.0, 10.0]", "- [0.0, 10.0]\n        - [0.0, 10.0]\n        - [0.0, 0.5]\n        - [0.0, 10.0]")
-    error = _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert "span of bounds[2]" in str(error)
+    _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[[0.0, 10.0]]", "[[0, 10], [0, 10], [0, 0.5], [0, 10]]")
+    error = _refused(pack, CONTINUOUS[1], ErrorCode.ARENA_INVALID, "arena.yaml")
+    assert "Dimension 2 range" in str(error)
 
 
 def test_d4_positive_control_radius_equal_to_the_span_compiles_and_steps(tmp_path: Path) -> None:
@@ -379,9 +396,9 @@ def test_p3a_gridnd_rank_above_max_position_rank_refuses_at_the_declaration(tmp_
     from townlet.config.stratum_config import MAX_POSITION_RANK
 
     pack = _pack(tmp_path, GRIDND[0])
-    _edit(pack, "stratum.yaml", "dimension_sizes: [5, 5, 5, 5]", f"dimension_sizes: {[2] * rank}")
+    _edit(pack, "stratum.yaml", "rank: 4", f"rank: {rank}")
     error = _refused(pack, GRIDND[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert f"a gridnd substrate has 4 to {MAX_POSITION_RANK}" in str(error)
+    assert f"less than or equal to {MAX_POSITION_RANK}" in str(error)
     assert not any(issue.code == ErrorCode.TOKEN_SPEC for issue in error.issues)
 
 
@@ -397,12 +414,12 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
     pack = _pack(tmp_path, GRIDND[0])
     import yaml
 
-    _edit(pack, "stratum.yaml", "dimension_sizes: [5, 5, 5, 5]", "dimension_sizes: [2, 2, 2, 2, 2, 2, 2, 2]")
-    affordances = pack / f"levels/{GRIDND[1]}/affordances.yaml"
-    document = yaml.safe_load(affordances.read_text())
-    for affordance in document["affordances"]["affordances"]:
-        affordance["deployment"]["positions"] = [list(position) + [0, 0, 0, 0] for position in affordance["deployment"]["positions"]]
-    affordances.write_text(yaml.safe_dump(document, sort_keys=False))
+    _edit(pack, "stratum.yaml", "rank: 4", "rank: 8")
+    level_dir = pack / f"levels/{GRIDND[1]}"
+    arena_path = level_dir / "arena.yaml"
+    document = yaml.safe_load(arena_path.read_text())
+    document["arena"]["axes"] = [{"size": 2, "boundary": "clamp"}] * 8
+    arena_path.write_text(yaml.safe_dump(document, sort_keys=False))
     universe = _compile(pack, GRIDND[1])
     assert universe.get_level(GRIDND[1]).token_type_schema_hash.startswith("de093a6e9f59924e")
 
@@ -494,11 +511,11 @@ ITEMS_SMOKE = ("test/items_smoke", "L0_smoke")
 
 def _split_food_decay(pack: Path, fragment: str) -> None:
     effects = pack / "effects.yaml"
-    text = effects.read_text()
-    start = text.index('  - id: "food_decay"')
-    food = text[start:]
-    effects.write_text(text[:start])
-    (pack / fragment).write_text('version: "1.0"\neffect_definitions:\n' + food)
+    data = yaml.safe_load(effects.read_text())["effects"]
+    food = [effect for effect in data["effect_definitions"] if effect["id"] == "food_decay"]
+    data["effect_definitions"] = [effect for effect in data["effect_definitions"] if effect["id"] != "food_decay"]
+    effects.write_text(yaml.safe_dump({"effects": data}, sort_keys=False))
+    (pack / fragment).write_text(yaml.safe_dump({"effects": {"version": data["version"], "effect_definitions": food}}, sort_keys=False))
 
 
 @pytest.mark.parametrize("fragment", ["aa_more_effects.yaml", "zz_more_effects.yaml"])
@@ -527,11 +544,11 @@ def test_p3c_swapping_effect_definitions_keeps_effects_hash_and_a_body_edit_move
 
 def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_does(tmp_path: Path) -> None:
     """`1` and `1.0` are distinct DSL constants (by value and type) in every canonical-AST pack hash."""
-    from townlet.vfs.schema_hashes import canonical_expression_ast
+    from townlet.identity import identity
     from townlet.world.expression import ExpressionParser
 
     parser = ExpressionParser()
-    assert canonical_expression_ast(parser.parse("x * 1.0")) != canonical_expression_ast(parser.parse("x * 1"))
+    assert identity(parser.parse("x * 1.0")) != identity(parser.parse("x * 1"))
     base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]), ITEMS_SMOKE[1])
     edited_pack = _pack(tmp_path / "edited", ITEMS_SMOKE[0])
     _edit(edited_pack, "effects.yaml", "(1.0 * intensity)", "(1 * intensity)")
@@ -563,38 +580,6 @@ def test_p3g_episode_lifetime_references_compile_and_step(tmp_path: Path, kind: 
     pack = _pack(tmp_path, SEA[0])
     _declare(pack, _ref_variable("held", kind, "agent", "episode"))
     _step(*_env(_compile(pack, SEA[1]), SEA[1]))
-
-
-# --- P3(d): the identity gate's docstring names every compared hash ----------------------
-
-
-def test_p3d_checkpoint_identity_docstring_names_every_hash_key() -> None:
-    from townlet.training.checkpoint_utils import LEVEL_HASH_KEYS, PACK_HASH_KEYS, assert_checkpoint_identity
-
-    doc = assert_checkpoint_identity.__doc__ or ""
-    for key in PACK_HASH_KEYS:
-        assert f"``{key.removesuffix('_hash')}``" in doc, key
-    for _, name in LEVEL_HASH_KEYS:
-        assert f"``{name}``" in doc, name
-    for stale in ("four per-level", "six pack-scope"):
-        assert stale not in doc
-
-
-def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Path) -> None:
-    """+0.8 and -0.8 on one meter in one phase cancel: the clamp applies once, at the phase commit.
-
-    Satiation starts at its upper bound 1.0, so a per-write clamp would end at 0.2.
-    """
-    baseline_pack = _rules_pack(tmp_path, [], "baseline")
-    (baseline_pack / "transition_rules.yaml").unlink()
-    cancelling = [
-        {"id": "up", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "0.8")]},
-        {"id": "down", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "-0.8")]},
-    ]
-    pack = _rules_pack(tmp_path, cancelling, "cancelling")
-    baseline = _meters_after_one_wait(baseline_pack)
-    cancelled = _meters_after_one_wait(pack)
-    assert cancelled["satiation"] == pytest.approx(baseline["satiation"], abs=1e-6)
 
 
 # --- P3(f): the schema docs' examples are what they claim to be -------------------------

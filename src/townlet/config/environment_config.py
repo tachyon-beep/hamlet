@@ -3,19 +3,10 @@
 This module defines the Pydantic DTO for environment.yaml files in the v2.1
 configuration system. An environment defines meters, cascades, modulations and
 the affordance name registry.
-
-Example:
-    >>> config = EnvironmentConfig.from_yaml(Path("configs/default_curriculum/environment.yaml"))
-    >>> print(len(config.meters))
-    8
-    >>> print(config.meters[0].name)
-    'energy'
 """
 
-from pathlib import Path
 from typing import Annotated, Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Discriminator, Field
 
 from townlet.vfs.schema import NormalizationSpec
@@ -95,7 +86,7 @@ class MeterConfig(BaseModel):
     """Meter (bar) definition."""
 
     name: str = Field(..., description="Meter name (e.g., 'energy', 'health')")
-    description: str = Field(..., description="Human-readable description")
+    description: str = Field(..., description="Human-readable description", json_schema_extra={"identity": False})
     range_type: MeterRangeType = Field(
         ...,
         description=(
@@ -125,7 +116,7 @@ class CascadeConfig(BaseModel):
 
     source: str = Field(..., description="Source meter name")
     target: str = Field(..., description="Target meter name")
-    description: str = Field(..., description="Cascade relationship description")
+    description: str = Field(..., description="Cascade relationship description", json_schema_extra={"identity": False})
 
     model_config = ConfigDict(extra="forbid")
 
@@ -135,7 +126,7 @@ class ModulationConfig(BaseModel):
 
     bar: str = Field(..., description="Meter name that modulates affordances")
     affordances: list[str] = Field(..., description="Affordances affected by this meter")
-    description: str = Field(..., description="Modulation effect description")
+    description: str = Field(..., description="Modulation effect description", json_schema_extra={"identity": False})
 
     model_config = ConfigDict(extra="forbid")
 
@@ -174,21 +165,3 @@ class EnvironmentConfig(BaseModel):
     environment: EnvironmentConfigRoot = Field(..., description="Environment configuration")
 
     model_config = ConfigDict(extra="forbid")
-
-    @classmethod
-    def from_yaml(cls, path: Path) -> "EnvironmentConfig":
-        """Load environment configuration from YAML file.
-
-        Args:
-            path: Path to environment.yaml file
-
-        Returns:
-            EnvironmentConfig instance
-
-        Raises:
-            ValidationError: If YAML structure doesn't match schema
-            FileNotFoundError: If path doesn't exist
-        """
-        with open(path) as f:
-            data = yaml.safe_load(f)
-        return cls(**data)

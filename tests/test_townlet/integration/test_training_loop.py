@@ -6,7 +6,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_ARCHITECTURE
+from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_SLOTS
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
     build_authored_parent,
@@ -14,31 +14,27 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
     step_named_actions,
     walk_training_lanes,
 )
+from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 
 
 def _learner(tmp_path, *, recurrent=False):
     pack = copy_authored_config(tmp_path / "learner", lifespan=16, num_agents=2)
-    level = pack / "levels" / LEVEL_NAME / "training.yaml"
+    level = pack / "levels" / LEVEL_NAME / "learner.yaml"
     config = yaml.safe_load(level.read_text())
-    training = config["training"]
-    training["training_loop"].update(train_frequency=1, sequence_length=4)
-    training["replay_buffer"].update(min_size=4, batch_size=4)
-    training["q_learning"]["target_update_frequency"] = 10
+    config["learner"]["update"]["train_frequency"] = 1
+    config["learner"]["replay"].update(min_size=4, batch_size=4)
+    config["learner"]["algorithm"]["target_sync_updates"] = 10
     if recurrent:
-        training["bac_options"] = {
-            "replay": {
-                "sequence_mode": "adaptive_prefix",
-                "sequence_objective": "anchor_transition",
-                "uniform_sequence_adapter": "uniform_windows_with_replacement",
-            }
-        }
-    training["exploration"].update(epsilon_start=1.0, epsilon_end=0.1, epsilon_decay=0.9)
+        with_sequences(
+            config["learner"], length=4, sequence_mode="adaptive_prefix", retention_mode="whole_episode", objective="anchor_transition"
+        )
+    config["learner"]["behaviour"].update(start=1.0, end=0.1, decay=0.9)
     level.write_text(yaml.safe_dump(config))
     brain = pack / "brain.yaml"
-    config = yaml.safe_load(brain.read_text())
+    config = yaml.safe_load(brain.read_text())["brain"]
     if recurrent:
-        config["architecture"] = RECURRENT_ARCHITECTURE
-    brain.write_text(yaml.safe_dump(config))
+        config.update(RECURRENT_SLOTS)
+    brain.write_text(yaml.safe_dump({"brain": config}))
     return build_authored_parent(pack, ("left", "right"))
 
 
@@ -63,13 +59,13 @@ class TestMaskedLossIntegration:
         pop = parent.population
         assert pop.is_recurrent
         masks = []
-        original = pop._recurrent_predictions
+        original = pop._learner._recurrent_predictions
 
         def predictions(batch):
             masks.append(batch.loss_mask.clone())
             return original(batch)
 
-        with patch.object(pop, "_recurrent_predictions", predictions):
+        with patch.object(pop._learner, "_recurrent_predictions", predictions):
             for batch in range(5):
                 _episode(parent, batch, ticks=3)
         assert pop.training_step_counter > 0
@@ -95,12 +91,15 @@ class TestMaskedLossIntegration:
 
     def test_boundary_masking_during_training(self, tmp_path):
         parent = _learner(tmp_path)
-        parent.enter()
         env = parent.env
+        probe_steps = 5
+        # Every spawn must be able to reach the corner and still take the probe steps.
+        max_walk = env.substrate.width + env.substrate.height - 2
+        parent.enter(planned_horizon=max_walk + probe_steps)
         walk_training_lanes(parent, torch.zeros_like(env.positions))
         outward = [action.id for action in env.action_space.actions if action.type == "movement" and min(action.delta) < 0]
         assert outward and not env.get_action_masks()[:, outward].any()
-        for _ in range(5):
+        for _ in range(probe_steps):
             if env.dones.all():
                 break
             before = env.get_action_masks().clone()
@@ -139,7 +138,7 @@ class TestMultiEpisodeTraining:
     def test_target_network_updates_at_frequency(self, tmp_path):
         parent = _learner(tmp_path)
         pop = parent.population
-        assert pop.target_update_frequency == 10
+        assert pop.learner_config.algorithm.target_sync_updates == 10
         with patch.object(pop.target_network, "load_state_dict", wraps=pop.target_network.load_state_dict) as sync:
             for batch in range(4):
                 parent.enter(batch=batch)

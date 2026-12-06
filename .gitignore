@@ -150,16 +150,13 @@ tmp/
 tmp_4m_debug/
 tmp_sim_4m/
 
-# Filigree issue tracker
-.filigree/
-
-# Filigree issue tracker
+# Local analysis state
 .weft/
 # Wardline scan artifacts
 .wardline/
 findings.jsonl
 
-# Filigree server-mode MCP config embeds a literal federation token
+# Local MCP configuration can contain credentials
 .mcp.json
 
 # Claude Code agent worktrees (transient; never track)
@@ -167,7 +164,5 @@ findings.jsonl
 
 # Product evidence records are versioned even where they are csv/json (M4 baselines, PDR-0141)
 !docs/product/baselines/**
-loomweave.yaml
 
 # Ephemeral BAC qualification writer lock
-.superpowers/bac-qualification-index.lock

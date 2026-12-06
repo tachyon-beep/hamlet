@@ -1,9 +1,0 @@
-{
-  "candidate": "e886048c28fb36d9ff5eb4f6aa6e38cc66a708d8",
-  "pytest_exit_code": 0,
-  "reconciliation": "fff9fb108b7aa25a28afb2591e7d32ad62f90f8d79b91969afaf50ab4e20bbe9",
-  "source_audit": "f7e0f1bde47e6c0065932df94cea974b87908a61205372372d6f1f0cf68b57f1",
-  "observed_end_ns": 1795968791811657776,
-  "admission": "48af464e0864913af1df2f325f05a1927e86d68e11a27afa1a9463b57f781f44",
-  "disk_observations": "b068b69bea3df83a61b2af429c6e5ce6a0f7a1ad7e91a0f1b529b781adf6cc29"
-}

@@ -220,10 +220,6 @@ affordances:
         energy: 0.05
       opening_hours:
         enabled: false
-      deployment:
-        type: fixed
-        positions:
-          - [2, 2]
       interactions:
         on_start:
           - modify: target.bar.energy
@@ -233,6 +229,18 @@ affordances:
         on_early_exit: []
         on_failure: []
   modulations: []
+```
+
+`levels/L0_test/arena.yaml` (with `EAT` in `curriculum.enabled_affordances`):
+
+```yaml
+arena:
+  axes: [{size: 8, boundary: clamp}, {size: 8, boundary: clamp}]
+  placement:
+    resample: every_episode
+    affordances:
+      EAT: {type: fixed, at: [2, 2]}
+  spawn: {type: random, avoid_affordances: false}
 ```
 
 `levels/L0_test/training.yaml`:

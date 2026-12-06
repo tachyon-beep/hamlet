@@ -20,7 +20,7 @@ and overwritten completed survival `[1,5]`. Recurrent lengths are `[2,1,1,1,5]`.
 A lifespan-five witness grants a later bonus to the early-dead lane. Adaptive
 history is polluted but weight stays 1.0; learner gradients and sink persistence
 were not exercised. Existing runner live-transition budgeting already counts
-correctly. [Baseline evidence](../evidence/episode-lanes/baseline.md) distinguishes
+correctly. Baseline evidence distinguishes
 executed, source-traced and unmeasured claims.
 
 ## Options

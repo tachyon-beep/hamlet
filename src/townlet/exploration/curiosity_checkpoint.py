@@ -17,21 +17,24 @@ import torch
 
 from townlet.config.exploration_policy import ResolvedExplorationPolicy
 from townlet.config.world_roster import WorldAcceptedEpisode, WorldRecord, WorldRosterDeclaration, validate_world_snapshot, world_binding
-from townlet.exploration.rng_custody import RNGOperation
 from townlet.exploration.world_curiosity_state import (
     CuriosityEventId,
     CuriosityStepStamp,
     ServiceClock,
     WorldCuriosityDescriptor,
-    WorldRNGState,
 )
 from townlet.training.episode import freeze_lane_outcome, lane_outcome_from_state
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 
+CURIOSITY_BANK_SCHEMA = "curiosity-bank-state-v7"
+CURIOSITY_WORLD_SCHEMA = "curiosity-bank-world-v6"
+CURIOSITY_DIAGNOSTIC_SCHEMA = "curiosity-bank-diagnostic-v5"
+CURIOSITY_FAILURE_SCHEMA = "curiosity-bank-failure-diagnostic-v5"
+
 ENVELOPE = set(
     (
         "schema policy policy_identity descriptor source_device curiosity_epoch bank_phase "
-        "dispatch_identity worlds shared_backend step completion initialization_origin learning_reset_origin"
+        "dispatch_identity worlds shared_backend step completion learning_reset_origin"
     ).split()
 )
 CURSOR = set("accepted_episode_seq eligible_seq cumulative_service_position participated disposition".split())
@@ -177,21 +180,16 @@ def preflight(
     state: Any, *, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor, device: torch.device, mode: str
 ) -> None:
     keys(state, ENVELOPE, "bank checkpoint")
-    require(type(state["schema"]) is str and state["schema"] == "curiosity-bank-state-v3", "bank schema")
     require(
-        type(mode) is str
-        and mode in ("initial", "live_episode", "completed_boundary", "private_initialized")
-        and state["bank_phase"] == mode,
+        type(state["schema"]) is str and state["schema"] == CURIOSITY_BANK_SCHEMA,
+        f"unsupported curiosity BANK version {state['schema']!r}; expected {CURIOSITY_BANK_SCHEMA}",
+    )
+    require(
+        type(mode) is str and mode in ("initial", "live_episode", "completed_boundary") and state["bank_phase"] == mode,
         "bank phase mismatch",
     )
     integer(state["curiosity_epoch"], 0, "curiosity epoch")
-    if state["initialization_origin"] is None:
-        require(
-            mode != "private_initialized" and (state["learning_reset_origin"] is not None or state["curiosity_epoch"] == 0),
-            "ordinary origin requires epoch zero",
-        )
-    else:
-        require(descriptor.scope == "per_world", "only private state has initialization origin")
+    require(state["learning_reset_origin"] is not None or state["curiosity_epoch"] == 0, "ordinary origin requires epoch zero")
     restored_policy = ResolvedExplorationPolicy.from_dict(state["policy"])
     require(same(restored_policy.to_dict(), state["policy"]), "complete current policy required")
     require(
@@ -230,7 +228,7 @@ def preflight(
         require(state["dispatch_identity"] is None, "history cannot be live dispatch")
     else:
         require(state["completion"] is None, "live/initial state cannot import completion")
-    if mode in ("initial", "private_initialized"):
+    if mode == "initial":
         require(state["dispatch_identity"] is None and state["step"] is None, "INITIAL has no dispatch/step")
 
     validate_learning_reset_origin(state, policy=policy, descriptor=descriptor)
@@ -282,11 +280,7 @@ def validate_learning_reset_origin(
     )
     integer(origin["count"], 1, "learning reset count")
     integer(origin["previous_epoch"], 0, "previous learning epoch")
-    require(state["bank_phase"] != "private_initialized", "private initialization cannot carry a later learning reset")
-    initial_epoch = 0
-    if state["initialization_origin"] is not None:
-        initial_epoch = state["initialization_origin"]["source_checkpoint"]["curiosity_epoch"] + 1
-    require(state["curiosity_epoch"] == origin["previous_epoch"] + 1 == initial_epoch + origin["count"], "learning reset epoch relation")
+    require(state["curiosity_epoch"] == origin["previous_epoch"] + 1 == origin["count"], "learning reset epoch relation")
     keys(origin["service_positions"], set(descriptor.world_ids), "reset service positions")
     boundary = origin["boundary"]
     at_boundary = state["bank_phase"] == "initial"
@@ -296,7 +290,7 @@ def validate_learning_reset_origin(
             "initial reset evidence",
         )
     else:
-        integer(origin["receipt_epoch"], initial_epoch, "original receipt epoch")
+        integer(origin["receipt_epoch"], 0, "original receipt epoch")
         require(origin["receipt_epoch"] <= origin["previous_epoch"], "future reset receipt epoch")
         require(origin["count"] > 1 or origin["receipt_epoch"] == origin["previous_epoch"], "first reset receipt epoch")
         episodes = identity(boundary, descriptor.world_ids)
@@ -335,7 +329,7 @@ def validate_learning_reset_origin(
                 native = native["rnd_state"]
             if policy.strategy in ("rnd", "adaptive_rnd"):
                 require(
-                    (native["reward_rms_mean"], native["reward_rms_var"], native["reward_rms_count"]) == (0.0, 1.0, 1e-4),
+                    (native["reward_rms_mean"], native["reward_rms_var"], native["reward_rms_count"]) == (0.0, 0.0, 0.0),
                     "reset novelty normalization",
                 )
                 require(native["predictor_service"]["optimizer_step_offset"] == 0, "reset optimizer step offset")
@@ -357,7 +351,7 @@ def validate_learning_reset_origin(
 def check_mode(*, mode: str, accepted: Any, parent: Any, validate: Any) -> None:
     if mode == "live_episode":
         require(isinstance(accepted, WorldAcceptedEpisode) and parent is None and validate is None, "live restore needs actual token only")
-    elif mode in ("completed_boundary", "private_initialized"):
+    elif mode == "completed_boundary":
         require(
             accepted is None and isinstance(parent, WorldRecord) and callable(validate), "completed restore needs actual parent preparation"
         )
@@ -432,39 +426,6 @@ def list_value(value: Any) -> Any:
     return value
 
 
-def conversion_source(
-    state: Any, *, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor, device: torch.device
-) -> tuple[ResolvedExplorationPolicy, WorldCuriosityDescriptor]:
-    """Validate source identity and selected behavior, without native allocation."""
-    keys(state, ENVELOPE, "initialization source")
-    require(state["initialization_origin"] is None, "source must have ordinary shared origin")
-    source_policy = ResolvedExplorationPolicy.from_dict(state["policy"])
-    require(same(source_policy.to_dict(), state["policy"]), "complete current source policy required")
-    source_descriptor = WorldCuriosityDescriptor.from_dict(state["descriptor"])
-    require(source_policy.curiosity_scope == "shared" and policy.curiosity_scope == "per_world", "explicit shared-to-private only")
-    require(source_policy.scope_origin == policy.scope_origin == "authored", "explicit authored scope required")
-    require(state["bank_phase"] in ("initial", "completed_boundary"), "initialization requires a settled source boundary")
-    for name in ("observation_dim", "action_dim", "training_seed"):
-        require(getattr(source_descriptor, name) == getattr(descriptor, name), "source/target geometry or seed mismatch")
-    require(set(source_descriptor.world_ids) == set(descriptor.world_ids), "source/target membership mismatch")
-    preflight(state, policy=source_policy, descriptor=source_descriptor, device=device, mode=state["bank_phase"])
-    fields = set(
-        (
-            "strategy epsilon_start epsilon_end epsilon_decay provider_parameters "
-            "reward_observation_phase predictor_observation_phase predictor_input_kind"
-        ).split()
-    )
-    if policy.strategy != "none":
-        fields.update(("initial_intrinsic_weight", "drive_base_weight", "modifier_names"))
-    if policy.strategy in ("rnd", "adaptive_rnd"):
-        fields.add("provider_parameter_source")
-    if policy.strategy in ("rnd", "adaptive_rnd", "icm"):
-        fields.update(("service_mode", "max_updates_per_tick", "max_pending_rows", "overflow_policy"))
-    left, right = source_policy.to_dict(), policy.to_dict()
-    require(all(same(left[name], right[name]) for name in fields), "selected source/target behavior mismatch")
-    return source_policy, source_descriptor
-
-
 def native_ledger(native: dict[str, Any], family: str) -> tuple[dict[str, Any], dict[str, Any], list[Any] | torch.Tensor]:
     if family == "adaptive_rnd":
         native = native["rnd_state"]
@@ -474,47 +435,24 @@ def native_ledger(native: dict[str, Any], family: str) -> tuple[dict[str, Any], 
     return service, service, service["pending_observations"]
 
 
-def inherited_baseline(native: Any, *, family: str, initialization: str) -> dict[str, Any] | None:
-    if family not in ("rnd", "adaptive_rnd", "icm"):
-        return None
-    counters, _, _ = native_ledger(native, family)
-    values: dict[str, Any] = {}
-    for name in ("consumed_rows", "dropped_rows", "optimizer_updates", "mandatory_service_updates"):
-        if name == "mandatory_service_updates" and family != "icm":
-            values[name] = None
-        else:
-            integer(counters[name], 0, name)
-            if initialization == "clone_learned_archive_pending":
-                values[name] = counters[name]
-            else:
-                values[name] = 0
-    values["admitted_rows"] = values["consumed_rows"] + values["dropped_rows"]
-    return values
-
-
-def future_counters(native: Any, *, policy: ResolvedExplorationPolicy, origin: Any) -> dict[str, Any] | None:
+def private_service_counters(native: Any, *, policy: ResolvedExplorationPolicy) -> dict[str, Any] | None:
     family = policy.strategy
     if family not in ("rnd", "adaptive_rnd", "icm"):
         return None
     counters, clock, pending = native_ledger(native, family)
-    baseline = inherited_baseline(native, family=family, initialization="fresh_private")
-    if origin is not None:
-        baseline = origin["inherited_baseline"]
-    assert baseline is not None
     result: dict[str, Any] = {}
-    for name, initial in baseline.items():
-        if initial is None:
-            result[name] = None
-        else:
-            integer(counters[name], 0, name)
-            integer(initial, 0, "inherited " + name)
-            result[name] = counters[name] - initial
-            integer(result[name], 0, "future " + name)
+    for name in ("admitted_rows", "consumed_rows", "dropped_rows", "optimizer_updates"):
+        integer(counters[name], 0, name)
+        result[name] = counters[name]
+    result["mandatory_service_updates"] = None
     result["pending_rows"] = len(pending)
-    require(result["admitted_rows"] == result["consumed_rows"] + result["dropped_rows"] + len(pending), "future admission conservation")
-    require(result["consumed_rows"] == result["optimizer_updates"] * policy.predictor_batch_size, "future update conservation")
+    require(result["admitted_rows"] == result["consumed_rows"] + result["dropped_rows"] + len(pending), "private admission conservation")
+    require(result["consumed_rows"] == result["optimizer_updates"] * policy.predictor_batch_size, "private update conservation")
     if family == "icm":
-        require(result["mandatory_service_updates"] <= result["optimizer_updates"], "future mandatory updates")
+        mandatory = counters["mandatory_service_updates"]
+        integer(mandatory, 0, "private mandatory updates")
+        require(mandatory <= result["optimizer_updates"], "private mandatory updates")
+        result["mandatory_service_updates"] = mandatory
     position = clock["service_position"]
     if position is None:
         require(counters["admitted_rows"] == 0, "unstarted provider position")
@@ -524,155 +462,50 @@ def future_counters(native: Any, *, policy: ResolvedExplorationPolicy, origin: A
     return result
 
 
-def clone_native(native: Any, *, policy: ResolvedExplorationPolicy, baseline: Any) -> Any:
-    """Only validated template ledger/clock/queue fields change; learning stays owned."""
-    value = owned(native)
-    if policy.strategy in ("count_based", "icm"):
-        value.update(policy=policy.to_dict(), policy_identity=policy.policy_identity)
-    if baseline is not None:
-        counters, clock, _ = native_ledger(value, policy.strategy)
-        for name, initial in baseline.items():
-            if initial is not None:
-                counters[name] = initial
-        clock.update(
-            service_clock_unit="world_eligible_admission", service_position=baseline["admitted_rows"], ordinary_updates_at_position=0
-        )
-        if policy.strategy == "icm":
-            value["pending"] = []
-        else:
-            clock.update(pending_observations=clock["pending_observations"][:0].clone(), step_counter=0)
-    return value
+def select_serving_sources(
+    state: Any, *, policy: ResolvedExplorationPolicy, world_ids: tuple[str, ...], source_world_ids: tuple[str, ...] | None
+) -> dict[str | None, Any]:
+    """Select serving templates by explicit source world ID from a loaded publication.
 
-
-def validate_boundary_template(provider: Any, record: dict[str, Any], *, origin: dict[str, Any], policy: ResolvedExplorationPolicy) -> None:
-    """Bind an unstarted origin to its actual fresh or source-derived native template."""
-    if origin["initialization"] == "fresh_private":
-        expected_native = provider.checkpoint_state()
-        expected_gradients = capture_gradients(provider, policy.strategy)
-    else:
-        source = origin["source_checkpoint"]["shared_backend"]
-        expected_native = clone_native(source["native"], policy=policy, baseline=origin["inherited_baseline"])
-        expected_gradients = source["gradients"]
-    require(same(record["backend"]["backend"], expected_native), "unstarted native state contradicts selected initialization")
-    require(same(record["gradients"], expected_gradients), "unstarted gradients contradict selected initialization")
-
-
-def make_origin(
-    source: dict[str, Any], *, initialization: str, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor
-) -> dict[str, Any]:
-    return dict(
-        schema="curiosity-private-initialization-v1",
-        initialization=initialization,
-        source_checkpoint=owned(source),
-        target_policy=policy.to_dict(),
-        target_policy_identity=policy.policy_identity,
-        target_descriptor=descriptor.to_dict(),
-        native_counter_basis="inherited_settled_plus_future_local",
-        inherited_baseline=inherited_baseline(source["shared_backend"]["native"], family=policy.strategy, initialization=initialization),
-        episode_baseline={record["world_id"]: record["cursor"]["accepted_episode_seq"] for record in source["worlds"]},
-    )
-
-
-def validate_origin(
-    state: dict[str, Any], *, policy: ResolvedExplorationPolicy, descriptor: WorldCuriosityDescriptor, device: torch.device
-) -> None:
-    origin = state["initialization_origin"]
-    if origin is None:
-        return
-    keys(
-        origin,
-        set(
-            (
-                "schema initialization source_checkpoint target_policy target_policy_identity "
-                "target_descriptor native_counter_basis inherited_baseline episode_baseline"
-            ).split()
-        ),
-        "initialization origin",
-    )
-    require(origin["schema"] == "curiosity-private-initialization-v1", "origin schema")
-    choice = origin["initialization"]
-    require(type(choice) is str and choice in ("fresh_private", "clone_learned_archive_pending"), "initialization selection")
-    require(origin["native_counter_basis"] == "inherited_settled_plus_future_local", "native counter basis")
-    require(
-        same(origin["target_policy"], policy.to_dict()) and origin["target_policy_identity"] == policy.policy_identity,
-        "origin target policy",
-    )
-    target = WorldCuriosityDescriptor.from_dict(origin["target_descriptor"])
-    expected = WorldCuriosityDescriptor.from_policy(
-        policy,
-        world_ids=target.world_ids,
-        observation_dim=descriptor.observation_dim,
-        action_dim=descriptor.action_dim,
-        training_seed=descriptor.training_seed,
-    )
-    require(target.to_dict() == expected.to_dict() and set(target.world_ids) == set(descriptor.world_ids), "origin target descriptor")
-    source = origin["source_checkpoint"]
-    source_policy, source_descriptor = conversion_source(source, policy=policy, descriptor=descriptor, device=device)
-    validate_records(source, policy=source_policy, descriptor=source_descriptor, device=device)
-    require(
-        state["curiosity_epoch"]
-        == source["curiosity_epoch"] + 1 + (state["learning_reset_origin"]["count"] if state["learning_reset_origin"] is not None else 0),
-        "origin epoch relation",
-    )
-    expected_baseline = inherited_baseline(source["shared_backend"]["native"], family=policy.strategy, initialization=choice)
-    require(same(origin["inherited_baseline"], expected_baseline), "source-derived native baseline")
-    episodes = {record["world_id"]: record["cursor"]["accepted_episode_seq"] for record in source["worlds"]}
-    require(same(origin["episode_baseline"], episodes), "source-derived episode baseline")
-    mode = state["bank_phase"]
-    if mode in ("initial", "private_initialized"):
-        if source["bank_phase"] == "initial":
-            expected_phase = "initial"
-        else:
-            expected_phase = "private_initialized"
-        require(mode == expected_phase, "initialization boundary mismatch")
-    for record in state["worlds"]:
-        sequence, base = record["cursor"]["accepted_episode_seq"], episodes[record["world_id"]]
-        integer(sequence, 0, "origin current sequence")
-        if mode in ("initial", "private_initialized"):
-            require(sequence == base, "initialization episode cursor")
-        else:
-            require(sequence > base, "private runtime must follow initialization")
-
-
-def validate_archived_native(
-    source: dict[str, Any],
-    *,
-    descriptor: WorldCuriosityDescriptor,
-    device: torch.device,
-    validation_rng: WorldRNGState,
-    lineage: RNGOperation,
-) -> None:
-    """Actual shared provider validation under separately disposable ambient custody."""
-    from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-    from townlet.exploration.icm import ICMExploration
-    from townlet.exploration.provider_factory import make_backend
-    from townlet.exploration.rnd import RNDExploration
-
-    policy = ResolvedExplorationPolicy.from_dict(source["policy"])
-    source_descriptor = WorldCuriosityDescriptor.from_dict(source["descriptor"])
-    devices: tuple[int, ...] = ()
-    if device.type == "cuda":
-        devices = (cast(int, device.index),)
-    with validation_rng.activate_under("model_init", lineage=lineage):
-        validation_rng.validate_binding(descriptor=descriptor, world_id=sorted(descriptor.world_ids)[0], cuda_devices=devices)
-        provider = make_backend(
-            policy,
-            world_id=None,
-            obs_dim=descriptor.observation_dim,
-            action_dim=descriptor.action_dim,
-            device=device,
-            rng=None,
-            descriptor=None,
-        )
-        payload = source["shared_backend"]
+    Every evaluation world receives an independent owned copy, even when two select
+    the same source; nothing is selected by row position. Private sources keep
+    their learned state and settled counters, without the training queue.
+    """
+    require(isinstance(state, Mapping), "serving source requires a curiosity bank payload")
+    require(same(state["policy"], policy.to_dict()), "serving source curiosity policy differs from the selected run")
+    if policy.curiosity_scope == "shared":
+        require(source_world_ids is None, "shared curiosity has no per-world source to select")
+        require(state["shared_backend"] is not None, "shared serving source has no shared provider")
+        native = owned(state["shared_backend"]["native"])
         if policy.strategy in ("rnd", "adaptive_rnd", "icm"):
-            if not isinstance(provider, (RNDExploration, AdaptiveIntrinsicExploration, ICMExploration)):
-                raise ValueError("trainable archive requires a native restore configuration provider")
-            provider = provider.with_restore_configuration(payload["native"])
-        validate_native(provider, payload["native"], policy=policy, descriptor=source_descriptor)
-        provider.load_state(owned(payload["native"]))
-        require(same(provider.checkpoint_state(), payload["native"]), "source native transport changed")
-        attach_gradients(provider, payload["gradients"], policy.strategy)
+            # The training queue stays archived in the publication; the copy records it as dropped.
+            counters, service, pending = native_ledger(native, policy.strategy)
+            counters["dropped_rows"] += len(pending)
+            if policy.strategy == "icm":
+                service["pending"] = []
+            else:
+                service["pending_observations"] = service["pending_observations"][:0].clone()
+        return {None: native}
+    require(
+        source_world_ids is not None and len(source_world_ids) == len(world_ids),
+        "per_world source_snapshot requires one explicit source world ID per evaluation world",
+    )
+    assert source_world_ids is not None
+    records = {record["world_id"]: record for record in state["worlds"]}
+    selected: dict[str | None, Any] = {}
+    for world, source in zip(world_ids, source_world_ids, strict=True):
+        require(type(source) is str and source in records, f"unknown serving source world ID {source!r}")
+        native = owned(records[source]["backend"]["backend"])
+        if policy.strategy in ("rnd", "adaptive_rnd", "icm"):
+            counters, clock, _ = native_ledger(native, policy.strategy)
+            counters["admitted_rows"] = settled = counters["consumed_rows"] + counters["dropped_rows"]
+            clock.update(service_clock_unit="world_eligible_admission", service_position=settled, ordinary_updates_at_position=0)
+            if policy.strategy == "icm":
+                native["pending"] = []
+            else:
+                clock.update(pending_observations=clock["pending_observations"][:0].clone(), step_counter=0)
+        selected[world] = native
+    return selected
 
 
 def event_state(event: CuriosityEventId) -> dict[str, Any]:
@@ -823,10 +656,6 @@ def validate_cache(record: dict[str, Any], *, descriptor: WorldCuriosityDescript
         require(cursor["disposition"] is None and not cursor["participated"], "INITIAL disposition")
         return
     integer(cursor["accepted_episode_seq"], 1, "accepted cursor")
-    if mode == "private_initialized":
-        require(not cache and cursor["eligible_seq"] == cursor["cumulative_service_position"] == 0, "initialized local work")
-        require(cursor["disposition"] is None and not cursor["participated"], "initialized disposition")
-        return
     if mode == "live_episode":
         require(cursor["disposition"] is None and "completion" not in cache, "live disposition/history")
     else:
@@ -1035,7 +864,7 @@ def validate_records(
             keys(envelope, {"schema", "healthy", "backend", "rng"}, "owned provider envelope")
             require(envelope["schema"] == "owned-world-backend-v1" and envelope["healthy"] is True, "healthy owned provider required")
             native = envelope["backend"]
-            future = future_counters(native, policy=policy, origin=state["initialization_origin"])
+            future = private_service_counters(native, policy=policy)
             if future is not None:
                 require(future["admitted_rows"] == cursor["cumulative_service_position"], "provider/BANK cumulative admission mismatch")
     validate_completion(state, descriptor=descriptor)

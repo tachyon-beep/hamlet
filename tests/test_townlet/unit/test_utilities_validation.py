@@ -35,7 +35,7 @@ def test_make_grid2d_substrate_defaults():
 
     assert substrate.width == 8
     assert substrate.height == 8
-    assert substrate.boundary == "clamp"
+    assert substrate.boundaries == ("clamp",) * 2
     assert substrate.distance_metric == "manhattan"
     assert substrate.position_dim == 2
 
@@ -51,7 +51,7 @@ def test_make_grid2d_substrate_custom():
 
     assert substrate.width == 3
     assert substrate.height == 5
-    assert substrate.boundary == "wrap"
+    assert substrate.boundaries == ("wrap",) * 2
     assert substrate.distance_metric == "euclidean"
 
 
@@ -62,7 +62,7 @@ def test_make_grid3d_substrate_defaults():
     assert substrate.width == 5
     assert substrate.height == 5
     assert substrate.depth == 3
-    assert substrate.boundary == "clamp"
+    assert substrate.boundaries == ("clamp",) * 3
     assert substrate.distance_metric == "manhattan"
     assert substrate.position_dim == 3
 
@@ -80,7 +80,7 @@ def test_make_grid3d_substrate_custom():
     assert substrate.width == 4
     assert substrate.height == 4
     assert substrate.depth == 2
-    assert substrate.boundary == "bounce"
+    assert substrate.boundaries == ("bounce",) * 3
     assert substrate.distance_metric == "chebyshev"
 
 

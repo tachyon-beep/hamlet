@@ -10,10 +10,10 @@ execution `hamlet-78ad37dd49`, engine bug `hamlet-d6fc84d147`.
 Accept [PRD-0005](../prds/0005-truthful-episode-lanes.md) at
 `7dc1d02e78d8b70bd096fc4c84b4d95a9822c94f`, tree
 `6551ba43c94a2a942ea0ecf04e3e3f8b8659cba1`. The independent
-[Astra implementation review](../evidence/episode-lanes/implementation-review.md)
+Astra implementation review
 accepts all eight criteria, with no remaining blocking finding. The complete
-[verification record](../evidence/episode-lanes/verification.md) and
-[receipt](../evidence/episode-lanes/verification-receipt.json) retain commands,
+verification record and
+receipt retain commands,
 source/environment identity, actual results, causal cuts and artifact digests.
 
 Authored survival is `[2,5]`, seven eligible transitions and five world ticks:

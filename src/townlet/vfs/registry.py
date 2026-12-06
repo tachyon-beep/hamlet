@@ -30,6 +30,7 @@ from typing import Any
 import torch
 
 from townlet.vfs.access_policy import validate_static_access
+from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
 from townlet.vfs.storage_dtype import BATCH_ROW_REFERENCE_TYPES, storage_dtype
@@ -314,9 +315,13 @@ class VariableRegistry:
             self._storage[variable_id] = value.clone()
 
     def _initialize_storage(self) -> None:
-        """Initialize storage tensors with default values for all variables."""
+        """Initialize storage tensors with default values for all variables.
+
+        A random initial mode holds zeros here: construction knows no world identity.
+        The owner seeds it with `draw_initial_values` before anything reads it.
+        """
         for var_id, var_def in self._definitions.items():
-            tensor = self._build_storage_tensor(var_def)
+            tensor = self._build_storage_tensor(var_def, None)
             # A reference's declared initial value is broadcast to every world; the
             # compiler refuses one that names an entity, so this holds by construction.
             self._validate_world_refs(var_id, tensor)
@@ -328,7 +333,7 @@ class VariableRegistry:
             self._expected_shapes[var_id] = tensor.shape
             self._expected_dtypes[var_id] = tensor.dtype
 
-    def _build_storage_tensor(self, var_def: VariableDef) -> torch.Tensor:
+    def _build_storage_tensor(self, var_def: VariableDef, draws: DrawInstant | None) -> torch.Tensor:
         """Build the initialized storage tensor for one variable definition."""
         shape = self._compute_shape(var_def)
 
@@ -338,7 +343,7 @@ class VariableRegistry:
             default_value = -1 if var_def.default is None else var_def.default
             return torch.full(shape, default_value, device=self.device, dtype=torch.long)
         if var_def.type in ("tensor1d", "tensor2d", "tensor3d", "tensorNd"):
-            return self._initialize_tensor(var_def)
+            return self._initialize_tensor(var_def, draws)
         if var_def.type in ("vecNi", "vecNf", "vec2i", "vec3i", "vec2f", "vec3f"):
             base_default = self._build_vector_default(var_def)
             if len(shape) == 1:
@@ -526,25 +531,32 @@ class VariableRegistry:
             "and not null (-1); worlds are independent"
         )
 
-    def reset_tick_scoped(self) -> None:
+    def draw_initial_values(self, draws: DrawInstant) -> None:
+        """Seed every random-mode variable, of any lifetime, from the owner's world identities."""
+        for var_id, var_def in self._definitions.items():
+            if var_def.initial_value_mode in ("random_normal", "random_uniform"):
+                self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
+
+    def reset_tick_scoped(self, draws: DrawInstant) -> None:
         """Re-initialize tick-lifetime variables."""
-        self._reset_lifetimes({"tick"})
+        self._reset_lifetimes({"tick"}, draws)
 
-    def reset_episode_scoped(self) -> None:
+    def reset_episode_scoped(self, draws: DrawInstant) -> None:
         """Re-initialize tick- and episode-lifetime variables; persistent state is kept."""
-        self._reset_lifetimes({"tick", "episode"})
+        self._reset_lifetimes({"tick", "episode"}, draws)
 
-    def _reset_lifetimes(self, lifetimes: AbstractSet[str]) -> None:
+    def _reset_lifetimes(self, lifetimes: AbstractSet[str], draws: DrawInstant) -> None:
         """A reset IS re-initialization: the declared initializer runs again.
 
         A literal or deterministic mode (zeros/ones/eye) therefore restores the same
-        value; a random mode (random_normal/random_uniform) draws afresh from torch's
-        global RNG, the stream ``seed_all`` seeds and that agent placement also samples,
-        so each reset is reproducible per seed rather than a frozen first draw.
+        value; a random mode (random_normal/random_uniform) draws afresh from `draws`,
+        the instant's identity-keyed VFS draws: world w's value is a function of the run
+        seed, its world ID, its episode sequence, the tick and the variable, and of
+        nothing torch's global stream or another world does.
         """
         for var_id, var_def in self._definitions.items():
             if str(var_def.lifetime) in lifetimes:
-                self._write_storage(var_id, self._build_storage_tensor(var_def))
+                self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
 
     def _persistent_ids(self) -> tuple[str, ...]:
         return tuple(var_id for var_id, var_def in self._definitions.items() if str(var_def.lifetime) == "persistent")
@@ -618,7 +630,7 @@ class VariableRegistry:
             self._write_storage(var_id, state[var_id].to(self.device))
 
     def prepare_native_persistent_state(
-        self, state: Mapping[str, torch.Tensor], *, env: Any, parent_plan: Any
+        self, state: Mapping[str, torch.Tensor], *, env: Any, parent_plan: Any, producer_rows: tuple[int, ...]
     ) -> PreparedNativePersistentState:
         """Own complete target-device payloads before native child installation."""
         from townlet.exploration.rng_custody import process_rng_domain
@@ -645,13 +657,9 @@ class VariableRegistry:
                 participant=self._native_persistent_participant, operation_kind="prepare", lineage=None, cuda_devices=devices
             ):
                 validate_native_population_data(plan=parent_plan, owner=env)
-                self.validate_persistent_state(state)
-                for name in self._persistent_ids():
-                    self._validate_world_refs(name, state[name])
-                owned = {
-                    name: torch.Tensor.clone(torch.Tensor.to(torch.Tensor.detach(state[name]), self.device))
-                    for name in self._persistent_ids()
-                }
+                projected = self.project_persistent_rows(state, producer_rows=producer_rows)
+                # Projection owns fresh storage even when the producer and receiver share a device.
+                owned = {name: value.detach().to(self.device) for name, value in projected.items()}
                 prepared = object.__new__(PreparedNativePersistentState)
                 self._native_persistent_states[prepared] = {
                     "env": weakref.ref(env),
@@ -757,7 +765,21 @@ class VariableRegistry:
             tensor[:copy_len] = default_tensor
         return tensor
 
-    def _initialize_tensor(self, var_def: VariableDef) -> torch.Tensor:
+    def _random_initial(self, var_def: VariableDef, full_shape: tuple[int, ...], kind: str, draws: DrawInstant | None) -> torch.Tensor:
+        """Standard draws of `full_shape` from the variable's own site; zeros before the owner seeds."""
+        if draws is None:
+            return torch.zeros(full_shape, device=self.device, dtype=torch.float32)
+        if draws.worlds != self.num_worlds or not full_shape or full_shape[0] % self.num_worlds:
+            raise RuntimeError(f"Engine defect: random initial value of '{var_def.id}' has shape {full_shape}, not led by its worlds")
+        # Flat item rows are world * items_per_world + slot, so the world-led shape reshapes onto them.
+        world_led = (self.num_worlds, full_shape[0] // self.num_worlds, *full_shape[1:])
+        stream = draws.stream(f"registry-initial-value:{var_def.id}", world_led)
+        like = torch.zeros((), device=self.device)
+        if kind == "normal":
+            return stream.normal(kind, like).reshape(full_shape)
+        return stream.uniform(kind, like).reshape(full_shape)
+
+    def _initialize_tensor(self, var_def: VariableDef, draws: DrawInstant | None) -> torch.Tensor:
         """Initialize tensor variables (tensor1d/2d/3d/Nd) with optional modes."""
         if not var_def.shape:
             raise ValueError(f"Tensor variable '{var_def.id}' is missing required shape")
@@ -788,11 +810,11 @@ class VariableRegistry:
         elif mode == "random_normal":
             mean = float(params.get("mean", 0.0))
             std = float(params.get("std", 1.0))
-            base = torch.normal(mean, std, size=full_shape, device=self.device)
+            base = self._random_initial(var_def, full_shape, "normal", draws) * std + mean
         elif mode == "random_uniform":
             low = float(params.get("low", 0.0))
             high = float(params.get("high", 1.0))
-            base = torch.rand(full_shape, device=self.device) * (high - low) + low
+            base = self._random_initial(var_def, full_shape, "uniform", draws) * (high - low) + low
         else:
             raise ValueError(f"Unknown initial_value_mode '{mode}' for tensor variable '{var_def.id}'")
 

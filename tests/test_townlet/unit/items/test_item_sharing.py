@@ -1,6 +1,7 @@
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.executor import CommandExecutor
 from townlet.items.action_handlers import ItemActionHandler
@@ -36,8 +37,14 @@ def _make_catalog(*, exclusive: bool) -> ItemsCatalogConfig:
 def _make_handler(*, exclusive: bool) -> tuple[ItemManager, InventoryState, ItemActionHandler]:
     catalog = _make_catalog(exclusive=exclusive)
     # S1: two independent single-agent worlds; agent i lives in world i.
-    manager = ItemManager(
-        catalog=catalog, num_worlds=2, substrate=make_grid2d_substrate(), items_per_world=7, device="cpu", symbols=None, vfs_registry=None
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(2),
+        substrate=make_grid2d_substrate(),
+        items_per_world=7,
+        device="cpu",
+        symbols=None,
+        vfs_registry=None,
     )
     inventory = manager.inventory
     handler = ItemActionHandler(
@@ -71,7 +78,7 @@ def test_exclusive_item_leaves_its_world_on_pickup_and_returns_on_drop() -> None
 
     # Dropping returns item to world 0's ground and clears holders
     drop_pos = torch.tensor([1, 0], dtype=torch.float32)
-    assert handler.handle_drop_slot_action(agent_idx=0, slot_idx=0, agent_position=drop_pos, current_tick=2) is True
+    assert handler.handle_drop_slot_action(agent_idx=0, slot_idx=0, agent_position=drop_pos, current_tick=2, meters=meters) is True
     assert manager.worlds[0].active[item.instance_id].position == (1, 0)
     assert item.holder_agent_ids == set()
     assert manager.worlds[0].held == {}
@@ -95,7 +102,7 @@ def test_shared_item_stays_on_the_ground_while_held() -> None:
     assert handler.handle_get_action(agent_idx=0, agent_position=pos, current_tick=1, meters=meters) is False
 
     # Dropping clears the holder; the item stays put
-    assert handler.handle_drop_slot_action(agent_idx=0, slot_idx=0, agent_position=pos, current_tick=2) is True
+    assert handler.handle_drop_slot_action(agent_idx=0, slot_idx=0, agent_position=pos, current_tick=2, meters=meters) is True
     assert item.holder_agent_ids == set()
     assert manager.worlds[0].active[item.instance_id].position == (0, 0)
 

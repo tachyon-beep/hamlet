@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections import OrderedDict
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,8 +14,7 @@ import torch
 from townlet.exploration.rng_custody import process_rng_domain
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.replay_contract import _cpu_archive_data, _ordinary_serializer_cpu_only
-from townlet.training.state import RewardTensor
+from townlet.training.replay_contract import _ordinary_serializer_cpu_only
 
 
 def _exercise(family: str) -> None:
@@ -28,7 +26,7 @@ def _exercise(family: str) -> None:
     origin, healthy = owner(), owner()
     values = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
     scores = torch.tensor([1.0, 2.0])
-    reward = RewardTensor(scores, extrinsic=scores, intrinsic=None, shaping=None, is_composed=False)
+    reward = scores
     for buffer in (origin, healthy):
         buffer.push_recorded(
             values, torch.tensor([0, 1]), reward, values + 1, torch.tensor([False, True]), torch.ones(2, 2, dtype=torch.bool)
@@ -76,13 +74,6 @@ def _exercise(family: str) -> None:
     healthy.observations = healthy.observations.as_subclass(ForeignTensor)
     with pytest.raises(RuntimeError, match="ordinary owned data"):
         healthy.serialize()
-
-
-def test_cpu_archive_requires_attribute_free_ordered_dictionary() -> None:
-    plain = OrderedDict([("value", torch.tensor(1))])
-    assert _cpu_archive_data({"nested": plain}, set())
-    setattr(plain, "diagnostic", "inert marker")
-    assert not _cpu_archive_data({"nested": plain}, set())
 
 
 @pytest.mark.parametrize("key", ("priorities", "unit_ids"))

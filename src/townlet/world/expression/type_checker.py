@@ -21,6 +21,8 @@ Design:
     - Raises TypeCheckError on violations
 """
 
+from collections.abc import Set
+
 from townlet.world.expression.ast_nodes import (
     ASTNode,
     ASTVisitor,
@@ -69,6 +71,7 @@ class TypeChecker(ASTVisitor):
                    Example: {"energy": "float", "target.bar.health": "float"}
         """
         self.schema = schema
+        self._inferred: dict[int, str | None] = {}
 
     def check(self, node: ASTNode) -> str:
         """Type check an AST and return inferred type.
@@ -84,6 +87,50 @@ class TypeChecker(ASTVisitor):
         """
         result = node.accept(self)
         return str(result)
+
+    def check_all(self, node: ASTNode, refused_reads: Set[str]) -> tuple[str | None, tuple[str, ...]]:
+        """Check independent subtrees before their parent, without cascading type errors."""
+        from dataclasses import fields
+
+        inferred: dict[int, str | None] = {}
+        issues: list[str] = []
+
+        def infer(current: ASTNode) -> str | None:
+            refused = isinstance(current, Variable) and current.name in refused_reads
+            if isinstance(current, PathAccess):
+                refused = ".".join(current.segments) in refused_reads
+            if refused:
+                inferred[id(current)] = None
+                return None
+            children: list[ASTNode] = []
+            for field in fields(current):
+                value = getattr(current, field.name)
+                if isinstance(value, ASTNode):
+                    children.append(value)
+                elif isinstance(value, tuple):
+                    children.extend(child for child in value if isinstance(child, ASTNode))
+            child_types = [infer(child) for child in children]
+            result = None
+            if all(kind is not None for kind in child_types):
+                try:
+                    result = str(current.accept(self))
+                except TypeCheckError as error:
+                    issues.append(str(error))
+            inferred[id(current)] = result
+            return result
+
+        self._inferred = inferred
+        try:
+            return infer(node), tuple(dict.fromkeys(issues))
+        finally:
+            self._inferred = {}
+
+    def _child_type(self, node: ASTNode) -> str:
+        if id(node) in self._inferred:
+            kind = self._inferred[id(node)]
+            assert kind is not None
+            return kind
+        return str(node.accept(self))
 
     def visit_constant(self, node: Constant) -> str:
         """Infer type from constant value.
@@ -143,7 +190,7 @@ class TypeChecker(ASTVisitor):
             return self.schema[path_str]
 
         # Handle reference traversal for vfs.*, self.vfs.*, and target.vfs.* roots.
-        resolved = self._resolve_reference_path(node.segments)
+        resolved = self._resolve_reference_path(list(node.segments))
         if resolved is not None:
             return resolved
 
@@ -232,8 +279,8 @@ class TypeChecker(ASTVisitor):
         """
         from townlet.world.expression.ast_nodes import OperatorType
 
-        left_type = node.left.accept(self)
-        right_type = node.right.accept(self)
+        left_type = self._child_type(node.left)
+        right_type = self._child_type(node.right)
 
         # Helper to check if type is numeric (int or float)
         def is_numeric(t: str) -> bool:
@@ -321,7 +368,7 @@ class TypeChecker(ASTVisitor):
         """
         from townlet.world.expression.ast_nodes import OperatorType
 
-        operand_type = node.operand.accept(self)
+        operand_type = self._child_type(node.operand)
 
         # Helper to check if type is numeric (int or float)
         def is_numeric(t: str) -> bool:
@@ -346,7 +393,7 @@ class TypeChecker(ASTVisitor):
         from townlet.world.expression.functions import FUNCTION_SPECS
 
         func = node.function_name
-        arg_types = [arg.accept(self) for arg in node.arguments]
+        arg_types = [self._child_type(arg) for arg in node.arguments]
         spec = FUNCTION_SPECS.get(func)
         if spec is None:
             raise TypeCheckError(f"Unknown function '{func}'")
@@ -376,13 +423,13 @@ class TypeChecker(ASTVisitor):
             - Result type is branch type
         """
         # Check condition is bool
-        cond_type = node.condition.accept(self)
+        cond_type = self._child_type(node.condition)
         if cond_type != "bool":
             raise TypeCheckError(f"If condition must be bool, got {cond_type}")
 
         # Check both branches
-        true_type = node.true_branch.accept(self)
-        false_type = node.false_branch.accept(self)
+        true_type = self._child_type(node.true_branch)
+        false_type = self._child_type(node.false_branch)
 
         # Branches must unify: equal, numeric promotion only if equal, or a reference and its int null.
         unified = branch_type(true_type, false_type)
@@ -402,8 +449,8 @@ class TypeChecker(ASTVisitor):
         Raises:
             TypeCheckError: If base not indexable or index not int
         """
-        _ = node.base.accept(self)  # Ensure base is valid/known in schema
-        index_type = node.index.accept(self)
+        _ = self._child_type(node.base)  # Ensure base is valid/known in schema
+        index_type = self._child_type(node.index)
         if index_type != "int":
             raise TypeCheckError(f"Index access requires int index, got {index_type}")
         # Container element type is unknown; treat as numeric by default for downstream arithmetic.

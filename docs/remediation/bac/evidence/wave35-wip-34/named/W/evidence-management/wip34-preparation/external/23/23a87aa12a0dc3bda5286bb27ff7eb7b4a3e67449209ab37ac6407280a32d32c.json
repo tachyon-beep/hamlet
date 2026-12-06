@@ -1,9 +1,0 @@
-{
-  "schema": "bac-hardware-availability-v1",
-  "worktrees": [
-    {
-      "directory_exists": true,
-      "path": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-fresh-v2-wWrwmTS2/source"
-    }
-  ]
-}

@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.effects.schema import CommandType
-from townlet.items.manager import ItemManager
 from townlet.vfs.namespace import CommandSymbols, Namespace
 
 
@@ -13,7 +14,7 @@ def test_item_interactions_are_compiled():
     """ItemManager compiles interaction commands using CommandCompiler."""
     # Load items_smoke config
     config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.from_yaml(config_path)
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
 
     # The namespace by item profile, as Namespace.of_registry builds it from the compiled roster
     namespace = Namespace(
@@ -23,9 +24,9 @@ def test_item_interactions_are_compiled():
     )
 
     # Create manager with schema
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",

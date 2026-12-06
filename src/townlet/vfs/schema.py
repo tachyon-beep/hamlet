@@ -310,6 +310,7 @@ class WriteSpec(BaseModel):
     )
 
     telemetry_label: str = Field(
+        json_schema_extra={"identity": False},
         min_length=1,
         description="Human-readable audit label emitted with write telemetry",
     )
@@ -384,6 +385,7 @@ class VariableDef(BaseModel):
     semantic_type: SemanticType | None = None
 
     exposed_to: list[str] = Field(
+        json_schema_extra={"identity_unordered": True},
         default_factory=list,
         description="Direct policy exposure selection, independent of agent-read permission",
     )
@@ -419,9 +421,13 @@ class VariableDef(BaseModel):
         description="Lifetime: tick (recomputed each step), episode (persistent within episode), or persistent (survives episodes)",
     )
 
-    readable_by: list[Literal["engine", "agent"]] = Field(description="Static readers: engine is required; agent is optional")
+    readable_by: list[Literal["engine", "agent"]] = Field(
+        json_schema_extra={"identity_unordered": True}, description="Static readers: engine is required; agent is optional"
+    )
 
-    writable_by: list[Literal["engine"]] = Field(description="Static writers: engine, or explicit empty list for immutable state")
+    writable_by: list[Literal["engine"]] = Field(
+        json_schema_extra={"identity_unordered": True}, description="Static writers: engine, or explicit empty list for immutable state"
+    )
 
     default: Any = Field(
         description="Default value (type depends on 'type' field)",
@@ -448,6 +454,7 @@ class VariableDef(BaseModel):
     )
 
     description: str | None = Field(
+        json_schema_extra={"identity": False},
         default=None,
         description="Human-readable description of this variable",
     )

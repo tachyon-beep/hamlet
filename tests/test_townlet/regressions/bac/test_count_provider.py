@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import importlib
 import importlib.util
-import json
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,36 +12,29 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
+from townlet.exploration.count_based import COUNT_STATE_SCHEMA
 
 
 def _policy(width: float, capacity: int, scope: str | None, weight: float) -> ResolvedExplorationPolicy:
-    manifest = Path(__file__).resolve().parents[2] / "fixtures/bac_curiosity_pre_scope/manifest.json"
-    effective = json.loads(manifest.read_text())["artifacts"][0]["effective_run"]
-    training = copy.deepcopy(effective["training"])
-    drive = copy.deepcopy(effective["exploration"]["authored_parameters"]["drive_intrinsic"])
-    options = {"providers": {"count_based": {"quantization_width": width, "max_entries": capacity}}}
-    if scope is not None:
-        options["curiosity_scope"] = {"scope": scope}
-    training["population"]["size"] = 3
-    training["replay_buffer"].update(batch_size=2, min_size=2, capacity=64)
-    training["exploration"].update(epsilon_start=0.4, epsilon_end=0.1, epsilon_decay=0.5)
-    training["intrinsic"]["initial_weight"] = weight
-    training["bac_options"] = options
-    drive["strategy"] = "count_based"
+    level = Path("configs/test/token_set_smoke/levels/L0_test")
+    behaviour = learner_dto(level).behaviour.model_copy(update={"start": 0.4, "end": 0.1, "decay": 0.5})
+    drive = declare_intrinsic(
+        "count_based",
+        scope="shared" if scope is None else scope,
+        initial_weight=weight,
+        quantization_width=width,
+        max_entries=capacity,
+    )
     policy = resolve_exploration_policy(
-        IntrinsicStrategyConfig.model_validate(drive), TrainingV2Config.model_validate(training), BaCOptions.model_validate(options)
+        drive,
+        behaviour=behaviour,
+        worlds=run_dto(level).identity.worlds,
+        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
     )
     assert policy.provider_parameters == {"quantization_width": width, "max_entries": capacity}
-    assert policy.to_dict()["raw_provider_parameters"] == {
-        key: drive[key] for key in ("rnd_config", "adaptive_config", "count_config", "icm_config")
-    }
-    assert policy.parameter_units["quantization_width"] == "observation_units/bin"
-    assert policy.parameter_units["max_entries"] == "LRU_keys"
-    assert policy.field_roles["provider_parameters.quantization_width"].origin == "bac_options.providers.count_based.quantization_width"
     return policy
 
 
@@ -154,7 +146,7 @@ def test_count_capacity_and_restore():
     assert _reward(provider, [0.25], True).item() == pytest.approx(1 / math.sqrt(2))
     provider.decay_epsilon()
     saved = provider.checkpoint_state()
-    assert saved["schema_version"] == "count-state-v1"
+    assert saved["schema_version"] == COUNT_STATE_SCHEMA
     assert saved["policy_identity"] == policy.policy_identity
     assert saved["policy"] == policy.to_dict()
     assert (saved["quantization_width"], saved["max_entries"], saved["eviction_count"]) == (0.25, 2, 1)
@@ -204,7 +196,7 @@ def test_count_corrupt_restore_is_atomic(corruption: str):
     elif corruption == "bad_bin":
         broken["counts"] = {(False,): 1, (1,): 1}
     elif corruption == "policy":
-        broken["policy"]["provider_parameters"]["quantization_width"] = 1.0
+        broken["policy"]["authored_parameters"]["drive_intrinsic"]["count_config"]["quantization_width"] = 1.0
     else:
         field, value = {
             "identity": ("policy_identity", "0" * 64),
@@ -223,11 +215,7 @@ def test_count_corrupt_restore_is_atomic(corruption: str):
 
 def test_count_instances_and_checkpoints_own_their_state():
     policy = _policy(0.25, 2, "per_world", 1.0)
-    assert (policy.curiosity_scope, policy.seed_policy, policy.scope_guarantee) == (
-        "per_world",
-        "world_id_derived_v1",
-        "world_id_owned_state",
-    )
+    assert (policy.curiosity_scope, policy.scope_guarantee) == ("per_world", "world_id_owned_state")
     first, second = _provider(policy), _provider(policy)
     _reward(first, [0.0], True)
     assert _reward(second, [0.0], True).item() == 1.0
@@ -236,7 +224,7 @@ def test_count_instances_and_checkpoints_own_their_state():
     original = copy.deepcopy(second.checkpoint_state())
     saved["counts"][(0,)] = 100
     saved["lru"].append((99,))
-    saved["policy"]["authored_parameters"]["bac_options"]["providers"]["count_based"]["max_entries"] = 99
+    saved["policy"]["authored_parameters"]["drive_intrinsic"]["count_config"]["max_entries"] = 99
     assert first.checkpoint_state() == original
     assert second.checkpoint_state() == original
     assert _reward(first, [0.0], True).item() == pytest.approx(1 / math.sqrt(2))
@@ -278,12 +266,13 @@ def test_count_constructor_refuses_invalid_or_policy_divergent_configuration(wid
 
 def test_count_legal_actions_epsilon_and_zero_weight_stay_finite():
     policy = _policy(0.25, 2, None, 0.0)
-    assert (policy.curiosity_scope, policy.scope_origin, policy.seed_policy) == ("shared", "bac-options-v1", "legacy_shared_v1")
+    assert policy.curiosity_scope == "shared"
     provider = _provider(policy)
     actions = provider.select_actions(
         torch.tensor([[100.0, 1.0, 99.0], [100.0, 99.0, 1.0]]),
         SimpleNamespace(epsilons=torch.tensor([1.0, 0.0])),
         action_masks=torch.tensor([[False, True, False], [False, False, True]]),
+        draws=torch.rand(2, 2),
     )
     assert actions.tolist() == [1, 2]
     for _ in range(4):

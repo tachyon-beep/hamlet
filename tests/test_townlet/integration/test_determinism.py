@@ -7,14 +7,10 @@ Two pins:
    trace across runs. This is the by-hand experiment from the issue (verified
    2026-08-11), formalized so the differential harness can rely on it.
 
-2. **Spawn placement is independent of Python's global `random` state** — the
-   collision-exhaustion fallback in `randomize_affordance_positions` used
-   `random.shuffle` off the global RNG. The pin forces both enumeration fallbacks
-   (14 affordances on a 4×4 copy of the grid, so 10 with-replacement attempts at
-   distinct affordance cells always collide, and 45 worlds' agents share the two
-   free cells) and perturbs the global `random` stream differently between two
-   otherwise-identical runs: placements must not move. Reverting the fix
-   (torch.randperm → random.shuffle) fails this test by name.
+2. **Placement is independent of Python's global `random` state.** Perturb that
+   stream between two otherwise-identical runs of 45 worlds in a crowded grid.
+   Every world's affordances and spawn must remain unchanged, and each layout
+   must leave its own spawn cell free.
 """
 
 from __future__ import annotations
@@ -35,7 +31,7 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 SOURCE_PACK = Path("configs/default_curriculum")
-L0 = "L0_0_minimal"
+L1 = "L1_full_observability"
 
 
 @pytest.fixture(scope="module")
@@ -44,18 +40,18 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     # the sampled actions recharge a world. Give each lane enough starting energy.
     pack = tmp_path_factory.mktemp("forty-step-trace") / "default_curriculum"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    bars_path = pack / "levels" / L0 / "bars.yaml"
+    bars_path = pack / "levels" / L1 / "bars.yaml"
     bars = yaml.safe_load(bars_path.read_text())
     energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
     energy["initial"] = energy["bounds"]["max"] = 4.0
     bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
-    return UniverseCompiler().compile(pack, primary_level=L0, use_cache=False)
+    return UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
 
 
 def _worlds(universe: CompiledUniverse, count: int, device: str, seed: int):
     ids = tuple(f"trace-world-{lane}" for lane in range(count))
     return universe.create_environment(
-        level_name=L0,
+        level_name=L1,
         num_agents=count,
         device=torch.device(device),
         world_roster=WorldRosterDeclaration(ids),
@@ -116,24 +112,24 @@ def crowded_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniver
     """default_curriculum on a 4x4 grid: 14 affordances + one agent fit 16 cells, barely."""
     pack = tmp_path_factory.mktemp("crowded") / "default_curriculum"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    stratum = pack / "stratum.yaml"
-    stratum.write_text(stratum.read_text().replace("width: 8", "width: 4").replace("height: 8", "height: 4"))
-    return UniverseCompiler().compile(pack, primary_level=L0, use_cache=False)
+    arena = pack / "levels" / L1 / "arena.yaml"
+    arena.write_text(arena.read_text().replace("size: 8", "size: 4"))
+    return UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
 
 
-def _forced_fallback_placement(universe: CompiledUniverse, perturb: int) -> tuple[list, dict[str, list]]:
+def _crowded_placement(universe: CompiledUniverse, perturb: int) -> tuple[list, dict[str, list]]:
     seed_all(42)
     # Perturb ONLY Python's global RNG. If any placement path still consumes it,
     # the two runs of this helper diverge.
     random.seed(perturb)
     env = _worlds(universe, 45, "cpu", 42)
     start_manual_episode(env, training_seed=42)
-    assert env.randomize_affordances
-    affordance_cells = {tuple(pos.tolist()) for pos in env.affordances.values()}
-    assert len(affordance_cells) == len(env.affordances), "affordances must take distinct cells"
-    assert not affordance_cells & {tuple(row) for row in env.positions.tolist()}, "an agent spawned on an affordance"
-    return env.positions.tolist(), {name: pos.tolist() for name, pos in env.affordances.items()}
+    for lane, spawn in enumerate(env.positions):
+        affordance_cells = {tuple(pos[lane].tolist()) for _, pos in env.affordance_layout.items()}
+        assert len(affordance_cells) == len(env.affordance_slots), "affordances must take distinct cells"
+        assert tuple(spawn.tolist()) not in affordance_cells, "an agent spawned on an affordance"
+    return env.positions.tolist(), {name: pos.tolist() for name, pos in env.affordance_layout.items()}
 
 
 def test_spawn_placement_ignores_global_random_state(crowded_universe: CompiledUniverse) -> None:
-    assert _forced_fallback_placement(crowded_universe, 111) == _forced_fallback_placement(crowded_universe, 222)
+    assert _crowded_placement(crowded_universe, 111) == _crowded_placement(crowded_universe, 222)

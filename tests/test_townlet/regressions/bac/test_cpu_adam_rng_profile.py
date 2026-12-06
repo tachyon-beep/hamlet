@@ -19,10 +19,8 @@ import pytest
 import torch
 import torch.optim.optimizer as optimizer_module
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.agent.optimizer_factory import OptimizerFactory
-from townlet.config.bac_options import BaCOptions, resolve_bac_options
-from townlet.config.brain_config import apply_training_overrides
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
 from townlet.config.exploration_policy import resolve_exploration_policy
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.icm import ICMExploration
@@ -142,6 +140,7 @@ def _construct(family, compiled):
     common = dict(obs_dim=width, device=torch.device("cpu"), rng=None, service_clock_unit="vector_tick")
     if family == "rnd":
         owner = RNDExploration(
+            cardinality=256,
             **common,
             embed_dim=8,
             learning_rate=0.001,
@@ -153,6 +152,7 @@ def _construct(family, compiled):
         parameters, optimizer = list(owner.predictor_network.parameters()), owner.optimizer
     elif family == "adaptive":
         owner = AdaptiveIntrinsicExploration(
+            cardinality=256,
             **common,
             embed_dim=8,
             rnd_learning_rate=0.001,
@@ -170,34 +170,25 @@ def _construct(family, compiled):
         )
         parameters, optimizer = list(owner.rnd.predictor_network.parameters()), owner.rnd.optimizer
     elif family == "icm":
-        data = resolve_bac_options(selected.training.bac_options, training=selected.training).options.model_dump(exclude_none=True)
-        data["curiosity_scope"] = {"scope": "shared", "seed_policy": "legacy_shared_v1"}
         policy = resolve_exploration_policy(
-            drive_intrinsic=IntrinsicStrategyConfig(strategy="icm", base_weight=1.0, apply_modifiers=[]),
-            training=selected.training,
-            options=BaCOptions.model_validate(data),
+            declare_intrinsic("icm", scope="shared", base_weight=1.0),
+            behaviour=selected.learner.behaviour,
+            worlds=selected.run.identity.worlds,
+            max_episode_length=selected.curriculum.curriculum.episode.time_limit,
         )
         provider = dict(policy.provider_parameters)
-        assert set(provider) == {
-            "feature_dim",
-            "hidden_dim",
-            "learning_rate",
-            "inverse_weight",
-            "forward_weight",
-            "training_batch_size",
-            "max_pending_transitions",
-        }
-        owner = ICMExploration(policy, **common, action_dim=actions, **provider)
+        provider["training_batch_size"] = provider.pop("predictor_batch_size")
+        owner = ICMExploration(policy, **common, action_dim=actions, max_pending_transitions=policy.max_pending_rows, **provider)
         parameters = [p for module in (owner.encoder, owner.inverse_model, owner.forward_model) for p in module.parameters()]
         optimizer = owner.optimizer
     else:
         assert family == "q_factory"
-        brain = apply_training_overrides(compiled.brain, selected.training)
-        assert brain.optimizer.type == "adam" and brain.optimizer.schedule.type == "constant"
-        assert brain.optimizer.learning_rate == 0.0001 and brain.optimizer.weight_decay == 0.0
+        config = selected.learner.optimizer
+        assert config.type == "adam" and config.schedule.type == "constant"
+        assert config.learning_rate == 0.0001 and config.weight_decay == 0.0
         owner = torch.nn.Linear(width, actions, device=torch.device("cpu"))
         parameters = list(owner.parameters())
-        optimizer, scheduler = OptimizerFactory.build(config=brain.optimizer, parameters=owner.parameters())
+        optimizer, scheduler = OptimizerFactory.build(config=config, parameters=owner.parameters())
         assert scheduler is None
     print(f"CPU_ADAM family={family} dynamo_after_constructor={'torch._dynamo' in sys.modules}")
     return owner, parameters, optimizer

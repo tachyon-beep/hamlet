@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from townlet.config.arena_config import grid_axis_sizes
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
-from townlet.universe.validation.feasibility import grid_capacity_for_substrate
 
 if TYPE_CHECKING:
     from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -74,15 +75,14 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
             location=locate(source_map, "variables", f"{experiment_dir}:1"),
         )
 
-    grid_capacity = grid_capacity_for_substrate(raw.stratum.stratum.substrate)
-    if grid_capacity is not None and grid_capacity > MAX_GRID_CELLS:
-        errors.add(
-            f"Substrate grid size exceeds safety limit for v2.1 configs: {grid_capacity} cells (max {MAX_GRID_CELLS}).",
-            code=ErrorCode.GRID_SIZE_LIMIT_EXCEEDED,
-            location=locate(source_map, "stratum", str(experiment_dir / "stratum")),
-        )
-
     for level_name, level in raw.levels.items():
+        axes = grid_axis_sizes(level.arena)
+        if axes is not None and (grid_capacity := math.prod(axes)) > MAX_GRID_CELLS:
+            errors.add(
+                f"Substrate grid size exceeds safety limit for v2.1 configs: {grid_capacity} cells (max {MAX_GRID_CELLS}).",
+                code=ErrorCode.GRID_SIZE_LIMIT_EXCEEDED,
+                location=locate(source_map, f"levels/{level_name}/arena", str(experiment_dir / "levels" / level_name / "arena.yaml")),
+            )
         if level.items_appearance is None:
             continue
 

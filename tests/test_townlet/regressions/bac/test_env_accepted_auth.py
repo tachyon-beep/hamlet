@@ -90,13 +90,13 @@ def test_actual_env_lifecycle_prerequisite_without_public_validator(compiled):
     assert initial["kind"] == "INITIAL"
     assert initial["accepted_bindings"] == []
     assert initial["accepted_episode_seqs"] == dict.fromkeys(IDS, 0)
-    reservation = run.env.prepare_episode(batch_episode=1, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
     run.env.validate_episode_reservation(reservation)
     receipt = run.env.reset(reservation=reservation)
     first = receipt.accepted
     assert isinstance(first, WorldAcceptedEpisode)
     assert first.world_ids == IDS and first.world_episode_seqs == (1, 1)
-    assert first.batch_episode == 1
+    assert first.batch_episode == 0
     assert run.env.world_phase == "active-awaiting-activation"
     assert receipt.observation is not None
     run.adopt_reset(reservation, receipt, retired_world_ids=())
@@ -107,11 +107,11 @@ def test_actual_env_lifecycle_prerequisite_without_public_validator(compiled):
     )
     run.step()
     assert bool((run.env.step_counts > 0).all())
-    _, closure, dispositions = run.close(1, run.env.world_ids)
+    _, closure, dispositions = run.close(0, run.env.world_ids)
     assert run.env.world_phase == "closed-awaiting-release"
-    run.release_closed(1, closure, dispositions)
+    run.release_closed(0, closure, dispositions)
     assert run.env.world_phase == "released-completed"
-    second = run.reset(2, retired_world_ids=())[1].accepted
+    second = run.reset(1, retired_world_ids=())[1].accepted
     assert second is not first
     assert second.world_ids == IDS and second.world_episode_seqs == (2, 2)
     assert dict(run.env.accepted_episode_seqs) == dict.fromkeys(IDS, 2)
@@ -119,7 +119,7 @@ def test_actual_env_lifecycle_prerequisite_without_public_validator(compiled):
 
 def test_public_authentication_accepts_real_token_repeatedly_without_reset(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    accepted = run.reset(1, retired_world_ids=())[1].accepted
+    accepted = run.reset(0, retired_world_ids=())[1].accepted
     _pure_validation(run.env, accepted)
     run.step()
     _pure_validation(run.env, accepted)
@@ -128,7 +128,7 @@ def test_public_authentication_accepts_real_token_repeatedly_without_reset(compi
 @pytest.mark.parametrize("kind", ["copy", "constructed", "duck", "none", "changed_case", "changed_unicode"])
 def test_public_authentication_refuses_unissued_identity_purely(compiled, kind):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    accepted = run.reset(1, retired_world_ids=())[1].accepted
+    accepted = run.reset(0, retired_world_ids=())[1].accepted
     if kind == "copy":
         candidate = replace(accepted)
     elif kind == "constructed":
@@ -150,8 +150,8 @@ def test_public_authentication_refuses_unissued_identity_purely(compiled, kind):
 def test_public_authentication_refuses_foreign_env_with_same_public_identity(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
     foreign = _Run(_env(compiled), **_baseline_inputs(compiled))
-    accepted = run.reset(1, retired_world_ids=())[1].accepted
-    other = foreign.reset(1, retired_world_ids=())[1].accepted
+    accepted = run.reset(0, retired_world_ids=())[1].accepted
+    other = foreign.reset(0, retired_world_ids=())[1].accepted
     assert accepted.world_ids == other.world_ids
     assert accepted.world_episode_seqs == other.world_episode_seqs
     assert accepted.batch_episode == other.batch_episode
@@ -164,11 +164,11 @@ def test_public_authentication_refuses_foreign_env_with_same_public_identity(com
 
 def test_public_authentication_refuses_stale_token_after_valid_boundary_and_fresh_reset(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    old = run.reset(1, retired_world_ids=())[1].accepted
+    old = run.reset(0, retired_world_ids=())[1].accepted
     run.step()
-    _, closure, dispositions = run.close(1, run.env.world_ids)
-    run.release_closed(1, closure, dispositions)
-    current = run.reset(2, retired_world_ids=())[1].accepted
+    _, closure, dispositions = run.close(0, run.env.world_ids)
+    run.release_closed(0, closure, dispositions)
+    current = run.reset(1, retired_world_ids=())[1].accepted
     assert current.world_episode_seqs == (2, 2)
     _pure_refusal(run.env, old)
     _pure_validation(run.env, current)
@@ -186,7 +186,7 @@ def test_public_authentication_preserves_exact_case_and_unicode_ids(compiled, id
         lane_world_ids=ids,
     )
     run = _Run(env, **_baseline_inputs(compiled))
-    accepted = run.reset(1, retired_world_ids=())[1].accepted
+    accepted = run.reset(0, retired_world_ids=())[1].accepted
     _pure_validation(env, accepted)
     assert accepted.world_ids == ids
     assert env.world_ids == ids
@@ -204,7 +204,7 @@ def test_initial_has_no_accepted_token_to_authenticate(compiled):
 
 def test_public_authentication_requires_explicit_keyword_argument(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    accepted = run.reset(1, retired_world_ids=())[1].accepted
+    accepted = run.reset(0, retired_world_ids=())[1].accepted
     method = _validator(run.env)
     before = _snapshot(run.env)
     with pytest.raises(TypeError):
@@ -216,7 +216,7 @@ def test_public_authentication_requires_explicit_keyword_argument(compiled):
 
 def test_identity_authentication_does_not_activate_or_release_phase_permissions(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=1, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
     receipt = run.env.reset(reservation=reservation)
     accepted = receipt.accepted
     _pure_validation(run.env, accepted)
@@ -232,23 +232,23 @@ def test_identity_authentication_does_not_activate_or_release_phase_permissions(
     )
     _pure_validation(run.env, accepted)
     run.step()
-    _, closure, dispositions = run.close(1, run.env.world_ids)
+    _, closure, dispositions = run.close(0, run.env.world_ids)
     _pure_validation(run.env, accepted)
     before = _snapshot(run.env)
     with pytest.raises(ValueError):
         run.env.step(torch.zeros(2, dtype=torch.long), vector_step=_unissued_step())
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=2, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release)
     with pytest.raises(ValueError):
-        run.completed((1,))
+        run.completed((0,))
     _same(before, _snapshot(run.env))
-    run.release_closed(1, closure, dispositions)
+    run.release_closed(0, closure, dispositions)
     _pure_validation(run.env, accepted)
 
 
 def test_identity_authentication_keeps_quarantine_and_physics_refusal(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    accepted = run.reset(1, retired_world_ids=())[1].accepted
+    accepted = run.reset(0, retired_world_ids=())[1].accepted
     run.env.abandon_episode(accepted=accepted, reason="runtime_failure")
     assert run.env.world_phase == "quarantined"
     method = _validator(run.env)

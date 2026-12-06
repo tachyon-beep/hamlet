@@ -7,6 +7,7 @@ import torch
 import yaml
 from test_successor_producer import _write, _write_pack
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
@@ -55,25 +56,36 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
     token["interactions"]["inventory_commands"] = [{"name": "POLISH", "effects": effect}]
     token["interactions"]["local_commands"] = [{"name": "TOUCH", "effects": effect}]
     _write(pack / "items.yaml", items)
-    training_path = pack / "levels" / "L0" / "training.yaml"
-    training = yaml.safe_load(training_path.read_text())
-    training["training"]["population"]["size"] = 4
-    training["training"]["randomize_affordances"] = spatial
-    _write(training_path, training)
+    level = pack / "levels" / "L0"
+    documents = read_level_documents(level)
+    documents["run"]["identity"]["worlds"] = 4
+    write_level_documents(level, documents)
     if spatial:
         stratum = yaml.safe_load((pack / "stratum.yaml").read_text())
         stratum["stratum"]["substrate"] = {
             "type": "grid",
             "grid": {
                 "topology": "square",
-                "width": 8,
-                "height": 8,
-                "boundary": "clamp",
                 "distance_metric": "manhattan",
                 "diagonals": False,
             },
         }
         _write(pack / "stratum.yaml", stratum)
+        _write(
+            level / "arena.yaml",
+            {
+                "arena": {
+                    "blocked": [],
+                    "axes": [{"size": 8, "boundary": "clamp"}] * 2,
+                    "zones": {},
+                    "placement": {
+                        "resample": "every_episode",
+                        "affordances": {name: {"type": "random", "zone": None} for name in documents["curriculum"]["enabled_affordances"]},
+                    },
+                    "spawn": {"type": "random", "zone": None, "avoid_affordances": True},
+                }
+            },
+        )
         bars_path = pack / "levels" / "L0" / "bars.yaml"
         bars = yaml.safe_load(bars_path.read_text())
         bars["bars"]["meters"][1]["depletion"]["move"] = 0.1
@@ -82,24 +94,26 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
         _write(
             pack / "transition_rules.yaml",
             {
-                "version": "1.0",
-                "transition_rules": [
-                    {
-                        "id": "authored_early_death",
-                        "phase": "apply_transition_rules",
-                        "condition": "(agent_id < 2) and (tick >= 1)",
-                        "writes": [
-                            {
-                                "variable_id": "bar.energy",
-                                "expression": "0.0",
-                                "composition": "overwrite",
-                                "condition": None,
-                                "clamp": None,
-                                "effect": None,
-                            }
-                        ],
-                    }
-                ],
+                "transition_rules": {
+                    "version": "1.0",
+                    "transition_rules": [
+                        {
+                            "id": "authored_early_death",
+                            "phase": "apply_transition_rules",
+                            "condition": "(agent_id < 2) and (tick >= 1)",
+                            "writes": [
+                                {
+                                    "variable_id": "bar.energy",
+                                    "expression": "0.0",
+                                    "composition": "overwrite",
+                                    "condition": None,
+                                    "clamp": None,
+                                    "effect": None,
+                                }
+                            ],
+                        }
+                    ],
+                }
             },
         )
     universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
@@ -164,14 +178,10 @@ def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path
     for _ in range(3):
         _, _, _, info = _step(env, advance, [action, action, "WAIT", "WAIT"])
         _assert_snapshot(env, slice(0, 2), frozen)
-    assert info["newly_retired"].tolist() == [False, False, True, True]
-    assert info["newly_terminal"].tolist() == [False, False, True, True]
+    # Passing the six-step cap ends no world: the live rows keep stepping.
+    assert not info["newly_terminal"].any()
     assert info["step_counts"].tolist() == [2, 2, 6, 6]
-    all_frozen = _snapshot(env, slice(None))
-    assert env.dones.all()
-    with pytest.raises(ValueError, match="at least one active physical world"):
-        _step(env, advance, [action] * 4)
-    _assert_snapshot(env, slice(None), all_frozen)
+    assert env.dones.tolist() == [True, True, False, False]
     assert torch.equal(terminal["successor_action_masks"], historical)
 
 
@@ -190,17 +200,13 @@ def _movement_names(env: VectorizedHamletEnv) -> list[str]:
     return names
 
 
-@pytest.mark.parametrize("terminal", [True, False], ids=["authored", "retirement"])
 @pytest.mark.parametrize("inactive_move", [True, False], ids=["move", "wait"])
-def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path, terminal: bool, inactive_move: bool) -> None:
-    env, advance = _environment(tmp_path, spatial=True, exclusive=True, terminal=terminal)
+def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path, inactive_move: bool) -> None:
+    env, advance = _environment(tmp_path, spatial=True, exclusive=True, terminal=True)
     _step(env, advance, ["WAIT"] * 4)
     before = env.positions.clone()
-    final_tick = 2 if terminal else 6
-    for _ in range(final_tick - 1):
-        before = env.positions.clone()
-        _, _, _, info = _step(env, advance, _movement_names(env))
-        assert env.positions.ne(before).any(dim=1).all()
+    _, _, _, info = _step(env, advance, _movement_names(env))
+    assert env.positions.ne(before).any(dim=1).all()
     assert info["active_on_entry"].all()
     assert info["newly_terminal"][:2].all()
     assert env._velocity[:2].ne(0).any(dim=1).all()
@@ -210,15 +216,10 @@ def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path
     following = _movement_names(env)
     if not inactive_move:
         following[:2] = ["WAIT", "WAIT"]
-    if terminal:
-        _, _, _, info = _step(env, advance, following)
-        assert not info["newly_terminal"].any()
-        assert env.positions[2:].ne(live_before).any(dim=1).all()
-        torch.testing.assert_close(env.meters[2:, env.meter_name_to_index["health"]], health_before[2:] - 0.1)
-    else:
-        assert env.dones.all()
-        with pytest.raises(ValueError, match="at least one active physical world"):
-            _step(env, advance, following)
+    _, _, _, info = _step(env, advance, following)
+    assert not info["newly_terminal"].any()
+    assert env.positions[2:].ne(live_before).any(dim=1).all()
+    torch.testing.assert_close(env.meters[2:, env.meter_name_to_index["health"]], health_before[2:] - 0.1)
     _assert_snapshot(env, slice(0, 2), frozen)
 
 

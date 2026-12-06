@@ -27,7 +27,6 @@ def receipt():
         weights=np.array([1.0], dtype=np.float64),
         population_size=1,
         conditional_draw_probabilities=np.array([1.0], dtype=np.float64),
-        mode="uniform_without_replacement",
         objective_unit="transition",
         weight_rule="unit",
     )
@@ -42,9 +41,6 @@ def batch(recurrent: bool):
         observations=observations,
         actions=torch.zeros(shape, dtype=torch.int64),
         rewards=torch.ones(shape),
-        rewards_extrinsic=None,
-        rewards_intrinsic=torch.full(shape, 17.0),
-        rewards_shaping=None,
         next_observations=observations + 1,
         dones=torch.zeros(shape, dtype=torch.bool),
         next_action_masks=torch.tensor([True, False]).expand(*shape, 2).clone(),
@@ -162,8 +158,7 @@ def test_batch_owns_historical_values_without_recomposing_rewards(recurrent):
     original.rewards.fill_(-4)
     assert copied.observations.sum() == 0
     assert copied.next_action_masks[..., 0].all()
-    assert copied.rewards.eq(1).all() and copied.rewards_intrinsic.eq(17).all()
-    assert copied.rewards_extrinsic is None and copied.rewards_shaping is None
+    assert copied.rewards.eq(1).all()
     assert copied.unit_ids.tolist() == [23]
 
 
@@ -172,7 +167,7 @@ def test_legality_provenance_covers_real_non_loss_rows():
     original = batch(True)
     provenance = original.legality_recorded.clone()
     provenance[0, 0] = False  # Real history despite anchor-only loss.
-    with pytest.raises(rc.HistoricalLegalityUnavailable, match="archiv"):
+    with pytest.raises(rc.HistoricalLegalityUnavailable, match="unrecorded real successor legality"):
         replace(original, legality_recorded=provenance)
     with pytest.raises((TypeError, ValueError), match="next_action_masks"):
         replace(original, next_action_masks=None)
@@ -226,9 +221,19 @@ def test_batch_and_receipt_reject_corruption_without_mutation():
 
 def test_request_readiness_diagnostics_are_typed():
     rc, _ = api()
-    request = rc.ReplayRequest(1, 8, 0, "uniform_without_replacement", "adaptive_prefix", "anchor_transition")
+    request = rc.SequentialReplayRequest(
+        1,
+        0,
+        8,
+        rc.SequentialUniformReplayPolicy(
+            type="sequential_uniform",
+            sequence_mode="adaptive_prefix",
+            retention_mode="transition_tail",
+            sequence_objective="anchor_transition",
+        ),
+    )
     assert request.sequence_length == 8
-    ready = rc.ReplayReadiness(False, 1, 0, "capacity_window_impossible")
+    ready = rc.ReplayReadiness(False, 1, 0, "window_unavailable")
     assert ready.retained_transitions == 1 and ready.sampleable_units == 0
     with pytest.raises(ValueError, match="batch_size"):
         replace(request, batch_size=True)
@@ -265,7 +270,7 @@ def test_refuses_post_terminal_experience():
         replace(original, dones=torch.tensor([[True, False, False]]))
 
 
-@pytest.mark.parametrize("field", ["observations", "rewards", "rewards_intrinsic", "weights"])
+@pytest.mark.parametrize("field", ["observations", "rewards", "weights"])
 def test_batch_preserves_storage_and_estimator_dtypes(field):
     original = batch(False)
     wrong = getattr(original, field).double()

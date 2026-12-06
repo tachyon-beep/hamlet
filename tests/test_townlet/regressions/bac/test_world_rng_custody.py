@@ -28,10 +28,8 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.exploration import rnd as rnd_module
 from townlet.exploration import rng_custody as custody_module
 from townlet.exploration import world_curiosity_state as world_state
@@ -208,39 +206,11 @@ def compiled() -> Any:
 
 def _resolved_rnd(selected: Any, scope: str) -> ResolvedExplorationPolicy:
     """Assemble genuine DTOs from the published current resolver recipe."""
-    drive_data = selected.drive.intrinsic.model_dump()
-    drive_data["strategy"] = "rnd"
-    training_data = deepcopy(selected.training.model_dump())
-    training_data["replay_buffer"]["batch_size"] = 2
-    intrinsic = training_data["intrinsic"]
-    intrinsic["rnd"]["feature_dim"] = 4
-    intrinsic["rnd"]["learning_rate"] = 0.001
-    intrinsic["initial_weight"] = 0.4
-    intrinsic["survival_window"] = 10
-    intrinsic["min_survival_fraction"] = 0.01
-    intrinsic["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training_data["training_loop"]["max_steps_per_episode"] = 20
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": scope, "seed_policy": "world_id_derived_v1" if scope == "per_world" else "legacy_shared_v1"},
-            "provider_parameter_source": "training",
-            "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-            "providers": {
-                "count_based": {"quantization_width": 0.125, "max_entries": 4},
-                "icm": {
-                    "feature_dim": 4,
-                    "hidden_dim": 8,
-                    "learning_rate": 0.001,
-                    "inverse_weight": 0.8,
-                    "forward_weight": 0.2,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                },
-            },
-        }
-    )
     return resolve_exploration_policy(
-        IntrinsicStrategyConfig.model_validate(drive_data), TrainingV2Config.model_validate(training_data), options
+        declare_intrinsic("rnd", scope=scope),
+        behaviour=selected.learner.behaviour,
+        worlds=selected.run.identity.worlds,
+        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
     )
 
 

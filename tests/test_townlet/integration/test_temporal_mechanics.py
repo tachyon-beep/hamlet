@@ -48,7 +48,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_affordances_yaml
+from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_affordances_yaml, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 
@@ -115,7 +115,7 @@ JOB_OPEN_HOUR = 10  # inside the shipped 9-17 schedule
 
 
 def _decay_per_interacting_tick(env, meter: str) -> float:
-    """Decay a meter suffers on a tick spent interacting: `passive` + `interact`.
+    """Net decay on an interaction tick, including natural recovery.
 
     Read from the compiled pack rather than frozen as a literal. The fixture
     below AUTHORS every affordance parameter it asserts on; the depletion rates
@@ -124,7 +124,7 @@ def _decay_per_interacting_tick(env, meter: str) -> float:
     """
     for bar in env.bars_config.meters:
         if bar.name == meter:
-            return float(bar.depletion.passive) + float(bar.depletion.interact)
+            return float(bar.depletion.passive) + float(bar.depletion.interact) - float(bar.recovery.natural)
     raise AssertionError(f"meter '{meter}' not found in the compiled bars config")
 
 
@@ -189,14 +189,14 @@ def multitick_env(cpu_env_factory, temporal_pack_dir):
     return cpu_env_factory(config_dir=temporal_pack_dir, level_name=TEMPORAL_LEVEL, num_agents=1)
 
 
-def _free_cell(env) -> torch.Tensor:
+def _free_cell(env, lane) -> torch.Tensor:
     """A grid cell with no affordance on it.
 
     Affordance placement is not stable across resets, so a hardcoded "empty"
     cell is a coin flip: this test file previously used [3, 3] and passed or
     failed depending on where deployment happened to put things that run.
     """
-    occupied = {tuple(int(v) for v in pos.tolist()) for pos in env.affordances.values()}
+    occupied = {tuple(int(v) for v in pos[lane].tolist()) for _, pos in env.affordance_layout.items()}
     for x in range(int(env.substrate.width)):
         for y in range(int(env.substrate.height)):
             if (x, y) not in occupied:
@@ -209,6 +209,25 @@ def _park(env, step, affordance, *, hour=None):
     if hour is not None:
         _wait_until(env, step, hour)
     return _interact_idx(env)
+
+
+def test_dac_bonus_uses_the_completion_tick_of_a_multitick_interaction(temporal_pack_dir, cpu_env_factory):
+    drive_path = temporal_pack_dir / "levels" / TEMPORAL_LEVEL / "drive.yaml"
+    data = yaml.safe_load(drive_path.read_text())
+    data["drive"]["shaping"] = [{"type": "completion_bonus", "affordance": JOB_AFFORDANCE, "weight": 0.5}]
+    drive_path.write_text(yaml.safe_dump(data, sort_keys=False))
+    env = cpu_env_factory(config_dir=temporal_pack_dir, level_name=TEMPORAL_LEVEL, num_agents=1)
+    _, step = start_manual_episode(env)
+    interact = _park(env, step, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR)
+    payouts = []
+    progress = []
+    for _ in range(JOB_DURATION):
+        result = step(torch.tensor([interact]))
+        assert not result.dones.any()
+        payouts.append(result.info["reward_components"]["shaping"].item())
+        progress.append(env.interaction_progress.item())
+    assert progress == [*range(1, JOB_DURATION), 0]
+    assert payouts == [0.0] * (JOB_DURATION - 1) + [0.5]
 
 
 def _leave_room_for_rest(env, step):
@@ -326,7 +345,7 @@ class TestOperatingHours:
         _, step = start_manual_episode(env)
 
         # Use actual WORK position (randomized on reset)
-        assert "WORK" in env.affordances, "WORK affordance not deployed in test config"
+        assert "WORK" in env.affordance_slots, "WORK affordance not deployed in test config"
         walk_to_affordances(env, step, ("WORK",))
 
         # 10am: WORK open (L3 declares opening_hours 9-17)
@@ -381,7 +400,7 @@ class TestOperatingHours:
         _, step = start_manual_episode(env)
 
         # Use actual SLEEP position (randomized on reset)
-        assert "SLEEP" in env.affordances, "SLEEP affordance not deployed in test config"
+        assert "SLEEP" in env.affordance_slots, "SLEEP affordance not deployed in test config"
         walk_to_affordances(env, step, ("SLEEP",))
 
         # Test at multiple times
@@ -557,7 +576,7 @@ class TestEarlyExitMechanics:
             step(torch.tensor([interact], device=env.device))
         assert env.interaction_progress[0] == served
 
-        walk_to_positions(env, step, _free_cell(env).reshape(1, 2))
+        walk_to_positions(env, step, _free_cell(env, 0).reshape(1, 2))
         assert not env.get_action_masks()[0, interact]
         before = int(env.interaction_progress[0])
         with pytest.raises(ValueError, match="legal in the actual predecessor"):
@@ -577,7 +596,7 @@ class TestMultiAgentTemporal:
         """Three agents hold independent interaction progress in one vectorized step."""
         env = cpu_env_factory(config_dir=temporal_pack_dir, level_name=TEMPORAL_LEVEL, num_agents=3)
         _, step = start_manual_episode(env)
-        targets = torch.stack([env.affordances[REST_AFFORDANCE], env.affordances[JOB_AFFORDANCE], _free_cell(env)])
+        targets = torch.stack([env.affordance_layout[REST_AFFORDANCE][0], env.affordance_layout[JOB_AFFORDANCE][1], _free_cell(env, 2)])
         walk_to_positions(env, step, targets)
         _wait_until(env, step, JOB_OPEN_HOUR)
         interact = _interact_idx(env)
@@ -606,13 +625,11 @@ class TestTemporalIntegrations:
     def test_temporal_mechanics_with_curriculum(self, tmp_path):
         """Adversarial curriculum receives the survival fraction of a real temporal episode."""
         pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal-curriculum")
-        path = pack / "levels" / TEMPORAL_LEVEL / "training.yaml"
-        data = yaml.safe_load(path.read_text())
-        training = data["training"]
-        training["population"]["size"] = 1
-        training["curriculum"]["strategy"] = "adversarial"
-        training["training_loop"]["max_steps_per_episode"] = 100
-        path.write_text(yaml.safe_dump(data, sort_keys=False))
+        level_dir = pack / "levels" / TEMPORAL_LEVEL
+        data = read_level_documents(level_dir)
+        data["run"]["identity"]["worlds"] = 1
+        data["curriculum"]["episode"]["time_limit"] = 100
+        write_level_documents(level_dir, data)
 
         parent = build_authored_parent(pack, ("temporal-world",), level_name=TEMPORAL_LEVEL)
         parent.enter()

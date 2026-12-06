@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_native_aux_state.py::test_registry_refuses_foreign_parent_without_mutation",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "E   AttributeError: 'VariableRegistry' object has no attribute 'prepare_native_persistent_state'",
-  "candidate_tree": "34d6bace9a1ac608da2516cbf7a8475460e7b37f"
-}

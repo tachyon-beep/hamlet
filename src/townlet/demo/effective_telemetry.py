@@ -1,0 +1,86 @@
+"""Effective training telemetry emitted by the demo runner."""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+from townlet.config.arena_config import RandomSpawn
+from townlet.config.exploration_policy import ResolvedExplorationPolicy
+from townlet.universe.compiled import CompiledUniverse
+
+EFFECTIVE_TELEMETRY_SCHEMA_VERSION = 5
+HPARAMS_SCHEMA_VERSION = 5  # 5: spawn_avoid_affordances only for a random spawn
+TELEMETRY_CLOCK_UNITS = {
+    "vector_ticks": "vector_steps",
+    "eligible_transitions": "eligible_lane_transitions",
+    "optimizer_updates": "successful_q_optimizer_updates",
+    "completed_batch_episodes": "committed_batch_episodes",
+    "predictor_admitted_rows": "admitted_predictor_rows",
+    "predictor_consumed_minibatches": "successful_predictor_optimizer_minibatches",
+    "predictor_dropped_rows": "dropped_predictor_rows",
+}
+TELEMETRY_FIELD_UNITS = {"total_training_steps": "vector_ticks", "initial_intrinsic_weight": "runtime_intrinsic_scale"}
+
+
+def effective_training_hparams(level: CompiledUniverse.LevelMetadata, policy: ResolvedExplorationPolicy) -> dict[str, Any]:
+    learner = level.learner
+    curriculum = level.curriculum.curriculum
+    hparams: dict[str, Any] = {
+        "learning_rate": learner.optimizer.learning_rate,
+        "gamma": learner.algorithm.gamma,
+        "network_encoder": level.brain.encoder.type,
+        "network_memory": level.brain.memory.type,
+        "network_head": level.brain.head.type,
+        "replay_buffer_capacity": learner.replay.capacity,
+        "replay_buffer_min_size": learner.replay.min_size,
+        "exploration_strategy": policy.strategy,
+        "checkpoint_periodic_interval_completed_batch_episodes": level.run.envelope.checkpoint_interval,
+        "initial_intrinsic_weight": policy.initial_intrinsic_weight,
+        "drive_intrinsic_base_weight": policy.drive_base_weight,
+        "max_steps_per_episode": curriculum.episode.time_limit,
+    }
+    if level.arena is not None and isinstance(spawn := level.arena.arena.spawn, RandomSpawn):
+        hparams["spawn_avoid_affordances"] = spawn.avoid_affordances
+    if policy.strategy == "adaptive_rnd":
+        hparams["variance_threshold"] = policy.provider_parameters["threshold"]
+    hparams.update(policy.ownership_telemetry())
+    return hparams
+
+
+def encode_effective_telemetry(
+    level: CompiledUniverse.LevelMetadata, policy: ResolvedExplorationPolicy, *, level_name: str, hparams: dict[str, Any]
+) -> str:
+    settings = {
+        "level": level_name,
+        "brain": level.brain.model_dump(),
+        "learner": level.learner.model_dump(),
+        "curriculum": level.curriculum.curriculum.model_dump(),
+        "arena": None if level.arena is None else level.arena.arena.model_dump(),
+        "run": level.run.model_dump(),
+        "drive": level.drive.model_dump(),
+        "exploration": policy.to_dict(),
+    }
+    return json.dumps(
+        {
+            "schema_version": EFFECTIVE_TELEMETRY_SCHEMA_VERSION,
+            "settings": encode_effective_payload(settings),
+            "hparams": hparams,
+            "clock_units": TELEMETRY_CLOCK_UNITS,
+            "field_units": TELEMETRY_FIELD_UNITS,
+        },
+        sort_keys=True,
+        allow_nan=False,
+    )
+
+
+def encode_effective_payload(value: Any) -> Any:
+    # Escape authored keys in the reserved namespace before inserting a numeric tag.
+    if isinstance(value, dict):
+        return {f"${key}" if key.startswith("$") else key: encode_effective_payload(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [encode_effective_payload(item) for item in value]
+    if type(value) is float and not math.isfinite(value):
+        return {"$nonfinite": repr(value)}
+    return value

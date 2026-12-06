@@ -78,7 +78,9 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -107,8 +109,8 @@ def _reg(env, var_id: str) -> torch.Tensor:
 
 
 def _manhattan(env, name: str) -> torch.Tensor:
-    target = env.affordances[name].to(dtype=torch.float32)
-    return (env.positions.to(dtype=torch.float32) - target.unsqueeze(0)).abs().sum(dim=-1)
+    target = env.affordance_layout[name].to(dtype=torch.float32)
+    return (env.positions.to(dtype=torch.float32) - target).abs().sum(dim=-1)
 
 
 def _variable_rows(env, observation: torch.Tensor) -> tuple[torch.Tensor, int, list[str]]:
@@ -150,7 +152,7 @@ def test_the_first_observation_after_reset_carries_the_distance_to_food(spatial_
     assert torch.equal(_reg(env, "food_dist"), expected)
     assert torch.equal(_reg(env, "near_food"), expected <= 2.0)
     assert torch.equal(_reg(env, "nearest_care"), torch.minimum(expected, _manhattan(env, "DOCTOR")))
-    diff = env.positions.to(dtype=torch.float32) - env.affordances["SLEEP"].to(dtype=torch.float32).unsqueeze(0)
+    diff = env.positions.to(dtype=torch.float32) - env.affordance_layout["SLEEP"].to(dtype=torch.float32)
     assert torch.allclose(_reg(env, "euclid"), diff.pow(2).sum(dim=-1).sqrt())
     rows, value_lane, slots = _variable_rows(env, observation)
     slot = slots.index("food_dist")

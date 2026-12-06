@@ -25,7 +25,7 @@ from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.population import vectorized as population_module
 from townlet.training.episode import freeze_lane_outcome
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 from townlet.universe.compiler import UniverseCompiler
 
 RETIRED = IDS[1:]
@@ -37,7 +37,7 @@ def reserve(rig: ParentFixture, batch: int = 0) -> Any:
     """Use actual fixture role custody and current full-roster reservation."""
     if rig.boundary is None:
         rig.bind()
-        rig.release = rig.boundary.bootstrap(first_batch_episode=batch)
+        rig.release = rig.boundary.bootstrap()
         rig.env.install_boundary_release(rig.release)
     reservation = rig.env.prepare_episode(batch_episode=batch, release=rig.release)
     rig.env.validate_episode_reservation(reservation)
@@ -63,12 +63,11 @@ def unowned(compiled: Any) -> ParentFixture:
     """Real ENV reset supplies inference data without manufacturing POP episode authority."""
     rig = make_parent(compiled)
     rig.bind()
-    rig.release = rig.boundary.bootstrap(first_batch_episode=0)
+    rig.release = rig.boundary.bootstrap()
     rig.env.install_boundary_release(rig.release)
     reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
     rig.record = rig.env.reset(reservation=reservation)
     rig.population.current_obs = rig.record.observation
-    rig.population.max_episodes = rig.population.max_steps_per_episode = None
     return rig
 
 
@@ -171,9 +170,7 @@ def forbid_effects(monkeypatch: Any, rig: ParentFixture) -> list[str]:
     """Transparent observers distinguish entry refusal from a later error after real effects."""
     calls: list[str] = []
     targets = [(rig.population, "_rollout_q"), (rig.population, "_bind_training"), (rig.runtime, "select_actions")]
-    curriculum = rig.population.curriculum
-    name = "get_batch_decisions_with_qvalues" if hasattr(curriculum, "get_batch_decisions_with_qvalues") else "get_batch_decisions"
-    targets.extend([(curriculum, name), (rig.env, "step")])
+    targets.append((rig.env, "step"))
     for owner, method in targets:
         original = getattr(owner, method)
 
@@ -258,9 +255,9 @@ def test_actual_a_learning_replay_private_b_and_next_cycle(compiled: Any, monkey
     q_before = copy.deepcopy(rig.population.q_network.state_dict())
     selected, expected, original_select = [], [], rig.runtime.select_actions
 
-    def selector(values: Any, state: Any, masks: Any) -> Any:
+    def selector(values: Any, state: Any, masks: Any, *, draws: Any) -> Any:
         selected.append((values.shape, state.observations.shape, masks.shape))
-        return original_select(values, state, masks)
+        return original_select(values, state, masks, draws=draws)
 
     monkeypatch.setattr(rig.runtime, "select_actions", selector)
     for tick in (1, 2):
@@ -275,7 +272,6 @@ def test_actual_a_learning_replay_private_b_and_next_cycle(compiled: Any, monkey
                     dones=state.dones[0],
                     rewards=state.rewards[0],
                     next_action_masks=state.info["successor_action_masks"][0],
-                    **{f"rewards_{name}": state.info["reward_components"][name][0] for name in ("extrinsic", "intrinsic", "shaping")},
                 )
             )
         )
@@ -291,24 +287,19 @@ def test_actual_a_learning_replay_private_b_and_next_cycle(compiled: Any, monkey
         for args in (reward_args, service_args):
             assert args["context"] is handoff.context and args["stamp"] is handoff.stamp and args["accepted"] is rig.record.accepted
         equal(state.rewards[1:], torch.zeros(7))
-        for component in ("extrinsic", "intrinsic", "shaping"):
-            equal(state.info["reward_components"][component][1:], torch.zeros(7))
+        for component in ("extrinsic", "intrinsic", "shaping", "composition"):
+            equal(state.info["reward_components"][component][1:], torch.zeros(7, dtype=torch.float64))
     assert selected == [((1, rig.env.action_dim), (1, rig.env.observation_dim), (1, rig.env.action_dim))] * 2
     ledger = rig.population.clock_ledger
     assert ledger.vector_ticks == ledger.eligible_transitions == 2
     assert ledger.optimizer_updates == rig.population.training_step_counter == 1
     assert any(not torch.equal(value, q_before[key]) for key, value in rig.population.q_network.state_dict().items())
-    batch = rig.population.replay_buffer.sample_batch(
-        ReplayRequest(2, 1, 2, "uniform_without_replacement", "feedforward", "transition"), lineage=None
-    )
+    batch = rig.population.replay_buffer.sample_batch(FlatReplayRequest(2, 2, UniformReplayPolicy(type="uniform")), lineage=None)
     assert batch.observations.shape == (2, rig.env.observation_dim)
     assert batch.next_action_masks.shape == (2, rig.env.action_dim)
-    assert bool(batch.rewards_extrinsic_present.all()) and bool(batch.rewards_intrinsic_present.all())
     assert set(batch.unit_ids.tolist()) == {0, 1}
     for field in expected[0]:
         equal(getattr(batch, field), torch.stack([row[field] for row in expected])[batch.unit_ids])
-    for name in ("extrinsic", "intrinsic", "shaping"):
-        assert bool(getattr(batch, f"rewards_{name}_present").all())
     assert bool(batch.legality_recorded.all()) and bool(batch.loss_mask.all())
     after = rig.runtime.checkpoint_state()
     b_after = next(world for world in after["bank"]["worlds"] if world["world_id"] == IDS[1])
@@ -318,7 +309,9 @@ def test_actual_a_learning_replay_private_b_and_next_cycle(compiled: Any, monkey
     equal(rig.population.episode_step_counts, torch.tensor([2, 0, 0, 0, 0, 0, 0, 0]))
     assert rig.population.episode_completions[1] is None
     assert not bool(rig.population._episode_entropy_present[1:].any())
-    equal(rig.population._episode_reward_totals[1:], torch.zeros((7, 4), dtype=torch.float64))
+    for lane in range(1, len(IDS)):
+        with pytest.raises(ValueError, match="exceeds available eligible rows"):
+            rig.population.episode_reward_prefix(lane=lane, steps=1)
     prepared = prepare_close(rig)
     assert len(prepared[3]) == 1 and prepared[3][0].world_id == IDS[0]
     assert prepared[3][0].outcome.survival_time == 2
@@ -381,7 +374,6 @@ def test_unowned_inference_preserves_legal_actions_q_display_and_lifetime(compil
         assert actions.shape == (len(IDS),) and actions.dtype == torch.int64
         assert bool(masks.gather(1, actions[:, None]).all())
         assert rig.population.last_selected_q_values.shape == masks.shape
-    assert rig.population.max_episodes is None and rig.population.max_steps_per_episode is None
     assert (rig.population.total_steps, asdict(rig.population.clock_ledger), rig.population.replay_buffer.retained_transitions) == before
     assert rig.env.world_phase == "active-awaiting-activation"
 
@@ -608,17 +600,6 @@ def test_finalization_read_cannot_publish_activation_after_mutating_pop_state(co
     assert visits == [None] and rig.population.total_steps == rig.env.global_tick == 0
 
 
-def test_current_initial_boundary_restore_does_not_import_live_decision_authority(compiled: Any) -> None:
-    source, target = make_parent(compiled), make_parent(compiled)
-    state = copy.deepcopy(source.population.get_checkpoint_state())
-    target.population.load_checkpoint_state(state)
-    begin(target)
-    equal(target.env.dones, ~LIVE)
-    with pytest.raises(REFUSAL):
-        target.population.load_checkpoint_state(state)
-    assert target.population.total_steps == 0
-
-
 @pytest.mark.parametrize("epsilon", (0.0, 0.5, 1.0))
 def test_public_epsilon_preserves_existing_helper_arguments_results_and_draws(compiled: Any, monkeypatch: Any, epsilon: float) -> None:
     rig = unowned(compiled)
@@ -661,26 +642,6 @@ def test_reading_identity_refuses_copies_foreign_records_and_stale_generation(co
     with pytest.raises(REFUSAL):
         rig.env.validate_initial_participation_reading(accepted=accepted, participation=record, predecessor=rig.population.current_obs)
     equal(rig.env.dones, torch.zeros(len(IDS), dtype=torch.bool))
-
-
-def test_native_install_custody_blocks_unowned_selector_reentry(compiled: Any, monkeypatch: Any) -> None:
-    source, target, masks = make_parent(compiled), make_parent(compiled), unowned(compiled)
-    prepared = target.population.prepare_checkpoint_state(
-        source.population.get_checkpoint_state(), mode="initial", parent_restore=None, validate_parent_restore=None, initialization=None
-    )
-    install, visits = target.runtime.install_restore, []
-
-    def observe(**kwargs: Any) -> None:
-        for kind in ("greedy", "0.5"):
-            with pytest.raises(REFUSAL):
-                select(target.population, masks.env, kind)
-        assert target.population.last_selected_q_values is None
-        visits.append(None)
-        install(**kwargs)
-
-    monkeypatch.setattr(target.runtime, "install_restore", observe)
-    target.population.install_checkpoint_state(prepared=prepared)
-    assert visits == [None] and target.population.total_steps == 0
 
 
 def test_reset_prepublication_state_mutation_fails_closed_without_an_activation(compiled: Any, monkeypatch: Any) -> None:

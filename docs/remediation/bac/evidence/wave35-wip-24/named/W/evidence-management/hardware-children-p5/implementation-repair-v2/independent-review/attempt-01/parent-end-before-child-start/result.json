@@ -1,9 +1,0 @@
-{
-  "name": "parent-end-before-child-start",
-  "expected": "refused",
-  "mode": "pure",
-  "observed": "refused",
-  "error": "parent/launch/child lifetime contradiction",
-  "matched_expectation": true,
-  "receipt_exists": false
-}

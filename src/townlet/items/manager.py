@@ -13,8 +13,9 @@ from typing import TYPE_CHECKING, Any, Literal
 import torch
 
 if TYPE_CHECKING:
-    from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+    from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig
     from townlet.substrate.base import SpatialSubstrate
+    from townlet.vfs.random_draws import VFSWorldContext
     from townlet.vfs.registry import VariableRegistry
 
 from townlet.config.items_config import (
@@ -22,18 +23,19 @@ from townlet.config.items_config import (
     SpawnScheduleConfig,
     build_item_command_action_name,
 )
-from townlet.effects.compiler import CommandCompiler
-from townlet.effects.schema import CommandNode
+from townlet.config.world_roster import canonical_bytes
+from townlet.effects.programs import ItemCatalogProgram
 from townlet.items.instance import ItemInstance
 from townlet.items.inventory import InventoryState
-from townlet.vfs.namespace import INTERACTION_PIPELINE, SPAWN_PREDICATE, CommandSymbols, ItemBinding, Namespace
+from townlet.substrate.grid_geometry import DiscreteGridSubstrate
+from townlet.vfs.namespace import SPAWN_PREDICATE, Namespace
 from townlet.vfs.registry import item_row_world
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.references import ENTITY_NAMES
 
-__all__ = ["ItemManager", "CompiledItemType", "SpawnPredicateReads", "WorldItemState"]
+__all__ = ["ItemManager", "SpawnPredicateReads", "WorldItemState"]
 
 
 class SpawnPredicateReads:
@@ -77,31 +79,6 @@ class SpawnPredicateReads:
 
 
 @dataclass
-class CompiledItemType:
-    """Item type with pre-compiled Effects commands.
-
-    This is the runtime representation after CommandCompiler processes
-    the raw ItemTypeConfig from YAML.
-    """
-
-    id: str
-    vfs_profile: str
-    duration: int | None
-    cooldown: int | None
-    name: str | None
-    icon: str | None
-    tags: tuple[str, ...]
-    exclusive: bool
-
-    # Pre-compiled Effects commands (ready for CommandExecutor)
-    compiled_on_pickup: list[CommandNode]
-    compiled_on_use: list[CommandNode]
-    compiled_on_drop: list[CommandNode]
-    compiled_local_commands: dict[str, list[CommandNode]]
-    compiled_inventory_commands: dict[str, list[CommandNode]]
-
-
-@dataclass
 class WorldItemState:
     """One world's item lifecycle (S1: the batch is independent single-agent worlds).
 
@@ -117,6 +94,7 @@ class WorldItemState:
     position_index: dict[tuple[int, ...] | tuple[float, ...], set[int]] = field(default_factory=dict)
     cooldown_until: dict[str, int] = field(default_factory=dict)
     respawn_timers: dict[str, int] = field(default_factory=dict)
+    pending_initial_rules: set[int] = field(default_factory=set)
     rule_spawn_counts: dict[str, int] = field(default_factory=dict)
     next_scheduled_tick: dict[str, int] = field(default_factory=dict)
     script_indices: dict[str, int] = field(default_factory=dict)
@@ -135,25 +113,23 @@ class ItemManager:
 
     def __init__(
         self,
-        catalog: ItemsCatalogConfig,
+        catalog: ItemCatalogProgram,
         *,
         items_per_world: int,
-        num_worlds: int,
+        world_context: VFSWorldContext,
         substrate: SpatialSubstrate,
         device: torch.device | str,
-        symbols: CommandSymbols | None = None,
         vfs_registry: VariableRegistry | None = None,
         effect_manager: Any | None = None,
     ) -> None:
         """Initialize ItemManager.
 
         Args:
-            catalog: Items catalog from items.yaml
+            catalog: Lowered item catalog with device-independent interaction programs
             items_per_world: Arena rows per world (`token_spec.item_capacity`)
-            num_worlds: Worlds in the batch (S1: one per agent)
+            world_context: Environment-owned training seed, lane binding and episode sequences
             substrate: The world's substrate; placement and co-location ask it
             device: PyTorch device
-            symbols: The namespace and inlinable expressions item interactions compile against
             vfs_registry: VFS registry for item state storage
 
         The manager owns its worlds' inventory (`self.inventory`, one row per world's
@@ -162,8 +138,7 @@ class ItemManager:
         """
         if items_per_world < 0:
             raise ValueError(f"items_per_world must be >= 0, got {items_per_world}")
-        if num_worlds < 1:
-            raise ValueError(f"num_worlds must be >= 1, got {num_worlds}")
+        num_worlds = len(world_context.world_ids)
         if vfs_registry is not None and (vfs_registry.items_per_world, vfs_registry.num_worlds) != (items_per_world, num_worlds):
             raise ValueError(
                 f"ItemManager arena ({num_worlds} worlds x {items_per_world} rows) disagrees with the registry's "
@@ -180,116 +155,21 @@ class ItemManager:
         self._debug_items = os.getenv("HAMLET_DEBUG_ITEMS", "").strip().lower() in {"1", "true", "yes", "on"}
         self._logger = logging.getLogger("hamlet.items")
 
-        # Compile item interactions if schema provided
-        self.compiled_item_types: list[CompiledItemType] = []
+        self.compiled_item_types = catalog.item_types
         self.custom_action_specs: list[tuple[str, str, Literal["local", "inventory"], str]] = []
-
-        if symbols is not None:
-            from townlet.config.effects_config import CommandConfig
-            from townlet.effects.parser import CommandParser
-
-            parser = CommandParser()
-
-            for item_type in catalog.item_types:
-                # An item interaction runs with its agent and its item bound; the item's
-                # profile is static, so `item.<x>` reads exactly that profile's state.
-                compiler = CommandCompiler(
-                    symbols.namespace,
-                    context=INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(item_type.vfs_profile)),
-                    time_enabled=symbols.time_enabled,
-                    expressions=symbols.expressions,
-                )
-                # Convert raw dicts to CommandConfig objects
-                on_pickup_configs = [CommandConfig(**cmd) for cmd in item_type.interactions.on_pickup]
-                on_use_configs = [CommandConfig(**cmd) for cmd in item_type.interactions.on_use]
-                on_drop_configs = [CommandConfig(**cmd) for cmd in item_type.interactions.on_drop]
-                # Custom verbs
-                local_custom_cfgs: dict[str, list[CommandConfig]] = {}
-                inventory_custom_cfgs: dict[str, list[CommandConfig]] = {}
-                for custom in item_type.interactions.local_commands:
-                    local_custom_cfgs[custom.name] = [CommandConfig(**cmd) for cmd in custom.effects]
-                for custom in item_type.interactions.inventory_commands:
-                    inventory_custom_cfgs[custom.name] = [CommandConfig(**cmd) for cmd in custom.effects]
-
-                # Parse CommandConfig objects to CommandNode AST
-                on_pickup_nodes = parser.parse_commands(on_pickup_configs)
-                on_use_nodes = parser.parse_commands(on_use_configs)
-                on_drop_nodes = parser.parse_commands(on_drop_configs)
-                local_custom_nodes = {name: parser.parse_commands(cmds) for name, cmds in local_custom_cfgs.items()}
-                inventory_custom_nodes = {name: parser.parse_commands(cmds) for name, cmds in inventory_custom_cfgs.items()}
-
-                # Compile with type checking and AST storage
-                compiled_on_pickup = compiler.compile_commands(on_pickup_nodes)
-                compiled_on_use = compiler.compile_commands(on_use_nodes)
-                compiled_on_drop = compiler.compile_commands(on_drop_nodes)
-                compiled_local_commands = {name: compiler.compile_commands(cmds) for name, cmds in local_custom_nodes.items()}
-                compiled_inventory_commands = {name: compiler.compile_commands(cmds) for name, cmds in inventory_custom_nodes.items()}
-
-                self.compiled_item_types.append(
-                    CompiledItemType(
-                        id=item_type.id,
-                        vfs_profile=item_type.vfs_profile,
-                        duration=item_type.duration,
-                        cooldown=item_type.cooldown,
-                        name=item_type.name,
-                        icon=item_type.icon,
-                        tags=tuple(item_type.tags),
-                        exclusive=item_type.exclusive,
-                        compiled_on_pickup=compiled_on_pickup,
-                        compiled_on_use=compiled_on_use,
-                        compiled_on_drop=compiled_on_drop,
-                        compiled_local_commands=compiled_local_commands,
-                        compiled_inventory_commands=compiled_inventory_commands,
-                    )
-                )
-                for name in local_custom_cfgs:
-                    action_name = build_item_command_action_name(item_type.id, name, "local")
-                    self.custom_action_specs.append((action_name, item_type.id, "local", name))
-                for name in inventory_custom_cfgs:
-                    action_name = build_item_command_action_name(item_type.id, name, "inventory")
-                    self.custom_action_specs.append((action_name, item_type.id, "inventory", name))
-        else:
-            # No schema - store raw types without compilation
-            # (Used in unit tests that don't need Effects)
-            for item_type in catalog.item_types:
-                self.compiled_item_types.append(
-                    CompiledItemType(
-                        id=item_type.id,
-                        vfs_profile=item_type.vfs_profile,
-                        duration=item_type.duration,
-                        cooldown=item_type.cooldown,
-                        name=item_type.name,
-                        icon=item_type.icon,
-                        tags=tuple(item_type.tags),
-                        exclusive=item_type.exclusive,
-                        compiled_on_pickup=[],
-                        compiled_on_use=[],
-                        compiled_on_drop=[],
-                        compiled_local_commands={},
-                        compiled_inventory_commands={},
-                    )
-                )
-                for custom in item_type.interactions.local_commands:
-                    action_name = build_item_command_action_name(item_type.id, custom.name, "local")
-                    self.custom_action_specs.append((action_name, item_type.id, "local", custom.name))
-                for custom in item_type.interactions.inventory_commands:
-                    action_name = build_item_command_action_name(item_type.id, custom.name, "inventory")
-                    self.custom_action_specs.append((action_name, item_type.id, "inventory", custom.name))
+        for item_type in self.compiled_item_types:
+            for name in item_type.compiled_local_commands:
+                action_name = build_item_command_action_name(item_type.id, name, "local")
+                self.custom_action_specs.append((action_name, item_type.id, "local", name))
+            for name in item_type.compiled_inventory_commands:
+                action_name = build_item_command_action_name(item_type.id, name, "inventory")
+                self.custom_action_specs.append((action_name, item_type.id, "inventory", name))
 
         self.next_instance_id = 0
         # Every live instance (any world, ground or held), by globally unique id.
         self.live_items: dict[int, ItemInstance] = {}
         self.worlds: list[WorldItemState] = [self._fresh_world(world) for world in range(num_worlds)]
-        # One random stream per world for item placement and spawn schedules, so one
-        # world's draws never shift another's (S1). Seeded from the run seed
-        # (`torch.initial_seed()`, set by `seed_all`), the world index and the episode,
-        # without consuming the global stream: the same seed is the same run.
-        # The run seed is captured here once: another environment's later seed_all never
-        # shifts these streams.
-        self._run_seed = torch.initial_seed()
-        self._episode = 0
-        self.world_rngs: list[torch.Generator] = []
-        self._reseed_world_rngs()
+        self.world_rngs = self._world_generators(world_context)
 
         # Appearance config for periodic respawning (shared rules; state is per world).
         self.appearance_config: ItemsAppearanceConfig | None = None
@@ -297,14 +177,17 @@ class ItemManager:
         # Enumerated grid cells, built on first use by `grid` placement.
         self._cells: list[tuple[int, ...]] | None = None
 
-    def _reseed_world_rngs(self) -> None:
-        run_seed = self._run_seed
-        self.world_rngs = []
-        for world in range(self.num_worlds):
-            digest = hashlib.blake2b(f"items:{run_seed}:{self._episode}:{world}".encode(), digest_size=8).digest()
-            generator = torch.Generator(device=self.device)
-            generator.manual_seed(int.from_bytes(digest, "little") & ((1 << 63) - 1))
-            self.world_rngs.append(generator)
+    def _world_generators(self, context: VFSWorldContext) -> list[torch.Generator]:
+        """Bind independent item streams to the episode identities in current lane order."""
+        if len(context.world_ids) != self.num_worlds:
+            raise ValueError("Item RNG world binding must match the item arena size")
+        generators = []
+        for world_id, sequence in zip(context.world_ids, context.world_episode_seqs, strict=True):
+            material = canonical_bytes(("items", context.training_seed, sequence, world_id))
+            digest = hashlib.blake2b(material, digest_size=8).digest()
+            seed = int.from_bytes(digest, "little") & ((1 << 63) - 1)
+            generators.append(torch.Generator(device=self.device).manual_seed(seed))
+        return generators
 
     def _fresh_world(self, world: int) -> WorldItemState:
         base = world * self.items_per_world
@@ -367,16 +250,15 @@ class ItemManager:
         here = self.substrate.is_on_position(item_positions, position.to(dtype=dtype))
         return [item for item, on in zip(active, here.tolist(), strict=True) if on]
 
-    def reset_state(self) -> None:
-        """Clear all item runtime state for a fresh episode."""
+    def reset_state(self, world_context: VFSWorldContext) -> None:
+        """Clear item state and start the streams for the incoming episode."""
+        self.world_rngs = self._world_generators(world_context)
         self.live_items.clear()
         self.inventory.reset()  # every held item left with the episode
         self.worlds = [self._fresh_world(world) for world in range(self.num_worlds)]
         self.appearance_config = None
         self._rule_keys.clear()
         self.next_instance_id = 0
-        self._episode += 1
-        self._reseed_world_rngs()
 
         if self.vfs_registry is not None:
             self.vfs_registry.item_vfs_index_to_profile.clear()
@@ -398,9 +280,9 @@ class ItemManager:
         `grid` placement is refused at compile on any other substrate.
         """
         if self._cells is None:
-            if self.substrate.position_dtype.is_floating_point or self.substrate.position_dim == 0:
+            if not isinstance(self.substrate, DiscreteGridSubstrate):
                 raise RuntimeError("grid item placement needs a discrete grid substrate; the compiler refuses it here")
-            self._cells = [tuple(int(c) for c in cell) for cell in self.substrate.get_all_positions()]
+            self._cells = [tuple(int(c) for c in cell) for cell in self.substrate.free_cells()]
         return self._cells
 
     def _position_occupied(self, world: int, position: tuple[int, ...] | tuple[float, ...]) -> bool:
@@ -744,11 +626,10 @@ class ItemManager:
         Every readable value has one row per world (S1), so the predicate is a `[N]`
         bool: each world decides its own spawn. There is no cross-world reduction.
         """
-        if rule.when is None:
-            return [True] * self.num_worlds
-
         if rule.when_ast is None:
-            raise RuntimeError("Spawn condition provided without compiled AST. Run UniverseCompiler before using spawn conditions.")
+            if rule.when is not None:
+                raise RuntimeError("Spawn condition provided without compiled AST. Run UniverseCompiler before using spawn conditions.")
+            return [True] * self.num_worlds
 
         if bars is None:
             raise RuntimeError("Spawn conditions require bar context; pass bars when invoking spawn routines")
@@ -804,11 +685,10 @@ class ItemManager:
             return positions
 
         if mode == "grid":
-            spacing = placement.grid_spacing or 1
             for cell in self._grid_cells():
                 if len(positions) >= count:
                     break
-                if all(c % spacing == 0 for c in cell) and not self._position_occupied(world, cell):
+                if placement.matches_grid_spacing(cell) and not self._position_occupied(world, cell):
                     positions.append(cell)
             return positions
 
@@ -903,38 +783,47 @@ class ItemManager:
         # Store config for periodic respawning
         self.set_appearance_config(appearance_config)
 
-        for rule in appearance_config.items:
+        for index, rule in enumerate(appearance_config.items):
             # Validate item type exists in catalog
             if not any(t.id == rule.item_type for t in self.catalog.item_types):
                 # Skip unknown item types (e.g., energy_drink in test config)
                 continue
-            rule_key = self._rule_keys[id(rule)]
-            count = rule.spawn_count
             spawn_ok: list[bool] | None = None
             for world in range(self.num_worlds):
                 if not self._schedule_allows_spawn(world, rule, current_tick=current_tick):
+                    schedule = rule.schedule
+                    if (
+                        schedule
+                        and schedule.type == "time_window"
+                        and schedule.start_tick is not None
+                        and current_tick < schedule.start_tick
+                    ):
+                        self.worlds[world].pending_initial_rules.add(index)
                     continue
                 if spawn_ok is None:
                     spawn_ok = self._should_spawn_rule(rule, bars=bars)
                 if not spawn_ok[world]:
                     self._arm_respawn_timer(world, rule, current_tick)
                     continue
-                if count <= 0:
-                    continue
-                counts = self.worlds[world].rule_spawn_counts
-                current_total = counts.get(rule_key, 0)
-                for position in self._placement_positions(world, rule, current_tick=current_tick, count=count):
-                    if rule.max_total is not None and current_total >= rule.max_total:
-                        continue
-                    self.spawn_item(world, rule.item_type, position, current_tick)
-                    current_total += 1
-                    counts[rule_key] = current_total
+                self._spawn_initial_batch(world, rule, current_tick)
+
+    def _spawn_initial_batch(self, world: int, rule: ItemAppearanceRuleConfig, current_tick: int) -> None:
+        if rule.spawn_count <= 0:
+            return
+        key = self._rule_keys[id(rule)]
+        counts = self.worlds[world].rule_spawn_counts
+        for position in self._placement_positions(world, rule, current_tick=current_tick, count=rule.spawn_count):
+            if rule.max_total is not None and counts[key] >= rule.max_total:
+                break
+            if self.spawn_item(world, rule.item_type, position, current_tick) is not None:
+                counts[key] += 1
 
     def set_appearance_config(self, appearance_config: ItemsAppearanceConfig) -> None:
         """Store the level's spawn rules for periodic respawning; reset every world's counters."""
         self.appearance_config = appearance_config
         self._rule_keys = {id(rule): f"rule_{idx}_{rule.item_type}" for idx, rule in enumerate(appearance_config.items)}
         for state in self.worlds:
+            state.pending_initial_rules.clear()
             state.next_scheduled_tick.clear()
             state.script_indices.clear()
             state.rule_spawn_counts = dict.fromkeys(self._rule_keys.values(), 0)
@@ -973,6 +862,21 @@ class ItemManager:
         assert self.appearance_config is not None
         state = self.worlds[world]
         timers = state.respawn_timers
+        for index in sorted(state.pending_initial_rules):
+            initial_rule = self.appearance_config.items[index]
+            schedule = initial_rule.schedule
+            assert schedule is not None and schedule.start_tick is not None
+            if current_tick < schedule.start_tick:
+                continue
+            if schedule.end_tick is not None and current_tick > schedule.end_tick:
+                state.pending_initial_rules.remove(index)
+                continue
+            if id(initial_rule) not in predicate:
+                predicate[id(initial_rule)] = self._should_spawn_rule(initial_rule, bars=bars)
+            if predicate[id(initial_rule)][world]:
+                self._spawn_initial_batch(world, initial_rule, current_tick)
+                state.pending_initial_rules.remove(index)
+
         expired_types = [item_type for item_type, respawn_tick in timers.items() if current_tick >= respawn_tick]
 
         for item_type in expired_types:

@@ -16,23 +16,21 @@ from types import SimpleNamespace
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import (
-    BaCOptions,
-    CuriosityBank,
-    IntrinsicStrategyConfig,
-    TrainingV2Config,
-    WorldCuriosityDescriptor,
+from tests.test_townlet.regressions.fixtures.curiosity import (
+    Rig as BankRig,
+)
+from tests.test_townlet.regressions.fixtures.curiosity import (
     policy,
-    resolve_exploration_policy,
     service,
 )
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import (
-    Rig as ScopeConversionRig,
-)
+from townlet.config.exploration_policy import resolve_exploration_policy
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment import manual_physical
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
+from townlet.exploration.scoped_curiosity import CuriosityBank
+from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -41,7 +39,7 @@ def compiled():
     return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
 
 
-class Rig(ScopeConversionRig):
+class Rig(BankRig):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs, bind_manual=False)
 
@@ -57,7 +55,7 @@ def actions(rig):
 
 
 def advance(rig, session):
-    return session.step(accepted=rig.accepted, actions=actions(rig), depletion_multiplier=1.0)
+    return session.step(accepted=rig.accepted, actions=actions(rig))
 
 
 def pending_items(scheduler):
@@ -91,7 +89,7 @@ def retire_initially(rig, retired):
 
 
 def begin_with_retirement(rig, retired):
-    release = rig.authority.bootstrap(first_batch_episode=0)
+    release = rig.authority.bootstrap()
     rig.release = rig.env.install_boundary_release(release)
     reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
     reset = rig.env.reset(reservation=reservation)
@@ -110,7 +108,7 @@ def begin_with_retirement(rig, retired):
 )
 def test_real_manual_step_uses_actual_roster_and_returns_owned_physical_state(compiled, ids, membership, seed):
     """A skipped kernel, reordered lanes or live result aliases break this."""
-    rig = Rig(compiled, policy(compiled, "rnd", "per_world", "paced_fifo"), ids=ids, membership=membership, seed=seed)
+    rig = Rig(compiled, policy(compiled, "rnd", "per_world"), ids=ids, membership=membership, seed=seed)
     session = bind(rig)
     assert rig.env.world_phase == "fresh-bound"
     rig.begin(0)
@@ -142,7 +140,7 @@ def test_real_manual_step_uses_actual_roster_and_returns_owned_physical_state(co
 
 def test_manual_physics_keeps_real_dac_without_creating_a_bank_event(compiled, monkeypatch):
     """Dropping DAC, changing its temporal input, or touching BANK fails."""
-    rig = Rig(compiled, policy(compiled, "rnd", "per_world", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "rnd", "per_world"))
     session = bind(rig)
     rig.begin(0)
     applied = []
@@ -172,15 +170,14 @@ def test_manual_physics_keeps_real_dac_without_creating_a_bank_event(compiled, m
     assert torch.equal(kwargs["runtime_intrinsic_scale"], torch.zeros(2))
     if rig.env.enable_temporal_mechanics:
         assert kwargs["reward_context"]["current_hour"].item() == original_hour
-    bonus = result.info["newly_retired"].to(shaped.dtype)
-    assert torch.equal(result.rewards, shaped + bonus)
+    assert torch.equal(result.rewards, shaped)
     assert torch.equal(result.info["reward_components"]["intrinsic"], torch.zeros(2))
     assert rig.env.global_tick == 1
 
 
 def test_initial_retirement_is_genuine_and_zero_count_world_stays_inactive(compiled):
     """Initial retirement must use the issued participation decision."""
-    rig = Rig(compiled, policy(compiled, "rnd", "per_world", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "rnd", "per_world"))
     session = bind(rig)
     participation = begin_with_retirement(rig, ("B",))
     result = advance(rig, session)
@@ -194,7 +191,7 @@ def test_initial_retirement_is_genuine_and_zero_count_world_stays_inactive(compi
 
 def test_between_vector_retirement_leaves_four_b_effects_and_five_a_effects(compiled, monkeypatch):
     """Retirement cannot execute an extra vector/reward or revive B."""
-    rig = Rig(compiled, policy(compiled, "rnd", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "rnd", "shared"))
     session = bind(rig)
     rig.begin(0)
     for tick in range(1, 5):
@@ -229,7 +226,7 @@ def test_between_vector_retirement_leaves_four_b_effects_and_five_a_effects(comp
     [((), "cap"), (("B", "A"), "cap"), (("B", "B"), "cap"), (("foreign",), "cap"), (("B",), "checkpoint")],
 )
 def test_retirement_input_refusals_leave_next_physical_step_healthy(compiled, retired, reason):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     advance(rig, session)
@@ -241,7 +238,7 @@ def test_retirement_input_refusals_leave_next_physical_step_healthy(compiled, re
 
 
 def test_retirement_before_first_vector_cannot_replace_initial_participation(compiled):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     with pytest.raises(ValueError):
@@ -251,7 +248,7 @@ def test_retirement_before_first_vector_cannot_replace_initial_participation(com
 
 
 def test_wrong_owner_late_binding_and_duplicate_binding_refuse(compiled):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     factory = getattr(rig.env, "bind_manual_execution", None)
     assert callable(factory), "ENV must issue an authentic manual physical session"
     with pytest.raises(ValueError):
@@ -291,9 +288,9 @@ def test_ordinary_population_binding_remains_exclusive_and_integrated(compiled, 
 
 
 def test_unactivated_reset_and_empty_participation_cannot_advance(compiled):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
-    rig.release = rig.env.install_boundary_release(rig.authority.bootstrap(first_batch_episode=0))
+    rig.release = rig.env.install_boundary_release(rig.authority.bootstrap())
     reservation = rig.env.prepare_episode(batch_episode=0, release=rig.release)
     reset = rig.env.reset(reservation=reservation)
     rig.accepted = reset.accepted
@@ -313,7 +310,7 @@ def test_unactivated_reset_and_empty_participation_cannot_advance(compiled):
 
 
 def test_session_and_physical_receipt_copies_cannot_gain_authority(compiled):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     for copier in (copy.copy, copy.deepcopy, pickle.dumps):
@@ -321,7 +318,7 @@ def test_session_and_physical_receipt_copies_cannot_gain_authority(compiled):
             copier(session)
     forged = object.__new__(type(session))
     with pytest.raises(ValueError):
-        forged.step(accepted=rig.accepted, actions=actions(rig), depletion_multiplier=1.0)
+        forged.step(accepted=rig.accepted, actions=actions(rig))
     result = advance(rig, session)
     rig.env._valid_record(result.receipt, "manual_physical_step")
     with pytest.raises(ValueError):
@@ -331,25 +328,25 @@ def test_session_and_physical_receipt_copies_cannot_gain_authority(compiled):
 
 @pytest.mark.parametrize("invalid", [torch.tensor([0.0, 0.0]), torch.tensor([0]), torch.tensor([-1, 0]), torch.tensor([100000, 0])])
 def test_bad_actions_refuse_before_physical_effects(compiled, invalid):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     with pytest.raises((TypeError, ValueError)):
-        session.step(accepted=rig.accepted, actions=invalid, depletion_multiplier=1.0)
+        session.step(accepted=rig.accepted, actions=invalid)
     assert rig.env.global_tick == 0
     assert rig.env.step_counts.tolist() == [0, 0]
     assert advance(rig, session).physical_tick == 1
 
 
 def test_foreign_accepted_refuses_without_consuming_current_session(compiled):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
-    other = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
+    other = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     bind(other)
     rig.begin(0)
     other.begin(0)
     with pytest.raises(ValueError):
-        session.step(accepted=other.accepted, actions=actions(rig), depletion_multiplier=1.0)
+        session.step(accepted=other.accepted, actions=actions(rig))
     assert rig.env.global_tick == 0
     assert advance(rig, session).physical_tick == 1
 
@@ -357,7 +354,7 @@ def test_foreign_accepted_refuses_without_consuming_current_session(compiled):
 @pytest.mark.parametrize("stage", ["entered", "returned", "finish"])
 def test_physical_or_finish_failure_preserves_primary_and_prevents_reexecution(compiled, monkeypatch, stage):
     """No post-entry error may leave an apparently healthy reusable session."""
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     primary = RuntimeError("manual physical failure")
@@ -383,13 +380,13 @@ def test_physical_or_finish_failure_preserves_primary_and_prevents_reexecution(c
     assert rig.env.world_phase == "quarantined"
     reached = rig.env.global_tick, rig.env.step_counts.clone()
     with pytest.raises(ValueError):
-        session.step(accepted=rig.accepted, actions=torch.zeros(2, dtype=torch.int64), depletion_multiplier=1.0)
+        session.step(accepted=rig.accepted, actions=torch.zeros(2, dtype=torch.int64))
     assert rig.env.global_tick == reached[0]
     assert torch.equal(rig.env.step_counts, reached[1])
 
 
 def test_cleanup_failure_is_a_note_and_cannot_replace_physical_primary(compiled, monkeypatch):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     primary, secondary = RuntimeError("physical finish failed"), RuntimeError("abandonment receipt failed")
@@ -411,7 +408,7 @@ def test_cleanup_failure_is_a_note_and_cannot_replace_physical_primary(compiled,
 
 
 def test_reentrant_callback_cannot_enter_another_manual_vector(compiled, monkeypatch):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     original = rig.env._action_executor._execute_actions
@@ -419,7 +416,7 @@ def test_reentrant_callback_cannot_enter_another_manual_vector(compiled, monkeyp
 
     def observe(actual_actions):
         with pytest.raises(ValueError):
-            session.step(accepted=rig.accepted, actions=actual_actions, depletion_multiplier=1.0)
+            session.step(accepted=rig.accepted, actions=actual_actions)
         with pytest.raises(ValueError):
             rig.env.get_action_masks()
         attempted.append(True)
@@ -432,7 +429,7 @@ def test_reentrant_callback_cannot_enter_another_manual_vector(compiled, monkeyp
 
 
 def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_waits(compiled, monkeypatch):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     original = rig.env._action_executor._execute_actions
@@ -441,7 +438,7 @@ def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_w
 
     def wrong_thread():
         try:
-            session.step(accepted=rig.accepted, actions=torch.zeros(2, dtype=torch.int64), depletion_multiplier=1.0)
+            session.step(accepted=rig.accepted, actions=torch.zeros(2, dtype=torch.int64))
         except ValueError:
             refused.set()
         except BaseException as exc:
@@ -478,7 +475,7 @@ def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_w
 
 def test_sparse_bank_events_are_independent_of_sequential_physical_ticks(compiled):
     """Physical advancement must not reserve a hidden BANK event or clock."""
-    rig = Rig(compiled, policy(compiled, "rnd", "per_world", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "rnd", "per_world"))
     session = bind(rig)
     rig.begin(0)
     first = advance(rig, session)
@@ -497,7 +494,7 @@ def test_sparse_bank_events_are_independent_of_sequential_physical_ticks(compile
 
 
 def test_initial_participation_witness_survives_positive_count_retirement(compiled):
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     participation = begin_with_retirement(rig, ())
     for _ in range(4):
@@ -510,7 +507,7 @@ def test_initial_participation_witness_survives_positive_count_retirement(compil
 
 def completed_source(compiled, monkeypatch=None):
     """Same real BANK learns from nine rows and closes its physical ENV."""
-    rig = Rig(compiled, policy(compiled, "rnd", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "rnd", "shared"))
     session = bind(rig)
     rig.begin(0)
     last = None
@@ -550,7 +547,7 @@ def test_genuine_nine_role_close_fences_work_and_next_episode_keeps_session_cloc
     assert rig.accepted is not previous
     assert rig.accepted.world_episode_seqs == (2, 2)
     with pytest.raises(ValueError):
-        session.step(accepted=previous, actions=actions(rig), depletion_multiplier=1.0)
+        session.step(accepted=previous, actions=actions(rig))
     with pytest.raises(ValueError):
         rig.env._valid_record(last.receipt, "manual_physical_step")
     result = advance(rig, session)
@@ -563,7 +560,7 @@ def test_fresh_bound_receiver_session_allows_completed_restore_but_history_canno
     """Restored last-closed accepted identity is not active physical authority."""
     source, _, _ = completed_source(compiled)
     state = source.world_state()
-    receiver = Rig(compiled, policy(compiled, "rnd", "shared", "paced_fifo"), ids=("B", "A"))
+    receiver = Rig(compiled, policy(compiled, "rnd", "shared"), ids=("B", "A"))
     session = bind(receiver)
     prepared = receiver.env.prepare_world_restore(
         kind="COMPLETED",
@@ -580,7 +577,7 @@ def test_fresh_bound_receiver_session_allows_completed_restore_but_history_canno
     assert historical is not None
     receiver.env.validate_accepted_episode(accepted=historical)
     with pytest.raises(ValueError):
-        session.step(accepted=historical, actions=torch.zeros(2, dtype=torch.int64), depletion_multiplier=1.0)
+        session.step(accepted=historical, actions=torch.zeros(2, dtype=torch.int64))
     with pytest.raises(ValueError):
         session.retire(accepted=historical, world_ids=("A",), reason="cap")
     assert receiver.env.global_tick == 0
@@ -589,7 +586,7 @@ def test_fresh_bound_receiver_session_allows_completed_restore_but_history_canno
 
 def test_retirement_cancels_real_pending_b_work_once_and_preserves_a_work(compiled, monkeypatch):
     """Real empty-command jobs prove cancellation routing, not command effects."""
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     for _ in range(4):
@@ -640,33 +637,13 @@ class LocalTemporalController:
 
     def __init__(self, universe):
         level = universe.get_level("L0_demo")
-        drive = IntrinsicStrategyConfig.model_validate(dict(level.drive.intrinsic.model_dump(), strategy="none"))
-        data = copy.deepcopy(level.training.model_dump())
-        data["replay_buffer"]["batch_size"] = 2
-        data["intrinsic"]["rnd"].update(feature_dim=4, learning_rate=0.001)
-        data["intrinsic"].update(initial_weight=0.4, survival_window=10, min_survival_fraction=0.01)
-        data["intrinsic"]["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-        data["training_loop"]["max_steps_per_episode"] = 20
-        options = BaCOptions.model_validate(
-            {
-                "curiosity_scope": {"scope": "shared", "seed_policy": "legacy_shared_v1"},
-                "provider_parameter_source": "training",
-                "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-                "providers": {
-                    "count_based": {"quantization_width": 0.125, "max_entries": 4},
-                    "icm": {
-                        "feature_dim": 4,
-                        "hidden_dim": 8,
-                        "learning_rate": 0.001,
-                        "inverse_weight": 0.8,
-                        "forward_weight": 0.2,
-                        "training_batch_size": 2,
-                        "max_pending_transitions": 4,
-                    },
-                },
-            }
+        drive = declare_intrinsic("none", scope="shared")
+        selected = resolve_exploration_policy(
+            drive,
+            behaviour=level.learner.behaviour,
+            worlds=level.run.identity.worlds,
+            max_episode_length=level.curriculum.curriculum.episode.time_limit,
         )
-        selected = resolve_exploration_policy(drive, TrainingV2Config.model_validate(data), options)
         ids, seed = ("A", "B"), 701
         self.env = VectorizedHamletEnv(
             universe=universe,
@@ -694,7 +671,7 @@ class LocalTemporalController:
         roles["curiosity"] = self.bank
         authority = self.env.bind_boundary_authority(owner=self, role_owners=roles)
         self.session = self.env.bind_manual_execution(population_owner=self)
-        release = self.env.install_boundary_release(authority.bootstrap(first_batch_episode=0))
+        release = self.env.install_boundary_release(authority.bootstrap())
         reservation = self.env.prepare_episode(batch_episode=0, release=release)
         reset = self.env.reset(reservation=reservation)
         self.accepted, self.reset_reading = reset.accepted, reset.observation
@@ -711,7 +688,7 @@ class LocalTemporalController:
         legal = self.env.get_action_masks()
         assert bool(legal[~self.env.dones, self.wait_id].all())
         selected = torch.full((2,), self.wait_id, dtype=torch.int64, device=self.env.device)
-        return self.session.step(accepted=self.accepted, actions=selected, depletion_multiplier=1.0)
+        return self.session.step(accepted=self.accepted, actions=selected)
 
 
 def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(monkeypatch):
@@ -787,7 +764,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
 
 def test_session_pid_mismatch_refuses_before_env_guard_and_preserves_original_owner(compiled, monkeypatch):
     """Inject only process-identity input; no actual fork qualification is claimed."""
-    rig = Rig(compiled, policy(compiled, "none", "shared", "paced_fifo"))
+    rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
     selected = actions(rig)
@@ -801,7 +778,7 @@ def test_session_pid_mismatch_refuses_before_env_guard_and_preserves_original_ow
     with monkeypatch.context() as identity:
         identity.setattr(manual_physical, "os", SimpleNamespace(getpid=lambda: os.getpid() + 1))
         with pytest.raises(ValueError):
-            session.step(accepted=rig.accepted, actions=selected, depletion_multiplier=1.0)
+            session.step(accepted=rig.accepted, actions=selected)
     assert entered == []
     assert rig.env.global_tick == 0
     assert advance(rig, session).physical_tick == 1

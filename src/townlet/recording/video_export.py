@@ -10,7 +10,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from townlet.demo.database import DemoDatabase
 from townlet.recording.replay import ReplayManager
 from townlet.recording.video_renderer import EpisodeVideoRenderer
 
@@ -26,7 +25,9 @@ def export_episode_video(
     speed: float = 1.0,
     dpi: int = 100,
     style: str = "dark",
-    grid_size: int | None = None,
+    *,
+    run_id: str,
+    lane: int,
 ) -> bool:
     """Export episode to MP4 video.
 
@@ -39,26 +40,27 @@ def export_episode_video(
         speed: Playback speed multiplier (default 1.0)
         dpi: Dots per inch for rendering (default 100 = 1600×900)
         style: Visual style ("dark" or "light")
-        grid_size: Grid size (auto-detect from position if None)
 
     Returns:
         True if export succeeded, False otherwise
     """
-    database_path = Path(database_path)
-    recordings_base_dir = Path(recordings_base_dir)
-    output_path = Path(output_path)
+    replay = ReplayManager(Path(database_path), Path(recordings_base_dir), run_id=run_id, lane=lane)
+    return _export_replay(replay, episode_id, Path(output_path), fps=fps, speed=speed, dpi=dpi, style=style)
 
-    # Load episode
-    logger.info(f"Loading episode {episode_id}...")
-    db = DemoDatabase(database_path)
-    replay = ReplayManager(db, recordings_base_dir)
-    try:
-        loaded = replay.load_episode(episode_id)
-    finally:
-        db.close()
 
-    if not loaded:
-        logger.error(f"Failed to load episode {episode_id}")
+def _export_replay(
+    replay: ReplayManager,
+    episode_id: int,
+    output_path: Path,
+    *,
+    fps: int,
+    speed: float,
+    dpi: int,
+    style: str,
+) -> bool:
+    logger.info("Loading episode %s...", episode_id)
+    if not replay.load_episode(episode_id):
+        logger.error("Failed to load episode %s", episode_id)
         return False
 
     # Initialize renderer
@@ -70,18 +72,15 @@ def export_episode_video(
         logger.error("Failed to get episode metadata")
         return False
 
-    # Auto-detect grid size from affordance positions if not provided
-    if grid_size is None:
-        affordance_positions = affordances
-        max_coord = 0
-        for pos in affordance_positions.values():
-            max_coord = max(max_coord, pos[0], pos[1])
-        grid_size = max_coord + 1  # Grid is 0-indexed
-        logger.info(f"Auto-detected grid size: {grid_size}×{grid_size}")
+    substrate = metadata["substrate"]
+    if substrate["kind"] != "grid" or substrate["rank"] != 2:
+        logger.error("Video export draws 2-D grid recordings; episode %s has substrate %s", episode_id, substrate)
+        return False
 
     logger.info(f"Rendering {total_steps} frames at {dpi} DPI (stage {metadata['curriculum_stage']})...")
 
-    renderer = EpisodeVideoRenderer(grid_size=grid_size, dpi=dpi, style=style)
+    width, height = substrate["sizes"]
+    renderer = EpisodeVideoRenderer(width=width, height=height, dpi=dpi, style=style)
 
     # Render frames to temporary directory
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -194,6 +193,9 @@ def batch_export_videos(
     speed: float = 1.0,
     dpi: int = 100,
     style: str = "dark",
+    *,
+    run_id: str,
+    lane: int,
 ) -> int:
     """Batch export multiple episodes to MP4.
 
@@ -214,46 +216,20 @@ def batch_export_videos(
     Returns:
         Number of successfully exported videos
     """
-    database_path = Path(database_path)
-    recordings_base_dir = Path(recordings_base_dir)
+    replay = ReplayManager(Path(database_path), Path(recordings_base_dir), run_id=run_id, lane=lane)
     output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    # Query database for recordings
-    db = DemoDatabase(database_path)
     try:
-        recordings = db.list_recordings(
-            stage=stage,
-            reason=reason,
-            min_reward=min_reward,
-            max_reward=max_reward,
-            limit=limit,
-        )
-    finally:
-        db.close()
-
-    logger.info(f"Found {len(recordings)} episodes to export")
-
+        recordings = replay.list_recordings(stage=stage, reason=reason, min_reward=min_reward, max_reward=max_reward, limit=limit)
+    except (OSError, ValueError) as exc:
+        logger.error("Could not list recordings for video export: %s", exc)
+        return 0
+    output_dir.mkdir(parents=True, exist_ok=True)
+    logger.info("Found %s episodes to export", len(recordings))
     success_count = 0
     for recording in recordings:
-        episode_id = recording["episode_id"]
-        output_path = output_dir / f"episode_{episode_id:06d}.mp4"
-
-        logger.info(f"Exporting episode {episode_id}...")
-
-        success = export_episode_video(
-            episode_id=episode_id,
-            database_path=database_path,
-            recordings_base_dir=recordings_base_dir,
-            output_path=output_path,
-            fps=fps,
-            speed=speed,
-            dpi=dpi,
-            style=style,
-        )
-
-        if success:
+        episode = recording["episode_id"]
+        output = output_dir / f"episode_{episode:06d}.mp4"
+        if _export_replay(replay, episode, output, fps=fps, speed=speed, dpi=dpi, style=style):
             success_count += 1
-
-    logger.info(f"Exported {success_count}/{len(recordings)} videos")
+    logger.info("Exported %s/%s videos", success_count, len(recordings))
     return success_count

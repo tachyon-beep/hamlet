@@ -10,15 +10,17 @@ def test_gridnd_7d_initialization():
     """Test 7D grid substrate."""
     substrate = GridNDSubstrate(
         dimension_sizes=[3] * 7,
-        boundary="clamp",
+        boundaries=("clamp",) * len([3] * 7),
         distance_metric="manhattan",
+        topology="hypercube",
+        blocked=(),
     )
 
     assert substrate.position_dim == 7
-    assert substrate.action_space_size == 16  # 2*7 + 2
+    assert len(substrate.get_default_actions()) == 15  # 2*7 + 1
 
     # Test position initialization
-    positions = substrate.initialize_positions(100, torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(100, torch.device("cpu"), generator=torch.Generator())
     assert positions.shape == (100, 7)
     assert (positions >= 0).all()
     assert (positions < 3).all()
@@ -29,15 +31,17 @@ def test_gridnd_10d_initialization_with_warning():
     with pytest.warns(UserWarning, match="10 dimensions"):
         substrate = GridNDSubstrate(
             dimension_sizes=[2] * 10,  # Small sizes to keep fast
-            boundary="clamp",
+            boundaries=("clamp",) * len([2] * 10),
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
     assert substrate.position_dim == 10
-    assert substrate.action_space_size == 22  # 2*10 + 2
+    assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
 
     # Test position initialization
-    positions = substrate.initialize_positions(100, torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(100, torch.device("cpu"), generator=torch.Generator())
     assert positions.shape == (100, 10)
 
 
@@ -46,8 +50,10 @@ def test_gridnd_7d_movement_all_boundaries():
     for boundary_mode in ["clamp", "wrap", "bounce", "sticky"]:
         substrate = GridNDSubstrate(
             dimension_sizes=[5] * 7,
-            boundary=boundary_mode,
+            boundaries=(boundary_mode,) * len([5] * 7),
             distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
         )
 
         # Agent at center
@@ -69,8 +75,10 @@ def test_gridnd_7d_distance_metrics():
     for metric in ["manhattan", "euclidean", "chebyshev"]:
         substrate = GridNDSubstrate(
             dimension_sizes=[10] * 7,
-            boundary="clamp",
+            boundaries=("clamp",) * len([10] * 7),
             distance_metric=metric,
+            topology="hypercube",
+            blocked=(),
         )
 
         pos1 = torch.zeros((1, 7), dtype=torch.long)

@@ -7,6 +7,7 @@ import torch
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.functions import REQUIRES_HISTORY, REQUIRES_POSITIONS, unserved_requirement
@@ -74,7 +75,7 @@ class VFSEvaluator:
         marks: set[str],
         device: torch.device = torch.device("cpu"),
         agent_positions: torch.Tensor | None = None,
-        affordance_positions: dict[str, torch.Tensor] | None = None,
+        affordance_layout: AffordanceLayout | None = None,
         draws: DrawInstant | None = None,
     ) -> dict[str, torch.Tensor]:
         """Evaluate global VFS profile expressions.
@@ -86,7 +87,7 @@ class VFSEvaluator:
             marks: Variable names to evaluate, plus their in-profile dependencies
             device: PyTorch device
             agent_positions: ``[worlds, D]`` agent positions, for the position functions
-            affordance_positions: deployed affordance positions by name, likewise
+            affordance_layout: compiled affordance layout, likewise
             draws: this instant's counter-based draws (``townlet.vfs.random_draws``); each
                 variable draws from its own sites (``var:<id>``), one value per world row.
                 None only when no evaluated expression samples: a draw never falls through
@@ -130,7 +131,7 @@ class VFSEvaluator:
             bars=bars,
             vfs=vfs_state.copy(),  # Copy so we can update during evaluation
             temporal={},
-            affordance_positions=affordance_positions,
+            affordance_layout=affordance_layout,
             agent_positions=agent_positions,
             device=device,
             history=self._history,

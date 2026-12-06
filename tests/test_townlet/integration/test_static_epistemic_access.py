@@ -28,9 +28,9 @@ def _rows(env, observation):
 def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_path, cached):
     pack = tmp_path / "two-worlds"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "levels" / LEVEL / "training.yaml"
+    path = pack / "levels" / LEVEL / "run.yaml"
     training = yaml.safe_load(path.read_text())
-    training["training"]["population"]["size"] = 2
+    training["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(training, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     if cached:

@@ -92,21 +92,22 @@ configs/<pack>/
 ## Schema
 
 ```yaml
-version: "1.0"                       # required, pinned
+presentation:
+  version: "1.0"                       # required, pinned
 
-meters:                              # required (may be {}), keyed by meter name
-  money:
-    label: Money                     # display label
-    format:                          # exactly one of the three kinds
-      kind: currency                 # plain | percent | currency
-      symbol: "$"                    # currency ONLY (forbidden on the other kinds)
-      decimals: 0                    # all kinds, ≥ 0
-    color: "#fbbf24"                 # CSS colour for the meter's bar
+  meters:                              # required (may be {}), keyed by meter name
+    money:
+      label: Money                     # display label
+      format:                          # exactly one of the three kinds
+        kind: currency                 # plain | percent | currency
+        symbol: "$"                    # currency ONLY (forbidden on the other kinds)
+        decimals: 0                    # all kinds, ≥ 0
+      color: "#fbbf24"                 # CSS colour for the meter's bar
 
-affordances:                         # required (may be {}), keyed by affordance name
-  EAT:
-    label: Eat
-    icon: "🍽️"                       # glyph rendered for the affordance
+  affordances:                         # required (may be {}), keyed by affordance name
+    EAT:
+      label: Eat
+      icon: "🍽️"                       # glyph rendered for the affordance
 ```
 
 **Field rules**

@@ -19,19 +19,18 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.manual_physical import ManualPhysicalStepResult
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration.provider_factory import make_backend, make_policy_selector
 from townlet.exploration.world_curiosity_state import OwnedWorldBackend, WorldCuriosityDescriptor, WorldRNGState
 from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome
+from townlet.universe.compiled import COMPILED_SCHEMA_VERSION
 from townlet.universe.compiler import UniverseCompiler
 
-FAMILIES = ("none", "count_based", "rnd", "adaptive_rnd", "icm")
+FAMILIES = ("count_based", "rnd", "adaptive_rnd", "icm")
 TRAINABLE = ("rnd", "adaptive_rnd", "icm")
 WORLD_IDS = ("world0", "world1")
 BANK_MODULE = "townlet.exploration.scoped_curiosity"
@@ -198,6 +197,8 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
         LaneOutcome(
             outcome=EpisodeCompletion(
                 agent_idx=accepted.world_ids.index(world_id),
+                terminal=None,
+                terminal_outcome=None,
                 reason="cap",
                 survival_time=steps,
                 final_observation=torch.ones(3),
@@ -209,6 +210,7 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
             reward_extrinsic=0.5,
             reward_intrinsic=0.5,
             reward_shaping=0.0,
+            reward_composition=0.0,
             policy_entropy=0.2,
             world_id=world_id,
             world_episode_seq=accepted.world_episode_seqs[accepted.world_ids.index(world_id)],
@@ -259,13 +261,17 @@ def test_private_models_moments_and_queues_do_not_alias(harness_factory: Any, fa
         assert "optimizer" not in _native(before)
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-def test_world1_updates_match_when_world0_activity_changes(harness_factory: Any, family: str) -> None:
-    first, second = harness_factory(family), harness_factory(family)
+@pytest.mark.parametrize(
+    "family,flagship", [(family, False) for family in FAMILIES] + [pytest.param("adaptive_rnd", True, id="flagship-L1")]
+)
+def test_world1_updates_match_when_world0_activity_changes(harness_factory: Any, family: str, flagship: bool) -> None:
+    first, second = harness_factory(family, flagship=flagship), harness_factory(family, flagship=flagship)
     before = _native(first.bank.snapshot_world(world_id="world1"))
-    for tick in range(1, 10):
-        _, left, _ = _step(first.bank, first.accepted, _context(tick, (True, True), 3, 100.0))
-        _, right, _ = _step(second.bank, second.accepted, _context(tick, (False, True), 3, -100.0))
+    width = first.descriptor.observation_dim
+    ticks = 2 * first.policy.predictor_batch_size if flagship else 9
+    for tick in range(1, ticks + 1):
+        _, left, _ = _step(first.bank, first.accepted, _context(tick, (True, True), width, 100.0))
+        _, right, _ = _step(second.bank, second.accepted, _context(tick, (False, True), width, -100.0))
         _equal(left.raw[1], right.raw[1])
         _equal(left.scales[1], right.scales[1])
         _equal(first.bank.snapshot_world(world_id="world1"), second.bank.snapshot_world(world_id="world1"))
@@ -471,7 +477,7 @@ def test_nonparticipant_retirement_does_not_invent_adaptive_history(harness_fact
 
 
 def test_initial_snapshot_has_no_fabricated_event(harness_factory: Any) -> None:
-    h = harness_factory("none", begin=False)
+    h = harness_factory("count_based", begin=False)
     state = h.bank.snapshot_world(world_id="world0")
     assert state["accepted_identity"] is None
     assert state["phase_cache"] == {}
@@ -595,51 +601,26 @@ def compiled() -> Any:
     result = UniverseCompiler().compile(
         Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke", primary_level="L0_test", use_cache=False
     )
-    assert result.to_dict()["compiled_schema_version"] == "1.42"
-    assert isinstance(result.effective_run.exploration, ResolvedExplorationPolicy)
+    assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
+    assert isinstance(result.exploration_policy_for_level(result.metadata.primary_level), ResolvedExplorationPolicy)
     return result
 
 
 def _policy(compiled: Any, family: str, scope: str) -> ResolvedExplorationPolicy:
     level = compiled.get_level("L0_test")
-    drive = IntrinsicStrategyConfig.model_validate(dict(level.drive.intrinsic.model_dump(), strategy=family))
-    training_data = deepcopy(level.training.model_dump())
-    training_data["replay_buffer"]["batch_size"] = 2
-    training_data["intrinsic"]["rnd"].update(feature_dim=4, learning_rate=0.001)
-    training_data["intrinsic"].update(initial_weight=0.4, survival_window=10, min_survival_fraction=0.1)
-    training_data["training_loop"]["max_steps_per_episode"] = 20
-    training_data["intrinsic"]["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training = TrainingV2Config.model_validate(training_data)
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": scope, "seed_policy": "world_id_derived_v1" if scope == "per_world" else "legacy_shared_v1"},
-            "provider_parameter_source": "training",
-            "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-            "providers": {
-                "count_based": {"quantization_width": 0.125, "max_entries": 16},
-                "icm": {
-                    "feature_dim": 4,
-                    "hidden_dim": 8,
-                    "learning_rate": 0.001,
-                    "inverse_weight": 0.8,
-                    "forward_weight": 0.2,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                },
-            },
-        }
+    return resolve_exploration_policy(
+        declare_intrinsic(family, scope=scope), behaviour=level.learner.behaviour, worlds=level.run.identity.worlds, max_episode_length=20
     )
-    return resolve_exploration_policy(drive, training, options)
 
 
-def _env(compiled: Any, ids: tuple[str, ...]) -> Any:
+def _env(compiled: Any, ids: tuple[str, ...], *, level_name: str = "L0_test", seed: int = 421) -> Any:
     return VectorizedHamletEnv(
         universe=compiled,
-        level_name="L0_test",
+        level_name=level_name,
         num_agents=len(ids),
         device="cpu",
         world_roster=WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(ids)}),
-        training_seed=421,
+        training_seed=seed,
         lane_world_ids=ids,
     )
 
@@ -651,10 +632,25 @@ def _bind(env: Any, curiosity: Any, population: Any, boundary: Any) -> Any:
 
 
 class _Harness:
-    def __init__(self, compiled: Any, family: str, scope: str, begin: bool, report: Any, ids: tuple[str, ...], width: int):
-        self.env = _env(compiled, ids)
-        self.policy = _policy(compiled, family, scope)
-        self.descriptor = _descriptor(self.policy, ids, width)
+    def __init__(
+        self, compiled: Any, family: str, scope: str, begin: bool, report: Any, ids: tuple[str, ...], width: int, *, flagship: bool = False
+    ):
+        if flagship:
+            level = compiled.get_level("L1_full_observability")
+            self.policy = compiled.exploration_policy_for_level(compiled.metadata.primary_level)
+            assert self.policy.strategy == family and self.policy.curiosity_scope == scope
+            self.env = _env(compiled, ids, level_name="L1_full_observability", seed=level.run.identity.seed)
+            self.descriptor = WorldCuriosityDescriptor.from_policy(
+                self.policy,
+                world_ids=ids,
+                observation_dim=self.env.observation_dim,
+                action_dim=self.env.action_dim,
+                training_seed=level.run.identity.seed,
+            )
+        else:
+            self.env = _env(compiled, ids)
+            self.policy = _policy(compiled, family, scope)
+            self.descriptor = _descriptor(self.policy, ids, width)
         self.reports: list[Any] = []
         self.bank = _bank_type()(
             policy=self.policy,
@@ -667,10 +663,10 @@ class _Harness:
         self.population, self.boundary = _LocalRole(), _LocalRole()
         self.authority = _bind(self.env, self.bank, self.population, self.boundary)
         self.manual = self.env.bind_manual_execution(population_owner=self.population)
-        self.release = self.env.install_boundary_release(self.authority.bootstrap(first_batch_episode=1))
+        self.release = self.env.install_boundary_release(self.authority.bootstrap())
         self.accepted: Any = None
         if begin:
-            self.begin(1)
+            self.begin(0)
 
     def begin(self, batch: int) -> None:
         reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
@@ -686,7 +682,7 @@ class _Harness:
 
     def physical_step(self) -> ManualPhysicalStepResult:
         actions = self.env.get_action_masks().to(torch.int64).argmax(dim=1)
-        return self.manual.step(accepted=self.accepted, actions=actions, depletion_multiplier=1.0)
+        return self.manual.step(accepted=self.accepted, actions=actions)
 
     def close_and_begin(self, steps: int, world0_steps: int | None = None) -> None:
         participants = tuple(world for world, count in zip(self.env.world_ids, self.env.step_counts.tolist(), strict=True) if count > 0)
@@ -741,8 +737,17 @@ class _Harness:
         self.begin(self.accepted.batch_episode + 1)
 
 
+@pytest.fixture(scope="module")
+def compiled_flagship() -> Any:
+    return UniverseCompiler().compile(
+        Path(__file__).resolve().parents[4] / "configs/default_curriculum",
+        primary_level="L1_full_observability",
+        use_cache=False,
+    )
+
+
 @pytest.fixture
-def harness_factory(compiled: Any) -> Any:
+def harness_factory(compiled: Any, compiled_flagship: Any) -> Any:
     def make(
         family: str,
         *,
@@ -751,7 +756,10 @@ def harness_factory(compiled: Any) -> Any:
         report_allocation: Any = None,
         ids: tuple[str, ...] = WORLD_IDS,
         width: int = 3,
+        flagship: bool = False,
     ) -> _Harness:
+        if flagship:
+            return _Harness(compiled_flagship, family, scope, begin, report_allocation, ids, width, flagship=True)
         return _Harness(compiled, family, scope, begin, report_allocation, ids, width)
 
     return make
@@ -771,8 +779,8 @@ def test_pristine_current_producer_and_env_fixture_control(compiled: Any, family
     curiosity, population, boundary = _LocalRole(), _LocalRole(), _LocalRole()
     authority = _bind(env, curiosity, population, boundary)
     manual = env.bind_manual_execution(population_owner=population)
-    release = env.install_boundary_release(authority.bootstrap(first_batch_episode=1))
-    reservation = env.prepare_episode(batch_episode=1, release=release)
+    release = env.install_boundary_release(authority.bootstrap())
+    reservation = env.prepare_episode(batch_episode=0, release=release)
     env.validate_episode_reservation(reservation)
     reset = env.reset(reservation=reservation)
     accepted = reset.accepted
@@ -784,7 +792,7 @@ def test_pristine_current_producer_and_env_fixture_control(compiled: Any, family
     WorldReceiptIssuer.validate(activation, "activation", curiosity)
     env.activate_episode(accepted=accepted, population_receipt=population.activation(accepted), curiosity_receipt=activation)
     actions = env.get_action_masks().to(torch.int64).argmax(dim=1)
-    vector = manual.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+    vector = manual.step(accepted=accepted, actions=actions)
     assert vector.observations.shape[0] == vector.rewards.shape[0] == vector.dones.shape[0] == 2
     assert bool((env.step_counts > 0).all())
     assert isinstance(vector.info, dict)
@@ -812,7 +820,7 @@ def test_ordinary_episode_preserves_learning_rng_and_cumulative_clock(harness_fa
     assert h.bank.snapshot_world(world_id="world1")["cursor"]["cumulative_service_position"] == 8
 
 
-@pytest.mark.parametrize("family,width", (("none", 0), ("count_based", 3)))
+@pytest.mark.parametrize("family,width", (("count_based", 3),))
 def test_supported_geometry_positive(harness_factory: Any, family: str, width: int) -> None:
     h = harness_factory(family, width=width)
     _, reward, _ = _step(h.bank, h.accepted, _context(1, (True, True), width, 0.0))
@@ -833,7 +841,7 @@ def test_count_zero_width_refuses_before_any_provider_call(harness_factory: Any,
     assert called == []
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("family", ("none", *FAMILIES))
 def test_shared_real_family_and_aggregate_receipt(harness_factory: Any, family: str) -> None:
     h = harness_factory(family, scope="shared")
     for tick in range(1, 5):
@@ -906,7 +914,8 @@ def test_completion_content_is_full_canonical_outcome_not_just_hash(harness_fact
     outcomes = _outcomes(h.accepted, WORLD_IDS, 1)
     content = list(_content(outcomes))
     if mutation == "payload":
-        altered = replace(outcomes[-1], reward_total=9.0)
+        event = outcomes[-1]
+        altered = replace(event, reward_total=event.reward_total + 8.0, reward_extrinsic=event.reward_extrinsic + 8.0)
         content[-1] = (_content((altered,))[0][0], content[-1][1])
     elif mutation == "fingerprint":
         content[-1] = (content[-1][0], "0" * 64)
@@ -1254,7 +1263,8 @@ def test_pending_completion_refuses_or_replays_before_codec_allocation(harness_f
     if retry == "changed_content":
         content = ((content[0][0], "0" * 64), content[1])
     elif retry == "changed_outcome":
-        outcomes = (outcomes[0], replace(outcomes[1], reward_total=9.0))
+        event = outcomes[1]
+        outcomes = (outcomes[0], replace(event, reward_total=event.reward_total + 8.0, reward_extrinsic=event.reward_extrinsic + 8.0))
     elif retry == "changed_tensor":
         outcomes[1].outcome.final_observation.add_(1)
     revision = h.bank.mutation_revision

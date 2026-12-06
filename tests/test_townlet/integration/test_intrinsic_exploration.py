@@ -3,29 +3,30 @@
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule, copy_authored_config
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 
 
-def make_intrinsic_parent(
-    tmp_path, *, weight, horizon, feature_dim, predictor_batch, adversarial=False, strategy="adaptive_rnd", epsilon_start=1.0
-):
+def make_intrinsic_parent(tmp_path, *, weight, horizon, feature_dim, predictor_batch, strategy="adaptive_rnd", epsilon_start=1.0):
     config = copy_authored_config(tmp_path / "pack", lifespan=horizon, num_agents=1)
-    training_path = config / "levels/L0_test/training.yaml"
+    training_path = config / "levels/L0_test/learner.yaml"
     data = yaml.safe_load(training_path.read_text())
-    training = data["training"]
+    learner = data["learner"]
     drive_path = training_path.with_name("drive.yaml")
     drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["strategy"] = strategy
+    drive["drive"]["intrinsic"] = declare_intrinsic(
+        strategy,
+        scope="shared",
+        initial_weight=weight,
+        feature_dim=feature_dim,
+        predictor_batch_size=predictor_batch,
+        survival_window=50,
+    ).model_dump()
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    training["exploration"]["epsilon_start"] = epsilon_start
-    training["intrinsic"].update(initial_weight=weight, survival_window=50)
-    training["intrinsic"]["rnd"]["feature_dim"] = feature_dim
-    training["replay_buffer"].update(batch_size=predictor_batch, min_size=predictor_batch)
-    if adversarial:
-        training["curriculum"]["strategy"] = "adversarial"
-        training["curriculum"]["adversarial"].update(min_steps_at_stage=5, entropy_gate=1.0)
+    learner["behaviour"]["start"] = epsilon_start
+    learner["replay"].update(batch_size=predictor_batch, min_size=predictor_batch)
     training_path.write_text(yaml.safe_dump(data, sort_keys=False))
     parent = build_authored_parent(config, ("intrinsic-world",))
     parent.enter()
@@ -35,7 +36,9 @@ def make_intrinsic_parent(
 def wait_steps(parent, count):
     with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),) * count):
         for _ in range(count):
-            if bool(parent.population.episode_completed.all()):
+            pop = parent.population
+            # The caller owns the step cap: ENV ends a world only on a declared terminal.
+            if bool(pop.episode_completed.all()) or int(pop.episode_step_counts.max()) == parent.horizon:
                 parent.complete()
                 parent.enter(parent.record.accepted.batch_episode + 1)
             yield parent.population.step_population(parent.env)
@@ -60,14 +63,16 @@ class TestRNDIntrinsicRewards:
         assert torch.equal(state.intrinsic_rewards, components["provider_intrinsic_raw"])
         assert components["runtime_intrinsic_scale"].item() == 0.5
         assert components["intrinsic"].item() > 0
-        torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
+        torch.testing.assert_close(
+            state.rewards.double(), sum(components[key] for key in ("extrinsic", "intrinsic", "shaping", "composition"))
+        )
 
     def test_combined_reward_stored_in_replay_buffer(self, tmp_path):
         parent = make_intrinsic_parent(tmp_path, weight=0.5, horizon=100, feature_dim=64, predictor_batch=16)
         rewards = torch.cat([step.rewards.clone() for step in wait_steps(parent, 5)])
         buffer = parent.population.replay_buffer
         assert buffer.retained_transitions == 5
-        request = ReplayRequest(5, 1, 0, "uniform_without_replacement", "feedforward", "transition")
+        request = FlatReplayRequest(5, 0, UniformReplayPolicy(type="uniform"))
         batch = buffer.sample_batch(request, lineage=None)
         assert batch.rewards.shape == (5,)
         assert torch.equal(torch.sort(batch.unit_ids).values, torch.arange(5))
@@ -94,6 +99,7 @@ class TestAdaptiveAnnealing:
 
         # Create adaptive intrinsic exploration with fast annealing for testing
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=1,
             obs_dim=8,
             rng=None,
             service_clock_unit="vector_tick",
@@ -138,11 +144,12 @@ class TestAdaptiveAnnealing:
         - Low variance + LOW survival = "consistently failing" → NO annealing
         - Low variance + HIGH survival = "consistently succeeding" → YES annealing
 
-        Integration point: AdaptiveIntrinsicExploration.should_anneal() logic
+        Integration point: AdaptiveIntrinsicExploration.update_on_episode_end() annealing decision
         """
 
         # Create exploration
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=1,
             obs_dim=8,
             rng=None,
             service_clock_unit="vector_tick",
@@ -185,6 +192,7 @@ class TestAdaptiveAnnealing:
 
         # Create exploration with strict variance threshold
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=1,
             obs_dim=8,
             rng=None,
             service_clock_unit="vector_tick",

@@ -41,7 +41,7 @@ classifiers = [
 # floor is a claim about compatibility that nothing verifies.
 dependencies = [
     "numpy>=2.4.4",
-    "torch>=2.11.0,<2.12",  # upper bound: triton 3.7.0 segfaults inside pytest (filigree hamlet-74197422b3)
+    "torch>=2.11.0,<2.12",  # upper bound: triton 3.7.0 segfaults inside pytest (issue hamlet-74197422b3)
     "tensorboard>=2.20.0",  # no direct import: required by torch.utils.tensorboard.SummaryWriter
     "fastapi>=0.136.1",
     "uvicorn[standard]>=0.46.0",
@@ -75,7 +75,7 @@ dev = [
     "pytest-xdist>=3.6",
 ]
 # Consumed only by src/townlet/recording/. That subsystem is slated for removal
-# once its intent is captured (filigree hamlet-16ae192d42) — delete this extra in
+# once its intent is captured (issue hamlet-16ae192d42) — delete this extra in
 # the same change. msgpack/lz4 are not repeated here: they are runtime deps.
 recording = [
     "ffmpeg-python>=0.2.0", # Video export
@@ -97,15 +97,12 @@ target-version = ['py313']
 [tool.ruff]
 line-length = 140
 target-version = "py313"
-# Review evidence: reproduction scripts frozen as they ran, not maintained code.
-extend-exclude = ["review-2026-10-24", "rereview-2026-10-31"]
+# Review probe scripts frozen as they ran, not maintained code.
+extend-exclude = ["rereview-2026-10-31"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]
 
-# Preserve the line wrapping in the hash-verified recovery copy.
-[tool.ruff.lint.per-file-ignores]
-"docs/remediation/bac/hardware-migration-2026-11-19/recovery-data/build_acceptance.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"

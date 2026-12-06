@@ -1,1 +1,0 @@
-{"attempt":"run-candidate.py","status":"failed before execution","failure":"Compared committed STATUS.md against predecessor instead of exact candidate tree. Verified two navigation differences and two authorized product differences; configs and artifacts stayed byte-identical."}

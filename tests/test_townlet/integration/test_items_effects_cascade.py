@@ -21,7 +21,7 @@ def universe(tmp_path_factory):
     items.write_text(yaml.safe_dump(data))
 
     effects = pack / "effects.yaml"
-    data = yaml.safe_load(effects.read_text())
+    data = yaml.safe_load(effects.read_text())["effects"]
     data["effect_definitions"].append(
         dict(
             id="pickup_fatigue",
@@ -35,7 +35,7 @@ def universe(tmp_path_factory):
             on_interrupt=[],
         )
     )
-    effects.write_text(yaml.safe_dump(data))
+    effects.write_text(yaml.safe_dump({"effects": data}))
 
     environment = pack / "environment.yaml"
     data = yaml.safe_load(environment.read_text())
@@ -88,3 +88,21 @@ def test_full_chain_item_to_cascade(universe):
     assert torch.isfinite(result.observations).all()
     assert env.meters[0, health_idx] < before[0]
     assert env.meters[1, health_idx] == before[1]
+
+
+def test_pickup_cascade_publishes_each_worlds_current_health(universe):
+    env, step, _, before = _pickup(universe)
+    schema = env.token_spec.get_type("meter")
+    layout = env.token_spec.compact_layout().get_type("meter")
+    slot = next(binding.slot_index for binding in schema.slot_bindings if binding.filler_ref == "health")
+    health_column = env.meter_name_to_index["health"]
+    last = before
+    for _ in range(2):
+        result = step(torch.full((2,), env.action_ids["WAIT"]))
+        current = env.meters[:, health_column].clone()
+        assert current[0] < last[0] and current[1] == before[1]
+        rows = result.observations[:, layout.start : layout.end].reshape(2, layout.capacity, layout.compact_row_width)
+        # The pack declares minmax health on [0, 1], so its published value equals raw health.
+        assert rows[:, slot, 0].tolist() == [1.0, 1.0]
+        torch.testing.assert_close(rows[:, slot, layout.dynamic_features.index("value_0")], current, rtol=0, atol=0)
+        last = current

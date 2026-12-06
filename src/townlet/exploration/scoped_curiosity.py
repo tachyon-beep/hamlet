@@ -18,6 +18,7 @@ import torch
 
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy
 from townlet.config.world_roster import WorldAcceptedEpisode, WorldOwnerReceipt
+from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.exploration.parent_custody import (
     BankParentCustody,
     RestoreInstallationOutcome,
@@ -41,7 +42,7 @@ from townlet.exploration.world_curiosity_state import (
     WorldCuriosityDescriptor,
     WorldRNGState,
 )
-from townlet.training.episode import LaneOutcome, freeze_lane_outcome, lane_outcome_state
+from townlet.training.episode import EXTERNAL_TRUNCATION_REASONS, LaneOutcome, freeze_lane_outcome, lane_outcome_state
 
 
 class AcceptedEpisodeValidator(Protocol):
@@ -53,6 +54,12 @@ class ReceiptIssuer(Protocol):
     def owner(self) -> object: ...
 
     def issue(self, *, kind: str, payload: Mapping[str, Any]) -> WorldOwnerReceipt: ...
+
+    def stage(self, *, kind: str, payload: Mapping[str, Any]) -> WorldOwnerReceipt: ...
+
+    def publish(self, receipt: WorldOwnerReceipt) -> None: ...
+
+    def revoke(self, receipt: WorldOwnerReceipt) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -123,12 +130,20 @@ class PreparedBankCompletion:
 
 
 @dataclass(frozen=True)
+class _CompletionCandidate:
+    handle: PreparedBankCompletion
+    receipt: WorldOwnerReceipt
+    values: dict[str, tuple[list[float], float]]
+    payload: dict[str, Any]
+    outcomes: tuple[LaneOutcome, ...]
+
+
+@dataclass(frozen=True)
 class _RestoreCohort:
     bank: object
     input_rngs: list[WorldRNGState]
     owners: dict[str, OwnedWorldBackend]
     shared: SharedWorldBackend | None
-    validation_rng: WorldRNGState | None
 
 
 def _same(left: Any, right: Any) -> bool:
@@ -160,6 +175,8 @@ def _serialized(method: Callable[..., Any]) -> Callable[..., Any]:
                 cell = _begin_installation(self._restore_observation(kwargs.get("prepared")), self)
         try:
             with _bank_call(self, method.__name__):
+                if self._completion_group is not None and method.__name__ != "prepare_completion":
+                    raise RuntimeError("BANK completion preflight is active")
                 previous = self._installation_active
                 if cell is not None:
                     self._installation_active = cell
@@ -204,7 +221,7 @@ def _allocation_estimate(
         k = 1
     model = gradients = queue = 0
     if policy.strategy in ("rnd", "adaptive_rnd"):
-        e = policy.rnd_feature_dim
+        e = policy.provider_parameters["feature_dim"]
         p = d * 256 + 256 + 256 * 128 + 128 + 128 * e + e
         model, gradients, queue = 8 * p, 12 * p + 24, 4 * d * policy.max_pending_rows
     elif policy.strategy == "icm":
@@ -217,7 +234,7 @@ def _allocation_estimate(
     )
     if operation == "complete":
         if policy.strategy == "adaptive_rnd":
-            history = 16 * (policy.survival_window + 1)
+            history = 16 * (policy.provider_parameters["survival_window"] + 1)
         else:
             history = 0
         components = (("outcome_transport", 2 * outcome_bytes), ("history_workspace", history), ("model_copies", 0))
@@ -281,6 +298,7 @@ def _same_outcome(left: LaneOutcome, right: LaneOutcome) -> bool:
         "reward_extrinsic",
         "reward_intrinsic",
         "reward_shaping",
+        "reward_composition",
         "policy_entropy",
         "world_id",
         "world_episode_seq",
@@ -352,14 +370,13 @@ class CuriosityBank:
         self._activation: WorldOwnerReceipt | None = None
         self._pending: dict[str, Any] | None = None
         self._prepared: PreparedBankCompletion | None = None
+        self._completion_group: list[_CompletionCandidate] | None = None
         self._committed: tuple[PreparedBankCompletion, WorldOwnerReceipt] | None = None
         self._history: dict[str, Any] | None = None
         self._historical_step: dict[str, Any] | None = None
         self._restore_tokens: dict[object, Any] = {}
-        self._initialization_origin: dict[str, Any] | None = None
         self._learning_reset_origin: dict[str, Any] | None = None
         self._curiosity_epoch = 0
-        self._private_initialized = False
         self._owners: dict[str, OwnedWorldBackend] = {}
         self._shared: Any = None
         self._cursor: dict[str, dict[str, Any]] = {
@@ -516,7 +533,7 @@ class CuriosityBank:
             cursor = self._cursor[world]
             _require(type(episode) is int and episode == cursor["accepted_episode_seq"] + 1, "accepted episode must advance once")
             _require(
-                cursor["accepted_episode_seq"] == 0 or cursor["disposition"] is not None or self._private_initialized,
+                cursor["accepted_episode_seq"] == 0 or cursor["disposition"] is not None,
                 "unfinished accepted episode",
             )
         receipt = self._issuer.issue(kind="activation", payload={"accepted": accepted})
@@ -525,7 +542,6 @@ class CuriosityBank:
             self._cache[world] = {}
         self._accepted, self._activation, self._pending, self._committed = accepted, receipt, None, None
         self._history, self._historical_step = None, None
-        self._private_initialized = False
         self._completion_payload, self._completion_outcomes, self._completion_values = {}, (), {}
         self.mutation_revision += 1
         return receipt
@@ -711,12 +727,10 @@ class CuriosityBank:
                     scale = backend.get_intrinsic_weight()
                 else:
                     scale = self.policy.initial_intrinsic_weight
-                if (
-                    novelty.shape != (len(group),)
-                    or not bool(torch.isfinite(novelty).all())
-                    or not bool(torch.isfinite(torch.tensor(scale)))
-                ):
+                if novelty.shape != (len(group),):
                     raise RuntimeError("provider returned invalid reward")
+                if not bool(torch.isfinite(novelty).all()) or not bool(torch.isfinite(torch.tensor(scale))):
+                    raise NonFiniteRewardError("provider returned nonfinite novelty or intrinsic scale")
                 return novelty, scale
 
             values, weight = self._call(accepted.world_ids[group[0]], compute)
@@ -786,9 +800,6 @@ class CuriosityBank:
                 if self.scope == "per_world":
                     position = self._cursor[world]["cumulative_service_position"] + 1
                 clock = ServiceClock(self.policy.service_clock_unit, position)
-                native_clock = clock
-                if self.scope == "per_world" and self._initialization_origin is not None:
-                    native_clock = ServiceClock(clock.unit, position + self._initialization_origin["inherited_baseline"]["admitted_rows"])
 
                 def service(backend: Any) -> Any:
                     if self.policy.strategy == "icm":
@@ -796,7 +807,7 @@ class CuriosityBank:
                     else:
                         payload = content["predecessor"][group]
                     if self.scope == "per_world":
-                        return backend.admit_and_service_at(payload, clock=native_clock)
+                        return backend.admit_and_service_at(payload, clock=clock)
                     if self.policy.strategy == "icm":
                         return backend.admit_and_service(payload)
                     return backend.admit_and_service(payload, vector_tick=context.vector_tick)
@@ -827,6 +838,35 @@ class CuriosityBank:
         self.mutation_revision += 1
         return tuple(receipts)
 
+    @contextmanager
+    def _stage_completion(self) -> Iterator[None]:
+        """Keep this group's candidate off-side until the parent's ENV preflight returns."""
+        with self._lock:
+            if self._entered or self._completion_group is not None:
+                raise RuntimeError("nested completion preflight")
+            group: list[_CompletionCandidate] = []
+            self._completion_group = group
+            try:
+                yield
+                if group:
+                    # Receipt promotion can fail. The live BANK reservation is
+                    # installed only after it returns, with no further callbacks.
+                    self._issuer.publish(group[0].receipt)
+                    self._publish_completion(group[0])
+            except BaseException:
+                if group:
+                    self._issuer.revoke(group[0].receipt)
+                raise
+            finally:
+                self._completion_group = None
+
+    def _publish_completion(self, candidate: _CompletionCandidate) -> None:
+        self._prepared = candidate.handle
+        self._completion_values = candidate.values
+        self._completion_payload = candidate.payload
+        self._completion_outcomes = candidate.outcomes
+        self.mutation_revision += 1
+
     @_serialized
     @_observation_boundary
     def prepare_completion(
@@ -838,6 +878,7 @@ class CuriosityBank:
         outcomes: tuple[LaneOutcome, ...],
         participated_world_ids: tuple[str, ...],
     ) -> PreparedBankCompletion:
+        _require(not self._completion_group, "completion already staged")
         self._healthy()
         self._auth(accepted)
         _require(type(boundary_key) is int and boundary_key == accepted.batch_episode, "completion boundary mismatch")
@@ -897,7 +938,9 @@ class CuriosityBank:
                         offside.survival_history = list(backend.survival_history)
                         try:
                             for event in events:
-                                offside.update_on_episode_end(event.outcome.survival_time)
+                                # An external cut is not a survival reading (see EXTERNAL_TRUNCATION_REASONS).
+                                if event.outcome.reason not in EXTERNAL_TRUNCATION_REASONS:
+                                    offside.update_on_episode_end(event.outcome.survival_time)
                         except ValueError as error:
                             return (False, str(error))
                         return (True, (list(offside.survival_history), offside.current_intrinsic_weight))
@@ -926,15 +969,27 @@ class CuriosityBank:
             dispositions=dispositions,
         )
         self._publications += 1
-        receipt = self._issuer.issue(kind="prepared_dispositions", payload=payload)
-        self.mutation_revision += 1
+        issue = self._issuer.issue
+        if self._completion_group is not None:
+            issue = self._issuer.stage
+        receipt = issue(kind="prepared_dispositions", payload=payload)
         prepared = PreparedBankCompletion(
-            self, self.mutation_revision, accepted, boundary_key, canonical, participants, dispositions, deepcopy(values), receipt, False
+            self,
+            self.mutation_revision + 1,
+            accepted,
+            boundary_key,
+            canonical,
+            participants,
+            dispositions,
+            deepcopy(values),
+            receipt,
+            False,
         )
-        self._prepared = prepared
-        # Publication data is bank-owned, separate from the returned opaque token.
-        self._completion_values, self._completion_payload = values, payload
-        self._completion_outcomes = owned_outcomes
+        reservation = _CompletionCandidate(prepared, receipt, values, payload, owned_outcomes)
+        if self._completion_group is None:
+            self._publish_completion(reservation)
+        else:
+            self._completion_group.append(reservation)
         return prepared
 
     @_serialized
@@ -1012,6 +1067,15 @@ class CuriosityBank:
 
     @_serialized
     def reset_learning_for_transfer(self, *, boundary: Any) -> int:
+        epoch, _ = self._reset_transfer(boundary=boundary, retire_pending=False)
+        return epoch
+
+    @_serialized
+    def fresh_learning_for_transfer(self, *, boundary: Any) -> tuple[int, int]:
+        """Reset learning and account for all destination work retired by this transfer."""
+        return self._reset_transfer(boundary=boundary, retire_pending=True)
+
+    def _reset_transfer(self, *, boundary: Any, retire_pending: bool) -> tuple[int, int]:
         from townlet.environment.vectorized_env import TokenTransferBoundary
         from townlet.exploration import curiosity_checkpoint as checkpoint
 
@@ -1042,8 +1106,24 @@ class CuriosityBank:
         identity = self._preparation_identity()
         next_epoch = self._curiosity_epoch + 1
 
+        retired_rows = 0
+
         def reset(candidate: Any, fresh: Any) -> None:
+            nonlocal retired_rows
             candidate.install_state(candidate.prepare_learning_reset(fresh=fresh))
+            family = self.policy.strategy
+            if retire_pending and family in ("rnd", "adaptive_rnd", "icm"):
+                native = candidate.checkpoint_state()
+                counts, service, pending = checkpoint.native_ledger(native, family)
+                rows = len(pending)
+                if rows:
+                    counts["dropped_rows"] += rows
+                    if family == "icm":
+                        service["pending"] = pending[:0]
+                    else:
+                        service["pending_observations"] = pending[:0]
+                    candidate.install_state(candidate.prepare_state(native))
+                    retired_rows += rows
 
         if self.scope == "shared":
             providers = [(self._shared, partial(self._factory, None, None))]
@@ -1068,7 +1148,7 @@ class CuriosityBank:
         except BaseException:
             self._failed = True
             raise
-        return next_epoch
+        return next_epoch, retired_rows
 
     @_serialized
     def snapshot_world(self, *, world_id: str) -> dict[str, Any]:
@@ -1076,8 +1156,6 @@ class CuriosityBank:
 
         self._available()
         _require(type(world_id) is str and world_id in self._cursor, "unknown exact world ID")
-        if self._initialization_origin is not None:
-            self._report_transport(self._initialization_origin, "snapshot", None)
         try:
             if self.scope == "per_world":
                 backend = self._owners[world_id].snapshot(lineage=self._lineage)
@@ -1111,18 +1189,15 @@ class CuriosityBank:
                     context=local_context,
                 )
         return dict(
-            schema="curiosity-bank-world-v2",
+            schema=checkpoint.CURIOSITY_WORLD_SCHEMA,
             scope=self.scope,
             world_id=world_id,
             policy_identity=self.policy.policy_identity,
             descriptor=self.descriptor.to_dict(),
             backend=backend,
             curiosity_epoch=self._curiosity_epoch,
-            initialization_origin=checkpoint.owned(self._initialization_origin),
             future_service_counters=(
-                checkpoint.future_counters(backend["backend"], policy=self.policy, origin=self._initialization_origin)
-                if self.scope == "per_world"
-                else None
+                checkpoint.private_service_counters(backend["backend"], policy=self.policy) if self.scope == "per_world" else None
             ),
             accepted_identity=identity,
             cursor=deepcopy(self._cursor[world_id]),
@@ -1133,8 +1208,6 @@ class CuriosityBank:
         )
 
     def _checkpoint_phase(self) -> str:
-        if self._private_initialized:
-            return "private_initialized"
         if self._history is not None or self._committed is not None:
             return "completed_boundary"
         if self._accepted is not None:
@@ -1161,10 +1234,23 @@ class CuriosityBank:
     @_observation_boundary
     def failure_diagnostic_state(self) -> dict[str, Any]:
         """Full local-failure observation under unchanged child capture contracts."""
+        from townlet.exploration.curiosity_checkpoint import CURIOSITY_FAILURE_SCHEMA
+
         state = self._runtime_failure_payload()
-        state["schema"] = "curiosity-bank-failure-diagnostic-v1"
+        state["schema"] = CURIOSITY_FAILURE_SCHEMA
         state["failure_reason"] = "runtime_failure"
         return state
+
+    def state_lineage(self) -> dict[str, Any]:
+        """Bounded origin labels for telemetry; reads owned facts only, never backend state.
+
+        Deliberately not serialized: a failed BANK must still let the runner report
+        the ownership of the batch that failed.
+        """
+        resets = 0
+        if self._learning_reset_origin is not None:
+            resets = self._learning_reset_origin["count"]
+        return dict(state_initialization="declared", learning_resets=resets)
 
     @_serialized
     @_observation_boundary
@@ -1178,7 +1264,9 @@ class CuriosityBank:
             self._available()
             state = self._checkpoint_payload()
             reason = None
-        state["schema"] = "curiosity-bank-diagnostic-v1"
+        from townlet.exploration.curiosity_checkpoint import CURIOSITY_DIAGNOSTIC_SCHEMA
+
+        state["schema"] = CURIOSITY_DIAGNOSTIC_SCHEMA
         state["failure_reason"] = reason
         return state
 
@@ -1196,8 +1284,6 @@ class CuriosityBank:
     def _checkpoint_payload(self) -> dict[str, Any]:
         from townlet.exploration import curiosity_checkpoint as checkpoint
 
-        if self._initialization_origin is not None:
-            self._report_transport(self._initialization_origin, "checkpoint", None)
         phase = self._checkpoint_phase()
         worlds = []
         shared = None
@@ -1248,13 +1334,12 @@ class CuriosityBank:
                 assert self._accepted is not None
                 dispatch = checkpoint.accepted_identity(self._accepted)
             return dict(
-                schema="curiosity-bank-state-v3",
+                schema=checkpoint.CURIOSITY_BANK_SCHEMA,
                 policy=self.policy.to_dict(),
                 policy_identity=self.policy.policy_identity,
                 descriptor=self.descriptor.to_dict(),
                 source_device=str(self.device),
                 curiosity_epoch=self._curiosity_epoch,
-                initialization_origin=checkpoint.owned(self._initialization_origin),
                 learning_reset_origin=checkpoint.owned(self._learning_reset_origin),
                 bank_phase=phase,
                 dispatch_identity=dispatch,
@@ -1278,8 +1363,6 @@ class CuriosityBank:
             ("owned_input_candidate_workspace", 5 * size),
             ("two_retained_parent_callback_views", callback_bytes),
         )
-        if operation in ("initialize_private", "snapshot", "checkpoint") or state["initialization_origin"] is not None:
-            components += (("source_archive_and_disposable_native_validator", 3 * size),)
         self._report(
             replace(
                 reserve,
@@ -1312,7 +1395,6 @@ class CuriosityBank:
             id(self._prepared),
             id(self._accepted),
             id(self._activation),
-            id(self._initialization_origin),
             id(self._learning_reset_origin),
             self._failed,
             id(self._quarantine),
@@ -1323,17 +1405,11 @@ class CuriosityBank:
             self.world_ids,
         )
 
-    def _replacement_cohort(self, archived: bool, *, disposable: list[Any] | None) -> _RestoreCohort:
+    def _replacement_cohort(self, *, disposable: list[Any] | None) -> _RestoreCohort:
         """Registration/constructor work occurs only after examination releases custody."""
         inputs: list[WorldRNGState] = []
         owners: dict[str, OwnedWorldBackend] = {}
-        shared = validation_rng = None
-        if archived:
-            validation_rng = WorldRNGState.create(
-                descriptor=self.descriptor, world_id=sorted(self.world_ids)[0], cuda_devices=self._devices
-            )
-            if disposable is not None:
-                disposable.append(validation_rng)
+        shared = None
         if self.scope == "per_world":
             for world in sorted(self.world_ids):
                 rng = WorldRNGState.create(descriptor=self.descriptor, world_id=world, cuda_devices=self._devices)
@@ -1347,10 +1423,10 @@ class CuriosityBank:
             shared = SharedWorldBackend.reserve(cuda_devices=self._devices)
             if disposable is not None:
                 disposable.append(shared)
-        return _RestoreCohort(self, inputs, owners, shared, validation_rng)
+        return _RestoreCohort(self, inputs, owners, shared)
 
     @contextmanager
-    def _disposable_cohort(self, archived: bool) -> Iterator[_RestoreCohort]:
+    def _disposable_cohort(self) -> Iterator[_RestoreCohort]:
         registrations: list[Any] = []
 
         def retire() -> None:
@@ -1361,7 +1437,7 @@ class CuriosityBank:
                 process_rng_domain().unregister(participant=participant)
 
         try:
-            yield self._replacement_cohort(archived, disposable=registrations)
+            yield self._replacement_cohort(disposable=registrations)
         except BaseException as failure:
             try:
                 retire()
@@ -1395,32 +1471,12 @@ class CuriosityBank:
         _require(checkpoint.same(restored, envelope), "restoration changed target native/RNG payload")
         _require(checkpoint.same(captured, gradients), "restoration changed final named gradients")
 
-    def _populate_restore_cohort(self, saved: dict[str, Any], cohort: _RestoreCohort, mode: str, lineage: RNGOperation) -> None:
+    def _populate_restore_cohort(self, saved: dict[str, Any], cohort: _RestoreCohort, lineage: RNGOperation) -> None:
         from townlet.exploration import curiosity_checkpoint as checkpoint
 
-        if saved["initialization_origin"] is not None:
-            assert cohort.validation_rng is not None
-            checkpoint.validate_archived_native(
-                saved["initialization_origin"]["source_checkpoint"],
-                descriptor=self.descriptor,
-                device=self.device,
-                validation_rng=cohort.validation_rng,
-                lineage=lineage,
-            )
         records = {item["world_id"]: item for item in saved["worlds"]}
         if self.scope == "per_world":
             for world, owner in cohort.owners.items():
-                if (
-                    saved["initialization_origin"] is not None
-                    and saved["learning_reset_origin"] is None
-                    and mode in ("initial", "private_initialized")
-                ):
-                    owner.call(
-                        lambda provider, sources: checkpoint.validate_boundary_template(
-                            provider, records[world], origin=saved["initialization_origin"], policy=self.policy
-                        ),
-                        lineage=lineage,
-                    )
                 self._attach_private(owner, records[world])
         else:
             shared, payload = cohort.shared, saved["shared_backend"]
@@ -1455,12 +1511,11 @@ class CuriosityBank:
             checkpoint.preflight(state, policy=self.policy, descriptor=self.descriptor, device=self.device, mode=mode)
             self._report_transport(state, "restore", None)
             saved = checkpoint.owned(state)
-            checkpoint.validate_origin(saved, policy=self.policy, descriptor=self.descriptor, device=self.device)
             checkpoint.validate_records(saved, policy=self.policy, descriptor=self.descriptor, device=self.device)
-        with self._disposable_cohort(saved["initialization_origin"] is not None) as cohort:
+        with self._disposable_cohort() as cohort:
             with self._admission("prepare") as lineage:
                 _require(self._preparation_identity() == identity, "destination changed during idle registration")
-                self._populate_restore_cohort(saved, cohort, mode, lineage)
+                self._populate_restore_cohort(saved, cohort, lineage)
                 _require(self._preparation_identity() == identity, "destination changed during data validation")
 
     def _seal_restore(
@@ -1482,105 +1537,6 @@ class CuriosityBank:
         return token
 
     @_preparation
-    def prepare_private_initialization(self, *, state: Any, initialization: str, parent_restore: Any, validate_parent_restore: Any) -> Any:
-        """Prepare an explicit owned private origin; archived shared work stays inactive."""
-        from townlet.exploration import curiosity_checkpoint as checkpoint
-
-        with self._admission("prepare"):
-            if isinstance(state, Mapping):
-                _require(
-                    state.get("schema") not in ("curiosity-bank-failure-diagnostic-v1", "curiosity-bank-diagnostic-v1"),
-                    "diagnostics are not restore transport",
-                )
-            self._available()
-            _require(
-                type(initialization) is str and initialization in ("fresh_private", "clone_learned_archive_pending"),
-                "explicit initialization required",
-            )
-            _require(
-                self.scope == "per_world"
-                and self._checkpoint_phase() == "initial"
-                and self._learning_reset_origin is None
-                and self._initialization_origin is None
-                and self._pending is None
-                and self._activation is None
-                and all(not cache for cache in self._cache.values())
-                and all(not any(cursor.values()) for cursor in self._cursor.values()),
-                "initialization requires an untouched INITIAL private bank",
-            )
-            identity = self._preparation_identity()
-            source_policy, source_descriptor = checkpoint.conversion_source(
-                state, policy=self.policy, descriptor=self.descriptor, device=self.device
-            )
-            checkpoint.check_mode(mode=state["bank_phase"], accepted=None, parent=parent_restore, validate=validate_parent_restore)
-            self._report_transport(state, "initialize_private", parent_restore)
-            source = checkpoint.owned(state)
-            parent_view = None
-            if parent_restore is not None:
-                parent_view = checkpoint.owned(source)
-            self._correlate_parent(source, parent_restore, validate_parent_restore, parent_view)
-            checkpoint.validate_records(source, policy=source_policy, descriptor=source_descriptor, device=self.device)
-        cohort = self._replacement_cohort(True, disposable=None)
-        with self._admission("prepare") as lineage:
-            _require(self._preparation_identity() == identity, "destination changed during idle registration")
-            correlate = partial(self._correlate_parent, source, parent_restore, validate_parent_restore, parent_view)
-            correlate()
-            assert cohort.validation_rng is not None
-            checkpoint.validate_archived_native(
-                source, descriptor=self.descriptor, device=self.device, validation_rng=cohort.validation_rng, lineage=lineage
-            )
-            origin = checkpoint.make_origin(source, initialization=initialization, policy=self.policy, descriptor=self.descriptor)
-            records = []
-            for world, owner in cohort.owners.items():
-                envelope, gradients = owner.snapshot_with_capture(
-                    lambda provider: checkpoint.capture_gradients(provider, self.policy.strategy), lineage=lineage
-                )
-                if initialization == "clone_learned_archive_pending":
-                    envelope["backend"] = checkpoint.clone_native(
-                        source["shared_backend"]["native"], policy=self.policy, baseline=origin["inherited_baseline"]
-                    )
-                    gradients = source["shared_backend"]["gradients"]
-                record = dict(
-                    world_id=world,
-                    backend=envelope,
-                    gradients=checkpoint.owned(gradients),
-                    phase_cache={},
-                    cursor=dict(
-                        accepted_episode_seq=origin["episode_baseline"][world],
-                        eligible_seq=0,
-                        cumulative_service_position=0,
-                        participated=False,
-                        disposition=None,
-                    ),
-                )
-                self._attach_private(owner, record)
-                records.append(record)
-            by_world = {record["world_id"]: record for record in records}
-            phase = "private_initialized"
-            if source["bank_phase"] == "initial":
-                phase = "initial"
-            saved = dict(
-                schema="curiosity-bank-state-v3",
-                policy=self.policy.to_dict(),
-                policy_identity=self.policy.policy_identity,
-                descriptor=self.descriptor.to_dict(),
-                source_device=str(self.device),
-                curiosity_epoch=source["curiosity_epoch"] + 1,
-                initialization_origin=origin,
-                learning_reset_origin=None,
-                bank_phase=phase,
-                dispatch_identity=None,
-                worlds=[by_world[world] for world in self.world_ids],
-                shared_backend=None,
-                step=None,
-                completion=None,
-            )
-            checkpoint.preflight(saved, policy=self.policy, descriptor=self.descriptor, device=self.device, mode=saved["bank_phase"])
-            checkpoint.validate_origin(saved, policy=self.policy, descriptor=self.descriptor, device=self.device)
-            checkpoint.validate_records(saved, policy=self.policy, descriptor=self.descriptor, device=self.device)
-            return self._seal_restore(saved, cohort, None, identity, correlate)
-
-    @_preparation
     def prepare_restore(
         self,
         *,
@@ -1596,7 +1552,7 @@ class CuriosityBank:
         with self._admission("prepare"):
             if isinstance(state, Mapping):
                 _require(
-                    state.get("schema") not in ("curiosity-bank-failure-diagnostic-v1", "curiosity-bank-diagnostic-v1"),
+                    state.get("schema") not in (checkpoint.CURIOSITY_FAILURE_SCHEMA, checkpoint.CURIOSITY_DIAGNOSTIC_SCHEMA),
                     "diagnostics are not restore transport",
                 )
             _require(self._prepared is None, "completion transaction pending")
@@ -1605,13 +1561,9 @@ class CuriosityBank:
             checkpoint.check_mode(mode=mode, accepted=accepted, parent=parent_restore, validate=validate_parent_restore)
             self._report_transport(state, "restore", parent_restore)
             saved = checkpoint.owned(state)
-            checkpoint.validate_origin(saved, policy=self.policy, descriptor=self.descriptor, device=self.device)
-            history = saved
-            if mode == "private_initialized":
-                history = saved["initialization_origin"]["source_checkpoint"]
             parent_view = None
             if parent_restore is not None:
-                parent_view = checkpoint.owned(history)
+                parent_view = checkpoint.owned(saved)
 
             def correlate() -> None:
                 if mode == "live_episode":
@@ -1619,15 +1571,15 @@ class CuriosityBank:
                     self._validate(accepted=accepted)
                     checkpoint.match_live(saved, accepted=accepted, descriptor=self.descriptor)
                 elif parent_restore is not None:
-                    self._correlate_parent(history, parent_restore, validate_parent_restore, parent_view)
+                    self._correlate_parent(saved, parent_restore, validate_parent_restore, parent_view)
 
             correlate()
             checkpoint.validate_records(saved, policy=self.policy, descriptor=self.descriptor, device=self.device)
-        cohort = self._replacement_cohort(saved["initialization_origin"] is not None, disposable=None)
+        cohort = self._replacement_cohort(disposable=None)
         with self._admission("prepare") as lineage:
             _require(self._preparation_identity() == identity, "destination changed during idle registration")
             correlate()
-            self._populate_restore_cohort(saved, cohort, mode, lineage)
+            self._populate_restore_cohort(saved, cohort, lineage)
             return self._seal_restore(saved, cohort, accepted, identity, correlate)
 
     def _restore_publication(
@@ -1659,10 +1611,8 @@ class CuriosityBank:
             _completion_outcomes=(),
             _completion_values={},
             _restore_tokens={},
-            _initialization_origin=checkpoint.owned(saved["initialization_origin"]),
             _learning_reset_origin=checkpoint.owned(saved["learning_reset_origin"]),
             _curiosity_epoch=saved["curiosity_epoch"],
-            _private_initialized=saved["bank_phase"] == "private_initialized",
             mutation_revision=revision + 1,
             _publications=self._publications + 1,
         )

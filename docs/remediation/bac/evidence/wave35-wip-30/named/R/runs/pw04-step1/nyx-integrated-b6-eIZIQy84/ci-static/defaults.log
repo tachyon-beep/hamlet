@@ -1,13 +1,0 @@
-Scanning 204 Python file(s)...
-Progress: 1/204 files scannedProgress: 10/204 files scannedProgress: 20/204 files scannedProgress: 30/204 files scannedProgress: 40/204 files scannedProgress: 50/204 files scannedProgress: 60/204 files scannedProgress: 70/204 files scannedProgress: 80/204 files scannedProgress: 90/204 files scannedProgress: 100/204 files scannedProgress: 110/204 files scannedProgress: 120/204 files scannedProgress: 130/204 files scannedProgress: 140/204 files scannedProgress: 150/204 files scannedProgress: 160/204 files scannedProgress: 170/204 files scannedProgress: 180/204 files scannedProgress: 190/204 files scannedProgress: 200/204 files scannedProgress: 204/204 files scanned
-Loaded 106 whitelist pattern(s) from .defaults-whitelist.txt
-  - 97 structural pattern(s)
-  - 9 line-based pattern(s)
-
-=== Non-Whitelisted Violations ===
-src/townlet/training/replay_contract.py:589:20: ASG001: Logical OR used as a default (x = a or b)
-src/townlet/training/replay_contract.py:592:15: ASG002: Ternary expression used as a default (x = a if cond else b)
-src/townlet/training/replay_contract.py:820:24: ASG002: Ternary expression used as a default (x = a if cond else b)
-
-3 violation(s) found.
-(600 violation(s) whitelisted)

@@ -12,10 +12,10 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import equal, make_parent
-from townlet.training.replay_contract import ReplayRequest, StagedReplayData
+from tests.test_townlet.regressions.fixtures.replay_config import prioritize_level
+from townlet.training.replay_contract import SequentialReplayRequest, StagedReplayData
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 from townlet.universe.compiler import UniverseCompiler
 
@@ -27,10 +27,13 @@ def recurrent_compiled(request: Any, tmp_path: Path) -> Any:
     if request.param:
         selected = tmp_path / "recurrent"
         shutil.copytree(source, selected)
-        path = selected / "brain.yaml"
-        brain = yaml.safe_load(path.read_text())
-        brain["replay"].update(prioritized=True, priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
-        path.write_text(yaml.safe_dump(brain))
+        prioritize_level(
+            selected / "levels" / "L0_0_minimal" / "learner.yaml",
+            alpha=0.6,
+            beta=0.4,
+            annealing=True,
+            sampling_mode="independent_with_replacement",
+        )
     return UniverseCompiler().compile(selected, primary_level="L0_0_minimal", use_cache=False)
 
 
@@ -58,10 +61,10 @@ def stage(target: Any, plan: Any, state: dict[str, Any]) -> StagedReplayData:
     )
 
 
-def request_for(replay: SequentialReplayBuffer) -> ReplayRequest:
+def request_for(replay: SequentialReplayBuffer) -> SequentialReplayRequest:
     options = replay.replay_options
     assert options is not None
-    return ReplayRequest(2, 8, 2, options.sampling_mode, options.sequence_mode, options.sequence_objective)
+    return SequentialReplayRequest(2, 2, 8, options)
 
 
 def ambient() -> tuple[Any, Any, torch.Tensor]:
@@ -113,7 +116,6 @@ def test_nonempty_real_sequence_stage_preserves_source_and_receiver(recurrent_co
     assert_ambient(rng)
     # Includes priority generator/domain transport when the genuine constructor selects PER.
     equal(state, before_source)
-    assert state["historical_archives"] == before_source["historical_archives"]
 
 
 def test_sequence_native_stage_refuses_unissued_parent(recurrent_compiled: Any) -> None:

@@ -1,4 +1,0 @@
-/home/john/hamlet/runs/pw05-review-HyOzk7q3/result.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '7', 'tests': '228', 'time': '32.741', 'timestamp': '2026-11-30T00:44:26.526187+11:00', 'hostname': 'nyx'}
-/home/john/hamlet/runs/pw05-review-HyOzk7q3/custody-output/result.xml {'name': 'pytest', 'errors': '0', 'failures': '0', 'skipped': '0', 'tests': '2', 'time': '1.503', 'timestamp': '2026-11-30T00:45:02.738164+11:00', 'hostname': 'nyx'}
-/home/john/hamlet/runs/pw05-review-HyOzk7q3/mutant-negative/result.xml {'name': 'pytest', 'errors': '0', 'failures': '1', 'skipped': '0', 'tests': '1', 'time': '1.841', 'timestamp': '2026-11-30T00:45:06.349503+11:00', 'hostname': 'nyx'}
-subject references and bindings 308 198 candidate manifest paths 1620

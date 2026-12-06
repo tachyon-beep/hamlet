@@ -7,11 +7,10 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+from tests.test_townlet._fixtures.brain_configs import flat_brain
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.agent.network_factory import NetworkFactory
-from townlet.config.brain_config import FeedforwardConfig
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.state import RewardTensor
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -34,17 +33,18 @@ def test_l1_compact_vertical_trace() -> None:
     replay.push(
         observations,
         actions,
-        RewardTensor.from_dac(rewards),
+        rewards,
         next_observations,
         dones,
     )
     batch = replay.sample(batch_size=2, lineage=None)
     assert batch["observations"].shape == (2, 118)
 
-    flat = NetworkFactory.build_feedforward(
-        FeedforwardConfig(hidden_layers=[16], activation="relu", dropout=0.0, layer_norm=False),
+    flat = NetworkFactory.build(
+        flat_brain(hidden=[16], activation="relu", dropout=0.0, layer_norm=False),
         obs_dim=env.token_spec.total_dims,
         action_dim=env.action_dim,
+        token_spec=None,
     )
     assert flat(batch["observations"]).shape == (2, env.action_dim)
 

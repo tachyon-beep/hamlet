@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
+from tests.test_townlet.helpers.registry_draws import registry_draws
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 
@@ -65,8 +66,8 @@ def test_same_value_write_denies_without_mutation(method: str) -> None:
     with pytest.raises(PermissionError, match="constant"):
         getattr(registry, method)("constant", before.clone(), **kwargs)
     assert torch.equal(before, registry.get("constant", reader="engine"))
-    registry.reset_tick_scoped()
-    registry.reset_episode_scoped()
+    registry.reset_tick_scoped(registry_draws(registry))
+    registry.reset_episode_scoped(registry_draws(registry))
     assert torch.equal(before, registry.get("constant", reader="engine"))
 
 

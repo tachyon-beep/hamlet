@@ -10,6 +10,7 @@ import torch
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableScope
 from townlet.vfs.storage_dtype import storage_dtype
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.references import Reference, ReferenceKind, parse_reference
 
 if TYPE_CHECKING:
@@ -50,7 +51,7 @@ class ExecutionContext:
     # Spatial state of the tick: raw agent positions (spawn_item origins), affordance
     # positions by name, and the substrate whose declared metric measures distance.
     agent_positions: torch.Tensor | None = None
-    affordance_positions: dict[str, torch.Tensor] | None = None
+    affordance_layout: AffordanceLayout | None = None
     substrate: SpatialSubstrate | None = None
     interrupt_reason: str | None = None
     current_tick: int = 0
@@ -59,7 +60,6 @@ class ExecutionContext:
     inventory: Any | None = None
     scheduler: Any | None = None  # Scheduler for delay commands
     rng: torch.Generator | None = None
-    seed: int | None = None  # Optional deterministic seed for sampling
     # Per-agent liveness of this pipeline: a `[num_agents]` bool tensor set by a masked
     # `if`/`switch` branch, None when every row is live. Every write passes through it.
     write_mask: torch.Tensor | None = None

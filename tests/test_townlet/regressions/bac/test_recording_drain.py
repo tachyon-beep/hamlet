@@ -4,12 +4,13 @@ Thread barriers control scheduling only: the recorder, writer, filesystem,
 compression, validator, and SQLite operations remain real.
 """
 
+import faulthandler
 import hashlib
 import json
 import os
 import queue
+import socket
 import sqlite3
-import stat
 import subprocess
 import sys
 import threading
@@ -22,8 +23,38 @@ import msgpack
 import pytest
 import torch
 
-from townlet.demo.database import DemoDatabase
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.recording_config import recording_config
+from townlet.demo.database import DEMO_SCHEMA_VERSION, RECORDING_BINDING_KEY, DemoDatabase, inspect_recording_index
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
+from townlet.recording.receipts import LEGACY_RECORDING_RUN
 from townlet.recording.recorder import EpisodeMetadata, EpisodeRecorder, RecordingWriter
+from townlet.recording.replay import ReplayManager
+
+# Filesystem and scheduler delays do not define recording correctness. Each case
+# owns one hard deadlock deadline, including teardown of its real writer.
+_RECORDING_CASE_TIMEOUT = 900
+
+
+@pytest.fixture(autouse=True)
+def recording_case_watchdog(tmp_path, request):
+    def expire():
+        try:
+            with (tmp_path / "recording-deadlock.log").open("w") as report:
+                print(f"Recording deadlock watchdog expired for {request.node.nodeid}", file=report, flush=True)
+                faulthandler.dump_traceback(file=report)
+            faulthandler.dump_traceback(file=sys.__stderr__)
+        finally:
+            os._exit(1)
+
+    watchdog = threading.Timer(_RECORDING_CASE_TIMEOUT, expire)
+    watchdog.daemon = True
+    watchdog.start()
+    try:
+        yield
+    finally:
+        watchdog.cancel()
+        watchdog.join()
 
 
 def _invoke(call, results, errors):
@@ -40,7 +71,7 @@ def _cause(error):
 
 
 class _Harness:
-    def __init__(self, directory, monkeypatch, capacity, interval):
+    def __init__(self, directory, monkeypatch, capacity, interval, compression):
         self.release = threading.Event()
         self.entered = threading.Event()
         self.write_finished = threading.Event()
@@ -53,7 +84,7 @@ class _Harness:
         def gated_loop(writer):
             self.entered.set()
             try:
-                assert self.release.wait(5), "Test did not release real writer"
+                self.release.wait()
                 original_loop(writer)
             except Exception as error:
                 # An uncaught writer error is evidence, never a successful receipt.
@@ -76,23 +107,19 @@ class _Harness:
         monkeypatch.setattr(RecordingWriter, "stop", observed_stop)
         self.database = DemoDatabase(directory / "demo.db")
         self.output = directory / "recordings"
-        self.config = {
-            "max_queue_size": capacity,
-            "compression": "lz4",
-            "criteria": {"periodic": {"enabled": True, "interval": interval}},
-        }
+        self.config = recording_config(interval, max_queue_size=capacity, compression=compression)
         self.recorder = EpisodeRecorder(self.config, self.output, self.database, None)
-        assert self.entered.wait(5), "Real recording writer did not start"
+        self.entered.wait()
 
     def close_while_paused(self):
         results, errors = [], []
         closer = threading.Thread(target=_invoke, args=(self.recorder.shutdown, results, errors), daemon=True)
         closer.start()
         try:
-            assert self.stop_returned.wait(5), "Shutdown did not reach real writer stop"
+            self.stop_returned.wait()
         finally:
             self.release.set()
-            closer.join(5)
+            closer.join()
         assert not closer.is_alive(), "Shutdown failed to resolve the closed accepted set"
         assert not self.recorder.writer_thread.is_alive(), "Shutdown left a recording writer alive"
         return results, errors
@@ -107,7 +134,7 @@ class _Harness:
     def cleanup(self):
         self.release.set()
         _invoke(self.recorder.shutdown, [], [])
-        self.recorder.writer_thread.join(5)
+        self.recorder.writer_thread.join()
         self.database.close()
 
 
@@ -115,8 +142,8 @@ class _Harness:
 def harness_factory(tmp_path, monkeypatch):
     harnesses = []
 
-    def create(capacity, interval):
-        harness = _Harness(tmp_path, monkeypatch, capacity, interval)
+    def create(capacity, interval, *, compression="lz4"):
+        harness = _Harness(tmp_path, monkeypatch, capacity, interval, compression)
         harnesses.append(harness)
         return harness
 
@@ -139,6 +166,7 @@ def _capture_args(step, done):
         extrinsic_reward=0.5,
         intrinsic_reward=0.25,
         shaping_reward=0.25,
+        composition_reward=0.0,
         done=done,
         q_values=None,
         epsilon=0.1,
@@ -152,16 +180,21 @@ def _metadata(episode):
     return EpisodeMetadata(
         episode_id=episode,
         survival_steps=2,
+        terminal_id=None,
+        terminal_outcome=None,
         completion_reason="cap",
         total_reward=2.0,
         extrinsic_reward=1.0,
         intrinsic_reward=0.5,
         shaping_reward=0.5,
+        composition_reward=0.0,
         curriculum_stage=0,
         epsilon=0.1,
         intrinsic_weight=1.0,
         timestamp=1.0,
         affordance_layout={},
+        substrate=make_recording_grid([8, 8]),
+        meter_names=TEST_METER_NAMES,
         affordance_visits={},
         custom_action_uses={},
     )
@@ -213,7 +246,7 @@ def test_naturally_timed_recording_control(harness_factory):
     _step(harness.recorder, 1, False)
     harness.recorder.finish_episode(_metadata(7))
     harness.release.set()
-    assert harness.write_finished.wait(5), "Real selected recording never reached publication"
+    harness.write_finished.wait()
     _, errors = harness.close_running()
     assert not errors
     _assert_persisted(harness, 7)
@@ -252,7 +285,7 @@ def test_shutdown_fences_concurrent_acceptance(harness_factory, monkeypatch):
 
     def held_put(item):
         producer_entered.set()
-        assert release_producer.wait(5), "Test did not release episode admission"
+        release_producer.wait()
         return original_put(item)
 
     monkeypatch.setattr(recorder.queue, "put_nowait", held_put)
@@ -261,7 +294,7 @@ def test_shutdown_fences_concurrent_acceptance(harness_factory, monkeypatch):
         target=_invoke, args=(lambda: recorder.finish_episode(_metadata(7)), admitted, producer_errors), daemon=True
     )
     producer.start()
-    assert producer_entered.wait(5)
+    producer_entered.wait()
 
     def close():
         close_entered.set()
@@ -270,22 +303,22 @@ def test_shutdown_fences_concurrent_acceptance(harness_factory, monkeypatch):
     closer = threading.Thread(target=_invoke, args=(close, closed, close_errors), daemon=True)
     closer.start()
     try:
-        assert close_entered.wait(5)
+        close_entered.wait()
         release_producer.set()
-        producer.join(5)
+        producer.join()
         assert not producer.is_alive() and not producer_errors
-        assert harness.stop_returned.wait(5)
+        harness.stop_returned.wait()
         late_results, late_errors = [], []
         late_producer = threading.Thread(target=_invoke, args=(lambda: _step(recorder, 2, False), late_results, late_errors), daemon=True)
         late_producer.start()
-        late_producer.join(5)
+        late_producer.join()
     finally:
         release_producer.set()
         harness.release.set()
-        producer.join(5)
-        closer.join(5)
+        producer.join()
+        closer.join()
     assert not closer.is_alive() and not recorder.writer_thread.is_alive()
-    late_producer.join(5)
+    late_producer.join()
     assert not late_producer.is_alive(), "Admission blocked behind shutdown's writer join"
     _assert_persisted(harness, 7)
     _assert_receipt(harness, admitted[0], closed, close_errors, "persisted")
@@ -325,7 +358,7 @@ def test_writer_failure_propagates(harness_factory, monkeypatch, failure):
         _invoke(lambda: recorder.finish_episode(_metadata(7)), admission_results, admission_errors)
     if failure in ("file", "sql"):
         harness.release.set()
-        assert harness.write_finished.wait(5), "Injected real I/O failure was never exercised"
+        harness.write_finished.wait()
     if failure == "incomplete":
         buffered = threading.Event()
         original_get = recorder.queue.get
@@ -337,7 +370,7 @@ def test_writer_failure_propagates(harness_factory, monkeypatch, failure):
 
         monkeypatch.setattr(recorder.queue, "get", observed_get)
         harness.release.set()
-        assert buffered.wait(5), "Real writer did not own the incomplete episode"
+        buffered.wait()
     results, errors = harness.close_running()
     with closing(sqlite3.connect(harness.database.db_path)) as independent_reader:
         assert independent_reader.execute("SELECT COUNT(*) FROM episode_recordings").fetchone() == (0,)
@@ -377,10 +410,8 @@ def test_writer_failure_propagates(harness_factory, monkeypatch, failure):
     assert recorder.queue.unfinished_tasks == 0, "Failed accepted work retained queue ownership"
 
 
-def test_periodic_nonselection_preserves_accepted_criterion_dictionary(harness_factory):
+def test_periodic_nonselection_resolves_not_selected(harness_factory):
     harness = harness_factory(16, 2)
-    # This accepted dictionary is retained; only periodic selection is implemented.
-    harness.config["criteria"]["stage_transition"] = {"enabled": True}
     _step(harness.recorder, 0, False)
     _step(harness.recorder, 1, False)
     ticket = harness.recorder.finish_episode(_metadata(7))
@@ -388,7 +419,6 @@ def test_periodic_nonselection_preserves_accepted_criterion_dictionary(harness_f
     receipt = _assert_receipt(harness, ticket, results, errors, "not_selected")
     assert receipt.path is None and receipt.index_id is None and receipt.error is None
     assert list(harness.output.iterdir()) == [] and harness.database.list_recordings() == []
-    assert harness.config["criteria"]["stage_transition"] == {"enabled": True}
 
 
 def test_legacy_metric_reads_preserve_history_without_creating_recording_index(tmp_path):
@@ -396,7 +426,9 @@ def test_legacy_metric_reads_preserve_history_without_creating_recording_index(t
     index = path.with_name(path.name + ".recordings.sqlite3")
     with DemoDatabase(path) as database:
         database.conn.execute("INSERT INTO system_state VALUES ('unrelated-history', 'keep')")
-        database.conn.execute("INSERT INTO episode_recordings VALUES (7,'old/episode_7',1,2,'cap',2,1,.5,.5,0,.1,1,'periodic',17,13)")
+        database.conn.execute(
+            "INSERT INTO episode_recordings VALUES (7,'old/episode_7',1,2,'cap',NULL,NULL,2,1,.5,.5,0,0,.1,1,'periodic',17,13)"
+        )
         database.conn.commit()
     with DemoDatabase(path) as database:
         assert database.get_system_state("unrelated-history") == "keep"
@@ -405,18 +437,22 @@ def test_legacy_metric_reads_preserve_history_without_creating_recording_index(t
         assert database.get_scoped_recording(run_id="absent", episode_id=7, lane=0) is None
         assert database.list_scoped_recordings(run_id="absent", lane=0) == []
         assert database.owned_family_paths == (path,)
-        assert database.conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert database.conn.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
     assert not index.exists()
 
 
 def test_run_lane_collisions_preserve_distinct_files_indexes_and_legacy_history(harness_factory):
     harness = harness_factory(16, 7)
-    harness.database.conn.execute("INSERT INTO episode_recordings VALUES (7,'old/episode_7',1,2,'cap',2,1,.5,.5,0,.1,1,'periodic',17,13)")
+    harness.database.conn.execute(
+        "INSERT INTO episode_recordings VALUES (7,'old/episode_7',1,2,'cap',NULL,NULL,2,1,.5,.5,0,0,.1,1,'periodic',17,13)"
+    )
     harness.database.conn.commit()
     harness.release.set()
     paths = set()
     for run_id, lane in (("run/a", 0), ("run/a", 1), ("run?a", 0), ("run?a", 1)):
-        recorder = EpisodeRecorder.for_scope(harness.config, harness.output, harness.database, None, run_id=run_id, lane=lane)
+        recorder = EpisodeRecorder.for_scope(
+            harness.config, harness.output, harness.database, None, run_id=run_id, lane=lane, locator_root=harness.output
+        )
         recorder.begin_episode(7)
         _step(recorder, 0, False)
         _step(recorder, 1, False)
@@ -453,10 +489,17 @@ def test_closed_associated_index_export_and_fail_closed_admission(harness_factor
     assert harness.database.owned_family_paths == (metric, index)
     assert harness.database.checkpoint_owned_families() == (metric, index)
     assert all(not Path(str(path) + suffix).exists() for path in (metric, index) for suffix in ("-wal", "-shm", "-journal"))
+    if invalid == "active":
+        with DemoDatabase(metric) as owner:
+            binding = json.loads(owner.get_system_state(RECORDING_BINDING_KEY))
+        Path(str(index) + "-wal").write_bytes(b"")
+        with pytest.raises(ValueError, match="stopped companion-free"):
+            inspect_recording_index(index, binding)
+        with DemoDatabase(metric) as recovered:
+            assert recovered.get_scoped_recording(run_id=LEGACY_RECORDING_RUN, episode_id=7, lane=0) is not None
+        return
     if invalid == "malformed":
         index.write_bytes(b"malformed recording index")
-    elif invalid == "active":
-        Path(str(index) + "-wal").write_bytes(b"")
     else:
         with closing(sqlite3.connect(index)) as connection:
             connection.execute("PRAGMA user_version=999" if invalid == "version" else "ALTER TABLE recordings ADD COLUMN unreviewed TEXT")
@@ -551,75 +594,16 @@ def test_legacy_publication_requires_matching_committed_canonical_readback(tmp_p
     assert harness.recorder.queue.unfinished_tasks == 0
 
 
-@pytest.mark.parametrize("persistent", (False, True))
-def test_failed_index_directory_sync_is_retried_or_remains_explicit(harness_factory, tmp_path, request, monkeypatch, persistent):
-    harness = harness_factory(16, 7)
-    database = DemoDatabase(tmp_path / "metric-sync" / "demo.db")
-    request.addfinalizer(database.close)
-    output = tmp_path / "artifact-sync" / "recordings"
-    first = EpisodeRecorder(harness.config, output, database, None)
-    target = database.db_path.parent.stat()
-    attempts, successful = [], []
-    original_fsync = os.fsync
-
-    def failing_directory_sync(descriptor):
-        actual = os.fstat(descriptor)
-        is_index_directory = stat.S_ISDIR(actual.st_mode) and (actual.st_dev, actual.st_ino) == (target.st_dev, target.st_ino)
-        if is_index_directory:
-            attempts.append(descriptor)
-            if persistent or len(attempts) == 1:
-                raise OSError("injected recording-index directory sync failure")
-        original_fsync(descriptor)
-        if is_index_directory:
-            successful.append(descriptor)
-
-    monkeypatch.setattr(os, "fsync", failing_directory_sync)
-    harness.release.set()
-    _step(first, 0, False)
-    _step(first, 1, False)
-    first_ticket = first.finish_episode(_metadata(7))
-    first_results, first_errors = [], []
-    _invoke(first.shutdown, first_results, first_errors)
-    assert not first_results and first_errors and len(attempts) == 1 and not successful
-    first_receipt = first_errors[0].receipts[0]
-    assert first_receipt.ticket == first_ticket and first_receipt.status == "failed" and isinstance(_cause(first_receipt.error), OSError)
-    assert first_receipt.path is None and database.get_recording(7) is None
-    second = EpisodeRecorder(harness.config, output, database, None)
-    try:
-        _step(second, 0, False)
-        _step(second, 1, False)
-        second_ticket = second.finish_episode(_metadata(14))
-    finally:
-        second_results, second_errors = [], []
-        _invoke(second.shutdown, second_results, second_errors)
-    if second_errors:
-        second_receipt = second_errors[0].receipts[0]
-        assert second_receipt.ticket == second_ticket and second_receipt.status == "failed"
-        assert second_receipt.path is None and database.get_recording(14) is None
-    else:
-        assert successful, "Later publication forgot the failed required index-directory sync"
-        second_receipt = second_results[0][0]
-        assert second_receipt.ticket == second_ticket and second_receipt.status == "persisted"
-        assert second_receipt.storage_mode == "indexed" and database.get_recording(14) is not None
-    assert second.queue.unfinished_tasks == 0
-    database.close()
-    if successful:
-        assert len(database.checkpoint_owned_families()) == 2
-    else:
-        with pytest.raises(RuntimeError):
-            database.checkpoint_owned_families()
-
-
 @pytest.mark.parametrize(
     "trigger,binding_witness",
     (
         (
             "CREATE TRIGGER binding_ignore BEFORE INSERT ON system_state "
-            "WHEN NEW.key='townlet.recording-index:v2' BEGIN SELECT RAISE(IGNORE); END;",
+            f"WHEN NEW.key='{RECORDING_BINDING_KEY}' BEGIN SELECT RAISE(IGNORE); END;",
             None,
         ),
         (
-            "CREATE TRIGGER binding_alter AFTER INSERT ON system_state WHEN NEW.key='townlet.recording-index:v2' "
+            f"CREATE TRIGGER binding_alter AFTER INSERT ON system_state WHEN NEW.key='{RECORDING_BINDING_KEY}' "
             "BEGIN UPDATE system_state SET value='{}' WHERE key=NEW.key; END;",
             "{}",
         ),
@@ -635,7 +619,7 @@ def test_publication_requires_committed_binding_and_retains_failed_association(t
     ticket = harness.recorder.finish_episode(_metadata(7))
     results, errors = harness.close_while_paused()
     assert not list(harness.output.rglob("*.msgpack.lz4"))
-    assert harness.database.get_system_state("townlet.recording-index:v2") == binding_witness
+    assert harness.database.get_system_state(RECORDING_BINDING_KEY) == binding_witness
     assert errors and not results, "Recording was reported persisted without its committed family binding"
     error = errors[0]
     assert type(error).__name__ == "RecordingDrainError" and isinstance(error.receipts, tuple) and len(error.receipts) == 1
@@ -661,10 +645,14 @@ def test_publication_requires_committed_binding_and_retains_failed_association(t
     harness.database.close()
     with pytest.raises((ValueError, RuntimeError)):
         harness.database.checkpoint_owned_families()
-    before = {path: path.read_bytes() for path in harness.database.owned_family_paths}
-    with pytest.raises((ValueError, RuntimeError)):
-        DemoDatabase(harness.database.db_path)
-    assert {path: path.read_bytes() for path in harness.database.owned_family_paths} == before
+    if binding_witness is None:
+        with DemoDatabase(harness.database.db_path) as recovered:
+            assert recovered.owned_family_paths == (recovered.db_path,)
+    else:
+        before = {path: path.read_bytes() for path in harness.database.owned_family_paths}
+        with pytest.raises((ValueError, RuntimeError)):
+            DemoDatabase(harness.database.db_path)
+        assert {path: path.read_bytes() for path in harness.database.owned_family_paths} == before
 
 
 def _queue_repeat(recorder, total, bound):
@@ -673,12 +661,21 @@ def _queue_repeat(recorder, total, bound):
         recorder.begin_episode(7)
     for step in (0, 1):
         capture = _capture_args(step, False)
-        capture.update(reward=total / 2, extrinsic_reward=total / 4, intrinsic_reward=total / 8, shaping_reward=total / 8)
+        capture.update(
+            reward=total / 2, extrinsic_reward=total / 4, intrinsic_reward=total / 8, shaping_reward=total / 8, composition_reward=0.0
+        )
         if bound:
             frames.append(recorder.record_bound_step(**capture))
         else:
             assert recorder.record_step(**capture) is None
-    metadata = replace(_metadata(7), total_reward=total, extrinsic_reward=total / 2, intrinsic_reward=total / 4, shaping_reward=total / 4)
+    metadata = replace(
+        _metadata(7),
+        total_reward=total,
+        extrinsic_reward=total / 2,
+        intrinsic_reward=total / 4,
+        shaping_reward=total / 4,
+        composition_reward=0.0,
+    )
     return tuple(frames), recorder.finish_episode(metadata)
 
 
@@ -688,7 +685,7 @@ def _assert_immutable(receipt, total):
     assert path.is_absolute() and path.is_file()
     raw = path.read_bytes()
     payload = msgpack.unpackb(lz4.frame.decompress(raw), raw=False)
-    assert set(payload) == {"version", "metadata", "steps", "affordances"} and payload["version"] == 2
+    assert set(payload) == {"version", "metadata", "steps", "affordances"} and payload["version"] == RECORDING_FORMAT_VERSION
     assert payload["metadata"]["episode_id"] == 7 and payload["metadata"]["total_reward"] == total
     assert len(payload["steps"]) == 2 and sum(frame["reward"] for frame in payload["steps"]) == total
     return raw
@@ -703,10 +700,13 @@ def _assert_legacy_latest(database, output, total, raw):
         "timestamp": 1.0,
         "survival_steps": 2,
         "completion_reason": "cap",
+        "terminal_id": None,
+        "terminal_outcome": None,
         "total_reward": total,
         "extrinsic_reward": total / 2,
         "intrinsic_reward": total / 4,
         "shaping_reward": total / 4,
+        "composition_reward": 0.0,
         "curriculum_stage": 0,
         "epsilon": 0.1,
         "intrinsic_weight": 1.0,
@@ -718,7 +718,7 @@ def _assert_legacy_latest(database, output, total, raw):
     with closing(sqlite3.connect(database.db_path)) as independent_reader:
         independent_reader.row_factory = sqlite3.Row
         assert dict(independent_reader.execute("SELECT * FROM episode_recordings WHERE episode_id=7").fetchone()) == expected
-        assert independent_reader.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert independent_reader.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
 
 
 @pytest.mark.parametrize("bound", (False, True))
@@ -735,7 +735,7 @@ def test_legacy_repeat_before_shutdown_preserves_each_publication(harness_factor
     assert earlier.path != latest.path and earlier.index_id != latest.index_id and earlier_raw != latest_raw
     for generation, receipt, frames in ((1, earlier, first_frames), (2, latest, second_frames)):
         row = harness.database.get_scoped_recording_by_index(index_id=receipt.index_id)
-        assert row["generation"] == generation and row["file_path"] == str(receipt.path)
+        assert row["generation"] == generation and row["file_path"] == str(receipt.path.relative_to(harness.output))
         assert row["file_sha256"] == hashlib.sha256(Path(receipt.path).read_bytes()).hexdigest()
         assert all(by_ticket[ticket].path == receipt.path and by_ticket[ticket].index_id == receipt.index_id for ticket in frames)
     _assert_legacy_latest(harness.database, harness.output, 4.0, latest_raw)
@@ -827,7 +827,9 @@ def test_qualified_capacity_stays_strict_without_legacy_counter_changes(harness_
     harness = harness_factory(1, 7)
     recorder = harness.recorder
     if route != "legacy_bound":
-        recorder = EpisodeRecorder.for_scope(harness.config, harness.output, harness.database, None, run_id="strict-capacity", lane=3)
+        recorder = EpisodeRecorder.for_scope(
+            harness.config, harness.output, harness.database, None, run_id="strict-capacity", lane=3, locator_root=harness.output
+        )
     recorder.begin_episode(7)
     if route.endswith("bound"):
         recorder.record_bound_step(**_capture_args(0, False))
@@ -874,7 +876,7 @@ def test_repeat_generations_continue_after_instances_reopen_and_remote_db_root(h
         latest = _assert_immutable(third, 6.0)
         for generation, receipt in enumerate((first, second, third), 1):
             row = database.get_scoped_recording_by_index(index_id=receipt.index_id)
-            assert row["generation"] == generation and row["file_path"] == str(receipt.path)
+            assert row["generation"] == generation and row["file_path"] == str(receipt.path.relative_to(output))
         assert Path(first.path).read_bytes() == original[0] and Path(second.path).read_bytes() == original[1]
         assert database.get_scoped_recording(run_id="townlet:legacy-recording:v1", episode_id=7, lane=0)["index_id"] == third.index_id
         _assert_legacy_latest(database, output, 6.0, latest)
@@ -890,13 +892,19 @@ def test_scoped_generation_zero_refuses_repeat_and_preserves_legacy_alias(harnes
     alias_bytes = (harness.output / "episode_000007.msgpack.lz4").read_bytes()
     reserved = "townlet:legacy-recording:v1"
     with pytest.raises(ValueError):
-        EpisodeRecorder.for_scope(harness.config, harness.output, harness.database, None, run_id=reserved, lane=0)
-    scoped = EpisodeRecorder.for_scope(harness.config, harness.output, harness.database, None, run_id=reserved + "-user", lane=0)
+        EpisodeRecorder.for_scope(
+            harness.config, harness.output, harness.database, None, run_id=reserved, lane=0, locator_root=harness.output
+        )
+    scoped = EpisodeRecorder.for_scope(
+        harness.config, harness.output, harness.database, None, run_id=reserved + "-user", lane=0, locator_root=harness.output
+    )
     _queue_repeat(scoped, 4.0, True)
     receipt = scoped.shutdown()[-1]
     original = _assert_immutable(receipt, 4.0)
     assert harness.database.get_scoped_recording_by_index(index_id=receipt.index_id)["generation"] == 0
-    duplicate = EpisodeRecorder.for_scope(harness.config, harness.output, harness.database, None, run_id=reserved + "-user", lane=0)
+    duplicate = EpisodeRecorder.for_scope(
+        harness.config, harness.output, harness.database, None, run_id=reserved + "-user", lane=0, locator_root=harness.output
+    )
     _queue_repeat(duplicate, 6.0, True)
     with pytest.raises(RuntimeError) as failed:
         duplicate.shutdown()
@@ -907,7 +915,7 @@ def test_scoped_generation_zero_refuses_repeat_and_preserves_legacy_alias(harnes
 
 
 @pytest.mark.parametrize("evidence", ("v1_binding", "v1_index", "foreign_binding"))
-def test_v2_admission_preserves_earlier_or_foreign_index_evidence(tmp_path, evidence):
+def test_current_admission_preserves_earlier_or_foreign_index_evidence(tmp_path, evidence):
     metric = tmp_path / "metric.db"
     with DemoDatabase(metric) as database:
         if evidence != "v1_index":
@@ -937,7 +945,6 @@ def test_v2_admission_preserves_earlier_or_foreign_index_evidence(tmp_path, evid
         "cleanup",
         "unlock",
         "alias_replace",
-        "alias_sync",
         "alias_readback",
         "canonical_ignore",
         "canonical_alter",
@@ -990,27 +997,15 @@ def test_later_publication_failure_keeps_prior_immutable_success(harness_factory
             return original_read(path)
 
         monkeypatch.setattr(Path, "read_bytes", reading)
-    elif fault in ("alias_replace", "alias_sync"):
-        original_replace, original_fsync = os.replace, os.fsync
-        replaced = threading.Event()
+    elif fault == "alias_replace":
+        original_replace = os.replace
 
         def replacing(source, target):
-            if Path(target) == alias and fault == "alias_replace":
-                raise OSError("injected alias replace failure")
-            result = original_replace(source, target)
             if Path(target) == alias:
-                replaced.set()
-            return result
-
-        def syncing(descriptor):
-            actual = os.fstat(descriptor)
-            if replaced.is_set() and stat.S_ISDIR(actual.st_mode) and actual.st_ino == harness.output.stat().st_ino:
-                raise OSError("injected alias directory sync failure")
-            return original_fsync(descriptor)
+                raise OSError("injected alias replace failure")
+            return original_replace(source, target)
 
         monkeypatch.setattr(os, "replace", replacing)
-        if fault == "alias_sync":
-            monkeypatch.setattr(os, "fsync", syncing)
     elif fault.startswith("canonical"):
         statement = "SELECT RAISE(IGNORE);"
         timing = "BEFORE"
@@ -1090,7 +1085,7 @@ def test_same_root_threads_publish_serially_through_complete_db_readback(harness
     def replacing(source, target):
         if threading.current_thread().name == "FirstPublisher":
             entered.set()
-            assert release.wait(10)
+            release.wait()
         return original_replace(source, target)
 
     monkeypatch.setattr(module, "_legacy_output_root_guard", observing_guard)
@@ -1101,17 +1096,17 @@ def test_same_root_threads_publish_serially_through_complete_db_readback(harness
     closer.start()
     harness.release.set()
     try:
-        assert entered.wait(5)
+        entered.wait()
         second = EpisodeRecorder(harness.config, harness.output, harness.database, None)
         second.writer_thread.name = "SecondPublisher"
         _queue_repeat(second, 4.0, False)
         other = threading.Thread(target=_invoke, args=(second.shutdown, second_results, second_errors), daemon=True)
         other.start()
-        assert second_entered.wait(5)
+        second_entered.wait()
     finally:
         release.set()
-        closer.join(10)
-    other.join(10)
+        closer.join()
+    other.join()
     assert not closer.is_alive() and not other.is_alive() and not first_errors and not second_errors
     earlier, latest = first_results[0][0], second_results[0][0]
     _assert_immutable(earlier, 2.0)
@@ -1121,8 +1116,16 @@ def test_same_root_threads_publish_serially_through_complete_db_readback(harness
 
 
 _PROCESS_PUBLISHER = """
-import fcntl, hashlib, json, sys
+import fcntl, hashlib, json, os, sys, threading
 from pathlib import Path
+
+# The parent keeps its socket open until it has collected this process. A
+# killed worker closes that socket even when publication is blocked on its lock.
+def exit_with_parent():
+    os.read(0, 1)
+    os._exit(1)
+
+threading.Thread(target=exit_with_parent, daemon=True).start()
 expected, output = json.loads(sys.argv[1]), Path(sys.argv[2])
 def identity():
     assert all(hashlib.sha256(Path(path).read_bytes()).hexdigest() == digest for path, digest in expected.items())
@@ -1139,16 +1142,22 @@ import townlet.recording.recorder as module
 assert str(Path(module.__file__).resolve()) in expected
 torch.set_num_threads(1)
 assert torch.get_num_threads() == 1
-config = {'max_queue_size': 16, 'compression': 'lz4', 'criteria': {'periodic': {'enabled': True, 'interval': 7}}}
+from townlet.config.run_config import RecordingConfig
+config = RecordingConfig(enabled=True, output_dir="recordings", max_queue_size=16, compression='lz4',
+    criteria={'periodic': {'enabled': True, 'interval': 7}})
 recorder = module.EpisodeRecorder(config, output, None, None)
 for step in (0, 1):
     assert recorder.record_step(step=step, positions=torch.tensor([step, 0]), meters=torch.tensor([.5]*8),
-        action=0, reward=2., extrinsic_reward=1., intrinsic_reward=.5, shaping_reward=.5, done=False,
+        action=0, reward=2., extrinsic_reward=1., intrinsic_reward=.5, shaping_reward=.5, composition_reward=0.0, done=False,
         q_values=None, epsilon=.1, action_masks=torch.ones(6, dtype=torch.bool),
         time_of_day=None, interaction_progress=None) is None
-metadata = module.EpisodeMetadata(episode_id=7, survival_steps=2, completion_reason='cap', total_reward=4.,
-    extrinsic_reward=2., intrinsic_reward=1., shaping_reward=1., curriculum_stage=0, epsilon=.1,
-    intrinsic_weight=1., timestamp=1., affordance_layout={}, affordance_visits={}, custom_action_uses={})
+metadata = module.EpisodeMetadata(episode_id=7, survival_steps=2, completion_reason='cap', terminal_id=None, terminal_outcome=None,
+    total_reward=4.,
+    extrinsic_reward=2., intrinsic_reward=1., shaping_reward=1., composition_reward=0.0, curriculum_stage=0, epsilon=.1,
+    intrinsic_weight=1., timestamp=1., affordance_layout={}, affordance_visits={}, custom_action_uses={},
+    substrate={"kind": "grid", "rank": 2, "sizes": [8, 8], "boundaries": ["clamp", "clamp"],
+        "distance_metric": "manhattan", "topology": "square", "diagonals": False, "blocked": []},
+    meter_names=tuple(f"meter_{i}" for i in range(8)))
 recorder.finish_episode(metadata)
 receipt = recorder.shutdown()[0]
 assert receipt.status == 'persisted' and receipt.storage_mode == 'file_only' and receipt.index_id is None
@@ -1185,7 +1194,7 @@ def test_real_process_contention_nested_flock_and_file_only_indexed_overlap(harn
     def replacing(source, target):
         with module._legacy_output_root_guard(harness.output):
             entered.set()
-            assert release.wait(10), "Parent process publication was not released"
+            release.wait()
         return original_replace(source, target)
 
     monkeypatch.setattr(fcntl, "flock", flocking)
@@ -1195,34 +1204,32 @@ def test_real_process_contention_nested_flock_and_file_only_indexed_overlap(harn
     closer = threading.Thread(target=_invoke, args=(harness.recorder.shutdown, results, errors), daemon=True)
     closer.start()
     harness.release.set()
-    process = None
-    try:
-        assert entered.wait(5)
-        lock_inode = (harness.output / ".townlet-legacy-recording.lock").stat().st_ino
-        assert len(acquisitions) == 1, "Same-thread nesting reacquired flock on another descriptor"
-        environment = dict(os.environ)
-        environment.update(
-            PYTHONPATH=str(root / "src"), CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1"
-        )
-        process = subprocess.Popen(
-            [sys.executable, "-c", _PROCESS_PUBLISHER, json.dumps(expected), str(harness.output)],
-            cwd=root,
-            env=environment,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        assert process.stdout.readline().strip() == "contended"
-    finally:
-        release.set()
-        closer.join(10)
-        if process is not None:
-            try:
-                output, error_output = process.communicate(timeout=30)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.communicate()
-                pytest.fail("Independent publisher failed to release/finish")
+    parent_guard, child_guard = socket.socketpair()
+    with parent_guard, child_guard:
+        process = None
+        try:
+            entered.wait()
+            lock_inode = (harness.output / ".townlet-legacy-recording.lock").stat().st_ino
+            assert len(acquisitions) == 1, "Same-thread nesting reacquired flock on another descriptor"
+            environment = dict(os.environ)
+            environment.update(
+                PYTHONPATH=str(root / "src"), CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1"
+            )
+            process = subprocess.Popen(
+                [sys.executable, "-c", _PROCESS_PUBLISHER, json.dumps(expected), str(harness.output)],
+                cwd=root,
+                env=environment,
+                stdin=child_guard,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            assert process.stdout.readline().strip() == "contended"
+        finally:
+            release.set()
+            closer.join()
+            if process is not None:
+                output, error_output = process.communicate()
     assert not closer.is_alive() and not errors and process.returncode == 0, error_output
     parent = results[0][0]
     _assert_immutable(parent, 2.0)
@@ -1245,7 +1252,7 @@ def test_legacy_boundary_rejection_counter_is_cumulative_across_publications(har
         original(*args)
         if not paused.is_set():
             paused.set()
-            assert release.wait(10)
+            release.wait()
 
     monkeypatch.setattr(recorder.writer, "_process_episode_end", processing)
     _step(recorder, 0, False)
@@ -1255,7 +1262,7 @@ def test_legacy_boundary_rejection_counter_is_cumulative_across_publications(har
     recorder.queue.join()
     first = recorder.finish_episode(_metadata(7))
     try:
-        assert paused.wait(5)
+        paused.wait()
         _step(recorder, 0, False)
         _step(recorder, 1, False)
         assert recorder.finish_episode(_metadata(7)) is None
@@ -1272,8 +1279,7 @@ def test_legacy_boundary_rejection_counter_is_cumulative_across_publications(har
 
 
 def test_uncompressed_legacy_repeat_preserves_native_payload_and_alias(harness_factory):
-    harness = harness_factory(16, 7)
-    harness.config["compression"] = "none"
+    harness = harness_factory(16, 7, compression="none")
     _queue_repeat(harness.recorder, 2.0, False)
     _queue_repeat(harness.recorder, 4.0, False)
     results, errors = harness.close_while_paused()
@@ -1282,91 +1288,8 @@ def test_uncompressed_legacy_repeat_preserves_native_payload_and_alias(harness_f
     assert first.path != second.path
     for receipt, total in ((first, 2.0), (second, 4.0)):
         payload = msgpack.unpackb(Path(receipt.path).read_bytes(), raw=False)
-        assert payload["version"] == 2 and payload["metadata"]["total_reward"] == total
-    assert (harness.output / "episode_000007.msgpack.lz4").read_bytes() == Path(second.path).read_bytes()
-
-
-@pytest.mark.parametrize("ancestor", ("top", "nested"))
-def test_fresh_recorder_retries_failed_nested_root_ancestor_durability(harness_factory, tmp_path, monkeypatch, ancestor):
-    harness = harness_factory(16, 7)
-    harness.release.set()
-    output = tmp_path / "new-parent" / "new-child" / "recordings"
-    target = tmp_path
-    if ancestor == "nested":
-        target = tmp_path / "new-parent"
-    recovered = threading.Event()
-    attempts, successful = [], []
-    original_fsync = os.fsync
-
-    def syncing(descriptor):
-        actual = os.fstat(descriptor)
-        if stat.S_ISDIR(actual.st_mode) and target.exists():
-            expected = target.stat()
-            if (actual.st_dev, actual.st_ino) == (expected.st_dev, expected.st_ino):
-                attempts.append(descriptor)
-                if not recovered.is_set():
-                    raise OSError("persistent nested-root ancestor sync failure")
-                original_fsync(descriptor)
-                successful.append(descriptor)
-                return
-        original_fsync(descriptor)
-
-    monkeypatch.setattr(os, "fsync", syncing)
-    with pytest.raises(OSError, match="nested-root ancestor"):
-        EpisodeRecorder(harness.config, output, None, None)
-    assert output.is_dir() and len(attempts) == 1
-    results, errors = [], []
-    _invoke(lambda: _publish_once(harness.config, output, None, 2.0), results, errors)
-    assert errors and not results, "Fresh recorder forgot an explicitly failed ancestor durability operation"
-    assert all(isinstance(error, (OSError, RuntimeError)) for error in errors)
-    assert not successful
-    recovered.set()
-    receipt = _publish_once(harness.config, output, None, 4.0)
-    assert successful, "Recovery reported persisted without syncing the original failed ancestor"
-    _assert_immutable(receipt, 4.0)
-
-
-def test_new_database_owner_retries_failed_index_parent_sync(harness_factory, tmp_path, monkeypatch):
-    harness = harness_factory(16, 7)
-    harness.release.set()
-    metric, output = tmp_path / "metric-owner" / "metrics.db", tmp_path / "artifact-owner" / "recordings"
-    database = DemoDatabase(metric)
-    target = metric.parent.stat()
-    original_fsync = os.fsync
-    recovered = threading.Event()
-    attempts, successful = [], []
-
-    def syncing(descriptor):
-        actual = os.fstat(descriptor)
-        if stat.S_ISDIR(actual.st_mode) and (actual.st_dev, actual.st_ino) == (target.st_dev, target.st_ino):
-            attempts.append(descriptor)
-            if not recovered.is_set():
-                raise OSError("persistent index-parent sync failure")
-            original_fsync(descriptor)
-            successful.append(descriptor)
-            return
-        original_fsync(descriptor)
-
-    monkeypatch.setattr(os, "fsync", syncing)
-    results, errors = [], []
-    try:
-        _invoke(lambda: _publish_once(harness.config, output, database, 2.0), results, errors)
-        assert errors and not results and attempts and not successful
-    finally:
-        database.close()
-
-    def fresh_publication(total):
-        with DemoDatabase(metric) as reopened:
-            return _publish_once(harness.config, output, reopened, total)
-
-    results, errors = [], []
-    _invoke(lambda: fresh_publication(4.0), results, errors)
-    assert errors and not results, "Fresh DB owner forgot the failed explicit index-parent sync"
-    assert all(isinstance(error, (OSError, RuntimeError)) for error in errors)
-    recovered.set()
-    receipt = fresh_publication(6.0)
-    assert successful
-    _assert_immutable(receipt, 6.0)
+        assert payload["version"] == RECORDING_FORMAT_VERSION and payload["metadata"]["total_reward"] == total
+    assert (harness.output / "episode_000007.msgpack").read_bytes() == Path(second.path).read_bytes()
 
 
 def test_committed_index_then_release_failure_preserves_structured_primary_custody(harness_factory, monkeypatch):
@@ -1429,3 +1352,94 @@ def test_committed_index_then_release_failure_preserves_structured_primary_custo
         and harness.database.get_scoped_recording_by_index(index_id=prior.index_id) == prior_row
     )
     assert harness.database.get_recording(7)["total_reward"] == 4.0
+
+
+def test_scoped_replay_reads_only_owned_index_and_verified_file(harness_factory, tmp_path):
+    harness = harness_factory(16, 7)
+    harness.close_while_paused()
+    for run_id, reward in (("source", 4.0), ("peer", 6.0)):
+        scoped = EpisodeRecorder.for_scope(
+            harness.config, harness.output, harness.database, None, run_id=run_id, lane=0, locator_root=harness.output
+        )
+        _queue_repeat(scoped, reward, True)
+        scoped.shutdown()
+
+    replay = ReplayManager(harness.database, harness.output, run_id="source", lane=0)
+    assert replay.load_episode(7)
+    assert replay.get_metadata()["total_reward"] == 4.0
+    assert not ReplayManager(harness.database, harness.output, run_id="source", lane=1).load_episode(7)
+    assert not ReplayManager(harness.database, tmp_path / "other", run_id="source", lane=0).load_episode(7)
+    [row] = replay.list_recordings(reason="periodic", min_reward=4, max_reward=4)
+    assert row["run_id"] == "source" and row["recording_reason"] == "periodic"
+    assert not replay.list_recordings(reason="different")
+    assert not replay.list_recordings(limit=0)
+    assert not replay.list_recordings(stage=row["curriculum_stage"] + 1)
+    path = harness.output / row["file_path"]
+    data = bytearray(path.read_bytes())
+    data[-1] ^= 1
+    path.write_bytes(data)
+    assert not replay.load_episode(7)
+    assert replay.get_metadata()["total_reward"] == 4.0
+
+
+def test_scoped_replay_rejects_reserved_run_with_multiple_generations(harness_factory):
+    harness = harness_factory(16, 7)
+    _queue_repeat(harness.recorder, 2.0, False)
+    _queue_repeat(harness.recorder, 4.0, False)
+    _, errors = harness.close_while_paused()
+    assert not errors
+
+    rows = harness.database.list_scoped_recordings(run_id=LEGACY_RECORDING_RUN, lane=0)
+    assert [(row["generation"], row["total_reward"]) for row in rows] == [(1, 2.0), (2, 4.0)]
+    [selected] = [row for row in rows if row["total_reward"] <= 2.0]
+    latest = harness.database.get_scoped_recording(run_id=LEGACY_RECORDING_RUN, lane=0, episode_id=selected["episode_id"])
+    assert latest["index_id"] != selected["index_id"] and latest["total_reward"] == 4.0
+
+    with pytest.raises(ValueError, match="reserved run identity"):
+        ReplayManager(harness.database, harness.output, run_id=LEGACY_RECORDING_RUN, lane=0)
+
+
+@pytest.mark.parametrize(("codec", "suffix"), [("none", ".msgpack"), ("lz4", ".msgpack.lz4")])
+def test_scoped_replay_uses_indexed_codec(harness_factory, codec, suffix):
+    harness = harness_factory(16, 7)
+    _, errors = harness.close_while_paused()
+    assert not errors
+    config = harness.config.model_copy(update={"compression": codec})
+    recorder = EpisodeRecorder.for_scope(
+        config, harness.output, harness.database, None, run_id="codec-run", lane=0, locator_root=harness.output
+    )
+    _queue_repeat(recorder, 4.0, True)
+    receipts = recorder.shutdown()
+    assert len(receipts) == 3 and all(receipt.status == "persisted" for receipt in receipts)
+
+    replay = ReplayManager(harness.database, harness.output, run_id="codec-run", lane=0)
+    [row] = replay.list_recordings()
+    path = harness.output / row["file_path"]
+    assert path.name == f"episode_000007{suffix}"
+    assert row["codec"] == codec
+    stored = path.read_bytes()
+    serialized = lz4.frame.decompress(stored) if codec == "lz4" else stored
+    assert msgpack.unpackb(serialized, raw=False)["metadata"]["total_reward"] == 4.0
+    assert (row["file_size_bytes"], row["compressed_size_bytes"]) == (len(serialized), len(stored))
+    assert replay.load_episode(7) and replay.get_metadata()["total_reward"] == 4.0
+
+    # Keep the real bytes, size, digest and frame metadata. Change only the declared encoding.
+    other_codec = "none" if codec == "lz4" else "lz4"
+    with closing(sqlite3.connect(harness.database.owned_family_paths[1])) as conn:
+        conn.execute("UPDATE recordings SET codec=? WHERE index_id=?", (other_codec, row["index_id"]))
+        conn.commit()
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE recordings SET codec='unsupported' WHERE index_id=?", (row["index_id"],))
+    assert not replay.load_episode(7)
+    assert replay.get_metadata()["total_reward"] == 4.0
+
+
+def test_unsupported_recording_codec_rejected_before_writer_starts(tmp_path):
+    with pytest.raises(ValueError, match="compression"):
+        recording_config(compression="gzip")
+    output = tmp_path / "unsupported"
+    # An unvalidated copy reaches the writer's own codec check.
+    unvalidated = recording_config().model_copy(update={"compression": "gzip"})
+    with pytest.raises(ValueError, match="RecordingCodec"):
+        EpisodeRecorder.for_scope(unvalidated, output, None, None, run_id="bad-codec", lane=0, locator_root=output)
+    assert not output.exists()

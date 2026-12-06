@@ -52,9 +52,11 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effects: 
         _write_yaml(
             pack / "effects.yaml",
             {
-                "version": "1.0",
-                "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
-                "effect_definitions": effects,
+                "effects": {
+                    "version": "1.0",
+                    "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
+                    "effect_definitions": effects,
+                }
             },
         )
     return pack
@@ -212,7 +214,7 @@ def _registry() -> VariableRegistry:
 def test_runtime_bare_agent_write_with_target_writes_that_row() -> None:
     registry = _registry()
     node = _modify("mood", "mood + 1.5")
-    command_compiler({"mood": "float"}).compile_command(node)
+    node = command_compiler({"mood": "float"}).compile_command(node)
     CommandExecutor().execute(node, ExecutionContext(vfs_registry=registry, target_index=2))
     assert registry.get("mood", reader="engine").tolist() == [0.0, 0.0, 1.5]
 
@@ -220,7 +222,7 @@ def test_runtime_bare_agent_write_with_target_writes_that_row() -> None:
 def test_runtime_bare_agent_write_from_a_world_bound_effect_writes_its_worlds_agent() -> None:
     registry = _registry()
     node = _modify("mood", "mood + 1.0")
-    command_compiler({"mood": "float"}).compile_command(node)
+    node = command_compiler({"mood": "float"}).compile_command(node)
 
     class _Effect:
         world = 1

@@ -45,14 +45,14 @@ the original published-main baseline; a repaired access contract is not converge
 reconciles PR #44's completed [hosted delivery](evidence/static-access-review/hosted-delivery.md)
 and selects the episode-integrity planning scope.
 [PDR-0158](decisions/0158-episode-lane-plan-and-boundary-semantics.md) completes its
-[implementation plan](../plans/2026-10-02-truthful-episode-lanes.md);
-[planning receipts](evidence/episode-lanes/planning/receipt.md) add executed prerequisite
+implementation plan;
+planning receipts add executed prerequisite
 witnesses. [PDR-0159](decisions/0159-episode-lane-astra-plan-revisions.md) adds
 nonmutating DB proposal controls and explicit ordinary-shutdown/reward-prefix gates.
 These remain historical planning evidence. The separate candidate readings above
 meet the zero-error target and are independently accepted at7dc1 under
 [PDR-0162](decisions/0162-accept-bounded-truthful-episode-lanes.md).
-[Baseline probes](evidence/episode-lanes/baseline.md)
+Baseline probes
 are discovery evidence from the unfixed parent; they do not supersede the
 separate implemented candidate readings above. Baseline error uses environment
 publication, not a fresh database/TensorBoard output reproduction. Exact lane values

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_restore_installation_outcomes.py::test_actual_install_result_survives_consumption_and_read_is_not_an_operation[shared-bank]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw1",
-  "longrepr": "E   AttributeError: 'CuriosityBank' object has no attribute 'restore_installation_outcome'",
-  "candidate_tree": "b2aa0e47fc230dd314a0ff1b3216000d55f45b83"
-}

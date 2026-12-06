@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_prepared_world_currentness.py::test_pure_prepared_check_preserves_multiple_records_and_issued_bootstrap[False-False-COMPLETED]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw1",
-  "longrepr": "E   AttributeError: 'EnvParentCustody' object has no attribute 'validate_prepared_restore'",
-  "candidate_tree": "a37cf18fcebb24c6c34165fafa4df6876e5494c7"
-}

@@ -1,8 +1,0 @@
-{
-  "exitcode": 0,
-  "manifest_sha256": "873bf5e23b2e0166d72095efbe93b4c832ed2f577700f5ff1a86531744221326",
-  "message": "bootstrap poison cleanup fail closed",
-  "process_pid": 27224,
-  "qualified": true,
-  "queued_pid": 27224
-}

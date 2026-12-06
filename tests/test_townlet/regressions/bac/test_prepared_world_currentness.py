@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from townlet.config.world_roster import WorldRecord, WorldRosterDeclaration, world_binding
+from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRecord, WorldRosterDeclaration, world_binding
 from townlet.environment import parent_custody, vectorized_env
 from townlet.universe.compiler import UniverseCompiler
 
@@ -66,7 +66,7 @@ def snapshot(env, roster, kind):
     """Lawful parser inputs; deliberately not a native controller checkpoint."""
     context = env.vfs_random_state()
     state = {
-        "schema": "world-lifecycle-v4",
+        "schema": WORLD_LIFECYCLE_SCHEMA,
         "kind": kind,
         "next_batch_episode": 0,
         "world_roster": roster.to_dict(),
@@ -106,7 +106,7 @@ def snapshot(env, roster, kind):
 @pytest.mark.parametrize("bootstrap", [False, True])
 def test_pure_prepared_check_preserves_multiple_records_and_issued_bootstrap(compiled, kind, manual, bootstrap):
     env, roster, authority = receiver(compiled, manual=manual)
-    issued = authority.bootstrap(first_batch_episode=0) if bootstrap else None
+    issued = authority.bootstrap() if bootstrap else None
     state = snapshot(env, roster, kind)
     if kind == "COMPLETED" and issued is not None:
         state["last_closed_episode"]["completion_content"]["opaque"] = issued

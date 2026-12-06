@@ -1,9 +1,0 @@
-Loading /tmp/pw04-runner-final-CHEh6Yrm/token_set-1/resume/checkpoint_ep00001.pt with allow_unsafe_pickle=True (weights_only=False). This deserialises arbitrary Python objects from the checkpoint and is ONLY safe for trusted, locally-produced files.
-Traceback (most recent call last):
-  File "/tmp/pw04-runner-final-CHEh6Yrm/probe.py", line 53, in <module>
-    family,mode=sys.argv[1:];result=main(family,int(mode));(out/(family+'-'+mode+'.json')).write_text(json.dumps(result,indent=2,default=str))
-                                    ~~~~^^^^^^^^^^^^^^^^^^
-  File "/tmp/pw04-runner-final-CHEh6Yrm/probe.py", line 46, in main
-    assert not diff,diff
-           ^^^^^^^^
-AssertionError: ['timestamp']

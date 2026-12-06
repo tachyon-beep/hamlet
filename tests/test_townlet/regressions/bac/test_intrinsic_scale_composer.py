@@ -3,12 +3,12 @@
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.drive_as_code import (
     CompositionConfig,
+    ConstantBaseExtrinsicConfig,
     DriveAsCodeConfig,
     EfficiencyBonusConfig,
-    ExtrinsicStrategyConfig,
-    IntrinsicStrategyConfig,
     ModifierConfig,
     RangeConfig,
 )
@@ -20,22 +20,20 @@ from townlet.vfs.vtc import VTCRewardProgram
 def _engine(base: float, modifier: float) -> DACEngine:
     device = torch.device("cpu")
     config = DriveAsCodeConfig(
-        version="1.0",
         modifiers={"double": ModifierConfig(bar="energy", ranges=[RangeConfig(name="all", min=0.0, max=1.0, multiplier=modifier)])},
-        extrinsic=ExtrinsicStrategyConfig(
+        extrinsic=ConstantBaseExtrinsicConfig(
             type="constant_base_with_shaped_bonus",
             base_reward=1.0,
-            bars=[],
             bar_bonuses=[],
             variable_bonuses=[],
             apply_modifiers=[],
         ),
-        intrinsic=IntrinsicStrategyConfig(strategy="rnd", base_weight=base, apply_modifiers=["double"]),
+        intrinsic=declare_intrinsic("rnd", scope="shared", base_weight=base, apply_modifiers=("double",)),
         shaping=[EfficiencyBonusConfig(type="efficiency_bonus", weight=0.1, bar="energy", threshold=0.7)],
-        composition=CompositionConfig(normalize=False, clip=None, log_components=True, log_modifiers=True),
+        composition=CompositionConfig(normalize=False, clip=None),
     )
     registry = VariableRegistry(variables=[], num_agents=2, device=device, items_per_world=0, item_profiles=None, num_affordances=0)
-    return DACEngine(dac_config=config, vfs_registry=registry, device=device, num_agents=2, bar_index_map={"energy": 0})
+    return DACEngine(dac_config=config, vfs_registry=registry, device=device, num_agents=2, bar_index_map={"energy": 0}, level_name="test")
 
 
 def _inputs() -> dict[str, torch.Tensor]:
@@ -45,6 +43,8 @@ def _inputs() -> dict[str, torch.Tensor]:
         "meters": torch.tensor([[0.8], [0.8]], dtype=torch.float32),
         "intrinsic_raw": torch.tensor([2.0, 2.0], dtype=torch.float32),
         "runtime_intrinsic_scale": torch.tensor([0.5, 0.25], dtype=torch.float32),
+        "terminal_reward": torch.zeros(2),
+        "terminal_fired": torch.zeros(2, dtype=torch.bool),
     }
 
 
@@ -69,9 +69,9 @@ def test_real_vtc_dac_composes_independent_factors(raw, scale, base, modifier, w
 
     torch.testing.assert_close(total, torch.full((2,), want_total))
     torch.testing.assert_close(weights, torch.full((2,), modifier))
-    torch.testing.assert_close(components["extrinsic"], torch.ones(2))
-    torch.testing.assert_close(components["shaping"], torch.full((2,), 0.1))
-    torch.testing.assert_close(components["intrinsic"], torch.full((2,), want_intrinsic))
+    torch.testing.assert_close(components["extrinsic"], torch.ones(2).double())
+    torch.testing.assert_close(components["shaping"], torch.full((2,), 0.1).double())
+    torch.testing.assert_close(components["intrinsic"], torch.full((2,), want_intrinsic).double())
     torch.testing.assert_close(components["intrinsic_raw"], torch.full((2,), want_raw_base))
     torch.testing.assert_close(components["provider_intrinsic_raw"], torch.full((2,), raw))
     torch.testing.assert_close(components["runtime_intrinsic_scale"], torch.full((2,), scale))
@@ -87,9 +87,9 @@ def test_full_population_scale_and_terminal_diagnostics(terminal):
     total, weights, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)
 
     torch.testing.assert_close(total, torch.tensor([1.6, 0.0 if terminal else 1.1]))
-    torch.testing.assert_close(components["intrinsic"], torch.tensor([0.5, 0.0]))
-    torch.testing.assert_close(components["extrinsic"], torch.tensor([1.0, 0.0 if terminal else 1.0]))
-    torch.testing.assert_close(components["shaping"], torch.tensor([0.1, 0.0 if terminal else 0.1]))
+    torch.testing.assert_close(components["intrinsic"], torch.tensor([0.5, 0.0]).double())
+    torch.testing.assert_close(components["extrinsic"], torch.tensor([1.0, 0.0 if terminal else 1.0]).double())
+    torch.testing.assert_close(components["shaping"], torch.tensor([0.1, 0.0 if terminal else 0.1]).double())
     torch.testing.assert_close(weights, torch.tensor([2.0, 2.0]))
     torch.testing.assert_close(components["intrinsic_raw"], torch.tensor([0.5, 0.5]))
     torch.testing.assert_close(components["provider_intrinsic_raw"], torch.tensor([2.0, 2.0]))
@@ -102,7 +102,7 @@ def test_done_masks_nonzero_intrinsic_without_erasing_diagnostics():
     total, weights, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)
 
     torch.testing.assert_close(total, torch.tensor([1.6, 0.0]))
-    torch.testing.assert_close(components["intrinsic"], torch.tensor([0.5, 0.0]))
+    torch.testing.assert_close(components["intrinsic"], torch.tensor([0.5, 0.0]).double())
     torch.testing.assert_close(components["runtime_intrinsic_scale"], torch.tensor([0.5, 0.25]))
     torch.testing.assert_close(components["provider_intrinsic_raw"], torch.tensor([2.0, 2.0]))
     torch.testing.assert_close(components["intrinsic_raw"], torch.tensor([0.5, 0.5]))

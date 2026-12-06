@@ -11,8 +11,8 @@ Load this when an answer looks thin, or when wiring warpline into a repo.
 | --- | --- | --- |
 | `FULL` | snapshot present, full neighborhood | trust the affected set |
 | `DELTA` | snapshot partial (some entities failed) | inspect `failed_entities`; treat as a floor |
-| `NO_SNAPSHOT` | no usable snapshot | changed-set-only answer — run `capture_snapshot`, retry |
-| `SKIPPED` | capture ran but loomweave was absent | same as NO_SNAPSHOT for traversal |
+| `NO_SNAPSHOT` | no usable snapshot | inspect affected callers in the checkout |
+| `SKIPPED` | capture had no edge source | same as NO_SNAPSHOT for traversal |
 
 `staleness.commits_behind` is how far the snapshot lags HEAD. Never read
 `NO_SNAPSHOT`/empty `affected` as "nothing breaks".
@@ -41,10 +41,6 @@ warpline is deconfliction tooling, not security: every sibling fact is advisory 
 
 ## Seam authority (who owns what)
 
-- **loomweave** — current structure + SEI minting/resolution. PROVEN+frozen
-  inbound (warpline resolves SEIs and captures dated edges through it).
-- **filigree** — work state; warpline reads links (`entity_association_list_by_entity`
-  + `issue_get`), never files/closes/claims.
 - **wardline** — trust policy; warpline re-derives risk as an ordering signal only.
 - **legis** — governance + the locator-rename feed; warpline emits advisory impact,
   never governs, and falls back to raw git when the feed is absent.

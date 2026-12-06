@@ -28,6 +28,12 @@ from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     compiled as compiled,
 )
+from townlet.config.exploration_policy import (
+    EXPLORATION_RUNTIME_DIAGNOSTIC_SCHEMA,
+    EXPLORATION_RUNTIME_FAILURE_SCHEMA,
+    EXPLORATION_RUNTIME_SCHEMA,
+)
+from townlet.exploration.curiosity_checkpoint import CURIOSITY_BANK_SCHEMA, CURIOSITY_DIAGNOSTIC_SCHEMA, CURIOSITY_FAILURE_SCHEMA
 from townlet.exploration.rng_custody import process_rng_domain
 from townlet.exploration.world_curiosity_state import OwnedWorldBackend, ServiceClock, SharedWorldBackend
 from townlet.training.state import BatchedAgentState
@@ -70,8 +76,11 @@ def restore_initial(runtime: Any, state: Any) -> None:
     runtime.install_restore(prepared=prepared)
 
 
-@pytest.mark.parametrize("family", ["none", "count_based", "rnd", "adaptive_rnd", "icm"])
-@pytest.mark.parametrize("scope", ["shared", "per_world"])
+@pytest.mark.parametrize(
+    "family,scope",
+    [("none", "shared")]
+    + [(family, scope) for family in ("count_based", "rnd", "adaptive_rnd", "icm") for scope in ("shared", "per_world")],
+)
 def test_fixture_standalone_initial_restore(compiled: Any, family: str, scope: str) -> None:
     """Positive fixture control: retained-custody changes must preserve ordinary restore."""
     rig = make_parent(compiled, family, scope)
@@ -83,8 +92,11 @@ def test_fixture_standalone_initial_restore(compiled: Any, family: str, scope: s
     assert rig.bank.begin_episode(accepted=rig.record.accepted) is not None
 
 
-@pytest.mark.parametrize("family", ["none", "count_based", "rnd", "adaptive_rnd", "icm"])
-@pytest.mark.parametrize("scope", ["shared", "per_world"])
+@pytest.mark.parametrize(
+    "family,scope",
+    [("none", "shared")]
+    + [(family, scope) for family in ("count_based", "rnd", "adaptive_rnd", "icm") for scope in ("shared", "per_world")],
+)
 @pytest.mark.parametrize("participation", ["all", "one"])
 def test_bound_component_reward_service_retry(compiled: Any, monkeypatch: Any, family: str, scope: str, participation: str) -> None:
     """Missing explicit BANK lineage prevents genuine reward/service under the controller."""
@@ -120,7 +132,7 @@ def test_bound_component_reward_service_retry(compiled: Any, monkeypatch: Any, f
             info,
         )
         masks = info["successor_action_masks"][active]
-        actions = rig.runtime.select_actions(torch.zeros(masks.shape), state, masks)
+        actions = rig.runtime.select_actions(torch.zeros(masks.shape), state, masks, draws=torch.rand(masks.shape[0], 2))
         assert actions.shape == (int(active.sum()),) and masks.gather(1, actions[:, None]).all()
         if scope == "per_world" and participation == "one":
             assert all(not receipt.eligible and receipt.clock is None for receipt in first[1:])
@@ -294,7 +306,7 @@ def test_restore_after_retention_does_not_resurrect_scope(compiled: Any) -> None
         assert rig.runtime.checkpoint_state()
 
 
-@pytest.mark.parametrize("method", ["prepare_restore", "prepare_private_initialization", "install_restore"])
+@pytest.mark.parametrize("method", ["prepare_restore", "install_restore"])
 @pytest.mark.parametrize("owner_name", ["runtime", "bank"])
 def test_bound_cohort_entry_refuses_before_callbacks(compiled: Any, monkeypatch: Any, method: str, owner_name: str) -> None:
     """Bound cohort routes must refuse before parsing, reporting or cadence callbacks."""
@@ -306,9 +318,6 @@ def test_bound_cohort_entry_refuses_before_callbacks(compiled: Any, monkeypatch:
     monkeypatch.setattr(rig.runtime, "_validate_parent_cadence", lambda **k: callbacks.append("cadence"))
     kwargs = {
         "prepare_restore": dict(state=None, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None),
-        "prepare_private_initialization": dict(
-            state=None, initialization="fresh_private", parent_restore=None, validate_parent_restore=None
-        ),
         "install_restore": dict(prepared=None),
     }
     owner = getattr(rig, owner_name)
@@ -405,10 +414,10 @@ def test_standalone_cadence_and_idle_cohort_gap_keep_public_guard(compiled: Any,
         refuse_peer("cadence")
         cadence(**kwargs)
 
-    def replacement(archived: bool, *, disposable: Any) -> Any:
+    def replacement(*, disposable: Any) -> Any:
         assert rig.bank._entered is False
         refuse_peer("idle")
-        return cohort(archived, disposable=disposable)
+        return cohort(disposable=disposable)
 
     monkeypatch.setattr(rig.runtime, "_validate_parent_cadence", cadence_callback)
     monkeypatch.setattr(rig.bank, "_replacement_cohort", replacement)
@@ -450,23 +459,6 @@ def test_forwarding_permit_is_single_use_and_cleared(compiled: Any, monkeypatch:
             rig.runtime.snapshot_world(world_id=IDS[0])
     assert rig.runtime.snapshot_world(world_id=IDS[0])
     assert rig.bank.snapshot_world(world_id=IDS[0])
-
-
-@pytest.mark.parametrize("family", ["none", "count_based", "rnd", "adaptive_rnd", "icm"])
-def test_standalone_private_initialization_after_retention(compiled: Any, family: str) -> None:
-    """Cohort restriction must not remove genuine standalone private initialization."""
-    source = make_parent(compiled, family, "shared")
-    target = make_parent(compiled, family, "per_world")
-    state = source.runtime.checkpoint_state()
-    controller = Controller()
-    with bound(target.runtime, controller):
-        assert target.runtime.epsilon_tensor(batch_size=1, device="cpu").shape == (1,)
-    prepared = target.runtime.prepare_private_initialization(
-        state=state, initialization="fresh_private", parent_restore=None, validate_parent_restore=None
-    )
-    target.runtime.install_restore(prepared=prepared)
-    target.enter()
-    assert target.runtime.begin_episode(accepted=target.record.accepted) is not None
 
 
 def test_scope_forgery_expired_lineage_and_pid_refuse(compiled: Any, monkeypatch: Any) -> None:
@@ -875,12 +867,12 @@ def diagnostic_as_reference(state: dict[str, Any], runtime: bool) -> dict[str, A
     result = deepcopy(state)
     assert result.pop("failure_reason") == "runtime_failure"
     if runtime:
-        assert result["schema"] == "exploration-runtime-failure-diagnostic-v1"
-        result["schema"] = "exploration-runtime-state-v1"
+        assert result["schema"] == EXPLORATION_RUNTIME_FAILURE_SCHEMA
+        result["schema"] = EXPLORATION_RUNTIME_SCHEMA
         result["bank"] = diagnostic_as_reference(result["bank"], False)
     else:
-        assert result["schema"] == "curiosity-bank-failure-diagnostic-v1"
-        result["schema"] = "curiosity-bank-state-v3"
+        assert result["schema"] == CURIOSITY_FAILURE_SCHEMA
+        result["schema"] = CURIOSITY_BANK_SCHEMA
     return result
 
 
@@ -914,8 +906,11 @@ def observe_diagnostic_children(rig: Any, monkeypatch: Any) -> list[str]:
     return calls
 
 
-@pytest.mark.parametrize("family", ["none", "count_based", "rnd", "adaptive_rnd", "icm"])
-@pytest.mark.parametrize("scope", ["shared", "per_world"])
+@pytest.mark.parametrize(
+    "family,scope",
+    [("none", "shared")]
+    + [(family, scope) for family in ("count_based", "rnd", "adaptive_rnd", "icm") for scope in ("shared", "per_world")],
+)
 def test_failure_diagnostic_full_current_payload(compiled: Any, monkeypatch: Any, family: str, scope: str) -> None:
     """Omitted gradients/RNG/cache/step or a cached checkpoint must lose this comparison."""
     rig = make_parent(compiled, family, scope)
@@ -997,7 +992,7 @@ def test_failure_diagnostic_requires_runtime_failure(compiled: Any, monkeypatch:
         method()
     assert children == []
     if reason == "healthy":
-        assert rig.runtime.checkpoint_state()["schema"] == "exploration-runtime-state-v1"
+        assert rig.runtime.checkpoint_state()["schema"] == EXPLORATION_RUNTIME_SCHEMA
     else:
         with pytest.raises(RuntimeError, match="quarantined"):
             rig.runtime.checkpoint_state()
@@ -1028,7 +1023,7 @@ def test_failure_diagnostic_refuses_unauthenticated_quarantine(compiled: Any, mo
 
 
 @pytest.mark.parametrize("owner_name", ["runtime", "bank"])
-@pytest.mark.parametrize("method", ["prepare_restore", "prepare_private_initialization", "install_restore"])
+@pytest.mark.parametrize("method", ["prepare_restore", "install_restore"])
 def test_failure_diagnostic_is_not_restore_transport(compiled: Any, monkeypatch: Any, owner_name: str, method: str) -> None:
     """Unmodified diagnostics must refuse before candidate materialization or registration."""
     source, target = make_parent(compiled), make_parent(compiled)
@@ -1049,9 +1044,6 @@ def test_failure_diagnostic_is_not_restore_transport(compiled: Any, monkeypatch:
         patch.setattr(target.runtime, "_report_extra", forbidden)
         kwargs = {
             "prepare_restore": dict(state=state, mode="live_episode", accepted=None, parent_restore=None, validate_parent_restore=None),
-            "prepare_private_initialization": dict(
-                state=state, initialization="fresh_private", parent_restore=None, validate_parent_restore=None
-            ),
             "install_restore": dict(prepared=state),
         }
         with pytest.raises((ValueError, RuntimeError, TypeError)):
@@ -1166,7 +1158,7 @@ def test_failure_diagnostic_preserves_native_local_failure_contract(compiled: An
             capture()
     else:
         state = capture()
-        assert state["schema"] == "exploration-runtime-failure-diagnostic-v1"
+        assert state["schema"] == EXPLORATION_RUNTIME_FAILURE_SCHEMA
         assert state["bank"]["worlds"][0]["backend"]["healthy"] is False
         assert all(row["backend"]["healthy"] is True for row in state["bank"]["worlds"][1:])
         assert state["bank"]["step"] is not None
@@ -1185,17 +1177,20 @@ def generic_reference(state: dict[str, Any], runtime: bool, reason: str | None) 
     result = deepcopy(state)
     assert result.pop("failure_reason") == reason
     if runtime:
-        assert result["schema"] == "exploration-runtime-diagnostic-v1"
-        result["schema"] = "exploration-runtime-state-v1"
+        assert result["schema"] == EXPLORATION_RUNTIME_DIAGNOSTIC_SCHEMA
+        result["schema"] = EXPLORATION_RUNTIME_SCHEMA
         result["bank"] = generic_reference(result["bank"], False, reason)
     else:
-        assert result["schema"] == "curiosity-bank-diagnostic-v1"
-        result["schema"] = "curiosity-bank-state-v3"
+        assert result["schema"] == CURIOSITY_DIAGNOSTIC_SCHEMA
+        result["schema"] = CURIOSITY_BANK_SCHEMA
     return result  # Comparison only; never supplied to a loader.
 
 
-@pytest.mark.parametrize("family", ["none", "count_based", "rnd", "adaptive_rnd", "icm"])
-@pytest.mark.parametrize("scope", ["shared", "per_world"])
+@pytest.mark.parametrize(
+    "family,scope",
+    [("none", "shared")]
+    + [(family, scope) for family in ("count_based", "rnd", "adaptive_rnd", "icm") for scope in ("shared", "per_world")],
+)
 @pytest.mark.parametrize("phase", ["initial", "available", "runtime_failure"])
 def test_generic_diagnostic_full_payload(compiled: Any, monkeypatch: Any, family: str, scope: str, phase: str) -> None:
     rig = make_parent(compiled, family, scope)
@@ -1244,10 +1239,6 @@ def test_generic_diagnostic_restore_refusal(compiled: Any, monkeypatch: Any, fai
         patch.setattr(target.runtime, "_report_extra", forbidden)
         for method, kwargs in (
             ("prepare_restore", dict(state=state, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)),
-            (
-                "prepare_private_initialization",
-                dict(state=state, initialization="fresh_private", parent_restore=None, validate_parent_restore=None),
-            ),
             ("install_restore", dict(prepared=state)),
         ):
             with pytest.raises((ValueError, RuntimeError, TypeError)):

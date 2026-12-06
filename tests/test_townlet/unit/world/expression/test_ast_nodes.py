@@ -48,9 +48,9 @@ def test_nodes_are_frozen():
 
 def test_path_access_segments_preserved():
     """PathAccess stores segments in order."""
-    node = PathAccess(segments=["target", "bar", "energy"])
+    node = PathAccess(segments=("target", "bar", "energy"))
 
-    assert node.segments == ["target", "bar", "energy"]
+    assert node.segments == ("target", "bar", "energy")
 
 
 def test_binary_op_fields_set():
@@ -78,10 +78,10 @@ def test_unary_op_fields_set():
 def test_function_call_arguments_immutable_binding():
     """FunctionCall stores function name and argument list."""
     arg = Constant(value=3)
-    call = FunctionCall(function_name="inc", arguments=[arg])
+    call = FunctionCall(function_name="inc", arguments=(arg,))
 
     assert call.function_name == "inc"
-    assert call.arguments == [arg]
+    assert call.arguments == (arg,)
 
 
 def test_if_then_else_fields_set():
@@ -115,7 +115,7 @@ def test_dataclass_equality_and_hash():
 
 def test_astnode_is_base_class():
     """All nodes derive from ASTNode for visitor dispatch."""
-    node = PathAccess(segments=["a", "b"])
+    node = PathAccess(segments=("a", "b"))
 
     assert isinstance(node, ASTNode)
 

@@ -167,7 +167,7 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        node = PathAccess(segments=["bar", "energy"])
+        node = PathAccess(segments=("bar", "energy"))
         result_type = checker.check(node)
 
         assert result_type == "float"
@@ -179,7 +179,7 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        node = PathAccess(segments=["bar", "invalid"])
+        node = PathAccess(segments=("bar", "invalid"))
 
         with pytest.raises(TypeCheckError, match="not found in schema"):
             checker.check(node)
@@ -191,7 +191,7 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        node = PathAccess(segments=["global", "vfs", "is_night"])
+        node = PathAccess(segments=("global", "vfs", "is_night"))
         result_type = checker.check(node)
 
         assert result_type == "bool"
@@ -205,8 +205,8 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        vfs_path = PathAccess(segments=["vfs", "friend", "vfs", "energy"])
-        bar_path = PathAccess(segments=["vfs", "friend", "bar", "energy"])
+        vfs_path = PathAccess(segments=("vfs", "friend", "vfs", "energy"))
+        bar_path = PathAccess(segments=("vfs", "friend", "bar", "energy"))
 
         assert checker.check(vfs_path) == "float"
         assert checker.check(bar_path) == "float"
@@ -219,7 +219,7 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        vfs_path = PathAccess(segments=["vfs", "held_item", "vfs", "quality"])
+        vfs_path = PathAccess(segments=("vfs", "held_item", "vfs", "quality"))
 
         assert checker.check(vfs_path) == "float"
 
@@ -234,9 +234,9 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        agent_ref_path = PathAccess(segments=["target", "vfs", "friend", "vfs", "energy"])
-        bar_ref_path = PathAccess(segments=["target", "vfs", "friend", "bar", "energy"])
-        item_ref_path = PathAccess(segments=["target", "vfs", "held_item", "vfs", "quality"])
+        agent_ref_path = PathAccess(segments=("target", "vfs", "friend", "vfs", "energy"))
+        bar_ref_path = PathAccess(segments=("target", "vfs", "friend", "bar", "energy"))
+        item_ref_path = PathAccess(segments=("target", "vfs", "held_item", "vfs", "quality"))
 
         assert checker.check(agent_ref_path) == "float"
         assert checker.check(bar_ref_path) == "float"
@@ -251,8 +251,8 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        agent_ref_path = PathAccess(segments=["self", "vfs", "friend", "vfs", "energy"])
-        bar_ref_path = PathAccess(segments=["self", "vfs", "friend", "bar", "energy"])
+        agent_ref_path = PathAccess(segments=("self", "vfs", "friend", "vfs", "energy"))
+        bar_ref_path = PathAccess(segments=("self", "vfs", "friend", "bar", "energy"))
 
         assert checker.check(agent_ref_path) == "float"
         assert checker.check(bar_ref_path) == "float"
@@ -269,9 +269,9 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        double_agent = PathAccess(segments=["vfs", "friend", "vfs", "friend", "vfs", "energy"])
-        agent_bar = PathAccess(segments=["vfs", "friend", "vfs", "friend", "bar", "energy"])
-        item_chain = PathAccess(segments=["vfs", "friend", "vfs", "held_item", "vfs", "quality"])
+        double_agent = PathAccess(segments=("vfs", "friend", "vfs", "friend", "vfs", "energy"))
+        agent_bar = PathAccess(segments=("vfs", "friend", "vfs", "friend", "bar", "energy"))
+        item_chain = PathAccess(segments=("vfs", "friend", "vfs", "held_item", "vfs", "quality"))
 
         assert checker.check(double_agent) == "float"
         assert checker.check(agent_bar) == "float"
@@ -286,7 +286,7 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        nested = PathAccess(segments=["vfs", "friend", "vfs", "friend", "vfs", "energy"])
+        nested = PathAccess(segments=("vfs", "friend", "vfs", "friend", "vfs", "energy"))
         assert checker.check(nested) == "float"
 
     def test_type_check_target_prefixed_multi_hop_reference(self):
@@ -297,7 +297,7 @@ class TestPathAccess:
         }
         checker = TypeChecker(schema=schema)
 
-        nested = PathAccess(segments=["target", "vfs", "friend", "vfs", "friend", "vfs", "energy"])
+        nested = PathAccess(segments=("target", "vfs", "friend", "vfs", "friend", "vfs", "energy"))
         assert checker.check(nested) == "float"
 
 

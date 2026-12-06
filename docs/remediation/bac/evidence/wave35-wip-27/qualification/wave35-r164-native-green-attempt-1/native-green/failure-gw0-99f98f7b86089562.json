@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_native_rng_state.py::test_staged_data_cannot_be_reassociated_with_another_real_parent_plan",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw0",
-  "longrepr": "E   RuntimeError: Unrelated same-thread RNG reentry is forbidden",
-  "candidate_tree": "9b82a469a1aa233a08666ca645a78296351cff7f"
-}

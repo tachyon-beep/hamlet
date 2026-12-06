@@ -41,7 +41,7 @@ def test_optimizer_uses_the_configured_legal_bootstrap(tmp_path, architecture, u
     checked = []
 
     def check_target(rewards, dones, q_online, q_target, legal, *, gamma, double_dqn):
-        assert gamma == pop.gamma and double_dqn is use_double
+        assert gamma == pop.learner_config.algorithm.gamma and double_dqn is use_double
         assert (q_online is not None) is use_double
         actual = legal_td_target(rewards, dones, q_online, q_target, legal, gamma=gamma, double_dqn=double_dqn)
         expected = rewards.clone()
@@ -59,7 +59,7 @@ def test_optimizer_uses_the_configured_legal_bootstrap(tmp_path, architecture, u
         checked.append(len(rewards))
         return actual
 
-    with patch("townlet.population.vectorized.legal_td_target", side_effect=check_target):
+    with patch("townlet.training.dqn_learner.legal_td_target", side_effect=check_target):
         for batch in range(3):
             if batch:
                 parent.enter(batch)

@@ -18,13 +18,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
-import yaml
 
-from townlet.config.bac_options import BaCOptions, resolve_bac_options
-from townlet.config.brain_config import apply_training_overrides
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from townlet.config.exploration_policy import ExplorationRuntime, build_exploration, resolve_exploration_policy
-from townlet.config.world_roster import WorldRosterDeclaration, world_binding
+from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration, world_binding
 from townlet.curriculum.factory import build_curriculum
 from townlet.environment.parent_custody import EnvParentCustody
 from townlet.environment.vectorized_env import WorldReceiptIssuer
@@ -43,13 +41,12 @@ def install_pack(tmp_path_factory):
     source = Path("configs/test/bac_remediation/feedforward")
     pack = tmp_path_factory.mktemp("install-outcomes") / "pack"
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "levels/L0_0_minimal/training.yaml"
-    document = yaml.safe_load(path.read_text())
-    training = document["training"]
-    training["replay_buffer"].update(capacity=64, batch_size=2, min_size=2)
-    training["training_loop"].update(max_episodes=2, max_steps_per_episode=20)
-    training["intrinsic"]["rnd"]["feature_dim"] = 8
-    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    level_dir = pack / "levels/L0_0_minimal"
+    document = read_level_documents(level_dir)
+    document["learner"]["replay"].update(capacity=64, batch_size=2, min_size=2)
+    document["run"]["identity"]["episodes"] = 2
+    document["curriculum"]["episode"]["time_limit"] = 20
+    write_level_documents(level_dir, document)
     return pack
 
 
@@ -61,40 +58,30 @@ def compiled(install_pack):
 def owners(compiled, scope="shared"):
     """Fresh production owners with genuine POP cadence validators; no controller."""
     selected = compiled.get_level(compiled.metadata.primary_level)
-    effective = compiled.effective_run
     device = torch.device("cpu")
     env = compiled.create_environment(
         num_agents=len(IDS),
         level_name=compiled.metadata.primary_level,
         device=device,
         world_roster=WorldRosterDeclaration(IDS),
-        training_seed=selected.training.seed,
+        training_seed=selected.run.identity.seed,
         lane_world_ids=IDS,
     )
-    curriculum = build_curriculum(
-        effective.training,
-        curriculum_options=effective.options.curriculum,
-        static_policy=effective.static_policy,
-        device=device,
-    )
+    curriculum = build_curriculum()
     curriculum.initialize_population(len(IDS))
-    resolved = resolve_bac_options(selected.training.bac_options, training=selected.training)
-    options = resolved.options.model_dump(exclude_none=True)
-    options["curiosity_scope"] = {
-        "scope": scope,
-        "seed_policy": "legacy_shared_v1" if scope == "shared" else "world_id_derived_v1",
-    }
-    drive = selected.drive.intrinsic.model_dump()
-    drive["strategy"] = "rnd"
+    drive = declare_intrinsic("rnd", scope=scope)
     policy = resolve_exploration_policy(
-        IntrinsicStrategyConfig.model_validate(drive), selected.training, BaCOptions.model_validate(options)
+        drive,
+        behaviour=selected.learner.behaviour,
+        worlds=selected.run.identity.worlds,
+        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
     )
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy,
         world_ids=IDS,
         observation_dim=selected.token_spec.total_dims,
         action_dim=selected.action_metadata.total_actions,
-        training_seed=selected.training.seed,
+        training_seed=selected.run.identity.seed,
     )
     holder = {}
 
@@ -125,22 +112,12 @@ def owners(compiled, scope="shared"):
         exploration=runtime,
         agent_ids=list(IDS),
         device=device,
-        brain_config=apply_training_overrides(compiled.brain, selected.training),
+        brain_config=compiled.brain,
         obs_dim=selected.token_spec.total_dims,
         action_dim=selected.action_metadata.total_actions,
-        train_frequency=1,
-        batch_size=2,
-        sequence_length=8,
-        max_grad_norm=10.0,
+        learner_config=selected.learner,
+        run_config=selected.run,
         tb_logger=None,
-        max_episodes=2,
-        max_steps_per_episode=20,
-        replay_options=resolved.options.replay,
-        min_transitions=2,
-        replay_rng=np.random.Generator(np.random.PCG64(selected.training.seed)),
-        replay_origin="authored",
-        beta_vector_tick_horizon=40,
-        beta_horizon_origin="authored two episodes of twenty vector ticks",
         current_vector_tick=0,
     )
     holder["population"] = population
@@ -389,13 +366,13 @@ def component_world(compiled, runtime, bank, population):
     )
     roster = WorldRosterDeclaration(IDS)
     state = {
-        "schema": "world-lifecycle-v4",
+        "schema": WORLD_LIFECYCLE_SCHEMA,
         "kind": "INITIAL",
         "next_batch_episode": 0,
         "world_roster": roster.to_dict(),
         "manifest_digest": roster.manifest_digest,
         "roster_semantic_identity": roster.semantic_identity,
-        "training_seed": compiled.effective_run.training.seed,
+        "training_seed": compiled.get_level(compiled.metadata.primary_level).run.identity.seed,
         "execution_identity": env.semantic_execution_identity,
         "saved_lane_binding": None,
         "destination_lane_binding": world_binding(IDS),

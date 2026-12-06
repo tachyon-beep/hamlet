@@ -9,21 +9,26 @@ from __future__ import annotations
 
 import copy
 import functools
-import logging
 import math
 import shutil
 from collections.abc import Mapping
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 import torch
-import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training.dqn_learner import DQNLearner
+from townlet.training.sequential_replay_buffer import SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.errors import CompilationError
 
 PACKS = Path(__file__).resolve().parents[4] / "configs" / "test" / "bac_remediation"
 LEVEL = "L0_0_minimal"
@@ -65,7 +70,7 @@ class RunnerAudit:
         original_load = DemoRunner.load_checkpoint
         original_step = VectorizedPopulation.step_population
         original_learn = VectorizedPopulation._learn
-        original_loss = VectorizedPopulation._loss_values
+        original_loss = DQNLearner._loss_values
 
         def observe_load(runner):
             loaded = original_load(runner)
@@ -80,9 +85,8 @@ class RunnerAudit:
                 "target": _weights(population.target_network),
                 "scheduler": copy.deepcopy(population.scheduler.state_dict()),
                 "lr": population.optimizer.param_groups[0]["lr"],
-                "field_roles": copy.deepcopy(dict(runner.effective_run.field_roles)),
-                "derivations": dict(runner.effective_run.derivations),
-                "origins": dict(runner.effective_run.origins),
+                "learner": population.learner_config.model_dump(),
+                "origins": dict(runner.resolved_launch.declaration_origins),
             }
             self._observe_owned_components(monkeypatch, population)
             return loaded
@@ -123,8 +127,10 @@ class RunnerAudit:
                 }
             )
 
-        def observe_loss(population, predictions, targets):
-            result = original_loss(population, predictions, targets)
+        def observe_loss(learner, predictions, targets):
+            result = original_loss(learner, predictions, targets)
+            population = self.population
+            assert population is not None and learner is population._learner
             sample = self.samples[-1]
             assert sample["tick"] == population.total_steps
             self.losses.append(
@@ -135,7 +141,7 @@ class RunnerAudit:
         monkeypatch.setattr(DemoRunner, "load_checkpoint", observe_load)
         monkeypatch.setattr(VectorizedPopulation, "step_population", observe_step)
         monkeypatch.setattr(VectorizedPopulation, "_learn", observe_learn)
-        monkeypatch.setattr(VectorizedPopulation, "_loss_values", observe_loss)
+        monkeypatch.setattr(DQNLearner, "_loss_values", observe_loss)
 
     def _observe_owned_components(self, monkeypatch, population):
         replay_class = type(population.replay_buffer)
@@ -153,7 +159,7 @@ class RunnerAudit:
                 {
                     "tick": population.total_steps,
                     "request": request,
-                    "mode": batch.sampling.mode,
+                    "mode": getattr(batch.sampling, "mode", None),
                     "weights": batch.weights.detach().cpu().clone(),
                     "lengths": batch.lengths.detach().cpu().clone(),
                     "loss_rewards": selected_rewards.detach().cpu().clone(),
@@ -198,14 +204,14 @@ class RunnerAudit:
         monkeypatch.setattr(scheduler_class, "step", observe_scheduler)
         monkeypatch.setattr(population.target_network, "load_state_dict", observe_target)
         if population.use_per and population.is_recurrent:
-            original_pace = replay_class.set_vector_tick
+            original_pace = replay_class.set_completed_episodes
 
             def observe_sequence_pace(buffer, tick):
                 result = original_pace(buffer, tick)
                 self.beta_ticks.append((None, tick))
                 return result
 
-            monkeypatch.setattr(replay_class, "set_vector_tick", observe_sequence_pace)
+            monkeypatch.setattr(replay_class, "set_completed_episodes", observe_sequence_pace)
         elif population.use_per:
             original_pace = replay_class.anneal_beta
 
@@ -230,7 +236,6 @@ def _make_pack(
     prioritized: bool,
     gamma: float,
     replay_updates: Mapping[str, str],
-    omit_priority_reduction: bool,
 ) -> dict[str, str]:
     """Copy authored YAML DATA only; the production compiler consumes this pack."""
     source_root = PACKS / family
@@ -238,31 +243,35 @@ def _make_pack(
         target = destination / source.relative_to(source_root)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    brain_path = destination / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    brain["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 2, "gamma": 0.5}
-    brain["replay"]["prioritized"] = prioritized
+    level_dir = destination / "levels" / LEVEL
+    document = read_level_documents(level_dir)
+    learner = document["learner"]
+    learner["optimizer"].update(learning_rate=0.001, schedule={"type": "step_decay", "step_size": 2, "gamma": 0.5})
+    document["run"]["identity"].update(worlds=1, episodes=budget + 14)
+    document["curriculum"]["episode"]["time_limit"] = 2
+    learner["algorithm"].update(gamma=gamma, target_sync_updates=2)
+    learner["update"]["train_frequency"] = frequency
+    replay = learner["replay"]
+    replay.update(capacity=capacity, batch_size=batch_size, min_size=minimum)
+    if family == "recurrent":
+        learner["update"]["sequence_length"] = sequence_length
+    updates = dict(replay_updates)
     if prioritized:
-        brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
-
-    training_path = destination / "levels" / LEVEL / "training.yaml"
-    document = yaml.safe_load(training_path.read_text())
-    training = document["training"]
-    training["population"]["size"] = 1
-    training["q_learning"].update(gamma=gamma, learning_rate=0.001, target_update_frequency=2)
-    training["replay_buffer"].update(capacity=capacity, batch_size=batch_size, min_size=minimum)
-    training["training_loop"].update(
-        max_episodes=budget + 14, max_steps_per_episode=2, train_frequency=frequency, sequence_length=sequence_length
-    )
-    options = training["bac_options"]["replay"]
-    options.update(replay_updates)
-    expected_options = dict(options)
-    if omit_priority_reduction:
-        del options["priority_reduction"]
-        expected_options["priority_reduction"] = "max_abs"
-    training_path.write_text(yaml.safe_dump(document, sort_keys=False))
-    return expected_options
+        pack_law = "independent_with_replacement" if family in ("dueling", "recurrent") else "successive_without_replacement"
+        with_priority(learner, alpha=0.6, beta=0.4, annealing=True, sampling_mode=updates.pop("sampling_mode", pack_law))
+        if family == "recurrent" and "sequence_objective" in updates:
+            objective = updates.pop("sequence_objective")
+            replay["sequence_objective"] = {"type": objective}
+            if objective == "window_mean":
+                replay["sequence_objective"]["priority_reduction"] = updates.pop("priority_reduction", "max_abs")
+    else:
+        updates.pop("sampling_mode", None)
+        updates.pop("priority_reduction", None)
+    if family != "recurrent":
+        updates = {}
+    replay.update(updates)
+    write_level_documents(level_dir, document)
+    return replay
 
 
 def _run(
@@ -279,7 +288,6 @@ def _run(
     prioritized=True,
     gamma=0.5,
     replay_updates=None,
-    omit_priority_reduction=False,
 ):
     pack = tmp_path / "authored-pack"
     expected_options = _make_pack(
@@ -294,7 +302,6 @@ def _run(
         prioritized=prioritized,
         gamma=gamma,
         replay_updates={} if replay_updates is None else replay_updates,
-        omit_priority_reduction=omit_priority_reduction,
     )
     audit = RunnerAudit(monkeypatch)
     with DemoRunner(
@@ -325,31 +332,34 @@ def _assert_real_learning(runner, audit):
     assert [row["tick"] for row in audit.optimizer_steps] == audit.scheduler_steps
     assert all(bool(sample["recorded"].all()) and bool(torch.isfinite(sample["weights"]).all()) for sample in audit.samples)
     assert all(bool((sample["weights"] > 0).all()) for sample in audit.samples)
-    assert audit.construction["brain"] == runner.effective_run.effective_brain.model_dump()
-    assert audit.construction["field_roles"] == dict(runner.effective_run.field_roles)
-    assert audit.construction["derivations"] == dict(runner.effective_run.derivations)
-    assert audit.construction["origins"] == dict(runner.effective_run.origins)
-    assert population.brain_config.optimizer.learning_rate == 0.001
-    assert population.target_update_frequency == 2
+    assert audit.construction["brain"] == runner.compiled.brain.model_dump()
+    assert audit.construction["learner"] == runner.compiled.get_level(runner.level_name).learner.model_dump()
+    assert audit.construction["origins"] == dict(runner.resolved_launch.declaration_origins)
+    assert population.learner_config.optimizer.learning_rate == 0.001
+    assert population.learner_config.algorithm.target_sync_updates == 2
     for row in audit.opportunities:
         assert row["after"] - row["before"] == int(row["ready"])
     assert [row["tick"] for row in audit.samples] == [row["tick"] for row in audit.optimizer_steps]
 
 
-def _assert_beta_vector_ticks(runner, audit, budget):
+def _assert_beta_follows_episodes(runner, audit, budget):
+    """Beta reads completed batch episodes over the declared max_episodes, never the launch limits."""
     population = runner.population
     assert population is not None
-    expected_horizon = 2 * (budget + 3)
-    assert [tick for _, tick in audit.beta_ticks] == list(range(1, budget + 1))
+    declared = budget + 14
+    completed = population.clock_ledger.completed_batch_episodes
+    assert 0 < completed < declared
+    ticks = [tick for tick, _ in groupby(tick for _, tick in audit.beta_ticks)]
+    assert ticks == list(range(completed + 1))
     state = population.replay_buffer.serialize()
     if population.is_recurrent:
         policy = state["priority_state"]
-        assert policy["current_vector_tick"] == budget
-        assert policy["beta_vector_tick_horizon"] == expected_horizon
+        assert policy["completed_episodes"] == completed
+        assert policy["beta_episode_horizon"] == declared
     else:
         policy = state
-        assert {horizon for horizon, _ in audit.beta_ticks} == {expected_horizon}
-    assert policy["beta"] == pytest.approx(0.4 + 0.6 * budget / expected_horizon)
+        assert {horizon for horizon, _ in audit.beta_ticks} == {declared}
+    assert policy["beta"] == pytest.approx(0.4 + 0.6 * completed / declared)
 
 
 @pytest.mark.parametrize("law", LAWS)
@@ -363,13 +373,10 @@ def test_real_runner_owned_sampling_identity(tmp_path, monkeypatch, law):
         minimum=2,
         batch_size=2,
         replay_updates={"sampling_mode": law},
-        omit_priority_reduction=True,
     )
     _assert_real_learning(runner, audit)
-    _assert_beta_vector_ticks(runner, audit, 8)
-    assert runner.effective_run.options.replay.model_dump() == options
-    assert runner.effective_run.options.replay.priority_reduction == "max_abs"
-    assert runner.effective_run.authored_options.replay.priority_reduction is None
+    _assert_beta_follows_episodes(runner, audit, 8)
+    assert runner.compiled.get_level(runner.level_name).learner.replay.model_dump() == options
     initial = audit.construction["replay"]
     assert initial["sampling_rng"]["ownership"] == "owned_numpy_generator", "Runner replay must own its authored sampling stream"
     assert initial["sampling_rng"]["bit_generator"] == "PCG64"
@@ -382,9 +389,7 @@ def test_real_runner_owned_sampling_identity(tmp_path, monkeypatch, law):
     assert final["sampling_rng"]["state"] != initial["sampling_rng"]["state"]
     setup = runner.population._replay_setup
     assert setup is not None
-    assert "launch" in setup.horizon_origin and "max_episodes" in setup.horizon_origin
-    assert runner.training_config_origin in setup.horizon_origin
-    assert "max_steps_per_episode" in setup.horizon_origin
+    assert setup.horizon == 22  # the declared max_episodes, not the launch limit
 
 
 @pytest.mark.parametrize("family", ("feedforward", "recurrent"))
@@ -400,7 +405,7 @@ def test_real_runner_warmup1000(tmp_path, monkeypatch, family):
         replay_updates={"sequence_mode": "adaptive_prefix", "sequence_objective": "anchor_transition"},
     )
     _assert_real_learning(runner, audit)
-    _assert_beta_vector_ticks(runner, audit, 1004)
+    _assert_beta_follows_episodes(runner, audit, 1004)
     assert any(row["retained_before"] == 2 and row["updates_before"] == 0 for row in audit.steps)
     assert all(row["request"].min_transitions == 1000 for row in audit.opportunities)
     cold = [row for row in audit.opportunities if row["retained"] < 1000]
@@ -428,25 +433,30 @@ def test_real_runner_recurrent_per(tmp_path, monkeypatch, law):
         replay_updates={"sampling_mode": law},
     )
     _assert_real_learning(runner, audit)
-    _assert_beta_vector_ticks(runner, audit, 10)
+    _assert_beta_follows_episodes(runner, audit, 10)
     population = runner.population
     assert population.is_recurrent and population.use_per
-    assert population.brain_config.architecture.type == "recurrent"
-    assert population.brain_config.replay.prioritized
+    assert population.brain_config.memory.type == "lstm"
+    assert population.learner_config.replay.type == "sequential_prioritized"
     assert all(sample["mode"] == law for sample in audit.samples)
     assert all(sample["request"].sequence_length == 3 for sample in audit.samples)
     assert all(bool((sample["lengths"] >= 1).all()) and bool((sample["lengths"] <= 2).all()) for sample in audit.samples)
     initial = audit.construction["replay"]
-    assert initial.get("format_version") == 7, "Runner must construct its selected captured recurrent PER, before rollout"
-    assert initial["replay_options"] == options
+    assert (
+        initial.get("format_version") == SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+    ), "Runner must construct its selected captured recurrent PER, before rollout"
+    assert initial["replay_options"]["sampling_mode"] == options["sampling_mode"]
+    assert initial["replay_options"]["sequence_mode"] == options["sequence_mode"]
+    assert initial["replay_options"]["retention_mode"] == options["retention_mode"]
+    assert initial["replay_options"]["sequence_objective"] == options["sequence_objective"]
     assert initial["num_transitions"] == 0
     priority = initial["priority_state"]
     assert priority["sampling_mode"] == law
     assert priority["origin"] == "authored"
     assert priority["rng"]["bit_generator"] == "PCG64"
     assert priority["rng"]["state"] == np.random.Generator(np.random.PCG64(42)).bit_generator.state
-    assert priority["current_vector_tick"] == 0
-    assert priority["beta_vector_tick_horizon"] == 26
+    assert priority["completed_episodes"] == 0
+    assert priority["beta_episode_horizon"] == 24
     if law == "independent_with_replacement":
         first = next(row for row in audit.opportunities if row["ready"])
         assert first["sampleable"] == 2 and first["request"].batch_size == 3
@@ -477,23 +487,42 @@ def test_real_runner_family_cadence_and_zero_gamma(tmp_path, monkeypatch, family
     assert [row["lr"] for row in successes] == pytest.approx([0.001, 0.0005, 0.0005, 0.00025])
     assert runner.population.scheduler.last_epoch - audit.construction["scheduler"]["last_epoch"] == 4
     assert all(row["request"].min_transitions == 4 for row in audit.opportunities)
-    assert runner.population.gamma == runner.effective_run.effective_brain.q_learning.gamma == 0.0
-    assert runner.population.brain_config.architecture.type == family
-    assert runner.population.brain_config.replay.capacity == 32
-    assert runner.effective_run.options.replay.model_dump() == options
+    assert runner.population.learner_config.algorithm.gamma == runner.compiled.get_level(runner.level_name).learner.algorithm.gamma == 0.0
+    assert runner.population.brain_config.memory.type == ("lstm" if family == "recurrent" else "none")
+    assert runner.population.learner_config.replay.capacity == 32
+    assert runner.compiled.get_level(runner.level_name).learner.replay.model_dump() == options
     assert len(audit.losses) == 4
     for row in audit.losses:
         torch.testing.assert_close(row["targets"], row["rewards"], rtol=0, atol=0)
     if prioritized:
-        _assert_beta_vector_ticks(runner, audit, 15)
+        _assert_beta_follows_episodes(runner, audit, 15)
     else:
         assert audit.beta_ticks == []
 
 
-@pytest.mark.parametrize("sequence_mode", ("fixed_full", "adaptive_prefix"))
-def test_real_runner_window_diagnostic(tmp_path, monkeypatch, caplog, sequence_mode):
-    """Capacity1/L8 cannot fabricate a full window; a real prefix remains usable."""
-    caplog.set_level(logging.INFO, logger="townlet.population.vectorized")
+def test_capacity1_full_window_refuses_at_compile(tmp_path):
+    """Capacity1/L8 cannot hold a full window: the declaration is refused, not run to zero updates."""
+    pack = tmp_path / "authored-pack"
+    _make_pack(
+        pack,
+        family="recurrent",
+        budget=8,
+        minimum=1,
+        batch_size=1,
+        frequency=1,
+        capacity=1,
+        sequence_length=8,
+        prioritized=True,
+        gamma=0.5,
+        replay_updates={"sequence_mode": "fixed_full", "retention_mode": "transition_tail", "sequence_objective": "anchor_transition"},
+    )
+    message = r"RECURRENT_REPLAY_UNTRAINABLE.*sequence_length \(8\) at .* exceeds learner\.replay\.capacity \(1\)"
+    with pytest.raises(CompilationError, match=message):
+        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+
+
+def test_real_runner_window_diagnostic(tmp_path, monkeypatch):
+    """A real one-step prefix remains usable at capacity 1."""
     runner, audit, _ = _run(
         tmp_path,
         monkeypatch,
@@ -503,29 +532,13 @@ def test_real_runner_window_diagnostic(tmp_path, monkeypatch, caplog, sequence_m
         capacity=1,
         sequence_length=8,
         replay_updates={
-            "sequence_mode": sequence_mode,
+            "sequence_mode": "adaptive_prefix",
             "retention_mode": "transition_tail",
             "sequence_objective": "anchor_transition",
         },
     )
-    _assert_beta_vector_ticks(runner, audit, 8)
+    _assert_beta_follows_episodes(runner, audit, 8)
     assert runner.population.replay_buffer.retained_transitions == 1
-    if sequence_mode == "fixed_full":
-        assert audit.optimizer_steps == audit.samples == audit.scheduler_steps == audit.target_copies == []
-        assert runner.population.training_step_counter == 0
-        assert _equal_weights(_weights(runner.population.q_network), audit.construction["q"])
-        assert _equal_weights(_weights(runner.population.target_network), audit.construction["target"])
-        assert runner.population.optimizer.state_dict()["state"] == {}
-        assert runner.population.scheduler.state_dict() == audit.construction["scheduler"]
-        unavailable = [row for row in audit.opportunities if row["retained"] == 1]
-        assert unavailable and all(row["reason"] == "capacity_window_impossible" and row["sampleable"] == 0 for row in unavailable)
-        messages = [record.getMessage() for record in caplog.records if record.getMessage().startswith("Replay not ready:")]
-        assert len(messages) == len(set(messages)), "An unchanged readiness signature must not repeat its diagnostic"
-        assert messages == [
-            "Replay not ready: capacity_window_impossible (retained=0, sampleable=0)",
-            "Replay not ready: capacity_window_impossible (retained=1, sampleable=0)",
-        ]
-    else:
-        _assert_real_learning(runner, audit)
-        assert all(torch.equal(sample["lengths"], torch.ones(1, dtype=torch.long)) for sample in audit.samples)
-        assert all(row["retained"] == row["sampleable"] == 1 for row in audit.opportunities if row["ready"])
+    _assert_real_learning(runner, audit)
+    assert all(torch.equal(sample["lengths"], torch.ones(1, dtype=torch.long)) for sample in audit.samples)
+    assert all(row["retained"] == row["sampleable"] == 1 for row in audit.opportunities if row["ready"])

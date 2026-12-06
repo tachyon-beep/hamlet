@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/test_curriculum/test_stage_info.py::TestCurriculumStageInfo::test_get_stage_info_returns_episodes_at_stage",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw3",
-  "longrepr": "self = <test_stage_info.TestCurriculumStageInfo object at 0x7f8603cb5090>\n\n    def test_get_stage_info_returns_episodes_at_stage(self):\n        \"\"\"get_stage_info should return episode count at current stage.\"\"\"\n        from townlet.curriculum.adversarial import AdversarialCurriculum\n    \n>       curriculum = AdversarialCurriculum(\n            max_steps_per_episode=100,\n            min_steps_at_stage=1000,\n            device=torch.device(\"cpu\"),\n        )\nE       TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'\n\ntests/test_townlet/test_curriculum/test_stage_info.py:34: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

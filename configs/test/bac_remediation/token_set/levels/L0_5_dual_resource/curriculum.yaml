@@ -1,5 +1,4 @@
 curriculum:
-  version: "1.0"
 
   # L0_5: Dual resource management
   # 7×7 grid, 2 bars (energy, health), 4 affordances
@@ -9,3 +8,24 @@ curriculum:
   vision_range: 0.5
   active_temporal: false
   day_length: null
+  episode:
+    time_limit: 1000
+  enabled_affordances:
+    - EAT
+    - SLEEP
+    - SHOWER
+    - EXERCISE
+    - WORK
+    - SOCIALIZE
+    - MEDITATE
+    - DRINK_WATER
+    - BRUSH_TEETH
+    - LAUNDRY
+    - COOK
+    - CLEAN_HOUSE
+    - ENTERTAINMENT
+    - DOCTOR
+  enabled_actions:
+    custom:
+      - REST
+      - MEDITATE

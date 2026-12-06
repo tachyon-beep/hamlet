@@ -1,7 +1,6 @@
-"""Factory for building substrate instances from configuration."""
+"""Build a level's substrate from its two space declarations."""
 
-import torch
-
+from townlet.config.arena_config import ArenaConfig, ContinuousArena, GridArena
 from townlet.config.stratum_config import SubstrateConfig
 from townlet.substrate.aspatial import AspatialSubstrate
 from townlet.substrate.base import SpatialSubstrate
@@ -13,133 +12,101 @@ from townlet.substrate.gridnd import GridNDSubstrate
 
 
 class SubstrateFactory:
-    """Factory for building substrate instances from configuration.
-
-    Converts SubstrateConfig (Pydantic DTO) into concrete SpatialSubstrate
-    implementations (Grid2DSubstrate, AspatialSubstrate, etc.).
-    """
-
     @staticmethod
-    def build(config: SubstrateConfig, device: torch.device) -> SpatialSubstrate:
-        """Build substrate instance from configuration.
-
-        Args:
-            config: Validated substrate configuration
-            device: PyTorch device (cuda/cpu) - NOTE: Device is specified per-operation
-                   (e.g., initialize_positions), not at substrate construction time.
-                   Substrates are device-agnostic; they create tensors on the device
-                   specified when calling methods. This parameter is reserved for
-                   future use.
-
-        Returns:
-            Concrete SpatialSubstrate implementation
-
-        Raises:
-            ValueError: If substrate type is unknown
-
-        Example:
-            >>> config = load_substrate_config(Path("substrate.yaml"))
-            >>> substrate = SubstrateFactory.build(config, torch.device("cuda"))
-            >>> # Device specified here, not at construction:
-            >>> positions = substrate.initialize_positions(num_agents=100, device=device, generator=None)
-        """
-        if config.type == "grid":
-            assert config.grid is not None  # Validated by pydantic
-
+    def build(config: SubstrateConfig, declaration: ArenaConfig | None) -> SpatialSubstrate:
+        """Instantiate the device-independent geometry once, before running a level."""
+        if config.type == "aspatial":
+            if declaration is not None:
+                raise ValueError("An arena is not allowed on an aspatial pack.")
+            return AspatialSubstrate()
+        if declaration is None:
+            raise ValueError("An arena declaration is required for a spatial level.")
+        arena = declaration.arena
+        if config.type in {"grid", "gridnd"}:
+            if not isinstance(arena, GridArena):
+                raise ValueError("A grid arena must declare axes, not continuous bounds.")
+            if len(arena.axes) != config.rank:
+                raise ValueError(f"The arena must declare {config.rank} axes for this stratum, got {len(arena.axes)}.")
+            boundaries = tuple(axis.boundary for axis in arena.axes)
+            if config.gridnd is not None:
+                return GridNDSubstrate(
+                    dimension_sizes=list(arena.sizes),
+                    boundaries=boundaries,
+                    distance_metric=config.gridnd.distance_metric,
+                    topology=config.gridnd.topology,
+                    blocked=arena.blocked,
+                )
+            assert config.grid is not None
+            sizes = arena.sizes
             if config.grid.topology == "square":
                 return Grid2DSubstrate(
-                    width=config.grid.width,
-                    height=config.grid.height,
-                    boundary=config.grid.boundary,
+                    width=sizes[0],
+                    height=sizes[1],
+                    boundaries=boundaries,
                     distance_metric=config.grid.distance_metric,
                     topology=config.grid.topology,
                     enable_diagonals=config.grid.diagonals,
+                    blocked=arena.blocked,
                 )
-            elif config.grid.topology == "cubic":
-                if config.grid.depth is None:
-                    raise ValueError("Cubic topology requires 'depth' parameter")
-                return Grid3DSubstrate(
-                    width=config.grid.width,
-                    height=config.grid.height,
-                    depth=config.grid.depth,
-                    boundary=config.grid.boundary,
-                    distance_metric=config.grid.distance_metric,
-                    topology=config.grid.topology,
-                    enable_diagonals=config.grid.diagonals,
-                )
-            else:
-                raise ValueError(f"Unknown grid topology: {config.grid.topology}")
-
-        elif config.type == "continuous":
-            assert config.continuous is not None  # Validated by pydantic
-
-            if config.continuous.dimensions == 1:
-                min_x, max_x = config.continuous.bounds[0]
-                return Continuous1DSubstrate(
-                    min_x=min_x,
-                    max_x=max_x,
-                    boundary=config.continuous.boundary,
-                    movement_delta=config.continuous.movement_delta,
-                    interaction_radius=config.continuous.interaction_radius,
-                    distance_metric=config.continuous.distance_metric,
-                    action_discretization=config.continuous.action_discretization.model_dump(),  # NEW: Discretized actions
-                )
-
-            elif config.continuous.dimensions == 2:
-                (min_x, max_x), (min_y, max_y) = config.continuous.bounds
-                return Continuous2DSubstrate(
-                    min_x=min_x,
-                    max_x=max_x,
-                    min_y=min_y,
-                    max_y=max_y,
-                    boundary=config.continuous.boundary,
-                    movement_delta=config.continuous.movement_delta,
-                    interaction_radius=config.continuous.interaction_radius,
-                    distance_metric=config.continuous.distance_metric,
-                    action_discretization=config.continuous.action_discretization.model_dump(),  # NEW: Discretized actions
-                )
-
-            elif config.continuous.dimensions == 3:
-                (min_x, max_x), (min_y, max_y), (min_z, max_z) = config.continuous.bounds
-                return Continuous3DSubstrate(
-                    min_x=min_x,
-                    max_x=max_x,
-                    min_y=min_y,
-                    max_y=max_y,
-                    min_z=min_z,
-                    max_z=max_z,
-                    boundary=config.continuous.boundary,
-                    movement_delta=config.continuous.movement_delta,
-                    interaction_radius=config.continuous.interaction_radius,
-                    distance_metric=config.continuous.distance_metric,
-                    action_discretization=config.continuous.action_discretization.model_dump(),  # NEW: Discretized actions
-                )
-            else:
-                raise ValueError(f"Unsupported continuous dimensions: {config.continuous.dimensions}")
-
-        elif config.type == "gridnd":
-            assert config.gridnd is not None  # Validated by pydantic
-
-            return GridNDSubstrate(
-                dimension_sizes=config.gridnd.dimension_sizes,
-                boundary=config.gridnd.boundary,
-                distance_metric=config.gridnd.distance_metric,
-                topology=config.gridnd.topology,  # NEW: Pass topology from config
+            return Grid3DSubstrate(
+                width=sizes[0],
+                height=sizes[1],
+                depth=sizes[2],
+                boundaries=boundaries,
+                distance_metric=config.grid.distance_metric,
+                topology=config.grid.topology,
+                enable_diagonals=config.grid.diagonals,
+                blocked=arena.blocked,
             )
 
-        elif config.type == "continuousnd":
-            assert config.continuous is not None  # Validated by pydantic
-
-            return ContinuousNDSubstrate(
-                bounds=config.continuous.bounds,
-                boundary=config.continuous.boundary,
-                movement_delta=config.continuous.movement_delta,
-                interaction_radius=config.continuous.interaction_radius,
-                distance_metric=config.continuous.distance_metric,
+        if not isinstance(arena, ContinuousArena):
+            raise ValueError("A continuous arena must declare bounds and boundary, not grid axes.")
+        if len(arena.bounds) != config.rank:
+            raise ValueError(f"The arena must declare {config.rank} bounds for this stratum, got {len(arena.bounds)}.")
+        assert config.continuous is not None
+        movement = config.continuous
+        min_x, max_x = arena.bounds[0]
+        if config.rank == 1:
+            return Continuous1DSubstrate(
+                min_x=min_x,
+                max_x=max_x,
+                boundary=arena.boundary,
+                movement_delta=movement.movement_delta,
+                interaction_radius=movement.interaction_radius,
+                distance_metric=movement.distance_metric,
             )
-
-        elif config.type == "aspatial":
-            return AspatialSubstrate()
-
-        else:
-            raise ValueError(f"Unknown substrate type: {config.type}")
+        min_y, max_y = arena.bounds[1]
+        if config.rank == 2:
+            assert movement.action_discretization is not None
+            return Continuous2DSubstrate(
+                min_x=min_x,
+                max_x=max_x,
+                min_y=min_y,
+                max_y=max_y,
+                boundary=arena.boundary,
+                movement_delta=movement.movement_delta,
+                interaction_radius=movement.interaction_radius,
+                distance_metric=movement.distance_metric,
+                action_discretization=movement.action_discretization.model_dump(),
+            )
+        if config.rank == 3:
+            min_z, max_z = arena.bounds[2]
+            return Continuous3DSubstrate(
+                min_x=min_x,
+                max_x=max_x,
+                min_y=min_y,
+                max_y=max_y,
+                min_z=min_z,
+                max_z=max_z,
+                boundary=arena.boundary,
+                movement_delta=movement.movement_delta,
+                interaction_radius=movement.interaction_radius,
+                distance_metric=movement.distance_metric,
+            )
+        return ContinuousNDSubstrate(
+            bounds=list(arena.bounds),
+            boundary=arena.boundary,
+            movement_delta=movement.movement_delta,
+            interaction_radius=movement.interaction_radius,
+            distance_metric=movement.distance_metric,
+        )

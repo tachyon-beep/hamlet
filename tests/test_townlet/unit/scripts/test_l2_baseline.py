@@ -34,16 +34,16 @@ def _make_pack(root: Path, seed: int = 42) -> Path:
     level_dir = pack / "levels" / "L2_partial_observability"
     level_dir.mkdir(parents=True)
     (pack / "stratum.yaml").write_text("substrate:\n  type: grid\n")
-    (level_dir / "training.yaml").write_text(
-        "run_metadata:\n"
-        '  output_subdir: "L2_partial_observability"\n'
-        "\n"
-        "training:\n"
-        '  version: "1.0"\n'
-        f"  seed: {seed}\n"
-        "\n"
-        "  population:\n"
-        "    size: 8\n"
+    (level_dir / "run.yaml").write_text(
+        "run:\n"
+        "  identity:\n"
+        f"    seed: {seed}\n"
+        "    worlds: 8\n"
+        "    episodes: 100\n"
+        "  envelope:\n"
+        "    checkpoint_interval: 10\n"
+        "    recording: null\n"
+        "    output_subdir: L2_partial_observability\n"
     )
     return pack
 
@@ -55,24 +55,24 @@ class TestRewriteSeed:
         diff = baseline.rewrite_seed(src, dst, seed=123)
 
         # The copy exists and carries the new seed; nothing else moved.
-        new_text = (dst / "levels" / "L2_partial_observability" / "training.yaml").read_text()
-        assert "  seed: 123\n" in new_text
+        new_text = (dst / "levels" / "L2_partial_observability" / "run.yaml").read_text()
+        assert "    seed: 123\n" in new_text
         assert "seed: 42" not in new_text
         removed = [ln for ln in diff.splitlines() if ln.startswith("-") and not ln.startswith("---")]
         added = [ln for ln in diff.splitlines() if ln.startswith("+") and not ln.startswith("+++")]
-        assert removed == ["-  seed: 42"]
-        assert added == ["+  seed: 123"]
+        assert removed == ["-    seed: 42"]
+        assert added == ["+    seed: 123"]
         # The untouched sibling file is byte-identical.
         assert (dst / "stratum.yaml").read_text() == (src / "stratum.yaml").read_text()
 
     def test_zero_or_multiple_seed_lines_refuse(self, baseline, tmp_path):
         src = _make_pack(tmp_path, seed=42)
-        cfg = src / "levels" / "L2_partial_observability" / "training.yaml"
-        cfg.write_text(cfg.read_text() + "  seed: 7\n")  # a second seed line
+        cfg = src / "levels" / "L2_partial_observability" / "run.yaml"
+        cfg.write_text(cfg.read_text() + "    seed: 7\n")  # a second seed line
         with pytest.raises(ValueError, match="exactly one"):
             baseline.rewrite_seed(src, tmp_path / "copy2", seed=123)
 
-        cfg.write_text("training:\n  population:\n    size: 8\n")  # no seed line
+        cfg.write_text("run:\n  identity:\n    worlds: 8\n")  # no seed line
         with pytest.raises(ValueError, match="exactly one"):
             baseline.rewrite_seed(src, tmp_path / "copy3", seed=123)
 
@@ -90,13 +90,32 @@ class TestIQM:
             baseline.iqm([])
 
 
-def _write_accounting_run(run_dir: Path, *, duplicate: bool, wrong_survival: bool, old_columns: bool) -> None:
+def _write_survival_event(writer, tag: str, value: int, step: int) -> None:
+    from tensorboard.compat.proto.summary_pb2 import Summary, SummaryMetadata
+    from tensorboard.compat.proto.tensor_pb2 import TensorProto
+    from tensorboard.compat.proto.types_pb2 import DT_INT64
+
+    sample = Summary.Value(
+        tag=tag,
+        tensor=TensorProto(dtype=DT_INT64, int64_val=[value]),
+        metadata=SummaryMetadata(plugin_data=SummaryMetadata.PluginData(plugin_name="scalars")),
+    )
+    writer._get_file_writer().add_summary(Summary(value=[sample]), step)
+
+
+def _write_accounting_run(
+    run_dir: Path, *, duplicate: bool, wrong_survival: bool, old_columns: bool, lane_steps: tuple[int, int] = (2, 5), episode_count: int = 2
+) -> None:
     """Persist real SQL and event files; the exporter consumes both boundaries."""
     from torch.utils.tensorboard import SummaryWriter
 
+    from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER
     from townlet.demo.database import DemoDatabase
+    from townlet.demo.run_identity import admit_training_run, training_event_directory
 
+    survival, batch = lane_steps
     run_dir.mkdir()
+    selected = admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     if old_columns:
         connection = sqlite3.connect(run_dir / "demo.db")
         try:
@@ -108,30 +127,33 @@ def _write_accounting_run(run_dir: Path, *, duplicate: bool, wrong_survival: boo
             connection.close()
     else:
         with DemoDatabase(run_dir / "demo.db") as database:
-            for episode in (0, 1):
+            for episode in range(episode_count):
                 database.insert_episode(
                     episode_id=episode,
                     timestamp=1.0,
-                    survival_time=2,
-                    batch_episode_steps=5,
-                    live_agent_transitions=7,
+                    survival_time=survival,
+                    batch_episode_steps=batch,
+                    live_agent_transitions=survival + batch,
+                    terminal_id="test_terminal",
+                    terminal_outcome="failure",
                     completion_reason="authored_terminal",
                     total_reward=0.0,
                     extrinsic_reward=0.0,
                     intrinsic_reward=0.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                     intrinsic_weight=0.0,
                     curriculum_stage=0,
                     epsilon=0.0,
                     observation_schema_hash="accounting-test",
                 )
-    writer = SummaryWriter(str(run_dir / "tensorboard"))
+    writer = SummaryWriter(str(training_event_directory(run_dir / "demo.db", run_id=selected.run_id)), filename_suffix=".seg00000")
     try:
-        for episode in (0, 1):
-            writer.add_scalar("agent_0/Episode/Survival_Time", 3 if wrong_survival else 2, episode)
-            writer.add_scalar("agent_1/Episode/Survival_Time", 5, episode)
+        for episode in range(episode_count):
+            _write_survival_event(writer, "agent_0/Episode/Survival_Time", survival + int(wrong_survival), episode)
+            _write_survival_event(writer, "agent_1/Episode/Survival_Time", batch, episode)
         if duplicate:
-            writer.add_scalar("agent_0/Episode/Survival_Time", 2, 0)
+            _write_survival_event(writer, "agent_0/Episode/Survival_Time", survival, 0)
     finally:
         writer.close()
 
@@ -148,6 +170,18 @@ class TestEpisodeAccountingCurves:
         assert [row["live_agent_transitions"] for row in rows] == ["7", "7"]
         assert [row["total_live_agent_transitions_cumulative"] for row in rows] == ["7", "14"]
 
+    @pytest.mark.parametrize("survival", [16_777_217, 2**53 + 1])
+    def test_curves_preserve_exact_survival_counts(self, baseline, tmp_path, survival):
+        run_dir = tmp_path / "run"
+        batch = survival + 2
+        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False, lane_steps=(survival, batch))
+        baseline.cmd_curves(Namespace(run_dir=str(run_dir)))
+        with (run_dir / "curves.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        assert [row["survival_steps_agent0"] for row in rows] == [str(survival)] * 2
+        assert [row["batch_episode_steps"] for row in rows] == [str(batch)] * 2
+        assert [row["live_agent_transitions"] for row in rows] == [str(survival + batch)] * 2
+
     @pytest.mark.parametrize("control", ["duplicate", "wrong_survival", "old_columns", "missing_events"])
     def test_incompatible_or_inconsistent_accounting_refuses_without_input_changes(self, baseline, tmp_path, control):
         run_dir = tmp_path / "run"
@@ -155,7 +189,7 @@ class TestEpisodeAccountingCurves:
             run_dir, duplicate=control == "duplicate", wrong_survival=control == "wrong_survival", old_columns=control == "old_columns"
         )
         if control == "missing_events":
-            for path in (run_dir / "tensorboard").iterdir():
+            for path in (run_dir / "tensorboard").rglob("events.out.tfevents.*"):
                 path.unlink()
         inputs = {path: path.read_bytes() for path in run_dir.rglob("*") if path.is_file()}
         with pytest.raises((ValueError, sqlite3.OperationalError)):

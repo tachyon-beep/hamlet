@@ -6,7 +6,8 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.context import ExecutionContext
 from townlet.items.manager import ItemManager
@@ -46,9 +47,9 @@ def _manager() -> ItemManager:
             )
         ],
     )
-    return ItemManager(
+    return make_item_manager(
         catalog=catalog,
-        num_worlds=registry.num_worlds,
+        world_context=item_world_context(registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=3,
         device="cpu",
@@ -81,7 +82,7 @@ def test_immutable_defaults_initialize_without_becoming_authored_writes() -> Non
     registry = manager.vfs_registry
     assert registry is not None
     assert registry.read_item("object", "constant", item.vfs_index, reader="engine") == 2.0
-    manager.reset_state()
+    manager.reset_state(item_world_context(manager.num_worlds, episode=1))
     item = manager.spawn_item(0, "object", (1, 1), 0, initial_state={"allowed": 7.0})
     assert item is not None
     assert registry.read_item("object", "constant", item.vfs_index, reader="engine") == 2.0

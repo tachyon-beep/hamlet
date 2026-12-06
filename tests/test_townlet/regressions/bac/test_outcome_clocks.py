@@ -2,7 +2,9 @@
 
 import importlib
 import importlib.util
+import shutil
 from dataclasses import FrozenInstanceError, replace
+from pathlib import Path
 
 import pytest
 import torch
@@ -16,7 +18,7 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
     observe_environment_steps,
 )
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 
 CLOCKS = (
     "vector_ticks",
@@ -32,33 +34,23 @@ WORLDS = ("world-cedar", "world-elm")  # Explicit caller-owned world-instance na
 
 def _population(tmp_path, *, worlds=WORLDS, overflow=None, predictor_batch=None, warmup=True):
     config = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=len(worlds))
-    path = config / "levels/L0_test/training.yaml"
+    path = config / "levels/L0_test/learner.yaml"
     drive_path = path.with_name("drive.yaml")
     data, drive = yaml.safe_load(path.read_text()), yaml.safe_load(drive_path.read_text())
-    training = data["training"]
+    learner = data["learner"]
     if predictor_batch is None:
-        drive["drive"]["intrinsic"]["strategy"] = "none"
+        drive["drive"]["intrinsic"] = {"strategy": "none"}
     else:
-        training["bac_options"] = {"provider_parameter_source": "drive"}
-        drive["drive"]["intrinsic"]["rnd_config"] = {"predictor_batch_size": predictor_batch}
+        drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = predictor_batch
     if overflow is not None:
-        training["bac_options"]["rnd"] = {
-            "service_mode": "paced_fifo",
-            "max_updates_per_tick": 1,
-            "max_pending_rows": 1,
-            "overflow_policy": overflow,
-        }
-        training["replay_buffer"].update(batch_size=2, min_size=10)
-        training["training_loop"]["train_frequency"] = 2
-        training["q_learning"]["target_update_frequency"] = 2
-        brain_path = config / "brain.yaml"
-        brain = yaml.safe_load(brain_path.read_text())
-        brain["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1, "gamma": 0.5}
-        brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+        learner["replay"].update(batch_size=2, min_size=10)
+        learner["update"]["train_frequency"] = 2
+        learner["algorithm"]["target_sync_updates"] = 2
+        learner["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1, "gamma": 0.5}
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     parent = build_authored_parent(config, worlds)
-    parent.enter(batch=6)
+    parent.enter(batch=0)
     pop = parent.population
     if not warmup:
         return parent
@@ -131,11 +123,11 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
     outcome_type = _owned_api(pop)
     schedule = tuple(tuple(reversed(row)) if reverse else row for row in UNEQUAL_ENDINGS)
     retained = []
-    for batch in (7, 8):
+    for batch in (1, 2):
         before = _clocks(pop)
         parent.enter(batch)
         declared = dict(zip(worlds, parent.record.accepted.world_episode_seqs, strict=True))
-        assert set(declared.values()) == {batch - 5}
+        assert set(declared.values()) == {batch + 1}  # World sequences are one-based, batch episodes are zero-based.
         for event, frozen in retained:
             _unchanged(event, frozen)
         totals = torch.zeros((2, 4), dtype=torch.float64)
@@ -185,12 +177,12 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
             published[0].outcome.reason = "shutdown"
 
 
-@pytest.mark.parametrize("reason", ["cap", "budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("reason", ["cap", "budget", "checkpoint"])
 def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, reason):
     parent = _population(tmp_path)
     pop = parent.population
     _owned_api(pop)
-    parent.enter(7)
+    parent.enter(1)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),) * 2):
         pop.step_population(pop.env)
         state = pop.step_population(pop.env)
@@ -205,7 +197,7 @@ def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, rea
     assert all(event.outcome.reason == reason for event in pop.completed_outcomes)
     # Sampling all real rows independently checks that flush did not forge done=True.
     batch = pop.replay_buffer.sample_batch(
-        ReplayRequest(pop.replay_buffer.retained_transitions, 1, 0, "uniform_without_replacement", "feedforward", "transition"),
+        FlatReplayRequest(pop.replay_buffer.retained_transitions, 0, UniformReplayPolicy(type="uniform")),
         lineage=None,
     )
     assert batch.dones.sum().item() == 2  # Only the two prerequisite authored deaths.
@@ -215,7 +207,7 @@ def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, rea
         assert (batch.next_action_masks[matching] == state.info["successor_action_masks"][lane]).all()
     frozen = [(event, _snapshot(event)) for event in pop.completed_outcomes]
     parent.complete()
-    parent.enter(8)
+    parent.enter(2)
     for event, expected in frozen:
         _unchanged(event, expected)
 
@@ -239,7 +231,7 @@ def test_owned_binding_requires_concrete_fresh_caller_identity(tmp_path):
         with pytest.raises((TypeError, ValueError)):
             pop.bind_episode_worlds(world_ids=ids, world_episode_seqs=sequences)
         assert _clocks(pop) == before
-    parent.enter(7)
+    parent.enter(1)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),)):
         pop.step_population(pop.env)
     for lane in range(2):
@@ -258,7 +250,7 @@ def test_owned_binding_requires_concrete_fresh_caller_identity(tmp_path):
 def test_bound_identity_must_match_the_physical_reservation(tmp_path, damage):
     parent = _population(tmp_path)
     pop = parent.population
-    reservation = parent.env.prepare_episode(batch_episode=7, release=parent.release)
+    reservation = parent.env.prepare_episode(batch_episode=1, release=parent.release)
     worlds, sequences = reservation.world_ids, reservation.world_episode_seqs
     if damage == "roster_order":
         worlds = tuple(reversed(worlds))
@@ -266,14 +258,14 @@ def test_bound_identity_must_match_the_physical_reservation(tmp_path, damage):
         sequences = (sequences[0] + 1, *sequences[1:])
     before = _clocks(pop)
     pop.bind_episode_worlds(world_ids=worlds, world_episode_seqs=sequences)
-    pop.begin_batch_episode(index=7, planned_horizon=10)
+    pop.begin_batch_episode(index=1, planned_horizon=10)
     with pytest.raises(ValueError, match="reservation must match"):
         pop.reset(reservation=reservation, retired_world_ids=())
     assert _clocks(pop) == before
     assert parent.env.world_phase == "released-completed"
 
 
-@pytest.mark.parametrize("overflow", ["service_before_admit", "drop_newest"])
+@pytest.mark.parametrize("overflow", ["service_before_admit"])
 def test_receipts_and_unequal_train_target_lr_clocks(tmp_path, monkeypatch, overflow):
     parent = _population(tmp_path, overflow=overflow, predictor_batch=1)
     pop = parent.population
@@ -308,7 +300,7 @@ def test_receipts_and_unequal_train_target_lr_clocks(tmp_path, monkeypatch, over
     optimizer_hook = pop.optimizer.register_step_post_hook(optimizer_spy)
     monkeypatch.setattr(pop.target_network, "load_state_dict", target_spy)
     before = _clocks(pop)
-    parent.enter(7)
+    parent.enter(1)
     predecessors = []
     with controlled_action_schedule(pop.exploration, pop.env, UNEQUAL_ENDINGS):
         for row in UNEQUAL_ENDINGS:
@@ -330,9 +322,7 @@ def test_receipts_and_unequal_train_target_lr_clocks(tmp_path, monkeypatch, over
     starting_pending = len(initial["rnd_state"]["predictor_service"]["pending_observations"])
     assert sum(r.consumed_rows for r in actual) + delta[6] + actual[-1].pending_rows == starting_pending + 7
     if overflow == "service_before_admit":
-        assert sum(r.mandatory_service_updates for r in actual) > 0
-    else:
-        assert delta[6] > 0
+        assert delta[6] == 0
     current = _shared_native(parent)
     assert any(not torch.equal(value, initial_predictor[key]) for key, value in current["rnd_state"]["predictor_network"].items())
     assert attempts == [6, 8, 10] and updates == [8, 10] and targets == [10]
@@ -350,7 +340,12 @@ def test_direct_predictor_services_one_minibatch(tmp_path):
     parent = _population(tmp_path)
     pop = parent.population
     adaptive = AdaptiveIntrinsicExploration(
-        obs_dim=pop.env.observation_dim, rnd_training_batch_size=1, device=pop.device, rng=None, service_clock_unit="vector_tick"
+        cardinality=256,
+        obs_dim=pop.env.observation_dim,
+        rnd_training_batch_size=1,
+        device=pop.device,
+        rng=None,
+        service_clock_unit="vector_tick",
     )
     rnd = adaptive.rnd
     rnd.obs_buffer.extend(row.detach().cpu().clone() for row in pop.current_obs)
@@ -361,7 +356,7 @@ def test_direct_predictor_services_one_minibatch(tmp_path):
 
 def _cut_owned(parent):
     pop = parent.population
-    parent.enter(7)
+    parent.enter(1)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),) * 2):
         pop.step_population(pop.env)
         pop.step_population(pop.env)
@@ -385,7 +380,8 @@ def test_exposed_event_mutation_cannot_rewrite_publication_authority(tmp_path, f
         pop.commit_episode_outcomes(originals)
     committed = _clocks(pop)
     if field == "reward_total":
-        changed = replace(returned[0], reward_total=returned[0].reward_total + 0.25)
+        event = returned[0]
+        changed = replace(event, reward_total=event.reward_total + 0.25, reward_extrinsic=event.reward_extrinsic + 0.25)
     else:
         getattr(returned[0].outcome, field).add_(0.25)
         changed = returned[0]
@@ -412,14 +408,16 @@ def test_partial_commit_then_closed_boundary_and_reordered_replay(tmp_path, part
     assert _shared_native(parent)["survival_history"] == [2, 5]
     # A fresh physical reset needs the completed BANK and parent release.
     with pytest.raises((RuntimeError, ValueError)):
-        parent.env.prepare_episode(batch_episode=8, release=parent.release)
+        parent.env.prepare_episode(batch_episode=2, release=parent.release)
     parent.complete()
-    assert _shared_native(parent)["survival_history"] == [2, 5, 2, 2]
-    parent.enter(8)
+    # The cut lanes ended by an external reason, which is not a survival reading.
+    assert _shared_native(parent)["survival_history"] == [2, 5]
+    parent.enter(2)
     assert pop.completed_outcomes == ()
     pop.commit_episode_outcomes(tuple(reversed(originals)))
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 1
-    changed_old = replace(originals[0], reward_total=originals[0].reward_total + 1.0)
+    first = originals[0]
+    changed_old = replace(first, reward_total=first.reward_total + 1.0, reward_extrinsic=first.reward_extrinsic + 1.0)
     unchanged = _clocks(pop)
     with pytest.raises(ValueError, match="content"):
         pop.commit_episode_outcomes((changed_old,))
@@ -430,7 +428,7 @@ def test_partial_commit_then_closed_boundary_and_reordered_replay(tmp_path, part
         pop.flush_episode(lane, "cap")
     parent.complete()
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 2
-    assert _shared_native(parent)["survival_history"] == [2, 5, 2, 2, 1, 1]
+    assert _shared_native(parent)["survival_history"] == [2, 5, 1, 1]
 
 
 def test_duplicate_begin_owned_reset_and_held_ledger_reading(tmp_path):
@@ -439,7 +437,7 @@ def test_duplicate_begin_owned_reset_and_held_ledger_reading(tmp_path):
     originals = tuple(replace(event) for event in _cut_owned(parent))
     parent.complete()
     old_reading = pop.clock_ledger
-    parent.enter(8)
+    parent.enter(2)
     with controlled_action_schedule(pop.exploration, pop.env, (("WAIT", "WAIT"),)):
         pop.step_population(pop.env)
     for lane in range(2):
@@ -448,12 +446,14 @@ def test_duplicate_begin_owned_reset_and_held_ledger_reading(tmp_path):
     assert pop.clock_ledger.vector_ticks == old_reading.vector_ticks + 1
     assert old_reading.vector_ticks == 7
     parent.complete()
-    reservation = pop.env.prepare_episode(batch_episode=9, release=parent.release)
+    reservation = pop.env.prepare_episode(batch_episode=3, release=parent.release)
     pop.bind_episode_worlds(world_ids=reservation.world_ids, world_episode_seqs=reservation.world_episode_seqs)
     before = _clocks(pop)
     with pytest.raises(ValueError, match="reused"):
-        pop.begin_batch_episode(index=7, planned_horizon=10)
-    pop.commit_episode_outcomes(tuple(reversed(originals)))
+        pop.begin_batch_episode(index=1, planned_horizon=10)
+    # Receipts cover the latest committed batch only; an older identity is refused, not acknowledged.
+    with pytest.raises(ValueError, match="not published"):
+        pop.commit_episode_outcomes(tuple(reversed(originals)))
     assert _clocks(pop) == before
 
 
@@ -492,31 +492,22 @@ def test_population_occupancy_service_counts_short_tail_and_real_updates(tmp_pat
 
 
 def _singleton_population(tmp_path):
-    # Supplier-authored candidate DATA; actual compilation/geometry is a prerequisite, never an entropy RED.
-    config = copy_authored_config(tmp_path / "singleton", lifespan=10, num_agents=1)
-    (config / "actions.yaml").write_text(
-        "actions:\n"
-        "  version: '1.0'\n"
-        "  substrate_actions:\n"
-        "    inherit: false\n"
-        "  custom_actions:\n"
-        "  - name: WAIT\n"
-        "    description: Do nothing (pass turn)\n"
-        "    enabled_by_default: true\n"
-        "  labels:\n"
-        "    preset: gaming\n"
-    )
-    path = config / "levels/L0_test/training.yaml"
+    # An aspatial level with one affordance and no custom actions emits only INTERACT.
+    source = Path("configs/test/action_space/aspatial")
+    config = tmp_path / "singleton"
+    shutil.copytree(source, config, ignore=shutil.ignore_patterns(".compiled"))
+    (config / "items.yaml").unlink()
+    path = config / "actions.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["enabled_actions"]["custom"] = []
+    data["actions"]["custom_actions"] = []
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    parent = build_authored_parent(config, ("world-singleton-orchid",))
-    parent.enter(29)
+    parent = build_authored_parent(config, ("world-singleton-orchid",), level_name="L0")
+    parent.enter(0)
     pop = parent.population
-    assert pop.action_dim == pop.env.action_dim == 1, "Singleton fixture prerequisite: actual emitted action width must be1"
-    assert set(pop.env.action_ids) == {"WAIT"}, "Singleton fixture prerequisite: actual vocabulary must contain only WAIT"
+    assert pop.action_dim == pop.env.action_dim == 1
+    assert set(pop.env.action_ids) == {"INTERACT"}
     masks = pop.env.get_action_masks()
-    assert masks.shape == (1, 1) and masks.all(), "Singleton fixture prerequisite: actual WAIT successor geometry must be legal"
+    assert masks.shape == (1, 1) and masks.all()
     _owned_api(pop)
     return pop
 
@@ -524,7 +515,7 @@ def _singleton_population(tmp_path):
 def test_actual_singleton_tick_and_owned_entropy_are_finite_zero(tmp_path):
     pop = _singleton_population(tmp_path)
     before = _clocks(pop)
-    with observe_environment_steps(pop.env) as ticks, controlled_action_schedule(pop.exploration, pop.env, (("WAIT",),)):
+    with observe_environment_steps(pop.env) as ticks, controlled_action_schedule(pop.exploration, pop.env, (("INTERACT",),)):
         state = pop.step_population(pop.env)
     assert len(ticks) == 1
     assert pop.last_selected_q_values.shape == (1, 1)

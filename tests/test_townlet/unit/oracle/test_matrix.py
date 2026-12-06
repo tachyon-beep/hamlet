@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -17,8 +18,6 @@ from townlet.oracle.trace_io import RunParams
 from townlet.universe.declarations import DeclarationStore
 
 LEVELS = (
-    "L0_0_minimal",
-    "L0_5_dual_resource",
     "L1_full_observability",
     "L2_partial_observability",
     "L3_temporal_mechanics",
@@ -42,18 +41,18 @@ _PROFILE_VARIABLE_CELLS = {
 }
 
 
-def test_matrix_declares_twenty_cells() -> None:
+def test_matrix_declares_sixteen_cells() -> None:
     """CUDA duplicates of each cell are always declared — never absent from
     the matrix — so the harness can report them SKIPPED instead of silently
-    omitting them when --cuda is not passed (spec: 'never silent'). 20 =
-    the 10 standing default_curriculum cells + 3 differential packs x 2
+    omitting them when --cuda is not passed (spec: 'never silent'). 16 =
+    the 6 standing default_curriculum cells + 3 differential packs x 2
     devices + 2 profile-variable packs x 2 devices (PDR-0074)."""
     cells: tuple[Cell, ...] = default_cells()
-    assert len(cells) == 20
+    assert len(cells) == 16
     standing = [c for c in cells if c.params.pack == "configs/default_curriculum"]
     differential = [c for c in cells if c.params.pack.startswith("configs/differential/")]
     profile = [c for c in cells if c.params.pack in _PROFILE_VARIABLE_CELLS]
-    assert len(standing) == 10
+    assert len(standing) == 6
     assert len(differential) == 6
     assert len(profile) == 4
     assert len(standing) + len(differential) + len(profile) == len(cells)
@@ -64,23 +63,23 @@ def test_matrix_declares_twenty_cells() -> None:
 
 def test_cpu_block_precedes_cuda_block() -> None:
     cells = default_cells()
-    assert tuple(c.params.device for c in cells[:5]) == ("cpu",) * 5
-    assert tuple(c.params.device for c in cells[5:10]) == ("cuda",) * 5
-    assert tuple(c.params.level for c in cells[:5]) == LEVELS
-    assert tuple(c.params.level for c in cells[5:10]) == LEVELS
+    assert tuple(c.params.device for c in cells[:3]) == ("cpu",) * 3
+    assert tuple(c.params.device for c in cells[3:6]) == ("cuda",) * 3
+    assert tuple(c.params.level for c in cells[:3]) == LEVELS
+    assert tuple(c.params.level for c in cells[3:6]) == LEVELS
     # differential block appended after the standing matrix, same cpu-then-cuda rule
-    assert tuple(c.params.device for c in cells[10:13]) == ("cpu",) * 3
-    assert tuple(c.params.device for c in cells[13:16]) == ("cuda",) * 3
+    assert tuple(c.params.device for c in cells[6:9]) == ("cpu",) * 3
+    assert tuple(c.params.device for c in cells[9:12]) == ("cuda",) * 3
     # profile-variable block last, same rule
-    assert tuple(c.params.device for c in cells[16:18]) == ("cpu",) * 2
-    assert tuple(c.params.device for c in cells[18:20]) == ("cuda",) * 2
+    assert tuple(c.params.device for c in cells[12:14]) == ("cpu",) * 2
+    assert tuple(c.params.device for c in cells[14:16]) == ("cuda",) * 2
 
 
 def test_cell_id_is_unique_and_readable() -> None:
     cells = default_cells()
     ids = [c.cell_id for c in cells]
     assert len(set(ids)) == len(ids)
-    assert "default_curriculum:L0_0_minimal:cpu:seed42" in ids
+    assert "default_curriculum:L1_full_observability:cpu:seed42" in ids
 
 
 # --- RegisteredDivergence: the declared binding to a register entry ----------
@@ -152,7 +151,7 @@ def test_registered_divergence_rejects_unicode_digit_refs() -> None:
 
 
 def test_standing_and_differential_cells_bind_div009_narrowly() -> None:
-    """Pin (hamlet-5cc071f4b6, DIV-009): the sixteen non-profile cells no longer
+    """Pin (hamlet-5cc071f4b6, DIV-009): the standing and differential cells no longer
     certify bare agreement. Six Phase B landings after the oracle tag moved
     provenance with no register entry (measured 2026-08-23); every standing and
     differential cell binds a hash-only DIV-009 entry over exactly the four
@@ -162,7 +161,7 @@ def test_standing_and_differential_cells_bind_div009_narrowly() -> None:
     as "DIV-009 is present and still narrow", leaving their own field sets to
     test_standing_and_differential_cells_bind_div010_and_div008_narrowly.
 
-    These sixteen cells DO declare a pack divergence since 2026-08-26: their
+    These cells DO declare a pack divergence since 2026-08-26: their
     live vfs_profiles.yaml carries the L3 temporal declaration
     (hamlet-02684be106) and their frozen fixtures do not. That is DIV-008's
     row — see docs/oracle/known-divergences.md#div-008's per-pack drift table."""
@@ -187,12 +186,12 @@ def test_standing_and_differential_cells_bind_div010_and_div008_narrowly() -> No
     and `vfs_hash` — measured by two-worktree probe (11dee204 vs HEAD) and confirmed
     per-commit as the tick-injection commit's own movement. Every standing and differential
     cell binds this as a second, composing entry alongside DIV-009, and unit 3's token cut
-    (DIV-008) composes third, plus a fourth (DIV-012) on all sixteen standing+differential
+    (DIV-008) composes third, plus a fourth (DIV-012) on all standing+differential
     cells (2026-09-02, unit 5 `day_phase`, full cpu-matrix run 20260902-100802):
     `affordances_hash`, `brain_hash`, `environment_hash`, `stratum_hash`, each bisected to
     its own causing commit (94656527, c6c6b524 twice, d554fb7f) — see
     docs/oracle/known-divergences.md#div-012 for the per-field bisection and cell table.
-    Four entries total on all sixteen cells.
+    Four historical entries on each of those cells.
 
     DIV-011 is GONE from the binding: it retired into DIV-008 by its own pre-registered
     condition, and its two token hashes are declared under DIV-008 now (2026-08-26)."""
@@ -223,7 +222,7 @@ def test_standing_and_differential_cells_bind_div010_and_div008_narrowly() -> No
 
 def test_every_cell_binds_div008_hash_and_stream_narrowly() -> None:
     """Pin (hamlet-fa6bb6da4a, DIV-008, unit 3 Task 11): the token cut. Every one of the
-    twenty cells binds DIV-008 TWICE over — once as a hash declaration (five fields, uniform
+    sixteen cells binds DIV-008 TWICE over — once as a hash declaration (five fields, uniform
     across all three blocks because the cut is unconditional) and once as a stream
     declaration naming `obs` alone. That pairing is what makes spec §5 machine-checked:
     `obs` is permitted to diverge and REQUIRED to, while `actions`/`dones`/`rewards` stay
@@ -257,7 +256,7 @@ def test_every_cell_binds_div008_hash_and_stream_narrowly() -> None:
 
 
 def test_all_cells_bind_the_drift_and_unit2_and_token_entries() -> None:
-    """Pin (hamlet-5cc071f4b6, hamlet-fa6bb6da4a): every one of the twenty cells names
+    """Pin (hamlet-5cc071f4b6, hamlet-fa6bb6da4a): every one of the sixteen cells names
     DIV-009 (the pre-unit-2 drift), DIV-010 (unit 2's compiler-surface movement) and DIV-008
     (unit 3's token cut) in its hash_divergences, with no duplicate register refs on a cell
     — the matrix-wide binding that brings the matrix back to exit 0. DIV-006 and DIV-011
@@ -276,7 +275,7 @@ def test_profile_variable_cells_declare_their_pack_drift() -> None:
     """DIV-006 is RETIRED at the token cut (2026-08-26): its new-side surface — the obs_vfs
     split into per-variable ObservationFields plus obs_item_slots — was deleted with the
     whole ObservationSpec family, so binding it would certify a ghost. Its three hashes are
-    declared under DIV-008 now, uniformly on all twenty cells.
+    declared under DIV-008 now, uniformly on all sixteen cells.
 
     What survives is the pack-drift declaration, re-pointed by measurement:
     effects_smoke drifts on effects.yaml (Task 10's required max_active_effects) AND
@@ -361,23 +360,24 @@ def test_profile_variable_cells_declare_world_or_item_state() -> None:
         assert c.params.level == _PROFILE_VARIABLE_CELLS[c.params.pack]
         store = DeclarationStore.discover(root / c.params.pack)
         store.errors.check_and_raise()
-        declaration = store.get("variables", None)
+        declaration = store.raw_decl("variables", None)
         assert declaration is not None
 
         def count(node: object) -> int:
-            if isinstance(node, dict):
+            if isinstance(node, Mapping):
                 own = len(node["declarations"]) if isinstance(node.get("declarations"), list) else 0
                 return own + sum(count(v) for v in node.values())
             if isinstance(node, list):
                 return sum(count(v) for v in node)
             return 0
 
-        assert count(declaration.payload) > 0, f"{c.params.pack} declares no variables — its observation witness is vacuous"
+        assert count(declaration.value) > 0, f"{c.params.pack} declares no variables — its observation witness is vacuous"
 
 
 def test_differential_packs_vary_only_the_declared_axis() -> None:
     """Trial-001 discipline: a fixture pack is default_curriculum with ONE
-    axis moved. Every yaml except stratum.yaml (the moved axis) and
+    substrate axis moved, with shared curiosity retained in the fixtures. Every YAML
+    except that scope field, stratum.yaml or arena.yaml (the moved axis), and
     experiment.yaml (name + single-level list) must be byte-identical to its
     default_curriculum counterpart, and the pack carries exactly its declared
     level. A fixture that drifted measures something other than the
@@ -394,12 +394,16 @@ def test_differential_packs_vary_only_the_declared_axis() -> None:
         for rel in yamls:
             counterpart = base / rel
             assert counterpart.exists(), f"{pack_name}/{rel} has no default_curriculum counterpart"
-            if rel.name in ("stratum.yaml", "experiment.yaml"):
+            if rel.name in ("stratum.yaml", "arena.yaml", "experiment.yaml"):
                 continue
-            assert (pack / rel).read_bytes() == counterpart.read_bytes(), f"{pack_name}/{rel} drifted from default_curriculum"
-        assert (pack / "stratum.yaml").read_bytes() != (
-            base / "stratum.yaml"
-        ).read_bytes(), f"{pack_name}: stratum.yaml does not move the declared axis"
+            actual, flagship = (pack / rel).read_bytes(), counterpart.read_bytes()
+            if rel.name == "drive.yaml":
+                assert b"scope: shared" in actual and b"scope: per_world" in flagship
+                flagship = flagship.replace(b"scope: per_world", b"scope: shared")
+            assert actual == flagship, f"{pack_name}/{rel} drifted from default_curriculum"
+        assert any(
+            (pack / rel).read_bytes() != (base / rel).read_bytes() for rel in (Path("stratum.yaml"), Path("levels") / level / "arena.yaml")
+        ), f"{pack_name}: neither stratum nor arena moves the declared axis"
 
 
 def _register_sections() -> dict[str, str]:
@@ -536,7 +540,7 @@ def test_stream_divergence_validates_ref_and_streams() -> None:
 
 def test_cell_defaults_declare_nothing_new() -> None:
     """The two new axes stay OPT-IN at the dataclass level: a cell that names neither gets
-    neither. (The twenty matrix cells all opt in to `stream_divergence` since DIV-008 was
+    neither. (The sixteen matrix cells all opt in to `stream_divergence` since DIV-008 was
     bound; what is pinned here is that the DEFAULT is still silence, so a cell added without
     thinking cannot inherit a suppression.)"""
     from townlet.oracle.matrix import Cell

@@ -11,12 +11,10 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
-import yaml
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.count_based import CountExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration, NoneExploration
@@ -45,37 +43,21 @@ def _factory() -> Any:
 
 def _policy(strategy: str, scope: str, *, feature_dim: int = 5) -> ResolvedExplorationPolicy:
     level = Path("configs/test/token_set_smoke/levels/L0_test")
-    training_payload = yaml.safe_load((level / "training.yaml").read_text())["training"]
-    training_payload["replay_buffer"]["batch_size"] = 2
-    training_payload["intrinsic"]["rnd"]["feature_dim"] = feature_dim
-    training_payload["intrinsic"]["rnd"]["learning_rate"] = 0.003
-    drive_payload = yaml.safe_load((level / "drive.yaml").read_text())["drive"]["intrinsic"]
-    drive_payload["strategy"] = strategy
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": scope, "seed_policy": "world_id_derived_v1" if scope == "per_world" else "legacy_shared_v1"},
-            "rnd": {
-                "service_mode": "paced_fifo",
-                "max_updates_per_tick": 1,
-                "max_pending_rows": 4,
-                "overflow_policy": "service_before_admit",
-            },
-            "providers": {
-                "icm": {
-                    "feature_dim": feature_dim,
-                    "hidden_dim": 9,
-                    "learning_rate": 0.004,
-                    "inverse_weight": 0.6,
-                    "forward_weight": 0.4,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                },
-                "count_based": {"quantization_width": 0.125, "max_entries": 3},
-            },
-        }
+    drive = declare_intrinsic(
+        strategy,
+        scope=scope,
+        feature_dim=feature_dim,
+        learning_rate=0.004 if strategy == "icm" else 0.003,
+        hidden_dim=9,
+        inverse_weight=0.6,
+        forward_weight=0.4,
+        max_entries=3,
     )
     return resolve_exploration_policy(
-        IntrinsicStrategyConfig.model_validate(drive_payload), TrainingV2Config.model_validate(training_payload), options
+        drive,
+        behaviour=learner_dto(level).behaviour,
+        worlds=2,
+        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
     )
 
 
@@ -145,8 +127,8 @@ def test_factory_fixture_prerequisites() -> None:
     for strategy in FAMILIES:
         for scope in ("shared", "per_world"):
             policy = _policy(strategy, scope)
-            assert policy.strategy == strategy and policy.curiosity_scope == scope
-            if scope == "per_world":
+            assert policy.strategy == strategy and policy.curiosity_scope == ("shared" if strategy == "none" else scope)
+            if policy.curiosity_scope == "per_world":
                 descriptor = _descriptor(policy)
                 rng = _rng(descriptor, "alpha")
                 restored = WorldRNGState.from_snapshot(rng.snapshot(), descriptor=descriptor, world_id="alpha", cuda_devices=())
@@ -172,25 +154,36 @@ def test_factory_reuses_all_five_backends(strategy: str, expected_class: type, s
             "survival_window",
             "decay_rate",
         ):
-            assert state[key] == getattr(policy, key)
+            expected = (
+                getattr(policy, key)
+                if key in ("initial_intrinsic_weight", "max_episode_length")
+                else (policy.provider_parameters[{"min_intrinsic_weight": "min_weight", "variance_threshold": "threshold"}.get(key, key)])
+            )
+            assert state[key] == expected
     assert epsilon_state["epsilon"] == policy.epsilon_start
     assert epsilon_state["epsilon_min"] == policy.epsilon_end
     assert epsilon_state["epsilon_decay"] == policy.epsilon_decay
     if strategy in ("rnd", "adaptive_rnd"):
         rnd = backend.rnd if strategy == "adaptive_rnd" else backend
-        assert rnd.obs_dim == OBS_DIM and rnd.embed_dim == policy.rnd_feature_dim
+        assert rnd.obs_dim == OBS_DIM and rnd.embed_dim == policy.provider_parameters["feature_dim"]
         assert rnd.training_batch_size == policy.predictor_batch_size
-        assert rnd.optimizer.param_groups[0]["lr"] == policy.rnd_learning_rate
-        assert rnd.service_options.model_dump() == {
-            key: getattr(policy, key) for key in ("service_mode", "max_updates_per_tick", "max_pending_rows", "overflow_policy")
-        }
-        assert rnd.fixed_network(torch.ones(2, OBS_DIM)).shape == (2, policy.rnd_feature_dim)
-        assert rnd.predictor_network(torch.ones(2, OBS_DIM)).shape == (2, policy.rnd_feature_dim)
+        assert rnd.optimizer.param_groups[0]["lr"] == policy.provider_parameters["learning_rate"]
+        assert rnd._pending_capacity == policy.max_pending_rows
+        assert rnd.fixed_network(torch.ones(2, OBS_DIM)).shape == (2, policy.provider_parameters["feature_dim"])
+        assert rnd.predictor_network(torch.ones(2, OBS_DIM)).shape == (2, policy.provider_parameters["feature_dim"])
         assert all(not parameter.requires_grad for parameter in rnd.fixed_network.parameters())
         assert all(parameter.requires_grad for parameter in rnd.predictor_network.parameters())
     if strategy == "icm":
         assert state["policy_identity"] == policy.policy_identity
-        assert state["config"] == {"obs_dim": OBS_DIM, "action_dim": ACTION_DIM, **dict(policy.provider_parameters), "device": "cpu"}
+        parameters = dict(policy.provider_parameters)
+        parameters["training_batch_size"] = parameters.pop("predictor_batch_size")
+        assert state["config"] == {
+            "obs_dim": OBS_DIM,
+            "action_dim": ACTION_DIM,
+            **parameters,
+            "device": "cpu",
+            "max_pending_transitions": policy.max_pending_rows,
+        }
         assert backend.optimizer.param_groups[0]["lr"] == policy.provider_parameters["learning_rate"]
     if strategy == "count_based":
         reference = CountExploration(policy, **dict(policy.provider_parameters), device="cpu")
@@ -252,7 +245,7 @@ def test_private_factory_returns_disjoint_mutable_instances(strategy: str) -> No
     _equal(second.checkpoint_state(), before_second)
 
 
-@pytest.mark.parametrize("strategy", FAMILIES)
+@pytest.mark.parametrize("strategy", FAMILIES[1:])
 def test_private_same_id_ignores_ambient_order_and_spectators(strategy: str) -> None:
     factory = _factory()
     policy = _policy(strategy, "per_world")
@@ -307,7 +300,7 @@ def test_private_same_id_ignores_ambient_order_and_spectators(strategy: str) -> 
 )
 def test_private_binding_refuses_before_draws(strategy: str, case: str, monkeypatch: pytest.MonkeyPatch) -> None:
     factory = _factory()
-    policy = _policy(strategy, "per_world")
+    policy = _policy("count_based" if strategy == "none" else strategy, "per_world")
     arguments = _arguments(policy)
     real_rng = arguments["rng"]
     if case == "missing_rng":
@@ -324,12 +317,11 @@ def test_private_binding_refuses_before_draws(strategy: str, case: str, monkeypa
     elif case == "wrong_config":
         payload = policy.to_dict()
         if strategy in ("rnd", "adaptive_rnd"):
-            payload["rnd_learning_rate"] = 0.007
-            payload["provider_parameters"]["learning_rate"] = 0.007
+            payload["authored_parameters"]["drive_intrinsic"]["rnd_config"]["learning_rate"] = 0.007
         elif strategy == "icm":
-            payload["provider_parameters"]["hidden_dim"] = 13
+            payload["authored_parameters"]["drive_intrinsic"]["icm_config"]["hidden_dim"] = 13
         else:
-            payload["provider_parameters"]["max_entries"] = 5
+            payload["authored_parameters"]["drive_intrinsic"]["count_config"]["max_entries"] = 5
         policy = ResolvedExplorationPolicy.from_dict(payload)
     elif case == "wrong_obs":
         arguments["obs_dim"] = OBS_DIM + 1
@@ -361,7 +353,7 @@ def test_shared_requires_explicit_absent_ownership(strategy: str, field: str, va
     factory = _factory()
     policy = _policy(strategy, "shared")
     arguments = _arguments(policy)
-    private = _arguments(_policy(strategy, "per_world"))
+    private = _arguments(_policy("count_based" if strategy == "none" else strategy, "per_world"))
     arguments[field] = private[field] if value == "private" else value
     before = _ambient()
     with pytest.raises(ValueError):
@@ -369,7 +361,7 @@ def test_shared_requires_explicit_absent_ownership(strategy: str, field: str, va
     _equal(_ambient(), before)
 
 
-@pytest.mark.parametrize("strategy", FAMILIES)
+@pytest.mark.parametrize("strategy", FAMILIES[1:])
 @pytest.mark.parametrize(
     "field,value", (("obs_dim", -1), ("obs_dim", True), ("action_dim", 1.5), ("action_dim", -1), ("device", "meta"), ("device", "cuda"))
 )
@@ -385,7 +377,7 @@ def test_invalid_geometry_device_refuses_before_draws(strategy: str, field: str,
     _equal(_ambient(), ambient_before)
 
 
-@pytest.mark.parametrize("strategy", FAMILIES)
+@pytest.mark.parametrize("strategy", FAMILIES[1:])
 def test_owned_construction_uses_actual_candidate_rng(strategy: str) -> None:
     factory = _factory()
     policy = _policy(strategy, "per_world")
@@ -447,7 +439,7 @@ def test_global_policy_selector_is_independent_of_private_epsilon(strategy: str)
 
 
 @pytest.mark.parametrize("strategy", ("none",))
-@pytest.mark.parametrize("scope", ("shared", "per_world"))
+@pytest.mark.parametrize("scope", ("shared",))
 def test_nonrandom_zero_column_geometry_remains_supported(strategy: str, scope: str) -> None:
     policy = _policy(strategy, scope)
     arguments = _arguments(policy)
@@ -488,7 +480,7 @@ def test_diagnostic_epsilon_does_not_invent_rng_provider_identity(strategy: str)
     assert state["epsilon_decay"] == 0.97
 
 
-@pytest.mark.parametrize("strategy", FAMILIES)
+@pytest.mark.parametrize("strategy", FAMILIES[1:])
 def test_active_different_owner_refuses_even_with_identical_binding(strategy: str) -> None:
     factory = _factory()
     policy = _policy(strategy, "per_world")

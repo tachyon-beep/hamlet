@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_pw_scope_restore.py::test_historical_completion_cannot_authorize_receiving_live_close[same]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw2",
-  "longrepr": "compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))\norder = ('PW06/A', 'PW06/B')\n\n    @pytest.mark.parametrize(\"order\", (IDS, IDS[::-1]), ids=(\"same\", \"reversed\"))\n    def test_historical_completion_cannot_authorize_receiving_live_close(compiled, order):\n        source = Rig(compiled, \"none\", \"per_world\", IDS)\n        source.begin(1)\n        source.actual_step()\n        source.train()\n        _, arguments = source.complete()\n>       history = source.bank.checkpoint_state()\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       AttributeError: 'CuriosityBank' object has no attribute 'checkpoint_state'\n\ntests/test_townlet/regressions/bac/test_pw_scope_restore.py:1239: AttributeError",
-  "candidate_tree": "35f03dd64a2a30a7f5d773b2e9086511f4e02b8b"
-}

@@ -33,7 +33,7 @@ and a temporal family that compiles inside effects and always crashes.
 ## Gaps
 
 Full defect sites, reproductions and refutations: `review-2026-10-24/findings_effects.md`
-(F-numbers) and filigree ids.
+(F-numbers) and issue ids.
 
 | id | sev | gap | source |
 |---|---|---|---|

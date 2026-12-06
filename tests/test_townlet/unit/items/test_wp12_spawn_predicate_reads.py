@@ -54,11 +54,11 @@ def _pack(tmp_path: Path, when: str, extra_variables: tuple[dict, ...] = (), *, 
     variables["variables"]["declarations"].extend(extra_variables)
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
     items_path = pack / "levels" / LEVEL / "items.yaml"
-    items = yaml.safe_load(items_path.read_text())
+    items = yaml.safe_load(items_path.read_text())["items_appearance"]
     for rule in items["items"]:
         if rule["item_type"] == "apple":
             rule["when"] = when
-    items_path.write_text(yaml.safe_dump(items, sort_keys=False))
+    items_path.write_text(yaml.safe_dump({"items_appearance": items}, sort_keys=False))
     if temporal:
         stratum_path = pack / "stratum.yaml"
         stratum = yaml.safe_load(stratum_path.read_text())
@@ -167,7 +167,7 @@ def test_agent_scope_read_decides_per_world(tmp_path):
     pack = _pack(tmp_path, "bar.energy > 0.5")
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
-    rule = next(rule for rule in env.level.items_appearance.items if rule.item_type == "apple")
+    rule = next(rule for rule in env.level.spawn_program.items if rule.item_type == "apple")
     bars = {name: tensor.clone() for name, tensor in env.bars.items()}
     bars["energy"] = torch.tensor([0.9, 0.1])
     assert env.item_manager._should_spawn_rule(rule, bars=bars) == [True, False]
@@ -183,11 +183,11 @@ def test_rejected_initial_spawn_retries_on_its_declared_period(tmp_path):
     bloom["initial_value"] = False
     pack = _pack(tmp_path, "bloom", (bloom,))
     items_path = pack / "levels" / LEVEL / "items.yaml"
-    items = yaml.safe_load(items_path.read_text())
+    items = yaml.safe_load(items_path.read_text())["items_appearance"]
     for rule in items["items"]:
         if rule["item_type"] == "apple":
             rule["schedule"] = {"type": "periodic", "period": 5}
-    items_path.write_text(yaml.safe_dump(items, sort_keys=False))
+    items_path.write_text(yaml.safe_dump({"items_appearance": items}, sort_keys=False))
 
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard",))

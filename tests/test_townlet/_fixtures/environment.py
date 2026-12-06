@@ -10,10 +10,9 @@ from typing import Any
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.config import _apply_config_overrides
-from tests.test_townlet.helpers.config_builder import _get_primary_level_dir, mutate_training_yaml
+from tests.test_townlet.helpers.config_builder import _get_primary_level_dir, mutate_level_documents
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -50,7 +49,7 @@ def basic_env(
         num_agents=1,
         device=device,
         world_roster=world_roster,
-        training_seed=universe.get_level("L0_test").training.seed,
+        training_seed=universe.get_level("L0_test").run.identity.seed,
         lane_world_ids=world_roster.world_ids,
     )
 
@@ -158,7 +157,7 @@ def env_factory(
             num_agents=num_agents,
             device=target_device,
             world_roster=WorldRosterDeclaration(world_ids=world_ids),
-            training_seed=target_universe.get_level(target_level).training.seed,
+            training_seed=target_universe.get_level(target_level).run.identity.seed,
             lane_world_ids=world_ids,
         )
 
@@ -182,7 +181,7 @@ def custom_env_builder(
     env_factory,
     cpu_device,
 ):
-    """Factory to build environments with optional training overrides."""
+    """Factory to build environments with optional declaration overrides."""
 
     def _build_env(
         *,
@@ -196,23 +195,8 @@ def custom_env_builder(
         shutil.copytree(source_path, target_dir)
 
         if overrides:
-            overrides = dict(overrides)
-
-            # Allow enabling temporal mechanics via curriculum when requested.
-            env_overrides = overrides.pop("environment", None) or {}
-            if env_overrides.get("enable_temporal_mechanics"):
-                level_dir = _get_primary_level_dir(target_dir)
-                curriculum_yaml = level_dir / "curriculum.yaml"
-                curriculum_data = yaml.safe_load(curriculum_yaml.read_text())
-                curriculum_section = curriculum_data.get("curriculum", {}) or {}
-                curriculum_section["active_temporal"] = True
-                # Provide a sane default day_length if not specified by override
-                curriculum_section["day_length"] = env_overrides.get("day_length", 24)
-                curriculum_data["curriculum"] = curriculum_section
-                curriculum_yaml.write_text(yaml.safe_dump(curriculum_data, sort_keys=False))
-
-            # Training overrides (default path)
-            mutate_training_yaml(target_dir, lambda data: _apply_config_overrides(data, overrides))
+            level_dir = target_dir / "levels" / level_name if level_name is not None else _get_primary_level_dir(target_dir)
+            mutate_level_documents(level_dir, lambda data: _apply_config_overrides(data, overrides))
 
         return env_factory(
             config_dir=target_dir,
@@ -306,11 +290,9 @@ def aspatial_env(
     # Patch stratum to aspatial
     stratum_path = aspatial_config_path / "stratum.yaml"
     stratum_path.write_text("""stratum:
-  version: "1.0"
   substrate:
     type: aspatial
     aspatial: {}
-  vision_support: global
   temporal_support: disabled
 """)
 
@@ -318,6 +300,7 @@ def aspatial_env(
     import yaml
 
     level_dir = aspatial_config_path / "levels" / "L0_test"
+    (level_dir / "arena.yaml").unlink()
     bars_path = level_dir / "bars.yaml"
     bars_data = yaml.safe_load(bars_path.read_text())
     meters = bars_data.get("bars", {}).get("meters", []) or bars_data.get("meters", [])
@@ -337,6 +320,12 @@ def aspatial_env(
         bars_data["meters"] = meters
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
+    # An approach reward has no distance to close without positions and is refused there.
+    drive_path = level_dir / "drive.yaml"
+    drive_data = yaml.safe_load(drive_path.read_text())
+    drive_data["drive"]["shaping"] = [bonus for bonus in drive_data["drive"]["shaping"] if bonus["type"] != "approach_reward"]
+    drive_path.write_text(yaml.safe_dump(drive_data, sort_keys=False))
+
     universe = compile_universe(aspatial_config_path)
     target_level = universe.metadata.primary_level
     roster = WorldRosterDeclaration(("aspatial-test-world",))
@@ -346,7 +335,7 @@ def aspatial_env(
         num_agents=1,
         device=device,
         world_roster=roster,
-        training_seed=universe.get_level(target_level).training.seed,
+        training_seed=universe.get_level(target_level).run.identity.seed,
         lane_world_ids=roster.world_ids,
     )
 
@@ -380,10 +369,10 @@ def continuous1d_env(
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
     # Allow a full ten-unit traversal at half a unit per tick, plus interaction.
-    training_path = config_dir / "levels" / "L0" / "training.yaml"
-    training = yaml.safe_load(training_path.read_text())
-    training["training"]["training_loop"]["max_steps_per_episode"] = 24
-    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+    curriculum_path = config_dir / "levels" / "L0" / "curriculum.yaml"
+    curriculum = yaml.safe_load(curriculum_path.read_text())
+    curriculum["curriculum"]["episode"]["time_limit"] = 24
+    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
     universe = compile_universe(config_dir)
     return env_factory(universe=universe, level_name="L0", num_agents=1, device_override=device)
@@ -407,23 +396,13 @@ def continuous3d_env(
     # Patch stratum to 3D continuous
     stratum_path = config_dir / "stratum.yaml"
     stratum_path.write_text("""stratum:
-  version: "1.0"
   substrate:
     type: continuous
     continuous:
       dimensions: 3
-      bounds:
-        - [0.0, 10.0]
-        - [0.0, 10.0]
-        - [0.0, 10.0]
-      boundary: clamp
       movement_delta: 0.5
       interaction_radius: 1.0
       distance_metric: euclidean
-      action_discretization:
-        num_directions: 8
-        num_magnitudes: 3
-  vision_support: global
   temporal_support: disabled
 """)
 
@@ -441,24 +420,19 @@ def continuous3d_env(
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
     # Crossing three ten-unit axes in half-unit steps can take sixty ticks.
-    training_path = config_dir / "levels" / "L0" / "training.yaml"
-    training = yaml.safe_load(training_path.read_text())
-    training["training"]["training_loop"]["max_steps_per_episode"] = 64
-    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+    curriculum_path = config_dir / "levels" / "L0" / "curriculum.yaml"
+    curriculum = yaml.safe_load(curriculum_path.read_text())
+    curriculum["curriculum"]["episode"]["time_limit"] = 64
+    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
-    # Update affordance positions to 3D points
-    aff_path = config_dir / "levels" / "L0" / "affordances.yaml"
-    aff_data = yaml.safe_load(aff_path.read_text())
-    aff_list = aff_data["affordances"]["affordances"] if isinstance(aff_data["affordances"], dict) else aff_data["affordances"]
-    for aff in aff_list:
-        positions = aff.get("deployment", {}).get("positions", [])
-        aff.setdefault("deployment", {})
-        aff["deployment"]["positions"] = [[p[0], 0, 0] if isinstance(p, list) else [0, 0, 0] for p in positions] or [[0, 0, 0]]
-    if isinstance(aff_data["affordances"], dict):
-        aff_data["affordances"]["affordances"] = aff_list
-    else:
-        aff_data["affordances"] = aff_list
-    aff_path.write_text(yaml.safe_dump(aff_data, sort_keys=False))
+    # Extend the arena bounds and fixed points to three axes.
+    arena_path = config_dir / "levels" / "L0" / "arena.yaml"
+    document = yaml.safe_load(arena_path.read_text())
+    arena = document["arena"]
+    arena["bounds"] = [[0, 10]] * 3
+    for placement in arena["placement"]["affordances"].values():
+        placement["at"].extend([0, 0])
+    arena_path.write_text(yaml.safe_dump(document, sort_keys=False))
 
     universe = compile_universe(config_dir)
     return env_factory(universe=universe, level_name="L0", num_agents=1, device_override=device)

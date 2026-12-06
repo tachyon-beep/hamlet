@@ -21,8 +21,8 @@ def _population(tmp_path):
 def test_authored_pack_compiles(tmp_path) -> None:
     population = _population(tmp_path)
     env = population.env
-    assert env.universe.brain.architecture.type == "feedforward"
-    assert population.brain_config.architecture.feedforward.hidden_layers == [256, 128]
+    assert env.universe.brain.encoder.type == "flat_mlp"
+    assert population.brain_config.encoder.hidden == [256, 128]
     assert env.meters[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
     forwards = []
 

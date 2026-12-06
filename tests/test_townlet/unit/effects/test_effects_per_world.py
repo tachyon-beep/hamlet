@@ -19,6 +19,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     build_authored_parent,
@@ -26,6 +27,7 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
     step_named_actions,
     walk_training_lanes,
 )
+from tests.test_townlet.utils.builders import item_world_context
 from townlet.determinism import seed_all
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -88,7 +90,7 @@ def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[d
     effects_payload: dict[str, Any] = {"version": "1.0", "effect_definitions": effects}
     if effects:
         effects_payload["max_active_effects"] = budget
-    _write(pack / "effects.yaml", effects_payload)
+    _write(pack / "effects.yaml", {"effects": effects_payload})
     affordances_path = pack / "levels" / LEVEL / "affordances.yaml"
     affordances = _yaml(affordances_path)
     sleep = next(a for a in affordances["affordances"]["affordances"] if a["name"] == "SLEEP")
@@ -108,7 +110,7 @@ def _episode(universe, level, num_agents):
 
 def _place_world0_on_sleep(env, step) -> None:
     targets = env.positions.clone()
-    sleep = env.affordances["SLEEP"]
+    sleep = env.affordance_layout["SLEEP"]
     targets[0] = sleep[0] if sleep.ndim == 2 else sleep
     walk_to_positions(env, step, targets)
 
@@ -349,14 +351,14 @@ def test_a_dead_agents_world_is_frozen_and_its_persistent_global_carries_no_post
         budget={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
     include_end_lane_action(pack)
-    training = pack / "levels" / LEVEL / "training.yaml"
+    training = pack / "levels" / LEVEL / "run.yaml"
     config = _yaml(training)
-    config["training"]["population"]["size"] = 2
+    config["run"]["identity"]["worlds"] = 2
     _write(training, config)
     parent = build_authored_parent(pack, ("terminal-world", "live-world"), level_name=LEVEL)
     parent.enter()
     env = parent.env
-    walk_training_lanes(parent, env.affordances["SLEEP"].expand_as(env.positions))
+    walk_training_lanes(parent, env.affordance_layout["SLEEP"])
     step_named_actions(parent, ("INTERACT", "INTERACT"))
     assert step_named_actions(parent, ("END_LANE", "WAIT")).dones.tolist() == [True, False]
     frozen = env.vfs_registry.get("g_persist", reader="engine")[0].item()
@@ -417,11 +419,11 @@ def _items_pack(tmp_path: Path) -> Path:
     pack = tmp_path / "items"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     effects = _yaml(pack / "effects.yaml")
-    effects["effect_definitions"] += [
+    effects["effects"]["effect_definitions"] += [
         _effect("drain", "item", [{"modify": "bar.energy", "value": "bar.energy - 0.2"}], duration=3),
         _effect("drop_coin", "item", [], on_spawn=[{"spawn_item": "coin", "position": "self", "quantity": 1}], duration=1),
     ]
-    effects["max_active_effects"]["item"] = 4
+    effects["effects"]["max_active_effects"]["item"] = 4
     _write(pack / "effects.yaml", effects)
     items = _yaml(pack / "items.yaml")
     types = {t["id"]: t for t in items["items"]["item_types"]}
@@ -429,7 +431,7 @@ def _items_pack(tmp_path: Path) -> Path:
     types["coin"]["duration"] = 8
     _write(pack / "items.yaml", items)
     appearance = _yaml(pack / "levels" / ITEMS_LEVEL / "items.yaml")
-    coin = next(rule for rule in appearance["items"] if rule["item_type"] == "coin")
+    coin = next(rule for rule in appearance["items_appearance"]["items"] if rule["item_type"] == "coin")
     coin["spawn_count"] = 1
     coin["schedule"]["period"] = 12
     _write(pack / "levels" / ITEMS_LEVEL / "items.yaml", appearance)
@@ -555,7 +557,7 @@ def test_an_item_effect_outliving_its_item_is_discarded_with_it(items_universe) 
 def test_ground_capacity_is_max_items_in_world(items_universe) -> None:
     env, step = _items_env(items_universe, num_agents=2)
     manager = env.item_manager
-    manager.reset_state()
+    manager.reset_state(env.vfs_randomness.context)
     limit = items_universe.items_catalog.max_items_in_world
     assert env.items_per_world > limit  # the arena also holds carried items
     cells = [(x, y) for x in range(5) for y in range(5)]
@@ -599,17 +601,27 @@ def test_the_item_arena_is_guarded_like_every_other_tensor(items_universe) -> No
 
 def test_each_worlds_item_stream_is_its_own() -> None:
     """Extra random placements in world 0 never move world 1's (the cross-world RNG leak)."""
+    from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
     from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsCatalogConfig, SpawnPlacementConfig
-    from townlet.items.manager import ItemManager
     from townlet.substrate.grid2d import Grid2DSubstrate
 
-    catalog = ItemsCatalogConfig.from_yaml(path=ITEMS_SMOKE / "items.yaml")
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(ITEMS_SMOKE / "items.yaml")["items"])
     rule = ItemAppearanceRuleConfig(item_type="apple", spawn_count=3, placement=SpawnPlacementConfig(mode="random"))
-    substrate = Grid2DSubstrate(width=8, height=8, boundary="clamp", distance_metric="manhattan", enable_diagonals=False)
+    substrate = Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        enable_diagonals=False,
+        topology="square",
+        blocked=(),
+    )
 
     def placements(extra_world0_draws: int) -> list[Any]:
         torch.manual_seed(5)
-        manager = ItemManager(catalog=catalog, num_worlds=2, substrate=substrate, items_per_world=13, device="cpu")
+        manager = make_item_manager(
+            catalog=catalog, world_context=item_world_context(2), substrate=substrate, items_per_world=13, device="cpu"
+        )
         for _ in range(extra_world0_draws):
             manager._placement_positions(0, rule, current_tick=0, count=3)
         return manager._placement_positions(1, rule, current_tick=0, count=3)

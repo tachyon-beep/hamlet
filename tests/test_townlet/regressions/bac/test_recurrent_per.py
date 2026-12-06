@@ -1,25 +1,32 @@
 """T14 public storage contracts; synthetic rows are transport, not learner evidence."""
 
 import copy
-import hashlib
 import itertools
 import math
 import random
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import ReplayOptions
-from townlet.training.replay_contract import ReplayBatch, ReplayRequest
-from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+from townlet.training.replay_contract import (
+    AnchorTransitionPriority,
+    ReplayBatch,
+    SequentialPrioritizedReplayPolicy,
+    SequentialReplayRequest,
+    SequentialUniformReplayPolicy,
+    WindowMeanPriority,
+)
+from townlet.training.sequential_replay_buffer import (
+    SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+    SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,
+    SequentialReplayBuffer,
+)
 
 SUCCESSIVE = "successive_without_replacement"
 INDEPENDENT = "independent_with_replacement"
 EPS = 1e-6
 DEVICE = torch.device("cpu")
-DATA = Path(__file__).resolve().parents[2] / "fixtures" / "bac_sequence_current6"
 
 
 def _same(actual, expected):
@@ -44,13 +51,22 @@ def _globals():
 
 
 def _options(mode=SUCCESSIVE, sequence="adaptive_prefix", objective="window_mean", retention="transition_tail", reducer="max_abs"):
-    return ReplayOptions(
+    return SequentialPrioritizedReplayPolicy(
+        type="sequential_prioritized",
         sampling_mode=mode,
-        uniform_sequence_adapter="legacy_episode_length_with_replacement",
         sequence_mode=sequence,
         retention_mode=retention,
-        sequence_objective=objective,
-        priority_reduction=reducer,
+        sequence_objective=(
+            WindowMeanPriority(type="window_mean", priority_reduction=reducer)
+            if objective == "window_mean"
+            else AnchorTransitionPriority(type="anchor_transition")
+        ),
+    )
+
+
+def _uniform_options(sequence="adaptive_prefix"):
+    return SequentialUniformReplayPolicy(
+        type="sequential_uniform", sequence_mode=sequence, retention_mode="transition_tail", sequence_objective="window_mean"
     )
 
 
@@ -68,8 +84,8 @@ def _per(
         alpha=alpha,
         beta=beta,
         beta_annealing=annealing,
-        beta_vector_tick_horizon=horizon,
-        current_vector_tick=tick,
+        beta_episode_horizon=horizon,
+        completed_episodes=tick,
         rng=np.random.Generator(np.random.PCG64(19)) if rng is None else rng,
         origin=origin,
     )
@@ -77,10 +93,10 @@ def _per(
 
 def _request(buffer, length, batch=1, minimum=0):
     options = buffer.replay_options
-    return ReplayRequest(batch, length, minimum, options.sampling_mode, options.sequence_mode, options.sequence_objective)
+    return SequentialReplayRequest(batch, minimum, length, options)
 
 
-def _rows(count, start=0, width=2, action_dim=3, terminal=False, component=None):
+def _rows(count, start=0, width=2, action_dim=3, terminal=False):
     observations = torch.arange(count * width, dtype=torch.float32).reshape(count, width) / 10 + start
     rows = dict(
         observations=observations,
@@ -90,13 +106,11 @@ def _rows(count, start=0, width=2, action_dim=3, terminal=False, component=None)
         dones=torch.zeros(count, dtype=torch.bool),
     )
     rows["dones"][-1] = terminal
-    if component is not None:
-        rows[component] = torch.arange(count, dtype=torch.float32) + 0.5
     return rows
 
 
-def _store(buffer, count, start=0, terminal=False, component=None):
-    rows = _rows(count, start, action_dim=buffer.action_dim, terminal=terminal, component=component)
+def _store(buffer, count, start=0, terminal=False):
+    rows = _rows(count, start, action_dim=buffer.action_dim, terminal=terminal)
     masks = torch.ones((count, buffer.action_dim), dtype=torch.bool)
     masks[rows["dones"]] = False
     buffer.store_captured_episode(rows, next_action_masks=masks, legality_recorded=torch.ones(count, dtype=torch.bool))
@@ -119,7 +133,7 @@ def _updates(buffer, length, values, ids=None, width=None):
         retained_ids = episode["transition_ids"].tolist()
         size = retained_ids.index(end) - retained_ids.index(first) + 1
         mask[row, :size] = True
-        if buffer.replay_options.sequence_objective == "anchor_transition":
+        if buffer.replay_options.objective == "anchor_transition":
             mask[row, : size - 1] = False
         errors[row, mask[row]] = value
     return handles, errors, mask
@@ -350,7 +364,7 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
     caller = np.random.Generator(getattr(np.random, family)(81))
     caller_before, external = copy.deepcopy(caller.bit_generator.state), _globals()
     buffer = _per(rng=caller, beta=0.4, annealing=True, tick=3)
-    _store(buffer, 3, component="rewards_intrinsic")
+    _store(buffer, 3)
     before = copy.deepcopy(buffer.serialize())
     with monkeypatch.context() as patch:
 
@@ -362,15 +376,18 @@ def test_rng_codec_owned_roundtrip_and_failed_sample(family, tmp_path, monkeypat
     _same(buffer.serialize(), before)
     buffer.sample_batch(_request(buffer, 2, 2), lineage=None)
     _put(buffer, 2, [2, 3, 4])
-    buffer.set_vector_tick(8)
+    buffer.set_completed_episodes(8)
     saved = copy.deepcopy(buffer.serialize())
-    assert saved["format_version"] == 7 and saved["priority_state"]["rng"]["bit_generator"] == family
+    assert (
+        saved["format_version"] == SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+        and saved["priority_state"]["rng"]["bit_generator"] == family
+    )
     assert set(saved) == set(
         "replay_kind format_version capacity num_transitions episodes action_dim legality_mode replay_options "
-        "next_episode_id next_transition_id historical_archives priority_state".split()
+        "next_episode_id next_transition_id priority_state".split()
     )
     assert set(saved["priority_state"]) == set(
-        "priority_state_version alpha beta_initial beta beta_annealing beta_vector_tick_horizon current_vector_tick origin "
+        "priority_state_version alpha beta_initial beta beta_annealing beta_episode_horizon completed_episodes origin "
         "sampling_mode objective_unit weight_rule weight_normalization unit_identity_rule new_unit_priority_rule initial_priority "
         "priority_epsilon max_priority next_unit_id initialization rng domains".split()
     )
@@ -415,7 +432,7 @@ def test_extreme_full_population_roundtrip_survives_actual_b1_refusal_and_clock(
     _store(buffer, 2)
     buffer.sample_batch(_request(buffer, 1), lineage=None)
     _put(buffer, 1, [EPS, 1e308])
-    buffer.set_vector_tick(10)
+    buffer.set_completed_episodes(10)
     assert buffer.serialize()["priority_state"]["beta"] == 1.0
     saved = copy.deepcopy(buffer.serialize())
     target = _per(beta=0.0, annealing=True)
@@ -451,19 +468,19 @@ def test_readiness_and_absolute_beta_clock_are_observational(sequence, mode):
     _store(buffer, 1)
     before, external = copy.deepcopy(buffer.serialize()), _globals()
     ready = buffer.readiness(_request(buffer, 8, 2, 2))
-    assert ready.reason == ("capacity_window_impossible" if sequence == "fixed_full" else "warmup")
+    assert ready.reason == "warmup"
     _same(buffer.serialize(), before)
     ready = buffer.readiness(_request(buffer, 8, 2))
-    expected = "capacity_window_impossible" if sequence == "fixed_full" else ("batch_unavailable" if mode == SUCCESSIVE else "ready")
+    expected = "window_unavailable" if sequence == "fixed_full" else ("batch_unavailable" if mode == SUCCESSIVE else "ready")
     assert ready.reason == expected and ready.retained_transitions == 1
     _same(buffer.serialize(), before)
     for tick, beta in [(0, 0.2), (5, 0.6), (5, 0.6), (10, 1.0), (30, 1.0)]:
-        buffer.set_vector_tick(tick)
+        buffer.set_completed_episodes(tick)
         state = buffer.serialize()["priority_state"]
-        assert state["beta"] == pytest.approx(beta) and state["current_vector_tick"] == tick
+        assert state["beta"] == pytest.approx(beta) and state["completed_episodes"] == tick
         assert state["domains"] == []
     for invalid in (29, -1, True, 1.5):
-        _atomic(buffer, lambda value=invalid: buffer.set_vector_tick(value))
+        _atomic(buffer, lambda value=invalid: buffer.set_completed_episodes(value))
     if mode == INDEPENDENT:
         sample = buffer.sample_batch(_request(buffer, 8, 2), lineage=None)
         assert sample.lengths.tolist() == [1, 1] and sample.loss_mask.sum().item() == 2
@@ -526,108 +543,23 @@ def test_malformed_restore_refuses_before_any_target_install(damage, monkeypatch
     _same(_globals(), external)
 
 
-@pytest.mark.parametrize("archive", [False, True])
-def test_authentic_captured6_active_adapter_preserves_every_owned_row(archive):
-    name = "sequence6-captured-with-sequence5-archive.pt" if archive else "sequence6-captured.pt"
-    digest = (
-        "0a40c2dbba0d64f804f91f1a5600994385777a660d4a40c851e7aa3111fa239b"
-        if archive
-        else "02e19371fc3131db51a9569fc6d5175de5a11416e2d6cea075d441ebd8bc8434"
-    )
-    assert hashlib.sha256((DATA / name).read_bytes()).hexdigest() == digest
-    payload = torch.load(DATA / name, map_location="cpu", weights_only=False)
-    original = copy.deepcopy(payload)
-    options = _options(objective="anchor_transition", reducer="mean_abs")
-    target = _per(capacity=3, action_dim=12, options=options, tick=37)
-    rows = _rows(1, width=118, action_dim=12)
-    target.store_captured_episode(
-        rows, next_action_masks=torch.ones((1, 12), dtype=torch.bool), legality_recorded=torch.ones(1, dtype=torch.bool)
-    )
-    target.sample_batch(_request(target, 1), lineage=None)
-    _put(target, 1, [99.0])
-    high = target.serialize()["priority_state"]["next_unit_id"]
-    target.load_for_mode(payload, requested_mode="recorded_full_resume", lineage=None)
-    restored = target.serialize()
-    assert restored["format_version"] == 7
-    _same(
-        {key: value for key, value in restored.items() if key not in ("format_version", "priority_state")},
-        {key: value for key, value in payload.items() if key != "format_version"},
-    )
-    assert restored["priority_state"]["initialization"] == {
-        "kind": "captured6_active_adapter",
-        "source_replay_kind": "sequential",
-        "source_format_version": 6,
-    }
-    assert restored["priority_state"]["domains"] == [] and restored["priority_state"]["current_vector_tick"] == 37
-    assert restored["priority_state"]["max_priority"] == 1.0 and restored["priority_state"]["next_unit_id"] >= high
-    assert target.retained_transitions == 3 and len(target.historical_archives) == int(archive)
-    batch = target.sample_batch(_request(target, 8, 3), lineage=None)
-    assert sorted(batch.lengths.tolist()) == [1, 1, 2]
-    assert batch.weights.tolist() == [1.0] * 3 and batch.loss_mask.sum().item() == 3
-    assert batch.legality_recorded[torch.arange(8)[None, :] < batch.lengths[:, None]].all()
-    keys = dict(zip(_domain(target, 8)["unit_ids"].tolist(), _domain(target, 8)["window_keys"].tolist(), strict=True))
-    for row, handle in enumerate(batch.unit_ids.tolist()):
-        episode_id, first, end = keys[handle]
-        episode = next(item for item in payload["episodes"] if item["episode_id"] == episode_id)
-        positions = episode["transition_ids"].tolist()
-        start, stop = positions.index(first), positions.index(end) + 1
-        size = stop - start
-        for field in ("observations", "next_observations", "actions", "dones", "next_action_masks"):
-            _same(getattr(batch, field)[row, :size], episode[field][start:stop])
-        for component in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-            presence = getattr(batch, f"{component}_present")[row]
-            assert presence[:size].tolist() == [episode[component] is not None] * size and not presence[size:].any()
-            if episode[component] is not None:
-                _same(getattr(batch, component)[row, :size], episode[component][start:stop])
-    uniform = SequentialReplayBuffer.for_replay(3, DEVICE, options=options, action_dim=12, legality_mode="captured")
-    uniform.load_from_serialized(payload, lineage=None)
-    _same(uniform.serialize(), original)
-    adopting = SequentialReplayBuffer(3, DEVICE)
-    adopting.load_from_serialized(target.serialize(), lineage=None)
-    _same(adopting.serialize(), target.serialize())
-    _same(payload, original)
-    assert hashlib.sha256((DATA / name).read_bytes()).hexdigest() == digest
-
-
-def test_historical5_inspection_and_uniform_adapters_remain_distinct(tmp_path):
+def test_unconfigured_transport_is_refused_and_uniform_windows_have_no_priority_state():
     old = SequentialReplayBuffer(8, DEVICE)
-    old.store_episode(_rows(2, component="rewards_shaping"))
+    old.store_episode(_rows(2))
     payload = old.serialize()
     qualified = _per(capacity=8)
-    qualified.load_from_serialized(payload, lineage=None)
-    assert qualified.retained_transitions == 0 and qualified.serialize()["priority_state"]["domains"] == []
-    assert qualified.readiness(_request(qualified, 2, minimum=1)).reason == "warmup"
-    archive = qualified.historical_archives[0]
-    _same(archive.original_state, payload)
-    _same(archive.query_rows(offset=0, limit=2)["observations"], payload["episodes"][0]["observations"])
-    exported = tmp_path / "archive.pt"
-    receipt = archive.export(exported)
-    assert receipt.row_count == 2 and receipt.source_digest == archive.source_digest and exported.is_file()
-    _atomic(qualified, lambda: qualified.load_for_mode(payload, requested_mode="recorded_full_resume", lineage=None))
+    _atomic(qualified, lambda: qualified.load_from_serialized(payload, lineage=None))
     _store(qualified, 1, start=77)
     assert qualified.sample_batch(_request(qualified, 8), lineage=None).observations[0, 0, 0].item() == 77
-    inspection = SequentialReplayBuffer(8, DEVICE)
-    inspection.load_from_serialized(payload, lineage=None)
-    inspection.store_episode(_rows(1, start=99))
-    envelope = inspection.serialize()
-    assert set(envelope) == {"inspection_kind", "inspection_version", "legacy_transport", "historical_archives"}
-    restored = SequentialReplayBuffer(8, DEVICE)
-    restored.load_from_serialized(envelope, lineage=None)
-    assert restored.retained_transitions == 0 and len(restored.historical_archives) == 1
-    assert restored.sample_sequences(2, 1, lineage=None)["observations"][:, :, 0].tolist() == [[99.0], [99.0]]
-    _same(restored.serialize(), envelope)
-    _atomic(qualified, lambda: qualified.load_from_serialized(envelope, lineage=None))
-    for adapter in ("legacy_episode_length_with_replacement", "uniform_windows_with_replacement"):
-        options = _options(sequence="fixed_full").model_copy(update={"uniform_sequence_adapter": adapter})
-        uniform = SequentialReplayBuffer.for_replay(8, DEVICE, options=options, action_dim=3, legality_mode="captured")
-        _store(uniform, 2)
-        _store(uniform, 4, start=5)
-        sampled = uniform.sample_batch(_request(uniform, 2, 8), lineage=None)
-        assert sampled.sampling.mode == adapter and uniform.serialize()["format_version"] == 6
-        want = 1 / (sampled.sampling.population_size * sampled.sampling.conditional_draw_probabilities)
-        np.testing.assert_allclose(sampled.weights, want, rtol=1e-13)
-        assert "priority_state" not in uniform.serialize()
-    unconstrained = SequentialReplayBuffer.for_replay(8, DEVICE, options=_options(), action_dim=3, legality_mode="unconstrained")
+    options = _uniform_options(sequence="fixed_full")
+    uniform = SequentialReplayBuffer.for_replay(8, DEVICE, options=options, action_dim=3, legality_mode="captured")
+    _store(uniform, 2)
+    _store(uniform, 4, start=5)
+    sampled = uniform.sample_batch(_request(uniform, 2, 8), lineage=None)
+    assert not hasattr(sampled.sampling, "mode") and uniform.serialize()["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
+    np.testing.assert_allclose(sampled.weights, 1.0, rtol=1e-13)
+    assert "priority_state" not in uniform.serialize()
+    unconstrained = SequentialReplayBuffer.for_replay(8, DEVICE, options=_uniform_options(), action_dim=3, legality_mode="unconstrained")
     unconstrained.store_episode(_rows(1))
     assert unconstrained.sample_batch(_request(unconstrained, 8), lineage=None).next_action_masks[0, 0].all()
 
@@ -644,7 +576,7 @@ def test_historical5_inspection_and_uniform_adapters_remain_distinct(tmp_path):
         {"annealing": 1},
         {"origin": ""},
         {"capacity": True},
-        {"options": ReplayOptions()},
+        {"options": {}},
     ],
 )
 def test_invalid_factory_arguments_do_not_mutate_caller_rng(arguments):
@@ -658,9 +590,9 @@ def test_invalid_factory_arguments_do_not_mutate_caller_rng(arguments):
 
 def test_explicit_inactive_horizon_unsupported_codec_and_early_target_refusal():
     buffer = _per(beta=0.3, horizon=7, tick=100)
-    buffer.set_vector_tick(101)
+    buffer.set_completed_episodes(101)
     state = buffer.serialize()["priority_state"]
-    assert state["beta"] == 0.3 and state["beta_vector_tick_horizon"] == 7
+    assert state["beta"] == 0.3 and state["beta_episode_horizon"] == 7
 
     class Unsupported(np.random.PCG64):
         pass
@@ -669,7 +601,7 @@ def test_explicit_inactive_horizon_unsupported_codec_and_early_target_refusal():
         _per(rng=np.random.Generator(Unsupported(1)))
     _store(buffer, 2)
     buffer.sample_batch(_request(buffer, 2), lineage=None)
-    uniform = SequentialReplayBuffer.for_replay(32, DEVICE, options=_options(), action_dim=3, legality_mode="captured")
+    uniform = SequentialReplayBuffer.for_replay(32, DEVICE, options=_uniform_options(), action_dim=3, legality_mode="captured")
     _store(uniform, 1, start=9)
     _atomic(uniform, lambda: uniform.validate_serialized(buffer.serialize(), expected_obs_dim=2))
     incompatible = _per(alpha=0.5, beta=0.3, horizon=7)

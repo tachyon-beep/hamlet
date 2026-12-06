@@ -16,6 +16,10 @@ import numpy as np
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA
+from townlet.universe.compiled import COMPILED_SCHEMA_VERSION
+
 IDS = ("orchard-west", "river-house")
 SEED = 479
 CLOCK_UNITS = (
@@ -38,7 +42,7 @@ def compiled():
         primary_level="L0_test",
         use_cache=False,
     )
-    assert result.to_dict()["compiled_schema_version"] == "1.42"
+    assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
     return result
 
 
@@ -63,53 +67,15 @@ def _env(compiled, order=IDS):
 
 
 def _baseline_inputs(compiled):
-    from townlet.config.drive_as_code import IntrinsicStrategyConfig
-    from townlet.config.training_v2_config import TrainingV2Config
-
-    selected = compiled.get_level("L0_test")
-    drive = selected.drive.intrinsic.model_dump()
-    drive.update(strategy="none", base_weight=0.0, apply_modifiers=[])
-    return {
-        "drive_intrinsic": IntrinsicStrategyConfig.model_validate(drive),
-        "training_input": TrainingV2Config.model_validate(selected.training.model_dump()),
-    }
+    return _selected_inputs(compiled, family="none", scope="shared")
 
 
 def _selected_inputs(compiled, *, family, scope):
-    from townlet.config.bac_options import BaCOptions
-    from townlet.config.drive_as_code import IntrinsicStrategyConfig
-    from townlet.config.training_v2_config import TrainingV2Config
 
     selected = compiled.get_level("L0_test")
-    drive = selected.drive.intrinsic.model_dump()
-    drive.update(strategy=family, base_weight=0.0 if family == "none" else 0.4, apply_modifiers=[])
-    training = selected.training.model_dump()
-    training["replay_buffer"]["batch_size"] = 2
-    training["intrinsic"]["rnd"].update(feature_dim=4, learning_rate=0.001)
-    training["intrinsic"].update(initial_weight=0.4, survival_window=10, min_survival_fraction=0.01)
-    training["intrinsic"]["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training["training_loop"]["max_steps_per_episode"] = 20
-    options = {
-        "curiosity_scope": {"scope": scope, "seed_policy": "legacy_shared_v1" if scope == "shared" else "world_id_derived_v1"},
-        "provider_parameter_source": "training",
-        "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-        "providers": {
-            "count_based": {"quantization_width": 0.125, "max_entries": 4},
-            "icm": {
-                "feature_dim": 4,
-                "hidden_dim": 8,
-                "learning_rate": 0.001,
-                "inverse_weight": 0.8,
-                "forward_weight": 0.2,
-                "training_batch_size": 2,
-                "max_pending_transitions": 4,
-            },
-        },
-    }
-    training["bac_options"] = BaCOptions.model_validate(options).model_dump()
     return {
-        "drive_intrinsic": IntrinsicStrategyConfig.model_validate(drive),
-        "training_input": TrainingV2Config.model_validate(training),
+        "drive_intrinsic": declare_intrinsic(family, scope=scope, base_weight=0.4, min_survival_fraction=0.01, max_entries=4),
+        "learner_input": selected.learner,
     }
 
 
@@ -185,14 +151,10 @@ class _Sink:
 
 
 class _Run:
-    def __init__(self, env, bootstrap=True, *, drive_intrinsic, training_input):
+    def __init__(self, env, bootstrap=True, *, drive_intrinsic, learner_input):
         from townlet.agent.network_factory import NetworkFactory
         from townlet.agent.optimizer_factory import OptimizerFactory
-        from townlet.config.bac_options import resolve_bac_options
-        from townlet.config.brain_config import apply_training_overrides
-        from townlet.config.drive_as_code import IntrinsicStrategyConfig
         from townlet.config.exploration_policy import build_exploration, resolve_exploration_policy
-        from townlet.config.training_v2_config import TrainingV2Config
         from townlet.curriculum.factory import build_curriculum
         from townlet.environment.vectorized_env import WorldReceiptIssuer
         from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
@@ -201,37 +163,30 @@ class _Run:
 
         self.env = env
         self.boundary = self.population = self
-        assert isinstance(drive_intrinsic, IntrinsicStrategyConfig)
-        assert isinstance(training_input, TrainingV2Config)
-        authored = training_input.model_dump()
-        authored["population"]["size"] = env.num_agents
-        authored["seed"] = env.vfs_random_state()["training_seed"]
-        training = TrainingV2Config.model_validate(authored)
-        options = resolve_bac_options(training.bac_options, training=training).options
-        brain = apply_training_overrides(env.universe.brain, training)
-        assert brain.architecture.token_set is not None
-        self.q = NetworkFactory.build_token_set(
-            config=brain.architecture.token_set, action_dim=env.action_dim, token_spec=env.token_spec
-        ).to(env.device)
-        self.optimizer, self.scheduler = OptimizerFactory.build(config=brain.optimizer, parameters=self.q.parameters())
-        self.replay_capacity = brain.replay.capacity
-        self.replay = ReplayBuffer(capacity=self.replay_capacity, device=env.device)
-        effective = env.universe.effective_run
-        self.curriculum = build_curriculum(
-            training, curriculum_options=effective.options.curriculum, static_policy=effective.static_policy, device=env.device
+        seed = env.vfs_random_state()["training_seed"]
+        learner = learner_input
+        brain = env.universe.brain
+
+        self.q = NetworkFactory.build(brain, obs_dim=env.token_spec.total_dims, action_dim=env.action_dim, token_spec=env.token_spec).to(
+            env.device
         )
+        self.optimizer, self.scheduler = OptimizerFactory.build(config=learner.optimizer, parameters=self.q.parameters())
+        self.replay_capacity = learner.replay.capacity
+        self.replay = ReplayBuffer(capacity=self.replay_capacity, device=env.device)
+        self.curriculum = build_curriculum()
         self.curriculum.initialize_population(env.num_agents)
         self.policy = resolve_exploration_policy(
             drive_intrinsic=drive_intrinsic,
-            training=training,
-            options=options,
+            behaviour=learner.behaviour,
+            worlds=env.num_agents,
+            max_episode_length=20,
         )
         descriptor = WorldCuriosityDescriptor.from_policy(
             self.policy,
             world_ids=env.world_ids,
             observation_dim=env.observation_dim,
             action_dim=env.action_dim,
-            training_seed=training.seed,
+            training_seed=seed,
         )
         self.bank = self.bank_issuer = None
         self.reports = []
@@ -284,7 +239,7 @@ class _Run:
         env.set_exploration_runtime(exploration=self.runtime, claim_vector_step=self.claim_vector_step)
         self.authority = env.bind_boundary_authority(owner=self, role_owners=self.roles)
         if bootstrap:
-            self.release = env.install_boundary_release(self.authority.bootstrap(first_batch_episode=1))
+            self.release = env.install_boundary_release(self.authority.bootstrap())
 
     def capture_bank(self, bank):
         from townlet.environment.vectorized_env import WorldReceiptIssuer
@@ -400,7 +355,8 @@ class _Run:
         self.retired = retired_world_ids
         self.episode_horizon = self.control_horizon
         self.reward_totals = {
-            name: torch.zeros(self.env.num_agents, device=self.env.device) for name in ("total", "extrinsic", "intrinsic", "shaping")
+            name: torch.zeros(self.env.num_agents, device=self.env.device, dtype=torch.float64)
+            for name in ("total", "extrinsic", "intrinsic", "shaping")
         }
         intent = self.receipt(
             "initial_participation_intent",
@@ -539,7 +495,6 @@ class _Run:
         return record["tick"]
 
     def step(self):
-        from townlet.training.state import RewardTensor
 
         self.check_current()
         masks = self.env.get_action_masks()
@@ -558,12 +513,7 @@ class _Run:
                 self.replay.push_recorded(
                     predecessor[active],
                     actions[active],
-                    RewardTensor.from_dac(
-                        rewards[active],
-                        extrinsic=components["extrinsic"][active],
-                        intrinsic=components["intrinsic"][active],
-                        shaping=components["shaping"][active],
-                    ),
+                    rewards[active],
                     observations[active],
                     dones[active],
                     info["successor_action_masks"][active],
@@ -602,6 +552,7 @@ class _Run:
         return self.receipt("empty_episode", accepted=accepted, participated_world_ids=(), events=())
 
     def observed_outcomes(self, batch, participants):
+        from townlet.environment.reward_ledger import derive_composition
         from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome
 
         self.check_current()
@@ -614,6 +565,8 @@ class _Run:
             LaneOutcome(
                 outcome=EpisodeCompletion(
                     agent_idx=row,
+                    terminal=None,
+                    terminal_outcome=None,
                     reason="cap",
                     survival_time=int(self._counts[row]),
                     final_observation=self.current_obs[row].detach().cpu().clone(),
@@ -625,6 +578,9 @@ class _Run:
                 reward_extrinsic=float(self.reward_totals["extrinsic"][row]),
                 reward_intrinsic=float(self.reward_totals["intrinsic"][row]),
                 reward_shaping=float(self.reward_totals["shaping"][row]),
+                reward_composition=derive_composition(
+                    *(float(self.reward_totals[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
+                ),
                 policy_entropy=0.0,
                 world_id=wid,
                 world_episode_seq=self.accepted.world_episode_seqs[row],
@@ -753,7 +709,7 @@ class _Run:
                 state=states[name],
                 role=name,
                 semantic_execution_identity=self.env.semantic_execution_identity,
-                bootstrap_first_batch=1,
+                bootstrap_first_batch=0,
                 world_binding=self.env.world_ids,
             )
             for name in ("population", "curriculum", "exploration", "network", "optimizer", "scheduler", "replay", "selection")
@@ -761,7 +717,7 @@ class _Run:
         owners = self.boundary.receipt(
             "initial_owners",
             semantic_execution_identity=self.env.semantic_execution_identity,
-            bootstrap_first_batch=1,
+            bootstrap_first_batch=0,
             world_binding=self.env.world_ids,
             **owner_fields,
         )
@@ -782,8 +738,8 @@ class _Run:
         )
 
 
-def _restore(compiled, state, order, *, runtime_state, component_ledger, component_state, drive_intrinsic, training_input):
-    run = _Run(_env(compiled, order), bootstrap=False, drive_intrinsic=drive_intrinsic, training_input=training_input)
+def _restore(compiled, state, order, *, runtime_state, component_ledger, component_state, drive_intrinsic, learner_input):
+    run = _Run(_env(compiled, order), bootstrap=False, drive_intrinsic=drive_intrinsic, learner_input=learner_input)
     prepared = run.env.prepare_world_restore(
         kind=state["kind"],
         state=state,
@@ -860,7 +816,7 @@ def test_invalid_binding_precedes_constructor_randomness(compiled, monkeypatch, 
     def forbidden(*args, **kwargs):
         pytest.fail("invalid constructor binding reached random layout")
 
-    monkeypatch.setattr(VectorizedHamletEnv, "randomize_affordance_positions", forbidden)
+    monkeypatch.setattr(VectorizedHamletEnv, "_place_episode_layout", forbidden)
     before = torch.get_rng_state().clone()
     with pytest.raises((TypeError, ValueError)):
         _env(compiled, order)
@@ -880,12 +836,12 @@ def test_real_env_requires_explicit_roster_seed_binding(compiled):
 def test_reservation_and_failed_preflight_are_pure(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
     before = _state(run.env)
-    first = run.env.prepare_episode(batch_episode=1, release=run.release)
-    second = run.env.prepare_episode(batch_episode=1, release=run.release)
+    first = run.env.prepare_episode(batch_episode=0, release=run.release)
+    second = run.env.prepare_episode(batch_episode=0, release=run.release)
     assert first.world_ids == second.world_ids == IDS
     assert first.world_episode_seqs == second.world_episode_seqs == (1, 1)
     foreign = _Run(_env(compiled), **_baseline_inputs(compiled))
-    foreign_reservation = foreign.env.prepare_episode(batch_episode=1, release=foreign.release)
+    foreign_reservation = foreign.env.prepare_episode(batch_episode=0, release=foreign.release)
     before = _state(run.env)
     with pytest.raises(ValueError):
         run.env.validate_episode_reservation(foreign_reservation)
@@ -901,12 +857,12 @@ def test_authority_bootstrap_binding_and_consumption(compiled):
     with pytest.raises(ValueError):
         run.env.bind_boundary_authority(owner=_Sink(), role_owners=run.roles)
     _same(before, _state(run.env))
-    reservation, reset = run.reset(1, retired_world_ids=())
+    reservation, reset = run.reset(0, retired_world_ids=())
     assert reset.accepted.world_episode_seqs == (1, 1)
     with pytest.raises(ValueError):
-        run.authority.bootstrap(first_batch_episode=1)
+        run.authority.bootstrap()
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=2, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release)
     assert run.env.reset(reservation=reservation) is reset
 
 
@@ -920,7 +876,7 @@ def test_reset_retry_after_rollout_owns_original_observation(compiled, monkeypat
         return original()
 
     monkeypatch.setattr(run.env, "_get_observations", observed)
-    reservation, receipt = run.reset(1, retired_world_ids=())
+    reservation, receipt = run.reset(0, retired_world_ids=())
     initial = receipt.observation.clone()
     receipt.observation.fill_(1234)
     _same(initial, receipt.observation)
@@ -935,7 +891,7 @@ def test_reset_retry_after_rollout_owns_original_observation(compiled, monkeypat
 
 def test_activation_requires_owned_matching_receipts(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=1, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
     reset = run.env.reset(reservation=reservation)
     accepted = reset.accepted
     run.adopt_reset(reservation, reset, retired_world_ids=())
@@ -955,7 +911,7 @@ def test_activation_requires_owned_matching_receipts(compiled):
 
 def test_late_reset_failure_quarantines_without_false_rollback(compiled, monkeypatch):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=1, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
 
     def fail_late():
         raise RuntimeError("injected late encoding failure")
@@ -973,25 +929,25 @@ def test_late_reset_failure_quarantines_without_false_rollback(compiled, monkeyp
         run.initial()
     # No assertion of simulator or RNG rollback: reconstruction is the recovery.
     fresh = _Run(_env(compiled), **_baseline_inputs(compiled))
-    assert fresh.reset(1, retired_world_ids=())[1].accepted.world_episode_seqs == (1, 1)
+    assert fresh.reset(0, retired_world_ids=())[1].accepted.world_episode_seqs == (1, 1)
 
 
 def test_close_alone_blocks_save_next_release_is_save_independent(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     run.step()
-    prepared, closure, dispositions = run.close(1, run.env.world_ids)
+    prepared, closure, dispositions = run.close(0, run.env.world_ids)
     before = _state(run.env)
     assert run.env.close_episode(prepared, dispositions=dispositions) is closure
     _same(before, _state(run.env))
     with pytest.raises(ValueError):
-        run.completed((1,))
+        run.completed((0,))
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=2, release=run.release)
-    run.release_closed(1, closure, dispositions)
+        run.env.prepare_episode(batch_episode=1, release=run.release)
+    run.release_closed(0, closure, dispositions)
     assert run.env.install_boundary_release(run.release) is run.release
     # No checkpoint call between release and the next successful reset.
-    assert run.reset(2, retired_world_ids=())[1].accepted.world_episode_seqs == (2, 2)
+    assert run.reset(1, retired_world_ids=())[1].accepted.world_episode_seqs == (2, 2)
 
 
 def test_wrong_release_and_changed_disposition_are_pure(compiled):
@@ -1001,16 +957,16 @@ def test_wrong_release_and_changed_disposition_are_pure(compiled):
     with pytest.raises(ValueError):
         run.env.install_boundary_release(foreign.release)
     _same(before, _state(run.env))
-    run.reset(1, retired_world_ids=(IDS[1],))
+    run.reset(0, retired_world_ids=(IDS[1],))
     run.step()
-    prepared, closure, dispositions = run.close(1, (IDS[0],))
+    prepared, closure, dispositions = run.close(0, (IDS[0],))
     before = _state(run.env)
     forged = replace(run.role_receipt("curiosity", "prepared_dispositions", **dispositions.payload))
     with pytest.raises((TypeError, ValueError)):
         run.env.prepare_episode_close(
             accepted=run.accepted,
             boundary_key=1,
-            completion_content=run.events[1],
+            completion_content=run.events[0],
             participated_world_ids=(IDS[0],),
             dispositions=forged,
         )
@@ -1020,7 +976,7 @@ def test_wrong_release_and_changed_disposition_are_pure(compiled):
 
 def test_empty_abandon_is_not_completion_or_initial(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=IDS)
+    run.reset(0, retired_world_ids=IDS)
     abandoned = run.env.abandon_episode(accepted=run.accepted, reason="empty_participation")
     assert run.env.abandon_episode(accepted=run.accepted, reason="empty_participation") is abandoned
     assert run.env.world_phase == "quarantined"
@@ -1030,12 +986,12 @@ def test_empty_abandon_is_not_completion_or_initial(compiled):
     with pytest.raises(ValueError):
         run.initial()
     with pytest.raises(ValueError):
-        run.env.prepare_episode(batch_episode=2, release=run.release)
+        run.env.prepare_episode(batch_episode=1, release=run.release)
 
 
 def test_participating_episode_cannot_claim_empty_abandon(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=(IDS[1],))
+    run.reset(0, retired_world_ids=(IDS[1],))
     run.step()
     before = _state(run.env)
     with pytest.raises(ValueError):
@@ -1049,7 +1005,7 @@ def test_initial_snapshot_repeat_restore_and_first_real_reset(compiled):
     state = run.initial()
     _same(state, run.initial())
     _same(before, _state(run.env))
-    assert state["schema"] == "world-lifecycle-v4" and state["kind"] == "INITIAL"
+    assert state["schema"] == WORLD_LIFECYCLE_SCHEMA and state["kind"] == "INITIAL"
     assert state["vfs_random_context"] == {
         "schema": "vfs-world-random-v1",
         "domain": "townlet.simulator.vfs.world-draw.v1",
@@ -1071,13 +1027,13 @@ def test_initial_snapshot_repeat_restore_and_first_real_reset(compiled):
         **_baseline_inputs(compiled),
     )
     assert restored.env.world_phase == "bootstrap-ready"
-    assert restored.reset(1, retired_world_ids=())[1].accepted.world_episode_seqs == (1, 1)
+    assert restored.reset(0, retired_world_ids=())[1].accepted.world_episode_seqs == (1, 1)
     with pytest.raises(ValueError):
         restored.initial()
     restored.step()
-    _, closure, dispositions = restored.close(1, restored.env.world_ids)
-    restored.release_closed(1, closure, dispositions)
-    assert restored.completed((1,))["kind"] == "COMPLETED"
+    _, closure, dispositions = restored.close(0, restored.env.world_ids)
+    restored.release_closed(0, closure, dispositions)
+    assert restored.completed((0,))["kind"] == "COMPLETED"
 
 
 @pytest.mark.parametrize(
@@ -1121,7 +1077,7 @@ def test_malformed_initial_restore_is_pure(compiled, field, value):
 def test_initial_restore_over_live_boundary_refuses(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
     state = run.initial()
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     before = _state(run.env)
     with pytest.raises(ValueError):
         run.env.prepare_world_restore(
@@ -1134,14 +1090,13 @@ def test_initial_restore_over_live_boundary_refuses(compiled):
     _same(before, _state(run.env))
 
 
-def test_two_boundaries_two_reorders_keep_historical_binding_verbatim(compiled):
+def test_two_boundaries_two_reorders_keep_only_the_latest_binding_verbatim(compiled):
     first = _Run(_env(compiled), **_baseline_inputs(compiled))
-    first.reset(1, retired_world_ids=())
+    first.reset(0, retired_world_ids=())
     first.step()
-    _, closure, dispositions = first.close(1, first.env.world_ids)
-    first.release_closed(1, closure, dispositions)
-    saved1 = first.completed((1,))
-    old_outcomes = deepcopy(first.outcomes[1])
+    _, closure, dispositions = first.close(0, first.env.world_ids)
+    first.release_closed(0, closure, dispositions)
+    saved1 = first.completed((0,))
     second = _restore(
         compiled,
         saved1,
@@ -1152,17 +1107,18 @@ def test_two_boundaries_two_reorders_keep_historical_binding_verbatim(compiled):
         **_baseline_inputs(compiled),
     )
     assert dict(second.env.accepted_episode_seqs) == dict.fromkeys(IDS, 1)
-    assert second.reset(2, retired_world_ids=(IDS[1],))[1].accepted.world_ids == tuple(reversed(IDS))
+    assert second.reset(1, retired_world_ids=(IDS[1],))[1].accepted.world_ids == tuple(reversed(IDS))
     second.step()
-    _, closure, dispositions = second.close(2, (IDS[0],))
-    second.release_closed(2, closure, dispositions)
-    saved2 = second.completed((1, 2))
+    _, closure, dispositions = second.close(1, (IDS[0],))
+    second.release_closed(1, closure, dispositions)
+    saved2 = second.completed((1,))
     assert saved2["vfs_random_context"]["training_seed"] == SEED
     assert saved2["vfs_random_context"]["world_ids"] == list(reversed(IDS))
     assert saved2["vfs_random_context"]["world_episode_seqs"] == [2, 2]
+    # Provenance is the boundary's own binding; it never grows with episodes run.
+    assert second.env.accepted_binding_batches() == (1,)
     assert saved2["accepted_bindings"] == [
-        {"batch_episode": 1, "world_ids": list(IDS), "world_episode_seqs": [1, 1]},
-        {"batch_episode": 2, "world_ids": list(reversed(IDS)), "world_episode_seqs": [2, 2]},
+        {"batch_episode": 1, "world_ids": list(reversed(IDS)), "world_episode_seqs": [2, 2]},
     ]
     third = _restore(
         compiled,
@@ -1173,13 +1129,13 @@ def test_two_boundaries_two_reorders_keep_historical_binding_verbatim(compiled):
         component_state=second.component_state(),
         **_baseline_inputs(compiled),
     )
-    restored_bindings = third.completed((1, 2))["accepted_bindings"]
+    restored_bindings = third.completed((1,))["accepted_bindings"]
     _same(saved2["accepted_bindings"], restored_bindings)
     by_batch = {binding["batch_episode"]: binding for binding in restored_bindings}
-    for event in old_outcomes + second.outcomes[2]:
+    for event in second.outcomes[1]:
         assert by_batch[event.batch_episode]["world_ids"][event.outcome.agent_idx] == event.world_id
         assert by_batch[event.batch_episode]["world_episode_seqs"][event.outcome.agent_idx] == event.world_episode_seq
-    next_receipt = third.reset(3, retired_world_ids=())[1].accepted
+    next_receipt = third.reset(2, retired_world_ids=())[1].accepted
     assert next_receipt.world_ids == IDS and next_receipt.world_episode_seqs == (3, 3)
     # No unequal-cursor fixture is passed off as reachable native history.
 
@@ -1187,12 +1143,12 @@ def test_two_boundaries_two_reorders_keep_historical_binding_verbatim(compiled):
 @pytest.mark.parametrize("damage", ["missing_latest", "duplicate_batch", "wrong_latest", "foreign_world", "bool_sequence"])
 def test_completed_binding_corruption_refuses_before_install(compiled, damage):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    for batch in (1, 2):
+    for batch in (0, 1):
         run.reset(batch, retired_world_ids=())
         run.step()
         _, closure, dispositions = run.close(batch, run.env.world_ids)
         run.release_closed(batch, closure, dispositions)
-    state = run.completed((1, 2))
+    state = run.completed((1,))
     if damage == "missing_latest":
         state["accepted_bindings"].pop()
     elif damage == "duplicate_batch":
@@ -1218,7 +1174,7 @@ def test_completed_binding_corruption_refuses_before_install(compiled, damage):
 
 def test_step_before_activation_and_changed_reservation_refuse(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    reservation = run.env.prepare_episode(batch_episode=1, release=run.release)
+    reservation = run.env.prepare_episode(batch_episode=0, release=run.release)
     run.env.reset(reservation=reservation)
     before = _state(run.env)
     with pytest.raises(ValueError):
@@ -1230,17 +1186,17 @@ def test_step_before_activation_and_changed_reservation_refuse(compiled):
 
 def test_empty_close_and_unknown_history_reference_refuse(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     before = _state(run.env)
     with pytest.raises(ValueError):
-        run.close(1, ())
+        run.close(0, ())
     _same(before, _state(run.env))
     run.step()
-    _, closure, dispositions = run.close(1, run.env.world_ids)
-    run.release_closed(1, closure, dispositions)
+    _, closure, dispositions = run.close(0, run.env.world_ids)
+    run.release_closed(0, closure, dispositions)
     before = _state(run.env)
     with pytest.raises(ValueError):
-        run.completed((1, 12))
+        run.completed((12,))
     _same(before, _state(run.env))
 
 
@@ -1303,14 +1259,14 @@ def test_restore_identity_and_kind_mismatch_refuse(compiled, mode):
 
 def test_foreign_boundary_effect_receipt_cannot_release(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     run.step()
-    _, closure, dispositions = run.close(1, run.env.world_ids)
+    _, closure, dispositions = run.close(0, run.env.world_ids)
     foreign = _Sink().receipt(
         "boundary_effects",
-        batch_episode=1,
+        batch_episode=0,
         accepted_identity=run.accepted,
-        completion_content=run.events[1],
+        completion_content=run.events[0],
         retirement_receipt=dispositions,
     )
     before = _state(run.env)
@@ -1322,15 +1278,15 @@ def test_foreign_boundary_effect_receipt_cannot_release(compiled):
 
 
 @pytest.mark.parametrize(
-    "field,value", [("batch_episode", True), ("batch_episode", 1.0), ("world_episode_seqs", [True, 1]), ("world_episode_seqs", [1.0, 1])]
+    "field,value", [("batch_episode", True), ("batch_episode", 0.0), ("world_episode_seqs", [True, 1]), ("world_episode_seqs", [1.0, 1])]
 )
 def test_last_closure_numeric_alias_refuses(compiled, field, value):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     run.step()
-    _, closure, dispositions = run.close(1, run.env.world_ids)
-    run.release_closed(1, closure, dispositions)
-    state = run.completed((1,))
+    _, closure, dispositions = run.close(0, run.env.world_ids)
+    run.release_closed(0, closure, dispositions)
+    state = run.completed((0,))
     state["last_closed_episode"][field] = value
     target = _Run(_env(compiled), bootstrap=False, **_baseline_inputs(compiled))
     before = _state(target.env)
@@ -1368,34 +1324,38 @@ def test_bound_outer_proof_rejects_wrong_child(compiled, monkeypatch, damage):
         with pytest.raises(ValueError):
             run.initial()
     else:
-        run.reset(1, retired_world_ids=())
+        run.reset(0, retired_world_ids=())
         run.step()
-        _, closure, dispositions = run.close(1, run.env.world_ids)
+        _, closure, dispositions = run.close(0, run.env.world_ids)
         before = _state(run.env)
         with pytest.raises(ValueError):
-            run.release_closed(1, closure, dispositions)
+            run.release_closed(0, closure, dispositions)
     _same(before, _state(run.env))
 
 
 def test_prepared_close_refuses_intervening_rollout(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
     run.control_horizon = 2  # Genuine further A rollout is within the declared cap.
-    run.reset(1, retired_world_ids=(IDS[1],))
+    run.reset(0, retired_world_ids=(IDS[1],))
     run.step()
-    content = ((1, 0, IDS[0], 1, "interface-stale-preparation"),)
+    content = ((0, 0, IDS[0], 1, "interface-stale-preparation"),)
     # This negative isolates ENV's revision pin. A real BANK preparation blocks
     # further stepping; this local issuer-unit evidence cannot settle/release.
     dispositions = run.role_receipt(
         "curiosity",
         "prepared_dispositions",
         accepted=run.accepted,
-        boundary_key=1,
+        boundary_key=run.accepted.batch_episode,
         completion_content=content,
         participated_world_ids=(IDS[0],),
         dispositions=((IDS[0], "completed"), (IDS[1], "retired_nonparticipating")),
     )
     prepared = run.env.prepare_episode_close(
-        accepted=run.accepted, boundary_key=1, completion_content=content, participated_world_ids=(IDS[0],), dispositions=dispositions
+        accepted=run.accepted,
+        boundary_key=run.accepted.batch_episode,
+        completion_content=content,
+        participated_world_ids=(IDS[0],),
+        dispositions=dispositions,
     )
     run.step()
     assert run.env.step_counts.tolist() == [2, 0]
@@ -1407,7 +1367,7 @@ def test_prepared_close_refuses_intervening_rollout(compiled):
 
 def test_closure_installed_before_acknowledgement_retries_once(compiled, monkeypatch):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     run.step()
     original = run.env.close_episode
     captured = []
@@ -1425,15 +1385,15 @@ def test_closure_installed_before_acknowledgement_retries_once(compiled, monkeyp
 
     monkeypatch.setattr(run.env, "close_episode", interrupted)
     with pytest.raises(RuntimeError, match="after closure installation"):
-        run.close(1, run.env.world_ids)
+        run.close(0, run.env.world_ids)
     prepared, kwargs, closure = captured[0]
     before = _state(run.env)
     assert run.env.freeze_episode_close(prepared) is prepared
     assert original(prepared, **kwargs) is closure
     _same(before, _state(run.env))
     assert run.env.world_phase == "closed-awaiting-release"
-    run.release_closed(1, closure, closure.dispositions)
-    assert run.reset(2, retired_world_ids=())[1].accepted.world_episode_seqs == (2, 2)
+    run.release_closed(0, closure, closure.dispositions)
+    assert run.reset(1, retired_world_ids=())[1].accepted.world_episode_seqs == (2, 2)
 
 
 def test_component_two_cycles_capture_replay_then_single_service_and_earned_effects(compiled, monkeypatch):
@@ -1471,16 +1431,16 @@ def test_component_two_cycles_capture_replay_then_single_service_and_earned_effe
     monkeypatch.setattr(run.runtime, "reward", observed_reward)
     monkeypatch.setattr(run.replay, "push_recorded", observed_push)
     monkeypatch.setattr(run.runtime, "admit_and_service", observed_service)
-    for batch, retired, eligible_total in ((1, (IDS[1],), 1), (2, (), 3)):
+    for batch, retired, eligible_total in ((0, (IDS[1],), 1), (1, (), 3)):
         reservation, reset = run.reset(batch, retired_world_ids=retired)
-        assert reset.accepted.world_episode_seqs == (batch, batch)
-        assert run.env.global_tick == 0 and run.ledger.vector_ticks == batch - 1
+        assert reset.accepted.world_episode_seqs == (batch + 1, batch + 1)
+        assert run.env.global_tick == 0 and run.ledger.vector_ticks == batch
         predecessor = run.current_obs.clone()
         observation, total, dones, info, _ = run.step()
         active = info["active_on_entry"]
         _same(active, torch.tensor([wid not in retired for wid in IDS]))
         _same(info["step_counts"], active.to(torch.long))
-        assert run.env.global_tick == 1 and run.ledger.vector_ticks == batch
+        assert run.env.global_tick == 1 and run.ledger.vector_ticks == batch + 1
         assert run.ledger.eligible_transitions == eligible_total == run.replay.retained_transitions
         assert run.ledger.optimizer_updates == 0  # Real optimizer constructed; no invented learner update.
         _same(info["component_selection_epsilons"], run.runtime.epsilon_tensor(batch_size=run.env.num_agents, device=run.env.device))
@@ -1490,11 +1450,9 @@ def test_component_two_cycles_capture_replay_then_single_service_and_earned_effe
         for forwarded in (reward_call, service_call):
             assert forwarded["context"] is handoff.context and forwarded["stamp"] is handoff.stamp
             assert forwarded["accepted"] is reset.accepted
-        assert handoff.context.vector_tick == batch
+        assert handoff.context.vector_tick == batch + 1
         _same(captured[0], predecessor[active])
-        _same(captured[2].total, total[active])
-        for name in ("extrinsic", "intrinsic", "shaping"):
-            _same(getattr(captured[2], name), info["reward_components"][name][active])
+        _same(captured[2], total[active])
         _same(captured[3], observation[active])
         _same(captured[4], dones[active])
         _same(captured[5], info["successor_action_masks"][active])
@@ -1507,9 +1465,9 @@ def test_component_two_cycles_capture_replay_then_single_service_and_earned_effe
         assert run.runtime.epsilon == max(run.policy.epsilon_end, before * run.policy.epsilon_decay)
         effects = run.release_closed(batch, closure, dispositions)
         assert effects.payload["retirement_receipt"] is closure.dispositions
-        assert run.ledger.completed_batch_episodes == batch and len(calls) == batch * 3
-    assert run.completed((1, 2))["accepted_bindings"][-1]["world_episode_seqs"] == [2, 2]
-    assert set(run.committed_batches) == {1, 2}
+        assert run.ledger.completed_batch_episodes == batch + 1 and len(calls) == (batch + 1) * 3
+    assert run.completed((1,))["accepted_bindings"][-1]["world_episode_seqs"] == [2, 2]
+    assert set(run.committed_batches) == {0, 1}
 
 
 @pytest.mark.parametrize("damage", ["constructed", "copied", "foreign", "changed_actions", "reused"])
@@ -1517,7 +1475,7 @@ def test_component_step_registry_authenticates_identity_content_and_single_use(c
     from copy import copy
 
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=(IDS[1],))
+    run.reset(0, retired_world_ids=(IDS[1],))
     actions = run.env.get_action_masks().to(torch.long).argmax(dim=1)
     issued = run.prepare_step(actions)
     assert run.prepare_step(actions.clone()) is issued
@@ -1528,7 +1486,7 @@ def test_component_step_registry_authenticates_identity_content_and_single_use(c
         candidate = copy(issued)
     elif damage == "foreign":
         other = _Run(_env(compiled), **_baseline_inputs(compiled))
-        other.reset(1, retired_world_ids=(IDS[1],))
+        other.reset(0, retired_world_ids=(IDS[1],))
         candidate = other.prepare_step(actions)
     elif damage == "changed_actions":
         actions = (actions + 1) % run.env.action_dim
@@ -1544,7 +1502,7 @@ def test_component_step_registry_authenticates_identity_content_and_single_use(c
 
 def test_component_all_inactive_ordinary_step_is_separate_from_empty_abandonment(compiled):
     run = _Run(_env(compiled), **_baseline_inputs(compiled))
-    run.reset(1, retired_world_ids=IDS)
+    run.reset(0, retired_world_ids=IDS)
     _, rewards, _, info, _ = run.step()
     _same(rewards, torch.zeros(2))
     _same(info["active_on_entry"], torch.tensor([False, False]))
@@ -1564,7 +1522,7 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
     initial_runtime, zero_ledger = deepcopy(source.runtime.checkpoint_state()), source.ledger
     initial_component = source.component_state()
     captures = []
-    for batch, retired in ((1, (IDS[1],)), (2, ())):
+    for batch, retired in ((0, (IDS[1],)), (1, ())):
         source.reset(batch, retired_world_ids=retired)
         source.step()
         participants = tuple(wid for wid in IDS if wid not in retired)
@@ -1572,7 +1530,7 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
         source.release_closed(batch, closure, dispositions)
         captures.append(
             (
-                source.completed(tuple(range(1, batch + 1))),
+                source.completed((batch,)),
                 deepcopy(source.runtime.checkpoint_state()),
                 source.ledger,
                 source.component_state(),
@@ -1581,8 +1539,8 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
     earlier, latest = captures
     assert earlier[2].vector_ticks == 1 and earlier[2].eligible_transitions == 1
     assert latest[2].vector_ticks == 2 and latest[2].eligible_transitions == 3
-    assert latest[1]["cadence"]["last_committed"]["batch_episode"] == 2
-    _same(latest[1]["cadence"]["last_committed"]["completion_content"], source.events[2])
+    assert latest[1]["cadence"]["last_committed"]["batch_episode"] == 1
+    _same(latest[1]["cadence"]["last_committed"]["completion_content"], source.events[1])
     state, runtime_state, ledger, component = (
         (initial, initial_runtime, zero_ledger, initial_component) if damage == "initial_nonzero_ledger" else latest
     )
@@ -1622,10 +1580,10 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
     elif damage == "same_count_ledger":
         other = _Run(_env(compiled), **_baseline_inputs(compiled))
         other.control_horizon = 2
-        for batch in (1, 2):
+        for batch in (0, 1):
             other.reset(batch, retired_world_ids=())
             other.step()
-            if batch == 1:
+            if batch == 0:
                 other.step()
             _, closure, dispositions = other.close(batch, IDS)
             other.release_closed(batch, closure, dispositions)
@@ -1637,8 +1595,8 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
     targets, preparations, installations = [], [], []
     original_init = _Run.__init__
 
-    def observed_init(run, env, bootstrap=True, *, drive_intrinsic, training_input):
-        original_init(run, env, bootstrap=bootstrap, drive_intrinsic=drive_intrinsic, training_input=training_input)
+    def observed_init(run, env, bootstrap=True, *, drive_intrinsic, learner_input):
+        original_init(run, env, bootstrap=bootstrap, drive_intrinsic=drive_intrinsic, learner_input=learner_input)
         targets.append((run, _state(env), run.ledger))
         prepare_world = env.prepare_world_restore
         install_child, install_world = run.runtime.install_restore, env.install_world_restore

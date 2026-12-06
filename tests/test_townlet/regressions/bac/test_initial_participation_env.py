@@ -19,15 +19,13 @@ import numpy as np
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.optimizer_factory import OptimizerFactory
-from townlet.config.bac_options import resolve_bac_options
-from townlet.config.brain_config import apply_training_overrides
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
 from townlet.config.exploration_policy import build_exploration, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.factory import build_curriculum
+from townlet.environment.reward_ledger import derive_composition
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.training.clock_ledger import ClockLedger, PreparedVectorStep
@@ -86,11 +84,7 @@ class ComponentPopulation:
     def __init__(self, compiled: Any):
         self.device = torch.device("cpu")
         selected = compiled.get_level(compiled.metadata.primary_level)
-        authored = selected.training.model_dump()
-        authored["population"]["size"] = len(IDS)
-        authored["seed"] = SEED
-        training = TrainingV2Config.model_validate(authored)
-        options = resolve_bac_options(training.bac_options, training=training).options
+        learner = selected.learner
         self.env = compiled.create_environment(
             num_agents=len(IDS),
             level_name=compiled.metadata.primary_level,
@@ -99,23 +93,21 @@ class ComponentPopulation:
             training_seed=SEED,
             lane_world_ids=IDS,
         )
-        brain = apply_training_overrides(compiled.brain, training)
-        assert brain.architecture.token_set is not None
-        self.q = NetworkFactory.build_token_set(
-            config=brain.architecture.token_set, action_dim=self.env.action_dim, token_spec=self.env.token_spec
+        brain = compiled.brain
+
+        self.q = NetworkFactory.build(
+            brain, obs_dim=self.env.token_spec.total_dims, action_dim=self.env.action_dim, token_spec=self.env.token_spec
         ).to(self.device)
-        self.optimizer, self.scheduler = OptimizerFactory.build(config=brain.optimizer, parameters=self.q.parameters())
-        self.replay = ReplayBuffer(capacity=brain.replay.capacity, device=self.device)
-        effective = compiled.effective_run
-        self.curriculum = build_curriculum(
-            training, curriculum_options=effective.options.curriculum, static_policy=effective.static_policy, device=self.device
-        )
+        self.optimizer, self.scheduler = OptimizerFactory.build(config=learner.optimizer, parameters=self.q.parameters())
+        self.replay = ReplayBuffer(capacity=learner.replay.capacity, device=self.device)
+        self.curriculum = build_curriculum()
         self.curriculum.initialize_population(len(IDS))
         self.curriculum_issuer = WorldReceiptIssuer(owner=self.curriculum)
         policy = resolve_exploration_policy(
-            drive_intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0, apply_modifiers=[]),
-            training=training,
-            options=options,
+            drive_intrinsic=declare_intrinsic("none", scope="shared"),
+            behaviour=learner.behaviour,
+            worlds=len(IDS),
+            max_episode_length=selected.curriculum.curriculum.episode.time_limit,
         )
         self.policy = policy
         descriptor = WorldCuriosityDescriptor.from_policy(
@@ -167,7 +159,7 @@ class ComponentPopulation:
             "selection": self,  # Owns actual diagnostic epsilon telemetry supplied below.
         }
         self.authority = self.env.bind_boundary_authority(owner=self, role_owners=self.roles)
-        release = self.authority.bootstrap(first_batch_episode=0)
+        release = self.authority.bootstrap()
         self.env.install_boundary_release(release)
         self.reservation = self.env.prepare_episode(batch_episode=0, release=release)
         self.env.validate_episode_reservation(self.reservation)
@@ -502,15 +494,22 @@ def test_real_claim_validates_current_owned_reading_once_before_publication(
     assert rig.ledger.vector_ticks == 1 and rig.ledger.eligible_transitions == int(expected.sum())
 
 
-def test_validator_accepts_later_genuine_active_lane_terminal(compiled: Any) -> None:
-    """Comparing all future dones to the initial seal would reject lawful A retirement."""
+def test_validator_accepts_later_genuine_active_lane_terminal(compiled: Any, monkeypatch: Any) -> None:
+    """Comparing all future dones to the initial seal would reject a lawful later A terminal."""
     rig = ComponentPopulation(compiled)
-    rig.env.agent_lifespan = 1  # Explicit genuine ENV lifespan, not pre-step inactivity.
     rig.publish(prepare(rig))
     rig.activate()
+    depletion = type(rig.env)._apply_vtc_passive_depletion
+
+    def deplete(env: Any, *args: Any, **kwargs: Any) -> None:
+        # A's declared terminal condition fires inside its first eligible transition, not before it.
+        depletion(env, *args, **kwargs)
+        env.meters[0].zero_()
+
+    monkeypatch.setattr(type(rig.env), "_apply_vtc_passive_depletion", deplete)
     _, _, dones, info, _ = rig.step()
     equal(dones, torch.tensor([True, True]))
-    equal(info["newly_retired"], torch.tensor([True, False]))
+    equal(info["newly_terminal"], torch.tensor([True, False]))
     equal(info["step_counts"], torch.tensor([1, 0]))
     rig.env.validate_initial_participation(accepted=rig.accepted, participation=rig.participation, predecessor=rig.current_obs)
 
@@ -891,9 +890,9 @@ def test_claim_cleanup_cannot_resume_physics(compiled: Any, monkeypatch: Any, wi
     execute = rig.env._action_executor._execute_actions
     reward, service = rig.runtime.reward, rig.runtime.admit_and_service
 
-    def observed_reset() -> Any:
+    def observed_reset(draws: Any) -> Any:
         calls.append("registry")
-        return reset_tick()
+        return reset_tick(draws)
 
     def observed_execute(actions: Any) -> Any:
         calls.append("physics")
@@ -1152,9 +1151,14 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
         return rig
     observations, rewards, _, info, _ = rig.step()
     equal(rig.env.step_counts, torch.tensor([1, 0]))
+    total = float(rewards[0])
+    components = info["reward_components"]
+    extrinsic, intrinsic, shaping = (float(components[name][0]) for name in ("extrinsic", "intrinsic", "shaping"))
     event = LaneOutcome(
         outcome=EpisodeCompletion(
             agent_idx=0,
+            terminal=None,
+            terminal_outcome=None,
             reason="cap",
             survival_time=1,
             final_observation=observations[0].detach().cpu().clone(),
@@ -1162,10 +1166,11 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
         ),
         batch_episode=rig.accepted.batch_episode,
         planned_horizon=1,
-        reward_total=float(rewards[0]),
-        reward_extrinsic=float(info["reward_components"]["extrinsic"][0]),
-        reward_intrinsic=float(info["reward_components"]["intrinsic"][0]),
-        reward_shaping=float(info["reward_components"]["shaping"][0]),
+        reward_total=total,
+        reward_extrinsic=extrinsic,
+        reward_intrinsic=intrinsic,
+        reward_shaping=shaping,
+        reward_composition=derive_composition(total, extrinsic, intrinsic, shaping),
         policy_entropy=0.0,  # The real component control always chooses WAIT, not a Q policy.
         world_id=IDS[0],
         world_episode_seq=rig.accepted.world_episode_seqs[0],

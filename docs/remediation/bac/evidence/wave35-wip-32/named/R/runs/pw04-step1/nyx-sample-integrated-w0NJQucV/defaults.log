@@ -1,8 +1,0 @@
-Scanning 204 Python file(s)...
-Progress: 1/204 files scannedProgress: 10/204 files scannedProgress: 20/204 files scannedProgress: 30/204 files scannedProgress: 40/204 files scannedProgress: 50/204 files scannedProgress: 60/204 files scannedProgress: 70/204 files scannedProgress: 80/204 files scannedProgress: 90/204 files scannedProgress: 100/204 files scannedProgress: 110/204 files scannedProgress: 120/204 files scannedProgress: 130/204 files scannedProgress: 140/204 files scannedProgress: 150/204 files scannedProgress: 160/204 files scannedProgress: 170/204 files scannedProgress: 180/204 files scannedProgress: 190/204 files scannedProgress: 200/204 files scannedProgress: 204/204 files scanned
-Loaded 106 whitelist pattern(s) from .defaults-whitelist.txt
-  - 97 structural pattern(s)
-  - 9 line-based pattern(s)
-No defaults detected. Clean.
-(601 violation(s) whitelisted)
-Ratchet: 601 whitelisted violation(s) exceed the ceiling of 600 in .defaults-ratchet. A new default landed in a waived file; remove it (run with --show-whitelisted to list them).

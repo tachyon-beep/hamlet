@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_native_rng_state.py::test_device_inventory_is_exact_before_runtime_initialization[devices4]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "E   ModuleNotFoundError: No module named 'townlet.training.native_rng'",
-  "candidate_tree": "7452243522ed237f42bb25c64c18c9b198cdf2de"
-}

@@ -55,7 +55,7 @@ class TestEnvironmentBoundaryProperties:
         seed_all(42)
         env = make_vectorized_env_from_pack(
             Path("configs/default_curriculum"),
-            level_name="L0_0_minimal",
+            level_name="L1_full_observability",
             num_agents=1,
             device=torch.device("cpu"),
         )
@@ -100,7 +100,7 @@ class TestEnvironmentBoundaryProperties:
         seed_all(42)
         env = make_vectorized_env_from_pack(
             Path("configs/default_curriculum"),
-            level_name="L0_0_minimal",
+            level_name="L1_full_observability",
             num_agents=num_agents,
             device=torch.device("cpu"),
         )
@@ -141,7 +141,7 @@ class TestEnvironmentBoundaryProperties:
         seed_all(42)
         env = make_vectorized_env_from_pack(
             Path(config_name),
-            level_name="L0_0_minimal",
+            level_name="L1_full_observability",
             num_agents=num_agents,
             device=torch.device("cpu"),
         )

@@ -19,8 +19,11 @@ def boundary():
 
 
 def test_current_artifact_requires_native_boundary_field():
-    assert "native_boundary" in checkpoint_utils.DEMO_CHECKPOINT_KEYS
-    assert checkpoint_utils.CHECKPOINT_FORMAT_VERSION == 10
+    payload = dict.fromkeys(checkpoint_utils.DEMO_CHECKPOINT_KEYS)
+    payload["version"] = checkpoint_utils.CHECKPOINT_FORMAT_VERSION
+    del payload["native_boundary"]
+    with pytest.raises(ValueError, match=r"missing=\['native_boundary'\]"):
+        checkpoint_utils.validate_demo_checkpoint_payload(payload)
 
 
 def test_native_boundary_outer_validation_is_observational():
@@ -55,14 +58,13 @@ def test_runtime_fields_accept_current_world_vfs_state():
 
     context = VFSWorldContext(training_seed=42, world_ids=("native-world",), world_episode_seqs=(3,))
     payload = {
-        "substrate_metadata": {"position_dim": 2, "substrate_type": "Grid2DSubstrate"},
         "agent_ids": ["agent_0"],
         "epsilon": 0.25,
         "completed_live_agent_steps": 123,
         "vfs_persistent_state": {},
         "vfs_random_state": VFSRandomness(context=context).state(),
     }
-    checkpoint_utils.validate_demo_checkpoint_runtime_fields(payload, position_dim=2, substrate_type="Grid2DSubstrate", num_agents=1)
+    checkpoint_utils.validate_demo_checkpoint_runtime_fields(payload, num_agents=1)
 
 
 def test_native_boundary_refuses_conflicting_outer_vfs_state():
@@ -74,3 +76,7 @@ def test_native_boundary_refuses_conflicting_outer_vfs_state():
     state["world_state"]["vfs_random_context"] = current
     with pytest.raises(ValueError):
         checkpoint_utils.validate_demo_native_boundary({"native_boundary": state, "vfs_random_state": wrong}, cuda_devices=())
+
+
+def test_checkpoint_schema_does_not_store_config_directory():
+    assert "config_dir" not in checkpoint_utils.DEMO_CHECKPOINT_KEYS

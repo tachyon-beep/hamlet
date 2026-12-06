@@ -23,13 +23,15 @@ cannot be inlined is refused, because tick state is reset before any consumer ru
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields, replace
+from copy import copy
+from dataclasses import dataclass, field, fields, replace
 from enum import StrEnum
 from typing import Any, Protocol
 
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import ASTNode, PathAccess, Variable, read_paths
-from townlet.world.expression.functions import REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, unserved_requirement
+from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
+from townlet.world.expression.functions import REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, FunctionFacts, unserved_requirement
 from townlet.world.expression.references import (
     EFFECT_LOCALS,
     ENGINE_AGENT_ID,
@@ -58,6 +60,7 @@ __all__ = [
     "SPELLING_RULE",
     "TRANSITION_WRITE",
     "CommandSymbols",
+    "ExpansionDepthError",
     "ExpressionSource",
     "Namespace",
     "ReadContext",
@@ -66,7 +69,6 @@ __all__ = [
     "SymbolKind",
     "expression_sources",
     "inline_expression_reads",
-    "substitute_reads",
 ]
 
 
@@ -78,6 +80,13 @@ SPELLING_RULE = (
 
 class SpellingError(ValueError):
     """A reference spelling a context does not accept; the message names the one to use."""
+
+
+class ExpansionDepthError(SpellingError):
+    """A read would exceed the consumer's AST depth budget after substitution."""
+
+    def __init__(self) -> None:
+        super().__init__(f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH} after expression variable substitution")
 
 
 class SymbolKind(StrEnum):
@@ -158,7 +167,7 @@ ANY_ITEM = ItemBinding(None)
 class ReadContext:
     """What one consumer's runtime serves."""
 
-    label: str
+    label: str = field(metadata={"identity": False})
     variable_scopes: frozenset[VariableScope]
     meters: bool
     item: ItemBinding | None
@@ -194,6 +203,16 @@ AGENT_EXPRESSION = ReadContext(
     locals={},
     carries=_EVERY_REQUIREMENT,
 )
+
+
+def profile_read_context(scope: VariableScope) -> ReadContext:
+    if scope == VariableScope.GLOBAL:
+        return GLOBAL_EXPRESSION
+    if scope == VariableScope.AGENT:
+        return AGENT_EXPRESSION
+    raise ValueError(f"No variable expression evaluator for scope {scope.value!r}")
+
+
 TRANSITION_WRITE = ReadContext(
     label="a transition write or rule",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),
@@ -216,6 +235,15 @@ SPAWN_PREDICATE = ReadContext(
 )
 """A spawn predicate's runtime context (``townlet.items.manager.SpawnPredicateReads``) is
 bound to no world stream, so a draw belongs in an expression variable it reads by name."""
+TERMINAL_PREDICATE = ReadContext(
+    label="a terminal predicate or reward",
+    variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
+    meters=True,
+    item=None,
+    engine={},
+    locals={},
+    carries=frozenset(),
+)
 INTERACTION_PIPELINE = ReadContext(
     label="an interaction pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -285,6 +313,7 @@ class Namespace:
         ``variables`` (the registry stores it as a global) is dropped. Any other reserved
         name refuses here as well as at its declaration.
         """
+        self.function_facts: FunctionFacts | None = None
         self._variables: dict[str, Symbol] = {}
         for name, scope, declared_type in variables:
             if name == ENGINE_TICK:
@@ -296,6 +325,11 @@ class Namespace:
         self._item_profiles: dict[str, dict[str, str]] = {
             profile: {name: _expression_type(item_type) for name, item_type in state.items()} for profile, state in item_profiles.items()
         }
+
+    def with_function_facts(self, facts: FunctionFacts) -> Namespace:
+        namespace = copy(self)
+        namespace.function_facts = facts
+        return namespace
 
     @classmethod
     def of_registry(
@@ -449,6 +483,8 @@ class Namespace:
         if symbol.kind == SymbolKind.METER:
             return f"which {context.label} cannot read."
         assert symbol.scope is not None
+        if context is GLOBAL_EXPRESSION and symbol.scope == VariableScope.AGENT:
+            return "declared scope 'agent'; a global expression cannot widen to per-agent state."
         readable = ", ".join(sorted(scope.value for scope in context.variable_scopes))
         return f"declared scope '{symbol.scope.value}', which {context.label} cannot read (it reads {readable} variables)."
 
@@ -502,12 +538,18 @@ class CommandSymbols:
 
 
 @dataclass(frozen=True)
+class _Expansion:
+    ast: ASTNode
+    depth: int
+
+
+@dataclass(frozen=True)
 class ExpressionSource:
     """An expression variable as a consumer reads it.
 
     An expression variable is a name for a function of state. A consumer that reads one
     reads that function evaluated on the state the consumer sees, not the value the last
-    profile evaluation stored: ``ast`` (the expression with every inlinable expression
+    profile evaluation stored: ``expansion.ast`` (the expression with every inlinable expression
     variable it reads substituted, recursively) is substituted into the consumer's
     expression at compile, so it needs no evaluation order.
 
@@ -519,9 +561,13 @@ class ExpressionSource:
     expression is not inlined and a consumer reads the value its last profile evaluation
     stored. A ``tick``-lifetime one has no stored value by then (tick state resets
     before any consumer runs), so reading it refuses at compile.
+
+    When both fields are None, inlining would exceed the depth limit. The
+    profile can still evaluate its authored AST in order. Only a consumer
+    that asks to inline it refuses.
     """
 
-    ast: ASTNode
+    expansion: _Expansion | None
     lifetime: str
     stored_because: str | None
 
@@ -557,48 +603,68 @@ def expression_sources(profiles: Sequence[_CompiledProfile | None]) -> dict[str,
             if variable.ast is None:
                 continue
             context_call = unserved_requirement(variable.ast, frozenset())
-            if context_call is not None:
-                sources[variable.name] = ExpressionSource(variable.ast, variable.lifetime, context_call)
-                continue
-            inlined = {name: source.ast for name, source in sources.items() if source.stored_because is None}
-            sources[variable.name] = ExpressionSource(substitute_reads(variable.ast, inlined), variable.lifetime, None)
+            expansion = None
+            if context_call is None:
+                try:
+                    expansion = _expand_reads(variable.ast, sources, enclosing_depth=0)
+                except ExpansionDepthError:
+                    pass  # Refuse at the site that consumes the expansion.
+            sources[variable.name] = ExpressionSource(expansion, variable.lifetime, context_call)
     return sources
 
 
-def substitute_reads(node: ASTNode, replacements: Mapping[str, ASTNode]) -> ASTNode:
-    """``node`` with every read (``Variable`` or ``PathAccess``) named in ``replacements`` replaced by its AST."""
-    if isinstance(node, Variable) and node.name in replacements:
-        return replacements[node.name]
-    if isinstance(node, PathAccess) and ".".join(node.segments) in replacements:
-        return replacements[".".join(node.segments)]
+def _expand_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, enclosing_depth: int) -> _Expansion:
+    """Only visit authored nodes. Reuse each substituted tree and its measured depth."""
+    deepest = 0
 
-    def substitute(value: Any) -> Any:
+    def account(depth: int) -> None:
+        nonlocal deepest
+        if depth + enclosing_depth > MAX_EXPRESSION_DEPTH:
+            raise ExpansionDepthError()
+        deepest = max(deepest, depth)
+
+    def substitute(value: Any, depth: int) -> Any:
         if isinstance(value, ASTNode):
-            return substitute_reads(value, replacements)
-        if isinstance(value, list):
-            return [substitute(item) for item in value]
-        if isinstance(value, tuple):
-            return tuple(substitute(item) for item in value)
+            return visit(value, depth)
+        if isinstance(value, list | tuple):
+            items = [substitute(item, depth) for item in value]
+            if any(old is not new for old, new in zip(value, items, strict=True)):
+                return tuple(items) if isinstance(value, tuple) else items
         return value
 
-    changes = {}
-    for ast_field in fields(node):
-        value = getattr(node, ast_field.name)
-        substituted = substitute(value)
-        if substituted != value:
-            changes[ast_field.name] = substituted
-    return replace(node, **changes) if changes else node
+    def visit(node: ASTNode, depth: int) -> ASTNode:
+        account(depth)
+        source = None
+        if isinstance(node, Variable):
+            source = sources.get(node.name)
+        elif isinstance(node, PathAccess):
+            source = sources.get(".".join(node.segments))
+        if source is not None and source.stored_because is None:
+            expansion = source.expansion
+            if expansion is None:
+                raise ExpansionDepthError()
+            account(depth - 1 + expansion.depth)
+            return expansion.ast
+        changes = {}
+        for ast_field in fields(node):
+            value = getattr(node, ast_field.name)
+            updated = substitute(value, depth + 1)
+            if updated is not value:
+                changes[ast_field.name] = updated
+        return replace(node, **changes) if changes else node
+
+    result = visit(ast, 1)
+    return _Expansion(result, deepest)
 
 
-def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str) -> ASTNode:
+def inline_expression_reads(ast: ASTNode, sources: Mapping[str, ExpressionSource], *, consumer: str, enclosing_depth: int) -> ASTNode:
     """``ast`` with every inlinable expression variable it reads substituted by its function.
 
     Raises ``SpellingError`` when ``ast`` reads (directly or through an inlined
     expression) a ``tick``-lifetime expression variable that cannot be inlined: tick
     state resets before ``consumer`` runs, so it would only ever read the declared literal.
     """
-    replacements = {name: source.ast for name, source in sources.items() if source.stored_because is None}
-    substituted = substitute_reads(ast, replacements)
+    substituted = _expand_reads(ast, sources, enclosing_depth=enclosing_depth).ast
     for path in sorted(read_paths(substituted)):
         source = sources.get(path)
         if source is None or source.stored_because is None or source.lifetime != "tick":

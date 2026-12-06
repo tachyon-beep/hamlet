@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_world_restore_attempt.py::test_caught_preparation_error_cannot_continue",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw0",
-  "longrepr": "E   AttributeError: 'WorldBoundaryAuthority' object has no attribute 'restore_bank_attempt'",
-  "candidate_tree": "b2aa0e47fc230dd314a0ff1b3216000d55f45b83"
-}

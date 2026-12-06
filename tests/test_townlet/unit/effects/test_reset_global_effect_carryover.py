@@ -23,7 +23,7 @@ WORLDS = ("worker", "observer")
 def _work(parent):
     env = parent.env
     targets = env.positions.clone()
-    targets[0] = env.affordances["WORK"].reshape(-1, 2)[0]
+    targets[0] = env.affordance_layout["WORK"].reshape(-1, 2)[0]
 
     walk_training_lanes(parent, targets)
     step_named_actions(parent, ("INTERACT", "WAIT"))

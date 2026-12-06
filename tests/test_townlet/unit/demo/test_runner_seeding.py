@@ -1,27 +1,37 @@
-"""DemoRunner seeds the run from training config (hamlet-834108b55a).
+"""DemoRunner seeds the run from authored run identity (hamlet-834108b55a).
 
-The seed is declared in training.yaml (required field), the runner pushes it
-through the single seeding door at construction — before anything random is
-built — and the checkpoint carries it via the persisted training config, so a
+The seed is declared in run.yaml (required field), the runner pushes it
+through the single seeding door at admission — before anything random is
+built — and the checkpoint carries it via the persisted run identity, so a
 run is reproducible from its own artifact.
 """
 
+import fcntl
+import os
 import random
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from stat import S_IMODE
+from threading import Event
 
 import numpy as np
 import pytest
 import torch
 
+from tests.test_townlet.integration.test_checkpointing import _new_checkpoint_receiver, write_unbound_checkpoint
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import _copy_pack
 from townlet.config.world_roster import WorldRosterDeclaration
-from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.determinism import seed_all
-from townlet.training.checkpoint_utils import DEMO_CHECKPOINT_KEYS, persist_checkpoint_digest
+from townlet.training.checkpoint_utils import (
+    DEMO_CHECKPOINT_KEYS,
+    load_checkpoint_for_mode,
+    publish_next_checkpoint,
+)
+from townlet.training.load_modes import checkpoint_path, run_directory, select_latest_checkpoint
 
 LEVEL = "L0_test"
-PACK_SEED = 42  # declared in configs/test/model_config/levels/L0_test/training.yaml
+PACK_SEED = 42  # declared in configs/test/model_config/levels/L0_test/run.yaml
 
 
 def _make_runner(tmp_path: Path) -> DemoRunner:
@@ -35,34 +45,51 @@ def _make_runner(tmp_path: Path) -> DemoRunner:
     )
 
 
-def test_runner_init_seeds_every_stream_from_training_config(tmp_path: Path) -> None:
-    """After construction, all three RNG streams sit in the seed_all(seed) state."""
+def _latest(runner):
+    selected = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
+    assert selected is not None
+    return selected
+
+
+@pytest.fixture
+def completed(tmp_path):
+    with _make_runner(tmp_path) as producer:
+        producer.run()
+        yield producer
+
+
+def test_admitted_runner_seeds_every_stream_before_constructing_worlds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the lock owner seeds the three streams, before constructing worlds."""
+    from townlet.demo.runner import VectorizedHamletEnv
+
+    seed_all(PACK_SEED)
+    expected = (random.random(), float(np.random.rand()), torch.rand(4).tolist())
     # Deliberately scramble every stream so a runner that fails to seed cannot pass.
     random.seed(999)
     np.random.seed(999)
     torch.manual_seed(999)
 
-    runner = _make_runner(tmp_path)
-    try:
-        observed = (random.random(), float(np.random.rand()), torch.rand(4).tolist())
-    finally:
-        runner._cleanup()
+    create = VectorizedHamletEnv.from_universe
 
-    seed_all(PACK_SEED)
-    expected = (random.random(), float(np.random.rand()), torch.rand(4).tolist())
-    assert observed == expected
+    def observe(*args, **kwargs):
+        assert (random.random(), float(np.random.rand()), torch.rand(4).tolist()) == expected
+        return create(*args, **kwargs)
+
+    monkeypatch.setattr(VectorizedHamletEnv, "from_universe", observe)
+    with _make_runner(tmp_path) as runner:
+        runner.run()
 
 
 def test_checkpoint_carries_the_seed(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path)
     try:
         runner.run()
-        checkpoint_path = next((tmp_path / "checkpoints").glob("checkpoint_ep*.pt"))
+        checkpoint_path = _latest(runner).path
         checkpoint = torch.load(checkpoint_path, weights_only=False)
     finally:
         runner._cleanup()
 
-    assert checkpoint["training_config"]["seed"] == PACK_SEED
+    assert checkpoint["run_identity"]["seed"] == PACK_SEED
     assert set(checkpoint) == DEMO_CHECKPOINT_KEYS
 
 
@@ -82,7 +109,7 @@ def test_checkpoint_save_requires_initialized_components_before_flushing(tmp_pat
         runner._cleanup()
 
     assert flushed is False
-    assert list((tmp_path / "checkpoints").glob("checkpoint_ep*.pt")) == []
+    assert not runner.checkpoint_dir.exists()
 
 
 def test_checkpoint_load_requires_initialized_components_even_without_files(tmp_path: Path) -> None:
@@ -99,14 +126,15 @@ def test_runner_load_refuses_outer_schema_change_before_mutation(tmp_path: Path,
     runner = _make_runner(tmp_path)
     try:
         runner.run()
-        checkpoint_path = next((tmp_path / "checkpoints").glob("checkpoint_ep*.pt"))
+        checkpoint_path = _latest(runner).path
         checkpoint = torch.load(checkpoint_path, weights_only=False)
         if schema_change == "missing":
             checkpoint.pop("epsilon")
         else:
             checkpoint["legacy_epsilon"] = 0.5
-        torch.save(checkpoint, checkpoint_path)
-        persist_checkpoint_digest(checkpoint_path)
+        directory = tmp_path / "invalid-schema"
+        write_unbound_checkpoint(runner, checkpoint_path, checkpoint, directory)
+        runner.checkpoint_dir = directory
         runner.current_episode = 99
 
         with pytest.raises(ValueError, match="Demo checkpoint key set mismatch"):
@@ -120,121 +148,96 @@ def test_runner_load_refuses_outer_schema_change_before_mutation(tmp_path: Path,
 def test_runner_refuses_malformed_curriculum_before_population_mutation(tmp_path: Path, monkeypatch) -> None:
     with _make_runner(tmp_path) as producer:
         producer.run()
-        path = producer.checkpoint_dir / "checkpoint_ep00007.pt"
+        path = _latest(producer).path
         checkpoint = torch.load(path, weights_only=False)
-        checkpoint["curriculum_state"]["completion"]["config"].pop("reward_mode")
-        torch.save(checkpoint, path)
-        persist_checkpoint_digest(path)
+        checkpoint["curriculum_state"]["completion"].pop("lanes")
+        directory = tmp_path / "invalid-curriculum"
+        write_unbound_checkpoint(producer, path, checkpoint, directory)
 
-    with DemoRunner(
-        config_dir=producer.config_dir,
-        db_path=tmp_path / "receiver.db",
-        checkpoint_dir=path.parent,
-        max_episodes=7,
-        world_roster=producer.world_roster,
-        level_name=LEVEL,
-    ) as receiver:
-        load = receiver.load_checkpoint
+    with _new_checkpoint_receiver(producer) as target:
+        target.checkpoint_dir = directory
+        load = target.load_checkpoint
         before = {}
 
         def observe_load():
-            population = receiver.population
+            population = target.population
+            assert target.env.world_phase == "fresh-bound"
             before["weights"] = {name: value.detach().clone() for name, value in population.q_network.state_dict().items()}
-            before["revision"] = population._checkpoint_revision
+            before["identity"] = (population._checkpoint_revision, target.current_episode)
             return load()
 
-        monkeypatch.setattr(receiver, "load_checkpoint", observe_load)
-        with pytest.raises(ValueError, match="Curriculum configuration mismatch"):
-            receiver.run()
-        assert receiver.population._checkpoint_revision == before["revision"]
-        for name, value in receiver.population.q_network.state_dict().items():
+        monkeypatch.setattr(target, "load_checkpoint", observe_load)
+        with pytest.raises(ValueError, match="Invalid current completion schema"):
+            target.run()
+        assert (target.population._checkpoint_revision, target.current_episode) == before["identity"]
+        for name, value in target.population.q_network.state_dict().items():
             assert torch.equal(value, before["weights"][name])
 
 
-def test_checkpoint_publication_survives_interrupted_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from townlet.training.checkpoint_utils import verify_checkpoint_digest
-
-    with _make_runner(tmp_path) as producer:
-        producer.run()
-        # run() closes its database after the final save. Reopen it for the retry.
-        producer.db = DemoDatabase(producer.db_path)
-        path = producer.checkpoint_dir / "checkpoint_ep00007.pt"
-        sidecar = path.with_suffix(".pt.sha256")
-        original = path.read_bytes(), sidecar.read_bytes()
-        timestamp = producer._last_native_checkpoint["timestamp"]
-        producer._last_native_checkpoint["timestamp"] = timestamp + 1
+@pytest.mark.parametrize("failpoint", ["serialize", "link"])
+def test_checkpoint_publication_survives_interrupted_save(completed, tmp_path, monkeypatch, failpoint):
+    run_id = completed.training_run.run_id
+    latest = _latest(completed)
+    original = latest.path.read_bytes(), latest.path.with_suffix(".pt.sha256").read_bytes()
+    capture = completed._last_native_checkpoint
+    for root, prior in ((completed.checkpoint_dir, latest), (tmp_path / "fresh", None)):
+        expected = 1 if prior is None else prior.sequence + 1
+        dest = checkpoint_path(root, run_id=run_id, sequence=expected)
+        link = os.link
 
         def interrupt(*args, **kwargs):
-            raise OSError("injected serialization interruption")
+            raise OSError("injected publication interruption")
+
+        def fail_payload(source, target):
+            if target == dest:
+                interrupt()
+            return link(source, target)
 
         with monkeypatch.context() as patch:
-            patch.setattr(torch.Tensor, "__reduce_ex__", interrupt)
-            with pytest.raises(OSError, match="serialization interruption"):
-                producer.save_checkpoint()
-            assert (path.read_bytes(), sidecar.read_bytes()) == original
-            assert verify_checkpoint_digest(path)
-            assert torch.load(path, weights_only=False)["timestamp"] == timestamp
-            fresh = tmp_path / "fresh"
-            fresh.mkdir()
-            patch.setattr(producer, "checkpoint_dir", fresh)
-            with pytest.raises(OSError, match="serialization interruption"):
-                producer.save_checkpoint()
-            assert list(fresh.iterdir()) == []
-
-        replace = Path.replace
-
-        def refuse_payload(staged, target):
-            if target.name == path.name:
-                raise OSError("injected publication interruption")
-            return replace(staged, target)
-
-        with monkeypatch.context() as patch:
-            patch.setattr(Path, "replace", refuse_payload)
-            with pytest.raises(OSError, match="publication interruption"):
-                producer.save_checkpoint()
-            patch.setattr(producer, "checkpoint_dir", fresh)
-            with pytest.raises(OSError, match="publication interruption"):
-                producer.save_checkpoint()
-            assert list(fresh.iterdir()) == []
-        assert (path.read_bytes(), sidecar.read_bytes()) == original
-        producer.save_checkpoint()
-        assert verify_checkpoint_digest(path)
-        assert torch.load(path, weights_only=False)["timestamp"] == timestamp + 1
-
+            if failpoint == "serialize":
+                patch.setattr(torch.Tensor, "__reduce_ex__", interrupt)
+            else:
+                patch.setattr(os, "link", fail_payload)
+            with pytest.raises(OSError, match="injected publication interruption"):
+                publish_next_checkpoint(root, capture, run_id=run_id, save_reason="manual")
+        assert select_latest_checkpoint(root, run_id=run_id) == prior
+        assert not dest.exists()
+        result = publish_next_checkpoint(root, capture, run_id=run_id, save_reason="manual")
+        assert result.sequence == expected and result.next_episode == latest.next_episode
+        assert select_latest_checkpoint(root, run_id=run_id) == result
+        if root == completed.checkpoint_dir:
+            assert _latest(completed) == result
+        saved = load_checkpoint_for_mode(result.path, source_run_id=run_id, requested_mode="learned_fresh_episode")
+        assert saved["timestamp"] == capture["timestamp"]
+    assert (latest.path.read_bytes(), latest.path.with_suffix(".pt.sha256").read_bytes()) == original
+    authoritative = _latest(completed)
+    assert authoritative.sequence == latest.sequence + 1
     with DemoRunner(
-        config_dir=producer.config_dir,
-        db_path=tmp_path / "receiver.db",
-        checkpoint_dir=path.parent,
+        config_dir=completed.config_dir,
+        db_path=completed.db_path,
+        checkpoint_dir=completed.checkpoint_dir,
         max_episodes=7,
-        world_roster=producer.world_roster,
+        world_roster=completed.world_roster,
         level_name=LEVEL,
     ) as receiver:
         receiver.run()
-        assert receiver.current_episode == 7
+        assert receiver.current_episode == latest.next_episode
+        assert receiver._loaded_model.checkpoint == authoritative
 
 
-def test_checkpoint_reader_and_writers_share_publication_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import fcntl
-    from concurrent.futures import ThreadPoolExecutor
-    from stat import S_IMODE
-    from threading import Event
-
-    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
-
-    path = tmp_path / "checkpoint_ep00001.pt"
-    publish_demo_checkpoint({"value": 1}, path)
-    digest = path.with_suffix(".pt.sha256")
-    path.chmod(0o600)
-    digest.chmod(0o640)
+def test_checkpoint_reader_and_writers_share_publication_lock(completed, monkeypatch):
+    root, run_id = completed.checkpoint_dir, completed.training_run.run_id
+    original = _latest(completed)
+    next_path = checkpoint_path(root, run_id=run_id, sequence=original.sequence + 1)
     sidecar_published, release = Event(), Event()
     reader_waiting, writer_waiting = Event(), Event()
     replace, flock = Path.replace, fcntl.flock
 
     def pause_after_sidecar(staged, target):
         result = replace(staged, target)
-        if target == path.with_suffix(".pt.sha256") and not sidecar_published.is_set():
+        if target == next_path.with_suffix(".pt.sha256"):
             sidecar_published.set()
-            assert release.wait(10)
+            assert release.wait(20)
         return result
 
     def observe_lock(fd, operation):
@@ -242,72 +245,79 @@ def test_checkpoint_reader_and_writers_share_publication_lock(tmp_path: Path, mo
             (reader_waiting if operation == fcntl.LOCK_SH else writer_waiting).set()
         return flock(fd, operation)
 
+    def publish():
+        return publish_next_checkpoint(root, completed._last_native_checkpoint, run_id=run_id, save_reason="manual")
+
     monkeypatch.setattr(Path, "replace", pause_after_sidecar)
     monkeypatch.setattr(fcntl, "flock", observe_lock)
     with ThreadPoolExecutor(max_workers=3) as pool:
-        first = pool.submit(publish_demo_checkpoint, {"value": 2}, path)
+        first = pool.submit(publish)
         try:
-            assert sidecar_published.wait(10)
-            reader = pool.submit(load_verified_demo_checkpoint, path)
-            second = pool.submit(publish_demo_checkpoint, {"value": 3}, path)
-            assert reader_waiting.wait(10) and writer_waiting.wait(10)
-            assert not reader.done() and not second.done()
+            assert sidecar_published.wait(20)
+            reader = pool.submit(select_latest_checkpoint, root, run_id=run_id)
+            second = pool.submit(publish)
+            assert reader_waiting.wait(20) and writer_waiting.wait(20)
+            assert not reader.done() and not second.done() and not next_path.exists()
         finally:
             release.set()
-        first.result()
-        second.result()
-        assert reader.result()["value"] in {2, 3}
-    assert load_verified_demo_checkpoint(path)["value"] == 3
-    assert (S_IMODE(path.stat().st_mode), S_IMODE(digest.stat().st_mode)) == (0o600, 0o640)
+        one, two = first.result(), second.result()
+        assert reader.result() in (one, two)
+    assert (one.sequence, two.sequence) == (original.sequence + 1, original.sequence + 2)
+    assert select_latest_checkpoint(root, run_id=run_id) == two
+    assert _latest(completed) == two
+    for ref in [original, one, two]:
+        assert (
+            load_checkpoint_for_mode(ref.path, source_run_id=run_id, requested_mode="inference")["checkpoint_boundary"][
+                "checkpoint_sequence"
+            ]
+            == ref.sequence
+        )
 
 
 @pytest.mark.parametrize("creation_mask,repeat_mask", [(0o022, 0o077), (0o077, 0o022)])
-def test_checkpoint_preserves_individual_access_modes(tmp_path: Path, creation_mask: int, repeat_mask: int) -> None:
-    import os
-    import stat
+def test_checkpoint_preserves_individual_access_modes(completed, tmp_path, creation_mask, repeat_mask):
+    root, run_id = tmp_path / "publications", completed.training_run.run_id
 
-    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
+    def publish():
+        return publish_next_checkpoint(root, completed._last_native_checkpoint, run_id=run_id, save_reason="manual").path
 
-    path = tmp_path / "checkpoint_ep00001.pt"
-    sidecar = path.with_suffix(".pt.sha256")
     original_mask = os.umask(creation_mask)
     try:
-        reference = tmp_path / "reference.pt"
-        torch.save({"value": 0}, reference)
-        persist_checkpoint_digest(reference)
-        publish_demo_checkpoint({"value": 1}, path)
-        assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(reference.stat().st_mode)
-        assert stat.S_IMODE(sidecar.stat().st_mode) == stat.S_IMODE(reference.with_suffix(".pt.sha256").stat().st_mode)
-        path.chmod(0o600)
-        sidecar.chmod(0o640)
+        first = publish()
+        digest = first.with_suffix(".pt.sha256")
+        assert [S_IMODE(p.stat().st_mode) for p in (first, digest)] == [0o666 & ~creation_mask] * 2
+        first.chmod(0o600)
+        digest.chmod(0o640)
         os.umask(repeat_mask)
-        publish_demo_checkpoint({"value": 2}, path)
+        second = publish()
     finally:
         os.umask(original_mask)
-    assert load_verified_demo_checkpoint(path)["value"] == 2
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(sidecar.stat().st_mode) == 0o640
+    for path in (first, second):
+        assert (S_IMODE(path.stat().st_mode), S_IMODE(path.with_suffix(".pt.sha256").stat().st_mode)) == (0o600, 0o640)
+        assert load_checkpoint_for_mode(path, source_run_id=run_id, requested_mode="inference")["run_id"] == run_id
 
 
-def test_checkpoint_access_setup_refuses_before_publication(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from townlet.training.checkpoint_utils import load_verified_demo_checkpoint, publish_demo_checkpoint
-
-    path = tmp_path / "checkpoint_ep00001.pt"
+def test_checkpoint_access_setup_refuses_before_publication(completed, monkeypatch):
+    root, run_id = completed.checkpoint_dir, completed.training_run.run_id
+    latest = _latest(completed)
+    path = latest.path
     digest = path.with_suffix(".pt.sha256")
-    publish_demo_checkpoint({"value": 1}, path)
     path.chmod(0o640)
     digest.chmod(0o600)
     before = [(p.read_bytes(), p.stat().st_ino, p.stat().st_mode) for p in (path, digest)]
+    folder = run_directory(root, run_id)
+    entries = set(folder.iterdir())
+    next_digest = checkpoint_path(root, run_id=run_id, sequence=latest.sequence + 1).with_suffix(".pt.sha256")
     chmod = Path.chmod
 
-    def refuse_digest_mode(staged, mode):
-        if staged.name == digest.name:
+    def fail_mode(staged, mode):
+        if staged.name == next_digest.name:
             raise PermissionError("injected digest permission failure")
         return chmod(staged, mode)
 
-    monkeypatch.setattr(Path, "chmod", refuse_digest_mode)
-    with pytest.raises(PermissionError, match="digest permission failure"):
-        publish_demo_checkpoint({"value": 2}, path)
+    monkeypatch.setattr(Path, "chmod", fail_mode)
+    with pytest.raises(PermissionError, match="injected digest permission failure"):
+        publish_next_checkpoint(root, completed._last_native_checkpoint, run_id=run_id, save_reason="manual")
+    assert set(folder.iterdir()) == entries
     assert [(p.read_bytes(), p.stat().st_ino, p.stat().st_mode) for p in (path, digest)] == before
-    assert set(tmp_path.iterdir()) == {path, digest}
-    assert load_verified_demo_checkpoint(path)["value"] == 1
+    assert _latest(completed) == latest

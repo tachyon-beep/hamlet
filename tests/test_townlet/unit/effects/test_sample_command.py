@@ -28,15 +28,15 @@ def test_sample_uniform_compiles_and_executes_deterministically(cpu_device):
     bars_a = {"energy": torch.zeros(3, device=cpu_device)}
     bars_b = {"energy": torch.zeros(3, device=cpu_device)}
 
-    ctx_a = ExecutionContext(bars=bars_a, seed=123, current_tick=5)
-    ctx_b = ExecutionContext(bars=bars_b, seed=123, current_tick=5)
+    ctx_a = ExecutionContext(bars=bars_a, rng=torch.Generator().manual_seed(123))
+    ctx_b = ExecutionContext(bars=bars_b, rng=torch.Generator().manual_seed(123))
 
     executor = CommandExecutor()
     executor.execute(compiled, ctx_a)
     executor.execute(compiled, ctx_b)
 
     assert torch.all((bars_a["energy"] >= 0.0) & (bars_a["energy"] <= 1.0))
-    # Same seed/current_tick should yield identical samples
+    # Identically seeded world streams yield identical samples
     assert torch.allclose(bars_a["energy"], bars_b["energy"])
 
 
@@ -50,7 +50,7 @@ def test_sample_bernoulli_respects_probability(cpu_device):
     compiled = _compile(cmd, schema={"bar.flag": "float"})
 
     bars = {"flag": torch.zeros(2, device=cpu_device)}
-    ctx = ExecutionContext(bars=bars, seed=1)
+    ctx = ExecutionContext(bars=bars, rng=torch.Generator().manual_seed(1))
     CommandExecutor().execute(compiled, ctx)
 
     assert torch.allclose(bars["flag"], torch.ones_like(bars["flag"]))
@@ -66,7 +66,7 @@ def test_sample_categorical_returns_int_indices(cpu_device):
     compiled = _compile(cmd, schema={"bar.class_id": "int"})
 
     bars = {"class_id": torch.zeros(1, device=cpu_device, dtype=torch.long)}
-    ctx = ExecutionContext(bars=bars, seed=7)
+    ctx = ExecutionContext(bars=bars, rng=torch.Generator().manual_seed(7))
     CommandExecutor().execute(compiled, ctx)
 
     assert bars["class_id"].dtype == torch.long

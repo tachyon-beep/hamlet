@@ -1,0 +1,12 @@
+arena:
+  blocked: []
+  axes: [{size: 5, boundary: clamp}, {size: 3, boundary: clamp}]
+  zones:
+    home: {box: [[0, 0], [1, 2]]}
+    work: {box: [[2, 0], [4, 2]]}
+  placement:
+    resample: never
+    affordances:
+      Bed: {type: random, zone: home}
+      Job: {type: fixed, at: [2, 1]}
+  spawn: {type: random, zone: work, avoid_affordances: true}

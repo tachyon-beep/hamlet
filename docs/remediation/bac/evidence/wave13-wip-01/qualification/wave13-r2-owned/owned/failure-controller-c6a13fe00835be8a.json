@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_curriculum_events.py::test_obsolete_commit_mode_is_refused",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "def test_obsolete_commit_mode_is_refused():\n>       with pytest.raises(ValueError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntests/test_townlet/regressions/bac/test_curriculum_events.py:235: Failed",
-  "candidate_tree": "993b8092ff63aa22cfbdd95024191420960b77f8"
-}

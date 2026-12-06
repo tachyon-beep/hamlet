@@ -1,0 +1,129 @@
+"""T32: a current declared evaluator for every brain family, reporting every world (S1)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+import yaml
+
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, QUALIFICATION, evaluate_policy
+from townlet.demo.run_identity import read_training_run
+from townlet.demo.runner import DemoRunner
+from townlet.environment.viewer_world import ViewerWorld
+from townlet.training.load_modes import select_latest_checkpoint
+from townlet.universe.compiler import UniverseCompiler
+
+REPO = Path(__file__).resolve().parents[4]
+PACKS = REPO / "configs/test/bac_remediation"
+LEVEL = "L0_0_minimal"
+FAMILIES = ("feedforward", "dueling", "token_set", "recurrent")
+ROSTER = WorldRosterDeclaration(("world-a", "world-b"))
+CAP = 40
+OVERRIDES = {"episode_cap": CAP, "seed": 99, "reward_metric": "extrinsic"}
+
+
+def _trained(tmp_path: Path, family: str):
+    pack = tmp_path / "pack"
+    shutil.copytree(PACKS / family, pack, ignore=shutil.ignore_patterns(".compiled"))
+    level_dir = pack / "levels" / LEVEL
+    config = read_level_documents(level_dir)
+    config["run"]["identity"]["worlds"] = 2
+    config["curriculum"]["episode"]["time_limit"] = 3
+    config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
+    write_level_documents(level_dir, config)
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
+        runner.run()
+    run_id = read_training_run(tmp_path / "run.db").run_id
+    ref = select_latest_checkpoint(tmp_path / "models", run_id=run_id)
+    assert ref is not None and ref.next_episode == 1
+    return pack, ref
+
+
+def _cli(*args: str) -> dict:
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
+    done = subprocess.run(
+        [sys.executable, str(REPO / "scripts/evaluate_policy.py"), *args], capture_output=True, text=True, env=env, timeout=900
+    )
+    assert done.returncode == 0, done.stderr[-4000:]
+    return json.loads(done.stdout)
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    pack, ref = _trained(tmp_path, family)
+    flags = [f"--{name.replace('_', '-')}={value}" for name, value in OVERRIDES.items()]
+    report = _cli("--config", str(pack), "--level", LEVEL, "--checkpoint", str(ref.path), "--episodes", "2", *flags)
+    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    selected = compiled.get_level(LEVEL)
+    assert report["schema"] == EVALUATION_SCHEMA and report["qualification"] == QUALIFICATION
+    assert report["evaluation_hash"] == selected.evaluation_hash
+    assert len(report["evaluation_identity"]) == 64
+    policy = report["policy"]
+    assert policy["identity"] == compiled.resume_hash_for_level(LEVEL) and policy["mode"] == "greedy_eval"
+    brain = compiled.get_level(LEVEL).brain
+    assert (policy["encoder"], policy["memory"], policy["head"]) == (brain.encoder.type, brain.memory.type, brain.head.type)
+    assert policy["checkpoint"]["sequence"] == ref.sequence and policy["checkpoint"]["next_episode"] == ref.next_episode
+    assert len(policy["checkpoint"]["sha256"]) == 64
+    assert report["run"]["source_run_id"] == ref.run_id and report["run"]["world_ids"] == list(ROSTER.world_ids)
+    assert report["seeds"] == {"evaluation": 99, "training": selected.run.identity.seed}
+    assert report["episode_cap"] == CAP and report["epsilon"] == 0.0 and report["overrides"] == OVERRIDES
+
+    worlds = report["worlds"]
+    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "world-a"), (1, "world-b"), (2, "world-a"), (2, "world-b")]
+    assert report["summary"]["samples"] == 4
+    assert report["summary"]["mean_survival_steps"] == sum(w["survival_steps"] for w in worlds) / 4
+    for world in worlds:
+        # Each world is its own sample: own survival, own end, own reward components.
+        assert 1 <= world["survival_steps"] <= CAP
+        assert (world["end_reason"] == "max_steps") == (world["survival_steps"] == CAP)
+        assert {"extrinsic", "intrinsic", "shaping"} <= set(world["reward_components"])
+        assert world["metric_reward"] == pytest.approx(world["reward_components"]["extrinsic"])
+    # One reset per episode advances each world's own episode cursor once.
+    first, second = [w["world_episode_seq"] for w in worlds[:2]], [w["world_episode_seq"] for w in worlds[2:]]
+    assert second == [seq + 1 for seq in first]
+
+    if family == "feedforward":
+        # World 0 ending must neither end world 1's episode nor keep scoring world 0.
+        original = ViewerWorld.step_viewer_episode
+        first_rewards = []
+
+        def world_a_dies_first(env, actions):
+            obs, rewards, dones, info = original(env, actions)
+            if env.step_counts.max() == 1:
+                first_rewards.append(float(rewards[0]))
+                dones = dones.clone()
+                dones[0] = True
+            return obs, rewards, dones, info
+
+        monkeypatch.setattr(ViewerWorld, "step_viewer_episode", world_a_dies_first)
+        forced = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)["worlds"]
+        assert forced[0]["survival_steps"] == 1 and forced[0]["end_reason"] == "done"
+        assert forced[0]["total_reward"] == pytest.approx(first_rewards[0])
+        assert forced[1]["survival_steps"] == worlds[1]["survival_steps"] > 1
+
+    if family == "recurrent":
+        # In-process entry, same declared view and CPU: hidden state resets once per episode, so results repeat exactly.
+        again = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=2, overrides=OVERRIDES)
+        assert again["worlds"] == worlds and again["policy"] == policy and again["seeds"] == report["seeds"]
+        assert again["evaluation_identity"] == report["evaluation_identity"]
+        evaluation = pack / "levels" / LEVEL / "evaluation.yaml"
+        document = yaml.safe_load(evaluation.read_text())
+        document["evaluation"]["epsilon"] = 0.25
+        evaluation.write_text(yaml.safe_dump(document))
+        changed = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
+        assert changed["policy"] == policy  # Evaluation changes do not gate the checkpoint.
+        assert changed["evaluation_hash"] != report["evaluation_hash"]
+        assert changed["evaluation_identity"] != report["evaluation_identity"]
+        assert changed["epsilon"] == 0.25

@@ -1,1 +1,0 @@
-{"before": {"cuda": null, "domain": [1, 1, false], "numpy": ["MT19937", "379a199c979be8713e18078eacb85c0a060f5745ec0a1d00ae69b7dc82319db9", 623, 0, 0.0], "python": "2e699e8fc7abe3555fcd11fc5cd8e9c631e11c939c2ba48c59d805400a4a1eeb", "torch": "d77588eeb0541effd411ba074498123eeabda04f4bebd7c2862af3b8cbe6a1f7"}, "case": "flat_local_single", "parent_pid": 163688, "qualified": true}

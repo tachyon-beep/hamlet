@@ -1,1 +1,0 @@
-{"terminal": "= 385 failed, 3054 passed, 22 skipped, 15 warnings, 98 errors in 633.80s (0:10:33) =", "nodes": 483, "modules": 46, "counts": {"failed": 385, "passed": 3054, "skipped": 22, "errors": 98}}

@@ -7,10 +7,33 @@ Test serialization/deserialization roundtrips for episode recording data.
 from dataclasses import asdict
 
 import msgpack
+import pytest
+
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from townlet.environment.reward_ledger import derive_composition
 
 
 class TestRecordedStep:
     """Test RecordedStep serialization and deserialization."""
+
+    @pytest.mark.parametrize(("extrinsic", "composition"), [(0.0, 1e-7), (2**53, -(2**53 + 1))])
+    def test_refuses_inexact_composition_even_within_rounding_tolerance(self, extrinsic, composition):
+        from townlet.recording.data_structures import RecordedStep
+
+        with pytest.raises(ValueError, match="differs from derived residual"):
+            RecordedStep(
+                step=0,
+                position=(0,),
+                meters=(1.0,),
+                action=0,
+                reward=0.0,
+                extrinsic_reward=extrinsic,
+                intrinsic_reward=0.0,
+                shaping_reward=0.0,
+                composition_reward=composition,
+                done=False,
+                q_values=None,
+            )
 
     def test_basic_step_serialization_roundtrip(self):
         """RecordedStep should serialize to msgpack and deserialize losslessly."""
@@ -30,6 +53,7 @@ class TestRecordedStep:
             interaction_progress=None,
             extrinsic_reward=0.85,
             shaping_reward=0.0,
+            composition_reward=derive_composition(1.0, 0.85, 0.15, 0.0),
         )
 
         # Serialize to msgpack
@@ -67,6 +91,7 @@ class TestRecordedStep:
             interaction_progress=None,
             extrinsic_reward=0.75,
             shaping_reward=0.0,
+            composition_reward=derive_composition(0.8, 0.75, 0.05, 0.0),
         )
 
         # Serialize and deserialize
@@ -94,6 +119,7 @@ class TestRecordedStep:
             interaction_progress=0.33,  # 1/3 through interaction
             extrinsic_reward=0.4,
             shaping_reward=0.0,
+            composition_reward=derive_composition(0.5, 0.4, 0.1, 0.0),
         )
 
         # Serialize and deserialize
@@ -122,6 +148,7 @@ class TestRecordedStep:
             interaction_progress=None,
             extrinsic_reward=0.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Serialize and deserialize
@@ -152,10 +179,15 @@ class TestEpisodeMetadata:
             intrinsic_weight=0.3,
             timestamp=1699123456.78,
             affordance_layout={"Bed": (2, 3), "Hospital": (5, 1)},
+            substrate=make_recording_grid([8, 8]),
+            meter_names=TEST_METER_NAMES,
             affordance_visits={"Bed": 15, "Hospital": 2},
             custom_action_uses={},
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Serialize to msgpack
@@ -189,10 +221,15 @@ class TestEpisodeMetadata:
             intrinsic_weight=1.0,
             timestamp=1699123456.78,
             affordance_layout={"Bed": (2, 3)},
+            substrate=make_recording_grid([8, 8]),
+            meter_names=TEST_METER_NAMES,
             affordance_visits={},  # No visits
             custom_action_uses={},  # No custom actions used
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Serialize and deserialize
@@ -222,10 +259,15 @@ class TestEpisodeEndMarker:
             intrinsic_weight=0.5,
             timestamp=1699123456.78,
             affordance_layout={"Bed": (2, 3)},
+            substrate=make_recording_grid([8, 8]),
+            meter_names=TEST_METER_NAMES,
             affordance_visits={"Bed": 5},
             custom_action_uses={},
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         marker = EpisodeEndMarker(metadata=metadata)
@@ -273,7 +315,7 @@ class TestRequiredArtifactContract:
     def test_recording_format_has_one_current_constant(self):
         from townlet.recording import data_structures
 
-        assert getattr(data_structures, "RECORDING_FORMAT_VERSION", None) == 2
+        assert getattr(data_structures, "RECORDING_FORMAT_VERSION", None) == 6
 
     def test_current_dtos_roundtrip_flat_positions_and_canonical_rewards(self):
         from tests.test_townlet.utils.builders import make_test_recording_payload
@@ -289,3 +331,26 @@ class TestRequiredArtifactContract:
         assert step.extrinsic_reward == 0.5
         assert step.intrinsic_reward == 0.3
         assert step.shaping_reward == 0.2
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda payload: payload["steps"][0].update(position=[8, 0]), "outside its arena"),
+        (
+            lambda payload: payload.update(affordances={"Bed": [0, 8]}) or payload["metadata"].update(affordance_layout={"Bed": [0, 8]}),
+            "outside its arena",
+        ),
+        (lambda payload: payload["metadata"]["substrate"].update(rank=3), "grid rank"),
+    ],
+    ids=["step", "affordance", "rank"],
+)
+def test_recording_positions_must_lie_in_their_recorded_arena(mutate, message):
+    from tests.test_townlet.utils.builders import make_test_recording_payload
+    from townlet.recording.data_structures import validate_recording_episode
+
+    payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")
+    validate_recording_episode(payload, expected_episode_id=7)
+    mutate(payload)
+    with pytest.raises(ValueError, match=message):
+        validate_recording_episode(payload, expected_episode_id=7)

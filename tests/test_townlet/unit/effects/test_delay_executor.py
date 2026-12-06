@@ -37,7 +37,11 @@ def test_delay_enqueues_and_executes_after_ticks():
 
     scheduler = Scheduler(time_enabled=True)
     manager = EffectManager(
-        catalog=EffectCatalog(effects={}, max_active_effects=None), command_executor=CommandExecutor(), scheduler=scheduler
+        catalog=EffectCatalog(effects={}, max_active_effects=None),
+        command_executor=CommandExecutor(),
+        scheduler=scheduler,
+        world_ids=("first", "second"),
+        training_seed=16,
     )
 
     from townlet.effects.context import ExecutionContext
@@ -71,7 +75,11 @@ def test_delay_runs_through_effect_manager_tick():
 
     scheduler = Scheduler(time_enabled=True)
     manager = EffectManager(
-        catalog=EffectCatalog(effects={}, max_active_effects=None), command_executor=CommandExecutor(), scheduler=scheduler
+        catalog=EffectCatalog(effects={}, max_active_effects=None),
+        command_executor=CommandExecutor(),
+        scheduler=scheduler,
+        world_ids=("first", "second"),
+        training_seed=16,
     )
 
     bars = {"energy": torch.tensor(0)}
@@ -115,7 +123,9 @@ def test_delay_cancelled_on_effect_despawn():
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
     )
     scheduler = Scheduler(time_enabled=True)
-    manager = EffectManager(catalog=catalog, command_executor=CommandExecutor(), scheduler=scheduler)
+    manager = EffectManager(
+        catalog=catalog, command_executor=CommandExecutor(), scheduler=scheduler, world_ids=("first", "second"), training_seed=16
+    )
 
     bars = {"energy": torch.tensor(0)}
 

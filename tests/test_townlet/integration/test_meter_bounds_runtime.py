@@ -47,7 +47,6 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs import vtc
 
 SOURCE_PACK = Path("configs/default_curriculum")
-L0 = "L0_0_minimal"
 L1 = "L1_full_observability"
 
 
@@ -131,7 +130,7 @@ def test_authored_bounds_max_ceilings_the_meter(tmp_path: Path) -> None:
         # agent on the RED leg (energy 0.99 >= 0.5) and masks the assertion entirely.
         energy["bounds"]["lethal_max"] = False
 
-    env, step = _env(_pack(tmp_path, L0, lower_energy_ceiling), L0)
+    env, step = _env(_pack(tmp_path, L1, lower_energy_ceiling), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     walk_to_affordances(env, step, ("SLEEP",))
@@ -154,7 +153,7 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
         energy["bounds"]["max"] = 2.0
         energy["bounds"]["lethal_max"] = False
 
-    env, step = _env(_pack(tmp_path, L0, raise_energy_ceiling), L0)
+    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     walk_to_affordances(env, step, ("SLEEP",))
@@ -186,7 +185,7 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
         energy["bounds"]["max"] = 2.0
         energy["bounds"]["lethal_max"] = False
 
-    env, step = _env(_pack(tmp_path, L0, raise_energy_ceiling), L0)
+    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     # Fire the declared satiation->energy cascade (threshold 0.3, strength 0.006) with
@@ -258,8 +257,7 @@ def test_no_hardcoded_meter_bounds_remain() -> None:
 def test_meter_without_declared_bounds_is_fatal() -> None:
     """No hidden defaults: a cascade whose target declares no bounds must raise.
 
-    Unreachable from any config pack — `validation/semantics.py` and
-    `compilers/optimization.py` both reject it earlier — so this is pinned against a
+    Unreachable from any config pack — `validation/semantics.py` rejects it earlier — so this is pinned against a
     synthetic rule list rather than a pack (§0.2 correction 11).
     """
     with pytest.raises(ValueError, match="no declared bounds"):
@@ -406,18 +404,18 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     cascades, and its `bar.*` writes are raw — nothing between it and terminal
     conditions, rewards, or the observation enforced declared bounds. The
     clamp_and_validate phase runs exactly in that slot (see the step loop's
-    `phases_between("apply_threshold_cascades", "evaluate_terminal_conditions")`).
+    `phases_after("apply_threshold_cascades")`).
 
     Red before this unit: the meter stays at 5.0 through the phase range.
     """
-    env, _ = _env(_pack(tmp_path, L0), L0)
+    env, _ = _env(_pack(tmp_path, L1), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     # Simulate a post-cascade write (e.g. a ticking effect's `modify: bar.energy`).
     env.meters[0, energy_idx] = 5.0
 
     env._run_vtc_transition_phases(
-        env.vtc_transition_runner.phases_between("apply_threshold_cascades", "evaluate_terminal_conditions"),
+        env.vtc_transition_runner.phases_after("apply_threshold_cascades"),
         active_mask=torch.logical_not(env.dones),
     )
 

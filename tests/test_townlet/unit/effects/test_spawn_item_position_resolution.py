@@ -3,7 +3,8 @@
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemInteractionsConfig,
     ItemsCatalogConfig,
@@ -12,7 +13,6 @@ from townlet.config.items_config import (
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
-from townlet.items.manager import ItemManager
 from townlet.vfs.registry import VariableRegistry
 
 
@@ -53,9 +53,9 @@ def test_spawn_item_resolves_self_position():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=3,
+        world_context=item_world_context(3),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -126,9 +126,9 @@ def test_spawn_item_resolves_target_position():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=3,
+        world_context=item_world_context(3),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -194,9 +194,9 @@ def test_spawn_item_with_explicit_position():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -285,9 +285,9 @@ def test_spawn_item_with_initial_state():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=vfs_registry.num_worlds,
+        world_context=item_world_context(vfs_registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -344,9 +344,9 @@ def test_spawn_item_random_fails_when_blocked():
         ]
     )
 
-    item_manager = ItemManager(
+    item_manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(),
         items_per_world=20,
         device="cpu",

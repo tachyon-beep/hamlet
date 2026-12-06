@@ -1,0 +1,11 @@
+arena:
+  blocked: []
+  axes: [{size: 6, boundary: clamp}, {size: 6, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      EAT: {type: fixed, at: [2, 2]}
+      SLEEP: {type: fixed, at: [1, 1]}
+      WORK: {type: fixed, at: [3, 3]}
+  spawn: {type: random, zone: null, avoid_affordances: false}

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_intrinsic_scale_composer.py::test_runtime_scaling_preserves_autograd_and_terminal_mask",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "def test_runtime_scaling_preserves_autograd_and_terminal_mask():\n        inputs = _inputs()\n        inputs[\"intrinsic_raw\"] = torch.tensor([2.0, 4.0], requires_grad=True)\n        inputs[\"runtime_intrinsic_scale\"] = torch.tensor([0.5, 0.25], requires_grad=True)\n        inputs[\"dones\"][1] = True\n>       total, _, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: VTCRewardProgram.apply() got an unexpected keyword argument 'runtime_intrinsic_scale'\n\ntests/test_townlet/regressions/bac/test_intrinsic_scale_composer.py:186: TypeError",
-  "candidate_tree": "403e9d839e59584d27e8aae44ccda1700b3f27fe"
-}

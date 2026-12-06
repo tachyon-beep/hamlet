@@ -119,7 +119,9 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 

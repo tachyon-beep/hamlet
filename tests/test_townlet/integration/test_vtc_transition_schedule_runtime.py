@@ -60,7 +60,7 @@ def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation",
             }
         ],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
+    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": payload}, sort_keys=False))
 
 
 def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) -> None:
@@ -118,7 +118,7 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
             }
         ],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
+    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": payload}, sort_keys=False))
 
     with pytest.raises(Exception, match="condtion"):
         UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)

@@ -1,10 +1,12 @@
 """Test recording system handles substrate positions."""
 
+import queue
 import tempfile
 from pathlib import Path
 
 import torch
 
+from tests.test_townlet.utils.recording_config import recording_config
 from townlet.recording.recorder import EpisodeRecorder
 
 
@@ -15,6 +17,8 @@ def _stop_writer_for_queue_inspection(recorder):
     assert not recorder.writer_thread.is_alive()
     assert recorder.writer.running is False
     assert recorder.queue.unfinished_tasks == 0
+    # Capture into a private queue after the real consumer has closed its own.
+    recorder.queue = queue.Queue(maxsize=recorder.queue.maxsize)
 
 
 def test_recording_handles_2d_positions():
@@ -22,7 +26,7 @@ def test_recording_handles_2d_positions():
     from townlet.recording.data_structures import RecordedStep
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         recorder = EpisodeRecorder(
             config=config,
@@ -48,6 +52,7 @@ def test_recording_handles_2d_positions():
             q_values=None,
             extrinsic_reward=1.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Verify position was converted to tuple correctly
@@ -96,7 +101,7 @@ def test_recording_handles_aspatial_positions():
     from townlet.recording.data_structures import RecordedStep
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         recorder = EpisodeRecorder(
             config=config,
@@ -122,6 +127,7 @@ def test_recording_handles_aspatial_positions():
             q_values=None,
             extrinsic_reward=1.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         # Verify position was converted to empty tuple correctly

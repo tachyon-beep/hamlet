@@ -15,7 +15,7 @@ from townlet.universe.compiled import CompiledUniverse
 def reset_manual_episode(
     env: VectorizedHamletEnv, *, training_seed: int
 ) -> tuple[WorldRecord, ManualPhysicalSession, WorldReceiptIssuer, CuriosityBank]:
-    policy = env.universe.effective_run.exploration
+    policy = env.universe.exploration_policy_for_level(env.level_name)
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy, world_ids=env.world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=training_seed
     )
@@ -35,7 +35,7 @@ def reset_manual_episode(
     roles["curiosity"] = bank
     authority = env.bind_boundary_authority(owner=controller, role_owners=roles)
     session = env.bind_manual_execution(population_owner=controller)
-    release = env.install_boundary_release(authority.bootstrap(first_batch_episode=0))
+    release = env.install_boundary_release(authority.bootstrap())
     reservation = env.prepare_episode(batch_episode=0, release=release)
     reset = env.reset(reservation=reservation)
     return reset, session, WorldReceiptIssuer(owner=controller), bank
@@ -46,7 +46,7 @@ def start_manual_episode(
 ) -> tuple[torch.Tensor, Callable[[torch.Tensor], ManualPhysicalStepResult]]:
     """Activate the authored test environment and return its reset reading and physical step."""
     reset, session, issuer, bank = reset_manual_episode(
-        env, training_seed=env.level.training.seed if training_seed is None else training_seed
+        env, training_seed=env.level.run.identity.seed if training_seed is None else training_seed
     )
     accepted = reset.accepted
     env.activate_episode(
@@ -56,7 +56,7 @@ def start_manual_episode(
     )
 
     def step(actions: torch.Tensor) -> ManualPhysicalStepResult:
-        return session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+        return session.step(accepted=accepted, actions=actions)
 
     return reset.observation, step
 
@@ -71,7 +71,7 @@ def create_world_environment(
         device=device,
         world_roster=WorldRosterDeclaration(worlds),
         lane_world_ids=worlds,
-        training_seed=universe.get_level(level).training.seed,
+        training_seed=universe.get_level(level).run.identity.seed,
     )
 
 
@@ -104,12 +104,7 @@ def walk_to_affordances(
     destinations: tuple[str, ...],
 ) -> None:
     """Walk each test lane to its selected affordance on an unobstructed 2D grid."""
-    targets = torch.stack(
-        [
-            env.affordances[name][lane] if env.affordances[name].ndim == 2 else env.affordances[name]
-            for lane, name in enumerate(destinations)
-        ]
-    )
+    targets = torch.stack([env.affordance_layout[name][lane] for lane, name in enumerate(destinations)])
     walk_to_positions(env, step, targets)
 
 

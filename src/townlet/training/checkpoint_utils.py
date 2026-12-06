@@ -8,24 +8,52 @@ import logging
 import math
 import os
 import pickle
+import shutil
 import stat
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from functools import cached_property
+from itertools import pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 import torch
 
-from townlet.config.exploration_policy import ExplorationRuntime, PreparedExplorationRestore
+from townlet.config.exploration_policy import EXPLORATION_RUNTIME_SCHEMA, ExplorationRuntime, PreparedExplorationRestore
+from townlet.config.run_config import RecordingConfig, RunIdentityConfig
+from townlet.config.world_roster import (
+    WorldRosterDeclaration,
+    canonical_bytes,
+    validate_world_snapshot,
+    world_binding,
+    world_execution_identity,
+)
+from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+from townlet.identity import identity
+from townlet.training.load_modes import (
+    MODE_GUARANTEES,
+    CheckpointBoundary,
+    CheckpointRef,
+    LoadMode,
+    SaveReason,
+    check_run_id,
+    checkpoint_path,
+    digest_identity,
+    filename_sequence,
+    load_mode,
+    publications,
+    recording_root_locator,
+    run_directory,
+)
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.families import CheckpointField, Role, checkpoint_fields, resume_gate_hash
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldAcceptedEpisode, WorldRecord
     from townlet.exploration.scoped_curiosity import CuriosityBank
-    from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 
 _DIGEST_SUFFIX = ".sha256"
 _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
@@ -41,85 +69,68 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 9: the counter-based VFS draw state (`vfs_random_state`: run seed and episode counter) is
 #    part of resume, so a resumed run draws exactly what the original drew.
 # 10: the actual ENV boundary and outer Torch RNG state accompany native children.
-CHECKPOINT_FORMAT_VERSION = 10
+# 11: source run, explicit access guarantees and authenticated publication boundary.
+# 12: population 11 — no flat PER schedule key; sequential PER names its beta clock in episodes.
+# 13: the runner persists its explicit declared-horizon verdict.
+# 15: native curiosity BANK has no scope-conversion state.
+CHECKPOINT_FORMAT_VERSION = 30  # Terminal identity in lane outcomes.
+
+
+class _NonFailureHorizonVerdict(TypedDict):
+    status: Literal["pending", "passed", "exempt"]
+
+
+class _FailedHorizonVerdict(TypedDict):
+    status: Literal["failed"]
+    diagnosis: str
+
+
+DeclaredHorizonVerdict = _NonFailureHorizonVerdict | _FailedHorizonVerdict
 
 # The complete DemoRunner artifact. Producers and both consumers share this one
 # closed schema: only artifacts emitted by the current code are accepted.
-DEMO_CHECKPOINT_KEYS = frozenset(
+_DEMO_RUNTIME_KEYS = frozenset(
     {
         "version",
+        "run_id",
+        "checkpoint_boundary",
+        "load_guarantees",
         "episode",
         "timestamp",
-        "substrate_metadata",
         "population_state",
         "native_boundary",
         "curriculum_state",
-        "affordance_layout",
         "vfs_persistent_state",
         "vfs_random_state",
         "agent_ids",
         "epsilon",
         "completed_live_agent_steps",
-        "training_config",
-        "config_dir",
+        "declared_horizon_verdict",
+        "run_identity",
+        "sink_envelope",
         "primary_level",
         "action_dim",
         "meter_count",
         "observation_schema_hash",
-        "drive_hash",
-        "curriculum_hash",
-        "bars_hash",
-        "affordances_hash",
-        "training_hash",
-        "brain_hash",
-        "pack_brain_hash",
         "vfs_hash",
         "token_type_schema_hash",
         "layout_hash",
-        "experiment_hash",
-        "stratum_hash",
-        "environment_hash",
-        "actions_hash",
-        "items_hash",
-        "variables_hash",
-        "effects_hash",
-        "items_appearance_hash",
     }
 )
 
-# The seven pack-scope content hashes. Four are `_compute_pydantic_hash` over the parsed
-# declaration (compiler stage 1); `actions_hash`, `variables_hash` and `effects_hash` are
-# canonical content (`townlet.vfs.schema_hashes`: expression text as its AST, and for
-# `variables` a declaration moved between files does not move it). `items_hash` is None when
-# the pack declares no item arena and `effects_hash` is None when it declares no effects;
-# that None is a stamped value, and None-versus-value is a change like any other.
-PACK_HASH_KEYS = (
-    "experiment_hash",
-    "stratum_hash",
-    "environment_hash",
-    "actions_hash",
-    "items_hash",
-    "variables_hash",
-    "effects_hash",
-)
-_NULLABLE_PACK_HASH_KEYS = frozenset({"items_hash", "effects_hash"})
-# The five per-level content hashes `assert_checkpoint_dimensions` hard-compares beside
-# `drive_hash`. `items_appearance_hash` is None when the level declares no spawn rules.
-LEVEL_HASH_KEYS = (
-    ("curriculum_hash", "curriculum"),
-    ("bars_hash", "bars"),
-    ("affordances_hash", "affordances"),
-    ("training_hash", "training"),
-    ("items_appearance_hash", "items_appearance"),
-)
-_NULLABLE_LEVEL_HASH_KEYS = frozenset({"items_appearance_hash"})
-SUBSTRATE_METADATA_KEYS = frozenset({"position_dim", "substrate_type"})
+
+def demo_checkpoint_keys() -> frozenset[str]:
+    return _DEMO_RUNTIME_KEYS.union(field.key for level in (False, True) for field in checkpoint_fields(level))
+
+
+DEMO_CHECKPOINT_KEYS = demo_checkpoint_keys()
+PACK_HASH_KEYS = tuple(field.key for field in checkpoint_fields(False) if field.role is Role.GATES_RESUME)
+LEVEL_HASH_KEYS = tuple((field.key, field.family.key) for field in checkpoint_fields(True) if field.role is Role.GATES_RESUME)
 
 logger = logging.getLogger(__name__)
 
 
-ScopedCuriosityLoadMode = Literal["initial", "live_episode", "completed_boundary", "private_initialized", "initialize_private"]
-CuriosityConversionPolicy = Literal["fresh_private", "clone_learned_archive_pending"]
+ScopedCuriosityLoadMode = Literal["initial", "live_episode", "completed_boundary"]
 CuriosityRestoreCandidate = PreparedExplorationRestore
 
 
@@ -140,13 +151,11 @@ def prepare_scoped_curiosity_payload(
     *,
     target_descriptor: ScopedCuriosityRestoreTarget,
     load_mode: ScopedCuriosityLoadMode,
-    conversion_policy: CuriosityConversionPolicy | None,
 ) -> CuriosityRestoreCandidate:
     """Prepare current runtime state in its receiver's native, single-use custody.
 
     The returned capability is installed by the same runtime under its existing
-    authority rules. For explicit conversion the owned source determines whether
-    preparation establishes an initial or a private-initialized boundary.
+    authority rules.
     """
     if type(target_descriptor) is not ScopedCuriosityRestoreTarget or type(target_descriptor.runtime) is not ExplorationRuntime:
         raise ValueError("scoped restore requires a declared target and an actual exploration runtime")
@@ -155,47 +164,39 @@ def prepare_scoped_curiosity_payload(
     actual_descriptor = target.curiosity_owner.descriptor
     if type(target.descriptor) is not type(actual_descriptor) or target.descriptor != actual_descriptor:
         raise ValueError("scoped restore descriptor differs from the actual receiving BANK")
-    prepared: object
-    if load_mode == "initialize_private":
-        if conversion_policy not in ("fresh_private", "clone_learned_archive_pending") or target.accepted is not None:
-            raise ValueError("private initialization requires an explicit conversion policy and no active accepted episode")
-        prepared = target.runtime.prepare_private_initialization(
-            state=payload,
-            initialization=conversion_policy,
-            parent_restore=target.parent_restore,
-            validate_parent_restore=target.validate_parent_restore,
-        )
-    else:
-        if load_mode not in ("initial", "live_episode", "completed_boundary", "private_initialized") or conversion_policy is not None:
-            raise ValueError("ordinary scoped restore requires a current boundary mode and no conversion policy")
-        prepared = target.runtime.prepare_restore(
-            state=payload,
-            mode=load_mode,
-            accepted=target.accepted,
-            parent_restore=target.parent_restore,
-            validate_parent_restore=target.validate_parent_restore,
-        )
+    if load_mode not in ("initial", "live_episode", "completed_boundary"):
+        raise ValueError("scoped restore requires a current boundary mode")
+    prepared = target.runtime.prepare_restore(
+        state=payload,
+        mode=load_mode,
+        accepted=target.accepted,
+        parent_restore=target.parent_restore,
+        validate_parent_restore=target.validate_parent_restore,
+    )
     if type(prepared) is not PreparedExplorationRestore:
         raise ValueError("scoped restore requires an actual prepared exploration candidate")
     target.runtime.restore_installation_outcome(prepared=prepared)
     return prepared
 
 
-def latest_demo_checkpoint(directory: Path) -> tuple[int, Path] | None:
-    """Locate the highest episode written by the demo checkpoint producer."""
-    episodes: dict[int, Path] = {}
-    for path in directory.glob("checkpoint_ep*.pt"):
-        suffix = path.stem.removeprefix("checkpoint_ep")
-        if not suffix.isascii() or not suffix.isdecimal():
-            raise ValueError(f"Invalid checkpoint filename episode: {path.name!r}.")
-        episode = int(suffix)
-        if episode in episodes:
-            raise ValueError(f"Ambiguous demo checkpoint files for episode {episode}")
-        episodes[episode] = path
-    if not episodes:
-        return None
-    latest = max(episodes)
-    return latest, episodes[latest]
+def stamp_checkpoint_boundary(
+    checkpoint: dict[str, Any],
+    *,
+    run_id: str,
+    checkpoint_sequence: int,
+    save_reason: SaveReason,
+) -> None:
+    """Bind owned native data to its source run and publication boundary."""
+    _validate_checkpoint_format_version(checkpoint)
+    check_run_id(run_id)
+    if "run_id" in checkpoint and checkpoint["run_id"] != run_id:
+        raise ValueError("cannot relabel the source checkpoint run")
+    boundary = CheckpointBoundary.from_native(checkpoint, checkpoint_sequence=checkpoint_sequence, save_reason=save_reason)
+    checkpoint.update(
+        run_id=run_id,
+        checkpoint_boundary=asdict(boundary),
+        load_guarantees=dict(MODE_GUARANTEES),
+    )
 
 
 def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
@@ -213,14 +214,50 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
     _validate_checkpoint_format_version(checkpoint)
 
     checkpoint_keys = set(checkpoint)
-    if checkpoint_keys != DEMO_CHECKPOINT_KEYS:
-        missing = sorted(DEMO_CHECKPOINT_KEYS - checkpoint_keys)
-        unknown = sorted(checkpoint_keys - DEMO_CHECKPOINT_KEYS)
+    required_keys = demo_checkpoint_keys()
+    if checkpoint_keys != required_keys:
+        missing = sorted(required_keys - checkpoint_keys)
+        unknown = sorted(checkpoint_keys - required_keys)
         raise ValueError(
             "Demo checkpoint key set mismatch: "
             f"missing={missing}, unknown={unknown}. "
             "This checkpoint payload is no longer supported; retrain from scratch."
         )
+
+    check_run_id(checkpoint["run_id"])
+    if type(checkpoint["run_identity"]) is not dict:
+        raise ValueError("checkpoint run_identity must be a serialized record")
+    run_identity = RunIdentityConfig.model_validate(checkpoint["run_identity"], strict=True)
+    if checkpoint["run_hash"] != identity(run_identity):
+        raise ValueError("checkpoint run identity disagrees with run_hash")
+    sinks = checkpoint["sink_envelope"]
+    if type(sinks) is not dict or sinks.keys() != {"recording", "output_subdir", "recording_root"}:
+        raise ValueError("checkpoint sink_envelope requires recording, output_subdir and recording_root")
+    output_subdir = sinks["output_subdir"]
+    if type(output_subdir) is not str or not output_subdir or output_subdir != output_subdir.strip():
+        raise ValueError("checkpoint sink_envelope.output_subdir must be a nonempty trimmed string")
+    recording = sinks["recording"]
+    if recording is not None and RecordingConfig.model_validate(recording, strict=True).enabled:
+        recording_root_locator(sinks["recording_root"], context="checkpoint sink_envelope.recording_root")
+    elif sinks["recording_root"] is not None:
+        raise ValueError("checkpoint sink_envelope.recording_root requires enabled recording")
+    verdict = checkpoint["declared_horizon_verdict"]
+    if (
+        type(verdict) is not dict
+        or type(verdict.get("status")) is not str
+        or verdict["status"] not in ("pending", "passed", "failed", "exempt")
+    ):
+        raise ValueError("Demo checkpoint declared_horizon_verdict must have status pending, passed, failed, or exempt.")
+    if verdict["status"] == "failed":
+        if verdict.keys() != {"status", "diagnosis"} or type(verdict["diagnosis"]) is not str or not verdict["diagnosis"].strip():
+            raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires a nonempty diagnosis.")
+    elif verdict.keys() != {"status"}:
+        raise ValueError("Demo checkpoint declared_horizon_verdict only allows a diagnosis with status failed.")
+    boundary = CheckpointBoundary.validate(checkpoint)
+    world = checkpoint["native_boundary"]["world_state"]
+    digest_identity(world.get("execution_identity"), "native world execution identity")
+    if checkpoint["load_guarantees"] != dict(MODE_GUARANTEES) or boundary.mode != "learned_fresh_episode":
+        raise ValueError("checkpoint does not declare current mode guarantees")
 
 
 def validate_demo_native_boundary(checkpoint: Mapping[str, Any], *, cuda_devices: tuple[int, ...]) -> None:
@@ -254,15 +291,35 @@ def validate_demo_world_boundary(checkpoint: Mapping[str, Any]) -> None:
 
 
 def validate_demo_continuation_fields(checkpoint: Mapping[str, Any]) -> None:
-    """Correlate externally reported progress and epsilon with the saved learner."""
+    """Correlate runner progress, epsilon, and the horizon verdict with the saved learner."""
     population = checkpoint["population_state"]
     ledger = population["clock_ledger"]
+    completed = ledger["completed_batch_episodes"]
     if (
-        checkpoint["episode"] != ledger["completed_batch_episodes"]
+        checkpoint["episode"] != completed
         or checkpoint["completed_live_agent_steps"] != ledger["eligible_transitions"]
         or checkpoint["epsilon"] != population["exploration_state"]["selector"]["epsilon"]
     ):
         raise ValueError("Runner continuation fields disagree with the actual native population state")
+    try:
+        declared = checkpoint["run_identity"]["episodes"]
+    except (KeyError, TypeError) as error:
+        raise ValueError("Demo checkpoint declared_horizon_verdict requires saved run.identity.episodes.") from error
+    if type(declared) is not int or declared <= 0:
+        raise ValueError("Demo checkpoint declared_horizon_verdict requires a positive integer run.identity.episodes.")
+
+    status = checkpoint["declared_horizon_verdict"]["status"]
+    if (status == "pending") != (completed < declared):
+        raise ValueError(
+            f"Demo checkpoint declared_horizon_verdict status {status!r} disagrees with {completed} of {declared} episodes completed."
+        )
+    updates = ledger["optimizer_updates"]
+    if type(updates) is not int or updates < 0:
+        raise ValueError("Demo checkpoint declared_horizon_verdict requires a nonnegative integer optimizer_updates clock.")
+    if status == "failed" and updates != 0:
+        raise ValueError("Demo checkpoint declared_horizon_verdict with status failed requires zero optimizer updates.")
+    if status == "passed" and updates < 1:
+        raise ValueError("Demo checkpoint declared_horizon_verdict with status passed requires at least one optimizer update.")
 
 
 def _validate_current_vfs_random_state(state: Any) -> None:
@@ -291,36 +348,9 @@ def _validate_current_vfs_random_state(state: Any) -> None:
 def validate_demo_checkpoint_runtime_fields(
     checkpoint: Mapping[str, Any],
     *,
-    position_dim: int,
-    substrate_type: str,
     num_agents: int,
 ) -> None:
     """Validate exact outer fields bound to the initialized runtime."""
-    substrate_metadata = checkpoint["substrate_metadata"]
-    if not isinstance(substrate_metadata, dict):
-        raise ValueError("Demo checkpoint substrate_metadata must be a dictionary; " f"got {type(substrate_metadata).__name__}.")
-    metadata_keys = set(substrate_metadata)
-    if metadata_keys != SUBSTRATE_METADATA_KEYS:
-        missing = sorted(SUBSTRATE_METADATA_KEYS - metadata_keys)
-        unknown = sorted(metadata_keys - SUBSTRATE_METADATA_KEYS)
-        raise ValueError(f"Demo checkpoint substrate_metadata key set mismatch: missing={missing}, unknown={unknown}.")
-
-    checkpoint_position_dim = substrate_metadata["position_dim"]
-    if isinstance(checkpoint_position_dim, bool) or not isinstance(checkpoint_position_dim, int):
-        raise ValueError("Demo checkpoint substrate_metadata.position_dim must be an integer.")
-    if checkpoint_position_dim != position_dim:
-        raise ValueError(
-            "Demo checkpoint substrate position_dim mismatch: " f"checkpoint={checkpoint_position_dim}, current={position_dim}."
-        )
-
-    checkpoint_substrate_type = substrate_metadata["substrate_type"]
-    if not isinstance(checkpoint_substrate_type, str):
-        raise ValueError("Demo checkpoint substrate_metadata.substrate_type must be a string.")
-    if checkpoint_substrate_type != substrate_type:
-        raise ValueError(
-            "Demo checkpoint substrate type mismatch: " f"checkpoint={checkpoint_substrate_type!r}, current={substrate_type!r}."
-        )
-
     agent_ids = checkpoint["agent_ids"]
     if not isinstance(agent_ids, list) or any(not isinstance(agent_id, str) for agent_id in agent_ids):
         raise ValueError("Demo checkpoint agent_ids must be a list of strings.")
@@ -368,16 +398,6 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     checkpoint["action_dim"] = level.action_metadata.total_actions
     checkpoint["meter_count"] = len(level.meter_metadata.meters)
     checkpoint["observation_schema_hash"] = level.observation_schema_hash
-    checkpoint["drive_hash"] = level.drive_hash
-    checkpoint["curriculum_hash"] = level.curriculum_hash
-    checkpoint["bars_hash"] = level.bars_hash
-    checkpoint["affordances_hash"] = level.affordances_hash
-    checkpoint["training_hash"] = level.training_hash
-    checkpoint["items_appearance_hash"] = level.items_appearance_hash
-    checkpoint["brain_hash"] = universe.brain_hash
-    # PDR-0027: the pack baseline beside the effective hash, so a lineage fork (a per-level
-    # brain.yaml override) is stated at load time instead of discovered at runtime.
-    checkpoint["pack_brain_hash"] = universe.pack_brain_hash
     checkpoint["vfs_hash"] = level.vfs_hash
     # The two TokenSpec hashes ARE the observation identity since the unit-3 cut.
     # `token_type_schema_hash` is the token-net transfer contract (payload-schema
@@ -385,12 +405,9 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     # `layout_hash` is the flat-net contract (capacities, slot bindings, total_dims).
     checkpoint["token_type_schema_hash"] = level.token_type_schema_hash
     checkpoint["layout_hash"] = level.layout_hash
-    # The seven pack-scope content hashes (hamlet-2dde1015fe; `variables_hash` from VFS
-    # round-2 F5; `effects_hash` from the compiler re-review N5): a stratum, environment,
-    # actions, experiment, items, variables or effects edit moves one of these even when no
-    # level hash moves.
-    for key in PACK_HASH_KEYS:
-        checkpoint[key] = getattr(universe, key)
+    for is_level in (False, True):
+        for field in checkpoint_fields(is_level):
+            checkpoint[field.key] = _family_digest(universe, field)
 
 
 def _require_hash_match(checkpoint: Mapping[str, Any], key: str, current: str | None, subject: str) -> None:
@@ -421,7 +438,7 @@ def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], univ
     ``load_state_dict``. Deliberately NOT the layout hash: capacities and slot
     bindings are entity variation, which a token net absorbs by design.
 
-    Used by token nets (``architecture.type='token_set'``).
+    Used by token nets (``brain.encoder.type='token_set'``).
     """
     level = universe.get_level(universe.metadata.primary_level)
     checkpoint_hash = checkpoint.get("token_type_schema_hash")
@@ -462,18 +479,16 @@ def assert_checkpoint_layout_hash(checkpoint: Mapping[str, Any], universe: Compi
 def assert_checkpoint_dimensions(
     checkpoint: Mapping[str, Any],
     universe: CompiledUniverse,
-    *,
-    architecture_type: str | None = None,
 ) -> None:
     """Raise ValueError when checkpoint observation/action dims mismatch universe.
 
-    ``architecture_type`` selects the observation gate (unit-3 cut):
+    The compiled encoder selects the observation gate:
 
-    - ``"token_set"`` or ``"recurrent"``: the TokenSpec TYPE-SCHEMA hash —
+    - ``"token_set"``: the TokenSpec TYPE-SCHEMA hash —
       the token-native transfer contract.
       Capacities and slot bindings are entity variation a token net absorbs by design,
       so they are deliberately excluded.
-    - anything else (a flat reader, ``None`` included): the LAYOUT hash — type order,
+    - ``"flat_mlp"``: the LAYOUT hash — type order,
       capacities, slot-binding identity, ``total_dims``. A flat reader's dims are
       positional, so a re-bound slot changes what a dim MEANS at equal width.
 
@@ -493,73 +508,41 @@ def assert_checkpoint_dimensions(
     if action_dim is not None and action_dim != level.action_metadata.total_actions:
         raise ValueError(f"Checkpoint action_dim mismatch: checkpoint={action_dim}, current={level.action_metadata.total_actions}")
 
-    if architecture_type in {"token_set", "recurrent"}:
+    if level.brain.encoder.type == "token_set":
         assert_checkpoint_token_type_schema_hash(checkpoint, universe)
     else:
         assert_checkpoint_layout_hash(checkpoint, universe)
 
-    # CRIT-06: Validate drive_hash to ensure reward function consistency
-    checkpoint_drive_hash = checkpoint.get("drive_hash")
-    if checkpoint_drive_hash is None:
-        raise ValueError("Checkpoint missing drive_hash; regenerate the checkpoint with the latest compiler.")
-    if level.drive_hash is None:
-        raise ValueError("Universe missing drive_hash; ensure DAC config is compiled.")
-    if checkpoint_drive_hash != level.drive_hash:
-        raise ValueError(
-            f"Checkpoint drive_hash mismatch: checkpoint={checkpoint_drive_hash[:16]}..., "
-            f"current={level.drive_hash[:16]}... "
-            "The reward function configuration has changed since the checkpoint was created."
-        )
+    _require_family_matches(checkpoint, universe, level=True, roles={Role.GATES_RESUME, Role.GATES_TRANSFER})
 
-    # HIGH-05: Validate brain_hash to ensure network architecture consistency
-    checkpoint_brain_hash = checkpoint.get("brain_hash")
-    if checkpoint_brain_hash is None:
-        raise ValueError("Checkpoint missing brain_hash; regenerate the checkpoint with the latest compiler.")
-    if universe.brain_hash is None:
-        raise ValueError("Universe missing brain_hash; ensure the brain config is compiled.")
-    if checkpoint_brain_hash != universe.brain_hash:
-        raise ValueError(
-            f"Checkpoint brain_hash mismatch: checkpoint={checkpoint_brain_hash[:16]}..., "
-            f"current={universe.brain_hash[:16]}... "
-            "The network architecture configuration has changed since the checkpoint was created."
-        )
 
-    # WS-1 task 4: the per-level content hashes. Computed and serialized since the
-    # compiler was written, compared by nobody until now — a level's bars/affordances/
-    # curriculum/training could change under a checkpoint with no signal at all.
-    # These copy the drive_hash pattern deliberately: missing on either side RAISES.
-    # Do not reintroduce an `if universe.<x> is not None` escape; that is what made the
-    # brain_hash guard above vacuous on one side. `items_appearance_hash` is the one
-    # nullable leg: None is the stamped value of a level with no spawn rules, and
-    # None-versus-digest is a changed world (rules appeared or vanished).
-    for key, description in LEVEL_HASH_KEYS:
-        current = getattr(level, key)
-        if current is None and key not in _NULLABLE_LEVEL_HASH_KEYS:
-            raise ValueError(f"Universe missing {key}; recompile the config pack.")
-        _require_hash_match(checkpoint, key, current, f"The {description} configuration")
+def _family_digest(universe: CompiledUniverse, field: CheckpointField) -> str | None:
+    if field.stored_at_level:
+        return universe.get_level(universe.metadata.primary_level).family_hashes[field.key]
+    return universe.family_hashes[field.key]
+
+
+def _require_family_matches(checkpoint: Mapping[str, Any], universe: CompiledUniverse, *, level: bool, roles: set[Role]) -> None:
+    for field in checkpoint_fields(level):
+        if field.role not in roles:
+            continue
+        current = _family_digest(universe, field)
+        if current is None and not field.nullable:
+            raise ValueError(f"Universe missing {field.key}; recompile the config pack.")
+        family_name = field.family.key
+        description = f"The {family_name} configuration" if level else f"The pack-scope {family_name} declaration"
+        _require_hash_match(checkpoint, field.key, current, description)
 
 
 def assert_checkpoint_pack_hashes(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> None:
-    """Hard-compare the seven pack-scope content hashes (hamlet-2dde1015fe, findings F2).
+    """Compare every registered pack family that participates in resume."""
+    _require_family_matches(checkpoint, universe, level=False, roles={Role.GATES_RESUME, Role.GATES_TRANSFER})
 
-    Grid size is pack scope and no level can override it, so a `stratum.yaml` edit —
-    `boundary: clamp -> wrap`, `distance_metric: manhattan -> chebyshev` — moves no level
-    hash and no token layout, and before this leg resumed silently into a world whose wall
-    behaviour the policy never learned. Same for `environment`, `actions`, `experiment`,
-    `items` and `variables`: each is a declaration the universe was compiled from, so each
-    is identity. `variables_hash` is content, not transport: the declaration may live in
-    any file, and a hidden variable's `semantic_type` or expression text is as much a part
-    of it as an exposed one's normalization.
 
-    `items_hash` and `effects_hash` are nullable (no item arena, no effects declared).
-    ``None`` on one side and a digest on the other IS a changed world: a catalog appeared or
-    vanished. There is no ``universe.items_hash is None`` escape here on purpose.
-    """
-    for key in PACK_HASH_KEYS:
-        current = getattr(universe, key)
-        if current is None and key not in _NULLABLE_PACK_HASH_KEYS:
-            raise ValueError(f"Universe missing {key}; recompile the config pack.")
-        _require_hash_match(checkpoint, key, current, f"The pack-scope {key.removesuffix('_hash')} declaration")
+def assert_checkpoint_transfer_families(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> None:
+    """Compare any authored families that also bind a deliberate weight transfer."""
+    for is_level in (False, True):
+        _require_family_matches(checkpoint, universe, level=is_level, roles={Role.GATES_TRANSFER})
 
 
 def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
@@ -589,12 +572,8 @@ def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
         )
 
 
-def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, *, force_new_vfs: bool) -> bool:
-    """Validate checkpoint VFS identity before resume.
-
-    Returns True when the checkpoint may be resumed. Returns False only for an explicit
-    force-new-VFS branch request, meaning callers must start fresh and skip state load.
-    """
+def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> bool:
+    """Require the selected checkpoint to have the current VFS identity."""
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for VFS hash validation")
 
@@ -612,45 +591,21 @@ def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: Compiled
         f"current={level.vfs_hash[:16]}... "
         "Resume against a different VFS schema is a fork, not a continuation."
     )
-    if force_new_vfs:
-        logger.warning("%s Starting a new VFS branch without loading checkpoint state.", message)
-        return False
-    raise ValueError(f"{message} Re-run with --force-new-vfs to start a new VFS branch.")
+    raise ValueError(message)
 
 
-def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: CompiledUniverse, *, force_new_vfs: bool) -> bool:
+def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> bool:
     """The single identity gate every checkpoint consumer routes through.
 
     WS-1 task 5 (hamlet-1029f99f4b): both DemoRunner (training resume) and
     LiveInferenceServer (the serving path) call this, so a check added here is
     enforced on both paths at once. Do not hand-roll this chain at a call site.
 
-    Composes, in order:
-      1. format version — first, because a wrong-format checkpoint may lack
-         ``vfs_hash`` entirely;
-      1b. ``surface_brain_lineage`` (PDR-0027) — states a brain fork before any
-         hash leg can raise; requires the ``pack_brain_hash`` stamp;
-      2. ``assert_checkpoint_vfs_hash`` — the only leg that can return ``False``
-         (the explicit force-new-VFS branch: start fresh, skip state load);
-      3. ``assert_checkpoint_dimensions`` — action count, the architecture's
-         observation contract, ``drive_hash``, effective ``brain_hash``, and the
-         per-level content hashes of ``LEVEL_HASH_KEYS`` (``curriculum``, ``bars``,
-         ``affordances``, ``training``, nullable ``items_appearance``);
-      4. ``assert_checkpoint_pack_hashes`` — the pack-scope content hashes of
-         ``PACK_HASH_KEYS`` (``experiment``, ``stratum``, ``environment``, ``actions``,
-         nullable ``items``, ``variables``, nullable ``effects``), so a pack edit no
-         level hash sees still refuses;
-      5. ``primary_level`` equality (D5) — the only field separating two levels
-         that collide on every content hash (see
-         ``test_two_levels_collide_on_almost_every_identity_field``).
+    Checks the format, reports brain lineage, and compares VFS, action and
+    observation products plus registered resume family hashes and the primary
+    level. The transport fingerprint is deliberately not part of identity.
 
-    Every leg is a hard refusal. There is no warning leg: a warning is the silent
-    acceptance the Provenance-integrity guardrail forbids (PDR-0022), and
-    ``metadata.config_hash`` — the cache fingerprint — is not stamped at all
-    (see ``attach_universe_metadata``).
-
-    Returns True when the checkpoint may be resumed. Every mismatch raises
-    ValueError except the explicit force-new-VFS branch, which returns False.
+    Returns True when the checkpoint may be resumed. Every mismatch raises ValueError.
     """
     _validate_checkpoint_format_version(checkpoint)
     if universe is None:
@@ -661,10 +616,9 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     # "unsupported version" is the honest first error there.
     surface_brain_lineage(checkpoint)
 
-    if not assert_checkpoint_vfs_hash(checkpoint, universe, force_new_vfs=force_new_vfs):
-        return False
+    assert_checkpoint_vfs_hash(checkpoint, universe)
 
-    assert_checkpoint_dimensions(checkpoint, universe, architecture_type=universe.brain.architecture.type)
+    assert_checkpoint_dimensions(checkpoint, universe)
     assert_checkpoint_pack_hashes(checkpoint, universe)
 
     checkpoint_primary_level = checkpoint.get("primary_level")
@@ -682,122 +636,256 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
 
 @dataclass(frozen=True)
 class TokenRosterReport:
-    """The loud cross-universe roster report (token-obs spec §4): what a token-net
-    load actually did, both directions, never silently."""
+    """Sorted type and parameter dispositions for a cross-universe weight load.
 
-    #: Type keys present on both sides — their encoder + type-embedding weights loaded.
+    A shape mismatch outside the per-type encoders drops the source tensor and
+    cold-starts the target parameter of the same name. Missing parameters are the
+    subset of cold-starts whose names are absent from the source.
+    """
+
     loaded_types: tuple[str, ...]
-    #: Types the TARGET network has that the checkpoint lacks — left at fresh init.
     cold_started_types: tuple[str, ...]
-    #: Types the CHECKPOINT has that the target network lacks — their weights dropped.
     dropped_types: tuple[str, ...]
-    #: Non-per-type parameter keys (Q-head, aggregator projections) skipped because
-    #: their shapes differ (e.g. a different action_dim) — left at fresh init.
     cold_started_modules: tuple[str, ...]
+    partial_types: tuple[str, ...]
+    loaded_parameters: tuple[str, ...]
+    missing_parameters: tuple[str, ...]
+    cold_started_parameters: tuple[str, ...]
+    dropped_parameters: tuple[str, ...]
 
     @property
     def is_clean(self) -> bool:
-        return not self.cold_started_types and not self.dropped_types and not self.cold_started_modules
+        return not (self.cold_started_parameters or self.dropped_parameters)
+
+
+@dataclass(frozen=True)
+class _TransferStorageRegion:
+    name: str
+    device: torch.device
+    start: int
+    end: int
+    element_bytes: int
+    stride_divisor: int
+    dimensions: tuple[tuple[int, int], ...]
+    dense: bool
+    will_write: bool
+
+    @cached_property
+    def element_starts(self) -> list[int]:
+        starts = [self.start]
+        for size, step in self.dimensions:
+            starts = [start + index * step for index in range(size) for start in starts]
+        starts.sort()
+        return starts
+
+    def intervals(self) -> Iterator[tuple[int, int]]:
+        if self.dense:
+            yield self.start, self.end
+        else:
+            for start in self.element_starts:
+                yield start, start + self.element_bytes
+
+    def overlaps(self, other: _TransferStorageRegion) -> bool:
+        if self.device != other.device or self.start >= other.end or other.start >= self.end:
+            return False
+
+        # Element starts occupy one residue class modulo the common stride
+        # divisor. Byte positions between element starts can still be shared,
+        # so account for both element widths before proving disjointness.
+        period = math.gcd(self.stride_divisor, other.stride_divisor)
+        if period:
+            offset = (other.start - self.start) % period
+            if offset >= self.element_bytes and offset + other.element_bytes <= period:
+                return False
+
+        # Intersect the actual byte intervals when the inexpensive tests
+        # cannot decide. A dense tensor contributes its entire span at once.
+        left, right = self.intervals(), other.intervals()
+        first, second = next(left, None), next(right, None)
+        while first is not None and second is not None:
+            if first[1] <= second[0]:
+                first = next(left, None)
+            elif second[1] <= first[0]:
+                second = next(right, None)
+            else:
+                return True
+        return False
+
+
+def _validate_token_transfer_destinations(
+    parameters: Mapping[str, torch.Tensor],
+    buffers: Iterator[tuple[str, torch.Tensor]],
+    loaded: set[str],
+) -> None:
+    """Prove destination writes stay within distinct, writable tensor regions."""
+    if not loaded:
+        return
+
+    regions: list[_TransferStorageRegion] = []
+    for name, tensor in (*parameters.items(), *buffers):
+        writable = name in loaded
+        if writable and type(tensor) is not torch.nn.Parameter:
+            raise ValueError(f"Token transfer destination {name!r} uses an unsupported parameter type")
+        if writable and tensor.is_inference() and not torch.is_inference_mode_enabled():
+            raise ValueError(f"Token transfer destination {name!r} is an inference tensor outside inference mode")
+        if tensor.layout != torch.strided or tensor.is_meta:
+            raise ValueError(f"Token transfer cannot verify the storage layout of target tensor {name!r}")
+        if tensor.numel() == 0:
+            continue
+
+        # Sorted strides often prove each step clears every smaller-stride
+        # dimension's extent. Only enumerate addresses when this proof fails.
+        extent = 1
+        stride_divisor = 0
+        dense = True
+        needs_internal_check = False
+        dimensions: list[tuple[int, int]] = []
+        element_bytes = tensor.element_size()
+        for stride, size in sorted(zip(tensor.stride(), tensor.shape, strict=True)):
+            if size <= 1:
+                continue
+            if stride == 0:
+                if writable:
+                    raise ValueError(f"Token transfer destination {name!r} has overlapping strides")
+                continue  # Repeated reads of the same storage need only one range.
+            needs_internal_check |= stride < extent
+            dense &= stride == extent
+            extent += stride * (size - 1)
+            stride_divisor = math.gcd(stride_divisor, stride)
+            dimensions.append((size, stride * element_bytes))
+
+        start = tensor.data_ptr()
+        if start == 0:
+            raise ValueError(f"Token transfer cannot address target tensor {name!r}")
+        region = _TransferStorageRegion(
+            name=name,
+            device=tensor.device,
+            start=start,
+            end=start + extent * element_bytes,
+            element_bytes=element_bytes,
+            stride_divisor=stride_divisor * element_bytes,
+            dimensions=tuple(dimensions),
+            dense=dense,
+            will_write=writable,
+        )
+        if writable and needs_internal_check and any(a == b for a, b in pairwise(region.element_starts)):
+            raise ValueError(f"Token transfer destination {name!r} has overlapping strides")
+        regions.append(region)
+
+    for index, region in enumerate(regions):
+        for other in regions[index + 1 :]:
+            if (region.will_write or other.will_write) and region.overlaps(other):
+                raise ValueError(f"Token transfer target tensors {region.name!r} and {other.name!r} have overlapping storage")
+
+
+_TOKEN_ENCODER_PARAMETER_PREFIX = "encoder.encoders."
 
 
 def load_token_network_state_by_type(
     network: torch.nn.Module,
     source_state: Mapping[str, torch.Tensor],
 ) -> TokenRosterReport:
-    """Load a token-native network state dict BY TYPE KEY (token-obs spec §4).
+    """Partially transfer raw weights only when the source has per-type encoder parameters."""
+    if not any(key.startswith(_TOKEN_ENCODER_PARAMETER_PREFIX) for key in source_state):
+        raise ValueError(
+            "Token transfer requires a token_set source encoder, but the source state has no per-type encoder parameters "
+            "(flat_mlp or incomplete state)."
+        )
+    return load_token_network_state_by_type_with_policy(network, source_state, parameter_policy="partial")
 
-    Per-type encoders and type embeddings load for the INTERSECTION of type keys —
-    the ``nn.ModuleDict`` keying is the transfer contract (a list indexed by roster
-    position would re-bind weights silently). Both mismatch directions are reported
-    loudly (warning log + the returned report). A shape mismatch on a SHARED type is
-    a payload-schema mismatch — the checkpoint was written by an engine with
-    different payload schemas — and REFUSES.
 
-    Non-per-type parameters (aggregator projections, Q-head) transfer mechanically
-    when shapes match; a shape mismatch there (a different action_dim or embed dim)
-    cold-starts that module and is reported, because the Q-head's values encode the
-    source universe's rewards and must be relearned anyway.
+def load_token_network_state_by_type_with_policy(
+    network: torch.nn.Module,
+    source_state: Mapping[str, torch.Tensor],
+    *,
+    parameter_policy: Literal["partial", "strict_complete"],
+) -> TokenRosterReport:
+    """Load learned parameters by token type and exact state key.
+
+    Partial transfer loads matching parameters and reports all omitted or discarded
+    keys. Strict transfer requires a complete bidirectional match. Both policies
+    refuse shape mismatches on shared types before writing any target parameter.
+    Target-owned buffers are never written. Destination strides and storage must
+    establish that the writes cannot overlap any other target tensor.
     """
-    from townlet.agent.networks import RecurrentTokenQNetwork, TokenSetQNetwork
+    from townlet.agent.networks import QNetwork, TokenSetEncoder
 
-    if not isinstance(network, (TokenSetQNetwork, RecurrentTokenQNetwork)):
+    if not isinstance(network, QNetwork) or not isinstance(network.encoder, TokenSetEncoder):
         raise ValueError(f"load_token_network_state_by_type requires a token-native Q-network, got {type(network).__name__}")
+    if parameter_policy not in ("partial", "strict_complete"):
+        raise ValueError(f"Unknown token transfer parameter policy: {parameter_policy!r}")
 
     def _type_of(key: str) -> str | None:
-        for prefix in ("encoder.encoders.", "encoder.type_embeddings."):
+        for prefix in (_TOKEN_ENCODER_PARAMETER_PREFIX, "encoder.type_embeddings."):
             if key.startswith(prefix):
                 return key[len(prefix) :].split(".", 1)[0]
         return None
 
-    target_state = network.state_dict()
+    target_parameters = dict(network.named_parameters(remove_duplicate=False))
     target_types = set(network.token_type_names)
-    source_types = {t for key in source_state if (t := _type_of(key)) is not None}
+    source_types = {type_name for key in source_state if (type_name := _type_of(key)) is not None}
+    shared_types = target_types & source_types
+    source_keys = set(source_state)
+    target_keys = set(target_parameters)
+    loaded: set[str] = set()
 
-    loaded_types = tuple(sorted(target_types & source_types))
-    cold_started_types = tuple(sorted(target_types - source_types))
-    dropped_types = tuple(sorted(source_types - target_types))
-
-    # A shared type is a single transferable encoder plus its embedding.
-    # A partial encoder must never be reported as successfully loaded.
-    shared = target_types & source_types
-    expected = {key for key in target_state if _type_of(key) in shared}
-    supplied = {key for key in source_state if _type_of(key) in shared}
-    if expected != supplied:
-        raise ValueError(
-            f"Token payload-schema mismatch on shared types: missing parameters {sorted(expected - supplied)}, "
-            f"unexpected parameters {sorted(supplied - expected)}"
-        )
-
-    merged: dict[str, torch.Tensor] = dict(target_state)
-    cold_started_modules: list[str] = []
-    for key, source_tensor in source_state.items():
+    for key in sorted(source_keys & target_keys):
+        source_tensor = source_state[key]
+        target_tensor = target_parameters[key]
+        if source_tensor.shape == target_tensor.shape:
+            loaded.add(key)
+            continue
         key_type = _type_of(key)
         if key_type is not None:
-            if key_type not in target_types:
-                continue  # dropped type — reported below
-            target_tensor = target_state[key]
-            if target_tensor.shape != source_tensor.shape:
-                raise ValueError(
-                    f"Token payload-schema mismatch on shared type {key_type!r}: parameter {key!r} is "
-                    f"{tuple(source_tensor.shape)} in the checkpoint but {tuple(target_tensor.shape)} in the "
-                    "current network. Payload widths are engine constants (spec §1: width is fixed per type "
-                    "across all universes), so this checkpoint was written by an engine with different token "
-                    "payload schemas. Refusing to load; retrain."
-                )
-            merged[key] = source_tensor
-        else:
-            target_tensor_or_none = target_state.get(key)
-            if target_tensor_or_none is None or target_tensor_or_none.shape != source_tensor.shape:
-                cold_started_modules.append(key)
-                continue
-            merged[key] = source_tensor
+            raise ValueError(
+                f"Token payload-schema mismatch on shared type {key_type!r}: parameter {key!r} is "
+                f"{tuple(source_tensor.shape)} in the checkpoint but {tuple(target_tensor.shape)} in the current network."
+            )
 
-    # Two-way module loudness (task-9 review M2): a non-per-type parameter the TARGET
-    # has but the checkpoint does not (e.g. attention projections loading from a mean
-    # checkpoint) keeps its fresh init — that is a cold start and must be reported,
-    # not silent.
-    source_keys = set(source_state)
-    for key in target_state:
-        if _type_of(key) is None and key not in source_keys:
-            cold_started_modules.append(key)
-    cold_started_modules.sort()
-
-    network.load_state_dict(merged)
+    cold_started = target_keys - loaded
+    dropped = source_keys - loaded
+    partial_types = shared_types & {_type_of(key) for key in cold_started | dropped}
     report = TokenRosterReport(
-        loaded_types=loaded_types,
-        cold_started_types=cold_started_types,
-        dropped_types=dropped_types,
-        cold_started_modules=tuple(cold_started_modules),
+        loaded_types=tuple(sorted(shared_types - partial_types)),
+        cold_started_types=tuple(sorted(target_types - source_types)),
+        dropped_types=tuple(sorted(source_types - target_types)),
+        cold_started_modules=tuple(sorted(key for key in cold_started if _type_of(key) is None)),
+        partial_types=tuple(sorted(partial_types)),
+        loaded_parameters=tuple(sorted(loaded)),
+        missing_parameters=tuple(sorted(target_keys - source_keys)),
+        cold_started_parameters=tuple(sorted(cold_started)),
+        dropped_parameters=tuple(sorted(dropped)),
     )
+    if parameter_policy == "strict_complete" and not report.is_clean:
+        raise ValueError(
+            f"Token transfer strict_complete requires a complete parameter match: "
+            f"cold-started target parameters {report.cold_started_parameters}, discarded source parameters {report.dropped_parameters}"
+        )
+
+    _validate_token_transfer_destinations(target_parameters, network.named_buffers(), loaded)
+
+    # Validate copyability too: matching shapes alone do not make tensors
+    # copyable (for example, a tensor on the meta device has no data).
+    with torch.no_grad():
+        prepared: dict[str, torch.Tensor] = {}
+        for key in report.loaded_parameters:
+            try:
+                prepared[key] = torch.empty_like(target_parameters[key]).copy_(source_state[key])
+            except (RuntimeError, NotImplementedError, TypeError) as exc:
+                raise ValueError(f"Token transfer parameter {key!r} cannot be copied to the target") from exc
+        for key, value in prepared.items():
+            target_parameters[key].copy_(value)
+
     if not report.is_clean:
         logger.warning(
-            "token-net roster mismatch at cross-universe load: loaded types %s; cold-started types "
-            "(in network, not in checkpoint — fresh init) %s; dropped types (in checkpoint, not in "
-            "network — weights discarded) %s; cold-started modules (shape mismatch, fresh init) %s.",
-            list(report.loaded_types),
-            list(report.cold_started_types),
-            list(report.dropped_types),
-            list(report.cold_started_modules),
+            "token-net roster mismatch at cross-universe load: loaded types %s; partial types %s; "
+            "cold-started types %s; dropped types %s; cold-started parameters %s; discarded source parameters %s.",
+            report.loaded_types,
+            report.partial_types,
+            report.cold_started_types,
+            report.dropped_types,
+            report.cold_started_parameters,
+            report.dropped_parameters,
         )
     return report
 
@@ -841,53 +929,295 @@ def load_verified_demo_checkpoint(checkpoint_path: Path) -> Any:
         return safe_torch_load(checkpoint_path, allow_unsafe_pickle=True)
 
 
-def _preserve_checkpoint_access(destination: Path, staged: Path) -> None:
-    """Require write access and preserve each replaced file's ownership and POSIX access ACL."""
+def _validate_native_replay_header(population: Mapping[str, Any]) -> None:
+    from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION, POPULATION_CHECKPOINT_KEYS
+    from townlet.training.prioritized_replay_buffer import (
+        PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+        PRIORITIZED_REPLAY_BUFFER_KIND,
+        PRIORITIZED_REPLAY_BUFFER_STATE_KEYS,
+    )
+    from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, REPLAY_BUFFER_KIND, REPLAY_BUFFER_STATE_KEYS
+    from townlet.training.sequential_replay_buffer import (
+        SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+        SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,
+        SEQUENTIAL_REPLAY_BUFFER_KIND,
+        SEQUENTIAL_REPLAY_BUFFER_STATE_KEYS,
+        decode_sequential_replay_policy,
+    )
+
+    if type(population["version"]) is not int or population["version"] != POPULATION_CHECKPOINT_FORMAT_VERSION:
+        raise ValueError(
+            f"Unsupported population checkpoint version: {population['version']!r}, expected={POPULATION_CHECKPOINT_FORMAT_VERSION}"
+        )
+    population_keys = set(population)
+    if population_keys != POPULATION_CHECKPOINT_KEYS:
+        raise ValueError(
+            "Population checkpoint key set mismatch: "
+            f"missing={sorted(POPULATION_CHECKPOINT_KEYS - population_keys)}, "
+            f"unknown={sorted(population_keys - POPULATION_CHECKPOINT_KEYS)}."
+        )
+    replay = population["replay_buffer"]
+    if not isinstance(replay, dict):
+        raise ValueError("native replay requires configured captured data")
+    kind = replay["replay_kind"]
+    if kind == REPLAY_BUFFER_KIND:
+        version, keys = REPLAY_BUFFER_FORMAT_VERSION, REPLAY_BUFFER_STATE_KEYS
+    elif kind == PRIORITIZED_REPLAY_BUFFER_KIND:
+        version, keys = PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION, PRIORITIZED_REPLAY_BUFFER_STATE_KEYS
+    elif kind == SEQUENTIAL_REPLAY_BUFFER_KIND:
+        version, keys = SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION, SEQUENTIAL_REPLAY_BUFFER_STATE_KEYS
+        if "priority_state" in replay:
+            version, keys = SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION, keys | {"priority_state"}
+    else:
+        raise ValueError("unsupported native replay family")
+    actual_version = replay.get("format_version")
+    if type(actual_version) is not int or actual_version != version:
+        raise ValueError(f"unsupported native {kind} replay format_version {actual_version!r}; expected {version}")
+    if set(replay) != keys:
+        raise ValueError("unsupported native replay fields")
+    if kind == SEQUENTIAL_REPLAY_BUFFER_KIND:
+        decode_sequential_replay_policy(replay["replay_options"], format_version=version)
+
+
+def _validate_source(checkpoint: Any, *, run_id: str) -> CheckpointBoundary:
+    validate_demo_checkpoint_payload(checkpoint)
+    if checkpoint["run_id"] != check_run_id(run_id):
+        raise ValueError("checkpoint belongs to another source run")
+    nullable = {field.key for level in (False, True) for field in checkpoint_fields(level) if field.nullable}
+    for name in demo_checkpoint_keys():
+        if name.endswith("_hash") and (checkpoint[name] is not None or name not in nullable):
+            digest_identity(checkpoint[name], name)
     try:
-        descriptor = os.open(destination, os.O_WRONLY)
-    except FileNotFoundError:
-        return
+        world = checkpoint["native_boundary"]["world_state"]
+        roster = WorldRosterDeclaration.from_dict(world["world_roster"])
+        identity = checkpoint["run_identity"]
+        if len(roster.world_ids) != identity["worlds"] or world["training_seed"] != identity["seed"]:
+            raise ValueError("checkpoint native world roster or seed disagrees with run identity")
+        execution = world_execution_identity(resume_gate_hash(checkpoint), roster, identity["seed"])
+        if world["execution_identity"] != execution:
+            raise ValueError("checkpoint native world execution identity disagrees with resume gates")
+        validate_demo_checkpoint_runtime_fields(
+            checkpoint,
+            num_agents=len(roster.world_ids),
+        )
+        validate_demo_continuation_fields(checkpoint)
+        rng = checkpoint["native_boundary"]["rng_state"]
+        if not isinstance(rng, dict) or not isinstance(rng.get("torch_cuda"), dict):
+            raise ValueError("malformed native RNG device mapping")
+        validate_demo_native_boundary(checkpoint, cuda_devices=tuple(rng["torch_cuda"]))
+        pop = checkpoint["population_state"]
+        child_identity = pop["universe_metadata"]
+        for name in ("observation_schema_hash", "action_dim", "meter_count"):
+            if type(checkpoint[name]) is not type(child_identity[name]) or checkpoint[name] != child_identity[name]:
+                raise ValueError(f"checkpoint {name} disagrees with population identity")
+        _validate_native_replay_header(pop)
+    except (KeyError, TypeError, IndexError) as exc:
+        raise ValueError("malformed checkpoint native child") from exc
+    return CheckpointBoundary.validate(checkpoint)
+
+
+def read_publication_digest(path: Path) -> str:
+    """Read a sidecar under the caller's directory lock without opening the checkpoint."""
     try:
-        source = os.fstat(descriptor)
-        target = staged.stat()
-        if (target.st_uid, target.st_gid) != (source.st_uid, source.st_gid):
-            os.chown(staged, source.st_uid, source.st_gid)
-        staged.chmod(stat.S_IMODE(source.st_mode))
-        acl = "system.posix_acl_access"
-        if acl in os.listxattr(descriptor):
-            os.setxattr(staged, acl, os.getxattr(descriptor, acl))
-        elif acl in os.listxattr(staged):
-            # A newly staged inode may inherit an ACL that the destination never had.
-            os.removexattr(staged, acl)
+        return digest_identity(_digest_path(path).read_text(encoding="utf-8").strip(), "publication digest")
+    except FileNotFoundError as error:
+        raise ValueError(f"Missing checksum file for {path}. Expected {_digest_path(path)}.") from error
+    except (OSError, ValueError) as error:
+        raise ValueError(f"Invalid checkpoint {path}: cannot read its digest sidecar: {error}") from error
+
+
+def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[CheckpointRef, dict[str, Any]]:
+    try:
+        digest = read_publication_digest(path)
+        if _compute_sha256(path) != digest:
+            raise ValueError("checkpoint digest mismatch")
+        checkpoint = safe_torch_load(path, allow_unsafe_pickle=True)
+        if source_run_id is None:
+            source_run_id = check_run_id(checkpoint["run_id"])
+        boundary = _validate_source(checkpoint, run_id=source_run_id)
+        if boundary.checkpoint_sequence != filename_sequence(path):
+            raise ValueError("checkpoint filename sequence disagrees with publication boundary")
+    except (OSError, ValueError, EOFError, RuntimeError, pickle.UnpicklingError, AttributeError, ImportError, KeyError, TypeError) as error:
+        raise ValueError(f"Invalid checkpoint {path}: {error}") from error
+    return CheckpointRef(path, source_run_id, boundary.checkpoint_sequence, boundary.next_episode, digest), checkpoint
+
+
+def load_checkpoint_for_mode(path: Path, *, source_run_id: str, requested_mode: LoadMode) -> dict[str, Any]:
+    """Read a current source publication before a mode-specific consumer prepares its target."""
+    _, checkpoint = load_checkpoint_publication(path, source_run_id=source_run_id, requested_mode=requested_mode)
+    return checkpoint
+
+
+def load_checkpoint_publication(path: Path, *, source_run_id: str | None, requested_mode: LoadMode) -> tuple[CheckpointRef, dict[str, Any]]:
+    load_mode(requested_mode)
+    if source_run_id is not None:
+        check_run_id(source_run_id)
+    with _demo_checkpoint_lock(path.parent, operation=fcntl.LOCK_SH):
+        return _load_publication(path, source_run_id=source_run_id)
+
+
+def authorize_checkpoint_scope(
+    checkpoint: Mapping[str, Any],
+    *,
+    run_id: str,
+    universe: CompiledUniverse,
+    descriptor: WorldCuriosityDescriptor,
+) -> None:
+    """Bind the saved runtime, BANK and world to the receiving training scope."""
+    from townlet.exploration.curiosity_checkpoint import CURIOSITY_BANK_SCHEMA
+
+    level_name = universe.metadata.primary_level
+    identity = universe.get_level(level_name).run.identity
+    if checkpoint["run_id"] != run_id or checkpoint["run_identity"] != identity.model_dump():
+        raise ValueError("checkpoint source run identity mismatch")
+    world = checkpoint["native_boundary"]["world_state"]
+    roster = WorldRosterDeclaration.from_dict(world["world_roster"])
+    seed = identity.seed
+    execution = world_execution_identity(universe.resume_hash_for_level(level_name), roster, seed)
+    validate_world_snapshot(world, world["kind"], roster, seed, execution)
+    policy = universe.exploration_policy_for_level(level_name)
+    try:
+        pop = checkpoint["population_state"]
+        runtime = pop["exploration_state"]
+        bank = runtime["bank"]
+        if runtime["schema"] != EXPLORATION_RUNTIME_SCHEMA:
+            raise ValueError(f"Unsupported checkpoint curiosity runtime version: {runtime['schema']!r}")
+        if bank["schema"] != CURIOSITY_BANK_SCHEMA:
+            raise ValueError(f"Unsupported checkpoint curiosity BANK version: {bank['schema']!r}")
+        saved = WorldCuriosityDescriptor.from_dict(bank["descriptor"])
+        expected_policy = canonical_bytes(policy.to_dict())
+        if (
+            canonical_bytes(runtime["policy"]) != expected_policy
+            or canonical_bytes(bank["policy"]) != expected_policy
+            or bank["policy_identity"] != policy.policy_identity
+        ):
+            raise ValueError("checkpoint source curiosity policy disagrees with selected run")
+        expected = WorldCuriosityDescriptor.from_policy(
+            policy,
+            world_ids=descriptor.world_ids,
+            observation_dim=pop["universe_metadata"]["obs_dim"],
+            action_dim=checkpoint["action_dim"],
+            training_seed=seed,
+        )
+        if saved != expected or descriptor != expected or world["destination_lane_binding"] != world_binding(descriptor.world_ids):
+            raise ValueError("checkpoint curiosity descriptor or ordered world binding mismatch")
+    except (KeyError, TypeError) as error:
+        raise ValueError("malformed checkpoint curiosity ownership") from error
+
+
+def _latest_in_directory(folder: Path, run_id: str) -> CheckpointRef | None:
+    found = publications(folder)
+    if not found:
+        return None
+    ref, _ = _load_publication(found[max(found)], source_run_id=run_id)
+    return ref
+
+
+def _fsync(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
     finally:
-        os.close(descriptor)
+        os.close(fd)
 
 
-def publish_demo_checkpoint(checkpoint: dict[str, Any], checkpoint_path: Path) -> None:
-    """Stage a complete file and digest before publishing the discoverable episode."""
-    directory = checkpoint_path.parent
-    with TemporaryDirectory(dir=directory, prefix=".checkpoint-") as staging:
-        staged = Path(staging) / checkpoint_path.name
-        torch.save(checkpoint, staged)
-        persist_checkpoint_digest(staged)
-        digest = _digest_path(checkpoint_path)
-        previous = Path(staging) / "previous.sha256"
-        # Serialize publishers of the pair without introducing a discoverable lock file.
-        with _demo_checkpoint_lock(directory, operation=fcntl.LOCK_EX):
-            staged_digest = _digest_path(staged)
-            _preserve_checkpoint_access(checkpoint_path, staged)
-            _preserve_checkpoint_access(digest, staged_digest)
-            if digest.exists():
-                previous.hardlink_to(digest)
-            staged_digest.replace(digest)
-            try:
-                staged.replace(checkpoint_path)
-            except OSError:
-                if previous.exists():
-                    previous.replace(digest)
-                else:
-                    digest.unlink()
-                raise
+def _inherit_publication_access(previous: Path, staged: Path) -> None:
+    """Carry one file's owner, group, mode and access ACL to its successor."""
+    source = previous.stat()
+    target = staged.stat()
+    if (source.st_uid, source.st_gid) != (target.st_uid, target.st_gid):
+        os.chown(staged, source.st_uid, source.st_gid)
+    staged.chmod(stat.S_IMODE(source.st_mode))
+    acl = "system.posix_acl_access"
+    if acl in os.listxattr(previous):
+        os.setxattr(staged, acl, os.getxattr(previous, acl))
+    elif acl in os.listxattr(staged):
+        os.removexattr(staged, acl)
+
+
+def plan_checkpoint_cleanup(folder: Path, *, sequence: int, rewind: bool) -> tuple[tuple[Path, ...], tuple[Path, ...]]:
+    """Inspect publication members under the run writer lock without changing the store."""
+    found = publications(folder)
+    sidecars = {}
+    for sidecar in folder.glob("checkpoint_ep*.pt.sha256"):
+        number = filename_sequence(sidecar.with_suffix(""))
+        if number in sidecars:
+            raise ValueError(f"Ambiguous checkpoint digest sidecar: {sidecar}")
+        sidecars[number] = sidecar
+    for number, path in (*found.items(), *sidecars.items()):
+        if path.name not in (f"checkpoint_ep{number:05d}.pt", f"checkpoint_ep{number:05d}.pt.sha256") or not stat.S_ISREG(
+            path.lstat().st_mode
+        ):
+            raise ValueError(f"Invalid checkpoint publication member: {path}")
+    cut = []
+    for number in sorted(found.keys() | sidecars.keys(), reverse=True):
+        if number > sequence:
+            if number in found:
+                if not rewind:
+                    raise ValueError(f"Checkpoint publication appeared after selection: {found[number]}")
+                cut.append(found[number])
+            if number in sidecars:
+                cut.append(sidecars[number])
+    staging = tuple(folder.glob(".checkpoint-*"))
+    for path in staging:
+        if not stat.S_ISDIR(path.lstat().st_mode):
+            raise ValueError(f"Invalid checkpoint staging directory: {path}")
+    return tuple(cut), staging
+
+
+def rewind_checkpoint_publications(folder: Path, *, paths: tuple[Path, ...]) -> None:
+    """Delete preflighted tail members after the frontier has been lowered."""
+    with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_EX):
+        for path in paths:
+            path.unlink()
+        _fsync(folder)
+
+
+def clean_checkpoint_staging(folder: Path, *, paths: tuple[Path, ...]) -> None:
+    with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_EX):
+        for staged in paths:
+            shutil.rmtree(staged)
+
+
+def publish_next_checkpoint(directory: Path, capture: dict[str, Any], *, run_id: str, save_reason: SaveReason) -> CheckpointRef:
+    """Publish the next immutable sequence. An orphaned sidecar alone is never discoverable."""
+    captured = _validate_source(capture, run_id=run_id)
+    if captured.save_reason != "capture" or save_reason == "capture":
+        raise ValueError("publication requires an owned capture and explicit save reason")
+    CheckpointBoundary.from_native(capture, checkpoint_sequence=1, save_reason=save_reason)
+    folder = run_directory(directory, run_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    _fsync(directory)
+    with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_EX):
+        latest = _latest_in_directory(folder, run_id)
+        sequence = 1
+        if latest is not None:
+            if captured.next_episode < latest.next_episode:
+                raise ValueError("checkpoint publication would regress the run boundary")
+            sequence = latest.sequence + 1
+        payload = dict(capture)
+        stamp_checkpoint_boundary(
+            payload,
+            run_id=run_id,
+            checkpoint_sequence=sequence,
+            save_reason=save_reason,
+        )
+        dest = checkpoint_path(directory, run_id=run_id, sequence=sequence)
+        with TemporaryDirectory(dir=folder, prefix=".checkpoint-") as staging:
+            staged = Path(staging) / dest.name
+            torch.save(payload, staged)
+            digest = persist_checkpoint_digest(staged)
+            sidecar = _digest_path(staged)
+            if latest is not None:
+                _inherit_publication_access(latest.path, staged)
+                _inherit_publication_access(_digest_path(latest.path), sidecar)
+            _fsync(staged)
+            _fsync(sidecar)
+            sidecar.replace(_digest_path(dest))
+            _fsync(folder)
+            os.link(staged, dest)
+            _fsync(folder)
+        return CheckpointRef(dest, run_id, sequence, captured.next_episode, digest)
 
 
 def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) -> bool:
@@ -970,23 +1300,9 @@ def safe_torch_load(
         # Register NumPy types required by PyTorch 2.6+ safe loading.
 
         import numpy as np
+        from numpy._core.multiarray import scalar as np_scalar
 
-        safe_globals: list[Any] = [np.dtype]
-
-        try:
-            from numpy._core.multiarray import scalar as np_scalar_new
-
-            safe_globals.append(np_scalar_new)
-        except (ImportError, AttributeError):
-            # Older numpy versions use numpy.core.multiarray instead
-            try:
-                from numpy.core.multiarray import scalar as np_scalar_old  # type: ignore[attr-defined]
-
-                safe_globals.append(np_scalar_old)
-            except (ImportError, AttributeError):
-                pass  # If neither import works, proceed without it
-
-        torch.serialization.add_safe_globals(safe_globals)
+        torch.serialization.add_safe_globals([np.dtype, np_scalar])
 
         return torch.load(checkpoint_path, map_location=map_location, weights_only=True)
     except (pickle.UnpicklingError, ModuleNotFoundError, AttributeError) as exc:

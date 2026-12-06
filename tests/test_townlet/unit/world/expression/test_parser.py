@@ -130,7 +130,7 @@ def test_parse_path_access_two_segments():
     result = parser.parse("self.position")
 
     assert isinstance(result, PathAccess)
-    assert result.segments == ["self", "position"]
+    assert result.segments == ("self", "position")
 
 
 def test_parse_path_access_three_segments():
@@ -139,7 +139,7 @@ def test_parse_path_access_three_segments():
     result = parser.parse("target.bar.energy")
 
     assert isinstance(result, PathAccess)
-    assert result.segments == ["target", "bar", "energy"]
+    assert result.segments == ("target", "bar", "energy")
 
 
 def test_parse_path_access_deep():
@@ -148,7 +148,7 @@ def test_parse_path_access_deep():
     result = parser.parse("global.vfs.agent.is_night")
 
     assert isinstance(result, PathAccess)
-    assert result.segments == ["global", "vfs", "agent", "is_night"]
+    assert result.segments == ("global", "vfs", "agent", "is_night")
 
 
 def test_parse_addition():
@@ -294,7 +294,7 @@ def test_parse_function_call_no_args():
 
     assert isinstance(result, FunctionCall)
     assert result.function_name == "get_time"
-    assert result.arguments == []
+    assert result.arguments == ()
 
 
 def test_parse_function_call_single_arg():
@@ -573,3 +573,15 @@ def test_parse_if_with_parenthesised_condition(source):
 
     found = result if isinstance(result, IfThenElse) else result.arguments[1]
     assert isinstance(found, IfThenElse)
+
+
+def test_parse_interns_immutable_trees_across_parser_instances():
+    first = ExpressionParser().parse("max(bar.energy, 0.0)")
+    second = ExpressionParser().parse("max(bar.energy, 0.0)")
+
+    assert first is second
+    assert isinstance(first, FunctionCall)
+    assert isinstance(first.arguments, tuple)
+    path = first.arguments[0]
+    assert isinstance(path, PathAccess)
+    assert isinstance(path.segments, tuple)

@@ -9,12 +9,6 @@ class PreparedVectorStep:
     __slots__ = ()
 
 
-class PreparedPopulationRestore:
-    """Receiver-owned prepared current population publication."""
-
-    __slots__ = ()
-
-
 @dataclass(frozen=True, slots=True)
 class ClockLedger:
     """Immutable readings, replaced only by their population runtime owner.
@@ -36,6 +30,17 @@ class ClockLedger:
             value = getattr(self, field.name)
             if type(value) is not int or value < 0:
                 raise ValueError(f"{field.name} must be a nonnegative integer")
+
+    def validate_settled(self, *, world_count: int) -> None:
+        """Check lifetime conservation after both service and vector-tick publication."""
+        if self.eligible_transitions > world_count * self.vector_ticks:
+            raise ValueError("Population eligible transitions exceed the available world ticks")
+        if self.predictor_admitted_rows > self.eligible_transitions:
+            raise ValueError("Population predictor admitted more rows than eligible transitions")
+        # Each successful minibatch consumes at least one distinct admitted row.
+        # FIFO tails, historical batch sizes and learning resets can make this a strict bound.
+        if self.predictor_consumed_minibatches + self.predictor_dropped_rows > self.predictor_admitted_rows:
+            raise ValueError("Population predictor consumed or dropped more rows than were admitted")
 
     def advance(self, **increments: int) -> "ClockLedger":
         """Apply nonnegative deltas without mutating a previously published reading."""

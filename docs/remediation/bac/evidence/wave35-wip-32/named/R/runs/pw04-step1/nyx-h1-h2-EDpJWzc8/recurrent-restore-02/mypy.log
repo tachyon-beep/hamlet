@@ -1,2 +1,0 @@
-src/townlet/training/sequential_replay_buffer.py:1022: error: Incompatible types in assignment (expression has type "object", variable has type "_PreparedSequenceState")  [assignment]
-Found 1 error in 1 file (checked 1 source file)

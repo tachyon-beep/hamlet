@@ -1,8 +1,0 @@
-.                                                                        [100%]
-=============================== warnings summary ===============================
-tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py::test_sparse_cpu_adam_refusal_preserves_global_rng
-  /home/john/hamlet/runs/pw04-step1/nyx-priority-policy-Rg0WjE7o/source/tests/test_townlet/regressions/bac/test_cpu_adam_rng_profile.py:340: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /pytorch/aten/src/ATen/Context.cpp:760.)
-    first.grad = torch.sparse_coo_tensor(
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-1 passed, 1 warning in 1.74s

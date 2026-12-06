@@ -2,6 +2,7 @@ import torch
 
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression import ExpressionParser
 
 
@@ -25,7 +26,7 @@ def test_distance_and_in_range_static_affordance():
     evaluator = VFSEvaluator(history_spec=None)
 
     agent_pos = torch.tensor([[0.0, 0.0], [2.0, 0.0]])
-    affordances = {"Fridge": torch.tensor([1.0, 0.0])}
+    affordances = AffordanceLayout(torch.tensor([[[1.0, 0.0]], [[1.0, 0.0]]]), {"Fridge": 0})
 
     res = evaluator.evaluate_global_profile(
         profile,
@@ -34,7 +35,7 @@ def test_distance_and_in_range_static_affordance():
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=agent_pos,
-        affordance_positions=affordances,
+        affordance_layout=affordances,
     )
 
     assert torch.allclose(res["dist"], torch.tensor([1.0, 1.0]))
@@ -47,17 +48,17 @@ def test_distance_and_in_range_static_affordance():
         marks=set(profile_range.dependencies),
         device=torch.device("cpu"),
         agent_positions=agent_pos,
-        affordance_positions=affordances,
+        affordance_layout=affordances,
     )
     assert torch.equal(res_range["in_range"], torch.tensor([True, True]))
 
 
-def test_direction_and_metric_euclidean():
+def test_direction_and_metric_euclidean_use_the_world_row():
     profile = _profile('direction_to_affordance("Target")', name="dir")
     evaluator = VFSEvaluator(history_spec=None)
 
-    agent_pos = torch.tensor([[0.0, 0.0], [2.0, 0.0]])
-    affordances = {"Target": torch.tensor([2.0, 0.0])}
+    agent_pos = torch.tensor([[0.0, 0.0], [2.0, 0.0], [1.0, 1.0]])
+    affordances = AffordanceLayout(torch.tensor([[[2.0, 0.0]], [[2.0, 2.0]], [[1.0, 1.0]]]), {"Target": 0})
 
     res = evaluator.evaluate_global_profile(
         profile,
@@ -66,10 +67,10 @@ def test_direction_and_metric_euclidean():
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=agent_pos,
-        affordance_positions=affordances,
+        affordance_layout=affordances,
     )
 
-    assert torch.allclose(res["dir"], torch.tensor([[1.0, 0.0], [0.0, 0.0]]))
+    assert torch.equal(res["dir"], torch.tensor([[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]]))
 
     profile_euclid = _profile('distance_to_affordance("Target", "euclidean")', name="dist_e")
     res_e = evaluator.evaluate_global_profile(
@@ -79,9 +80,9 @@ def test_direction_and_metric_euclidean():
         marks=set(profile_euclid.dependencies),
         device=torch.device("cpu"),
         agent_positions=agent_pos,
-        affordance_positions=affordances,
+        affordance_layout=affordances,
     )
-    assert torch.allclose(res_e["dist_e"], torch.tensor([2.0, 0.0]))
+    assert torch.equal(res_e["dist_e"], torch.tensor([2.0, 2.0, 0.0]))
 
 
 def test_empty_affordance_returns_inf_false_zero_dir():
@@ -96,7 +97,6 @@ def test_empty_affordance_returns_inf_false_zero_dir():
         marks=set(dist_profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=agent_pos,
-        affordance_positions={},
     )
     assert torch.isinf(res_d["dist"]).all()
 
@@ -108,7 +108,6 @@ def test_empty_affordance_returns_inf_false_zero_dir():
         marks=set(dir_profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=agent_pos,
-        affordance_positions={},
     )
     assert torch.allclose(res_dir["dir"], torch.zeros_like(agent_pos))
 
@@ -116,7 +115,7 @@ def test_empty_affordance_returns_inf_false_zero_dir():
 def test_invalid_metric_raises():
     evaluator = VFSEvaluator(history_spec=None)
     agent_pos = torch.tensor([[0.0, 0.0]])
-    affordances = {"Fridge": torch.tensor([0.0, 0.0])}
+    affordances = AffordanceLayout(torch.tensor([[[0.0, 0.0]]]), {"Fridge": 0})
 
     profile = _profile('distance_to_affordance("Fridge", "chebyshev")', name="dist")
     try:
@@ -127,7 +126,7 @@ def test_invalid_metric_raises():
             marks=set(profile.dependencies),
             device=torch.device("cpu"),
             agent_positions=agent_pos,
-            affordance_positions=affordances,
+            affordance_layout=affordances,
         )
     except ValueError:
         return

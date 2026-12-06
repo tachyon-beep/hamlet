@@ -11,7 +11,7 @@ import torch
 from townlet.config.world_roster import WorldRosterDeclaration, canonical_hash
 from townlet.environment import env_factory
 from townlet.environment.vectorized_env import VectorizedHamletEnv
-from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 AUTHORED_IDS = ("world:amber/007", "world:birch/002")
@@ -23,7 +23,7 @@ ROUTES = ("compiled", "factory", "classmethod")
 def compiled() -> CompiledUniverse:
     """Compile the actual current authored pack, without using mutable caches."""
     result = UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
-    assert result.to_dict()["compiled_schema_version"] == "1.42"
+    assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
     return result
 
 
@@ -77,7 +77,7 @@ def test_real_entry_point_transports_explicit_world_identity(compiled, roster, r
     assert env.level is compiled.get_level("L0_test")
     assert env.level_name == "L0_test"
     assert env.semantic_execution_identity == canonical_hash(
-        {"execution": compiled.execution_hash, "membership": roster.semantic_identity, "seed": SEED}
+        {"resume": compiled.resume_hash_for_level("L0_test"), "membership": roster.semantic_identity, "seed": SEED}
     )
     assert roster.to_dict() == before
     assert env.token_spec == env.level.token_spec
@@ -102,15 +102,15 @@ def test_reversed_lane_binding_preserves_authored_roster_and_semantic_identity(c
 @pytest.mark.parametrize("route", ROUTES)
 def test_explicit_seed_changes_world_identity_without_changing_compiled_policy(compiled, roster, route):
     inputs = constructor_inputs(roster)
-    original_policy = compiled.effective_run.to_dict()
+    original_policy = compiled.exploration_policy_for_level("L0_test").to_dict()
     first = construct(route, compiled, inputs)
     inputs["training_seed"] = SEED + 1
     second = construct(route, compiled, inputs)
     assert first.semantic_execution_identity != second.semantic_execution_identity
     assert second.semantic_execution_identity == canonical_hash(
-        {"execution": compiled.execution_hash, "membership": roster.semantic_identity, "seed": SEED + 1}
+        {"resume": compiled.resume_hash_for_level("L0_test"), "membership": roster.semantic_identity, "seed": SEED + 1}
     )
-    assert compiled.effective_run.to_dict() == original_policy
+    assert compiled.exploration_policy_for_level("L0_test").to_dict() == original_policy
     assert_fresh(first, AUTHORED_IDS)
     assert_fresh(second, AUTHORED_IDS)
 

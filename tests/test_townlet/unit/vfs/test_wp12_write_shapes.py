@@ -78,7 +78,9 @@ def _pack(
 
         _edit_yaml(pack / "actions.yaml", edit_actions)
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     return pack
 
 

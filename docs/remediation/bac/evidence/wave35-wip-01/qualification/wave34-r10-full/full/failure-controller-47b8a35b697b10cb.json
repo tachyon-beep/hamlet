@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/environment/test_temporal_pipeline.py::test_time_of_day_is_zero_without_temporal_mechanics",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw1/test_time_of_day_is_zero_witho0')\n\n    def test_time_of_day_is_zero_without_temporal_mechanics(tmp_path):\n        u = UniverseCompiler().compile(prepare_config_dir(tmp_path), primary_level=PRIMARY_LEVEL_NAME)\n>       env = u.create_environment(num_agents=1, level_name=PRIMARY_LEVEL_NAME, device=\"cpu\")\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: CompiledUniverse.create_environment() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/environment/test_temporal_pipeline.py:33: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

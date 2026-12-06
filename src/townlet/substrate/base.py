@@ -1,12 +1,110 @@
 """Abstract base class for spatial substrates."""
 
+import math
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import torch
 
 if TYPE_CHECKING:
     from townlet.environment.action_config import ActionConfig
+    from townlet.substrate.description import SubstrateDescription
+
+
+def movement_wall_bounds(boundary: str, bounds: Iterable[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
+    """Return inclusive axis limits only for modes whose walls restrict action legality."""
+    return tuple(bounds) if boundary in {"clamp", "sticky"} else ()
+
+
+def wrap_grid_moves(positions: torch.Tensor, deltas: torch.Tensor, sizes: tuple[int, ...] | list[int]) -> torch.Tensor:
+    """Advance modulo the cell count without overflowing a signed coordinate."""
+    periods = positions.new_tensor(sizes)
+    origin = positions.remainder(periods)
+    step = deltas.long().remainder(periods)
+    room = periods - origin
+    return torch.where(step >= room, step - room, origin + step)
+
+
+def wrap_continuous_moves(positions: torch.Tensor, deltas: torch.Tensor, stride: float, bounds: list[tuple[float, float]]) -> torch.Tensor:
+    """Discard full turns before advancing from the stored position on each axis."""
+    direction = deltas.double()
+    low, high = direction.new_tensor(bounds).unbind(1)
+    span = high - low
+    # Split the authored stride so each product with a float32 action component
+    # fits in float64. A single rounded product can lose the entire final partial lap.
+    mantissa, exponent = math.frexp(stride)
+    leading = math.ldexp(round(mantissa * 2**24), exponent - 24)
+    step = (direction * leading).fmod(span)
+    if stride != leading:
+        tail = (direction * (stride - leading)).fmod(span)
+        step = (step + tail).fmod(span)
+    # An equivalent short step preserves the residual when a move is almost a full lap.
+    step = torch.where(step.abs() > span / 2, step - span.copysign(step), step)
+    # The stored endpoints can differ from the authored floats. Both denote the same seam.
+    at_seam = (positions == low.float()) | (positions == high.float())
+    origin = torch.where(at_seam, torch.where(step < 0, high, low), positions.double())
+    proposed = origin + step
+    # TwoSum retains the addition's roundoff. A sub-ULP overshoot at a large
+    # endpoint can be a representable displacement from the opposite endpoint.
+    added = proposed - origin
+    error = (origin - (proposed - added)) + (step - added)
+    beyond_high = (proposed - high) + error
+    beyond_low = (proposed - low) + error
+    wrapped = torch.where(beyond_high >= 0, low + beyond_high, torch.where(beyond_low < 0, high + beyond_low, proposed))
+    stored = wrapped.float()
+    return torch.where(stored == high.float(), low.float(), stored)
+
+
+def reflect_grid_moves(positions: torch.Tensor, deltas: torch.Tensor, sizes: tuple[int, ...] | list[int]) -> torch.Tensor:
+    """Reflect integer travel independently on each closed cell interval."""
+    edge = positions.new_tensor([size - 1 for size in sizes])
+    # A singleton axis has no distance to travel. Use a nonzero divisor during the fold.
+    span = edge.clamp_min(1)
+    steps = deltas.long()
+    traversals = torch.div(steps, span, rounding_mode="floor")
+    remaining = steps.remainder(span)
+    room = edge - positions
+    # Split before adding, so even a full-width signed delta cannot overflow the endpoint.
+    endpoint = torch.where(remaining <= room, positions + remaining, edge - (remaining - room))
+    return torch.where(traversals.remainder(2) == 0, endpoint, edge - endpoint)
+
+
+def reflect_continuous_moves(positions: torch.Tensor, offsets: torch.Tensor, bounds: list[tuple[float, float]]) -> torch.Tensor:
+    """Fold signed world-space travel before adding it to the stored position."""
+    low, high = offsets.new_tensor(bounds).unbind(1)
+    span = high - low
+    period = 2 * span
+    # Use a signed remainder: mapping a tiny negative step to nearly a full period
+    # can erase the step. Choose an equivalent displacement of at most one span.
+    step = offsets.fmod(period)
+    step = torch.where(step.abs() > span, step - period.copysign(step), step)
+    origin = positions.double().clamp(low, high)
+    proposed = origin + step
+    reflected = torch.where(proposed < low, low + (low - proposed), torch.where(proposed > high, high - (proposed - high), proposed))
+    return reflected.clamp(low, high).float()
+
+
+def _wrapped_axis_deltas(origin: torch.Tensor, target: torch.Tensor, low: torch.Tensor | float, high: torch.Tensor) -> torch.Tensor:
+    """Shortest target-minus-origin offsets for broadcastable positions in one period per axis."""
+    origin, target = origin.double(), target.double()
+    high = high.double()
+    direct = target - origin
+    half = (high - low) / 2
+    # Sum the two short legs at a seam instead of subtracting nearly equal long distances.
+    # Opposite points take the negative half-period, as in the egocentric contract.
+    return torch.where(
+        direct >= half, (low - origin) + (target - high), torch.where(direct < -half, (high - origin) + (target - low), direct)
+    )
+
+
+def continuous_axis_deltas(origin: torch.Tensor, target: torch.Tensor, bounds: list[tuple[float, float]], boundary: str) -> torch.Tensor:
+    """Displacement in continuous world units, with normal PyTorch batch broadcasting."""
+    if boundary != "wrap":
+        return target - origin
+    # Endpoints must be the same representable coordinates as runtime positions.
+    low, high = torch.tensor(bounds, device=origin.device, dtype=torch.float32).double().unbind(dim=1)
+    return _wrapped_axis_deltas(origin, target, low, high).to(torch.promote_types(torch.result_type(origin, target), torch.float32))
 
 
 def pairwise_axis_deltas(
@@ -28,19 +126,19 @@ def pairwise_axis_deltas(
     entities = entity_pos.to(dtype=torch.float32)
     if entities.dim() == 2:
         entities = entities.unsqueeze(0)
-    deltas = entities - self_pos.to(dtype=torch.float32).unsqueeze(1)
+    origin = self_pos.to(dtype=torch.float32).unsqueeze(1)
     if wrap_extents is not None:
-        extents = wrap_extents.to(dtype=torch.float32, device=deltas.device)
-        deltas = torch.remainder(deltas + extents / 2.0, extents) - extents / 2.0
-    return deltas
+        return _wrapped_axis_deltas(origin, entities, 0.0, wrap_extents).float()
+    return entities - origin
 
 
 def combine_metric(abs_deltas: torch.Tensor, distance_metric: str) -> torch.Tensor:
-    """Reduce ``[N, M, D]`` absolute per-axis deltas to ``[N, M]`` declared-metric distance."""
+    """Reduce absolute per-axis deltas over the trailing coordinate dimension."""
     if distance_metric == "manhattan":
         return abs_deltas.sum(dim=-1)
     if distance_metric == "euclidean":
-        return torch.sqrt((abs_deltas**2).sum(dim=-1))
+        distance: torch.Tensor = torch.linalg.vector_norm(abs_deltas.double(), dim=-1)
+        return distance.to(abs_deltas.dtype if abs_deltas.is_floating_point() else torch.float32)
     if distance_metric == "chebyshev":
         if abs_deltas.shape[-1] == 0:
             return abs_deltas.sum(dim=-1)
@@ -89,6 +187,33 @@ class SpatialSubstrate(ABC):
     - Structural Enforcement: Validate tensor shapes, boundary behaviors
     """
 
+    boundary: str | None
+    # Inclusive per-axis limits for boundary modes that restrict action legality.
+    wall_bounds: tuple[tuple[float, float], ...]
+
+    @abstractmethod
+    def describe(self) -> "SubstrateDescription":
+        """Return an owned, JSON-native description of this substrate's shape."""
+
+    def _sticky_endpoint(self, positions: torch.Tensor, proposed: torch.Tensor) -> torch.Tensor:
+        """Resolve sticky axes independently, including broadcast lane-by-action proposals."""
+        low, high = proposed.new_tensor(self.wall_bounds).unbind(dim=1)
+        return torch.where((proposed < low) | (proposed > high), positions, proposed).to(self.position_dtype)
+
+    def mask_blocked_moves(self, masks: torch.Tensor, positions: torch.Tensor, movement_deltas: torch.Tensor) -> None:
+        """Remove blocked movements from the existing per-lane action mask."""
+        if self.boundary == "sticky":
+            origins = positions[:, None, :]
+            endpoints = self.apply_movement(origins, movement_deltas)
+            moved = (endpoints != origins).any(dim=-1)
+            # Zero deltas represent passive and interaction slots in the composed action table.
+            masks &= moved | (movement_deltas == 0).all(dim=-1)
+            return
+        for axis, (low, high) in enumerate(self.wall_bounds):
+            coordinate = positions[:, axis : axis + 1]
+            direction = movement_deltas[:, axis]
+            masks &= ~(((coordinate == low) & (direction < 0)) | ((coordinate == high) & (direction > 0)))
+
     @property
     @abstractmethod
     def position_dim(self) -> int:
@@ -119,20 +244,6 @@ class SpatialSubstrate(ABC):
         """
         pass
 
-    @property
-    def action_space_size(self) -> int:
-        """Return number of discrete actions supported by this substrate.
-
-        Implementations define their default actions via get_default_actions().
-        This property returns the length of that action list so grid substrates
-        can expose diagonals/vertical movement and continuous substrates can
-        define arbitrary action sets.
-
-        Returns:
-            Integer count of discrete actions
-        """
-        return len(self.get_default_actions())
-
     @abstractmethod
     def get_default_actions(self) -> list["ActionConfig"]:
         """Return substrate's default action space with default costs.
@@ -143,10 +254,8 @@ class SpatialSubstrate(ABC):
         in this order, custom actions from the pack's `actions` declaration in authored
         order, then the item actions (GET, USE_SLOT_n, DROP_SLOT_n, item verbs). INTERACT
         is therefore the last *substrate* action, not `actions[-2]` of the composed space,
-        and WAIT has no fixed position: grid, continuous and aspatial substrates do not
-        emit it (a pack declares it as a custom action; `default_curriculum` does), while
-        GridND and ContinuousND emit it after INTERACT. Read positions from the compiled
-        artifact's action metadata, never from this contract.
+        and WAIT exists only when declared as a custom action. Read action IDs
+        from the compiled artifact's action metadata.
 
         Aspatial substrates have no movement actions: [INTERACT] only.
 
@@ -157,20 +266,20 @@ class SpatialSubstrate(ABC):
         Examples:
             Grid2D (diagonals): [UP, DOWN, LEFT, RIGHT, UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT, INTERACT]
             Grid3D (diagonals): [UP, DOWN, LEFT, RIGHT, UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT, UP_Z, DOWN_Z, INTERACT]
-            GridND(7D): [DIM0_NEG, DIM0_POS, ..., DIM6_POS, INTERACT, WAIT]
+            GridND(7D): [DIM0_NEG, DIM0_POS, ..., DIM6_POS, INTERACT]
             Aspatial: [INTERACT] (no movement)
         """
         pass
 
     @abstractmethod
-    def initialize_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator | None) -> torch.Tensor:
+    def initialize_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator) -> torch.Tensor:
         """Initialize random positions for agents.
 
         Args:
             num_agents: Number of agents to initialize
             device: PyTorch device (cuda/cpu)
-            generator: Random stream to draw from (a world's own stream for item
-                placement, S1); None draws from torch's global stream
+            generator: The stream to draw from: a world's own stream (item placement, spawn) or the
+                batch's layout stream. There is no ambient option (S1)
 
         Returns:
             Tensor of shape [num_agents, position_dim]
@@ -248,23 +357,6 @@ class SpatialSubstrate(ABC):
         pass
 
     @abstractmethod
-    def get_valid_neighbors(
-        self,
-        position: torch.Tensor,
-    ) -> list[torch.Tensor]:
-        """Get valid neighbor positions for action validation.
-
-        Args:
-            position: [position_dim] single position
-
-        Returns:
-            List of [position_dim] neighbor positions
-
-        Used for action masking (boundary checks).
-        """
-        pass
-
-    @abstractmethod
     def is_on_position(
         self,
         agent_positions: torch.Tensor,
@@ -280,7 +372,8 @@ class SpatialSubstrate(ABC):
             [num_agents] bool tensor (True if on target)
 
         For discrete grids: exact match
-        For continuous spaces: proximity threshold
+        For continuous spaces: declared metric distance <= interaction_radius,
+        using the shortest displacement on each wrapped axis
         For aspatial: always True (no positioning concept)
         """
         pass

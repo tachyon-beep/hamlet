@@ -23,6 +23,7 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.arena_config import grid_axis_sizes
 from townlet.config.bars_v2_config import BarsV2Config
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -122,13 +123,13 @@ def make_sleeper_policy(env: VectorizedHamletEnv, meter_name: str, affordance_na
 
     def choose(env: VectorizedHamletEnv) -> torch.Tensor:
         actions = torch.full((env.num_agents,), wait_id, dtype=torch.long, device=env.device)
-        targets = env.affordances[affordance_name].reshape(-1, env.substrate.position_dim).to(torch.long)
+        targets = env.affordance_layout[affordance_name].to(torch.long)
         positions = env.positions.to(torch.long)
         level = env.meters[:, meter_idx]
         for lane in range(env.num_agents):
             if bool(env.dones[lane]) or float(level[lane]) >= threshold:
                 continue
-            target = targets[lane] if len(targets) == env.num_agents else targets[0]
+            target = targets[lane]
             nearest = target - positions[lane]
             if int(nearest.abs().sum()) == 0:
                 actions[lane] = interact_id
@@ -147,7 +148,7 @@ def test_idle_survival_is_derived_from_declared_dynamics(universe: CompiledUnive
     level = universe.get_level(LEVEL)
     predicted, lethal_meter = predict_idle_survival(level.bars)
     env, step = make_env(universe)
-    survival = run_episode(env, step, wait_policy, level.training.training_loop.max_steps_per_episode)
+    survival = run_episode(env, step, wait_policy, level.curriculum.curriculum.episode.time_limit)
     print(f"idle: predicted={predicted} via {lethal_meter}, observed={survival}")
     assert survival == [predicted] * NUM_LANES
     # Shipped pack: 99 (energy, with the satiation -> energy cascade taking the last tick).
@@ -161,7 +162,7 @@ def test_uniform_random_dies_before_idle(universe: CompiledUniverse) -> None:
     level = universe.get_level(LEVEL)
     predicted, _ = predict_idle_survival(level.bars)
     env, step = make_env(universe)
-    survival = run_episode(env, step, random_policy, level.training.training_loop.max_steps_per_episode)
+    survival = run_episode(env, step, random_policy, level.curriculum.curriculum.episode.time_limit)
     print(f"random: observed={survival} idle={predicted}")
     assert max(survival) < predicted
 
@@ -179,12 +180,12 @@ def test_scripted_sleeper_outlives_idle(universe: CompiledUniverse) -> None:
     # Start walking while there is still enough of the lethal meter to cross the whole
     # substrate (one move plus one passive tick per cell) and press INTERACT once.
     meter = next(m for m in level.bars.meters if m.name == lethal_meter)
-    grid = universe.stratum.stratum.substrate.grid
-    assert grid is not None, "the sleeper's walking budget is derived from a grid substrate"
-    span = (grid.width - 1) + (grid.height - 1)
+    axes = grid_axis_sizes(level.arena)
+    assert axes is not None, "the sleeper's walking budget is derived from a grid arena"
+    span = sum(size - 1 for size in axes)
     threshold = span * (meter.depletion.passive + meter.depletion.move) + meter.depletion.interact + meter.depletion.passive
     assert threshold < meter.initial, "the sleeper would need to walk before the episode starts"
     sleeper = make_sleeper_policy(env, lethal_meter, restorer, threshold)
-    survival = run_episode(env, step, sleeper, level.training.training_loop.max_steps_per_episode)
+    survival = run_episode(env, step, sleeper, level.curriculum.curriculum.episode.time_limit)
     print(f"sleeper via {restorer} at {lethal_meter} < {threshold:.3f}: observed={survival} idle={predicted}")
     assert min(survival) > predicted

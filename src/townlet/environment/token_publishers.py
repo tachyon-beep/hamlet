@@ -362,8 +362,8 @@ class TokenPublishContext:
     affordance_positions: torch.Tensor | None = None
     # `[C]` bool in compiled slot order: which declared affordances are DEPLOYED in this
     # level. Capacity is the declared affordance count; an undeployed instance is padding
-    # and publishes presence 0 (the compiler's own ruling — `deployment.positions` are
-    # per-instance payload inputs, not extra capacity).
+    # and publishes presence 0 (the compiler's own ruling — the arena's placement entries
+    # are per-instance payload inputs, not extra capacity).
     affordance_deployed: torch.Tensor | None = None
     vision_range: float | None = None  # None = full observability (pass-all)
     agent_slots: AgentSlotBatch | None = None
@@ -557,9 +557,9 @@ class AffordanceTokenPublisher:
             _require_input(ctx.positions, "AffordanceTokenPublisher", "positions")
             _require_input(ctx.affordance_positions, "AffordanceTokenPublisher", "affordance_positions")
             assert ctx.affordance_positions is not None
-            if tuple(ctx.affordance_positions.shape) != (capacity, dim):
+            if tuple(ctx.affordance_positions.shape) != (rows.shape[0], capacity, dim):
                 raise ValueError(
-                    f"AffordanceTokenPublisher: affordance_positions must be [{capacity}, {dim}] in compiled slot "
+                    f"AffordanceTokenPublisher: affordance_positions must be [{rows.shape[0]}, {capacity}, {dim}] in compiled slot "
                     f"order, got {tuple(ctx.affordance_positions.shape)}"
                 )
         if dim > 0:
@@ -567,7 +567,8 @@ class AffordanceTokenPublisher:
             assert ctx.positions is not None
             assert ctx.affordance_positions is not None
             entity_pos = ctx.affordance_positions
-            rows[:, :, self._pos0 : self._pos0 + dim] = self._substrate.normalize_positions(entity_pos)
+            normalized = self._substrate.normalize_positions(entity_pos.reshape(-1, dim))
+            rows[:, :, self._pos0 : self._pos0 + dim] = normalized.reshape_as(entity_pos)
             rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, entity_pos)
             visible = self._substrate.visible(ctx.positions, entity_pos, ctx.vision_range)  # [N, C] bool
         else:

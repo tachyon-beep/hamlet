@@ -1,2 +1,0 @@
-real one-generation, two lanes, four events, three on lane 0 1 [{'stage': 2, 'dwell': 5, 'episodes_at_stage': 2, 'difficulty': 0.25}, {'stage': 2, 'dwell': 0, 'episodes_at_stage': 0, 'difficulty': 0.25}]
-multi-event true lower bound refused Stage dwell cannot omit the latest eligible transitions

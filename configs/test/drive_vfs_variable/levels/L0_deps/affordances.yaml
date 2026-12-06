@@ -1,0 +1,17 @@
+affordances:
+  version: '1.0'
+  affordances:
+  - name: FOOD
+    interaction_type: instant
+    costs: {}
+    opening_hours:
+      enabled: false
+    interactions:
+      on_start:
+      - modify: bar.energy
+        value: bar.energy + 0.2
+      per_tick: []
+      on_completion: []
+      on_early_exit: []
+      on_failure: []
+  modulations: []

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/integration/test_checkpointing.py::TestPopulationCheckpointing::test_population_checkpoint_contains_required_keys",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "self = <tests.test_townlet.integration.test_checkpointing.TestPopulationCheckpointing object at 0x7f555f1a87d0>\ncpu_device = device(type='cpu')\nbasic_env = <townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7f555af32a50>\nminimal_brain_config = BrainConfig(version='1.0', description='Minimal brain config for testing', architecture=ArchitectureConfig(type='feedf...ReplayConfig(capacity=10000, prioritized=False, priority_alpha=None, priority_beta=None, priority_beta_annealing=None))\n\n    def test_population_checkpoint_contains_required_keys(self, cpu_device, basic_env, minimal_brain_config):\n        \"\"\"Population checkpoint should contain all required keys for full restoration.\"\"\"\n>       curriculum = AdversarialCurriculum(\n            max_steps_per_episode=100,\n            survival_advance_threshold=0.7,\n            survival_retreat_threshold=0.3,\n        )\nE       TypeError: AdversarialCurriculum.__init__() got an unexpected keyword argument 'max_steps_per_episode'\n\ntests/test_townlet/integration/test_checkpointing.py:413: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

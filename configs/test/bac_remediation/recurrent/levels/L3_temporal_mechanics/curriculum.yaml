@@ -1,5 +1,4 @@
 curriculum:
-  version: "1.0"
 
   # L3: Temporal mechanics (day/night cycle)
   # 8×8 grid, full vocabulary (8 bars, 14 affordances)
@@ -11,3 +10,24 @@ curriculum:
   active_temporal: true       # Temporal features active
   day_length:
     period_of: day_phase     # Resolve the authored ambient clock's period
+  episode:
+    time_limit: 1000
+  enabled_affordances:
+    - EAT
+    - SLEEP
+    - SHOWER
+    - EXERCISE
+    - WORK
+    - SOCIALIZE
+    - MEDITATE
+    - DRINK_WATER
+    - BRUSH_TEETH
+    - LAUNDRY
+    - COOK
+    - CLEAN_HOUSE
+    - ENTERTAINMENT
+    - DOCTOR
+  enabled_actions:
+    custom:
+      - REST
+      - MEDITATE

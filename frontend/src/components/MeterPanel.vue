@@ -49,7 +49,7 @@
         </div>
       </template>
 
-      <!-- Age meter (progress to retirement) -->
+      <!-- Age meter (progress toward the episode step cap) -->
       <div class="meter" role="listitem" data-meter="age">
         <div class="meter-header">
           <span class="meter-name">Age</span>
@@ -57,7 +57,7 @@
             {{ (props.agentAge / 24).toFixed(1) }} days
           </span>
         </div>
-        <div class="meter-bar-container">
+        <div v-if="props.lifetimeProgress !== null" class="meter-bar-container">
           <div
             class="meter-bar age-bar"
             role="progressbar"
@@ -177,12 +177,12 @@ const rows = computed(() => {
   return out
 })
 
-// Get color for age/retirement progress bar
+// Get color for age (progress toward the episode step cap) bar
 function getAgeColor(progress) {
   // Green -> Yellow -> Red as agent ages
   if (progress < 0.5) return 'var(--color-success)' // young
   if (progress < 0.75) return 'var(--color-warning)' // middle age
-  return 'var(--color-error)' // near retirement/death
+  return 'var(--color-error)' // near the step cap
 }
 </script>
 

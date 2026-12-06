@@ -1,8 +1,0 @@
-{
-  "module": "/tmp/hamlet-bac-4aa5363b/src/townlet/__init__.py",
-  "level": "L1_full_observability",
-  "training_renamed_to": "levels/L1_full_observability/nested/hyperparameters.yml",
-  "compiled": true,
-  "runner_constructed": false,
-  "runner_error": "FileNotFoundError: Training config not found: /tmp/bac-root-declarations/pack/levels/L1_full_observability/training.yaml"
-}

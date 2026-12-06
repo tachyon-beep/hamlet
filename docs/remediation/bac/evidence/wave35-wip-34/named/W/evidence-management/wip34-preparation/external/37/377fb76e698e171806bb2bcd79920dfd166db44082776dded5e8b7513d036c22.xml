@@ -1,1 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="4.375" timestamp="2026-11-30T00:23:21.692587+11:00" hostname="nyx"><testcase classname="tests.test_townlet.integration.test_determinism" name="test_same_seed_produces_identical_trace_cuda" time="4.210" /></testsuite></testsuites>

@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from typing import Any
 
 import pytest
 import torch
 
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import compiled as compiled
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import equal, policy
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.regressions.fixtures.curiosity import compiled as compiled
+from tests.test_townlet.regressions.fixtures.curiosity import equal, policy
 from tests.test_townlet.regressions.fixtures.training_parent import ParentFixture, make_configured_parent
 from townlet.config import exploration_policy as policy_types
-from townlet.config.bac_options import BaCOptions, resolve_bac_options
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from townlet.config.exploration_policy import EXPLORATION_RUNTIME_DIAGNOSTIC_SCHEMA, EXPLORATION_RUNTIME_SCHEMA
 from townlet.environment.vectorized_env import WorldReceiptIssuer
-from townlet.population.vectorized import VectorizedPopulation
+from townlet.exploration.curiosity_checkpoint import CURIOSITY_DIAGNOSTIC_SCHEMA
+from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION, VectorizedPopulation
 from townlet.training import clock_ledger as clock_types
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 
 IDS = ("parent-A", "parent-B", "parent-C", "parent-D", "parent-E", "parent-F", "parent-G", "parent-H")
 FAMILIES = ("none", "count_based", "rnd", "adaptive_rnd", "icm")
@@ -36,16 +38,14 @@ def make_parent(compiled: Any, family: str = "none", scope: str = "shared", *, s
     selected = compiled.get_level(compiled.metadata.primary_level)
     if selected_policy is None:
         if compiled.metadata.primary_level == "L0_test":
-            selected_policy = policy(compiled, family, scope, "paced_fifo")
+            selected_policy = policy(compiled, family, scope)
         else:
-            # The exported smoke-policy helper owns L0_test only; other real packs use their own selected authoring.
-            options = resolve_bac_options(selected.training.bac_options, training=selected.training).options.model_dump(exclude_none=True)
-            options["curiosity_scope"] = {"scope": scope, "seed_policy": "legacy_shared_v1" if scope == "shared" else "world_id_derived_v1"}
-            options["rnd"]["service_mode"] = "paced_fifo"
-            drive = selected.drive.intrinsic.model_dump()
-            drive["strategy"] = family
+            drive = declare_intrinsic(family, scope=scope)
             selected_policy = policy_types.resolve_exploration_policy(
-                IntrinsicStrategyConfig.model_validate(drive), selected.training, BaCOptions.model_validate(options)
+                drive,
+                behaviour=selected.learner.behaviour,
+                worlds=selected.run.identity.worlds,
+                max_episode_length=selected.curriculum.curriculum.episode.time_limit,
             )
     return make_configured_parent(
         compiled,
@@ -251,9 +251,7 @@ def test_actual_parent_handoff_single_reward_service_and_replay(compiled: Any, m
     actual = inserted[0]
     equal(actual["observations"], before)
     equal(actual["next_observations"], state.observations)
-    equal(actual["rewards"].total, state.rewards)
-    for name in ("extrinsic", "intrinsic", "shaping"):
-        equal(getattr(actual["rewards"], name), state.info["reward_components"][name])
+    equal(actual["rewards"], state.rewards)
     equal(actual["next_action_masks"], state.info["successor_action_masks"])
     equal(state.intrinsic_rewards, reward.raw)
     ledger = rig.population.clock_ledger
@@ -263,13 +261,10 @@ def test_actual_parent_handoff_single_reward_service_and_replay(compiled: Any, m
     assert ledger.predictor_consumed_minibatches == sum(receipt.optimizer_updates for receipt in receipts)
     assert ledger.predictor_dropped_rows == sum(receipt.dropped_rows for receipt in receipts)
     assert ledger.optimizer_updates == rig.population.training_step_counter == 1
-    request = ReplayRequest(len(IDS), 1, 2, "uniform_without_replacement", "feedforward", "transition")
+    request = FlatReplayRequest(len(IDS), 2, UniformReplayPolicy(type="uniform"))
     assert rig.population.replay_buffer.readiness(request).ready
     batch = rig.population.replay_buffer.sample_batch(request, lineage=None)
     equal(batch.rewards, state.rewards[batch.unit_ids])
-    for name in ("extrinsic", "intrinsic", "shaping"):
-        assert bool(getattr(batch, f"rewards_{name}_present").all())
-        equal(getattr(batch, f"rewards_{name}"), state.info["reward_components"][name][batch.unit_ids])
     equal(batch.next_observations, state.observations[batch.unit_ids])
     equal(batch.next_action_masks, state.info["successor_action_masks"][batch.unit_ids])
     assert progress(rig.population) == {
@@ -381,7 +376,7 @@ def test_partial_failure_records_reached_cut_and_refuses_reexecution(
             "version clock_ledger vector_step_progress q_network optimizer optimizer_parameter_updates optimizer_update_origin scheduler "
             "total_steps exploration_state universe_metadata target_network training_step_counter replay_buffer".split()
         )
-        assert diagnostic["version"] == 9 and diagnostic["scheduler"] is pop.scheduler is None
+        assert diagnostic["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION and diagnostic["scheduler"] is pop.scheduler is None
         assert diagnostic["total_steps"] == pop.total_steps == 1
         assert diagnostic["training_step_counter"] == pop.training_step_counter == 0
         equal(diagnostic["clock_ledger"], {name: getattr(pop.clock_ledger, name) for name in UNITS})
@@ -393,17 +388,15 @@ def test_partial_failure_records_reached_cut_and_refuses_reexecution(
         ):
             equal(diagnostic[name], value)
         exploration = diagnostic["exploration_state"]
-        assert exploration["schema"] == "exploration-runtime-diagnostic-v1"
-        assert exploration["bank"]["schema"] == "curiosity-bank-diagnostic-v1"
+        assert exploration["schema"] == EXPLORATION_RUNTIME_DIAGNOSTIC_SCHEMA
+        assert exploration["bank"]["schema"] == CURIOSITY_DIAGNOSTIC_SCHEMA
         assert exploration["failure_reason"] == exploration["bank"]["failure_reason"] == "runtime_failure"
         equal(diagnostic["vector_step_progress"], rig.population.vector_step_progress)
         assert diagnostic["vector_step_progress"]["status"] == "failed"
         receiver = make_parent(compiled, "rnd")
         equal(diagnostic["universe_metadata"], receiver.population.get_checkpoint_state()["universe_metadata"])
         with pytest.raises(ValueError, match="Failed or in-progress"):
-            receiver.population.prepare_checkpoint_state(
-                diagnostic, mode="completed_boundary", parent_restore=None, validate_parent_restore=None, initialization=None
-            )
+            receiver.population.validate_native_checkpoint_data(diagnostic, mode="completed_boundary")
         fault = RuntimeError("actual diagnostic capture refused")
 
         def refuse_diagnostic() -> dict[str, Any]:
@@ -466,8 +459,8 @@ def test_failed_step_diagnostic_preserves_available_bank(compiled: Any, monkeypa
     )
     exploration = copy.deepcopy(diagnostic["exploration_state"])
     for payload, reference, schema in (
-        (exploration, healthy, "exploration-runtime-diagnostic-v1"),
-        (exploration["bank"], healthy["bank"], "curiosity-bank-diagnostic-v1"),
+        (exploration, healthy, policy_types.EXPLORATION_RUNTIME_DIAGNOSTIC_SCHEMA),
+        (exploration["bank"], healthy["bank"], CURIOSITY_DIAGNOSTIC_SCHEMA),
     ):
         assert payload["schema"] == schema and payload.pop("failure_reason") is None
         payload["schema"] = reference["schema"]
@@ -478,15 +471,13 @@ def test_failed_step_diagnostic_preserves_available_bank(compiled: Any, monkeypa
     assert diagnostic["vector_step_progress"]["status"] == "failed"
     receiver = make_parent(compiled, "rnd")
     with pytest.raises(ValueError, match="Failed or in-progress"):
-        receiver.population.prepare_checkpoint_state(
-            diagnostic, mode="completed_boundary", parent_restore=None, validate_parent_restore=None, initialization=None
-        )
+        receiver.population.validate_native_checkpoint_data(diagnostic, mode="completed_boundary")
 
 
 def test_current_initial_transport_has_complete_exact_ledger(compiled: Any) -> None:
     rig = make_parent(compiled)
     checkpoint = rig.population.get_checkpoint_state()
-    assert checkpoint["version"] == 9
+    assert checkpoint["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
     assert set(checkpoint) == {
         "version",
         "q_network",
@@ -508,8 +499,8 @@ def test_current_initial_transport_has_complete_exact_ledger(compiled: Any) -> N
     assert checkpoint["vector_step_progress"] is None
     assert set(checkpoint["clock_ledger"]) == UNITS
     assert all(type(value) is int and value == 0 for value in checkpoint["clock_ledger"].values())
-    assert checkpoint["exploration_state"]["schema"] == "exploration-runtime-state-v1"
-    rig.population.validate_checkpoint_state(checkpoint)
+    assert checkpoint["exploration_state"]["schema"] == EXPLORATION_RUNTIME_SCHEMA
+    rig.population.validate_native_checkpoint_data(checkpoint, mode="initial")
 
 
 @pytest.mark.parametrize("corrupt", ("bool", "float", "int_subclass", "negative", "extra", "missing", "tick", "old_version"))
@@ -535,7 +526,7 @@ def test_bad_current_ledger_refuses_before_population_mutation(compiled: Any, co
     else:
         ledger["eligible_transitions"] = {"bool": True, "float": 0.0, "negative": -1}[corrupt]
     with pytest.raises(ValueError):
-        target.population.load_checkpoint_state(incoming)
+        target.population.validate_native_checkpoint_data(incoming, mode="initial")
     equal(target.population.get_checkpoint_state(), before)
 
 
@@ -550,21 +541,6 @@ def test_completed_progress_snapshot_is_owned_portable_data(compiled: Any) -> No
     saved = rig.population.get_checkpoint_state()
     assert saved["clock_ledger"]["vector_ticks"] == saved["total_steps"] == 1
     equal(saved["vector_step_progress"], progress(rig.population))
-
-
-def test_initial_pop_roundtrip_preserves_ledger_and_next_real_update(compiled: Any) -> None:
-    """POP's current loader only; does not attest outer HC/T26 atomic publication."""
-    source, target = make_parent(compiled, "rnd"), make_parent(compiled, "rnd")
-    saved = copy.deepcopy(source.population.get_checkpoint_state())
-    target.population.load_checkpoint_state(saved)
-    equal(target.population.get_checkpoint_state(), saved)
-    assert target.population.clock_ledger == source.population.clock_ledger
-    target.enter()
-    state = target.population.step_population(target.env)
-    assert state.info["intrinsic_transition"].context.vector_tick == 1
-    assert target.population.total_steps == target.population.clock_ledger.vector_ticks == 1
-    assert target.population.clock_ledger.optimizer_updates == target.population.training_step_counter == 1
-    assert target.population.clock_ledger.predictor_admitted_rows == len(IDS)
 
 
 def test_preclaim_refusal_does_not_enter_env_or_advance_vector_clock(compiled: Any, monkeypatch: Any) -> None:
@@ -598,14 +574,29 @@ def test_batch_commit_failure_retains_exact_retry_custody(compiled: Any, monkeyp
         rig.population.flush_episode(lane, reason="budget")
     events = rig.population.completed_outcomes
     before = rig.runtime.epsilon
-    selected = policy(compiled, "none", "shared", "paced_fifo")
+    selected = policy(compiled, "none", "shared")
     expected = max(selected.epsilon_end, before * selected.epsilon_decay)
     commit = rig.runtime.commit_batch_episode
     attempts: list[None] = []
 
+    selection = rig.population.current_epsilons.clone()
+    precommit = rig.population.clock_ledger
+    wrong_content = (replace(events[0], policy_entropy=events[0].policy_entropy + 1.0), *events[1:])
+    with pytest.raises(ValueError):
+        rig.population.commit_episode_outcomes(wrong_content)
+    assert rig.population.clock_ledger == precommit and rig.runtime.epsilon == before
+    assert rig.population.batch_commit_progress is None
+
     def fail_once(**kwargs: Any) -> None:
         attempts.append(None)
         if len(attempts) == 1:
+            assert rig.population.clock_ledger == precommit.advance(completed_batch_episodes=1)
+            assert rig.runtime.epsilon == before and events[0].batch_episode in rig.population._committed_batches
+            with pytest.raises(RuntimeError, match="Reentrant"):
+                rig.population.commit_episode_outcomes(events)
+            for batch, content in ((1, tuple(events)), (events[0].batch_episode, wrong_content)):
+                with pytest.raises(ValueError, match="retained complete batch"):
+                    rig.population.validate_committed_batch(batch_episode=batch, outcomes=content)
             if after_child:
                 commit(**kwargs)
             raise RuntimeError("delegated batch commitment failure")
@@ -614,10 +605,48 @@ def test_batch_commit_failure_retains_exact_retry_custody(compiled: Any, monkeyp
     monkeypatch.setattr(rig.runtime, "commit_batch_episode", fail_once)
     with pytest.raises(RuntimeError, match="delegated batch"):
         rig.population.commit_episode_outcomes(events)
-    assert rig.population.clock_ledger.completed_batch_episodes == 0
+    assert rig.population.clock_ledger == precommit.advance(completed_batch_episodes=1)
     assert rig.runtime.epsilon == (expected if after_child else before)
     assert rig.population.batch_commit_progress["status"] == "pending"
-    rig.population.commit_episode_outcomes(events)
+
+    def pending_state() -> Any:
+        return (
+            rig.population.clock_ledger,
+            rig.runtime.epsilon,
+            rig.population.current_epsilons.clone(),
+            rig.population.batch_commit_progress,
+            rig.population._checkpoint_revision,
+            copy.deepcopy(rig.population._parent_cadence),
+            frozenset(rig.population._committed_batches),
+            rig.record.accepted,
+        )
+
+    pending = pending_state()
+    for bad in (
+        wrong_content,
+        (replace(events[0], batch_episode=1), *events[1:]),
+        events[:-1],
+        (*events, events[0]),
+        tuple(reversed(events)),
+    ):
+        with pytest.raises((RuntimeError, ValueError)):
+            rig.population.commit_episode_outcomes(bad)
+        equal(pending_state(), pending)
+    with pytest.raises(ValueError, match="retained complete batch"):
+        commit(batch_episode=events[0].batch_episode, outcomes=tuple(events))
+    with pytest.raises(RuntimeError):
+        rig.population.begin_batch_episode(1, 3)
+    with pytest.raises(RuntimeError):
+        rig.population.step_population(rig.env)
+    with pytest.raises(RuntimeError):
+        rig.population.sync_exploration_metrics()
+    with pytest.raises((ValueError, RuntimeError)):
+        rig.population.capture_native_checkpoint_data(mode="completed_boundary")
+    with pytest.raises(RuntimeError):
+        rig.population.get_checkpoint_state()
+    equal(pending_state(), pending)
+    equal(rig.population.current_epsilons, selection)
+    rig.population.commit_episode_outcomes(copy.deepcopy(events))
     assert rig.population.clock_ledger.completed_batch_episodes == 1
     assert rig.runtime.epsilon == expected
     saved = rig.runtime.checkpoint_state()
@@ -664,7 +693,7 @@ def test_post_env_reset_failure_never_issues_reusable_activation(compiled: Any, 
 
 
 @pytest.mark.parametrize("after_child", (False, True))
-def test_identical_multi_batch_commit_request_retries_pending_child(compiled: Any, monkeypatch: Any, after_child: bool) -> None:
+def test_identical_commit_request_retries_pending_child(compiled: Any, monkeypatch: Any, after_child: bool) -> None:
     rig = make_parent(compiled)
     rig.enter()
     rig.population.step_population(rig.env)
@@ -675,9 +704,10 @@ def test_identical_multi_batch_commit_request_retries_pending_child(compiled: An
     rig.population.step_population(rig.env)
     for lane in range(len(IDS)):
         rig.population.flush_episode(lane, reason="budget")
-    request = settled + rig.population.completed_outcomes
+    # Receipts cover the latest committed batch only, so the retried request names the open batch alone.
+    request = rig.population.completed_outcomes
     before, commit, attempts = rig.runtime.epsilon, rig.runtime.commit_batch_episode, []
-    selected = policy(compiled, "none", "shared", "paced_fifo")
+    selected = policy(compiled, "none", "shared")
     expected = max(selected.epsilon_end, before * selected.epsilon_decay)
 
     def fail_once(**kwargs: Any) -> None:
@@ -691,41 +721,18 @@ def test_identical_multi_batch_commit_request_retries_pending_child(compiled: An
     monkeypatch.setattr(rig.runtime, "commit_batch_episode", fail_once)
     with pytest.raises(RuntimeError, match="second-batch"):
         rig.population.commit_episode_outcomes(request)
-    assert rig.population.clock_ledger.completed_batch_episodes == 1
+    assert rig.population.clock_ledger.completed_batch_episodes == 2
     assert rig.runtime.epsilon == (expected if after_child else before)
     with pytest.raises(RuntimeError):
         rig.population.commit_episode_outcomes(settled)
     rig.population.commit_episode_outcomes(request)
     assert rig.population.clock_ledger.completed_batch_episodes == 2 and rig.runtime.epsilon == expected
+    with pytest.raises(ValueError, match="not published"):
+        rig.population.commit_episode_outcomes(settled)
     saved = rig.runtime.checkpoint_state()
     rig.population.commit_episode_outcomes(request)
     equal(rig.runtime.checkpoint_state(), saved)
     assert attempts == [1, 1]
-
-
-def test_initial_install_refuses_roles_bound_after_preparation(compiled: Any, monkeypatch: Any) -> None:
-    source, target = make_parent(compiled), make_parent(compiled)
-    pop = target.population
-    before = copy.deepcopy(pop.get_checkpoint_state())  # Export before preparation, never stale its child handle.
-    names = ("q_network", "optimizer", "scheduler", "replay_buffer")
-    owners = tuple(getattr(pop, name) for name in names)
-    prepared = pop.prepare_checkpoint_state(
-        source.population.get_checkpoint_state(), mode="initial", parent_restore=None, validate_parent_restore=None, initialization=None
-    )
-    target.bind()  # Actual component roles, without bootstrap/reset or a POP revision mutation.
-    assert target.env.world_phase == "fresh-bound"
-    install, publications = target.runtime.install_restore, []
-
-    def observe_install(**kwargs: Any) -> None:
-        publications.append(None)
-        install(**kwargs)
-
-    monkeypatch.setattr(target.runtime, "install_restore", observe_install)
-    with pytest.raises(ValueError, match="[Bb]ound"):
-        pop.install_checkpoint_state(prepared=prepared)
-    assert not publications
-    assert all(getattr(pop, name) is owner for name, owner in zip(names, owners, strict=True))
-    equal(pop.get_checkpoint_state(), before)
 
 
 @pytest.mark.parametrize("scope", ["shared", "per_world"])
@@ -751,7 +758,7 @@ def test_completed_learning_reset_transport_retains_original_receipts(compiled, 
         origin = checkpoint.make_learning_reset_origin(saved, policy=bank.policy)
         owners = (
             [(bank._shared, partial(bank._factory, None, None))]
-            if scope == "shared"
+            if bank.scope == "shared"
             else [(bank._owners[world], partial(bank._factory, world)) for world in bank.world_ids]
         )
         for owner, factory in owners:

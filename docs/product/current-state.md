@@ -36,10 +36,10 @@ The owner's branch **`fix/episode-lane-accounting`** implements
 33-pack gates. The accepted final candidate is `7dc1d02e78d8b70bd096fc4c84b4d95a9822c94f`: only
 two test readers changed after that full suite; 30 strict affected cases pass
 with zero warnings and all other 1,059 execution files remain exact.
-[Astra accepts criteria1–8](evidence/episode-lanes/implementation-review.md),
+Astra accepts criteria1–8,
 with no blocking findings. Execution `hamlet-78ad37dd49` and engine bug
 `hamlet-d6fc84d147` are **closed**, anchored to local landing
-`fix/episode-lane-accounting@225aad3f`. [Verification](evidence/episode-lanes/verification.md) retains the
+`fix/episode-lane-accounting@225aad3f`. Verification retains the
 full source/evidence identities, actual commands, skipped cases and limits.
 
 The authored two/five fixture now reports survival **`[2,5]`**, five vector ticks,

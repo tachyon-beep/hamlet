@@ -1,9 +1,0 @@
-{
-  "name": "raw-worker-identity-object",
-  "expected": "refused",
-  "mode": "pure",
-  "observed": "refused",
-  "error": "exact fields required: workerid workercount testrunuid mainargv",
-  "matched_expectation": true,
-  "receipt_exists": false
-}

@@ -13,6 +13,7 @@ from townlet.vfs import vtc_kernels
 from townlet.vfs.namespace import (
     ENGINE_AGENT_ID,
     TRANSITION_WRITE,
+    ExpansionDepthError,
     ExpressionSource,
     Namespace,
     SpellingError,
@@ -30,11 +31,13 @@ from townlet.vfs.storage_dtype import (
     to_storage_dtype,
 )
 from townlet.vfs.transition_graph import TransitionPhaseGraph
-from townlet.world.expression import ASTNode, ExpressionParser, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
+from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
+from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
+from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, unserved_requirement
-from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.type_checker import TypeCheckError
 
 _EVERY_FUNCTION_REQUIREMENT = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM})
 
@@ -79,6 +82,9 @@ class VTCPassiveDepletionSource(Protocol):
 
     @property
     def depletion(self) -> Any: ...
+
+    @property
+    def recovery(self) -> Any: ...
 
     @property
     def bounds(self) -> Any: ...
@@ -126,16 +132,6 @@ class VTCInteractionProgressSource(Protocol):
     def duration_ticks(self) -> int | None: ...
 
 
-class VTCTerminalConditionSource(Protocol):
-    """Minimal meter shape needed by the VTC terminal-condition compiler."""
-
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def bounds(self) -> Any: ...
-
-
 class VTCTransitionRuleSource(Protocol):
     """Minimal rule shape needed by the VTC transition-rule compiler."""
 
@@ -162,16 +158,18 @@ class CompiledVTCActionWrite:
     affordance_index: int | None
     variable_id: str
     target_scope: VariableScope
-    expression: str
-    expression_ast: ASTNode
-    condition: str | None
-    condition_ast: ASTNode | None
+    expression: str = field(metadata={"identity": False})
+    expression_ast: ASTNode = field(metadata={"identity": False})
+    condition: str | None = field(metadata={"identity": False})
+    condition_ast: ASTNode | None = field(metadata={"identity": False})
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
-    draw_site: str | None = field(metadata={"derived": True})
+    telemetry_label: str = field(metadata={"identity": False})
+    authored_expression: Expr
+    authored_condition_ast: ASTNode | None
+    draw_site: str | None
     """``action:<name>:<write index>`` when the expression or condition draws (``random_draws``); else None."""
 
 
@@ -183,15 +181,15 @@ class CompiledVTCThresholdCascade:
     kind: str
     source_variable_id: str
     variable_id: str
-    expression: str
+    expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
-    condition: str
+    condition: str = field(metadata={"identity": False})
     condition_ast: ASTNode
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
     cascade_threshold: float
     cascade_strength: float
 
@@ -204,16 +202,17 @@ class CompiledVTCPassiveDepletion:
     kind: str
     source_variable_id: str
     variable_id: str
-    expression: str
+    expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
-    condition: str | None
+    condition: str | None = field(metadata={"identity": False})
     condition_ast: ASTNode | None
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
     passive_rate: float
+    recovery_rate: float
 
 
 @dataclass(frozen=True)
@@ -230,13 +229,15 @@ class CompiledVTCBoundsClamp:
     kind: str
     source_variable_id: str
     variable_id: str
-    expression: str
-    condition: str | None
+    expression: str = field(metadata={"identity": False})
+    expression_ast: ASTNode
+    condition: str | None = field(metadata={"identity": False})
+    condition_ast: ASTNode | None
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
 
 
 @dataclass(frozen=True)
@@ -248,15 +249,15 @@ class CompiledVTCModulation:
     source_variable_id: str
     target_affordance_id: str
     variable_id: str
-    expression: str
+    expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
-    condition: str | None
+    condition: str | None = field(metadata={"identity": False})
     condition_ast: ASTNode | None
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
     modulation_threshold: float
     min_multiplier: float
 
@@ -270,15 +271,15 @@ class CompiledVTCAffordanceGate:
     source_variable_id: str
     target_affordance_id: str
     variable_id: str
-    expression: str
+    expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
-    condition: str | None
+    condition: str | None = field(metadata={"identity": False})
     condition_ast: ASTNode | None
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
 
 
 @dataclass(frozen=True)
@@ -290,15 +291,15 @@ class CompiledVTCInteractionProgress:
     source_variable_id: str
     target_affordance_id: str
     variable_id: str
-    expression: str
+    expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
-    condition: str | None
+    condition: str | None = field(metadata={"identity": False})
     condition_ast: ASTNode | None
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
     duration_ticks: int
 
 
@@ -311,37 +312,16 @@ class CompiledVTCInteractionCompletionBonus:
     source_variable_id: str
     target_affordance_id: str
     variable_id: str
-    expression: str
+    expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
-    condition: str | None
+    condition: str | None = field(metadata={"identity": False})
     condition_ast: ASTNode | None
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
     duration_ticks: int
-
-
-@dataclass(frozen=True)
-class CompiledVTCTerminalCondition:
-    """A parsed VTC terminal-condition rule for one lethal meter bound."""
-
-    rule_id: str
-    kind: str
-    source_variable_id: str
-    variable_id: str
-    expression: str
-    expression_ast: ASTNode
-    condition: str | None
-    condition_ast: ASTNode | None
-    composition: str
-    phase: str
-    priority: int
-    clamp: tuple[float, float] | None
-    telemetry_label: str
-    operator: str
-    threshold: float
 
 
 @dataclass(frozen=True)
@@ -349,31 +329,33 @@ class CompiledVTCTransitionRule:
     """A parsed VTC transition rule: one condition-gated write to a VFS variable."""
 
     rule_id: str
-    effect: str | None
+    effect: str | None = field(metadata={"identity": False})
     variable_id: str
-    expression: str
-    expression_ast: ASTNode
-    condition: str | None
-    condition_ast: ASTNode | None
+    expression: str = field(metadata={"identity": False})
+    expression_ast: ASTNode = field(metadata={"identity": False})
+    condition: str | None = field(metadata={"identity": False})
+    condition_ast: ASTNode | None = field(metadata={"identity": False})
     composition: str
     phase: str
     priority: int
     clamp: tuple[float, float] | None
-    telemetry_label: str
+    telemetry_label: str = field(metadata={"identity": False})
     target_scope: VariableScope
-    draw_site: str | None = field(metadata={"derived": True})
+    authored_expression: Expr
+    authored_condition_ast: ASTNode | None
+    draw_site: str | None
     """``rule:<id>:<write index>`` when the expression or condition draws (``random_draws``); else None."""
-    rule_condition_draws: int = field(metadata={"derived": True})
+    rule_condition_draws: int
     """How many draws the rule-level condition makes; they lead the combined condition and are
     keyed on the rule (``rule:<id>:condition``), so every write of the rule sees the same ones."""
-    reads: tuple[str, ...] = field(metadata={"derived": True})
+    reads: tuple[str, ...] = field(metadata={"identity": False})
     """The ids of the variables (and meter bars) the expression and condition read, sorted.
 
     Derived from the two ASTs at compile time, never authored (VFS round-2 S8): each read
     (``x`` for a variable, ``bar.x`` for a meter) resolves through the one resolver
     (``townlet.vfs.namespace``) to its storage name. The ASTs are already identity, so
     this is not hashed."""
-    world_columns: frozenset[str] = field(metadata={"derived": True})
+    world_columns: frozenset[str] = field(metadata={"identity": False})
     """Globals a rule targeting affordance state reads as its world's column (S1).
 
     A global is ``[worlds, ...]`` and affordance state ``[worlds, affordances, ...]``;
@@ -427,13 +409,14 @@ class VTCWriteRefusal:
 
     ``kind`` is ``phase`` (scheduled where it cannot run), ``scope`` (its target has
     no row the write can address) or ``type`` (its expression or condition does not
-    type-check against the declared target); the universe compiler maps it to an
-    error code.
+    type-check against the declared target), or ``depth`` (substitution exceeds
+    the AST depth limit). The universe compiler maps it to an error code.
     """
 
     origin_key: str
     kind: str
     message: str
+    origin: Origin | None = None
 
 
 @dataclass(frozen=True)
@@ -493,59 +476,61 @@ def _resolve_write_target(variable_id: str, namespace: Namespace, prefix: str) -
     return symbol.name, None
 
 
-def _spelling_refusal(
-    namespace: Namespace,
-    *,
-    expression_ast: ASTNode,
-    expression: str,
-    condition_ast: ASTNode | None,
-    condition: str | None,
-    prefix: str,
-) -> str | None:
-    """Why a write's expression or condition reads something the one resolver refuses, or None.
+def _generated_float(value: float) -> ASTNode:
+    """Build the original literal tree, including unary minus for signed zero."""
+    value = float(value)
+    if _format_rule_float(value).startswith("-"):
+        return UnaryOp(OperatorType.SUB, Constant(-value))
+    return Constant(value)
 
-    Every read resolves through ``namespace`` (an old spelling refuses naming the
-    canonical one), and a function needing context a transition phase does not carry
-    (history, the engine step, positions) refuses. Runs before the type check, so the
-    author reads the spelling to write rather than "not found in schema".
-    """
-    checks = [("expression", expression_ast, expression)]
-    if condition_ast is not None:
-        assert condition is not None
-        checks.append(("condition", condition_ast, condition))
-    for kind, ast, text in checks:
-        refusals = namespace.refusals(ast, TRANSITION_WRITE)
-        if refusals:
-            return f"{prefix} {kind} '{text}': {' '.join(refusals)}"
-    return None
+
+def _meter_read(name: str) -> PathAccess:
+    return PathAccess(("bar", name))
+
+
+def _check_write_expression(text: str, key: str, namespace: Namespace, checked: Mapping[str, Expr] | None) -> Expr:
+    if checked is not None:
+        return checked[key]
+    return check_expr(text, Origin.synthetic("<VTC>", key), TRANSITION_WRITE, namespace)
 
 
 def _inline_write_reads(
     sources: Mapping[str, ExpressionSource],
     *,
-    expression_ast: ASTNode,
-    expression: str,
-    condition_ast: ASTNode | None,
-    condition: str | None,
+    expression: Expr,
+    expression_text: str,
+    predicates: Sequence[Expr],
+    condition_text: str | None,
+    origin_key: str,
     prefix: str,
-) -> tuple[ASTNode, ASTNode | None] | str:
+) -> tuple[ASTNode, ASTNode | None] | VTCWriteRefusal:
     """A write's expression and condition with every expression variable they read inlined (VFS round-2 S4).
 
-    Returns the substituted ASTs, or why the write refuses: it reads (directly or
-    through an inlined expression) a context-bound ``tick``-lifetime expression
-    variable, which has no stored value while the transition phases run.
+    Conditions on the rule and on the write combine under one AND node. Reserve
+    that node's depth while lowering each operand at its own authored origin.
     """
-    checks = [("expression", expression_ast, expression)]
-    if condition_ast is not None:
-        assert condition is not None
-        checks.append(("condition", condition_ast, condition))
+    checks = [("expression", expression, expression_text, 0)]
+    if predicates:
+        assert condition_text is not None
+        checks.extend(("condition", predicate, condition_text, int(len(predicates) == 2)) for predicate in predicates)
     inlined: list[ASTNode] = []
-    for kind, ast, text in checks:
+    for label, expr, text, enclosing_depth in checks:
         try:
-            inlined.append(inline_expression_reads(ast, sources, consumer="a transition write"))
+            inlined.append(inline_expression_reads(expr.ast, sources, consumer="a transition write", enclosing_depth=enclosing_depth))
         except SpellingError as exc:
-            return f"{prefix} {kind} '{text}' {exc}"
-    return inlined[0], (inlined[1] if condition_ast is not None else None)
+            kind = "type"
+            if isinstance(exc, ExpansionDepthError):
+                kind = "depth"
+            return VTCWriteRefusal(origin_key, kind, f"{prefix} {label} '{text}' {exc}", expr.origin)
+    match inlined:
+        case [value, rule, write]:
+            return value, BinaryOp(op=OperatorType.AND, left=rule, right=write)
+        case [value, condition]:
+            return value, condition
+        case [value]:
+            return value, None
+        case _:
+            raise AssertionError("A write has one value and at most two predicates")
 
 
 def _expression_sources_of(targets: Mapping[str, VTCWriteTarget]) -> dict[str, ExpressionSource]:
@@ -626,11 +611,11 @@ ordering on a row index."""
 
 
 def _write_type_refusal(
-    checker: TypeChecker,
+    schema: Mapping[str, str],
     *,
-    expression_ast: ASTNode,
+    checked_expression: Expr,
     expression: str,
-    condition_ast: ASTNode | None,
+    condition_type: str | None,
     condition: str | None,
     target_id: str,
     target_type: str,
@@ -652,10 +637,8 @@ def _write_type_refusal(
         else:
             what = f"an {target_type} is a row index, and bounding it would rewrite which row it names"
         return f"{prefix} clamps {target_type} '{target_id}' to {list(clamp)}. A clamp bounds a number; {what}. Write 'clamp: null'."
-    try:
-        result_type = checker.check(expression_ast)
-    except TypeCheckError as exc:
-        return f"{prefix} expression '{expression}' does not type-check: {exc}"
+    expression_ast = checked_expression.ast
+    result_type = checked_expression.type
     admitted = admitted_write_result_types(target_type)
     if result_type not in admitted:
         return (
@@ -670,7 +653,7 @@ def _write_type_refusal(
                 "batch row in every world, and the batch is independent worlds (S1), so in every other world it names "
                 "another world's entity. Write -1 (null), or a reference this world holds (agent_id for its agent)."
             )
-    if target_type in BATCH_ROW_REFERENCE_TYPES and not _world_local_reference(expression_ast, target_type, checker.schema):
+    if target_type in BATCH_ROW_REFERENCE_TYPES and not _world_local_reference(expression_ast, target_type, schema):
         own = ""
         if target_type == "agent_ref":
             own = "agent_id (the acting agent), "
@@ -680,13 +663,7 @@ def _write_type_refusal(
             f"a reference write is -1 (null), {own}a {target_type} read of this world's state, or where(...) / "
             "if-then-else choosing between those. Arithmetic on a reference is refused: it can name any row."
         )
-    if condition_ast is None:
-        return None
-    try:
-        condition_type = checker.check(condition_ast)
-    except TypeCheckError as exc:
-        return f"{prefix} condition '{condition}' does not type-check: {exc}"
-    if condition_type != "bool":
+    if condition_type is not None and condition_type != "bool":
         return f"{prefix} condition '{condition}' is {condition_type}, not bool."
     return None
 
@@ -722,12 +699,6 @@ def _draw_site(site: str, expression_ast: ASTNode, condition_ast: ASTNode | None
     if _draws(expression_ast) or (condition_ast is not None and _draws(condition_ast)):
         return site
     return None
-
-
-def _optional_draw_count(parser: ExpressionParser, text: str | None) -> int:
-    if text is None:
-        return 0
-    return _draw_count(parser.parse(text))
 
 
 def _is_constant(ast: ASTNode) -> bool:
@@ -788,7 +759,10 @@ class VTCWriteRefusalError(ValueError):
 
 
 def _unknown_phase_reason(phase: str) -> str:
-    return f"phase '{phase}', which is not a transition phase"
+    reason = f"unknown phase '{phase}', which is not a transition phase"
+    if phase == "evaluate_terminal_conditions":
+        return f"{reason}; schedule the write at 'clamp_and_validate' or earlier"
+    return reason
 
 
 def _clamp_in_dtype(value: torch.Tensor, clamp: tuple[float, float] | None) -> torch.Tensor:
@@ -1329,11 +1303,8 @@ class VTCPassiveDepletionProgram:
         bars_state: Mapping[str, torch.Tensor],
         active_mask: torch.Tensor,
         device: torch.device,
-        depletion_multiplier: float = 1.0,
     ) -> dict[str, torch.Tensor]:
         """Apply passive depletion to meter bars using a VTC phase snapshot."""
-        if depletion_multiplier < 0:
-            raise ValueError("passive depletion multiplier must be non-negative")
         if active_mask.dim() != 1:
             raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
 
@@ -1353,11 +1324,13 @@ class VTCPassiveDepletionProgram:
                 clamp_low, clamp_high = _required_clamp(rule.clamp, rule.telemetry_label)
 
                 phase_value = phase_values[rule.variable_id]
+                if phase_value.shape != active_mask_on_device.shape:
+                    raise ValueError(f"VTC passive depletion bar '{rule.variable_id}' must have one value per world")
                 phase_values[rule.variable_id] = vtc_kernels.apply_passive_depletion(
                     phase_value,
                     active_mask_on_device,
                     rule.passive_rate,
-                    float(depletion_multiplier),
+                    rule.recovery_rate,
                     clamp_low,
                     clamp_high,
                 )
@@ -1683,70 +1656,6 @@ class VTCInteractionProgressProgram:
             if rule.target_affordance_id == affordance_name:
                 return rule
         raise KeyError(f"VTC interaction progress has no rule for affordance '{affordance_name}'")
-
-
-@dataclass(frozen=True)
-class VTCTerminalConditionProgram:
-    """Executable collection of compiled VTC terminal-condition rules."""
-
-    rules: tuple[CompiledVTCTerminalCondition, ...]
-
-    def apply(
-        self,
-        *,
-        bars_state: Mapping[str, torch.Tensor],
-        dones: torch.Tensor,
-        active_mask: torch.Tensor,
-        device: torch.device,
-    ) -> torch.Tensor:
-        """Evaluate terminal conditions and OR triggered terminals into existing done flags."""
-        self._validate_apply_inputs(bars_state=bars_state, dones=dones, active_mask=active_mask)
-
-        updated_dones = dones.to(device=device, dtype=torch.bool).clone()
-        active = active_mask.to(device=device, dtype=torch.bool)
-        bars_on_device = {name: value.to(device=device) for name, value in bars_state.items()}
-        if len(self.rules) == 0:
-            return updated_dones
-
-        missing_bars = sorted({rule.source_variable_id for rule in self.rules if rule.source_variable_id not in bars_on_device})
-        if missing_bars:
-            raise KeyError(f"VTC terminal conditions reference unknown bars: {missing_bars}")
-
-        for rule in self.rules:
-            if rule.condition_ast is not None:
-                raise NotImplementedError(f"VTC terminal condition '{rule.telemetry_label}' condition is not scriptable")
-            if rule.composition != "event":
-                raise NotImplementedError(f"VTC terminal condition composition '{rule.composition}' is not scriptable")
-            source_value = bars_on_device[rule.source_variable_id]
-            if source_value.shape != updated_dones.shape:
-                raise ValueError(
-                    f"VTC terminal condition {rule.telemetry_label} reads shape {tuple(source_value.shape)}; "
-                    f"expected {tuple(updated_dones.shape)}"
-                )
-            updated_dones = vtc_kernels.apply_terminal_condition(
-                source_value,
-                updated_dones,
-                active,
-                rule.threshold,
-                rule.operator == "<=",
-            )
-
-        return updated_dones
-
-    @staticmethod
-    def _validate_apply_inputs(
-        *,
-        bars_state: Mapping[str, torch.Tensor],
-        dones: torch.Tensor,
-        active_mask: torch.Tensor,
-    ) -> None:
-        if dones.dim() != 1:
-            raise ValueError(f"dones must be rank-1, got shape {tuple(dones.shape)}")
-        if active_mask.shape != dones.shape:
-            raise ValueError(f"active_mask shape {tuple(active_mask.shape)} must match dones shape {tuple(dones.shape)}")
-        for bar_name, value in bars_state.items():
-            if value.shape != dones.shape:
-                raise ValueError(f"bar '{bar_name}' shape {tuple(value.shape)} must match dones shape {tuple(dones.shape)}")
 
 
 @dataclass(frozen=True)
@@ -2122,7 +2031,7 @@ class VTCRewardProgram:
     disagree with the per-agent batch.
     """
 
-    expected_components: ClassVar[tuple[str, ...]] = ("extrinsic", "intrinsic", "intrinsic_raw", "shaping")
+    expected_components: ClassVar[tuple[str, ...]] = ("extrinsic", "intrinsic", "intrinsic_raw", "shaping", "composition")
 
     def apply(
         self,
@@ -2130,6 +2039,8 @@ class VTCRewardProgram:
         reward_backend: Any,
         step_counts: torch.Tensor,
         dones: torch.Tensor,
+        terminal_reward: torch.Tensor,
+        terminal_fired: torch.Tensor,
         meters: torch.Tensor,
         intrinsic_raw: torch.Tensor,
         runtime_intrinsic_scale: torch.Tensor,
@@ -2139,6 +2050,8 @@ class VTCRewardProgram:
         total_rewards, intrinsic_weights, components = reward_backend.calculate_rewards(
             step_counts=step_counts,
             dones=dones,
+            terminal_reward=terminal_reward,
+            terminal_fired=terminal_fired,
             meters=meters,
             intrinsic_raw=intrinsic_raw,
             runtime_intrinsic_scale=runtime_intrinsic_scale,
@@ -2200,22 +2113,39 @@ def compile_vtc_transition_rules_with_phase_graph(
     targets: Mapping[str, VTCWriteTarget],
     phase_graph: TransitionPhaseGraph,
 ) -> VTCTransitionRuleProgram:
+    return lower_vtc_transition_rules(rules, targets, phase_graph, None)
+
+
+def lower_vtc_transition_rules(
+    rules: Sequence[VTCTransitionRuleSource | Mapping[str, Any]],
+    targets: Mapping[str, VTCWriteTarget],
+    phase_graph: TransitionPhaseGraph,
+    checked: Mapping[str, Expr] | None,
+) -> VTCTransitionRuleProgram:
     """Compile relationship/social-state rules using an explicit transition phase graph.
 
     ``targets`` names every state a rule may read or write with its declared scope and
     type: the scope, never the storage shape, decides how a write is masked and
     broadcast; the type is what the write expression must type-check to.
     """
-    parser = ExpressionParser()
     namespace = _write_namespace(targets)
     sources = _expression_sources_of(targets)
-    checker = TypeChecker(schema=namespace.schema(TRANSITION_WRITE))
+    schema = namespace.schema(TRANSITION_WRITE)
     shapes = namespace.shapes(TRANSITION_WRITE)
     compiled_rules: list[CompiledVTCTransitionRule] = []
     refusals: list[VTCWriteRefusal] = []
 
     for rule_index, raw_rule in enumerate(rules):
         rule = _coerce_transition_rule(raw_rule, rule_index)
+        if rule["phase"] not in phase_graph.ordered_phases:
+            refusals.append(
+                VTCWriteRefusal(
+                    origin_key=f"transition_rules:{rule['rule_id']}",
+                    kind="phase",
+                    message=f"Transition rule '{rule['rule_id']}' names {_unknown_phase_reason(rule['phase'])}.",
+                )
+            )
+            continue
         for write_index, raw_write in enumerate(rule["writes"]):
             write = _coerce_transition_rule_write(raw_write, rule, write_index)
             if write["phase"] not in phase_graph.ordered_phases:
@@ -2247,8 +2177,7 @@ def compile_vtc_transition_rules_with_phase_graph(
                             f"{prefix} writes the meter '{write['variable_id']}' at phase '{write['phase']}', after "
                             f"'{METER_BOUNDS_PHASE}', where every meter is clamped to its declared bounds, so the write "
                             f"could leave the meter outside them. Schedule a meter write at '{METER_BOUNDS_PHASE}' or earlier; "
-                            "a write meant to end the episode this tick (bar.<m> to its lethal bound) belongs at "
-                            "'apply_transition_rules', which runs before 'evaluate_terminal_conditions'."
+                            "A terminal sees the resulting meter value after the transition phases."
                         ),
                     )
                 )
@@ -2263,24 +2192,26 @@ def compile_vtc_transition_rules_with_phase_graph(
                 )
                 continue
             condition = _combined_condition(rule["condition"], write["condition"])
-            expression_ast = parser.parse(write["expression"])
-            condition_ast = parser.parse(condition) if condition is not None else None
-            spelling_refusal = _spelling_refusal(
-                namespace,
-                expression_ast=expression_ast,
-                expression=write["expression"],
-                condition_ast=condition_ast,
-                condition=condition,
-                prefix=prefix,
-            )
-            if spelling_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=spelling_refusal))
+            rule_key = f"transition_rules:transition_rules[{rule_index}]"
+            write_key = f"{rule_key}.writes[{write_index}]"
+            try:
+                expression_expr = _check_write_expression(write["expression"], f"{write_key}.expression", namespace, checked)
+                rule_predicate = None
+                if rule["condition"] is not None:
+                    rule_predicate = _check_write_expression(rule["condition"], f"{rule_key}.condition", namespace, checked)
+                write_predicate = None
+                if write["condition"] is not None:
+                    write_predicate = _check_write_expression(write["condition"], f"{write_key}.condition", namespace, checked)
+            except TypeCheckError as exc:
+                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=f"{prefix}: {exc}"))
                 continue
+            authored_condition_ast = _combine_checked_predicates(rule_predicate, write_predicate)
+            predicates = tuple(operand for operand in (rule_predicate, write_predicate) if operand is not None)
             type_refusal = _write_type_refusal(
-                checker,
-                expression_ast=expression_ast,
+                schema,
+                checked_expression=expression_expr,
                 expression=write["expression"],
-                condition_ast=condition_ast,
+                condition_type=next((operand.type for operand in predicates if operand.type != "bool"), None),
                 condition=condition,
                 target_id=write["variable_id"],
                 target_type=target.type,
@@ -2294,14 +2225,15 @@ def compile_vtc_transition_rules_with_phase_graph(
             # From here on the ASTs are the inlined ones: what the rule evaluates (S4).
             inlined = _inline_write_reads(
                 sources,
-                expression_ast=expression_ast,
-                expression=write["expression"],
-                condition_ast=condition_ast,
-                condition=condition,
+                expression=expression_expr,
+                expression_text=write["expression"],
+                predicates=predicates,
+                condition_text=condition,
+                origin_key=write_key,
                 prefix=prefix,
             )
-            if isinstance(inlined, str):
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=inlined))
+            if isinstance(inlined, VTCWriteRefusal):
+                refusals.append(inlined)
                 continue
             expression_ast, condition_ast = inlined
             payload_refusal = _element_payload_refusal(
@@ -2347,7 +2279,9 @@ def compile_vtc_transition_rules_with_phase_graph(
                     telemetry_label=write["telemetry_label"],
                     target_scope=target.scope,
                     draw_site=_draw_site(f"rule:{rule['rule_id']}:{write_index}", expression_ast, condition_ast),
-                    rule_condition_draws=_optional_draw_count(parser, rule["condition"]),
+                    rule_condition_draws=0 if rule_predicate is None else _draw_count(rule_predicate.ast),
+                    authored_expression=expression_expr,
+                    authored_condition_ast=authored_condition_ast,
                     reads=_rule_reads(namespace, expression_ast, condition_ast),
                     world_columns=_world_columns(target.scope, namespace, expression_ast, condition_ast),
                 )
@@ -2355,14 +2289,8 @@ def compile_vtc_transition_rules_with_phase_graph(
 
     if refusals:
         raise VTCWriteRefusalError(tuple(refusals))
-    return VTCTransitionRuleProgram(
-        rules=tuple(
-            sorted(
-                compiled_rules,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.rule_id, item.telemetry_label),
-            )
-        )
-    )
+    # The stable sort preserves the authored (rule index, write index) on ties.
+    return VTCTransitionRuleProgram(rules=tuple(sorted(compiled_rules, key=lambda item: (phase_graph.sort_key(item.phase), item.priority))))
 
 
 #: Rule fields the compiler used to accept and now refuses: ``reads`` is derived from
@@ -2497,6 +2425,14 @@ def _transition_rule_telemetry_label(rule_id: str, write: Mapping[str, Any]) -> 
     return f"{rule_id}:{suffix}"
 
 
+def _combine_checked_predicates(rule: Expr | None, write: Expr | None) -> ASTNode | None:
+    if rule is None:
+        return None if write is None else write.ast
+    if write is None:
+        return rule.ast
+    return BinaryOp(op=OperatorType.AND, left=rule.ast, right=write.ast)
+
+
 def _combined_condition(rule_condition: str | None, write_condition: str | None) -> str | None:
     if rule_condition is None:
         return write_condition
@@ -2519,7 +2455,7 @@ def compile_vtc_action_writes_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCActionWriteProgram:
     """Compile ActionConfig writes using an explicit VTC transition phase graph."""
-    return _compile_vtc_action_writes_with_phase_graph(actions, targets, phase_graph, affordance_index_by_name=None)
+    return _compile_vtc_action_writes_with_phase_graph(actions, targets, phase_graph, affordance_index_by_name=None, checked=None)
 
 
 def compile_vtc_affordance_occupancy(
@@ -2538,8 +2474,20 @@ def compile_vtc_affordance_occupancy_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCActionWriteProgram:
     """Compile affordance occupancy writes using an explicit VTC transition phase graph."""
+    return lower_vtc_affordance_occupancy(actions, targets, affordance_ids, phase_graph, None)
+
+
+def lower_vtc_affordance_occupancy(
+    actions: Sequence[VTCActionWriteSource],
+    targets: Mapping[str, VTCWriteTarget],
+    affordance_ids: Sequence[str],
+    phase_graph: TransitionPhaseGraph,
+    checked: Mapping[str, Expr] | None,
+) -> VTCActionWriteProgram:
     affordance_index_by_name = _affordance_index_by_name(affordance_ids)
-    return _compile_vtc_action_writes_with_phase_graph(actions, targets, phase_graph, affordance_index_by_name=affordance_index_by_name)
+    return _compile_vtc_action_writes_with_phase_graph(
+        actions, targets, phase_graph, affordance_index_by_name=affordance_index_by_name, checked=checked
+    )
 
 
 ACTION_WRITE_AGENT_AXIS_SCOPES: frozenset[VariableScope] = frozenset({VariableScope.AGENT})
@@ -2651,11 +2599,11 @@ def _compile_vtc_action_writes_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
     *,
     affordance_index_by_name: Mapping[str, int] | None,
+    checked: Mapping[str, Expr] | None,
 ) -> VTCActionWriteProgram:
-    parser = ExpressionParser()
     namespace = _write_namespace(targets)
     sources = _expression_sources_of(targets)
-    checker = TypeChecker(schema=namespace.schema(TRANSITION_WRITE))
+    schema = namespace.schema(TRANSITION_WRITE)
     shapes = namespace.shapes(TRANSITION_WRITE)
     compiled_writes: list[CompiledVTCActionWrite] = []
     refusals: list[VTCWriteRefusal] = []
@@ -2694,24 +2642,19 @@ def _compile_vtc_action_writes_with_phase_graph(
             if scope_refusal is not None:
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="scope", message=scope_refusal))
                 continue
-            expression_ast = parser.parse(write.expression)
-            condition_ast = parser.parse(write.condition) if write.condition is not None else None
-            spelling_refusal = _spelling_refusal(
-                namespace,
-                expression_ast=expression_ast,
-                expression=write.expression,
-                condition_ast=condition_ast,
-                condition=write.condition,
-                prefix=prefix,
-            )
-            if spelling_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=spelling_refusal))
+            try:
+                expression_expr = _check_write_expression(write.expression, f"{origin_key}.expression", namespace, checked)
+                condition_expr = None
+                if write.condition is not None:
+                    condition_expr = _check_write_expression(write.condition, f"{origin_key}.condition", namespace, checked)
+            except TypeCheckError as exc:
+                refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=f"{prefix}: {exc}"))
                 continue
             type_refusal = _write_type_refusal(
-                checker,
-                expression_ast=expression_ast,
+                schema,
+                checked_expression=expression_expr,
                 expression=write.expression,
-                condition_ast=condition_ast,
+                condition_type=None if condition_expr is None else condition_expr.type,
                 condition=write.condition,
                 target_id=write.variable_id,
                 target_type=target.type,
@@ -2725,14 +2668,15 @@ def _compile_vtc_action_writes_with_phase_graph(
             # From here on the ASTs are the inlined ones: what the write evaluates (S4).
             inlined = _inline_write_reads(
                 sources,
-                expression_ast=expression_ast,
-                expression=write.expression,
-                condition_ast=condition_ast,
-                condition=write.condition,
+                expression=expression_expr,
+                expression_text=write.expression,
+                predicates=() if condition_expr is None else (condition_expr,),
+                condition_text=write.condition,
+                origin_key=origin_key,
                 prefix=prefix,
             )
-            if isinstance(inlined, str):
-                refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=inlined))
+            if isinstance(inlined, VTCWriteRefusal):
+                refusals.append(inlined)
                 continue
             expression_ast, condition_ast = inlined
             payload_refusal = _element_payload_refusal(
@@ -2781,18 +2725,16 @@ def _compile_vtc_action_writes_with_phase_graph(
                     clamp=write.clamp,
                     telemetry_label=write.telemetry_label,
                     draw_site=_draw_site(f"action:{action.name}:{write_index}", expression_ast, condition_ast),
+                    authored_expression=expression_expr,
+                    authored_condition_ast=None if condition_expr is None else condition_expr.ast,
                 )
             )
 
     if refusals:
         raise VTCWriteRefusalError(tuple(refusals))
+    # For each action, the stable sort preserves the authored write index on ties.
     return VTCActionWriteProgram(
-        writes=tuple(
-            sorted(
-                compiled_writes,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.action_id, item.telemetry_label),
-            )
-        )
+        writes=tuple(sorted(compiled_writes, key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.action_id)))
     )
 
 
@@ -2854,7 +2796,6 @@ def compile_vtc_threshold_cascades_with_phase_graph(
     ``meters`` supplies the declared bounds of each cascade's *target*: a cascade
     writes the target meter, so the target's ceiling is the one that applies.
     """
-    parser = ExpressionParser()
     compiled_rules: list[CompiledVTCThresholdCascade] = []
     bounds_by_meter: dict[str, tuple[float, float]] = {}
     for raw_meter in meters:
@@ -2876,6 +2817,12 @@ def compile_vtc_threshold_cascades_with_phase_graph(
             if cascade["threshold"] == 0.0
             else f"{strength_literal} * (({threshold_literal} - bar.{cascade['source']}) / {threshold_literal})"
         )
+        source_ast = _meter_read(cascade["source"])
+        threshold_ast = _generated_float(cascade["threshold"])
+        delta_ast: ASTNode = Constant(0.0)
+        if cascade["threshold"] != 0.0:
+            fraction = BinaryOp(BinaryOp(threshold_ast, OperatorType.SUB, source_ast), OperatorType.DIV, threshold_ast)
+            delta_ast = BinaryOp(_generated_float(-cascade["strength"]), OperatorType.MUL, fraction)
         rule_id = cascade["rule_id"]
         target_bounds = bounds_by_meter.get(cascade["target"])
         if target_bounds is None:
@@ -2893,9 +2840,9 @@ def compile_vtc_threshold_cascades_with_phase_graph(
                 source_variable_id=cascade["source"],
                 variable_id=cascade["target"],
                 expression=expression,
-                expression_ast=parser.parse(expression),
+                expression_ast=delta_ast,
                 condition=condition,
-                condition_ast=parser.parse(condition),
+                condition_ast=BinaryOp(source_ast, OperatorType.LT, threshold_ast),
                 composition="additive_delta",
                 phase="apply_threshold_cascades",
                 priority=priority,
@@ -2950,14 +2897,20 @@ def compile_vtc_bounds_clamps_with_phase_graph(
         meter = _coerce_bounds_clamp(raw_meter)
         low_literal = _format_rule_float(meter["bounds_min"])
         high_literal = _format_rule_float(meter["bounds_max"])
+        expression = f"clamp(bar.{meter['name']}, {low_literal}, {high_literal})"
         compiled_rules.append(
             CompiledVTCBoundsClamp(
                 rule_id=f"bounds:{meter['name']}",
                 kind="bounds_clamp",
                 source_variable_id=meter["name"],
                 variable_id=meter["name"],
-                expression=f"clamp(bar.{meter['name']}, {low_literal}, {high_literal})",
+                expression=expression,
+                expression_ast=FunctionCall(
+                    "clamp",
+                    (_meter_read(meter["name"]), _generated_float(meter["bounds_min"]), _generated_float(meter["bounds_max"])),
+                ),
                 condition=None,
+                condition_ast=None,
                 composition="overwrite",
                 phase=METER_BOUNDS_PHASE,
                 priority=priority,
@@ -3002,13 +2955,13 @@ def compile_vtc_passive_depletions_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCPassiveDepletionProgram:
     """Compile meter passive depletion rates using an explicit VTC transition phase graph."""
-    parser = ExpressionParser()
     compiled_rules: list[CompiledVTCPassiveDepletion] = []
 
     for priority, raw_meter in enumerate(meters):
         meter = _coerce_passive_depletion(raw_meter)
         depletion_literal = _format_rule_float(meter["passive"])
-        expression = f"bar.{meter['name']} - ({depletion_literal} * temporal.depletion_multiplier)"
+        expression = f"bar.{meter['name']} - {depletion_literal}"
+        expression += f" + {_format_rule_float(meter['natural'])}"
         compiled_rules.append(
             CompiledVTCPassiveDepletion(
                 rule_id=f"passive:{meter['name']}",
@@ -3016,7 +2969,11 @@ def compile_vtc_passive_depletions_with_phase_graph(
                 source_variable_id=meter["name"],
                 variable_id=meter["name"],
                 expression=expression,
-                expression_ast=parser.parse(expression),
+                expression_ast=BinaryOp(
+                    BinaryOp(_meter_read(meter["name"]), OperatorType.SUB, _generated_float(meter["passive"])),
+                    OperatorType.ADD,
+                    _generated_float(meter["natural"]),
+                ),
                 condition=None,
                 condition_ast=None,
                 composition="overwrite",
@@ -3025,6 +2982,7 @@ def compile_vtc_passive_depletions_with_phase_graph(
                 clamp=(meter["bounds_min"], meter["bounds_max"]),
                 telemetry_label=f"passive_depletion:{meter['name']}",
                 passive_rate=meter["passive"],
+                recovery_rate=meter["natural"],
             )
         )
 
@@ -3054,11 +3012,14 @@ def _coerce_meter_bounds(bounds: Any) -> tuple[float, float]:
 def _coerce_passive_depletion(meter: VTCPassiveDepletionSource | Mapping[str, Any]) -> dict[str, Any]:
     if isinstance(meter, Mapping):
         name = str(meter["name"])
+        recovery = meter["recovery"]
+        natural = float(recovery["natural"] if isinstance(recovery, Mapping) else recovery.natural)
         depletion = meter["depletion"]
         passive = float(depletion["passive"] if isinstance(depletion, Mapping) else getattr(depletion, "passive"))
         bounds = meter["bounds"]
     else:
         name = meter.name
+        natural = float(meter.recovery.natural)
         passive = float(meter.depletion.passive)
         bounds = meter.bounds
 
@@ -3066,6 +3027,7 @@ def _coerce_passive_depletion(meter: VTCPassiveDepletionSource | Mapping[str, An
     return {
         "name": name,
         "passive": passive,
+        "natural": natural,
         "bounds_min": bounds_min,
         "bounds_max": bounds_max,
     }
@@ -3081,7 +3043,6 @@ def compile_vtc_modulations_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCModulationProgram:
     """Compile affordance modulation parameters using an explicit VTC transition phase graph."""
-    parser = ExpressionParser()
     compiled_rules: list[CompiledVTCModulation] = []
 
     for raw_modulation in modulations:
@@ -3089,6 +3050,8 @@ def compile_vtc_modulations_with_phase_graph(
         for affordance in modulation["affordances"]:
             threshold_literal = _format_rule_float(modulation["threshold"])
             min_multiplier_literal = _format_rule_float(modulation["min_multiplier"])
+            one = Constant(1.0)
+            expression_ast: ASTNode = one
             if modulation["threshold"] == 0.0:
                 expression = "1.0"
             else:
@@ -3097,6 +3060,13 @@ def compile_vtc_modulations_with_phase_graph(
                     f"{min_multiplier_literal} + (1.0 - {min_multiplier_literal}) * "
                     f"(bar.{modulation['bar']} / {threshold_literal}), 1.0)"
                 )
+                source_ast = _meter_read(modulation["bar"])
+                threshold_ast = _generated_float(modulation["threshold"])
+                min_ast = _generated_float(modulation["min_multiplier"])
+                ratio = BinaryOp(source_ast, OperatorType.DIV, threshold_ast)
+                slope = BinaryOp(one, OperatorType.SUB, min_ast)
+                affine = BinaryOp(min_ast, OperatorType.ADD, BinaryOp(slope, OperatorType.MUL, ratio))
+                expression_ast = FunctionCall("where", (BinaryOp(source_ast, OperatorType.LT, threshold_ast), affine, one))
             rule_id = f"{modulation['bar']}->{affordance}"
             compiled_rules.append(
                 CompiledVTCModulation(
@@ -3106,7 +3076,7 @@ def compile_vtc_modulations_with_phase_graph(
                     target_affordance_id=affordance,
                     variable_id=f"affordance.{affordance}.multiplier",
                     expression=expression,
-                    expression_ast=parser.parse(expression),
+                    expression_ast=expression_ast,
                     condition=None,
                     condition_ast=None,
                     composition="multiplicative_modifier",
@@ -3176,10 +3146,16 @@ def compile_vtc_interaction_progress_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCInteractionProgressProgram:
     """Compile multi-tick affordance durations using an explicit VTC transition phase graph."""
-    parser = ExpressionParser()
     progress_rules: list[CompiledVTCInteractionProgress] = []
     completion_bonus_rules: list[CompiledVTCInteractionCompletionBonus] = []
     progress_expression = "where(same_affordance and affordance_is_open and chosen_interact, interaction_progress + 1, 0)"
+    progress = Variable("interaction_progress")
+    active = BinaryOp(
+        BinaryOp(Variable("same_affordance"), OperatorType.AND, Variable("affordance_is_open")),
+        OperatorType.AND,
+        Variable("chosen_interact"),
+    )
+    progress_ast = FunctionCall("where", (active, BinaryOp(progress, OperatorType.ADD, Constant(1)), Constant(0)))
 
     for raw_affordance in affordances:
         affordance = _coerce_interaction_progress_affordance(raw_affordance)
@@ -3198,7 +3174,7 @@ def compile_vtc_interaction_progress_with_phase_graph(
                 target_affordance_id=name,
                 variable_id="interaction_progress",
                 expression=progress_expression,
-                expression_ast=parser.parse(progress_expression),
+                expression_ast=progress_ast,
                 condition=None,
                 condition_ast=None,
                 composition="overwrite",
@@ -3219,7 +3195,7 @@ def compile_vtc_interaction_progress_with_phase_graph(
                 target_affordance_id=name,
                 variable_id=f"affordance.{name}.completed",
                 expression=completion_expression,
-                expression_ast=parser.parse(completion_expression),
+                expression_ast=BinaryOp(progress, OperatorType.GTE, Constant(duration_ticks)),
                 condition=None,
                 condition_ast=None,
                 composition="event",
@@ -3289,110 +3265,6 @@ def _coerce_interaction_progress_affordance(
     }
 
 
-def compile_vtc_terminal_conditions(
-    meters: Sequence[VTCTerminalConditionSource | Mapping[str, Any]],
-) -> VTCTerminalConditionProgram:
-    """Compile lethal meter bounds into VTC terminal-condition rules."""
-    return compile_vtc_terminal_conditions_with_phase_graph(meters, TransitionPhaseGraph.default())
-
-
-def compile_vtc_terminal_conditions_with_phase_graph(
-    meters: Sequence[VTCTerminalConditionSource | Mapping[str, Any]],
-    phase_graph: TransitionPhaseGraph,
-) -> VTCTerminalConditionProgram:
-    """Compile lethal meter bounds using an explicit VTC transition phase graph."""
-    parser = ExpressionParser()
-    compiled_rules: list[CompiledVTCTerminalCondition] = []
-
-    for raw_meter in meters:
-        meter = _coerce_terminal_condition_meter(raw_meter)
-        if meter["lethal_min"]:
-            threshold = meter["min"]
-            operator = "<="
-            name = meter["name"]
-            expression = f"bar.{name} {operator} {_format_rule_float(threshold)}"
-            compiled_rules.append(
-                CompiledVTCTerminalCondition(
-                    rule_id=f"terminal:{name}:min",
-                    kind="terminal_condition",
-                    source_variable_id=name,
-                    variable_id="done",
-                    expression=expression,
-                    expression_ast=parser.parse(expression),
-                    condition=None,
-                    condition_ast=None,
-                    composition="event",
-                    phase="evaluate_terminal_conditions",
-                    priority=len(compiled_rules),
-                    clamp=None,
-                    telemetry_label=f"terminal_condition:{name}:min",
-                    operator=operator,
-                    threshold=threshold,
-                )
-            )
-        if meter["lethal_max"]:
-            threshold = meter["max"]
-            operator = ">="
-            name = meter["name"]
-            expression = f"bar.{name} {operator} {_format_rule_float(threshold)}"
-            compiled_rules.append(
-                CompiledVTCTerminalCondition(
-                    rule_id=f"terminal:{name}:max",
-                    kind="terminal_condition",
-                    source_variable_id=name,
-                    variable_id="done",
-                    expression=expression,
-                    expression_ast=parser.parse(expression),
-                    condition=None,
-                    condition_ast=None,
-                    composition="event",
-                    phase="evaluate_terminal_conditions",
-                    priority=len(compiled_rules),
-                    clamp=None,
-                    telemetry_label=f"terminal_condition:{name}:max",
-                    operator=operator,
-                    threshold=threshold,
-                )
-            )
-
-    return VTCTerminalConditionProgram(
-        rules=tuple(
-            sorted(
-                compiled_rules,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.rule_id),
-            )
-        )
-    )
-
-
-def _coerce_terminal_condition_meter(meter: VTCTerminalConditionSource | Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(meter, Mapping):
-        name = str(meter["name"])
-        bounds = meter["bounds"]
-    else:
-        name = meter.name
-        bounds = meter.bounds
-
-    if isinstance(bounds, Mapping):
-        min_value = float(bounds["min"])
-        max_value = float(bounds["max"])
-        lethal_min = bool(bounds["lethal_min"])
-        lethal_max = bool(bounds["lethal_max"])
-    else:
-        min_value = float(bounds.min)
-        max_value = float(bounds.max)
-        lethal_min = bool(bounds.lethal_min)
-        lethal_max = bool(bounds.lethal_max)
-
-    return {
-        "name": name,
-        "min": min_value,
-        "max": max_value,
-        "lethal_min": lethal_min,
-        "lethal_max": lethal_max,
-    }
-
-
 def compile_vtc_affordance_gates(affordances: Sequence[VTCAffordanceGateSource | Mapping[str, Any]]) -> VTCAffordanceGateProgram:
     """Compile affordance opening hours into VTC action-legality gate rules."""
     return compile_vtc_affordance_gates_with_phase_graph(affordances, TransitionPhaseGraph.default())
@@ -3403,7 +3275,6 @@ def compile_vtc_affordance_gates_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCAffordanceGateProgram:
     """Compile affordance opening hours using an explicit VTC transition phase graph."""
-    parser = ExpressionParser()
     compiled_rules: list[CompiledVTCAffordanceGate] = []
 
     for priority, raw_affordance in enumerate(affordances):
@@ -3418,7 +3289,7 @@ def compile_vtc_affordance_gates_with_phase_graph(
                 target_affordance_id=name,
                 variable_id=f"opening_hours:{name}",
                 expression=expression,
-                expression_ast=parser.parse(expression),
+                expression_ast=_opening_hours_ast(affordance["windows"]),
                 condition=None,
                 condition_ast=None,
                 composition="overwrite",
@@ -3481,7 +3352,16 @@ def _opening_hours_expression(windows: Sequence[tuple[float, float]]) -> str:
     expressions = [
         f"time_in_window(temporal.time_of_day, {_format_rule_float(start)}, {_format_rule_float(end)})" for start, end in windows
     ]
-    return " || ".join(expressions)
+    return " or ".join(expressions)
+
+
+def _opening_hours_ast(windows: Sequence[tuple[float, float]]) -> ASTNode:
+    clock = PathAccess(("temporal", "time_of_day"))
+    nodes = (FunctionCall("time_in_window", (clock, _generated_float(start), _generated_float(end))) for start, end in windows)
+    result: ASTNode = next(nodes)
+    for node in nodes:
+        result = BinaryOp(result, OperatorType.OR, node)
+    return result
 
 
 def _config_field(config: Any, field: str, default: Any = None) -> Any:

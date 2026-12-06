@@ -15,6 +15,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import mutate_arena_yaml
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
@@ -42,10 +43,10 @@ def _environment(universe, num_agents: int, seed: int):
 
 
 def _seeded_parent(pack, num_agents, seed):
-    path = pack / "levels" / LEVEL / "training.yaml"
+    path = pack / "levels" / LEVEL / "run.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["seed"] = seed
-    data["training"]["population"]["size"] = num_agents
+    data["run"]["identity"]["seed"] = seed
+    data["run"]["identity"]["worlds"] = num_agents
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     return build_authored_parent(pack, tuple(f"repair-world-{i}" for i in range(num_agents)), level_name=LEVEL)
 
@@ -89,7 +90,9 @@ def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None 
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     return pack
 
 
@@ -326,10 +329,9 @@ def test_v3_resume_from_a_checkpoint_reproduces_the_draws(tmp_path: Path) -> Non
 
 
 def test_v3_the_runner_checkpoint_carries_the_draw_state() -> None:
-    from townlet.training.checkpoint_utils import CHECKPOINT_FORMAT_VERSION, DEMO_CHECKPOINT_KEYS
+    from townlet.training.checkpoint_utils import DEMO_CHECKPOINT_KEYS
 
     assert {"vfs_random_state", "native_boundary"} <= DEMO_CHECKPOINT_KEYS
-    assert CHECKPOINT_FORMAT_VERSION == 10
 
 
 def test_v7_the_seed_is_captured_at_construction(tmp_path: Path) -> None:
@@ -413,7 +415,7 @@ def test_v5_vector_equality_refuses_at_compile(tmp_path: Path, operator: str) ->
     pack = _pack(tmp_path, declarations)
     message = _refusal(pack)
     assert "'vec2f' has elements" in message
-    assert _located(pack, message, "VFS-PROFILE-COMPILE").startswith("- id: same")
+    assert _located(pack, message, "VFS-PROFILE-COMPILE").startswith("expression:")
 
 
 def test_v5_element_equality_compiles_and_steps(tmp_path: Path) -> None:
@@ -450,8 +452,9 @@ def test_v6_an_unknown_affordance_name_refuses_at_the_expression(tmp_path: Path)
 def test_v6_an_undeployed_affordance_refuses_naming_the_level(tmp_path: Path, call: str) -> None:
     kind = "bool" if call.startswith("in_range") else "scalar"
     pack = _pack(tmp_path, [_decl("to_cook", type_=kind, expression=call)])
-    training = pack / f"levels/{LEVEL}/training.yaml"
+    training = pack / f"levels/{LEVEL}/curriculum.yaml"
     training.write_text(training.read_text().replace("    - COOK\n", ""))
+    mutate_arena_yaml(training.parent, lambda arena: arena["placement"]["affordances"].pop("COOK"))
     message = _refusal(pack)
     assert f"level '{LEVEL}' does not deploy 'COOK'" in message
 

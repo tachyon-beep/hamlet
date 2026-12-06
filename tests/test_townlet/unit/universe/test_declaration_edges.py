@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from townlet.config.bars_v2_config import BarsV2Config
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.errors import CompilationError
@@ -55,7 +55,8 @@ def test_merged_array_validation_points_to_original_field(pack: Path, invalid_fr
     invalid = paths[invalid_fragment]
     line = next(index for index, value in enumerate(invalid.read_text().splitlines(), 1) if "oops" in value)
     store = DeclarationStore.discover(pack)
-    store.parse("bars", "L0_0_minimal", BarsV2Config, False)
+    with pytest.raises(CompilationError):
+        store.load()
     assert store.errors.issues[0].location == f"{invalid}:{line}"
 
 
@@ -208,9 +209,11 @@ def test_effect_fragments_accept_equal_budget_headers(tmp_path: Path) -> None:
     root = tmp_path / "effects"
     shutil.copytree("configs/test/effects_smoke", root, ignore=shutil.ignore_patterns(".compiled"))
     path = root / "effects.yaml"
-    data = yaml.safe_load(path.read_text())
-    path.write_text(yaml.safe_dump({**data, "effect_definitions": data["effect_definitions"][:1]}, sort_keys=False))
-    (root / "z_effects.yml").write_text(yaml.safe_dump({**data, "effect_definitions": data["effect_definitions"][1:]}, sort_keys=False))
+    data = yaml.safe_load(path.read_text())["effects"]
+    path.write_text(yaml.safe_dump({"effects": {**data, "effect_definitions": data["effect_definitions"][:1]}}, sort_keys=False))
+    (root / "z_effects.yml").write_text(
+        yaml.safe_dump({"effects": {**data, "effect_definitions": data["effect_definitions"][1:]}}, sort_keys=False)
+    )
     assert len(RawConfigsV21.from_experiment_dir(root).effects.effect_definitions) == len(data["effect_definitions"])
 
 
@@ -358,5 +361,13 @@ def test_clock_authority_mutation_changes_both_resolved_consumers(pack: Path) ->
     clock = next(variable for variable in level.vfs_variables if variable.id == "day_phase")
     assert level.curriculum.curriculum.day_length == 30
     assert clock.normalization.period == 30
+    assert level.curriculum_hash == before.get_level("L3_temporal_mechanics").curriculum_hash
     assert level.observation_schema_hash != before.get_level("L3_temporal_mechanics").observation_schema_hash
     assert after.get_level("L0_0_minimal").curriculum.curriculum.day_length is None
+
+    payload = after.to_dict()
+    assert payload["all_levels"]["L3_temporal_mechanics"]["curriculum"]["curriculum"]["day_length"] == {"period_of": "day_phase"}
+    shutil.rmtree(pack)
+    restored = CompiledUniverse.from_dict(payload)
+    assert restored.get_level("L3_temporal_mechanics").curriculum.curriculum.day_length == 30
+    assert restored.metadata.ticks_per_day == 30

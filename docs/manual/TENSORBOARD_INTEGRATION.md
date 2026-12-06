@@ -502,14 +502,11 @@ class DemoRunner:
 
 ```bash
 # Run a short training session
-PYTHONPATH=src python -m townlet.demo.runner \
-    configs/level_1_1_integration_test.yaml \
-    test_demo.db \
-    test_checkpoints \
-    100
+python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
+    --episodes 100 --checkpoint-dir test_checkpoints --world-roster /path/to/world-roster.json
 
-# Start TensorBoard
-tensorboard --logdir test_checkpoints/tensorboard
+# Start TensorBoard (events live in tensorboard/ beside the run's metrics.db)
+tensorboard --logdir tensorboard
 
 # Open http://localhost:6006
 ```

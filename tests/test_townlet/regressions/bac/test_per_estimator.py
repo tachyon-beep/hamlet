@@ -12,18 +12,18 @@ import itertools
 import math
 from collections import Counter
 from collections.abc import Mapping
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 import torch.nn.functional as functional
 
+from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy
+
 SUCCESSIVE = "successive_without_replacement"
 INDEPENDENT = "independent_with_replacement"
 RULES = {SUCCESSIVE: "successive_conditional_residual_v1", INDEPENDENT: "independent_inverse_probability_v1"}
-COMPONENTS = ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping")
-ROW_FIELDS = ("observations", "actions", "rewards", *COMPONENTS, "next_observations", "dones")
+ROW_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
 OLD_KEYS = {
     "replay_kind",
     "format_version",
@@ -41,10 +41,8 @@ OLD_KEYS = {
 CAPTURED_KEYS = OLD_KEYS | {
     "action_dim",
     "legality_mode",
-    "historical_archives",
     "next_action_masks",
     "legality_recorded",
-    *(f"{name}_present" for name in COMPONENTS),
 }
 NEW_KEYS = {
     "unit_ids",
@@ -55,7 +53,6 @@ NEW_KEYS = {
     "sampling_weight_rule",
     "sampling_rng",
 }
-FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "bac_per_current5"
 
 
 def _pb():
@@ -64,10 +61,6 @@ def _pb():
 
 def _ps():
     return importlib.import_module("townlet.training.per_sampling")
-
-
-def _history():
-    return importlib.import_module("townlet.training.historical_checkpoint")
 
 
 def _same(actual, expected):
@@ -96,8 +89,8 @@ def _buffer(capacity=4, *, alpha=0.6, beta=0.4, annealing=True):
     return _pb().PrioritizedReplayBuffer(capacity, alpha, beta, annealing, torch.device("cpu"))
 
 
-def _push(buffer, rows, *, present=(True, False, True), recorded=True):
-    reward_type = importlib.import_module("townlet.training.state").RewardTensor
+def _push(buffer, rows, *, recorded=True):
+
     values = torch.tensor(rows, dtype=torch.float32)
     observations = torch.stack((values, values + 0.25), dim=1)
     actions = values.to(torch.int64) % 3
@@ -105,8 +98,7 @@ def _push(buffer, rows, *, present=(True, False, True), recorded=True):
     masks = torch.zeros((len(rows), 3), dtype=torch.bool)
     masks[~dones, 0] = True
     masks[~dones, 2] = True
-    components = [values + offset if exists else None for offset, exists in zip((10, 20, 30), present, strict=True)]
-    rewards = reward_type(values + 100, extrinsic=components[0], intrinsic=components[1], shaping=components[2], is_composed=True)
+    rewards = values + 100
     args = (observations, actions, rewards, observations + 1, dones)
     if recorded:
         buffer.push_recorded(*args, masks)
@@ -116,18 +108,11 @@ def _push(buffer, rows, *, present=(True, False, True), recorded=True):
 
 
 def _request(batch, mode=SUCCESSIVE, minimum=1):
-    return _pb().ReplayRequest(batch, 1, minimum, mode, "feedforward", "transition")
+    return FlatReplayRequest(batch, minimum, PrioritizedReplayPolicy(type="prioritized", sampling_mode=mode))
 
 
 def _configure(buffer, mode=INDEPENDENT, *, seed=702, origin="authored"):
     buffer.configure_sampling(sampling_mode=mode, rng=np.random.default_rng(seed), origin=origin)
-
-
-def _captured(archived=False):
-    filename = "per5-captured-with-per4-archive.pt" if archived else "per5-captured.pt"
-    state = torch.load(FIXTURES / filename, map_location="cpu", weights_only=False)
-    assert set(state) == CAPTURED_KEYS and state["format_version"] == 5
-    return state
 
 
 def _oracle(priorities, order, alpha, beta, mode):
@@ -612,7 +597,7 @@ def test_owned_generator_configuration_roundtrip_continues_without_aliasing(engi
     buffer, control = _buffer(3), _buffer(3)
     for target in (buffer, control):
         _push(target, [0, 1, 2])
-        target.configure_sampling(sampling_mode=INDEPENDENT, rng=supplied, origin="bac-options-v1")
+        target.configure_sampling(sampling_mode=INDEPENDENT, rng=supplied, origin="authored")
     _same(supplied.bit_generator.state, supplied_before)
     supplied.random(41)
     first = buffer.sample_batch(_request(7, INDEPENDENT), lineage=None)
@@ -668,7 +653,7 @@ def test_legacy_persistence_labels_external_global_ownership_without_restoring_i
     buffer = _buffer(3)
     _push(buffer, [0, 1])
     state = buffer.serialize()
-    assert state["format_version"] == 6 and set(state) == CAPTURED_KEYS | NEW_KEYS
+    assert state["format_version"] == _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION and set(state) == CAPTURED_KEYS | NEW_KEYS
     assert state["unit_ids"].dtype == np.int64 and state["unit_ids"].shape == (3,)
     np.testing.assert_array_equal(state["unit_ids"], [0, 1, -1])
     assert state["next_unit_id"] == 2
@@ -682,70 +667,11 @@ def test_legacy_persistence_labels_external_global_ownership_without_restoring_i
     _same(target.serialize(), state)
 
 
-@pytest.mark.parametrize("archived", [False, True])
-def test_authentic_captured5_adapter_preserves_all_original_fields_and_full_resume(archived):
-    state, target = _captured(archived), _buffer(3)
-    original, before = copy.deepcopy(state), target.serialize()
-    validated = target.validate_serialized(state, expected_obs_dim=2)
-    _same(state, original)
-    _same(target.serialize(), before)
-    target.load_prepared(target.materialize_validated(validated, lineage=None), lineage=None)
-    adapted = target.serialize()
-    assert adapted["format_version"] == 6 and set(adapted) == CAPTURED_KEYS | NEW_KEYS
-    for key in CAPTURED_KEYS - {"format_version"}:
-        _same(adapted[key], original[key])
-    np.testing.assert_array_equal(adapted["unit_ids"], np.arange(3, dtype=np.int64))
-    assert adapted["next_unit_id"] == 3 and adapted["sampling_origin"] == "captured5-physical-slot-adapter"
-    assert adapted["sampling_mode"] == SUCCESSIVE and adapted["sampling_weight_rule"] == RULES[SUCCESSIVE]
-    assert adapted["sampling_rng"] == {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
-    assert target.retained_transitions == 3 and target.position == 2 and target.beta == 0.7 and target.beta_initial == 0.4
-    assert target.readiness(_request(3)).ready
-    batch = target.sample_batch(_request(3), lineage=None)
-    assert sorted(batch.observations[:, 0].tolist()) == [2.0, 3.0, 4.0]
-    assert bool((~batch.next_action_masks[batch.dones]).all())
-    full = _buffer(3)
-    full.load_for_mode(state, requested_mode="recorded_full_resume", lineage=None)
-    assert full.retained_transitions == 3
-    with pytest.raises(ValueError):
-        target.load_for_mode(state, requested_mode="archived_history_fresh_episode", lineage=None)
-    _same(state, original)
-    restored = _buffer(3)
-    restored.load_from_serialized(adapted, lineage=None)
-    _same(restored.serialize(), adapted)
-    state["observations"].fill_(-100)
-    _same(target.serialize(), adapted)
-
-
-@pytest.mark.parametrize("archived", [False, True])
-@pytest.mark.parametrize("case", ["missing", "unknown", "new_key_under_5", "mask", "presence", "priority"])
-def test_original_closed5_schema_is_validated_before_adaptation(archived, case):
-    state, target = _captured(archived), _buffer(3)
-    _push(target, [8])
-    if case == "missing":
-        state.pop("beta_initial")
-    elif case == "unknown":
-        state["surprise"] = 1
-    elif case == "new_key_under_5":
-        state["unit_ids"] = np.arange(3)
-    elif case == "mask":
-        state["next_action_masks"][0].fill_(False)
-    elif case == "presence":
-        state["rewards_extrinsic_present"][0] = True
-        state["rewards_extrinsic"] = None
-    else:
-        state["priorities"][-1] = np.inf
-    original, before = copy.deepcopy(state), target.serialize()
-    with pytest.raises(ValueError):
-        target.load_from_serialized(state, lineage=None)
-    _same(target.serialize(), before)
-    _same(state, original)
-
-
-def _bad6(state, case):
+def _bad7(state, case):
     if case == "version_bool":
         state["format_version"] = True
     elif case == "future":
-        state["format_version"] = 7
+        state["format_version"] = _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION + 1
     elif case == "missing":
         state.pop("sampling_rng")
     elif case == "unknown":
@@ -760,7 +686,7 @@ def _bad6(state, case):
         state["unit_ids"][1] = -1
     elif case == "ids_inactive":
         state["size_current"], state["position"] = 2, 2
-        for key in (*ROW_FIELDS, "next_action_masks", "legality_recorded", *(f"{name}_present" for name in COMPONENTS)):
+        for key in (*ROW_FIELDS, "next_action_masks", "legality_recorded"):
             if state[key] is not None:
                 state[key] = state[key][:2].clone()
     elif case == "counter":
@@ -788,9 +714,7 @@ def _bad6(state, case):
     elif case == "rng_late":
         state["sampling_rng"]["state"]["state"]["state"] = -1
     else:
-        archive = _captured(True)["historical_archives"][0]
-        state["historical_archives"] = [archive, copy.deepcopy(archive)]
-        state["historical_archives"][-1]["archived_row_count"] += 1
+        raise AssertionError(case)
 
 
 @pytest.mark.parametrize(
@@ -817,18 +741,17 @@ def _bad6(state, case):
         "rng_kind",
         "rng_mismatch",
         "rng_late",
-        "late_archive",
     ],
 )
-def test_closed6_malformed_restore_is_pure_and_atomic_against_populated_target(case):
+def test_closed7_malformed_restore_is_pure_and_atomic_against_populated_target(case):
     source, target = _buffer(3), _buffer(3)
     for buffer, rows in ((source, [0, 1, 2]), (target, [6, 7, 8])):
         _push(buffer, rows)
         _configure(buffer)
     source.sample_batch(_request(4, INDEPENDENT), lineage=None)
     state = source.serialize()
-    assert state["format_version"] == 6
-    _bad6(state, case)
+    assert state["format_version"] == _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+    _bad7(state, case)
     original, before = copy.deepcopy(state), target.serialize()
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
     for operation in (
@@ -867,142 +790,27 @@ def test_preparation_allocation_failure_does_not_mutate_populated_target(monkeyp
     _same(state, original)
 
 
-def test_wrap_component_presence_owned_inputs_and_new6_roundtrip():
+def test_wrap_owned_inputs_and_per_roundtrip():
     buffer = _buffer(3)
     observations, rewards, masks = _push(buffer, [0, 1, 2])
     before = buffer.serialize()
     observations.fill_(-1)
-    rewards.total.fill_(-1)
+    rewards.fill_(-1)
     masks.fill_(False)
     _same(buffer.serialize(), before)
-    _push(buffer, [3, 4], present=(False, True, False))
+    _push(buffer, [3, 4])
     _configure(buffer, SUCCESSIVE)
     state = buffer.serialize()
-    assert state["format_version"] == 6 and state["position"] == 2
+    assert state["format_version"] == _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION and state["position"] == 2
     np.testing.assert_array_equal(state["unit_ids"], [3, 4, 2])
     assert state["next_unit_id"] == 5
     torch.testing.assert_close(state["observations"][:, 0], torch.tensor([3.0, 4.0, 2.0]))
-    for name, expected in zip(COMPONENTS, ([False, False, True], [True, True, False], [False, False, True]), strict=True):
-        torch.testing.assert_close(state[f"{name}_present"], torch.tensor(expected))
     restored = _buffer(3)
     restored.load_from_serialized(state, lineage=None)
     _same(restored.serialize(), state)
     _push(restored, [5])
     assert restored.serialize()["unit_ids"][2] == 5
     assert restored.serialize()["next_unit_id"] == 6
-
-
-def test_archive_union_clear_and_optional_component_absence_survive_current_restore():
-    target = _buffer(3)
-    target.load_from_serialized(_captured(True), lineage=None)
-    retained = target.historical_archives
-    target.load_from_serialized(_captured(False), lineage=None)
-    assert len(target.historical_archives) == 1
-    assert target.historical_archives[0].source_digest == retained[0].source_digest
-    before = target.serialize()
-    target.clear()
-    assert target.retained_transitions == 0 and target.serialize()["next_unit_id"] == before["next_unit_id"]
-    assert len(target.historical_archives) == 1
-    _push(target, [9], present=(False, False, False))
-    batch = target.sample_batch(_request(1), lineage=None)
-    for name in COMPONENTS:
-        assert getattr(batch, name) is None and not bool(getattr(batch, f"{name}_present").any())
-
-
-def test_genuine_per4_stays_strict_archival_fresh_zero_and_exportable(tmp_path):
-    old = _captured(True)["historical_archives"][0]["original_state"]
-    assert old["format_version"] == 4 and set(old) == OLD_KEYS and len(old) == 19
-    original = copy.deepcopy(old)
-    target = _buffer(old["capacity"], alpha=old["alpha"], beta=old["beta_initial"], annealing=old["beta_annealing"])
-    reward_type = importlib.import_module("townlet.training.state").RewardTensor
-    rewards = reward_type(torch.tensor([108.0]), extrinsic=None, intrinsic=None, shaping=None, is_composed=True)
-    observations = torch.full((1, old["observations"].shape[1]), 8.0)
-    target.push_recorded(
-        observations, torch.tensor([2]), rewards, observations + 1, torch.tensor([False]), torch.tensor([[True, False, True]])
-    )
-    before = target.serialize()
-    target.validate_serialized(old, expected_obs_dim=None)
-    _same(target.serialize(), before)
-    with pytest.raises(_pb().HistoricalLegalityUnavailable):
-        target.load_for_mode(old, requested_mode="recorded_full_resume", lineage=None)
-    _same(target.serialize(), before)
-    target.load_from_serialized(old, lineage=None)
-    assert target.retained_transitions == 0 and not target.priorities.any()
-    assert not target.readiness(_request(1)).ready
-    (archive,) = target.historical_archives
-    assert archive.archived_row_count == old["size_current"] == 4
-    queried = archive.query_rows(offset=0, limit=4)
-    torch.testing.assert_close(queried["observations"], old["observations"])
-    destination = tmp_path / "preserved-per4.pt"
-    archive.export(destination)
-    _same(torch.load(destination, weights_only=False), original)
-    target.clear()
-    assert len(target.historical_archives) == 1
-    _same(old, original)
-
-
-@pytest.mark.parametrize("version", [5, 6])
-def test_hc_explicit_current_per_classification_policy_and_codec(version):
-    history = _history()
-    replay = _captured(False)
-    if version == 6:
-        buffer = _buffer(3)
-        buffer.load_from_serialized(replay, lineage=None)
-        replay = buffer.serialize()
-        assert replay["format_version"] == 6
-    payload = {"version": 10, "action_dim": 3, "population_state": {"version": 7, "replay_buffer": replay}}
-    original = copy.deepcopy(payload)
-    policy = history.resolve_historical_access(payload, requested_mode="recorded_full_resume")
-    assert policy.source_formats == {"demo": 10, "population": 7, "replay": version, "replay_kind": "prioritized"}
-    assert policy.effective_mode == "recorded_full_resume" and policy.active_retained_transitions == 3
-    envelope = history.HistoricalPreparedEnvelope(policy, (), payload)
-    encoded = history.encode_historical_envelope(envelope)
-    decoded = history.decode_historical_envelope(encoded)
-    _same(decoded.policy.source_formats, policy.source_formats)
-    _same(history.encode_historical_envelope(decoded), encoded)
-    for bad in (4, 7, True):
-        malformed = copy.deepcopy(encoded)
-        malformed["policy"]["source_formats"]["replay"] = bad
-        with pytest.raises(ValueError):
-            history.decode_historical_envelope(malformed)
-        malformed_payload = copy.deepcopy(payload)
-        malformed_payload["population_state"]["replay_buffer"]["format_version"] = bad
-        with pytest.raises(ValueError):
-            history.resolve_historical_access(malformed_payload, requested_mode="auto")
-    _same(payload, original)
-
-
-def test_hc_historical_per4_domain_and_standard_sequence_policy_versions_stay_distinct():
-    history = _history()
-    old = _captured(True)["historical_archives"][0]["original_state"]
-    payload = {"version": 9, "population_state": {"version": 6, "replay_buffer": old}}
-    policy = history.resolve_historical_access(payload, requested_mode="auto")
-    assert policy.source_formats["replay"] == 4 and policy.effective_mode == "archived_history_fresh_episode"
-    assert policy.active_retained_transitions == 0 and policy.archived_row_count == 4
-    with pytest.raises(_pb().HistoricalLegalityUnavailable):
-        history.resolve_historical_access(payload, requested_mode="recorded_full_resume")
-    for kind, supported, refused in (
-        ("standard", (5,), (6, 7)),
-        ("sequential", (6, 7), (5, 8, 6.0, 7.0, True, "7")),
-        ("unknown", (), (7,)),
-    ):
-        for version in (*supported, *refused):
-            kwargs = dict(
-                source_formats={"demo": 10, "population": 7, "replay": version, "replay_kind": kind},
-                requested_mode="auto",
-                effective_mode="recorded_full_resume",
-                approval_reference=None,
-                archived_row_count=0,
-                active_retained_transitions=0,
-                restored_clocks={},
-                guarantees=(),
-                legacy_identity_recipe="current-captured",
-            )
-            if type(version) is int and version in supported:
-                assert history.HistoricalAccessPolicy(**kwargs).source_formats["replay"] == version
-            else:
-                with pytest.raises(ValueError):
-                    history.HistoricalAccessPolicy(**kwargs)
 
 
 def test_legacy_float32_weight_refuses_before_global_choice_or_rng_consumption(monkeypatch):
@@ -1084,13 +892,13 @@ def test_qualified_float64_retains_positive_support_above_legacy_weight_range(mo
 
 
 @pytest.mark.parametrize("operation", ["validate", "load"])
-def test_new6_unrepresentable_insertion_max_refuses_purely_before_install(operation):
+def test_new7_unrepresentable_insertion_max_refuses_purely_before_install(operation):
     source, target = _buffer(3), _buffer(3)
     for buffer, rows in ((source, [0, 1]), (target, [6, 7])):
         _push(buffer, rows)
         _configure(buffer)
     state = source.serialize()
-    assert state["format_version"] == 6 and set(state) == CAPTURED_KEYS | NEW_KEYS
+    assert state["format_version"] == _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION and set(state) == CAPTURED_KEYS | NEW_KEYS
     state["max_priority"] = 1e300
     original, before = copy.deepcopy(state), target.serialize()
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
@@ -1123,13 +931,13 @@ def test_legacy_dictionary_indices_are_owned_writable_int64():
 
 
 @pytest.mark.parametrize("operation", ["validate", "load"])
-def test_max_invariant_empty6_underflow_refuses_atomically(operation):
+def test_max_invariant_empty7_underflow_refuses_atomically(operation):
     source, target = _buffer(3), _buffer(3)
     _configure(source, SUCCESSIVE)
     _push(target, [6, 7])
     _configure(target, SUCCESSIVE, seed=91)
     state = source.serialize()
-    assert state["format_version"] == 6 and state["size_current"] == 0
+    assert state["format_version"] == _pb().PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION and state["size_current"] == 0
     state["max_priority"] = 1e-300
     original, before = copy.deepcopy(state), target.serialize()
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
@@ -1158,35 +966,10 @@ def test_max_invariant_malformed_live_underflow_refuses_before_insertion_mutatio
     torch.testing.assert_close(torch.get_rng_state(), torch_before, rtol=0, atol=0)
 
 
-@pytest.mark.parametrize("operation", ["validate", "load"])
-def test_max_invariant_captured5_adapter_refuses_unloadable_latest_state(operation):
-    state, target = _captured(False), _buffer(3)
-    assert state["format_version"] == 5 and set(state) == CAPTURED_KEYS
-    # A schema-valid semantic-malformation control, not a historical producer claim.
-    state["max_priority"] = 1e300
-    _push(target, [6, 7])
-    _configure(target)
-    original, before = copy.deepcopy(state), target.serialize()
-    global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
-    with pytest.raises(ValueError, match=r"(?i)max_priority"):
-        if operation == "validate":
-            target.validate_serialized(state, expected_obs_dim=2)
-        else:
-            target.load_from_serialized(state, lineage=None)
-    _same(target.serialize(), before)
-    _same(state, original)
-    _same(np.random.get_state(), global_before)
-    torch.testing.assert_close(torch.get_rng_state(), torch_before, rtol=0, atol=0)
-
-
-@pytest.mark.parametrize("version", [5, 6])
-def test_max_invariant_ordinary_round_up_preserves_restore_then_serves_and_reloads(version):
-    if version == 5:
-        state = _captured(False)
-        state["max_priority"] = 8.0000006  # Above all captured active priorities; rounds upward in float32.
-    else:
-        state = _buffer(3).serialize()
-        state["max_priority"] = 1.00000007
+@pytest.mark.parametrize("maximum", [8.0000006, 1.00000007])
+def test_max_invariant_ordinary_round_up_preserves_restore_then_serves_and_reloads(maximum):
+    state = _buffer(3).serialize()
+    state["max_priority"] = maximum
     original, buffer = copy.deepcopy(state), _buffer(3)
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
     buffer.load_from_serialized(state, lineage=None)
@@ -1226,20 +1009,3 @@ def test_max_invariant_positive_float32_subnormal_and_upper_boundary_remain_supp
     torch.testing.assert_close(
         continuation.sample_batch(_request(1), lineage=None).weights, torch.ones(1, dtype=torch.float64), rtol=0, atol=0
     )
-
-
-def test_max_invariant_old4_archive_maximum_does_not_become_an_active_bound():
-    old = _captured(True)["historical_archives"][0]["original_state"]
-    assert old["format_version"] == 4 and set(old) == OLD_KEYS
-    # Explicit archival-domain control; this is not an authentic producer-value claim.
-    old["max_priority"] = 1e300
-    original = copy.deepcopy(old)
-    target = _buffer(old["capacity"], alpha=old["alpha"], beta=old["beta_initial"], annealing=old["beta_annealing"])
-    target.validate_serialized(old, expected_obs_dim=None)
-    target.load_from_serialized(old, lineage=None)
-    assert target.retained_transitions == 0 and not target.priorities.any()
-    (archive,) = target.historical_archives
-    assert archive.original_state["max_priority"] == 1e300
-    assert archive.archived_row_count == old["size_current"] and archive.source_formats["replay"] == 4
-    _same(archive.original_state, original)
-    _same(old, original)

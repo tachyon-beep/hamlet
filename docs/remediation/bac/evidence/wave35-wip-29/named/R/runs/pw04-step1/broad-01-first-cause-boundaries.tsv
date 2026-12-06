@@ -1,9 +1,0 @@
-first_failure_boundary	nodes	modules	example_node	example_site
-Explicit RNG-operation lineage	221	9	tests/test_townlet/regressions/bac/test_sequence_history.py::test_legacy_postterminal_sampling_and_strict5_inspection_remain_callable	src/townlet/training/replay_contract.py:634
-World roster / seed / ordered binding	138	23	tests/test_townlet/integration/test_checkpointing.py::TestVariableMeterCheckpoints::test_checkpoint_includes_meter_metadata	tests/test_townlet/_fixtures/variable_meters.py:622
-Curriculum construction	82	5	tests/test_townlet/unit/population/test_vectorized_population.py::TestPopulationCheckpointSchema::test_immediately_previous_population_version_refuses_without_mutation	tests/test_townlet/_fixtures/training.py:35
-Physical step / episode lifecycle	21	7	tests/test_townlet/integration/test_checkpoint_substrate.py::test_checkpoint_includes_position_dim	src/townlet/environment/parent_custody.py:56
-Inspect node and site	12	4	tests/test_townlet/regressions/bac/test_options.py::test_old_options_remain_accepted	tests/test_townlet/regressions/bac/test_options.py:63
-PW04 direct provider constructor consumer	6	3	tests/test_townlet/integration/test_checkpointing.py::TestExplorationCheckpointing::test_adaptive_intrinsic_exploration_checkpoint_completeness	tests/test_townlet/integration/test_checkpointing.py:709
-Versioned checkpoint/restore	2	1	tests/test_townlet/unit/training/test_token_checkpoint_gates.py::TestCompactReplayArtifactCut::test_full_payload_v4_checkpoint_refuses_before_any_state_is_read	src/townlet/training/checkpoint_utils.py:115
-Observer/serving startup	1	1	tests/test_townlet/regressions/test_episode_lane_artifact_pipeline.py::test_actual_replay_manager_and_observer_seek_back_reset_and_episode_reload	/home/john/hamlet/src/townlet/demo/live_inference.py:331

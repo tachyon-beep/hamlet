@@ -1,4 +1,0 @@
-"""Reintroduce historical none/select-class conflation in the pytest process."""
-from townlet.exploration import provider_factory
-def pytest_sessionstart(session):
-    provider_factory.NoneExploration = provider_factory.EpsilonGreedyExploration

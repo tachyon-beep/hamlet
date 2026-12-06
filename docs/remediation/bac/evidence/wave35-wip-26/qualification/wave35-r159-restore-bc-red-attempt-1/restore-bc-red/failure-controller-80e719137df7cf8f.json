@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_restore_installation_outcomes.py::test_genuine_intervening_operation_reports_consumed_no_publication",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "E   AttributeError: 'CuriosityBank' object has no attribute 'restore_installation_outcome'",
-  "candidate_tree": "b2aa0e47fc230dd314a0ff1b3216000d55f45b83"
-}

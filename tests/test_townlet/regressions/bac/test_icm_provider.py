@@ -1,6 +1,5 @@
 """ICM regressions: real transition objectives, bounded service, and atomic state."""
 
-import json
 from copy import deepcopy
 from importlib import import_module, util
 from pathlib import Path
@@ -9,10 +8,10 @@ import pytest
 import torch
 import torch.nn.functional as functional
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
 from townlet.config.exploration_policy import IntrinsicTransitionContext, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
+from townlet.exploration.icm import ICM_STATE_SCHEMA
 
 PARAMETERS = {
     "feature_dim": 2,
@@ -26,21 +25,22 @@ PARAMETERS = {
 
 
 def _policy(parameters, service_mode, overflow_policy):
-    path = Path(__file__).resolve().parents[2] / "fixtures/bac_curiosity_pre_scope/manifest.json"
-    effective = json.loads(path.read_text())["artifacts"][0]["effective_run"]
-    training = deepcopy(effective["training"])
-    training["population"]["size"] = 3
-    training["replay_buffer"].update(batch_size=2, min_size=2, capacity=64)
-    training["intrinsic"]["rnd"]["feature_dim"] = 4
-    options = {
-        "providers": {"icm": dict(parameters)},
-        "rnd": {"service_mode": service_mode, "max_updates_per_tick": 1, "overflow_policy": overflow_policy},
-    }
-    training["bac_options"] = deepcopy(options)
-    drive = deepcopy(effective["exploration"]["authored_parameters"]["drive_intrinsic"])
-    drive.update(strategy="icm", icm_config={"feature_dim": 9, "hidden_dim": 11, "learning_rate": 0.001})
+    level = Path("configs/test/token_set_smoke/levels/L0_test")
+    drive = declare_intrinsic(
+        "icm",
+        scope="shared",
+        feature_dim=parameters["feature_dim"],
+        hidden_dim=parameters["hidden_dim"],
+        learning_rate=parameters["learning_rate"],
+        inverse_weight=parameters["inverse_weight"],
+        forward_weight=parameters["forward_weight"],
+        predictor_batch_size=parameters["training_batch_size"],
+    )
     return resolve_exploration_policy(
-        IntrinsicStrategyConfig.model_validate(drive), TrainingV2Config.model_validate(training), BaCOptions.model_validate(options)
+        drive,
+        behaviour=learner_dto(level).behaviour,
+        worlds=max(1, parameters["max_pending_transitions"] // 2),
+        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
     )
 
 
@@ -118,7 +118,7 @@ def test_icm_uses_action_and_successor():
     provider = _provider(PARAMETERS, "paced_fifo", "service_before_admit")
     context = _rows(2, 0)
     before = deepcopy(provider.checkpoint_state())
-    assert before["schema"] == "icm-state-v4"
+    assert before["schema"] == ICM_STATE_SCHEMA
     assert before["optimizer_epoch_origin"] == 0
     assert before["service_clock_unit"] == "vector_tick"
     reward = provider.compute_transition_novelty(context, update_stats=False)
@@ -199,13 +199,13 @@ def test_icm_objective_gradients_and_tail():
     _equal(restored.checkpoint_state(), uninterrupted.checkpoint_state())
 
 
-@pytest.mark.parametrize("mode,consumed,pending,updates", [("occupancy_fifo", 6, 0, 2), ("paced_fifo", 3, 3, 1)])
+@pytest.mark.parametrize("mode,consumed,pending,updates", [("paced_fifo", 3, 3, 1)])
 def test_icm_service_modes_and_tick_budget(mode, consumed, pending, updates):
-    provider = _provider({**PARAMETERS, "max_pending_transitions": 9}, mode, "service_before_admit")
+    provider = _provider({**PARAMETERS, "max_pending_transitions": 10}, mode, "service_before_admit")
     first = provider.admit_and_service(_rows(6, 7))
     assert (first.admitted_rows, first.consumed_rows, first.pending_rows, first.optimizer_updates) == (6, consumed, pending, updates)
     if mode == "paced_fifo":
-        reference = _provider({**PARAMETERS, "max_pending_transitions": 9}, mode, "service_before_admit")
+        reference = _provider({**PARAMETERS, "max_pending_transitions": 10}, mode, "service_before_admit")
         reference.admit_and_service(_rows(3, 7))
         _equal(_weights(provider), _weights(reference))  # First minibatch uses the oldest complete transitions.
     inactive = _context([[0.0, 0.0, 0.0]], [0], [[0.0, 0.0, 0.0]], [False], 7)
@@ -216,9 +216,7 @@ def test_icm_service_modes_and_tick_budget(mode, consumed, pending, updates):
     assert later.consumed_rows == pending and later.pending_rows == 0
 
 
-@pytest.mark.parametrize(
-    "overflow,drops,updates,mandatory", [("service_before_admit", 0, 3, 2), ("drop_oldest", 6, 1, 0), ("drop_newest", 6, 1, 0)]
-)
+@pytest.mark.parametrize("overflow,drops,updates,mandatory", [("service_before_admit", 0, 3, 2)])
 def test_icm_bounded_overflow_accounting(overflow, drops, updates, mandatory):
     provider = _provider({**PARAMETERS, "max_pending_transitions": 3}, "paced_fifo", overflow)
     receipt = provider.admit_and_service(_rows(9, 0))

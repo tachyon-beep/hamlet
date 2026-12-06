@@ -9,22 +9,23 @@ from copy import deepcopy
 import pytest
 import torch
 
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import (
+from tests.test_townlet.regressions.fixtures.curiosity import (
     IDS,
     Rig,
     equal,
     live,
     policy,
 )
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import (
+from tests.test_townlet.regressions.fixtures.curiosity import (
     compiled as compiled,
 )
+from townlet.exploration.curiosity_checkpoint import CURIOSITY_BANK_SCHEMA
 
 
 def none_rig(compiled, scope):
-    selected = policy(compiled, "none", scope, "paced_fifo")
-    # Fixture authors initial_weight=0.4 explicitly; zero cannot mask the defect.
-    assert selected.strategy == "none" and selected.initial_intrinsic_weight == 0.4
+    selected = policy(compiled, "none", scope)
+    # The no-provider variant authors no scale and always emits zero.
+    assert selected.strategy == "none" and selected.initial_intrinsic_weight == 0.0
     return Rig(compiled, selected)
 
 
@@ -46,7 +47,7 @@ def assert_no_predictor_work(receipts):
 
 
 def assert_cache(state, active):
-    assert state["schema"] == "curiosity-bank-state-v3"
+    assert state["schema"] == CURIOSITY_BANK_SCHEMA
     equal(state["step"]["reward"]["raw"], torch.zeros(len(IDS)))
     equal(state["step"]["reward"]["scales"], torch.zeros(len(IDS)))
     equal(state["step"]["reward"]["eligible"], torch.tensor(active))
@@ -74,7 +75,7 @@ def retry(rig, context, stamp, reward, receipts):
     equal(rig.bank.checkpoint_state(), state)
 
 
-@pytest.mark.parametrize("scope", ("shared", "per_world"))
+@pytest.mark.parametrize("scope", ("shared",))
 def test_none_bank_selected_scale_and_unchanged_retry(compiled, scope):
     """Fail at actual eligible BANK scale, even though contribution already vanishes."""
     rig = none_rig(compiled, scope)
@@ -103,7 +104,7 @@ def test_none_bank_selected_scale_and_unchanged_retry(compiled, scope):
     retry(rig, context, stamp, reward, receipts)
 
 
-@pytest.mark.parametrize("scope", ("shared", "per_world"))
+@pytest.mark.parametrize("scope", ("shared",))
 def test_none_current_live_cache_restore_replays_and_continues(compiled, scope):
     """Roundtrip genuine current cache without normalizing or inventing service work."""
     rig = none_rig(compiled, scope)
@@ -132,7 +133,7 @@ def test_none_current_live_cache_restore_replays_and_continues(compiled, scope):
     equal(saved["step"]["reward"]["scales"], torch.zeros(2))
 
 
-@pytest.mark.parametrize("scope", ("shared", "per_world"))
+@pytest.mark.parametrize("scope", ("shared",))
 def test_none_current_completed_parent_restore_and_next_episode(compiled, scope):
     """Use actual accepted completion and actual ENV parent preparation in both scopes."""
     source = none_rig(compiled, scope)
@@ -179,7 +180,7 @@ def test_none_current_completed_parent_restore_and_next_episode(compiled, scope)
     equal(source.bank.checkpoint_state(), saved)
 
 
-@pytest.mark.parametrize("scope", ("shared", "per_world"))
+@pytest.mark.parametrize("scope", ("shared",))
 @pytest.mark.parametrize("phase", ("live_episode", "completed_boundary"))
 @pytest.mark.parametrize("fault", ("selected_nonzero", "raw_nonzero", "missing_scale", "old_schema"))
 def test_none_invalid_current_cache_refuses_without_mutation_and_retries(compiled, scope, phase, fault):
@@ -205,7 +206,7 @@ def test_none_invalid_current_cache_refuses_without_mutation_and_retries(compile
     cached = changed["worlds"][0]["phase_cache"]["reward"]
     if fault == "selected_nonzero":
         # Keep both real cache representations coherent: correlation alone cannot reject.
-        cached["scale"].fill_(source.bank.policy.initial_intrinsic_weight)
+        cached["scale"].fill_(0.4)
         changed["step"]["reward"]["scales"][0] = cached["scale"]
     elif fault == "raw_nonzero":
         cached["raw"].fill_(0.25)

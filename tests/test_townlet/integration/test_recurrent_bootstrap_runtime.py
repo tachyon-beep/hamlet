@@ -22,10 +22,12 @@ import pytest
 import torch
 import yaml
 
-from townlet.agent.networks import RecurrentTokenQNetwork
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training import dqn_learner
 from townlet.training.replay_buffer import ReplayBuffer
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
@@ -33,38 +35,24 @@ PACK = Path("configs") / "test" / "model_config"
 LEVEL = "L0_test"
 
 RECURRENT_BRAIN = """
-version: "1.0"
-description: "Recurrent brain (LSTM) for bootstrap pinning test"
-architecture:
-  type: recurrent
-  recurrent:
+brain:
+  description: "Recurrent brain (LSTM) for bootstrap pinning test"
+  encoder:
+    type: token_set
+    row_encoder:
+      mode: linear
     token_embed_dim: 32
     aggregator:
       type: mean
-    lstm:
-      hidden_size: 64
-      num_layers: 1
-      dropout: 0.0
-    q_head_hidden_dim: 64
-optimizer:
-  type: adam
-  learning_rate: 0.0003
-  adam_beta1: 0.9
-  adam_beta2: 0.999
-  adam_eps: 1.0e-8
-  weight_decay: 0.0
-  schedule:
-    type: constant
-loss:
-  type: huber
-  huber_delta: 1.0
-q_learning:
-  gamma: {gamma}
-  use_double_dqn: {double}
-  target_update_frequency: 100000
-replay:
-  capacity: 5000
-  prioritized: false
+  memory:
+    type: lstm
+    hidden_size: 64
+    num_layers: 1
+    dropout: 0.0
+  head:
+    type: q
+    hidden:
+    - 64
 """
 
 
@@ -84,7 +72,7 @@ def _make_pack(
     shutil.rmtree(dest / ".compiled", ignore_errors=True)
 
     if recurrent:
-        (dest / "brain.yaml").write_text(RECURRENT_BRAIN.format(gamma=gamma, double=str(double).lower()))
+        (dest / "brain.yaml").write_text(RECURRENT_BRAIN)
 
     level = dest / "levels" / LEVEL
 
@@ -93,22 +81,18 @@ def _make_pack(
     curriculum["curriculum"]["vision_range"] = 0.5
     (level / "curriculum.yaml").write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
-    training = yaml.safe_load((level / "training.yaml").read_text())
-    block = training["training"]
-    # apply_training_overrides() lets the level file win over brain.yaml: set both.
-    block["q_learning"]["gamma"] = gamma
-    block["q_learning"]["use_double_dqn"] = double
-    block["q_learning"]["target_update_frequency"] = 100000
-    block["population"]["size"] = 4
-    block["replay_buffer"]["batch_size"] = 8
-    block["replay_buffer"]["min_size"] = 8
-    loop = block["training_loop"]
-    loop["sequence_length"] = seq_len
-    loop["max_steps_per_episode"] = 30
-    loop["train_frequency"] = 4
-    loop["max_episodes"] = 12
-    loop["checkpointing"]["interval"] = 1_000_000
-    (level / "training.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+    if recurrent:
+        author_recurrent_pack(dest, length=seq_len, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
+    documents = read_level_documents(level)
+    learner = documents["learner"]
+    learner["algorithm"].update(gamma=gamma, double=double, target_sync_updates=100000)
+    learner["loss"] = {"type": "huber", "huber_delta": 1.0}
+    learner["replay"].update(batch_size=8, min_size=8)
+    learner["update"]["train_frequency"] = 4
+    documents["run"]["identity"].update(worlds=4, episodes=12)
+    documents["run"]["envelope"]["checkpoint_interval"] = 1_000_000
+    documents["curriculum"]["episode"]["time_limit"] = 30
+    write_level_documents(level, documents)
     return dest
 
 
@@ -164,7 +148,7 @@ def _closed_form_boundary_target(
                 expected.append(reward)
                 continue
             assert bool(legal.any()), "nonterminal successor has no captured legal action"
-            if population.use_double_dqn:
+            if population.learner_config.algorithm.double:
                 online_values, _ = online(successor, online_hidden)
                 action = online_values[0, 0].masked_fill(~legal, -torch.inf).argmax()
                 value = target_values[0, 0, action]
@@ -188,7 +172,6 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     The closed forms are evaluated *at the moment of the update*: computing them
     afterwards would use post-training weights and prove nothing.
     """
-    import townlet.population.vectorized as vec_mod
 
     captured: dict[str, object] = {}
     batches: list[dict[str, torch.Tensor]] = []
@@ -258,7 +241,7 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
 
             return wrapped
 
-    monkeypatch.setattr(vec_mod, "F", LossSpy(vec_mod.F))
+    monkeypatch.setattr(dqn_learner, "F", LossSpy(dqn_learner.F))
 
     runner = DemoRunner(
         world_roster=WorldRosterDeclaration(tuple(f"recurrent-{i}" for i in range(4))),
@@ -280,19 +263,19 @@ def _run(pack: Path, out: Path, monkeypatch: pytest.MonkeyPatch, *, episodes: in
     return population, list(zip(batches, targets, expectations, strict=True))
 
 
-def test_recurrent_architecture_is_selected_by_brain_yaml(tmp_path, monkeypatch):
-    """architecture.type in brain.yaml must change the runtime, not just the config."""
+def test_lstm_memory_is_selected_by_brain_yaml(tmp_path, monkeypatch):
+    """memory.type in brain.yaml must change the runtime, not just the config."""
     recurrent_pack = _make_pack(tmp_path, "recurrent", recurrent=True, gamma=0.99)
     feedforward_pack = _make_pack(tmp_path, "feedforward", recurrent=False, gamma=0.99)
 
     recurrent_pop, _ = _run(recurrent_pack, tmp_path / "out-recurrent", monkeypatch, episodes=4)
     assert recurrent_pop.is_recurrent is True
-    assert isinstance(recurrent_pop.q_network, RecurrentTokenQNetwork)
+    assert recurrent_pop.q_network.lstm is not None
     assert isinstance(recurrent_pop.replay_buffer, SequentialReplayBuffer)
 
     feedforward_pop, _ = _run(feedforward_pack, tmp_path / "out-feedforward", monkeypatch, episodes=4)
     assert feedforward_pop.is_recurrent is False
-    assert not isinstance(feedforward_pop.q_network, RecurrentTokenQNetwork)
+    assert feedforward_pop.q_network.lstm is None
     assert isinstance(feedforward_pop.replay_buffer, ReplayBuffer)
 
 
@@ -316,8 +299,8 @@ def test_subsequence_boundary_bootstraps_with_gamma_from_yaml(tmp_path, monkeypa
     population, updates = _run(pack, tmp_path / "out", monkeypatch, gammas=(gamma, other_gamma))
 
     assert updates, "no recurrent training update happened - test would pass vacuously"
-    assert population.gamma == pytest.approx(gamma), "gamma did not reach the runtime"
-    assert population.use_double_dqn is double, "use_double_dqn did not reach the runtime"
+    assert population.learner_config.algorithm.gamma == pytest.approx(gamma), "gamma did not reach the runtime"
+    assert population.learner_config.algorithm.double is double, "use_double_dqn did not reach the runtime"
 
     non_terminal = 0
     collapsed = 0

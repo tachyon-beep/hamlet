@@ -85,8 +85,8 @@ def test_declared_mutation_and_named_reward_consume_the_same_state(tmp_path: Pat
     drive_path = pack / "levels" / LEVEL / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())
     drive["drive"]["extrinsic"] = {
-        "type": "vfs_variable",
-        "base": 0.0,
+        "type": "constant_base_with_shaped_bonus",
+        "base_reward": 0.0,
         "bar_bonuses": [],
         "variable_bonuses": [{"variable": "score", "weight": 0.5}],
         "apply_modifiers": [],
@@ -104,7 +104,7 @@ def test_declared_mutation_and_named_reward_consume_the_same_state(tmp_path: Pat
     assert not dones.any()
     assert torch.all(env.vfs_registry.get("score", reader="engine") == 3.0)
     assert torch.allclose(rewards, torch.full((2,), 1.5))
-    assert torch.allclose(info["reward_components"]["extrinsic"], rewards)
+    assert torch.allclose(info["reward_components"]["extrinsic"], rewards.double())
 
 
 @pytest.mark.parametrize("cached", [False, True])
@@ -118,9 +118,9 @@ def test_lifetime_and_derived_state_do_not_depend_on_transport(tmp_path: Path, c
         derived,
     ]
     pack = _pack(tmp_path, declarations)
-    path = pack / "levels" / LEVEL / "training.yaml"
+    path = pack / "levels" / LEVEL / "run.yaml"
     training = yaml.safe_load(path.read_text())
-    training["training"]["population"]["size"] = 2
+    training["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(training, sort_keys=False))
     universe = _compile(pack)
     if cached:
@@ -131,12 +131,12 @@ def test_lifetime_and_derived_state_do_not_depend_on_transport(tmp_path: Path, c
     reset_tick = env.vfs_registry.reset_tick_scoped
     inputs = []
 
-    def write_before_tick_reset():
+    def write_before_tick_reset(draws):
         for identifier in ("per_tick", "per_episode", "persistent"):
             original = env.vfs_registry.get(identifier, reader="engine")
             env.vfs_registry.set_engine_value(identifier, torch.full_like(original, 9.0))
         inputs.append(env.global_tick)
-        reset_tick()
+        reset_tick(draws)
 
     def wait():
         with controlled_action_schedule(parent.runtime, env, [("WAIT", "WAIT")]):

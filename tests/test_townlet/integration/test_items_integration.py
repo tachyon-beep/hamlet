@@ -26,9 +26,9 @@ def test_items_smoke_pack_compiles_required_declarations():
     config_dir = Path("configs/test/items_smoke")
     declarations = DeclarationStore.discover(config_dir)
     for family in ("experiment", "stratum", "environment", "actions", "brain", "variables", "items"):
-        assert declarations.get(family, None) is not None, f"Missing pack-scope {family} declaration"
-    for family in ("curriculum", "bars", "affordances", "training", "drive", "items_appearance"):
-        assert declarations.get(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
+        assert declarations.raw_decl(family, None) is not None, f"Missing pack-scope {family} declaration"
+    for family in ("curriculum", "bars", "affordances", "learner", "run", "evaluation", "drive", "items_appearance"):
+        assert declarations.raw_decl(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
 
     universe = UniverseCompiler().compile(config_dir, primary_level="L0_smoke", use_cache=False)
     assert universe.items_catalog is not None
@@ -37,7 +37,7 @@ def test_items_smoke_pack_compiles_required_declarations():
     observation = env._get_observations()
     assert torch.isfinite(observation).all()
     assert env.item_manager is not None
-    assert env.item_manager.catalog == universe.items_catalog
+    assert env.item_manager.catalog is universe.get_level("L0_smoke").interactions.items
     assert {item.item_type for item in env.item_manager.items_in_world(0)} == {"apple", "medkit"}
 
 
@@ -114,7 +114,7 @@ def test_get_action_picks_up_item(tmp_path):
     shutil.copytree(Path("configs/test/items_smoke"), pack)
     path = pack / "levels/L0_smoke/items.yaml"
     data = yaml.safe_load(path.read_text())
-    next(row for row in data["items"] if row["item_type"] == "coin")["spawn_count"] = 1
+    next(row for row in data["items_appearance"]["items"] if row["item_type"] == "coin")["spawn_count"] = 1
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
     env, step = _episode(universe)
@@ -234,9 +234,9 @@ def test_periodic_item_respawning(tmp_path):
     pack = tmp_path / "long-lived-world"
     shutil.copytree(Path("configs/test/items_smoke"), pack)
     level = pack / "levels/L0_smoke"
-    training = yaml.safe_load((level / "training.yaml").read_text())
-    training["training"]["training_loop"]["max_steps_per_episode"] = 400
-    (level / "training.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+    training = yaml.safe_load((level / "curriculum.yaml").read_text())
+    training["curriculum"]["episode"]["time_limit"] = 400
+    (level / "curriculum.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
     bars = yaml.safe_load((level / "bars.yaml").read_text())
     for meter in bars["bars"]["meters"]:
         meter["depletion"]["passive"] = 0.0

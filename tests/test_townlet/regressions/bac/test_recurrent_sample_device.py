@@ -13,7 +13,7 @@ from test_replay_rng_custody import _sequence_qualified, _sequence_request
 @pytest.mark.parametrize("prioritized", [False, True])
 def test_public_sample_selects_target_only_when_ready(route, prioritized):
     owner = _sequence_qualified(prioritized=prioritized)
-    request = _sequence_request()
+    request = _sequence_request(prioritized=prioritized)
     target = torch.device("cuda:1")
     owner.device = target
     args = (1, 2) if route == "sample_sequences" else (request,)
@@ -35,10 +35,10 @@ def test_sequence_planner_rejects_opaque_request_fields_before_callbacks():
             raise AssertionError("foreign string callback")
 
     owner = _sequence_qualified(prioritized=False)
-    request = _sequence_request()
-    object.__setattr__(request, "sequence_mode", Mode(request.sequence_mode))
+    request = _sequence_request(prioritized=False)
+    object.__setattr__(request.policy, "sequence_mode", Mode(request.policy.sequence_mode))
     assert owner._device_plan("sample_batch", (request,), {"lineage": None}, admitted=True) == (None, ())
-    with pytest.raises(ValueError, match="concrete strings"):
+    with pytest.raises(ValueError, match="plain built-in"):
         owner.sample_batch(request, lineage=None)
 
 
@@ -48,7 +48,7 @@ def test_restored_priority_identity_exhaustion_refuses_before_allocating_output(
     state["priority_state"]["next_unit_id"] = (1 << 63) - 1
     owner.load_from_serialized(state, lineage=None)
     owner.device = torch.device("cuda:1")
-    request = _sequence_request()
+    request = _sequence_request(prioritized=True)
     assert owner._device_plan("sample_batch", (request,), {"lineage": None}, admitted=True) == (None, ())
     with pytest.raises(ValueError, match="stable unit identity range exhausted"):
         owner.sample_batch(request, lineage=None)
@@ -77,7 +77,7 @@ def test_refused_sample_arguments_never_compare_caller_metaclasses(argument, bou
         if boundary == "planner":
             assert owner._device_plan(route, args, {"lineage": None}, admitted=True) == (None, ())
         else:
-            with pytest.raises(ValueError, match="concrete integers|requires ReplayRequest"):
+            with pytest.raises(ValueError, match="concrete integers|requires SequentialReplayRequest"):
                 getattr(owner, route)(*args, lineage=None)
         after = random.getstate()
     finally:

@@ -98,7 +98,7 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     path = pack / "levels" / LEVEL / "drive.yaml"
     payload = yaml.safe_load(path.read_text())
     drive = payload["drive"]
-    drive["intrinsic"] = {"strategy": "none", "base_weight": 0.0, "apply_modifiers": []}
+    drive["intrinsic"] = {"strategy": "none"}
     drive["shaping"] = []
     drive["modifiers"] = {}
     if consumer == "modifier":
@@ -115,8 +115,8 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
         expected = 2.0 if value else 0.25
     else:
         drive["extrinsic"] = {
-            "type": "vfs_variable",
-            "base": 0.0,
+            "type": "constant_base_with_shaped_bonus",
+            "base_reward": 0.0,
             "bar_bonuses": [],
             "variable_bonuses": [{"variable": "signal", "weight": 0.5}] if consumer == "variable_bonus" else [],
             "apply_modifiers": [],
@@ -133,4 +133,4 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     assert rewards.dtype == torch.float32
     assert torch.allclose(rewards, torch.full((2,), expected))
     component = "shaping" if consumer == "shaping" else "extrinsic"
-    assert torch.allclose(result.info["reward_components"][component], rewards)
+    assert torch.allclose(result.info["reward_components"][component], rewards.double())

@@ -12,6 +12,7 @@ from unittest.mock import patch
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import walk_to_positions
 from tests.test_townlet.regressions.fixtures.training_parent import ParentFixture, make_configured_parent
 from townlet.config.exploration_policy import ExplorationRuntime
@@ -46,11 +47,11 @@ def include_end_lane_action(pack: Path) -> None:
 def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -> Path:
     """Copy the whole authored pack and declare test-specific training controls."""
     shutil.copytree(EPISODE_LANE_CONFIG, destination)
-    training_path = destination / "levels" / LEVEL_NAME / "training.yaml"
-    payload = yaml.safe_load(training_path.read_text())
-    payload["training"]["population"]["size"] = num_agents
-    payload["training"]["training_loop"]["max_steps_per_episode"] = lifespan
-    training_path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    level = destination / "levels" / LEVEL_NAME
+    documents = read_level_documents(level)
+    documents["run"]["identity"]["worlds"] = num_agents
+    documents["curriculum"]["episode"]["time_limit"] = lifespan
+    write_level_documents(level, documents)
     return destination
 
 
@@ -63,7 +64,7 @@ def compile_authored_environment(config_dir: Path, *, num_agents: int) -> Vector
         level_name=LEVEL_NAME,
         device=torch.device("cpu"),
         world_roster=WorldRosterDeclaration(ids),
-        training_seed=universe.get_level(LEVEL_NAME).training.seed,
+        training_seed=universe.get_level(LEVEL_NAME).run.identity.seed,
         lane_world_ids=ids,
     )
 
@@ -74,31 +75,34 @@ def build_authored_parent(config_dir: Path, worlds: tuple[str, ...], *, level_na
     return build_compiled_parent(compiled, worlds)
 
 
-def build_compiled_parent(compiled: CompiledUniverse, worlds: tuple[str, ...]) -> ParentFixture:
+def build_compiled_parent(
+    compiled: CompiledUniverse, worlds: tuple[str, ...], *, world_roster: WorldRosterDeclaration | None = None
+) -> ParentFixture:
     """Construct the authored learner from the exact compiled or cache-loaded artifact."""
-    effective = compiled.effective_run
-    training = effective.training
-    loop = training.training_loop
+    name = compiled.metadata.primary_level
+    level = compiled.get_level(name)
+    learner = level.learner
     return make_configured_parent(
         compiled,
         worlds,
-        effective.exploration,
-        train_frequency=loop.train_frequency,
-        batch_size=training.replay_buffer.batch_size,
-        sequence_length=loop.sequence_length,
-        max_grad_norm=loop.max_grad_norm,
-        max_episodes=loop.max_episodes,
-        horizon=loop.max_steps_per_episode,
-        min_transitions=training.replay_buffer.min_size,
+        compiled.exploration_policy_for_level(name),
+        train_frequency=learner.update.train_frequency,
+        batch_size=learner.replay.batch_size,
+        sequence_length=learner.update.sequence_length or 1,
+        max_grad_norm=learner.update.max_grad_norm,
+        max_episodes=level.run.identity.episodes,
+        horizon=level.curriculum.curriculum.episode.time_limit,
+        min_transitions=learner.replay.min_size,
+        world_roster=world_roster,
     )
 
 
 def start_pack_parent(source: Path, destination: Path, level: str, worlds: tuple[str, ...]) -> ParentFixture:
     """Start the copied pack with one population member per declared world."""
     shutil.copytree(source, destination, ignore=shutil.ignore_patterns(".compiled"))
-    path = destination / "levels" / level / "training.yaml"
+    path = destination / "levels" / level / "run.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["population"]["size"] = len(worlds)
+    data["run"]["identity"]["worlds"] = len(worlds)
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     parent = build_authored_parent(destination, worlds, level_name=level)
     parent.enter()
@@ -120,15 +124,12 @@ def walk_training_lanes(parent: ParentFixture, targets: torch.Tensor) -> None:
 def resumed_scheduled_parents(tmp_path: Path) -> tuple[ParentFixture, ParentFixture]:
     """Resume an independently constructed learner after three real optimizer updates."""
     pack = copy_authored_config(tmp_path / "scheduled", lifespan=5, num_agents=1)
-    level = pack / "levels/L0_test/training.yaml"
+    level = pack / "levels/L0_test/learner.yaml"
     config = yaml.safe_load(level.read_text())
-    config["training"]["training_loop"]["train_frequency"] = 1
-    config["training"]["replay_buffer"].update(batch_size=1, min_size=1)
+    config["learner"]["update"]["train_frequency"] = 1
+    config["learner"]["replay"].update(batch_size=1, min_size=1)
+    config["learner"]["optimizer"]["schedule"] = dict(type="step_decay", step_size=2, gamma=0.5)
     level.write_text(yaml.safe_dump(config, sort_keys=False))
-    brain = pack / "brain.yaml"
-    config = yaml.safe_load(brain.read_text())
-    config["optimizer"]["schedule"] = dict(type="step_decay", step_size=2, gamma=0.5)
-    brain.write_text(yaml.safe_dump(config, sort_keys=False))
     worlds = ("learner",)
     source = build_authored_parent(pack, worlds)
     source.enter()
@@ -165,8 +166,10 @@ def controlled_action_schedule(
 
     select_real = exploration.select_actions
 
-    def select(q_values: torch.Tensor, agent_states: BatchedAgentState, action_masks: torch.Tensor | None) -> torch.Tensor:
-        select_real(q_values, agent_states, action_masks)
+    def select(
+        q_values: torch.Tensor, agent_states: BatchedAgentState, action_masks: torch.Tensor | None, *, draws: torch.Tensor
+    ) -> torch.Tensor:
+        select_real(q_values, agent_states, action_masks, draws=draws)
         eligible = torch.nonzero(~env.dones, as_tuple=False).flatten()
         count = eligible.numel()
         assert q_values.shape == (count, env.action_dim)
@@ -206,9 +209,9 @@ def observe_environment_steps(env: VectorizedHamletEnv) -> Iterator[list[LaneTic
     ticks: list[LaneTick] = []
     original_step = env.step
 
-    def step(actions: torch.Tensor, depletion_multiplier: float, *, vector_step):
+    def step(actions: torch.Tensor, *, vector_step):
         previous = env.dones.clone()
-        result = original_step(actions, depletion_multiplier, vector_step=vector_step)
+        result = original_step(actions, vector_step=vector_step)
         _, rewards, dones, info = result
         snapshot = {
             key: {name: value.clone() for name, value in item.items()} if isinstance(item, dict) else item.clone()

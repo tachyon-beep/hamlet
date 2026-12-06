@@ -56,14 +56,18 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
     manager = EffectManager(
         catalog=EffectCatalog(effects={effect.id: effect}, max_active_effects={"global": 0, "agent": 0, "item": 3, "affordance": 0}),
         command_executor=CommandExecutor(),
+        world_ids=("first", "second"),
+        training_seed=16,
     )
     return manager, registry, {"energy": torch.full((2,), 3.0)}
 
 
+def _authored_write(path: str, value: str) -> CommandNode:
+    return CommandNode(type=CommandType.MODIFY, path=path, value_expr=value)
+
+
 def _write(path: str, value: str) -> CommandNode:
-    return command_compiler({"item.charge": "float", "bar.energy": "float"}, item=True).compile_command(
-        CommandNode(type=CommandType.MODIFY, path=path, value_expr=value)
-    )
+    return command_compiler({"item.charge": "float", "bar.energy": "float"}, item=True).compile_command(_authored_write(path, value))
 
 
 def _pipeline_with_denial() -> list[CommandNode]:
@@ -78,7 +82,7 @@ def _pipeline_with_denial() -> list[CommandNode]:
                 sample_distribution="uniform",
                 sample_params={"min": 0.0, "max": 1.0},
             ),
-            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_write("bar.energy", "7.0")]),
+            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("bar.energy", "7.0")]),
             CommandNode(type=CommandType.MODIFY, path="item.charge", value_expr="2.0"),
         ]
     )
@@ -202,7 +206,7 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     pipeline = [
         _write("bar.energy", "9.0"),
         command_compiler({"bar.energy": "float"}).compile_command(
-            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_write("bar.energy", "7.0")])
+            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("bar.energy", "7.0")])
         ),
         _child_spawn("where(uniform(0.0, 1.0) > -1.0, 1, 0)"),
     ]
@@ -231,7 +235,7 @@ def test_denied_top_level_dynamic_target_preserves_rng() -> None:
     with pytest.raises(PermissionError, match="sealed"):
         CommandExecutor().execute(
             _child_spawn("where(uniform(0.0, 1.0) > -1.0, 1, 0)"),
-            ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager),
+            ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager, rng=torch.Generator().manual_seed(0)),
         )
     assert torch.equal(torch.get_rng_state(), before_rng)
     assert manager.get_all_active_effects() == []
@@ -253,7 +257,9 @@ def test_successful_cascade_uses_prior_writes_and_samples_target_once() -> None:
     # The target is sampled once, from the effect's world stream (S1), not the global one.
     assert torch.equal(torch.get_rng_state(), global_rng)
     world = manager.get_all_active_effects()[0].world
-    reference = EffectManager(catalog=manager.catalog).world_rng(world, torch.device("cpu"))
+    reference = EffectManager(catalog=manager.catalog, world_ids=("first", "second"), training_seed=16).world_rng(
+        world, torch.device("cpu")
+    )
     torch.rand((), generator=reference)
     assert torch.equal(manager.world_rngs[world].get_state(), reference.get_state())
 

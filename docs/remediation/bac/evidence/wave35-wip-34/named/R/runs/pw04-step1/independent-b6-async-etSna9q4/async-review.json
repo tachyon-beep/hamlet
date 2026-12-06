@@ -1,8 +1,0 @@
-{
-  "subject": "65a846fd6f2c7aee405230cace6441d22964720e5344907ee3ebb5dd814de87e",
-  "tree": "cf88548782abd93ad28b7340d97fc49005ddc6f7",
-  "reviewer": "/root/independent_indexed02",
-  "scope": "All 29 genuine observations passed; 28 independent per-device late dispatch perturbations rejected. All 12 physical early/trailing-work cases rejected the repaired witness. Verified replay postclear bytes, per-target last-dispatch native event dependence, leaf/outer containment and ordered union.",
-  "disposition": "Accept bounded source and controls for formal P4.",
-  "limits": "No additional physical execution during this review. Source review and terminal adjudication are separate."
-}

@@ -1,8 +1,0 @@
-{
-  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
-  "candidate_tree": "c007a0fc3615e208496af534667f0331ed4ec87d",
-  "module": "/mnt/recovery/hamlet-bac-nyx-20261128/nyx-recovery-volume-POHmxC6j/source/src/townlet/__init__.py",
-  "worker": "gw2",
-  "torch": "2.11.0+cu130",
-  "threads": 1
-}

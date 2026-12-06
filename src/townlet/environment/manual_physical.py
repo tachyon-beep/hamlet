@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import math
 import os
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
-from numbers import Real
 from typing import TYPE_CHECKING, Any, Never, SupportsIndex
 
 import torch
@@ -96,9 +94,9 @@ class ManualPhysicalSession:
         except AttributeError as exc:
             raise ValueError("manual session was not issued by ENV") from exc
 
-    def step(self, *, accepted: WorldAcceptedEpisode, actions: torch.Tensor, depletion_multiplier: float) -> ManualPhysicalStepResult:
+    def step(self, *, accepted: WorldAcceptedEpisode, actions: torch.Tensor) -> ManualPhysicalStepResult:
         env = self._check()  # Issuer/PID/thread misuse refuses before admission or lock work.
-        return env._step_manual(session=self, accepted=accepted, actions=actions, depletion_multiplier=depletion_multiplier)
+        return env._step_manual(session=self, accepted=accepted, actions=actions)
 
     def retire(self, *, accepted: WorldAcceptedEpisode, world_ids: tuple[str, ...], reason: str) -> WorldRecord:
         env = self._check()
@@ -166,7 +164,7 @@ class ManualPhysicalSession:
                 # own allocation failure cannot restore healthy physical authority.
                 self._env._world_phase = "quarantined"
 
-    def _step(self, accepted: WorldAcceptedEpisode, actions: torch.Tensor, depletion_multiplier: float) -> ManualPhysicalStepResult:
+    def _step(self, accepted: WorldAcceptedEpisode, actions: torch.Tensor) -> ManualPhysicalStepResult:
         env = self._check()
         self._current(accepted)
         if env._manual_close_prepared is not None:
@@ -180,8 +178,6 @@ class ManualPhysicalSession:
             or bool(((actions < 0) | (actions >= env.action_dim)).any())
         ):
             raise ValueError("manual actions require the actual compiled int64 action geometry")
-        if isinstance(depletion_multiplier, bool) or not isinstance(depletion_multiplier, Real) or not math.isfinite(depletion_multiplier):
-            raise ValueError("manual depletion multiplier must be finite and numeric")
         active = ~env.dones.detach().clone()
         if not bool(active.any()):
             raise ValueError("manual vector requires at least one active physical world")
@@ -213,7 +209,6 @@ class ManualPhysicalSession:
                 actions=actions,
                 active_on_entry=active,
                 vector_tick=tick,
-                depletion_multiplier=depletion_multiplier,
                 manual_decision=decision,
             )
             self._stage = "physical-returned"

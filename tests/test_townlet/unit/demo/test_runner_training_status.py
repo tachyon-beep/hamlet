@@ -75,7 +75,8 @@ def test_graceful_stop_before_budget_records_interrupted(tmp_path: Path, monkeyp
     runner.run()
 
     assert runner.environment_step_budget_reached is False
-    assert 0 < runner.completed_live_agent_steps < 10_000
+    # The stop discards its open episode, so the realized count is the published boundary's.
+    assert runner.population.total_steps > 0 and runner.completed_live_agent_steps == 0
     assert _training_status(tmp_path / "demo.db") == "interrupted"
 
 

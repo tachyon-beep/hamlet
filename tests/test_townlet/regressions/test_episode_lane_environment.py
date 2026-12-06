@@ -1,4 +1,4 @@
-"""Environment eligibility and retirement must agree with authored lane endings."""
+"""Environment eligibility must agree with authored lane endings; the step cap ends nothing."""
 
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +13,7 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
     copy_authored_config,
     observe_environment_steps,
 )
+from townlet.environment.reward_ledger import reconcile
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 
 
@@ -62,14 +63,13 @@ def test_authored_endings_freeze_counts_and_publish_owned_events(tmp_path: Path,
         assert [item.world_tick for item in ticks] == list(range(1, max(end_ticks) + 1))
         assert torch.stack([item.new_done for item in ticks]).sum(dim=0).tolist() == [1] * len(end_ticks)
         for tick, item in enumerate(ticks, start=1):
-            for name in ("active_on_entry", "newly_terminal", "newly_retired"):
+            for name in ("active_on_entry", "newly_terminal"):
                 event = item.info[name]
                 assert event.dtype == torch.bool
                 assert event.shape == (len(end_ticks),)
                 assert event.device == env.device
             assert torch.equal(item.info["active_on_entry"], item.active_before)
             assert torch.equal(item.info["newly_terminal"], item.new_done)
-            assert not item.info["newly_retired"].any()
             assert item.info["step_counts"].tolist() == [min(tick, ending) for ending in end_ticks]
         _refuse_empty_tick(parent)
         # Hold the original ENV reading, independently of the observer's tensor copies.
@@ -77,18 +77,41 @@ def test_authored_endings_freeze_counts_and_publish_owned_events(tmp_path: Path,
         parent.complete()
 
 
-def test_death_wins_lifespan_coincidence_and_sticky_dead_rows_receive_no_bonus(tmp_path: Path) -> None:
+def test_death_on_the_cap_tick_is_authored_and_dead_rows_receive_nothing(tmp_path: Path) -> None:
     config = copy_authored_config(tmp_path / "pack", lifespan=5, num_agents=2)
     parent = _parent(config, 2)
     parent.enter()
     ticks, _ = _run(parent, UNEQUAL_ENDINGS)
     assert ticks[4].rewards.tolist() == [0.0, 0.0]
     _refuse_empty_tick(parent)
-    assert all(not item.info["newly_retired"].any() for item in ticks)
     assert ticks[-1].info["step_counts"].tolist() == [2, 5]
 
 
-def test_healthy_retirement_preserves_live_reward_and_components_once(tmp_path: Path) -> None:
+def test_passive_endings_freeze_the_early_lane_and_reconcile_delivered_rewards(tmp_path: Path) -> None:
+    config = copy_authored_config(tmp_path / "pack", lifespan=5, num_agents=2)
+    parent = _parent(config, 2)
+    env = parent.env
+    evaluate_profiles = env._evaluate_vfs_profiles
+
+    def set_starting_energy() -> None:
+        env.meters[:, env.meter_name_to_index["energy"]] = env.meters.new_tensor([0.015, 0.045])
+        evaluate_profiles()
+
+    with patch.object(env, "_evaluate_vfs_profiles", side_effect=set_starting_energy):
+        parent.enter()
+    ticks, _ = _run(parent, (("WAIT", "WAIT"),) * 5)
+    assert [item.dones.tolist() for item in ticks] == [[False, False]] + [[True, False]] * 3 + [[True, True]]
+    assert [item.info["step_counts"].tolist() for item in ticks] == [[1, 1], [2, 2], [2, 3], [2, 4], [2, 5]]
+    assert [item.new_done.tolist() for item in ticks] == [[False, False], [True, False]] + [[False, False]] * 2 + [[False, True]]
+    for item in ticks:
+        components = [item.info["reward_components"][key] for key in ("extrinsic", "intrinsic", "shaping", "composition")]
+        assert all(component.shape == (2,) and component.dtype == torch.float64 for component in components)
+        for delivered, *ledger in zip(item.rewards.tolist(), *(component.tolist() for component in components), strict=True):
+            reconcile(delivered, *ledger)
+    _refuse_empty_tick(parent)
+
+
+def test_the_cap_tick_pays_the_declared_drive_and_leaves_the_world_live(tmp_path: Path) -> None:
     config = copy_authored_config(tmp_path / "pack", lifespan=5, num_agents=2)
     parent = _parent(config, 2)
     parent.enter()
@@ -103,17 +126,17 @@ def test_healthy_retirement_preserves_live_reward_and_components_once(tmp_path: 
 
     with patch.object(env.dac_engine, "calculate_rewards", side_effect=record_dac):
         ticks, _ = _run(parent, (("WAIT", "WAIT"),) * 5)
-    retirement = ticks[4]
-    components = retirement.info["reward_components"]
-    assert torch.allclose(retirement.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
-    assert torch.allclose(retirement.rewards, dac_returns[4] + 1.0)
+    capped = ticks[4]
+    components = capped.info["reward_components"]
+    assert torch.allclose(capped.rewards.double(), sum(components[key] for key in ("extrinsic", "intrinsic", "shaping", "composition")))
+    # The engine adds nothing to the declared drive, and the cap is the caller's to enforce.
+    assert torch.equal(capped.rewards, dac_returns[4])
     assert (dac_returns[4] > 0.0).all()
-    assert (retirement.rewards > 1.0).all()
-    assert retirement.info["newly_retired"].tolist() == [True, True]
-    assert retirement.info["newly_terminal"].tolist() == [True, True]
-    _refuse_empty_tick(parent)
+    assert capped.info["newly_terminal"].tolist() == [False, False]
+    assert env.dones.tolist() == [False, False]
+    assert capped.info["successor_action_masks"].any(dim=1).all()
     assert len(dac_returns) == 5
-    assert retirement.info["step_counts"].tolist() == [5, 5]
+    assert capped.info["step_counts"].tolist() == [5, 5]
 
 
 def test_intrinsic_normalization_ingests_only_identifiable_eligible_successors(tmp_path: Path) -> None:

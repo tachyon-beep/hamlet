@@ -20,17 +20,25 @@ import torch
 import torch.nn.functional as functional
 import yaml
 
-from townlet.config.bac_options import BaCOptions, RNDOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
+from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.icm import ICMExploration
-from townlet.exploration.rnd import RNDExploration
-from townlet.exploration.world_curiosity_state import OwnedWorldBackend, ServiceClock, WorldCuriosityDescriptor, WorldRNGState
+from townlet.exploration.adaptive_intrinsic import ADAPTIVE_STATE_SCHEMA, AdaptiveIntrinsicExploration
+from townlet.exploration.icm import ICM_STATE_SCHEMA, ICMExploration
+from townlet.exploration.rnd import RND_STATE_SCHEMA, RNDExploration
+from townlet.exploration.world_curiosity_state import (
+    WORLD_CURIOSITY_RNG_SCHEMA,
+    OwnedWorldBackend,
+    ServiceClock,
+    WorldCuriosityDescriptor,
+    WorldRNGState,
+)
 
 PROVIDERS = ("rnd", "icm", "adaptive")
-OVERFLOW = ("service_before_admit", "drop_oldest", "drop_newest")
+OVERFLOW = ("service_before_admit",)
 PRIVATE = "world_eligible_admission"
 SHARED = "vector_tick"
 
@@ -135,41 +143,19 @@ def _require_api(backend: Any) -> None:
 @cache
 def _policy(kind: str, overflow: str, unit: str) -> ResolvedExplorationPolicy:
     level = Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke/levels/L0_test"
-    raw_training = yaml.safe_load((level / "training.yaml").read_text())["training"]
-    raw_training["population"]["size"] = 2
-    raw_training["replay_buffer"]["batch_size"] = 2
-    raw_training["intrinsic"]["rnd"]["feature_dim"] = 3
-    raw_training["intrinsic"]["rnd"]["learning_rate"] = 0.01
-    training = TrainingV2Config.model_validate(raw_training)
-    raw_drive = yaml.safe_load((level / "drive.yaml").read_text())["drive"]["intrinsic"]
-    raw_drive["strategy"] = "adaptive_rnd" if kind == "adaptive" else kind
-    private = unit == PRIVATE
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {
-                "scope": "per_world" if private else "shared",
-                "seed_policy": "world_id_derived_v1" if private else "legacy_shared_v1",
-            },
-            "rnd": {
-                "service_mode": "paced_fifo",
-                "max_updates_per_tick": 1,
-                "max_pending_rows": 4,
-                "overflow_policy": overflow,
-            },
-            "providers": {
-                "icm": {
-                    "feature_dim": 3,
-                    "hidden_dim": 7,
-                    "learning_rate": 0.01,
-                    "inverse_weight": 0.8,
-                    "forward_weight": 0.2,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                }
-            },
-        }
+    drive = declare_intrinsic(
+        "adaptive_rnd" if kind == "adaptive" else kind,
+        scope="per_world" if unit == PRIVATE else "shared",
+        feature_dim=3,
+        hidden_dim=7,
+        learning_rate=0.01,
     )
-    return resolve_exploration_policy(IntrinsicStrategyConfig.model_validate(raw_drive), training, options)
+    return resolve_exploration_policy(
+        drive,
+        behaviour=learner_dto(level).behaviour,
+        worlds=2,
+        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+    )
 
 
 def _build(kind: str, overflow: str, unit: str, **extra: Any) -> Any:
@@ -185,7 +171,7 @@ def _build(kind: str, overflow: str, unit: str, **extra: Any) -> Any:
             inverse_weight=0.8,
             forward_weight=0.2,
             training_batch_size=2,
-            max_pending_transitions=4,
+            max_pending_transitions=2 if unit == PRIVATE else 4,
             device=torch.device("cpu"),
             **inputs,
         )
@@ -202,19 +188,13 @@ def _build(kind: str, overflow: str, unit: str, **extra: Any) -> Any:
             max_episode_length=100,
             survival_window=12,
             decay_rate=0.9,
+            cardinality=1 if unit == PRIVATE else 2,
             **inputs,
         )
     else:
-        backend = RNDExploration(obs_dim=3, embed_dim=3, learning_rate=0.01, training_batch_size=2, **inputs)
-    options = RNDOptions(
-        service_mode="paced_fifo",
-        max_updates_per_tick=1,
-        max_pending_rows=4,
-        overflow_policy=overflow,
-    )
-    # Retain the original nested configuration fixture while transporting the
-    # required constructor inputs; the preflight and behavioral assertions stay intact.
-    _rnd(backend).configure_service(options)
+        backend = RNDExploration(
+            obs_dim=3, embed_dim=3, learning_rate=0.01, training_batch_size=2, cardinality=1 if unit == PRIVATE else 2, **inputs
+        )
     return backend
 
 
@@ -224,7 +204,7 @@ def _make(kind: str, *, overflow: str = "service_before_admit", unit: str = PRIV
         current = _build(kind, overflow, unit)
         _require_api(current)
         if kind == "adaptive":
-            for name in ("configure_service", "predictor_service_counters", "admit_and_service"):
+            for name in ("predictor_service_counters", "admit_and_service"):
                 assert callable(getattr(current, name, None)), f"PW04 missing adaptive delegation: {name}"
         torch.manual_seed(314)
         backend = _build(kind, overflow, unit, service_clock_unit=unit, rng=rng)
@@ -369,18 +349,18 @@ def _full_tail(backend: Any) -> torch.Tensor:
     state = _native(backend)
     inner = _inner(state)
     service = _service_state(state)
-    rows = _rows(4, 30)
+    rows = _rows(2, 30)
     if isinstance(backend, ICMExploration):
         context = _context(rows, 1)
         inner["pending"] = [
             {"predecessor": context.predecessor[i].clone(), "action": int(context.actions[i]), "successor": context.successor[i].clone()}
-            for i in range(4)
+            for i in range(len(rows))
         ]
         counters = inner["counters"]
     else:
         service["pending_observations"] = rows.clone()
         counters = service
-    counters["admitted_rows"] = counters["consumed_rows"] + counters["dropped_rows"] + 4
+    counters["admitted_rows"] = counters["consumed_rows"] + counters["dropped_rows"] + len(rows)
     service["service_position"] = counters["admitted_rows"]
     backend.validate_state(state)
     backend.load_state(state)
@@ -487,32 +467,37 @@ def test_shared_runner_checkpoint_still_roundtrips(
     pack = tmp_path / "pack"
     shutil.copytree(root / "configs/test/bac_remediation" / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
     brain_path = pack / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    assert brain["architecture"]["type"] == architecture
-    brain["replay"]["prioritized"] = prioritized
+    brain = yaml.safe_load(brain_path.read_text())["brain"]
+    assert brain["memory"]["type"] == ("lstm" if architecture == "recurrent" else "none")
+    brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
+    level_dir = pack / "levels/L0_0_minimal"
+    document = read_level_documents(level_dir)
+    document["run"]["identity"]["worlds"] = 2
+    document["learner"]["replay"].update(capacity=64, batch_size=5, min_size=5)
+    document["run"]["identity"]["episodes"] = 3
+    document["curriculum"]["episode"]["time_limit"] = 3
+    document["learner"]["update"]["train_frequency"] = 1
+    document["run"]["envelope"]["checkpoint_interval"] = 1
     if prioritized:
-        brain["replay"].update(priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
-    training_path = pack / "levels/L0_0_minimal/training.yaml"
-    document = yaml.safe_load(training_path.read_text())
-    training = document["training"]
-    training["population"]["size"] = 2
-    training["replay_buffer"].update(capacity=64, batch_size=5, min_size=5)
-    training["training_loop"].update(max_episodes=3, max_steps_per_episode=3, train_frequency=1)
-    training["training_loop"]["checkpointing"]["interval"] = 1
-    # Hold the original shared-service witness constant across replay profiles;
-    # retain each authored pack's architecture and resolved replay policy.
-    training["bac_options"]["rnd"].update(
-        service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=6, overflow_policy="service_before_admit"
-    )
-    training["bac_options"]["provider_parameter_source"] = "training"
-    training["bac_options"]["curiosity_scope"] = {"scope": "shared", "seed_policy": "legacy_shared_v1"}
-    training_path.write_text(yaml.safe_dump(document, sort_keys=False))
+        with_priority(
+            document["learner"],
+            alpha=0.6,
+            beta=0.4,
+            annealing=True,
+            sampling_mode="independent_with_replacement" if architecture == "recurrent" else "successive_without_replacement",
+        )
+    if architecture == "recurrent":
+        document["learner"]["update"]["sequence_length"] = 3
+    write_level_documents(level_dir, document)
+    drive_path = level_dir / "drive.yaml"
+    drive = yaml.safe_load(drive_path.read_text())
+    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
     uninterrupted = tmp_path / "uninterrupted"
 
     def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
-        artifact = directory / "checkpoints" / f"checkpoint_ep{completed_episodes:05d}.pt"
+        artifact = episode_publication(directory, completed_episodes)
         digest = artifact.with_suffix(".pt.sha256")
         assert hashlib.sha256(artifact.read_bytes()).hexdigest() == digest.read_text().strip()
         payload = safe_torch_load(artifact, allow_unsafe_pickle=True)
@@ -547,11 +532,7 @@ def test_shared_runner_checkpoint_still_roundtrips(
     assert expected_population["optimizer"]["state"]
 
     resumed = tmp_path / "resumed"
-    (resumed / "checkpoints").mkdir(parents=True)
-    shutil.copy2(uninterrupted / "run-world-roster.json", resumed / "run-world-roster.json")
-    artifact = uninterrupted / "checkpoints/checkpoint_ep00002.pt"
-    for path in (artifact, artifact.with_suffix(".pt.sha256")):
-        shutil.copy2(path, resumed / "checkpoints" / path.name)
+    copy_episode_publication(uninterrupted, resumed, 2)
     original_load = DemoRunner.load_checkpoint
     restored_owners: list[tuple[Any, ...]] = []
 
@@ -589,7 +570,6 @@ def test_shared_runner_checkpoint_still_roundtrips(
     for key in (
         "population_state",
         "curriculum_state",
-        "affordance_layout",
         "vfs_persistent_state",
         "vfs_random_state",
         "native_boundary",
@@ -667,8 +647,8 @@ def test_private_icm_full_imported_tail_overflow(overflow: str) -> None:
     assert receipt.admitted_rows == 1
     if overflow == "service_before_admit":
         assert receipt.mandatory_service_updates == 1 and receipt.dropped_rows == 0
-        assert len(trace) == 2
-        _equal(torch.cat([item["rows"] for item in trace]), tail)
+        assert len(trace) == 1
+        _equal(trace[0]["rows"], tail)
         _equal(_native(backend)["pending"][0]["predecessor"], new[0])
     else:
         assert receipt.mandatory_service_updates == 0 and receipt.dropped_rows == 1
@@ -688,9 +668,9 @@ def test_current_native_warm_adam_tail_and_next_update(kind: str, unit: str) -> 
     saved = _native(source)
     inner = _inner(saved)
     service = _service_state(saved)
-    assert inner["schema"] == ("icm-state-v4" if kind == "icm" else "rnd-state-v4")
+    assert inner["schema"] == (ICM_STATE_SCHEMA if kind == "icm" else RND_STATE_SCHEMA)
     if kind == "adaptive":
-        assert saved["schema"] == "adaptive-intrinsic-state-v4"
+        assert saved["schema"] == ADAPTIVE_STATE_SCHEMA
     assert service["service_clock_unit"] == unit
     assert "vector_tick" not in service and "service_tick" not in service
     pending = inner["pending"] if kind == "icm" else service["pending_observations"]
@@ -1124,10 +1104,18 @@ def test_shared_direct_training_and_native_lr_offset_remain_real(kind: str) -> N
         torch.manual_seed(19)
         direct = (
             AdaptiveIntrinsicExploration(
-                obs_dim=3, embed_dim=3, rnd_learning_rate=0.01, rnd_training_batch_size=2, rng=None, service_clock_unit=SHARED
+                obs_dim=3,
+                embed_dim=3,
+                rnd_learning_rate=0.01,
+                rnd_training_batch_size=2,
+                rng=None,
+                service_clock_unit=SHARED,
+                cardinality=4,
             )
             if kind == "adaptive"
-            else RNDExploration(obs_dim=3, embed_dim=3, learning_rate=0.01, training_batch_size=2, rng=None, service_clock_unit=SHARED)
+            else RNDExploration(
+                obs_dim=3, embed_dim=3, learning_rate=0.01, training_batch_size=2, rng=None, service_clock_unit=SHARED, cardinality=4
+            )
         )
     _require_api(direct)
     start = _native(direct)
@@ -1416,9 +1404,7 @@ def test_current_provider_fixture_preflight(kind: str, overflow: str, unit: str)
         assert backend.policy.policy_identity == _policy(kind, overflow, unit).policy_identity
         rewards = backend.compute_transition_novelty(context, update_stats=False)
     else:
-        options = _rnd(backend).service_options
-        assert options is not None and options.overflow_policy == overflow
-        assert options.max_pending_rows == 4 and options.max_updates_per_tick == 1
+        assert _rnd(backend)._pending_capacity == (2 if unit == PRIVATE else 4)
         rewards = backend.compute_intrinsic_rewards(rows, update_stats=False)
     assert rewards.shape == (3,) and bool(torch.isfinite(rewards).all())
     _equal(state, backend.checkpoint_state())
@@ -1433,7 +1419,7 @@ def test_current_provider_fixture_preflight(kind: str, overflow: str, unit: str)
         ambient = _ambient()
         rng = WorldRNGState.create(descriptor=descriptor, world_id="world-a", cuda_devices=())
         snapshot = rng.snapshot()
-        assert snapshot["schema"] == "world-curiosity-rng-v1"
+        assert snapshot["schema"] == WORLD_CURIOSITY_RNG_SCHEMA
         assert snapshot["world_id"] == "world-a" and len(snapshot["cuda_devices"]) == 0
         assert set(snapshot["components"]) == {"model_init", "target", "predictor", "service"}
         assert all(component["torch_cpu"].dtype == torch.uint8 for component in snapshot["components"].values())

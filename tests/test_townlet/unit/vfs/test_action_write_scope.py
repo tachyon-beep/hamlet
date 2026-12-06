@@ -205,7 +205,9 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
     return pack
 
 

@@ -1,7 +1,0 @@
-{
-  "at": "2026-11-14T09:22:09.695759+00:00",
-  "probe": "/workspace/hamlet/.superpowers/sdd/2026-11-01-bac-remediation-upgrades/evidence-management/parent-c1/failed-diagnostic-independent/test_r127_diagnostic_independent.py",
-  "sha256": "461213cb70ce1249015b4c2dc79f11777381f4607899b36b6b34f37be78272df",
-  "candidate": "60c786588781251f5dcadff6067ecbbf3cfe4cfb",
-  "scope": "Independent auxiliary probe not part of frozen application manifest; exact bytes separately guarded before/after"
-}

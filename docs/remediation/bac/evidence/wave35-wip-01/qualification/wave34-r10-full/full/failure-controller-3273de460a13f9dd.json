@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/environment/test_vectorized_env.py::TestVectorizedHamletEnvStep::test_vtc_action_effects_apply_all_curriculum_levels",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "self = <test_vectorized_env.TestVectorizedHamletEnvStep object at 0x7f7f05346140>\ncompile_universe = <function compile_universe.<locals>._compile at 0x7f7ef2700ea0>\ncpu_device = device(type='cpu')\n\n    def test_vtc_action_effects_apply_all_curriculum_levels(self, compile_universe, cpu_device):\n        write = WriteSpec(\n            variable_id=\"bar.energy\",\n            expression=\"0.13\",\n            condition=None,\n            composition=\"additive_delta\",\n            phase=\"apply_action_effects\",\n            priority=0,\n            clamp=(0.0, 1.0),\n            telemetry_label=\"rest_energy_gain\",\n        )\n    \n        for level_name in DEFAULT_CURRICULUM_LEVELS:\n            universe = compile_universe(Path(\"configs/default_curriculum\"), primary_level=level_name)\n            vtc_universe = _with_runtime_action_surface(\n                universe,\n                level_name,\n                \"REST\",\n                writes=(write,),\n            )\n>           control_env = vectorized_env_module.VectorizedHamletEnv.from_universe(\n                universe,\n                level_name=level_name,\n                num_agents=3,\n                device=cpu_device,\n            )\nE           TypeError: VectorizedHamletEnv.from_universe() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/environment/test_vectorized_env.py:430: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

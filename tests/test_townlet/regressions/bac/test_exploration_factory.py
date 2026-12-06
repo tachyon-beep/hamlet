@@ -4,22 +4,18 @@ Only the documented PW07 fixture API is reused. Runtime lookup is deliberately
 inside _make: prerequisite controls collect/run before the missing entry RED.
 """
 
-import hashlib
-import json
 from contextlib import contextmanager, nullcontext
 from copy import copy, deepcopy
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 import torch
 
-from tests.test_townlet.regressions.bac import test_pw_scope_conversion as fx
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import compiled as compiled
+from tests.test_townlet.regressions.fixtures import curiosity as fx
+from tests.test_townlet.regressions.fixtures.curiosity import compiled as compiled
 from townlet.config import exploration_policy as rp
+from townlet.config.exploration_policy import EXPLORATION_RUNTIME_SCHEMA
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.training import checkpoint_utils as checkpoint_io
-from townlet.training import historical_checkpoint as hc
 from townlet.training.episode import freeze_lane_outcome
 from townlet.training.state import BatchedAgentState
 
@@ -109,7 +105,7 @@ class RuntimeRig:
 
 
 def _make(compiled, monkeypatch, family, scope, mode):
-    selected = fx.policy(compiled, family, scope, mode)
+    selected = fx.policy(compiled, family, scope)
     parent = CooperativeParent()
     captured = {}
 
@@ -275,7 +271,7 @@ def _train(case, monkeypatch, episodes):
 @pytest.mark.parametrize("scope", SCOPES)
 def test_runtime_fixture_prerequisite(compiled, family, scope):
     """Genuine controls do not look up any new RP name."""
-    rig = fx.Rig(compiled, fx.policy(compiled, family, scope, "paced_fifo"))
+    rig = fx.Rig(compiled, fx.policy(compiled, family, scope))
     rig.begin(0, initial_active=(True, False))
     for tick in range(3):
         context, stamp, reward, receipts = rig.step(tick, (True, False))
@@ -284,7 +280,7 @@ def test_runtime_fixture_prerequisite(compiled, family, scope):
     rig.close()
     state = rig.bank.checkpoint_state()
     assert state["bank_phase"] == "completed_boundary"
-    assert state["policy"]["strategy"] == family
+    assert state["policy"]["authored_parameters"]["drive_intrinsic"]["strategy"] == family
     witness = fx.live(rig.bank)
     if family in TRAINABLE:
         counters, pending = fx.native_ledger(witness["native"], family)
@@ -301,24 +297,23 @@ def test_factory_constructs_selected_provider(compiled, monkeypatch, family, sco
     assert fx.on_backend(case.rig.bank, lambda provider: type(provider).__name__) == CLASSES[family]
     saved = case.runtime.checkpoint_state()
     assert set(saved) == {"schema", "policy", "bank", "selector", "cadence"}
-    assert saved["schema"] == "exploration-runtime-state-v1"
+    assert saved["schema"] == EXPLORATION_RUNTIME_SCHEMA
     fx.equal(saved["policy"], case.selected.to_dict())
     fx.equal(saved["bank"]["policy"], saved["policy"])
-    assert saved["policy"]["initial_intrinsic_weight"] == 0.4
-    assert saved["policy"]["curiosity_scope"] == scope
+    assert case.selected.initial_intrinsic_weight == (0.0 if family == "none" else 0.4)
+    assert case.selected.curiosity_scope == ("shared" if family == "none" else scope)
     assert saved["selector"] == dict(
         epsilon=case.selected.epsilon_start, epsilon_decay=case.selected.epsilon_decay, epsilon_min=case.selected.epsilon_end
     )
     assert saved["cadence"] == {"schema": "parent-global-epsilon-cadence-v1", "last_committed": None}
     if family in ("rnd", "adaptive_rnd"):
-        assert saved["policy"]["rnd_feature_dim"] == 4
-        assert saved["policy"]["rnd_learning_rate"] == 0.001
+        assert case.selected.provider_parameters["feature_dim"] == 4
+        assert case.selected.provider_parameters["learning_rate"] == 0.001
     if family in TRAINABLE:
-        assert saved["policy"]["predictor_batch_size"] == 2
-        assert saved["policy"]["max_pending_rows"] == 4
-        assert saved["policy"]["max_updates_per_tick"] == 1
+        assert case.selected.predictor_batch_size == 2
+        assert case.selected.max_pending_rows == (4 if scope == "shared" else 2)
     if family == "icm":
-        parameters = saved["policy"]["provider_parameters"]
+        parameters = case.selected.provider_parameters
         assert (parameters["feature_dim"], parameters["hidden_dim"]) == (4, 8)
         assert (parameters["inverse_weight"], parameters["forward_weight"]) == (0.8, 0.2)
 
@@ -328,7 +323,7 @@ def test_factory_constructs_selected_provider(compiled, monkeypatch, family, sco
 def test_provider_state_kind_and_scale(compiled, monkeypatch, family, scope):
     case = _make(compiled, monkeypatch, family, scope, "paced_fifo")
     _begin(case, 0)
-    untouched = fx.live(case.rig.bank, "B") if scope == "per_world" else None
+    untouched = fx.live(case.rig.bank, "B") if scope == "per_world" and family != "none" else None
     context, stamp, reward, receipts = _step(case, monkeypatch, 0, (True, False))
     epsilon = case.runtime.epsilon
     assert reward.raw.shape == reward.scales.shape == (2,)
@@ -347,7 +342,7 @@ def test_provider_state_kind_and_scale(compiled, monkeypatch, family, scope):
     fx.equal(case.runtime.admit_and_service(context=context, stamp=stamp, accepted=case.rig.accepted), receipts)
     fx.equal(fx.live(case.rig.bank), before)
     assert case.runtime.epsilon == epsilon
-    if scope == "per_world":
+    if untouched is not None:
         fx.equal(fx.live(case.rig.bank, "B"), untouched)
     reward.scales.zero_()
     fx.equal(case.runtime.reward(context=context, stamp=stamp, accepted=case.rig.accepted, update_stats=True).scales, retried.scales)
@@ -361,16 +356,17 @@ def test_selection_uses_owned_training_tensor_and_real_masks(compiled, monkeypat
     real_select = EpsilonGreedyExploration.select_actions
     observed = []
 
-    def capture(selector, q_values, agent_states, action_masks):
+    def capture(selector, q_values, agent_states, action_masks, *, draws):
         observed.append((agent_states, agent_states.epsilons.clone()))
-        return real_select(selector, q_values, agent_states, action_masks)
+        return real_select(selector, q_values, agent_states, action_masks, draws=draws)
 
     monkeypatch.setattr(EpsilonGreedyExploration, "select_actions", capture)
     state = _state(2)
     original = state.epsilons
     q_values = torch.tensor([[100.0, -100.0], [-100.0, 100.0]])
     masks = torch.tensor([[False, True], [True, False]])
-    actions = case.runtime.select_actions(q_values, state, action_masks=masks)
+    draws = torch.rand(2, 2)
+    actions = case.runtime.select_actions(q_values, state, action_masks=masks, draws=draws)
     assert actions.dtype == torch.int64 and actions.tolist() == [1, 0]
     assert len(observed) == 1 and observed[0][0] is not state
     fx.equal(observed[0][1], torch.full((2,), case.selected.epsilon_start, dtype=torch.float32))
@@ -379,20 +375,26 @@ def test_selection_uses_owned_training_tensor_and_real_masks(compiled, monkeypat
     tensor.zero_()
     assert case.runtime.epsilon == case.selected.epsilon_start
     assert torch.all(case.runtime.epsilon_tensor(batch_size=2, device="cpu") == case.runtime.epsilon)
-    case.runtime.select_actions(q_values, state, action_masks=None)
+    # Selection owns no randomness: the caller's draws are its only noise.
     rng = torch.get_rng_state().clone()
-    empty = case.runtime.select_actions(torch.empty(0, 2), _state(0), action_masks=None)
+    case.runtime.select_actions(q_values, state, action_masks=None, draws=draws)
+    empty = case.runtime.select_actions(torch.empty(0, 2), _state(0), action_masks=None, draws=torch.empty(0, 2))
     assert empty.shape == (0,) and empty.dtype == torch.int64
     fx.equal(torch.get_rng_state(), rng)
     with pytest.raises(TypeError):
-        case.runtime.select_actions(q_values, state)
+        case.runtime.select_actions(q_values, state, draws=draws)
+    with pytest.raises(TypeError):
+        case.runtime.select_actions(q_values, state, action_masks=masks)
+    for damaged in (torch.rand(1, 2), torch.rand(2, 1), torch.ones(2, 2), -torch.rand(2, 2) - 0.5):
+        with pytest.raises(REFUSAL):
+            case.runtime.select_actions(q_values, state, action_masks=masks, draws=damaged)
 
     _train(case, monkeypatch, 1)
     _commit_parent(case, 100)
     current = max(case.selected.epsilon_end, case.selected.epsilon_start * case.selected.epsilon_decay)
     assert current != case.selected.epsilon_start and case.runtime.epsilon == current
     count = len(observed)
-    assert case.runtime.select_actions(q_values, state, action_masks=masks).tolist() == [1, 0]
+    assert case.runtime.select_actions(q_values, state, action_masks=masks, draws=draws).tolist() == [1, 0]
     assert len(observed) == count + 1
     fx.equal(observed[-1][1], torch.full((2,), current, dtype=torch.float32))
     assert state.epsilons is original and state.epsilons.tolist() == pytest.approx([0.123, 0.123])
@@ -402,7 +404,7 @@ def test_selection_uses_owned_training_tensor_and_real_masks(compiled, monkeypat
     receiver.runtime.install_restore(prepared=_completed_prepare(receiver, case, saved))
     receiver.rig.install_parent()
     count = len(observed)
-    assert receiver.runtime.select_actions(q_values, state, action_masks=masks).tolist() == [1, 0]
+    assert receiver.runtime.select_actions(q_values, state, action_masks=masks, draws=draws).tolist() == [1, 0]
     assert len(observed) == count + 1 and observed[-1][0] is not state
     fx.equal(observed[-1][1], torch.full((2,), current, dtype=torch.float32))
     assert receiver.runtime.epsilon == current
@@ -427,7 +429,7 @@ def test_selection_validation_precedes_rng(compiled, monkeypatch, damage):
         state = _state(3)
     rng = torch.get_rng_state().clone()
     with pytest.raises(REFUSAL):
-        case.runtime.select_actions(q_values, state, action_masks=masks)
+        case.runtime.select_actions(q_values, state, action_masks=masks, draws=torch.zeros(2, 2))
     fx.equal(torch.get_rng_state(), rng)
 
 
@@ -453,7 +455,8 @@ def test_parent_cadence_is_independent_of_bank_completion(compiled, monkeypatch,
     assert record["batch_episode"] == 100
     fx.equal(record["completion_content"], _content(outcomes))
     assert record["epsilon_before"] == start and record["epsilon_after"] == after
-    bad = (replace(outcomes[0], reward_total=outcomes[0].reward_total + 1), *outcomes[1:])
+    first = outcomes[0]
+    bad = (replace(first, reward_total=first.reward_total + 1, reward_extrinsic=first.reward_extrinsic + 1), *outcomes[1:])
     case.parent.record(100, bad)
     with pytest.raises(REFUSAL):
         case.runtime.commit_batch_episode(batch_episode=100, outcomes=bad)
@@ -620,52 +623,6 @@ def test_current_runtime_live_restore_and_owned_state(compiled, monkeypatch, fam
     fx.equal(source.runtime.checkpoint_state(), expected)
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("choice", ("fresh_private", "clone_learned_archive_pending"))
-def test_explicit_runtime_private_initialization_preserves_global_cadence(compiled, monkeypatch, family, choice):
-    source = _make(compiled, monkeypatch, family, "shared", "paced_fifo")
-    source.rig.original = fx.live(source.rig.bank)
-    _train(source, monkeypatch, 5 if family == "adaptive_rnd" else 1)
-    _commit_parent(source, 70)
-    source_live = fx.live(source.rig.bank)
-    state = source.runtime.checkpoint_state()
-    source.rig.saved = deepcopy(state["bank"])
-    target = _make(compiled, monkeypatch, family, "per_world", "paced_fifo")
-    parent, validate = target.rig.prepare_parent(source.rig)
-    target.parent.cadence = deepcopy(state["cadence"])
-    prepared = target.runtime.prepare_private_initialization(
-        state=state, initialization=choice, parent_restore=parent, validate_parent_restore=validate
-    )
-    target.runtime.install_restore(prepared=prepared)
-    target.rig.install_parent()
-    saved = target.runtime.checkpoint_state()
-    assert saved["bank"]["bank_phase"] == "private_initialized"
-    assert saved["bank"]["curiosity_epoch"] == state["bank"]["curiosity_epoch"] + 1
-    origin = saved["bank"]["initialization_origin"]
-    assert origin["initialization"] == choice
-    fx.equal(origin["source_checkpoint"], state["bank"])
-    fx.equal(saved["selector"], state["selector"])
-    fx.equal(saved["cadence"], state["cadence"])
-    for world in fx.IDS:
-        snapshot = target.runtime.snapshot_world(world_id=world)
-        fx.assert_future(snapshot, family, 0, 0)
-        fx.assert_baseline(target.rig.bank, state["bank"], choice, world, 0, 0)
-    first, second = fx.live(target.rig.bank, "A"), fx.live(target.rig.bank, "B")
-    assert first["provider_id"] != second["provider_id"]
-    assert not set(first["storage_ids"]) & set(second["storage_ids"])
-    assert not set(first["storage_ids"]) & set(source_live["storage_ids"])
-    if choice == "clone_learned_archive_pending":
-        fx.equal(fx.learned(first["native"], family), fx.learned(source_live["native"], family))
-    _begin(target, source.rig.accepted.batch_episode + 1)
-    for tick in range(2):
-        _step(target, monkeypatch, 100 + tick, (True, False))
-    fx.assert_future(target.runtime.snapshot_world(world_id="A"), family, 2, int(family in TRAINABLE))
-    fx.equal(fx.live(target.rig.bank, "B"), second)
-    fx.equal(fx.live(source.rig.bank), source_live)
-    fx.equal(source.runtime.checkpoint_state(), state)
-    assert target.runtime.epsilon == source.runtime.epsilon
-
-
 @pytest.mark.parametrize("scope", SCOPES)
 @pytest.mark.parametrize(
     "damage", ("family", "policy", "epsilon", "decay", "extra_selector", "cadence", "schema", "extra", "old_policy", "native_tensor")
@@ -679,9 +636,7 @@ def test_wrong_current_envelope_refuses_without_mutation_then_retries(compiled, 
         other = _make(compiled, monkeypatch, "count_based", scope, "paced_fifo")
         corrupted = other.runtime.checkpoint_state()
     elif damage == "policy":
-        # Full inactive authoring must match too, not only policy_identity.
-        corrupted["policy"]["raw_provider_parameters"]["unselected_test_marker"] = {"value": 3}
-        assert rp.ResolvedExplorationPolicy.from_dict(corrupted["policy"]).policy_identity == source.selected.policy_identity
+        corrupted["policy"]["authored_parameters"]["drive_intrinsic"]["unknown_parameter"] = 3
     elif damage == "epsilon":
         corrupted["selector"]["epsilon"] = float("nan")
     elif damage == "decay":
@@ -700,8 +655,7 @@ def test_wrong_current_envelope_refuses_without_mutation_then_retries(compiled, 
         key = next(iter(native["fixed_network"]))
         native["fixed_network"][key] = native["fixed_network"][key].to(torch.float64)
     else:
-        for key in rp.SCOPE_FIELDS:
-            corrupted["policy"].pop(key)
+        corrupted["policy"]["authored_parameters"]["drive_intrinsic"].pop("scope")
     before = target.runtime.checkpoint_state()
     live = fx.live(target.rig.bank)
     rng = torch.get_rng_state().clone()
@@ -769,15 +723,15 @@ def test_committed_cadence_local_correlation_refusal(compiled, monkeypatch, scop
 
 @pytest.mark.parametrize("kind", ("foreign", "copied", "snapshot_stale", "export_stale", "cadence_stale", "consumed"))
 def test_runtime_restore_handle_custody(compiled, monkeypatch, kind):
-    source = _make(compiled, monkeypatch, "none", "per_world", "paced_fifo")
-    target = _make(compiled, monkeypatch, "none", "per_world", "paced_fifo")
+    source = _make(compiled, monkeypatch, "count_based", "per_world", "paced_fifo")
+    target = _make(compiled, monkeypatch, "count_based", "per_world", "paced_fifo")
     saved = source.runtime.checkpoint_state()
     before = target.runtime.checkpoint_state()
     token = _initial_prepare(target, saved)
     receiver = target
     bad = token
     if kind == "foreign":
-        receiver = _make(compiled, monkeypatch, "none", "per_world", "paced_fifo")
+        receiver = _make(compiled, monkeypatch, "count_based", "per_world", "paced_fifo")
         before = receiver.runtime.checkpoint_state()
     elif kind == "copied":
         bad = copy(token)
@@ -846,18 +800,18 @@ def test_live_install_retained_validator_rejects_runtime_cadence_reentry(compile
 @pytest.mark.parametrize("operation", ("cadence", "selection", "snapshot", "export", "epsilon_tensor"))
 @pytest.mark.parametrize("callback", ("commit", "restore"))
 def test_explicit_callbacks_refuse_reentry_before_work(compiled, monkeypatch, operation, callback):
-    case = _make(compiled, monkeypatch, "none", "per_world", "paced_fifo")
+    case = _make(compiled, monkeypatch, "count_based", "per_world", "paced_fifo")
     _train(case, monkeypatch, 1)
     outcomes = _parent_outcomes(case, 100)
     case.parent.record(100, outcomes)
     actions = {
         "cadence": lambda: case.runtime.commit_batch_episode(batch_episode=100, outcomes=outcomes),
-        "selection": lambda: case.runtime.select_actions(torch.ones(2, 2), _state(2), action_masks=None),
+        "selection": lambda: case.runtime.select_actions(torch.ones(2, 2), _state(2), action_masks=None, draws=torch.zeros(2, 2)),
         "snapshot": lambda: case.runtime.snapshot_world(world_id="A"),
         "export": case.runtime.checkpoint_state,
         "epsilon_tensor": lambda: case.runtime.epsilon_tensor(batch_size=2, device="cpu"),
     }
-    initial = _make(compiled, monkeypatch, "none", "per_world", "paced_fifo")
+    initial = _make(compiled, monkeypatch, "count_based", "per_world", "paced_fifo")
     initial_saved = initial.runtime.checkpoint_state()
     before = case.runtime.checkpoint_state()
     live = fx.live(case.rig.bank)
@@ -908,10 +862,10 @@ def test_parent_cadence_callbacks_cannot_approve_by_truthiness_or_rewrite(compil
 def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypatch, scope):
     case = _make(compiled, monkeypatch, "adaptive_rnd", scope, "paced_fifo")
     original_epsilon = case.runtime.epsilon
-    assert case.selected.survival_window == 10
-    assert case.selected.variance_threshold == 100.0
-    assert int(case.selected.min_survival_fraction * case.selected.max_episode_length) == 0
-    assert case.selected.decay_rate == 0.9 and case.selected.min_intrinsic_weight == 0.01
+    assert case.selected.provider_parameters["survival_window"] == 10
+    assert case.selected.provider_parameters["threshold"] == 100.0
+    assert int(case.selected.provider_parameters["min_survival_fraction"] * case.selected.max_episode_length) == 0
+    assert case.selected.provider_parameters["decay_rate"] == 0.9 and case.selected.min_intrinsic_weight == 0.01
     real_survivals = []
     if scope == "per_world":
         untouched = fx.live(case.rig.bank, "B")
@@ -927,7 +881,7 @@ def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypat
             assert len(before["native"]["survival_history"]) == 9
             assert before["native"]["current_intrinsic_weight"] == 0.4
             evidence = torch.tensor(real_survivals, dtype=torch.float32)
-            assert torch.var(evidence).item() < case.selected.variance_threshold
+            assert torch.var(evidence).item() < case.selected.provider_parameters["threshold"]
             assert torch.mean(evidence).item() > 0
         _close(case, monkeypatch)
         after = fx.live(case.rig.bank)
@@ -940,7 +894,7 @@ def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypat
             assert after["native"]["current_intrinsic_weight"] == 0.4
     weight = fx.on_backend(case.rig.bank, lambda provider: provider.get_intrinsic_weight())
     assert weight == after["native"]["current_intrinsic_weight"] < 0.4
-    assert weight == pytest.approx(max(0.4 * case.selected.decay_rate, case.selected.min_intrinsic_weight))
+    assert weight == pytest.approx(max(0.4 * case.selected.provider_parameters["decay_rate"], case.selected.min_intrinsic_weight))
     counters, pending = fx.native_ledger(after["native"], "adaptive_rnd")
     assert counters["optimizer_updates"] == 5 and len(pending) == 0
     assert counters["admitted_rows"] == counters["consumed_rows"] == 10 and counters["dropped_rows"] == 0
@@ -972,9 +926,8 @@ def test_public_runtime_initial_restore_and_current_policy_only(compiled, monkey
     assert not hasattr(rp.ResolvedExplorationPolicy, "legacy_shared_payload")
     current = rp.ResolvedExplorationPolicy.from_dict(saved["policy"])
     fx.equal(current.to_dict(), saved["policy"])
-    assert current.seed_policy == "legacy_shared_v1"
     assert current.curiosity_scope == "shared"
-    for key in rp.SCOPE_FIELDS:
+    for key in saved["policy"]:
         missing = deepcopy(saved["policy"])
         missing.pop(key)
         with pytest.raises(REFUSAL):
@@ -982,29 +935,6 @@ def test_public_runtime_initial_restore_and_current_policy_only(compiled, monkey
     destination = _make(compiled, monkeypatch, family, "shared", "paced_fifo")
     destination.runtime.install_restore(prepared=_initial_prepare(destination, saved))
     fx.equal(destination.runtime.checkpoint_state(), saved)
-
-
-@pytest.mark.parametrize("scope", SCOPES)
-def test_private_initialization_is_never_ordinary_restore_fallback(compiled, monkeypatch, scope):
-    source = _make(compiled, monkeypatch, "none", "shared", "paced_fifo")
-    target = _make(compiled, monkeypatch, "none", scope, "paced_fifo")
-    saved = source.runtime.checkpoint_state()
-    if scope == "per_world":
-        before = target.runtime.checkpoint_state()
-        with pytest.raises(REFUSAL):
-            _initial_prepare(target, saved)
-        fx.equal(target.runtime.checkpoint_state(), before)
-        target.parent.cadence = deepcopy(saved["cadence"])
-        prepared = target.runtime.prepare_private_initialization(
-            state=saved, initialization="fresh_private", parent_restore=None, validate_parent_restore=None
-        )
-        target.runtime.install_restore(prepared=prepared)
-        assert target.runtime.checkpoint_state()["bank"]["bank_phase"] == "initial"
-    else:
-        with pytest.raises(REFUSAL):
-            target.runtime.prepare_private_initialization(
-                state=saved, initialization="fresh_private", parent_restore=None, validate_parent_restore=None
-            )
 
 
 class GuardPreworkReachedError(AssertionError):
@@ -1040,11 +970,10 @@ class UnreadGuardState(dict):
         "quarantine",
         "prepare_restore",
         "install",
-        "initialize",
     ),
 )
 def test_guard_covers_all_bank_forwarding_entries(compiled, monkeypatch, operation):
-    case = _make(compiled, monkeypatch, "none", "per_world", "paced_fifo")
+    case = _make(compiled, monkeypatch, "count_based", "per_world", "paced_fifo")
     _begin(case, 0)
     context, stamp, _, _ = _step(case, monkeypatch, 0, (True, False))
     _close(case, monkeypatch)
@@ -1081,9 +1010,6 @@ def test_guard_covers_all_bank_forwarding_entries(compiled, monkeypatch, operati
             state=unread, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None
         ),
         "install": lambda: case.runtime.install_restore(prepared=object()),
-        "initialize": lambda: case.runtime.prepare_private_initialization(
-            state=unread, initialization="fresh_private", parent_restore=None, validate_parent_restore=None
-        ),
     }
     revision = case.rig.bank.mutation_revision
     reports = len(case.rig.reports)
@@ -1106,7 +1032,6 @@ def test_guard_covers_all_bank_forwarding_entries(compiled, monkeypatch, operati
         "quarantine": "quarantine_episode",
         "prepare_restore": "prepare_restore",
         "install": "install_restore",
-        "initialize": "prepare_private_initialization",
     }
     nested_attempts = []
 
@@ -1140,132 +1065,3 @@ def test_guard_covers_all_bank_forwarding_entries(compiled, monkeypatch, operati
     fx.equal(case.runtime.checkpoint_state(), saved)
     case.parent.commit_action = None
     case.runtime.commit_batch_episode(batch_episode=100, outcomes=outcomes)
-
-
-FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
-
-
-def _load_protected(path, expected_sha):
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected_sha
-    return checkpoint_io.safe_torch_load(path, map_location="cpu", allow_unsafe_pickle=True)
-
-
-def _historical(label):
-    directory = FIXTURES / "bac_historical"
-    manifest = json.loads((directory / "portable-manifest.json").read_text())
-    record = next(item for item in manifest["canonical_artifacts"] if item["label"] == label)
-    path = directory / record["artifact"]
-    payload = _load_protected(path, record["sha256"])
-    assert payload["version"] == record["demo_version"] == 9
-    assert payload["population_state"]["version"] == record["population_version"] == 6
-    assert list(payload) == record["outer_keys"]
-    assert list(payload["population_state"]) == record["population_keys"]
-    return payload, path, record["sha256"]
-
-
-@pytest.mark.parametrize("label", ("uniform", "per", "sequence-trained"))
-def test_protected_historical_artifact_archive_query_export(label, tmp_path):
-    """Actual read-only history, not full native admission via a fake validator."""
-    payload, path, digest = _historical(label)
-    original = deepcopy(payload)
-    policy = hc.resolve_historical_access(payload, requested_mode="auto")
-    assert policy.effective_mode == "archived_history_fresh_episode"
-    assert policy.active_retained_transitions == 0
-    assert policy.approval_reference == "BAC-HISTORY-A-2026-11-01"
-    assert "source provider was AdaptiveIntrinsicExploration" in policy.guarantees
-    with pytest.raises(hc.HistoricalLegalityUnavailable):
-        hc.resolve_historical_access(payload, requested_mode="recorded_full_resume")
-    replay = payload["population_state"]["replay_buffer"]
-    archive = hc.archive_standalone_replay(replay)
-    assert archive.archived_row_count == policy.archived_row_count > 0
-    assert archive.reward_semantics == "historical_recorded_pre_fix"
-    assert archive.source_formats["scope"] == "standalone_replay"
-    fx.equal(archive.original_state, replay)
-    rows = archive.query_rows(offset=0, limit=archive.archived_row_count)
-    episodes = replay["episodes"] if replay["replay_kind"] == "sequential" else [replay]
-    for field in ("observations", "actions", "rewards", "next_observations", "dones"):
-        fx.equal(rows[field], torch.cat([episode[field] for episode in episodes]))
-    for field in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-        present = torch.cat([torch.full_like(episode["dones"], episode[field] is not None, dtype=torch.bool) for episode in episodes])
-        fx.equal(rows[f"{field}_present"], present)
-        if present.any():
-            values = torch.cat([torch.zeros_like(episode["rewards"]) if episode[field] is None else episode[field] for episode in episodes])
-            fx.equal(rows[field][present], values[present])
-        else:
-            assert field not in rows
-    assert "next_action_masks" not in rows and "legality_recorded" not in rows
-    rows["rewards"].add_(123)
-    fx.equal(archive.original_state, replay)
-    destination = tmp_path / f"{label}-archive.pt"
-    receipt = archive.export(destination)
-    assert receipt.row_count == archive.archived_row_count
-    assert receipt.source_digest == archive.source_digest
-    assert receipt.output_digest == "artifact-sha256:" + hashlib.sha256(destination.read_bytes()).hexdigest()
-    exported = checkpoint_io.safe_torch_load(destination, map_location="cpu", allow_unsafe_pickle=True)
-    fx.equal(exported, replay)
-    with pytest.raises(FileExistsError):
-        archive.export(destination)
-    fx.equal(payload, original)
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
-
-
-@pytest.mark.parametrize("family", FAMILIES)
-def test_historical_provider_provenance_does_not_select_current_runtime(compiled, monkeypatch, family):
-    payload, path, digest = _historical("uniform")
-    historical_provider = deepcopy(payload["population_state"]["exploration_state"])
-    assert "rnd_state" in historical_provider
-    assert {"fixed_network", "predictor_network", "optimizer"} <= set(historical_provider["rnd_state"])
-    case = _make(compiled, monkeypatch, family, "per_world", "paced_fifo")
-    assert case.runtime.checkpoint_state()["policy"]["strategy"] == family
-    assert fx.on_backend(case.rig.bank, lambda provider: type(provider).__name__) == CLASSES[family]
-    fx.equal(payload["population_state"]["exploration_state"], historical_provider)
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
-    # No matching-subtree installation is claimed: actual parent projector and
-    # native historical validator remain missing required integration owners.
-
-
-@pytest.mark.parametrize(
-    "directory,filename,manifest_key",
-    (
-        ("bac_per_current5", "per5-captured.pt", "files"),
-        ("bac_per_current5", "per5-captured-with-per4-archive.pt", "files"),
-        ("bac_sequence_current6", "sequence6-captured.pt", "artifacts"),
-        ("bac_sequence_current6", "sequence6-captured-with-sequence5-archive.pt", "artifacts"),
-    ),
-)
-def test_actual_current_replay_preserved_in_explicit_hc_component_wrapper(directory, filename, manifest_key):
-    folder = FIXTURES / directory
-    manifest = json.loads((folder / "portable-manifest.json").read_text())
-    digest = manifest[manifest_key][filename]["sha256"]
-    path = folder / filename
-    replay = _load_protected(path, digest)
-    original = deepcopy(replay)
-    episodes = replay["episodes"] if replay["replay_kind"] == "sequential" else [replay]
-    masks = episodes[0]["next_action_masks"]
-    # Explicit HC component transport around genuine replay capture. These
-    # metadata are NOT represented as a genuine native demo/population artifact.
-    component = {
-        "version": 10,
-        "action_dim": masks.shape[1],
-        "population_state": {"version": 7, "replay_buffer": replay},
-        "historical_archives": deepcopy(replay["historical_archives"]),
-    }
-
-    def must_not_be_called(owned):
-        pytest.fail("current captured replay dispatched to historical native validator")
-
-    envelope = hc.prepare_historical_envelope(component, requested_mode="auto", validate_legacy=must_not_be_called)
-    assert envelope.policy.effective_mode == "recorded_full_resume"
-    assert envelope.policy.active_retained_transitions == 3
-    assert len(envelope.archives) == len(replay["historical_archives"])
-    fx.equal(envelope.available_learned_state["population_state"]["replay_buffer"], original)
-    encoded = hc.encode_historical_envelope(envelope)
-    decoded = hc.decode_historical_envelope(encoded)
-    fx.equal(decoded.available_learned_state, envelope.available_learned_state)
-    assert decoded.policy.archived_row_count == sum(item.archived_row_count for item in envelope.archives)
-    with pytest.raises(ValueError):
-        hc.resolve_historical_access(component, requested_mode="archived_history_fresh_episode")
-    encoded["available_learned_state"]["population_state"]["replay_buffer"]["capacity"] = 999
-    fx.equal(decoded.available_learned_state["population_state"]["replay_buffer"], original)
-    fx.equal(replay, original)
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest

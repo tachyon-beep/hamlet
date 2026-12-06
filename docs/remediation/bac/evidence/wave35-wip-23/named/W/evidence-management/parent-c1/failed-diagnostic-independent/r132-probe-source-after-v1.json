@@ -1,6 +1,0 @@
-{
-  "path": "/workspace/hamlet/.superpowers/sdd/2026-11-01-bac-remediation-upgrades/evidence-management/parent-c1/failed-diagnostic-independent/test_r127_diagnostic_independent.py",
-  "sha256": "127ef1d5bab81e0de8f3bc5fb2fdad5653717e7beb8b030c90747b229bf361f5",
-  "bytes": 7113,
-  "status": "Exact auxiliary probe bytes unchanged before and after actual36PASS; APP custody separate"
-}

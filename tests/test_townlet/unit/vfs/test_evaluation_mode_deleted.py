@@ -69,7 +69,7 @@ def _pack(tmp_path: Path, declarations: list[dict], headers: dict, *, rules: dic
     payload["variables"]["declarations"].extend(declarations)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": rules}, sort_keys=False))
     return pack
 
 

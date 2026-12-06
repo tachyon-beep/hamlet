@@ -11,7 +11,9 @@ from __future__ import annotations
 import pytest
 import torch
 
-from townlet.agent.networks import TokenSetQNetwork
+from tests.test_townlet._fixtures.brain_configs import token_brain
+from townlet.agent.network_factory import NetworkFactory
+from townlet.agent.networks import QNetwork
 from townlet.agent.token_diagnostics import (
     cold_token_injection,
     condition_on_presence_flips,
@@ -55,15 +57,13 @@ def spec() -> TokenSpec:
 
 
 @pytest.fixture()
-def net(spec: TokenSpec) -> TokenSetQNetwork:
+def net(spec: TokenSpec) -> QNetwork:
     torch.manual_seed(13)
-    return TokenSetQNetwork(
-        token_spec=spec,
+    return NetworkFactory.build(
+        token_brain(embed_dim=8, head_width=16, aggregator={"type": "mean"}, row_encoder=None),
+        obs_dim=spec.total_dims,
         action_dim=4,
-        token_embed_dim=8,
-        q_head_hidden_dim=16,
-        aggregator_type="mean",
-        num_heads=None,
+        token_spec=spec,
     )
 
 
@@ -155,13 +155,11 @@ class TestEmbeddingDiagnostics:
 
     def test_cosine_differs_for_diverged_target(self, spec, net):
         torch.manual_seed(99)
-        target = TokenSetQNetwork(
-            token_spec=spec,
+        target = NetworkFactory.build(
+            token_brain(embed_dim=8, head_width=16, aggregator={"type": "mean"}, row_encoder=None),
+            obs_dim=spec.total_dims,
             action_dim=4,
-            token_embed_dim=8,
-            q_head_hidden_dim=16,
-            aggregator_type="mean",
-            num_heads=None,
+            token_spec=spec,
         )
         obs = obs_with(spec, 2, PRESENT)
         assert online_target_cosine(net, target, obs) < 1.0 - 1e-4

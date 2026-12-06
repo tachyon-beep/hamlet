@@ -1,5 +1,7 @@
 """Expression parser using pyparsing."""
 
+from functools import lru_cache
+from threading import Lock
 from typing import cast
 
 from pyparsing import (
@@ -49,11 +51,8 @@ class ExpressionParser:
         BinaryOp(left=Variable("a"), op=ADD, right=Variable("b"))
     """
 
-    def __init__(self):
-        """Initialize parser with grammar rules."""
-        self._build_grammar()
-
-    def _build_grammar(self):
+    @staticmethod
+    def _build_grammar() -> ParserElement:
         """Build pyparsing grammar for expression language."""
 
         # Forward declaration for recursive grammar
@@ -106,7 +105,7 @@ class ExpressionParser:
 
         def make_function_call(tokens):
             func_name = tokens[0]
-            args = list(tokens[1:]) if len(tokens) > 1 else []
+            args = tuple(tokens[1:])
             return FunctionCall(function_name=func_name, arguments=args)
 
         function_call = (identifier + lparen + Optional(expression_ref + (comma + expression_ref)[...]) + rparen).set_parse_action(
@@ -115,7 +114,7 @@ class ExpressionParser:
 
         # Path access or variable
         def make_path_access(tokens):
-            segments = [str(t) for t in tokens]
+            segments = tuple(str(t) for t in tokens)
             if len(segments) == 1:
                 return Variable(name=segments[0])
             return PathAccess(segments=segments)
@@ -242,7 +241,7 @@ class ExpressionParser:
 
         # Bind forward reference
         expression_ref <<= expression_with_ops
-        self.expression = expression_with_ops
+        return expression_with_ops
 
     def parse(self, text: str) -> ASTNode:
         """Parse expression string into AST.
@@ -256,5 +255,17 @@ class ExpressionParser:
         Raises:
             ParseException: If text is not a valid expression
         """
-        result = self.expression.parse_string(text, parse_all=True)
-        return cast(ASTNode, result[0])
+        # Pyparsing shares its packrat cache across parses. Serialize the
+        # lookup as well as cache misses so concurrent callers intern one tree.
+        with _PARSE_LOCK:
+            return _parse_text(text)
+
+
+_GRAMMAR = ExpressionParser._build_grammar()
+_PARSE_LOCK = Lock()
+
+
+@lru_cache(maxsize=4096)
+def _parse_text(text: str) -> ASTNode:
+    result = _GRAMMAR.parse_string(text, parse_all=True)
+    return cast(ASTNode, result[0])

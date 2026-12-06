@@ -47,7 +47,6 @@ def _affordance_action(
         costs={},
         effects={},
         delta=None,
-        teleport_to=None,
         enabled=True,
         description=None,
         icon=None,

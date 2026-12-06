@@ -1,21 +1,14 @@
-"""Tests for prioritized experience replay buffer.
-
-CRIT-07: Updated to use RewardTensor DTO.
-"""
+"""Tests for prioritized experience replay buffer."""
 
 import copy
+from dataclasses import asdict
 
 import numpy as np
 import pytest
 import torch
 
-from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
-from townlet.training.state import RewardTensor
-
-
-def _make_reward_tensor(rewards: torch.Tensor) -> RewardTensor:
-    """Helper to create RewardTensor from reward values."""
-    return RewardTensor.from_dac(total=rewards)
+from townlet.training.prioritized_replay_buffer import PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION, PrioritizedReplayBuffer
+from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy
 
 
 def _assert_state_equal(left, right):
@@ -50,9 +43,6 @@ def _exact_per4_state():
         "observations": torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]),
         "actions": torch.tensor([0, 1], dtype=torch.int64),
         "rewards": torch.tensor([1.0, 2.0]),
-        "rewards_extrinsic": torch.tensor([0.5, 1.0]),
-        "rewards_intrinsic": torch.tensor([0.3, 0.6]),
-        "rewards_shaping": torch.tensor([0.2, 0.4]),
         "next_observations": torch.tensor([[2.0, 3.0, 4.0], [5.0, 6.0, 7.0]]),
         "dones": torch.tensor([False, True]),
         "priorities": np.array([2.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32),
@@ -75,7 +65,7 @@ def test_prioritized_replay_buffer_push():
     # Push batch of 1 transition
     obs = torch.randn(1, 10)  # [batch=1, obs_dim=10]
     action = torch.tensor([2])  # [batch=1]
-    rewards = _make_reward_tensor(torch.tensor([1.0]))  # [batch=1]
+    rewards = torch.tensor([1.0])  # [batch=1]
     next_obs = torch.randn(1, 10)  # [batch=1, obs_dim=10]
     done = torch.tensor([False])  # [batch=1]
 
@@ -97,7 +87,7 @@ def test_prioritized_replay_buffer_sample():
     # Add 50 transitions (batch of 50)
     obs = torch.randn(50, 10)  # [batch=50, obs_dim=10]
     actions = torch.tensor([i % 5 for i in range(50)])  # [batch=50]
-    rewards = _make_reward_tensor(torch.tensor([float(i) for i in range(50)]))  # [batch=50]
+    rewards = torch.tensor([float(i) for i in range(50)])  # [batch=50]
     next_obs = torch.randn(50, 10)  # [batch=50, obs_dim=10]
     dones = torch.tensor([i == 49 for i in range(50)])  # [batch=50]
     buffer.push(obs, actions, rewards, next_obs, dones)
@@ -127,7 +117,7 @@ def test_prioritized_replay_buffer_update_priorities():
     # Add transitions (batch of 20)
     obs = torch.randn(20, 10)  # [batch=20, obs_dim=10]
     actions = torch.zeros(20, dtype=torch.long)  # [batch=20]
-    rewards = _make_reward_tensor(torch.zeros(20))  # [batch=20]
+    rewards = torch.zeros(20)  # [batch=20]
     next_obs = torch.randn(20, 10)  # [batch=20, obs_dim=10]
     dones = torch.zeros(20, dtype=torch.bool)  # [batch=20]
     buffer.push(obs, actions, rewards, next_obs, dones)
@@ -243,7 +233,7 @@ def test_prioritized_replay_buffer_len():
     # Add transitions
     obs = torch.randn(10, 5)
     actions = torch.zeros(10, dtype=torch.long)
-    rewards = _make_reward_tensor(torch.zeros(10))
+    rewards = torch.zeros(10)
     next_obs = torch.randn(10, 5)
     dones = torch.zeros(10, dtype=torch.bool)
     buffer.push(obs, actions, rewards, next_obs, dones)
@@ -264,7 +254,7 @@ def test_prioritized_replay_buffer_serialize():
     # Add transitions
     obs = torch.randn(10, 5)
     actions = torch.tensor([i % 3 for i in range(10)])
-    rewards = _make_reward_tensor(torch.tensor([float(i) for i in range(10)]))
+    rewards = torch.tensor([float(i) for i in range(10)])
     next_obs = torch.randn(10, 5)
     dones = torch.zeros(10, dtype=torch.bool)
     buffer.push_recorded(obs, actions, rewards, next_obs, dones, torch.ones((10, 3), dtype=torch.bool))
@@ -275,7 +265,7 @@ def test_prioritized_replay_buffer_serialize():
     # Verify beta_initial is in serialized state
     assert "beta_initial" in state
     assert state["beta_initial"] == 0.5
-    assert state["format_version"] == 6
+    assert state["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
 
     # Create new buffer and restore
     new_buffer = PrioritizedReplayBuffer(
@@ -298,6 +288,35 @@ def test_prioritized_replay_buffer_serialize():
     _assert_state_equal(new_buffer.serialize(), state)
 
 
+@pytest.mark.parametrize("pushes", [4, 10, 13], ids=["partial", "aligned", "rotated"])
+def test_restore_preserves_future_samples_and_pushes(pushes):
+    cpu = torch.device("cpu")
+    live = PrioritizedReplayBuffer(capacity=5, alpha=0.6, beta=0.4, beta_annealing=False, device=cpu)
+    reopened = PrioritizedReplayBuffer(capacity=5, alpha=0.6, beta=0.4, beta_annealing=False, device=cpu)
+    mode = "successive_without_replacement"
+    live.configure_sampling(sampling_mode=mode, rng=np.random.default_rng(7), origin="authored")
+    request = FlatReplayRequest(3, 0, PrioritizedReplayPolicy(type="prioritized", sampling_mode=mode))
+
+    def push(buffer, i):
+        obs = torch.tensor([[float(i)]])
+        buffer.push_recorded(obs, torch.tensor([0]), obs[:, 0], obs + 1, torch.tensor([False]), torch.ones((1, 1), dtype=torch.bool))
+        buffer.update_unit_priorities(np.array([i], dtype=np.int64), torch.tensor([float(i + 1)]))
+
+    for i in range(pushes):
+        push(live, i)
+    reopened.load_from_serialized(live.serialize(), lineage=None)
+    assert reopened.position == live.position == pushes % live.capacity
+    _assert_state_equal(reopened.serialize(), live.serialize())
+
+    for i in range(pushes, pushes + 7):
+        expected = live.sample_batch(request, lineage=None)
+        actual = reopened.sample_batch(request, lineage=None)
+        _assert_state_equal(asdict(actual), asdict(expected))
+        push(live, i)
+        push(reopened, i)
+        _assert_state_equal(reopened.serialize(), live.serialize())
+
+
 def test_prioritized_replay_buffer_device_placement():
     """PrioritizedReplayBuffer stores tensors on target device (BUG-06 fix verification)."""
     device = torch.device("cpu")
@@ -312,7 +331,7 @@ def test_prioritized_replay_buffer_device_placement():
     # Push transitions
     obs = torch.randn(10, 5)
     actions = torch.zeros(10, dtype=torch.long)
-    rewards = _make_reward_tensor(torch.ones(10))
+    rewards = torch.ones(10)
     next_obs = torch.randn(10, 5)
     dones = torch.zeros(10, dtype=torch.bool)
     buffer.push(obs, actions, rewards, next_obs, dones)
@@ -360,7 +379,7 @@ def test_prioritized_replay_buffer_wraparound_indexing():
     # Push exactly capacity transitions (fills buffer to position=10, size=10)
     obs = torch.randn(10, 5)
     actions = torch.zeros(10, dtype=torch.long)
-    rewards = _make_reward_tensor(torch.ones(10))
+    rewards = torch.ones(10)
     next_obs = torch.randn(10, 5)
     dones = torch.zeros(10, dtype=torch.bool)
     buffer.push(obs, actions, rewards, next_obs, dones)
@@ -371,7 +390,7 @@ def test_prioritized_replay_buffer_wraparound_indexing():
     # Push one more batch (triggers wraparound - was IndexError before fix)
     obs2 = torch.randn(5, 5)
     actions2 = torch.zeros(5, dtype=torch.long)
-    rewards2 = _make_reward_tensor(torch.ones(5))
+    rewards2 = torch.ones(5)
     next_obs2 = torch.randn(5, 5)
     dones2 = torch.zeros(5, dtype=torch.bool)
 
@@ -395,7 +414,7 @@ def test_prioritized_replay_buffer_sample_size_guard():
     # Add only 5 transitions
     obs = torch.randn(5, 10)
     actions = torch.zeros(5, dtype=torch.long)
-    rewards = _make_reward_tensor(torch.ones(5))
+    rewards = torch.ones(5)
     next_obs = torch.randn(5, 10)
     dones = torch.zeros(5, dtype=torch.bool)
     buffer.push(obs, actions, rewards, next_obs, dones)
@@ -437,7 +456,7 @@ def test_prioritized_replay_buffer_unsupported_format3_rejected():
         "size_current": 0,
     }
 
-    with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
+    with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"):
         buffer.load_from_serialized(previous_state, lineage=None)
 
 
@@ -450,8 +469,11 @@ def test_prioritized_replay_buffer_future_format_rejected():
         device=torch.device("cpu"),
     )
 
-    with pytest.raises(ValueError, match="format_version 7; supported format_version values are 4, 5 and 6"):
-        buffer.load_from_serialized({"format_version": 7}, lineage=None)
+    with pytest.raises(
+        ValueError,
+        match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}; got {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION + 1}",
+    ):
+        buffer.load_from_serialized({"format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION + 1}, lineage=None)
 
 
 class TestCompactPrioritizedReplayCheckpointABI:
@@ -470,7 +492,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         buffer.push(
             observations,
             torch.zeros(1, dtype=torch.long),
-            _make_reward_tensor(torch.zeros(1, dtype=torch.float32)),
+            torch.zeros(1, dtype=torch.float32),
             observations.clone(),
             torch.zeros(1, dtype=torch.bool),
         )
@@ -500,13 +522,13 @@ class TestCompactPrioritizedReplayCheckpointABI:
             buffer.push(
                 observations,
                 torch.zeros(batch_size, dtype=torch.int64),
-                _make_reward_tensor(torch.zeros(batch_size, dtype=torch.float32)),
+                torch.zeros(batch_size, dtype=torch.float32),
                 observations.clone(),
                 torch.zeros(batch_size, dtype=torch.bool),
             )
         state = buffer.serialize()
 
-        assert type(state["format_version"]) is int and state["format_version"] == 6
+        assert type(state["format_version"]) is int and state["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
         assert state["replay_kind"] == "prioritized"
         assert set(state) == {
             "replay_kind",
@@ -519,9 +541,6 @@ class TestCompactPrioritizedReplayCheckpointABI:
             "observations",
             "actions",
             "rewards",
-            "rewards_extrinsic",
-            "rewards_intrinsic",
-            "rewards_shaping",
             "next_observations",
             "dones",
             "priorities",
@@ -530,12 +549,8 @@ class TestCompactPrioritizedReplayCheckpointABI:
             "size_current",
             "action_dim",
             "legality_mode",
-            "historical_archives",
             "next_action_masks",
             "legality_recorded",
-            "rewards_extrinsic_present",
-            "rewards_intrinsic_present",
-            "rewards_shaping_present",
             "unit_ids",
             "next_unit_id",
             "sampling_mode",
@@ -563,7 +578,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         assert len(np.unique(live_ids)) == state["size_current"]
         assert np.all(unit_ids[state["size_current"] :] == -1)
 
-    @pytest.mark.parametrize("invalid_version", (5.0, 6.0, True))
+    @pytest.mark.parametrize("invalid_version", (5.0, 6.0, 7.0, float(PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION), True))
     def test_format_version_requires_an_exact_integer(self, invalid_version: object):
         buffer = self._buffer(capacity=10)
         state = buffer.serialize()
@@ -571,7 +586,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         before = buffer.serialize()
         frozen = copy.deepcopy(state)
 
-        with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
+        with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"):
             buffer.load_from_serialized(state, lineage=None)
 
         _assert_state_equal(buffer.serialize(), before)
@@ -583,7 +598,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         buffer.push(
             observations,
             torch.zeros(1, dtype=torch.long),
-            _make_reward_tensor(torch.zeros(1, dtype=torch.float32)),
+            torch.zeros(1, dtype=torch.float32),
             observations.clone(),
             torch.zeros(1, dtype=torch.bool),
         )
@@ -616,7 +631,8 @@ class TestCompactPrioritizedReplayCheckpointABI:
 
         monkeypatch.setattr(buffer, "_prepare_serialized", forbid_materialization)
         monkeypatch.setattr(buffer, "_materialize_serialized", forbid_materialization)
-        buffer.validate_serialized(state, expected_obs_dim=3)
+        with pytest.raises(ValueError, match="format_version"):
+            buffer.validate_serialized(state, expected_obs_dim=3)
 
         _assert_state_equal(buffer.serialize(), before)
         _assert_state_equal(state, frozen)
@@ -627,12 +643,11 @@ class TestCompactPrioritizedReplayCheckpointABI:
     def test_exact_old4_version_requires_an_integer_without_mutation(self, invalid_version):
         buffer = self._buffer()
         state = _exact_per4_state()
-        buffer.validate_serialized(state, expected_obs_dim=3)
         state["format_version"] = invalid_version
         before = buffer.serialize()
         frozen = copy.deepcopy(state)
 
-        with pytest.raises(ValueError, match="supported format_version values are 4, 5 and 6"):
+        with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"):
             buffer.validate_serialized(state, expected_obs_dim=3)
 
         _assert_state_equal(buffer.serialize(), before)
@@ -644,7 +659,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         source.push_recorded(
             observations,
             torch.tensor([0]),
-            _make_reward_tensor(torch.tensor([1.0])),
+            torch.tensor([1.0]),
             observations + 1,
             torch.tensor([False]),
             torch.tensor([[False, True, False]]),
@@ -656,7 +671,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         restored.load_from_serialized(state, lineage=None)
 
         assert restored.beta_initial == 0.4 and restored.beta == 1.0
-        assert len(restored) == 1 and restored.historical_archives == ()
+        assert len(restored) == 1
         _assert_state_equal(restored.serialize(), state)
 
     def test_loader_refuses_non_mapping_payload(self):
@@ -671,7 +686,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         buffer.push(
             observations,
             torch.zeros(1, dtype=torch.long),
-            _make_reward_tensor(torch.ones(1, dtype=torch.float32)),
+            torch.ones(1, dtype=torch.float32),
             observations + 1,
             torch.zeros(1, dtype=torch.bool),
         )
@@ -679,7 +694,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         previous = dict(before)
         previous["format_version"] = 3
 
-        with pytest.raises(ValueError, match=r"format_version 3.*supported format_version values are 4, 5 and 6"):
+        with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}; got 3"):
             buffer.load_from_serialized(previous, lineage=None)
 
         _assert_state_equal(before, buffer.serialize())
@@ -717,7 +732,7 @@ class TestCompactPrioritizedReplayCheckpointABI:
         source.push(
             observations,
             torch.zeros(2, dtype=torch.long),
-            _make_reward_tensor(torch.ones(2, dtype=torch.float32)),
+            torch.ones(2, dtype=torch.float32),
             observations + 1,
             torch.zeros(2, dtype=torch.bool),
         )
@@ -744,7 +759,7 @@ class TestPrioritizedReplayBufferClearAPI:
         # Add transitions
         obs = torch.randn(10, 5)
         actions = torch.zeros(10, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(10))
+        rewards = torch.ones(10)
         next_obs = torch.randn(10, 5)
         dones = torch.zeros(10, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -771,7 +786,7 @@ class TestPrioritizedReplayBufferClearAPI:
         # Initialize storage
         obs = torch.randn(5, 3)
         actions = torch.zeros(5, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(5))
+        rewards = torch.ones(5)
         next_obs = torch.randn(5, 3)
         dones = torch.zeros(5, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -800,7 +815,7 @@ class TestPrioritizedReplayBufferClearAPI:
         # Add transitions and update priorities
         obs = torch.randn(10, 5)
         actions = torch.zeros(10, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(10))
+        rewards = torch.ones(10)
         next_obs = torch.randn(10, 5)
         dones = torch.zeros(10, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -835,7 +850,7 @@ class TestPrioritizedReplayBufferClearAPI:
         # Add data and clear
         obs = torch.randn(5, 3)
         actions = torch.zeros(5, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(5))
+        rewards = torch.ones(5)
         next_obs = torch.randn(5, 3)
         dones = torch.zeros(5, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -859,7 +874,7 @@ class TestPrioritizedReplayBufferClearAPI:
         # Fill buffer
         obs = torch.randn(20, 5)
         actions = torch.zeros(20, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(20))
+        rewards = torch.ones(20)
         next_obs = torch.randn(20, 5)
         dones = torch.zeros(20, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -869,7 +884,7 @@ class TestPrioritizedReplayBufferClearAPI:
         # Should be able to push again
         obs = torch.randn(5, 3)
         actions = torch.zeros(5, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(5))
+        rewards = torch.ones(5)
         next_obs = torch.randn(5, 3)
         dones = torch.zeros(5, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -913,7 +928,7 @@ class TestPrioritizedReplayBufferStatsAPI:
         # Add 10 transitions with obs_dim=5
         obs = torch.randn(10, 5)
         actions = torch.zeros(10, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(10))
+        rewards = torch.ones(10)
         next_obs = torch.randn(10, 5)
         dones = torch.zeros(10, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -939,7 +954,7 @@ class TestPrioritizedReplayBufferStatsAPI:
         # Fill to capacity
         obs = torch.randn(10, 5)
         actions = torch.zeros(10, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(10))
+        rewards = torch.ones(10)
         next_obs = torch.randn(10, 5)
         dones = torch.zeros(10, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -966,7 +981,7 @@ class TestPrioritizedReplayBufferStatsAPI:
         # Add data (obs_dim=5)
         obs = torch.randn(5, 5)
         actions = torch.zeros(5, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(5))
+        rewards = torch.ones(5)
         next_obs = torch.randn(5, 5)
         dones = torch.zeros(5, dtype=torch.bool)
         buffer.push_recorded(obs, actions, rewards, next_obs, dones, torch.ones((5, 6), dtype=torch.bool))
@@ -975,21 +990,16 @@ class TestPrioritizedReplayBufferStatsAPI:
 
         # Independently account for capacity10, obs_dim5, declared action_dim6.
         # observations: 10*5 floats, actions: 10 longs, rewards: 10 floats (total),
-        # rewards_extrinsic: 10 floats, rewards_intrinsic: 10 floats, rewards_shaping: 10 floats,
         # next_observations: 10*5 floats, dones: 10 bools, priorities: 10 float32
         expected_bytes = (
             10 * 5 * 4  # observations (float32)
             + 10 * 8  # actions (int64)
             + 10 * 4  # rewards (float32, total)
-            + 10 * 4  # rewards_extrinsic (float32)
-            + 10 * 4  # rewards_intrinsic (float32)
-            + 10 * 4  # rewards_shaping (float32)
             + 10 * 5 * 4  # next_observations (float32)
             + 10 * 1  # dones (bool)
             + 10 * 4  # priorities (numpy float32)
             + 10 * 6 * 1  # successor action masks (bool)
             + 10 * 1  # recorded legality (bool)
-            + 3 * 10 * 1  # extrinsic/intrinsic/shaping presence (bool)
         )
 
         assert stats["memory_bytes"] == expected_bytes
@@ -1007,7 +1017,7 @@ class TestPrioritizedReplayBufferStatsAPI:
 
         obs = torch.randn(5, 3)
         actions = torch.zeros(5, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(5))
+        rewards = torch.ones(5)
         next_obs = torch.randn(5, 3)
         dones = torch.zeros(5, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -1029,7 +1039,7 @@ class TestPrioritizedReplayBufferStatsAPI:
         # Fill buffer
         obs = torch.randn(20, 3)
         actions = torch.zeros(20, dtype=torch.long)
-        rewards = _make_reward_tensor(torch.ones(20))
+        rewards = torch.ones(20)
         next_obs = torch.randn(20, 3)
         dones = torch.zeros(20, dtype=torch.bool)
         buffer.push(obs, actions, rewards, next_obs, dones)

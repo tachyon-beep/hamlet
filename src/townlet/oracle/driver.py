@@ -36,30 +36,25 @@ from townlet.determinism import seed_all
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration.scoped_curiosity import CuriosityBank
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 TRACE_FORMAT_VERSION = 4
 SCENARIO_POLICY = "legal-actions-exact-horizon-v1"
 
 
-def collect_provenance_hashes(universe: object, level_metadata: object) -> dict[str, str | None]:
+def collect_provenance_hashes(universe: CompiledUniverse, level_metadata: CompiledUniverse.LevelMetadata) -> dict[str, str | None]:
     """Collect shared and selected-level ``*_hash`` provenance fields.
 
     Reflection rather than a hardcoded list lets each side report its own hash
     surface. The selected level is authoritative for per-level hashes; shared
     experiment hashes remain on the outer compiled universe.
     """
-    shared_hashes = {
-        field.name: getattr(universe, field.name)
-        for field in dataclasses.fields(universe)  # type: ignore[arg-type]
-        if field.name.endswith("_hash")
-    }
+    shared_hashes = {field.name: getattr(universe, field.name) for field in dataclasses.fields(universe) if field.name.endswith("_hash")}
     selected_level_hashes = {
-        field.name: getattr(level_metadata, field.name)
-        for field in dataclasses.fields(level_metadata)  # type: ignore[arg-type]
-        if field.name.endswith("_hash")
+        field.name: getattr(level_metadata, field.name) for field in dataclasses.fields(level_metadata) if field.name.endswith("_hash")
     }
-    return shared_hashes | selected_level_hashes
+    return shared_hashes | universe.family_hashes | selected_level_hashes | level_metadata.family_hashes
 
 
 def run_trace(
@@ -126,7 +121,7 @@ def run_trace(
                 f"actions contain values outside [0, action_dim={env.action_dim}): " f"min={int(scripted.min())}, max={int(scripted.max())}"
             )
 
-    policy = universe.effective_run.exploration
+    policy = universe.exploration_policy_for_level(level)
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy, world_ids=roster.world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=seed
     )
@@ -148,7 +143,7 @@ def run_trace(
     roles["curiosity"] = bank
     authority = env.bind_boundary_authority(owner=controller, role_owners=roles)
     session = env.bind_manual_execution(population_owner=controller)
-    release = env.install_boundary_release(authority.bootstrap(first_batch_episode=0))
+    release = env.install_boundary_release(authority.bootstrap())
     reset = env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
     observation: torch.Tensor = reset.observation
     accepted = reset.accepted
@@ -187,7 +182,7 @@ def run_trace(
                         f"illegal scripted action at step {index + 1}, "
                         f"lane {lane} ({roster.world_ids[lane]!r}), action {int(actions[lane])}"
                     )
-            result = session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+            result = session.step(accepted=accepted, actions=actions)
             action_frames.append(actions.cpu().numpy().copy())
             obs_frames.append(result.observations.cpu().numpy().copy())
             reward_frames.append(result.rewards.cpu().numpy().copy())

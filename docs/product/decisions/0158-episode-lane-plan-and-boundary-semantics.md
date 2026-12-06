@@ -12,10 +12,10 @@ Related: PDR-0157/0058, PRD-0005, planning `hamlet-87d3ef8e23`, execution
 The planning source is `ec463fdaaa632e4e1f778b938ace94f53a73a745`, whose runtime,
 tests and configs equal merged main `95b2f828`. Read-only probes now execute the
 previously missing authored configuration, actual gradients, persisted sinks and
-pinned-oracle boundary. [Planning receipt](../evidence/episode-lanes/planning/receipt.md)
+pinned-oracle boundary. Planning receipt
 retains scripts, commands, hashes and limits. The accounting target remains unmet.
 
-Choose the [source-validated implementation plan](../../plans/2026-10-02-truthful-episode-lanes.md).
+Choose the source-validated implementation plan.
 The environment exposes authoritative entry eligibility and new terminal/retirement
 masks. Population owns once-only completion and owned final snapshots. Runner
 consumes them through its existing batch curriculum route and explicit survivor

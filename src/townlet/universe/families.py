@@ -1,0 +1,606 @@
+"""The compiler's declaration vocabulary and its per-family policies."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from enum import Enum, auto
+from itertools import chain
+from typing import TYPE_CHECKING, Any, Protocol, cast, overload
+
+from pydantic import BaseModel, ConfigDict, StrictInt
+
+from townlet.config.actions_config import ActionsConfig
+from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.arena_config import ArenaConfig
+from townlet.config.bars_v2_config import BarsV2Config
+from townlet.config.brain_config import BrainConfig
+from townlet.config.curriculum_config import AuthoredCurriculumConfig
+from townlet.config.drive_as_code import DriveAsCodeConfig
+from townlet.config.effects_config import EffectsConfig
+from townlet.config.environment_config import EnvironmentConfig
+from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.experiment_config import ExperimentConfig
+from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.learner_config import LearnerConfig
+from townlet.config.presentation_config import PresentationConfig
+from townlet.config.run_config import RunConfig
+from townlet.config.stratum_config import StratumConfig
+from townlet.config.terminals_config import TerminalsConfig
+from townlet.config.transition_rules_config import TransitionRulesConfig
+from townlet.config.variables_config import VariablesConfig
+from townlet.identity import ResolvedValue, identity, resolve_value
+from townlet.universe.source_map import variable_location_key
+from townlet.world.expression.references import IDENTIFIER_GRAMMAR, is_identifier
+
+if TYPE_CHECKING:
+    from townlet.universe.declarations import Decl, DeclarationStore
+    from townlet.vfs.vtc import VTCTransitionRuleProgram
+    from townlet.world.expression.checked import Expr, Origin
+
+FamilyValues = dict[str, BaseModel | None]
+FamilyHashes = dict[str, str | None]
+
+
+class Scope(Enum):
+    PACK = auto()
+    LEVEL = auto()
+    PACK_REPLACEABLE_PER_LEVEL = auto()
+
+    def admits(self, level: bool) -> bool:
+        return self is Scope.PACK_REPLACEABLE_PER_LEVEL or level == (self is Scope.LEVEL)
+
+
+class Role(Enum):
+    GATES_RESUME = auto()
+    GATES_TRANSFER = auto()
+    RECORDED = auto()
+    NONE = auto()
+
+
+class Lookup(Protocol):
+    @property
+    def family_values(self) -> FamilyValues: ...
+
+
+class RequiredConfig[M: BaseModel]:
+    """Typed runtime access to a required declaration, not another field inventory."""
+
+    def __init__(self, key: str, schema: type[M]) -> None:
+        self.key = key
+        self.schema = schema
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> RequiredConfig[M]: ...
+    @overload
+    def __get__(self, instance: Any, owner: type) -> M: ...
+    def __get__(self, instance: Any, owner: type) -> RequiredConfig[M] | M:
+        if instance is None:
+            return self
+        value = cast(Lookup, instance).family_values[self.key]
+        assert isinstance(value, self.schema)
+        return value
+
+
+class OptionalConfig[M: BaseModel]:
+    def __init__(self, key: str, schema: type[M]) -> None:
+        self.key = key
+        self.schema = schema
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> OptionalConfig[M]: ...
+    @overload
+    def __get__(self, instance: Any, owner: type) -> M | None: ...
+    def __get__(self, instance: Any, owner: type) -> OptionalConfig[M] | M | None:
+        if instance is None:
+            return self
+        value = cast(Lookup, instance).family_values[self.key]
+        assert value is None or isinstance(value, self.schema)
+        return value
+
+
+class HashLookup(Protocol):
+    @property
+    def family_hashes(self) -> FamilyHashes: ...
+
+
+class FamilyHash:
+    """Expose a named digest to a typed consumer without storing it twice."""
+
+    def __init__(self, key: str) -> None:
+        self.key = key
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> FamilyHash: ...
+    @overload
+    def __get__(self, instance: Any, owner: type) -> str | None: ...
+    def __get__(self, instance: Any, owner: type) -> FamilyHash | str | None:
+        if instance is None:
+            return self
+        return cast(HashLookup, instance).family_hashes[self.key]
+
+
+Identity = Callable[[Any], str | tuple[str, str] | None]
+
+
+@dataclass(frozen=True)
+class Catalog:
+    """Declare how each list independently identifies and merges its members."""
+
+    identity: Mapping[str, Identity]
+    headers: frozenset[str]
+
+
+SINGLETON = None
+
+
+@dataclass(frozen=True)
+class HashContext:
+    shared: Mapping[str, Expr]
+    level: Mapping[str, Expr]
+    level_name: str
+    transition_rule_program: VTCTransitionRuleProgram | None
+
+
+@dataclass(frozen=True)
+class Family[M: BaseModel]:
+    key: str
+    schema: type[M]
+    scope: Scope
+    required: bool
+    merge: Catalog | None
+    identity: Role
+    # Some DTOs also model their top-level wrapper for runtime access. This is a
+    # schema adapter after discovery, not a second accepted YAML spelling.
+    dto_wrapper: bool = False
+    pack_field: str | None = None
+    project_identity: Callable[[M, HashContext], object | None] | None = None
+    verify_on_export: bool = False
+    validate: Callable[[Decl[M], DeclarationStore], None] | None = None
+    lower: (
+        Callable[[DeclarationStore, Mapping[tuple[str | None, str], Decl[BaseModel]]], dict[tuple[str | None, str], Decl[BaseModel]]] | None
+    ) = None
+    validate_input: Callable[[Decl[Mapping[str, Any]], DeclarationStore], None] | None = None
+    entity_key: Callable[[str | tuple[str, str]], str] | None = None
+    aliases: Mapping[str, Identity] | None = None
+    stamp_checkpoint: bool = True
+
+    def __post_init__(self) -> None:
+        if self.schema.model_config.get("extra") != "forbid":
+            raise TypeError(f"Declaration schema for '{self.key}' must forbid extra fields")
+
+    def required_at(self, scope: str | None) -> bool:
+        return (
+            self.required and self.scope.admits(scope is not None) and (self.scope is not Scope.PACK_REPLACEABLE_PER_LEVEL or scope is None)
+        )
+
+    def field(self, level: bool) -> str:
+        if level:
+            return self.key
+        if self.pack_field is not None:
+            return self.pack_field
+        return f"pack_{self.key}" if self.scope is Scope.PACK_REPLACEABLE_PER_LEVEL else self.key
+
+    def hash_field(self, level: bool) -> str:
+        if self.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+            return f"{self.field(level)}_hash"
+        return f"{self.key}_hash"
+
+    def hash(self, value: M | None, ctx: HashContext, *, level: bool) -> str | None:
+        if value is None:
+            return None
+        scoped = f"{self.key}:"
+        if level:
+            scoped = f"levels/{ctx.level_name}/{scoped}"
+        operands = {key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)}
+        projected: object = value
+        if self.dto_wrapper:
+            projected = getattr(value, self.key)
+        elif self.project_identity is not None:
+            projected = self.project_identity(value, ctx)
+        if projected is None:
+            return None
+        if isinstance(projected, ResolvedValue):
+            return identity(projected)
+        return identity(resolve_value(projected, site=scoped, operands=operands))
+
+    def input_value(self, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+        return {self.key: payload} if self.dto_wrapper else dict(payload)
+
+    @property
+    def member_identities(self) -> Mapping[str, Identity]:
+        if self.merge is not None:
+            return self.merge.identity
+        return self.aliases if self.aliases is not None else {}
+
+
+class CustomActionLabels(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    custom: dict[StrictInt, str]
+
+
+def _field(name: str) -> Identity:
+    def identify(value: Any) -> str | None:
+        if isinstance(value, Mapping):
+            field = value.get(name)
+            if isinstance(field, str) and field:
+                return field
+        return None
+
+    return identify
+
+
+def _resolved_rule_identity(value: TransitionRulesConfig, ctx: HashContext) -> ResolvedValue:
+    # Lowering has already bound the operands and ordered writes by resolved phase and priority.
+    assert ctx.transition_rule_program is not None
+    return resolve_value((value.version, ctx.transition_rule_program), site="", operands={})
+
+
+def _variable(value: Any) -> str | tuple[str, str] | None:
+    identity = _field("id")(value)
+    if isinstance(identity, str) and value.get("scope") == "item" and isinstance(value.get("profile"), str):
+        return value["profile"], identity
+    return identity
+
+
+def _edge(value: Any) -> tuple[str, str] | None:
+    if isinstance(value, Mapping) and isinstance(value.get("source"), str) and isinstance(value.get("target"), str):
+        return value["source"], value["target"]
+    return None
+
+
+def _profile(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _validate_meter_names(names: Iterable[str], declaration: Decl[BaseModel], store: DeclarationStore) -> None:
+    from townlet.universe.error_codes import ErrorCode
+
+    for index, name in enumerate(names):
+        if not is_identifier(name):
+            store.errors.add(
+                f"Meter name {name!r} is not an expression identifier ({IDENTIFIER_GRAMMAR}, excluding expression keywords)",
+                code=ErrorCode.LOAD_ERROR if declaration.scope is None else ErrorCode.LEVEL_LOAD_ERROR,
+                location=declaration.at(f"meters[{index}].name").location,
+            )
+
+
+def _validate_meters(declaration: Decl[BarsV2Config], store: DeclarationStore) -> None:
+    _validate_meter_names((meter.name for meter in declaration.value.meters), declaration, store)
+
+
+def _validate_environment(declaration: Decl[EnvironmentConfig], store: DeclarationStore) -> None:
+    _validate_meter_names((meter.name for meter in declaration.value.environment.meters), declaration, store)
+
+
+def _variable_key(identity: str | tuple[str, str]) -> str:
+    return variable_location_key(*identity) if isinstance(identity, tuple) else variable_location_key(None, identity)
+
+
+def _label_collisions(declaration: Decl[Mapping[str, Any]], store: DeclarationStore) -> None:
+    from townlet.universe.error_codes import ErrorCode
+
+    if not isinstance(custom := declaration.value.get("custom"), Mapping):
+        return
+    seen: dict[int, Origin] = {}
+    for key in custom:
+        try:
+            identity = int(key)
+        except (TypeError, ValueError):
+            continue
+        origin = declaration.at(f"custom.{key}" if isinstance(key, str) else f"custom[{key}]")
+        if identity in seen:
+            store.errors.add(
+                f"Action label identifier {identity} is declared twice; first declared at {seen[identity].location}",
+                code=ErrorCode.DECLARATION_COLLISION,
+                location=origin.location,
+            )
+        else:
+            seen[identity] = origin
+
+
+def _lower_curriculum(
+    store: DeclarationStore,
+    parsed: Mapping[tuple[str | None, str], Decl[BaseModel]],
+) -> dict[tuple[str | None, str], Decl[BaseModel]]:
+    from townlet.universe.clocks import lower_curriculum
+
+    return lower_curriculum(store, parsed)
+
+
+FAMILIES: tuple[Family[Any], ...] = (
+    Family("experiment", ExperimentConfig, Scope.PACK, True, SINGLETON, Role.RECORDED, dto_wrapper=True),
+    Family("stratum", StratumConfig, Scope.PACK, True, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
+    Family(
+        "environment",
+        EnvironmentConfig,
+        Scope.PACK,
+        True,
+        SINGLETON,
+        Role.GATES_RESUME,
+        dto_wrapper=True,
+        validate=_validate_environment,
+        aliases={"meters": _field("name"), "affordances": _field("name")},
+    ),
+    Family(
+        "actions",
+        ActionsConfig,
+        Scope.PACK,
+        True,
+        SINGLETON,
+        Role.GATES_RESUME,
+        dto_wrapper=True,
+        aliases={"custom_actions": _field("name")},
+    ),
+    Family(
+        "brain",
+        BrainConfig,
+        Scope.PACK_REPLACEABLE_PER_LEVEL,
+        True,
+        SINGLETON,
+        Role.GATES_RESUME,
+        pack_field="pack_brain",
+        verify_on_export=True,
+    ),
+    Family(
+        "items",
+        ItemsCatalogConfig,
+        Scope.PACK,
+        False,
+        Catalog({"item_types": _field("id")}, frozenset({"version", "max_items_in_world", "max_items_per_agent"})),
+        Role.GATES_RESUME,
+        pack_field="items_catalog",
+        project_identity=lambda value, _: value if value.has_arena else None,
+    ),
+    Family(
+        "variables",
+        VariablesConfig,
+        Scope.PACK,
+        True,
+        Catalog({"declarations": _variable, "item_profiles": _profile}, frozenset({"version"})),
+        Role.GATES_RESUME,
+        entity_key=_variable_key,
+    ),
+    Family(
+        "effects",
+        EffectsConfig,
+        Scope.PACK,
+        False,
+        Catalog({"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects"})),
+        Role.GATES_RESUME,
+    ),
+    Family(
+        "transition_rules",
+        TransitionRulesConfig,
+        Scope.PACK,
+        False,
+        Catalog({"transition_rules": _field("id")}, frozenset({"version"})),
+        Role.GATES_RESUME,
+        project_identity=_resolved_rule_identity,
+    ),
+    Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
+    Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
+    Family(
+        "curriculum",
+        AuthoredCurriculumConfig,
+        Scope.LEVEL,
+        True,
+        SINGLETON,
+        Role.GATES_RESUME,
+        dto_wrapper=True,
+        lower=_lower_curriculum,
+    ),
+    Family(
+        "bars",
+        BarsV2Config,
+        Scope.LEVEL,
+        True,
+        Catalog({"meters": _field("name"), "cascades": _edge}, frozenset({"version"})),
+        Role.GATES_RESUME,
+        validate=_validate_meters,
+    ),
+    Family(
+        "affordances",
+        AffordancesV2Config,
+        Scope.LEVEL,
+        True,
+        Catalog({"affordances": _field("name")}, frozenset({"version"})),
+        Role.GATES_RESUME,
+    ),
+    Family("terminals", TerminalsConfig, Scope.LEVEL, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
+    Family("drive", DriveAsCodeConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME),
+    Family("arena", ArenaConfig, Scope.LEVEL, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True, verify_on_export=True),
+    Family("learner", LearnerConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
+    Family(
+        "run",
+        RunConfig,
+        Scope.LEVEL,
+        True,
+        SINGLETON,
+        Role.GATES_RESUME,
+        project_identity=lambda value, _: value.identity,
+        verify_on_export=True,
+    ),
+    Family("evaluation", EvaluationConfig, Scope.LEVEL, True, SINGLETON, Role.RECORDED, stamp_checkpoint=False, verify_on_export=True),
+    Family(
+        "items_appearance",
+        ItemsAppearanceConfig,
+        Scope.LEVEL,
+        False,
+        SINGLETON,
+        Role.GATES_RESUME,
+    ),
+)
+
+
+def scoped_families(level: bool) -> Iterable[Family[Any]]:
+    return (family for family in FAMILIES if family.scope.admits(level))
+
+
+def scope_values(parsed: Mapping[tuple[str | None, str], Decl[BaseModel]], scope: str | None) -> FamilyValues:
+    values: FamilyValues = {}
+    for family in scoped_families(scope is not None):
+        decl = parsed.get((scope, family.key))
+        if decl is None:
+            values[family.key] = None
+        else:
+            values[family.key] = decl.value
+    return values
+
+
+def typed_decl[M: BaseModel](declaration: Decl[BaseModel], model: type[M]) -> Decl[M]:
+    assert isinstance(declaration.value, model)
+    return cast("Decl[M]", declaration)
+
+
+def effective_values(pack: FamilyValues, level: FamilyValues) -> tuple[FamilyValues, frozenset[str]]:
+    result = dict(level)
+    replacements = set()
+    for family in scoped_families(True):
+        if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+            if result[family.key] is None:
+                result[family.key] = pack[family.key]
+            else:
+                replacements.add(family.key)
+    return result, frozenset(replacements)
+
+
+def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> FamilyHashes:
+    return {
+        family.hash_field(level): family.hash(values[family.key], ctx, level=level)
+        for family in scoped_families(level)
+        if family.identity is not Role.NONE
+    }
+
+
+def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
+    return _scope_hashes(values, ctx, level=True)
+
+
+def pack_hashes(pack: FamilyValues, primary: FamilyHashes, ctx: HashContext) -> FamilyHashes:
+    hashes = _scope_hashes(pack, ctx, level=False)
+    for family in scoped_families(False):
+        if family.identity is not Role.NONE and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+            key = family.hash_field(True)
+            hashes[key] = primary[key]
+    return hashes
+
+
+def artifact_hash_fields(level: bool) -> Iterable[tuple[str, Family[Any]]]:
+    for family in scoped_families(level):
+        if family.identity is not Role.NONE:
+            yield family.hash_field(level), family
+            if not level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+                yield family.hash_field(True), family
+
+
+def replacement_field(family: Family[Any]) -> str:
+    return f"{family.key}_replaced"
+
+
+def artifact_family_fields(level: bool) -> tuple[str, ...]:
+    return (
+        *(family.field(level) for family in scoped_families(level)),
+        *(key for key, _ in artifact_hash_fields(level)),
+        *(replacement_field(family) for family in scoped_families(level) if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL),
+    )
+
+
+def _cache_value(value: Any) -> Any:
+    """Lower a Python-mode model dump to MessagePack values without stringifying map keys."""
+    if isinstance(value, Enum):
+        return _cache_value(value.value)
+    if isinstance(value, dict):
+        return {_cache_value(key): _cache_value(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_cache_value(item) for item in value]
+    return value
+
+
+def encode_families(
+    values: FamilyValues,
+    hashes: FamilyHashes,
+    replacements: frozenset[str],
+    *,
+    level: bool,
+) -> dict[str, Any]:
+    encoded: dict[str, Any] = {}
+    for family in scoped_families(level):
+        value = values[family.key]
+        # Preserve authored presence: the variable schema, for example, distinguishes
+        # an absent initializer from an explicitly authored null reference.
+        if value is None:
+            encoded[family.field(level)] = None
+        else:
+            encoded[family.field(level)] = _cache_value(value.model_dump(by_alias=True, exclude_unset=True))
+        if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+            encoded[replacement_field(family)] = family.key in replacements
+    return {**encoded, **{key: hashes[key] for key, _ in artifact_hash_fields(level)}}
+
+
+def decode_families(
+    payload: Mapping[str, Any],
+    field_name: str,
+    *,
+    level: bool,
+) -> tuple[FamilyValues, FamilyHashes, frozenset[str]]:
+    values: FamilyValues = {}
+    hashes: FamilyHashes = {}
+    replacements = set()
+    for family in scoped_families(level):
+        field = family.field(level)
+        data = payload[field]
+        value = None
+        if data is not None:
+            value = family.schema.model_validate(data)
+        if value is None and family.required:
+            raise ValueError(f"{field_name}.{field}: required declaration cannot be null")
+        values[family.key] = value
+        if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+            replaced_field = replacement_field(family)
+            replaced = payload[replaced_field]
+            if not isinstance(replaced, bool):
+                raise ValueError(f"{field_name}.{replaced_field} must be a boolean")
+            if replaced:
+                replacements.add(family.key)
+    for key, family in artifact_hash_fields(level):
+        digest = payload[key]
+        if not isinstance(digest, str) and (digest is not None or family.required):
+            raise ValueError(f"{field_name}.{key}: expected a declaration hash")
+        hashes[key] = digest
+    return values, hashes, frozenset(replacements)
+
+
+@dataclass(frozen=True)
+class CheckpointField:
+    key: str
+    family: Family[Any]
+    role: Role
+    stored_at_level: bool
+
+    @property
+    def nullable(self) -> bool:
+        return not self.family.required
+
+
+def checkpoint_fields(level: bool) -> Iterable[CheckpointField]:
+    """Project the registry's declared roles onto checkpoint stamps."""
+    for family in scoped_families(level):
+        if family.identity is Role.NONE or not family.stamp_checkpoint:
+            continue
+        role = family.identity
+        if not level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+            role = Role.RECORDED
+        yield CheckpointField(family.hash_field(level), family, role, level)
+
+
+def resume_gate_hash(stamped_hashes: Mapping[str, str | None]) -> str:
+    """Hash the same registered identities for a compiled level or its checkpoint."""
+    return identity(
+        {
+            field.key: stamped_hashes[field.key]
+            for scoped_to_level in (False, True)
+            for field in checkpoint_fields(scoped_to_level)
+            if field.role is Role.GATES_RESUME
+        }
+    )

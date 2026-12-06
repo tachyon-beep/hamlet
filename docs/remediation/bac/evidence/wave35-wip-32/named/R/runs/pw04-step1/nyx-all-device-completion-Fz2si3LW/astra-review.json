@@ -1,7 +1,0 @@
-{
-  "candidate_tree": "0aae0dc42cabef339fa5330dfba48f4032fb546a",
-  "decision": "reject",
-  "scope": "Independent CPU CUDASeam public invocation probes",
-  "forwarding_observer": {"fault_devices": [0], "attempts": [0,1], "returned": true, "completion_failed": false, "poison": null},
-  "nested_completion_callback": {"attempts": [0,1,2], "nested_body_entered": true, "errors": ["first","child"], "poison": "child"}
-}

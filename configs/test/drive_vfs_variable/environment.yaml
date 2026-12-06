@@ -1,0 +1,14 @@
+environment:
+  version: "1.0"
+
+  meters:
+    - name: energy
+      description: Energy
+      range_type:
+        kind: minmax
+        clip: true
+
+  cascade_graph: []
+  modulation_graph: []
+  affordances:
+    - name: FOOD

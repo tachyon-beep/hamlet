@@ -5,9 +5,9 @@ This module owns no episode lifecycle or generator cursor. A world's draws depen
 only on that identity, tick, stable site, call ordinal and within-world element.
 Changing lane order, batch size or another world's context cannot change its keys.
 
-The versioned simulator/VFS domain is separate from learner/provider RNG. This is
-a direct draw-domain guarantee, not a claim about ambient simulator spawn/layout
-randomness. Uniform and Box-Muller normal draws retain the full joined context
+The versioned simulator/VFS domain is separate from learner/provider RNG. The
+registry's random initial values draw here too, each variable under its own site.
+Uniform and Box-Muller normal draws retain the full joined context
 shape, float32 outputs and device-local vectorized integer mixing. Shared rule
 condition prefixes retain identical draws across that rule's writes.
 """
@@ -23,7 +23,7 @@ from typing import Any
 
 import torch
 
-__all__ = ["DrawInstant", "DrawStream", "VFSRandomness", "VFSWorldContext", "reference_uniform"]
+__all__ = ["DrawInstant", "DrawStream", "VFSRandomness", "VFSWorldContext", "counter_uniforms", "reference_uniform"]
 
 _DOMAIN = "townlet.simulator.vfs.world-draw.v1"
 _STATE_SCHEMA = "vfs-world-random-v1"
@@ -96,9 +96,38 @@ class VFSWorldContext:
             _nonnegative_integer(sequence, "world episode sequence")
 
 
-def _world_key(seed: int, world_id: str, sequence: int) -> int:
-    encoded = json.dumps([_DOMAIN, seed, world_id, sequence], ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+def _world_key(seed: int, world_id: str, sequence: int, *, domain: str) -> int:
+    encoded = json.dumps([domain, seed, world_id, sequence], ensure_ascii=True, separators=(",", ":")).encode("utf-8")
     return int.from_bytes(hashlib.blake2b(encoded, digest_size=8).digest(), "little")
+
+
+def counter_uniforms(*, domain: str, context: VFSWorldContext, counters: torch.Tensor, draws: int) -> torch.Tensor:
+    """``[worlds, draws]`` float32 uniforms in ``[0, 1)`` for a non-VFS owner's own versioned domain.
+
+    World ``w``'s row is a pure function of ``(domain, training seed, world ID, episode
+    sequence, counters[w])``: no generator, no cursor, and nothing read from any other
+    lane. The owner picks a counter that advances with that world's own use of the draw.
+    """
+    if type(domain) is not str or not domain or domain == _DOMAIN:
+        raise ValueError("counter draws require the caller's own nonempty domain")
+    if not isinstance(context, VFSWorldContext):
+        raise ValueError("counter draws require an explicit world context")
+    if type(draws) is not int or draws <= 0:
+        raise ValueError("counter draws require a positive draw count")
+    worlds = len(context.world_ids)
+    if not isinstance(counters, torch.Tensor) or counters.dtype != torch.int64 or counters.shape != (worlds,) or bool((counters < 0).any()):
+        raise ValueError("counter draws require one non-negative int64 counter per world")
+    keys = torch.tensor(
+        [
+            _signed(_world_key(context.training_seed, world_id, sequence, domain=domain))
+            for world_id, sequence in zip(context.world_ids, context.world_episode_seqs, strict=True)
+        ],
+        device=counters.device,
+        dtype=torch.int64,
+    )
+    element = torch.arange(draws, device=counters.device, dtype=torch.int64).unsqueeze(0)
+    bits = _shr(_mix64_tensor(_mix64_tensor(keys ^ counters).unsqueeze(1) ^ element), 64 - _UNIFORM_BITS)
+    return (bits.to(torch.float64) / float(1 << _UNIFORM_BITS)).to(torch.float32)
 
 
 def reference_uniform(
@@ -108,7 +137,7 @@ def reference_uniform(
     VFSWorldContext(training_seed=training_seed, world_ids=(world_id,), world_episode_seqs=(world_episode_seq,))
     for name, value in (("tick", tick), ("ordinal", ordinal), ("element", element)):
         _nonnegative_integer(value, name)
-    instant_key = _mix64(_world_key(training_seed, world_id, world_episode_seq) ^ tick)
+    instant_key = _mix64(_world_key(training_seed, world_id, world_episode_seq, domain=_DOMAIN) ^ tick)
     z = _mix64(_site_key(instant_key, site, ordinal) ^ element)
     return (z >> (64 - _UNIFORM_BITS)) / float(1 << _UNIFORM_BITS)
 
@@ -127,7 +156,7 @@ class VFSRandomness:
             self,
             "_world_keys",
             tuple(
-                _world_key(self.context.training_seed, world_id, sequence)
+                _world_key(self.context.training_seed, world_id, sequence, domain=_DOMAIN)
                 for world_id, sequence in zip(self.context.world_ids, self.context.world_episode_seqs, strict=True)
             ),
         )

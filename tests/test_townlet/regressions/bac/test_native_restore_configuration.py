@@ -18,14 +18,12 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.exploration_policy import IntrinsicTransitionContext, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.icm import ICMExploration
+from townlet.exploration.adaptive_intrinsic import ADAPTIVE_STATE_SCHEMA, AdaptiveIntrinsicExploration
+from townlet.exploration.icm import ICM_STATE_SCHEMA, ICMExploration
 from townlet.exploration.provider_factory import make_backend
-from townlet.exploration.rnd import RNDExploration
+from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA, RNDExploration
 from townlet.exploration.world_curiosity_state import ServiceClock, WorldCuriosityDescriptor, WorldRNGState
 from townlet.universe.compiler import UniverseCompiler
 
@@ -59,39 +57,8 @@ class IdentityObservation:
 
 
 def _factory(level: Any, family: str, scope: str, *, feature_dim: int = 128) -> NativeRig:
-    drive_data = level.drive.intrinsic.model_dump()
-    drive_data["strategy"] = family
-    drive = IntrinsicStrategyConfig.model_validate(drive_data)
-    training_data = deepcopy(level.training.model_dump())
-    training_data["replay_buffer"]["batch_size"] = 2
-    training_data["intrinsic"]["rnd"]["feature_dim"] = feature_dim
-    training_data["intrinsic"]["rnd"]["learning_rate"] = 0.001
-    training_data["intrinsic"]["initial_weight"] = 0.4
-    training_data["intrinsic"]["survival_window"] = 10
-    training_data["intrinsic"]["min_survival_fraction"] = 0.01
-    training_data["intrinsic"]["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training_data["training_loop"]["max_steps_per_episode"] = 20
-    training = TrainingV2Config.model_validate(training_data)
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": scope, "seed_policy": "world_id_derived_v1" if scope == "per_world" else "legacy_shared_v1"},
-            "provider_parameter_source": "training",
-            "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-            "providers": {
-                "count_based": {"quantization_width": 0.125, "max_entries": 4},
-                "icm": {
-                    "feature_dim": 4,
-                    "hidden_dim": 8,
-                    "learning_rate": 0.001,
-                    "inverse_weight": 0.8,
-                    "forward_weight": 0.2,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                },
-            },
-        }
-    )
-    policy = resolve_exploration_policy(drive, training, options)
+    drive = declare_intrinsic(family, scope=scope, feature_dim=4 if family == "icm" else feature_dim, min_survival_fraction=0.01)
+    policy = resolve_exploration_policy(drive, behaviour=level.learner.behaviour, worlds=level.run.identity.worlds, max_episode_length=20)
     obs_dim, action_dim = level.token_spec.total_dims, level.action_metadata.total_actions
     rng = descriptor = world_id = None
     if scope == "per_world":
@@ -215,7 +182,7 @@ def _identities(backend: Any) -> IdentityObservation:
             for key in ("predecessor", "successor"):
                 references[f"pending.row.{index}.{key}"] = row[key]
     else:
-        references.update(buffer=native.obs_buffer, reward_rms=native.reward_rms, service_options=native.service_options)
+        references.update(buffer=native.obs_buffer, reward_rms=native.reward_rms)
         for index, row in enumerate(native.obs_buffer):
             references[f"buffer.row.{index}"] = row
     if isinstance(backend, AdaptiveIntrinsicExploration):
@@ -279,7 +246,7 @@ def _direct_observe(backend: Any) -> tuple[Any, ...]:
             native.embed_dim,
             native.obs_buffer,
             native.step_counter,
-            None if native.service_options is None else native.service_options.model_dump(),
+            native._pending_capacity,
             native._admitted_rows,
             native._consumed_rows,
             native._dropped_rows,
@@ -419,10 +386,10 @@ def _assert_recipe(backend: Any, state: dict[str, Any]) -> None:
         _equal(group["options"], {key: value for key, value in payload.items() if key != "params"})
     if isinstance(backend, AdaptiveIntrinsicExploration):
         assert "adam_restore_recipe" not in state
-        assert state["schema"] == "adaptive-intrinsic-state-v4"
-    assert record["schema"] == ("icm-state-v4" if isinstance(backend, ICMExploration) else "rnd-state-v4")
+        assert state["schema"] == ADAPTIVE_STATE_SCHEMA
+    assert record["schema"] == (ICM_STATE_SCHEMA if isinstance(backend, ICMExploration) else RND_STATE_SCHEMA)
     if not isinstance(backend, ICMExploration):
-        assert record["predictor_service"]["version"] == 3
+        assert record["predictor_service"]["version"] == RND_SERVICE_VERSION
 
 
 def _restore(source: NativeRig, receiver: NativeRig) -> NativeRig:
@@ -849,7 +816,7 @@ def test_rnd_invalid_group_configuration_refused(compiled_native_level: Any, sco
     elif case == "bad_offset":
         record["predictor_service"]["optimizer_step_offset"] += 1
     else:
-        record["predictor_service"]["options"]["max_updates_per_tick"] += 1
+        record["predictor_service"]["pending_capacity"] += 1
     _refuse_purely(receiver, state)
 
 

@@ -1,23 +1,24 @@
-"""Sequence storage: real windows, owned legality and preserved old inspection."""
+"""Sequence storage: real windows and owned legality."""
 
 import copy
-import hashlib
 import random
 
 import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import ReplayOptions
-from townlet.exploration.rng_custody import process_rng_domain
-from townlet.training import historical_checkpoint as history
-from townlet.training.replay_contract import HistoricalLegalityUnavailable, ReplayRequest
-from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+from townlet.training.replay_contract import (
+    AnchorTransitionPriority,
+    HistoricalLegalityUnavailable,
+    SequentialPrioritizedReplayPolicy,
+    SequentialReplayRequest,
+    SequentialUniformReplayPolicy,
+)
+from townlet.training.sequential_replay_buffer import SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION, SequentialReplayBuffer
 
 DEVICE = torch.device("cpu")
-COMPONENTS = ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping")
 OLD_KEYS = {"replay_kind", "format_version", "capacity", "num_transitions", "episodes"}
-CURRENT_KEYS = OLD_KEYS | {"action_dim", "legality_mode", "replay_options", "next_episode_id", "next_transition_id", "historical_archives"}
+CURRENT_KEYS = OLD_KEYS | {"action_dim", "legality_mode", "replay_options", "next_episode_id", "next_transition_id"}
 
 
 def api(owner, name):
@@ -26,14 +27,12 @@ def api(owner, name):
     return method
 
 
-def options(window, retention, objective, adapter, sampling):
-    return ReplayOptions(
-        sampling_mode=sampling,
-        uniform_sequence_adapter=adapter,
+def options(window, retention, objective):
+    return SequentialUniformReplayPolicy(
+        type="sequential_uniform",
         sequence_mode=window,
         retention_mode=retention,
         sequence_objective=objective,
-        priority_reduction="max_abs",
     )
 
 
@@ -42,7 +41,7 @@ def qualified(capacity, policy, legality):
 
 
 def request(policy, batch, length, minimum):
-    return ReplayRequest(batch, length, minimum, policy.sampling_mode, policy.sequence_mode, policy.sequence_objective)
+    return SequentialReplayRequest(batch, minimum, length, policy)
 
 
 def episode(numbers, components, terminal):
@@ -57,8 +56,6 @@ def episode(numbers, components, terminal):
         "next_observations": obs + 1000,
         "dones": done,
     }
-    if components:
-        result["rewards_extrinsic"] = values * 10 + 7
     masks = torch.zeros((len(numbers), 3), dtype=torch.bool)
     for index, number in enumerate(numbers):
         if not done[index]:
@@ -98,7 +95,6 @@ def catalog(*inputs):
 
 
 def check_batch(batch, allowed, rows, objective):
-    selected_presence = {name: False for name in COMPONENTS}
     for index, length in enumerate(batch.lengths.tolist()):
         codes = tuple(int(value) for value in batch.observations[index, :length, 0].tolist())
         assert codes in allowed
@@ -110,22 +106,6 @@ def check_batch(batch, allowed, rows, objective):
             for name in ("observations", "actions", "rewards", "next_observations", "dones"):
                 equal(getattr(batch, name)[index, step], data[name])
             equal(batch.next_action_masks[index, step], masks)
-            for name in COMPONENTS:
-                present = name in data
-                assert getattr(batch, f"{name}_present")[index, step].item() == present
-                selected_presence[name] |= present
-                value = getattr(batch, name)
-                if present:
-                    equal(value[index, step], data[name])
-                elif value is not None:
-                    assert value[index, step].item() == 0
-        for name in COMPONENTS:
-            assert not getattr(batch, f"{name}_present")[index, length:].any()
-            value = getattr(batch, name)
-            if value is not None:
-                assert not value[index, length:].any()
-    for name, present in selected_presence.items():
-        assert (getattr(batch, name) is not None) == present
     assert batch.weights.dtype == torch.float64
     equal(batch.weights.cpu().numpy(), batch.sampling.weights)
     equal(batch.unit_ids.cpu().numpy(), batch.sampling.indices)
@@ -138,20 +118,17 @@ def old_state(interior):
         data["dones"][1] = True
     owner.store_episode(data)
     state = owner.serialize()
-    assert state["format_version"] == 5 and state["replay_kind"] == "sequential" and set(state) == OLD_KEYS
-    assert set(state["episodes"][0]) == {"observations", "actions", "rewards", "next_observations", "dones", *COMPONENTS}
+    assert state["format_version"] == 6 and state["replay_kind"] == "sequential" and set(state) == OLD_KEYS
+    assert set(state["episodes"][0]) == {"observations", "actions", "rewards", "next_observations", "dones"}
     return owner, state
 
 
-def load_mode(owner, state, mode):
-    return api(owner, "load_for_mode")(state, requested_mode=mode, lineage=None)
-
-
-def test_legacy_postterminal_sampling_and_strict5_inspection_remain_callable(monkeypatch):
+def test_legacy_postterminal_sampling_remains_callable_and_its_transport_has_no_restore(monkeypatch):
     owner, state = old_state(True)
     before = copy.deepcopy(state)
     rng = (random.getstate(), np.random.get_state(), torch.get_rng_state().clone())
-    owner.validate_serialized(state, expected_obs_dim=2)
+    with pytest.raises(ValueError, match="format_version"):
+        owner.validate_serialized(state, expected_obs_dim=2)
     equal(state, before)
     equal((random.getstate(), np.random.get_state(), torch.get_rng_state()), rng)
     monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[0]])
@@ -160,9 +137,6 @@ def test_legacy_postterminal_sampling_and_strict5_inspection_remain_callable(mon
     assert batch["mask"].tolist() == [[True, True, False]] * 4
     assert batch["observations"][:, :, 0].tolist() == [[30, 31, 32]] * 4
     equal(batch["next_observations"][0], before["episodes"][0]["next_observations"])
-    damaged = copy.deepcopy(before)
-    damaged["episodes"][0]["actions"][0] = -1
-    owner.validate_serialized(damaged, expected_obs_dim=2)  # Structural inspection, not valid-action learning.
     equal(owner.serialize(), before)
     assert len(owner) == 1 and owner.num_transitions == 3
 
@@ -185,7 +159,7 @@ def test_legacy_input_and_serialized_tensors_are_owned(monkeypatch):
 
 def test_sixteen_short_episodes_do_not_crash():
     for mode in ("fixed_full", "adaptive_prefix"):
-        policy = options(mode, "whole_episode", "window_mean", "legacy_episode_length_with_replacement", "successive_without_replacement")
+        policy = options(mode, "whole_episode", "window_mean")
         owner = qualified(40, policy, "captured")
         inputs = [store(owner, [10 * number, 10 * number + 1], True, False) for number in range(16)]
         asked = request(policy, 16, 3, 32)
@@ -203,9 +177,8 @@ def test_sixteen_short_episodes_do_not_crash():
             check_batch(batch, allowed, catalog(*inputs), "window_mean")
 
 
-@pytest.mark.parametrize("adapter", ["legacy_episode_length_with_replacement", "uniform_windows_with_replacement"])
-def test_capacity15_has_viable_two_step_windows(adapter):
-    policy = options("fixed_full", "whole_episode", "window_mean", adapter, "successive_without_replacement")
+def test_capacity15_has_viable_two_step_windows():
+    policy = options("fixed_full", "whole_episode", "window_mean")
     owner = qualified(15, policy, "captured")
     inputs = [store(owner, [10 * number, 10 * number + 1], False, False) for number in range(16)]
     asked = request(policy, 16, 2, 14)
@@ -215,13 +188,11 @@ def test_capacity15_has_viable_two_step_windows(adapter):
     batch = api(owner, "sample_batch")(asked, lineage=None)
     check_batch(batch, allowed, catalog(*inputs), "window_mean")
     assert len(set(batch.unit_ids.tolist())) < 16  # B>M necessarily repeats actual units.
-    assert batch.sampling.mode == adapter and batch.sampling.population_size == 7
+    assert batch.sampling.population_size == 7
 
 
 def test_capacity1_adaptive_retains_one_real_row():
-    policy = options(
-        "adaptive_prefix", "transition_tail", "anchor_transition", "legacy_episode_length_with_replacement", "independent_with_replacement"
-    )
+    policy = options("adaptive_prefix", "transition_tail", "anchor_transition")
     owner = qualified(1, policy, "captured")
     source = store(owner, [0, 1, 2], True, True)
     asked = request(policy, 4, 8, 1)
@@ -232,12 +203,12 @@ def test_capacity1_adaptive_retains_one_real_row():
     check_batch(batch, {(2,)}, catalog(source), "anchor_transition")
     state = owner.serialize()
     assert state["episodes"][0]["start_offset"] == 2 and state["episodes"][0]["original_length"] == 3
-    fixed = options("fixed_full", "transition_tail", "window_mean", "uniform_windows_with_replacement", "successive_without_replacement")
+    fixed = options("fixed_full", "transition_tail", "window_mean")
     target = qualified(1, fixed, "captured")
     store(target, [3], False, False)
     impossible = api(target, "readiness")(request(fixed, 1, 8, 1000))
-    assert not impossible.ready and impossible.reason == "capacity_window_impossible" and impossible.retained_transitions == 1
-    whole = options("adaptive_prefix", "whole_episode", "window_mean", "uniform_windows_with_replacement", "successive_without_replacement")
+    assert not impossible.ready and impossible.reason == "warmup" and impossible.retained_transitions == 1
+    whole = options("adaptive_prefix", "whole_episode", "window_mean")
     complete = qualified(1, whole, "captured")
     store(complete, [4, 5], False, False)
     assert complete.retained_transitions == 0  # Complete-episode selection remains available.
@@ -245,13 +216,13 @@ def test_capacity1_adaptive_retains_one_real_row():
 
 @pytest.mark.parametrize("objective", ["window_mean", "anchor_transition"])
 def test_fragment_masks_stable_ids_and_current6_resume(objective):
-    policy = options("adaptive_prefix", "transition_tail", objective, "uniform_windows_with_replacement", "successive_without_replacement")
+    policy = options("adaptive_prefix", "transition_tail", objective)
     owner = qualified(4, policy, "captured")
     first = store(owner, [0, 1, 2], True, False)
     original_ids = owner.serialize()["episodes"][0]["transition_ids"].clone()
     second = store(owner, [10, 11, 12], False, True)
     state = owner.serialize()
-    assert set(state) == CURRENT_KEYS and state["format_version"] == 6
+    assert set(state) == CURRENT_KEYS and state["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
     assert state["num_transitions"] == 4 and state["action_dim"] == 3 and state["legality_mode"] == "captured"
     fragment = state["episodes"][0]
     assert fragment["start_offset"] == 2 and fragment["original_length"] == 3
@@ -266,7 +237,7 @@ def test_fragment_masks_stable_ids_and_current6_resume(objective):
     equal(owner.serialize(), before)
     target = qualified(4, policy, "captured")
     store(target, [99], True, False)
-    load_mode(target, state, "recorded_full_resume")
+    target.load_from_serialized(state, lineage=None)
     equal(target.serialize(), before)
     state["episodes"][0]["next_action_masks"].fill_(False)
     equal(target.serialize(), before)
@@ -288,10 +259,8 @@ def test_fragment_masks_stable_ids_and_current6_resume(objective):
 
 
 @pytest.mark.parametrize("mode", ["fixed_full", "adaptive_prefix"])
-@pytest.mark.parametrize("adapter", ["legacy_episode_length_with_replacement", "uniform_windows_with_replacement"])
-@pytest.mark.parametrize("sampling", ["successive_without_replacement", "independent_with_replacement"])
-def test_actual_sequence_proposals_and_receipt_weights(mode, adapter, sampling):
-    policy = options(mode, "whole_episode", "window_mean", adapter, sampling)
+def test_actual_sequence_proposals_and_receipt_weights(mode):
+    policy = options(mode, "whole_episode", "window_mean")
     owner = qualified(10, policy, "captured")
     store(owner, [0, 1, 2], True, False)
     store(owner, [10, 11, 12, 13, 14], False, False)
@@ -313,8 +282,6 @@ def test_actual_sequence_proposals_and_receipt_weights(mode, adapter, sampling):
     if mode == "fixed_full":
         assert set(endpoints.tolist()) == {2, 12, 13, 14}
         expected_p = np.full(4096, 0.25, dtype=np.float64)
-        if adapter == "legacy_episode_length_with_replacement":
-            expected_p = np.where(endpoints == 2, 3 / 8, 5 / 24)
         population = 4
     else:
         assert set(endpoints.tolist()) == {0, 1, 2, 10, 11, 12, 13, 14}
@@ -326,32 +293,24 @@ def test_actual_sequence_proposals_and_receipt_weights(mode, adapter, sampling):
         frequency = float(np.mean(endpoints == endpoint))
         proposal = float(expected_p[np.flatnonzero(endpoints == endpoint)[0]])
         assert abs(frequency - proposal) < 0.04
-    assert batch.sampling.mode == adapter and batch.sampling.objective_unit == "window"
+    assert not hasattr(batch.sampling, "mode") and batch.sampling.objective_unit == "window"
     assert batch.sampling.population_size == population
-    nonuniform = mode == "fixed_full" and adapter == "legacy_episode_length_with_replacement"
-    assert batch.sampling.weight_rule == ("inverse_population_proposal" if nonuniform else "uniform")
+    assert batch.sampling.weight_rule == "uniform"
     equal(batch.weights.cpu().numpy(), batch.sampling.weights)
     assert len(set(batch.unit_ids.tolist())) == population
 
 
-def test_component_presence_and_unconstrained_adapter(monkeypatch):
-    policy = options(
-        "fixed_full", "whole_episode", "anchor_transition", "legacy_episode_length_with_replacement", "successive_without_replacement"
-    )
+def test_reward_sampling_and_unconstrained_adapter(monkeypatch):
+    policy = options("fixed_full", "whole_episode", "anchor_transition")
     owner = qualified(10, policy, "captured")
     first = store(owner, [0, 1], True, False)
     second = store(owner, [10, 11], False, False)
     choices = iter([0, 1, 0, 1])
-    monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[next(choices)]])
-    monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
+    monkeypatch.setattr(random, "choice", lambda windows: windows[next(choices)])
     batch = api(owner, "sample_batch")(request(policy, 4, 2, 4), lineage=None)
     check_batch(batch, {(0, 1), (10, 11)}, catalog(first, second), "anchor_transition")
-    assert batch.rewards_extrinsic_present.tolist() == [[True, True], [False, False]] * 2
+    assert batch.rewards.tolist() == [[0.25, 1.25], [10.25, 11.25]] * 2
     assert batch.sampling.objective_unit == "anchor_transition"
-    choices = iter([0])
-    all_present = api(owner, "sample_batch")(request(policy, 1, 2, 0), lineage=None)
-    assert all_present.rewards_extrinsic_present.all()
-    equal(all_present.rewards_extrinsic[0], first[0]["rewards_extrinsic"])
     unconstrained = qualified(10, policy, "unconstrained")
     unconstrained.store_episode(episode([20, 21], False, False)[0])
     choices = iter([0])
@@ -369,9 +328,7 @@ def test_component_presence_and_unconstrained_adapter(monkeypatch):
     "defect", ["mask_dtype", "mask_width", "mask_count", "unrecorded", "empty_live", "negative_action", "action", "interior", "nan"]
 )
 def test_captured_admission_refuses_atomically(defect):
-    policy = options(
-        "adaptive_prefix", "transition_tail", "anchor_transition", "uniform_windows_with_replacement", "successive_without_replacement"
-    )
+    policy = options("adaptive_prefix", "transition_tail", "anchor_transition")
     owner = qualified(10, policy, "captured")
     store(owner, [20, 21], True, False)
     before = owner.serialize()
@@ -394,7 +351,7 @@ def test_captured_admission_refuses_atomically(defect):
     elif defect == "interior":
         data["dones"][0] = True
     else:
-        data["rewards_extrinsic"][0] = float("nan")
+        data["rewards"][0] = float("nan")
     source = copy.deepcopy((data, masks, recorded))
     with pytest.raises(ValueError):
         api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=recorded)
@@ -408,126 +365,9 @@ def test_captured_admission_refuses_atomically(defect):
         equal(recorded, source[2])
 
 
-def test_sequence5_interior_terminal_archive_fidelity(tmp_path, monkeypatch):
-    legacy, state = old_state(True)
-    before = copy.deepcopy(state)
-    legacy.validate_serialized(state, expected_obs_dim=2)
-    monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[0]])
-    monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
-    assert legacy.sample_sequences(1, 3, lineage=None)["mask"].tolist() == [[True, True, False]]
-    source = tmp_path / "original-sequential5.pt"
-    torch.save(state, source)
-    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    loaded = torch.load(source, weights_only=False)
-    archive = history.archive_standalone_replay(loaded)
-    assert archive.archived_row_count == 3
-    assert archive.source_formats == {"scope": "standalone_replay", "replay": 5, "replay_kind": "sequential"}
-    assert archive.reward_semantics == "historical_recorded_pre_fix" and archive.approval_reference == history.APPROVAL_REFERENCE
-    equal(archive.original_state, before)
-    queried = archive.query_rows(offset=0, limit=3)
-    for name in ("observations", "actions", "rewards", "next_observations", "dones", "rewards_extrinsic"):
-        equal(queried[name], before["episodes"][0][name])
-    assert queried["episode_ids"].tolist() == [0, 0, 0]
-    receipt = archive.export(tmp_path / "export.pt")
-    equal(torch.load(receipt.destination, weights_only=False), before)
-    assert receipt.row_count == 3 and receipt.source_digest == archive.source_digest
-    loaded["episodes"][0]["observations"].fill_(-99)
-    queried["next_observations"].fill_(-99)
-    equal(archive.original_state, before)
-    assert hashlib.sha256(source.read_bytes()).hexdigest() == source_digest
-
-
-def test_old5_auto_import_archives_instead_of_activating_rows():
-    _, state = old_state(False)
-    owner = SequentialReplayBuffer(10, DEVICE)
-    owner.load_from_serialized(state, lineage=None)
-    assert owner.num_transitions == 0 and len(owner) == 0, "approved old5 import must archive and start fresh"
-    assert owner.retained_transitions == 0
-    equal(owner.historical_archives[0].original_state, state)
-    with pytest.raises(ValueError):
-        owner.sample_sequences(1, 1, lineage=None)
-    second = SequentialReplayBuffer(10, DEVICE)
-    validated = second.validate_serialized(state, expected_obs_dim=2)
-    second.load_prepared(second.materialize_validated(validated, lineage=None), lineage=None)
-    assert second.num_transitions == 0 and second.retained_transitions == 0
-    equal(second.historical_archives[0].original_state, state)
-
-
-def test_old5_modes_fresh_readiness_and_current6_with_history_resume():
-    policy = options(
-        "adaptive_prefix", "transition_tail", "anchor_transition", "uniform_windows_with_replacement", "successive_without_replacement"
-    )
-    owner = qualified(10, policy, "captured")
-    store(owner, [90], True, False)
-    before = owner.serialize()
-    _, old = old_state(True)
-    frozen_old = copy.deepcopy(old)
-    with pytest.raises(HistoricalLegalityUnavailable):
-        load_mode(owner, old, "recorded_full_resume")
-    equal(owner.serialize(), before)
-    equal(old, frozen_old)
-    owner.load_from_serialized(old, lineage=None)
-    assert owner.retained_transitions == owner.num_transitions == 0
-    equal(owner.historical_archives[0].original_state, frozen_old)
-    fresh = api(owner, "readiness")(request(policy, 4, 3, 1000))
-    assert not fresh.ready and fresh.reason == "warmup" and fresh.sampleable_units == 0
-    new = store(owner, [0, 1], True, False)
-    warming = api(owner, "readiness")(request(policy, 1, 3, 1000))
-    assert not warming.ready and warming.reason == "warmup" and warming.retained_transitions == 2
-    batch = api(owner, "sample_batch")(request(policy, 8, 3, 0), lineage=None)
-    check_batch(batch, {(0,), (0, 1)}, catalog(new), "anchor_transition")
-    current = owner.serialize()
-    target = qualified(10, policy, "captured")
-    store(target, [80, 81], False, False)
-    load_mode(target, current, "recorded_full_resume")
-    equal(target.serialize(), current)
-    second = qualified(10, policy, "captured")
-    second.load_from_serialized(target.serialize(), lineage=None)
-    equal(second.serialize(), current)
-    assert second.retained_transitions == 2 and len(second.historical_archives) == 1
-    with pytest.raises(ValueError):
-        load_mode(target, current, "archived_history_fresh_episode")
-    equal(target.serialize(), current)
-    current["historical_archives"][0]["original_state"]["episodes"][0]["rewards"].fill_(-99)
-    equal(target.serialize(), second.serialize())
-    next_id = target.serialize()["next_transition_id"]
-    target.clear()
-    assert target.retained_transitions == 0 and len(target.historical_archives) == 1
-    equal(target.historical_archives[0].original_state, frozen_old)
-    store(target, [10], False, False)
-    assert target.serialize()["episodes"][0]["transition_ids"].min() >= next_id
-
-
-@pytest.mark.parametrize("defect", ["unknown", "version", "kind", "capacity", "count", "width", "dtype", "nan"])
-def test_old5_pure_validation_remains_strict(defect):
-    owner, good = old_state(True)
-    damaged = copy.deepcopy(good)
-    if defect == "unknown":
-        damaged["extra"] = 1
-    elif defect == "version":
-        damaged["format_version"] = 4
-    elif defect == "kind":
-        damaged["replay_kind"] = "standard"
-    elif defect == "capacity":
-        damaged["capacity"] = 11
-    elif defect == "count":
-        damaged["num_transitions"] = 2
-    elif defect == "width":
-        damaged["episodes"][0]["next_observations"] = torch.zeros((3, 3))
-    elif defect == "dtype":
-        damaged["episodes"][0]["actions"] = damaged["episodes"][0]["actions"].float()
-    else:
-        damaged["episodes"][0]["rewards"][0] = float("nan")
-    with pytest.raises(ValueError):
-        owner.validate_serialized(damaged, expected_obs_dim=2)
-    equal(owner.serialize(), good)
-
-
-@pytest.mark.parametrize("defect", ["unknown", "short", "width", "mask", "recorded", "id", "counter", "fragment", "component", "options"])
+@pytest.mark.parametrize("defect", ["unknown", "short", "width", "mask", "recorded", "id", "counter", "fragment", "reward", "options"])
 def test_current6_restore_refuses_atomically(defect):
-    policy = options(
-        "adaptive_prefix", "transition_tail", "window_mean", "uniform_windows_with_replacement", "successive_without_replacement"
-    )
+    policy = options("adaptive_prefix", "transition_tail", "window_mean")
     owner = qualified(10, policy, "captured")
     store(owner, [0, 1], True, False)
     before = owner.serialize()
@@ -549,8 +389,8 @@ def test_current6_restore_refuses_atomically(defect):
         damaged["next_transition_id"] = int(row["transition_ids"].max())
     elif defect == "fragment":
         row["start_offset"] = row["original_length"]
-    elif defect == "component":
-        row["rewards_extrinsic"] = row["rewards_extrinsic"][:-1]
+    elif defect == "reward":
+        row["rewards"] = row["rewards"][:-1]
     else:
         damaged["replay_options"] = {**policy.model_dump(), "sequence_mode": None}
     frozen = copy.deepcopy(damaged)
@@ -560,262 +400,50 @@ def test_current6_restore_refuses_atomically(defect):
     equal(damaged, frozen)
 
 
-def test_archive_preparation_dedup_corruption_and_late_failure_are_atomic(monkeypatch):
-    policy = options(
-        "adaptive_prefix", "transition_tail", "window_mean", "uniform_windows_with_replacement", "successive_without_replacement"
-    )
-    owner = qualified(10, policy, "captured")
-    store(owner, [0, 1], True, False)
-    before = owner.serialize()
-    _, old = old_state(False)
-    standalone = history.archive_standalone_replay(old)
-    other_legacy = SequentialReplayBuffer(10, DEVICE)
-    other_legacy.store_episode(episode([80, 81], False, False)[0])
-    other = history.archive_standalone_replay(other_legacy.serialize())
-    candidate = api(owner, "prepare_archived_import")((standalone, other, standalone), expected_obs_dim=2, lineage=None)
-    equal(owner.serialize(), before)
-    owner.load_prepared(candidate, lineage=None)
-    assert owner.retained_transitions == 0 and len(owner.historical_archives) == 2
-    assert {archive.source_digest for archive in owner.historical_archives} == {standalone.source_digest, other.source_digest}
-    store(owner, [10], False, False)
-    current = owner.serialize()
-    damaged = copy.deepcopy(current)
-    damaged["historical_archives"][0]["original_state"]["episodes"][0]["rewards"][0] += 1
-    with pytest.raises(ValueError):
-        owner.load_from_serialized(damaged, lineage=None)
-    equal(owner.serialize(), current)
-    real_materialize = owner._materialize_serialized
-
-    def fail_after_real_preparation(validated):
-        real_materialize(validated)
-        raise OSError("late sequence materialization failure")
-
-    monkeypatch.setattr(owner, "_materialize_serialized", fail_after_real_preparation)
-    with pytest.raises(OSError, match="late sequence materialization"):
-        owner.load_from_serialized(current, lineage=None)
-    equal(owner.serialize(), current)
-
-
 def test_empty_current6_and_conflicting_requests_preserve_configured_identity():
-    policy = options(
-        "adaptive_prefix", "transition_tail", "anchor_transition", "uniform_windows_with_replacement", "successive_without_replacement"
-    )
+    policy = options("adaptive_prefix", "transition_tail", "anchor_transition")
     owner = qualified(10, policy, "captured")
     empty = owner.serialize()
-    assert set(empty) == CURRENT_KEYS and empty["format_version"] == 6
+    assert set(empty) == CURRENT_KEYS and empty["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
     assert empty["action_dim"] == 3 and empty["legality_mode"] == "captured"
-    assert empty["num_transitions"] == 0 and empty["episodes"] == [] and empty["historical_archives"] == []
+    assert empty["num_transitions"] == 0 and empty["episodes"] == []
     store(owner, [0], False, False)
-    load_mode(owner, empty, "recorded_full_resume")
+    owner.load_from_serialized(empty, lineage=None)
     equal(owner.serialize(), empty)
     ready = api(owner, "readiness")(request(policy, 1, 3, 0))
     assert not ready.ready and ready.reason == "window_unavailable" and ready.sampleable_units == 0
     for conflict in (
-        ReplayRequest(1, 3, 0, "independent_with_replacement", "adaptive_prefix", "anchor_transition"),
-        ReplayRequest(1, 3, 0, "successive_without_replacement", "fixed_full", "anchor_transition"),
-        ReplayRequest(1, 3, 0, "successive_without_replacement", "adaptive_prefix", "window_mean"),
+        request(
+            SequentialPrioritizedReplayPolicy(
+                type="sequential_prioritized",
+                sampling_mode="independent_with_replacement",
+                sequence_mode="adaptive_prefix",
+                retention_mode=policy.retention_mode,
+                sequence_objective=AnchorTransitionPriority(type="anchor_transition"),
+            ),
+            1,
+            3,
+            0,
+        ),
+        request(policy.model_copy(update={"sequence_mode": "fixed_full"}), 1, 3, 0),
+        request(policy.model_copy(update={"sequence_objective": "window_mean"}), 1, 3, 0),
     ):
         with pytest.raises(ValueError):
             api(owner, "readiness")(conflict)
     with pytest.raises(ValueError):
-        api(SequentialReplayBuffer, "for_replay")(10, DEVICE, options=ReplayOptions(), action_dim=3, legality_mode="captured")
+        api(SequentialReplayBuffer, "for_replay")(10, DEVICE, options={}, action_dim=3, legality_mode="captured")
     equal(owner.serialize(), empty)
 
 
 def test_captured_outputs_detach_autograd_inputs():
-    policy = options("fixed_full", "whole_episode", "window_mean", "uniform_windows_with_replacement", "successive_without_replacement")
+    policy = options("fixed_full", "whole_episode", "window_mean")
     owner = qualified(10, policy, "captured")
     data, masks = episode([0, 1], True, False)
-    for name in ("observations", "next_observations", "rewards", "rewards_extrinsic"):
+    for name in ("observations", "next_observations", "rewards"):
         data[name].requires_grad_()
     api(owner, "store_captured_episode")(data, next_action_masks=masks, legality_recorded=torch.ones(2, dtype=torch.bool))
     batch = api(owner, "sample_batch")(request(policy, 1, 2, 0), lineage=None)
-    for name in ("observations", "next_observations", "rewards", "rewards_extrinsic"):
+    for name in ("observations", "next_observations", "rewards"):
         assert not getattr(batch, name).requires_grad
         assert not owner.serialize()["episodes"][0][name].requires_grad
         assert data[name].requires_grad
-
-
-@pytest.mark.parametrize("new_legacy_rows", [False, True])
-def test_legacy_import_second_save_relocation_preserves_archives_and_new_transport(tmp_path, monkeypatch, new_legacy_rows):
-    _, first = old_state(True)
-    second_producer = SequentialReplayBuffer(10, DEVICE)
-    second_producer.store_episode(episode([40, 41], False, False)[0])
-    second = second_producer.serialize()
-    assert set(second) == OLD_KEYS and second["format_version"] == 5
-    owner = SequentialReplayBuffer(10, DEVICE)
-    owner.load_from_serialized(first, lineage=None)
-    owner.load_from_serialized(second, lineage=None)
-    initial = {archive.source_digest: history._record(archive) for archive in owner.historical_archives}
-    assert len(initial) == 2
-    assert {record["archived_row_count"] for record in initial.values()} == {2, 3}
-    original_states = [record["original_state"] for record in initial.values()]
-    assert any(torch.equal(state["episodes"][0]["observations"], first["episodes"][0]["observations"]) for state in original_states)
-    assert any(torch.equal(state["episodes"][0]["observations"], second["episodes"][0]["observations"]) for state in original_states)
-    if new_legacy_rows:
-        owner.store_episode(episode([80, 81], True, False)[0])
-    assert owner.retained_transitions == 0 and owner.action_dim is None and owner.replay_options is None
-    portable = owner.serialize()
-    assert portable.get("format_version") != 6, "unconfigured inspection must not invent qualified6 legality/options"
-    destination = tmp_path / "relocated"
-    destination.mkdir()
-    artifact = destination / "sequential-inspection.pt"
-    torch.save(portable, artifact)
-    artifact_digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    supplied = torch.load(artifact, weights_only=False)
-    before_supplied = copy.deepcopy(supplied)
-    restored = SequentialReplayBuffer(10, DEVICE)
-    restored.load_from_serialized(supplied, lineage=None)
-    equal(supplied, before_supplied)
-    actual = {archive.source_digest: history._record(archive) for archive in restored.historical_archives}
-    assert set(actual) == set(initial), "second public save/load lost or relabeled original historical archive identities"
-    equal(actual, initial)
-
-    def overwrite_tensors(value):
-        if isinstance(value, torch.Tensor):
-            value.fill_(-99)
-        elif isinstance(value, dict):
-            for child in value.values():
-                overwrite_tensors(child)
-        elif isinstance(value, (list, tuple)):
-            for child in value:
-                overwrite_tensors(child)
-
-    overwrite_tensors(supplied)
-    assert restored.retained_transitions == 0 and restored.action_dim is None and restored.replay_options is None
-    monkeypatch.setattr(random, "choices", lambda population, weights, k: [population[0]])
-    monkeypatch.setattr(random, "randint", lambda lower, upper: 0)
-    if new_legacy_rows:
-        assert restored.num_transitions == 2 and len(restored) == 1
-        sampled = restored.sample_sequences(4, 2, lineage=None)
-        assert sampled["observations"][:, :, 0].tolist() == [[80, 81]] * 4
-        assert sampled["next_observations"][:, :, 0].tolist() == [[1080, 1081]] * 4
-        assert sampled["mask"].all()
-    else:
-        assert restored.num_transitions == 0 and len(restored) == 0
-        with pytest.raises(ValueError):
-            restored.sample_sequences(1, 1, lineage=None)
-    for index, archive in enumerate(restored.historical_archives):
-        record = initial[archive.source_digest]
-        expected = record["original_state"]["episodes"][0]
-        queried = archive.query_rows(offset=0, limit=archive.archived_row_count)
-        for name in ("observations", "actions", "rewards", "next_observations", "dones"):
-            equal(queried[name], expected[name])
-        for name in COMPONENTS:
-            if expected[name] is None:
-                assert not queried[f"{name}_present"].any()
-            else:
-                equal(queried[name], expected[name])
-        receipt = archive.export(destination / f"archive-{index}.pt")
-        equal(torch.load(receipt.destination, weights_only=False), record["original_state"])
-        assert receipt.source_digest == archive.source_digest and receipt.row_count == archive.archived_row_count
-        queried["observations"].fill_(-99)
-    equal({archive.source_digest: history._record(archive) for archive in restored.historical_archives}, initial)
-    another = SequentialReplayBuffer(10, DEVICE)
-    another.load_from_serialized(restored.serialize(), lineage=None)
-    equal({archive.source_digest: history._record(archive) for archive in another.historical_archives}, initial)
-    assert another.retained_transitions == 0 and another.num_transitions == restored.num_transitions
-    if new_legacy_rows:
-        assert another.sample_sequences(1, 2, lineage=None)["observations"][0, :, 0].tolist() == [80, 81]
-    assert hashlib.sha256(artifact.read_bytes()).hexdigest() == artifact_digest
-
-
-def inspection_state():
-    _, old = old_state(False)
-    owner = SequentialReplayBuffer(10, DEVICE)
-    owner.load_from_serialized(old, lineage=None)
-    owner.store_episode(episode([80, 81], True, False)[0])
-    state = owner.serialize()
-    assert set(state) == {"inspection_kind", "inspection_version", "legacy_transport", "historical_archives"}
-    assert state["inspection_kind"] == "sequential_replay_inspection" and type(state["inspection_version"]) is int
-    assert state["inspection_version"] == 1 and set(state["legacy_transport"]) == OLD_KEYS
-    return state
-
-
-@pytest.mark.parametrize(
-    "path,value",
-    [
-        (("extra",), 1),
-        (("inspection_kind",), "wrong"),
-        (("inspection_kind",), "__remove__"),
-        (("inspection_version",), True),
-        (("inspection_version",), 1.0),
-        (("inspection_version",), 2),
-        (("legacy_transport", "extra"), 1),
-        (("legacy_transport", "num_transitions"), 1),
-        (("legacy_transport", "format_version"), 6),
-        (("legacy_transport", "episodes", 0, "actions"), None),
-        (("historical_archives", 0, "source_digest"), "corrupt"),
-        (("historical_archives", 0, "archived_row_count"), 99),
-        (("historical_archives", 0, "extra"), 1),
-    ],
-)
-def test_inspection_corruption_refuses_before_populated_target_or_rng_mutation(path, value):
-    damaged = inspection_state()
-    cursor = damaged
-    for part in path[:-1]:
-        cursor = cursor[part]
-    if value == "__remove__":
-        del cursor[path[-1]]
-    else:
-        cursor[path[-1]] = value
-    target, old = old_state(True)
-    target.load_from_serialized(old, lineage=None)
-    target.store_episode(episode([90, 91], False, False)[0])
-    before, source = target.serialize(), copy.deepcopy(damaged)
-    rng = (random.getstate(), np.random.get_state(), torch.get_rng_state().clone())
-    with pytest.raises(ValueError):
-        target.load_from_serialized(damaged, lineage=None)
-    equal(target.serialize(), before)
-    equal(damaged, source)
-    equal((random.getstate(), np.random.get_state(), torch.get_rng_state()), rng)
-
-
-@pytest.mark.parametrize("mode", ["auto", "inference", "archived_history_fresh_episode"])
-def test_inspection_modes_preserve_new_rows_and_union_target_history(mode):
-    state = inspection_state()
-    target, old = old_state(True)
-    target.load_from_serialized(old, lineage=None)
-    target.store_episode(episode([90, 91], False, False)[0])
-    before = target.serialize()
-    validated = target.validate_serialized(state, expected_obs_dim=2)
-    equal(target.serialize(), before)
-    with process_rng_domain().hold_restore_membership(lineage=None):
-        target.load_prepared(target.materialize_validated(validated, lineage=None), lineage=None)
-    load_mode(target, state, mode)
-    assert len(target.historical_archives) == 2 and target.retained_transitions == 0 and target.num_transitions == 2
-    assert target.action_dim is None and target.replay_options is None
-    assert target.sample_sequences(1, 2, lineage=None)["observations"][0, :, 0].tolist() == [80, 81]
-    empty = copy.deepcopy(state)
-    empty["historical_archives"] = []
-    plain = SequentialReplayBuffer(10, DEVICE)
-    plain.load_from_serialized(empty, lineage=None)
-    assert not plain.historical_archives and set(plain.serialize()) == OLD_KEYS and plain.num_transitions == 2
-
-
-def test_inspection_full_resume_configured_downgrade_and_late_failure_refuse_atomically(monkeypatch):
-    state = inspection_state()
-    target = SequentialReplayBuffer(10, DEVICE)
-    target.store_episode(episode([90, 91], False, False)[0])
-    before, source = target.serialize(), copy.deepcopy(state)
-    with pytest.raises(HistoricalLegalityUnavailable):
-        load_mode(target, state, "recorded_full_resume")
-    equal(target.serialize(), before)
-    policy = options("fixed_full", "whole_episode", "window_mean", "uniform_windows_with_replacement", "successive_without_replacement")
-    captured = qualified(10, policy, "captured")
-    store(captured, [10], True, False)
-    captured_before = captured.serialize()
-    with pytest.raises(ValueError):
-        captured.load_from_serialized(state, lineage=None)
-    equal(captured.serialize(), captured_before)
-    materialize = target._materialize_serialized
-
-    def fail_after_preparation(validated):
-        materialize(validated)
-        raise OSError("late inspection preparation")
-
-    monkeypatch.setattr(target, "_materialize_serialized", fail_after_preparation)
-    with pytest.raises(OSError, match="late inspection preparation"):
-        target.load_from_serialized(state, lineage=None)
-    equal(target.serialize(), before)
-    equal(state, source)

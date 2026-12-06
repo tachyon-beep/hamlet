@@ -11,7 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes
+from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER, publish_reporting_boundary
+from tests.test_townlet.unit.scripts.test_l2_baseline import _write_survival_event
+from townlet.demo.run_identity import admit_training_run, training_event_directory
 
 _SCRIPT = Path(__file__).parents[4] / "scripts" / "l2_token_regression.py"
 
@@ -30,21 +32,20 @@ def regression():
 
 
 def _write_brain_template(path: Path, *, architecture: str, aggregator: str) -> None:
-    architecture_key = "token_set" if architecture == "token_set" else "recurrent"
     heads = "      num_heads: 4\n" if aggregator == "attention" else ""
+    memory = "{type: lstm, hidden_size: 16, num_layers: 1, dropout: 0.0}" if architecture == "recurrent" else "{type: none}"
     path.write_text(
-        "version: '1.0'\n"
-        "description: test template\n"
-        "architecture:\n"
-        f"  type: {architecture}\n"
-        f"  {architecture_key}:\n"
+        "brain:\n"
+        "  description: test template\n"
+        "  encoder:\n"
+        "    type: token_set\n"
+        "    row_encoder: {mode: linear}\n"
         "    token_embed_dim: 16\n"
-        "    q_head_hidden_dim: 64\n"
         "    aggregator:\n"
         f"      type: {aggregator}\n"
         f"{heads}"
-        "optimizer:\n"
-        "  type: adam\n"
+        f"  memory: {memory}\n"
+        "  head: {type: q, hidden: [64]}\n"
     )
 
 
@@ -80,13 +81,14 @@ class TestFrozenContract:
 
         data = regression.validate_brain_template(template, architecture=label, aggregator=aggregator)
 
-        assert data["architecture"]["type"] == dto_type
+        assert data["encoder"]["type"] == "token_set"
+        assert data["memory"]["type"] == ("lstm" if dto_type == "recurrent" else "none")
 
     def test_template_mismatch_refuses(self, regression, tmp_path):
         template = tmp_path / "brain.yaml"
         _write_brain_template(template, architecture="token_set", aggregator="mean")
 
-        with pytest.raises(ValueError, match="token_recurrent.*recurrent"):
+        with pytest.raises(ValueError, match="token_recurrent.*memory.type=lstm"):
             regression.validate_brain_template(template, architecture="token_recurrent", aggregator="mean")
         with pytest.raises(ValueError, match="aggregator"):
             regression.validate_brain_template(template, architecture="token_feedforward", aggregator="attention")
@@ -443,8 +445,8 @@ class TestResume:
             "brain_templates_tree": "templates-tree",
             "brain_template": str(template.resolve()),
             "brain_template_sha256": regression.hashlib.sha256(template.read_bytes()).hexdigest(),
-            "world_roster": WorldRosterDeclaration(("token-test-world",)).to_dict(),
-            "world_roster_manifest_digest": WorldRosterDeclaration(("token-test-world",)).manifest_digest,
+            "world_roster": REPORTING_ROSTER.to_dict(),
+            "world_roster_manifest_digest": REPORTING_ROSTER.manifest_digest,
         }
 
     def test_resume_accepts_only_matching_unfinished_run(self, regression, tmp_path):
@@ -453,9 +455,8 @@ class TestResume:
         run_dir = tmp_path / "run"
         (run_dir / "pack").mkdir(parents=True)
         (run_dir / "checkpoints").mkdir()
-        (run_dir / "checkpoints" / "checkpoint_ep00001.pt").write_bytes(b"checkpoint")
+        publish_reporting_boundary(run_dir, ((2, 5),))
         metadata = self._metadata(regression, template)
-        (run_dir / "run-world-roster.json").write_bytes(canonical_bytes(metadata["world_roster"]) + b"\n")
         (run_dir / "meta.json").write_text(json.dumps(metadata))
 
         resumed = regression.validate_resume_run(
@@ -471,7 +472,7 @@ class TestResume:
             aggregator="mean",
             seed=45,
             budget=regression.BASELINE_ENV_STEP_BUDGETS[45],
-            world_roster=WorldRosterDeclaration(("token-test-world",)),
+            world_roster=REPORTING_ROSTER,
         )
 
         assert resumed == metadata
@@ -491,9 +492,8 @@ class TestResume:
         run_dir = tmp_path / "run"
         (run_dir / "pack").mkdir(parents=True)
         (run_dir / "checkpoints").mkdir()
-        (run_dir / "checkpoints" / "checkpoint_ep00001.pt").write_bytes(b"checkpoint")
+        publish_reporting_boundary(run_dir, ((2, 5),))
         metadata = self._metadata(regression, template)
-        (run_dir / "run-world-roster.json").write_bytes(canonical_bytes(metadata["world_roster"]) + b"\n")
         metadata.update(mutation)
         (run_dir / "meta.json").write_text(json.dumps(metadata))
 
@@ -511,7 +511,7 @@ class TestResume:
                 aggregator="mean",
                 seed=45,
                 budget=regression.BASELINE_ENV_STEP_BUDGETS[45],
-                world_roster=WorldRosterDeclaration(("token-test-world",)),
+                world_roster=REPORTING_ROSTER,
             )
 
     def test_resume_refuses_evaluated_or_checkpointless_run(self, regression, tmp_path):
@@ -521,7 +521,7 @@ class TestResume:
         (run_dir / "pack").mkdir(parents=True)
         (run_dir / "checkpoints").mkdir()
         metadata = self._metadata(regression, template)
-        (run_dir / "run-world-roster.json").write_bytes(canonical_bytes(metadata["world_roster"]) + b"\n")
+        admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
         (run_dir / "meta.json").write_text(json.dumps(metadata))
         kwargs = {
             "identity": {
@@ -535,27 +535,16 @@ class TestResume:
             "aggregator": "mean",
             "seed": 45,
             "budget": regression.BASELINE_ENV_STEP_BUDGETS[45],
-            "world_roster": WorldRosterDeclaration(("token-test-world",)),
+            "world_roster": REPORTING_ROSTER,
         }
 
         with pytest.raises(FileNotFoundError, match="checkpoint"):
             regression.validate_resume_run(run_dir, **kwargs)
 
-        (run_dir / "checkpoints" / "checkpoint_ep00001.pt").write_bytes(b"checkpoint")
+        publish_reporting_boundary(run_dir, ((2, 5),))
         (run_dir / "greedy_eval.json").write_text("{}")
         with pytest.raises(ValueError, match="greedy_eval"):
             regression.validate_resume_run(run_dir, **kwargs)
-
-
-def _write_checkpoint(checkpoint_dir: Path, *, episode: int, completed: int) -> Path:
-    from townlet.training.checkpoint_utils import persist_checkpoint_digest
-
-    torch = pytest.importorskip("torch")
-    checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    path = checkpoint_dir / f"checkpoint_ep{episode:05d}.pt"
-    torch.save({"episode": episode, "completed_live_agent_steps": completed}, path)
-    persist_checkpoint_digest(path)
-    return path
 
 
 def _write_run_database(run_dir: Path, rows: list[tuple[int, int, int, int, float, float]]) -> None:
@@ -564,6 +553,7 @@ def _write_run_database(run_dir: Path, rows: list[tuple[int, int, int, int, floa
     from townlet.demo.database import DemoDatabase
 
     run_dir.mkdir(parents=True, exist_ok=True)
+    selected = admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     with DemoDatabase(run_dir / "demo.db") as database:
         for episode, survival, batch, live, epsilon, weight in rows:
             database.insert_episode(
@@ -572,22 +562,25 @@ def _write_run_database(run_dir: Path, rows: list[tuple[int, int, int, int, floa
                 survival_time=survival,
                 batch_episode_steps=batch,
                 live_agent_transitions=live,
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 total_reward=0.0,
                 extrinsic_reward=0.0,
                 intrinsic_reward=0.0,
                 shaping_reward=0.0,
+                composition_reward=0.0,
                 intrinsic_weight=weight,
                 curriculum_stage=0,
                 epsilon=epsilon,
                 observation_schema_hash="accounting-test",
             )
-    writer = SummaryWriter(str(run_dir / "tensorboard"))
+    writer = SummaryWriter(str(training_event_directory(run_dir / "demo.db", run_id=selected.run_id)), filename_suffix=".seg00000")
     try:
         for episode, survival, batch, live, _, _ in rows:
             assert survival + batch == live
-            writer.add_scalar("agent_0/Episode/Survival_Time", survival, episode)
-            writer.add_scalar("agent_1/Episode/Survival_Time", batch, episode)
+            _write_survival_event(writer, "agent_0/Episode/Survival_Time", survival, episode)
+            _write_survival_event(writer, "agent_1/Episode/Survival_Time", batch, episode)
     finally:
         writer.close()
 
@@ -602,8 +595,8 @@ class TestTrainingCurves:
     def test_curves_and_transitions_come_from_database_and_verified_checkpoints(self, regression, tmp_path):
         run_dir = tmp_path / "run"
         _write_run_database(run_dir, [(0, 2, 5, 7, 1.0, 0.1), (1, 2, 4, 6, 0.99, 0.1), (2, 2, 5, 7, 0.98, 0.1)])
-        _write_checkpoint(run_dir / "checkpoints", episode=0, completed=7)
-        _write_checkpoint(run_dir / "checkpoints", episode=2, completed=20)
+        publish_reporting_boundary(run_dir, ((2, 5),))
+        publish_reporting_boundary(run_dir, ((2, 5), (2, 4), (2, 5)))
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 20}))
 
         regression.write_training_curves(run_dir)
@@ -614,19 +607,19 @@ class TestTrainingCurves:
             "1,2,4,6,13,0.990000,0.100000\n"
             "2,2,5,7,20,0.980000,0.100000\n"
         )
-        assert (run_dir / "transitions.csv").read_text() == "episode,completed_live_agent_steps\n0,7\n2,20\n"
+        assert (run_dir / "transitions.csv").read_text() == "episode,completed_live_agent_steps\n1,7\n3,20\n"
 
     def test_transitions_refuse_counter_regression_or_final_mismatch(self, regression, tmp_path):
         run_dir = tmp_path / "run"
         _write_run_database(run_dir, [(0, 2, 5, 7, 1.0, 0.1)])
-        _write_checkpoint(run_dir / "checkpoints", episode=0, completed=7)
-        _write_checkpoint(run_dir / "checkpoints", episode=1, completed=6)
+        publish_reporting_boundary(run_dir, ((2, 5),))
+        regressed = publish_reporting_boundary(run_dir, ((1, 2), (1, 2)))
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 6}))
         with pytest.raises(ValueError, match="monotone"):
             regression.write_training_curves(run_dir)
 
-        (run_dir / "checkpoints" / "checkpoint_ep00001.pt").unlink()
-        (run_dir / "checkpoints" / "checkpoint_ep00001.pt.sha256").unlink()
+        regressed.unlink()
+        regressed.with_suffix(".pt.sha256").unlink()
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 8}))
         with pytest.raises(ValueError, match="realized_live_agent_steps"):
             regression.write_training_curves(run_dir)
@@ -634,7 +627,7 @@ class TestTrainingCurves:
     def test_transitions_refuse_checkpoint_without_digest(self, regression, tmp_path):
         run_dir = tmp_path / "run"
         _write_run_database(run_dir, [(0, 2, 5, 7, 1.0, 0.1)])
-        path = _write_checkpoint(run_dir / "checkpoints", episode=0, completed=7)
+        path = publish_reporting_boundary(run_dir, ((2, 5),))
         path.with_suffix(".pt.sha256").unlink()
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 7}))
         with pytest.raises(FileNotFoundError, match="checksum"):
@@ -651,12 +644,16 @@ class TestEpisodeAccountingCurves:
 
         run_dir = tmp_path / "run"
         _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
-        checkpoint_path = _write_checkpoint(run_dir / "checkpoints", episode=1, completed=14)
+        checkpoint_path = publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
         if field in {"episode", "completed"}:
             from townlet.training.checkpoint_utils import persist_checkpoint_digest
 
             torch = pytest.importorskip("torch")
-            payload = {"episode": value if field == "episode" else 1, "completed_live_agent_steps": value if field == "completed" else 14}
+            payload = torch.load(checkpoint_path, weights_only=False)
+            if field == "episode":
+                payload["checkpoint_boundary"]["next_episode"] = value
+            else:
+                payload["completed_live_agent_steps"] = value
             torch.save(payload, checkpoint_path)
             persist_checkpoint_digest(checkpoint_path)
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": value if field == "realized" else 14}))
@@ -671,8 +668,8 @@ class TestEpisodeAccountingCurves:
 
         run_dir = tmp_path / "run"
         _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
-        _write_checkpoint(run_dir / "checkpoints", episode=0, completed=7)
-        _write_checkpoint(run_dir / "checkpoints", episode=1, completed=14)
+        publish_reporting_boundary(run_dir, ((2, 5),))
+        publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 14}))
         regression.write_training_curves(run_dir)
         with (run_dir / "curves.csv").open() as stream:
@@ -681,18 +678,46 @@ class TestEpisodeAccountingCurves:
         assert [row["batch_episode_steps"] for row in rows] == ["5", "5"]
         assert [row["live_agent_transitions"] for row in rows] == ["7", "7"]
         assert [row["total_live_agent_transitions_cumulative"] for row in rows] == ["7", "14"]
-        assert regression.read_transition_artifact(run_dir) == [(0, 7), (1, 14)]
+        assert regression.read_transition_artifact(run_dir) == [(1, 7), (2, 14)]
+
+    @pytest.mark.parametrize("survival", [16_777_217, 2**53 + 1])
+    def test_curves_preserve_exact_survival_counts(self, regression, tmp_path, survival):
+        import torch
+
+        from townlet.training.checkpoint_utils import persist_checkpoint_digest
+
+        run_dir = tmp_path / "run"
+        batch = survival + 2
+        live = survival + batch
+        _write_run_database(run_dir, [(0, survival, batch, live, 1.0, 0.0)])
+        path = publish_reporting_boundary(run_dir, ((2, 5),))
+        # Supply a verified large counter without simulating millions of actions.
+        payload = torch.load(path, weights_only=False)
+        payload["completed_live_agent_steps"] = live
+        payload["population_state"]["clock_ledger"]["eligible_transitions"] = live
+        torch.save(payload, path)
+        persist_checkpoint_digest(path)
+        (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": live}))
+        regression.write_training_curves(run_dir)
+        with (run_dir / "curves.csv").open() as stream:
+            row = next(csv.DictReader(stream))
+        assert (row["survival_steps_agent0"], row["batch_episode_steps"], row["live_agent_transitions"]) == tuple(
+            map(str, (survival, batch, live))
+        )
+        assert regression.read_transition_artifact(run_dir) == [(1, live)]
 
     def test_final_checkpoint_cursor_follows_last_published_episode(self, regression, tmp_path):
         from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run
 
         run_dir = tmp_path / "run"
         _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
-        _write_checkpoint(run_dir / "checkpoints", episode=0, completed=7)
-        _write_checkpoint(run_dir / "checkpoints", episode=2, completed=14)
+        publish_reporting_boundary(run_dir, ((2, 5),))
+        publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
+        # Another final save at the same boundary contributes no additional transitions.
+        publish_reporting_boundary(run_dir, ((2, 5), (2, 5)))
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": 14}))
         regression.write_training_curves(run_dir)
-        assert regression.read_transition_artifact(run_dir) == [(0, 7), (2, 14)]
+        assert regression.read_transition_artifact(run_dir) == [(1, 7), (2, 14)]
 
     @pytest.mark.parametrize("control", ["duplicate", "wrong_survival", "old_columns", "checkpoint_disagreement"])
     def test_inconsistent_or_incompatible_input_refuses_preserving_artifacts(self, regression, tmp_path, control):
@@ -705,7 +730,7 @@ class TestEpisodeAccountingCurves:
             run_dir, duplicate=control == "duplicate", wrong_survival=control == "wrong_survival", old_columns=control == "old_columns"
         )
         completed = 15 if control == "checkpoint_disagreement" else 14
-        _write_checkpoint(run_dir / "checkpoints", episode=1, completed=completed)
+        publish_reporting_boundary(run_dir, ((2, 5), (3 if control == "checkpoint_disagreement" else 2, 5)))
         (run_dir / "meta.json").write_text(json.dumps({"realized_live_agent_steps": completed}))
         inputs = {path: path.read_bytes() for path in run_dir.rglob("*") if path.is_file()}
         with pytest.raises((ValueError, sqlite3.OperationalError)):

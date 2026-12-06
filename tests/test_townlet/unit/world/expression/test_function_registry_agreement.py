@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 import torch
 
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import OperatorType
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
@@ -157,9 +158,10 @@ def make_context() -> ExecutionContext:
         bars=bars,
         vfs=vfs,
         temporal={},
-        affordance_positions={"WORK": torch.tensor([2.0, 2.0])},
+        affordance_layout=AffordanceLayout(torch.tensor([[[2.0, 2.0]]]).expand(BATCH, -1, -1), {"WORK": 0}),
         agent_positions=POS.clone(),
         history=history,
+        rng=torch.Generator().manual_seed(0),
     )
 
 

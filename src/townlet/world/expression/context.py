@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.history import TemporalHistory
 from townlet.world.expression.references import ReferenceKind, parse_reference
 
@@ -37,7 +38,7 @@ class ExecutionContext:
     vfs: dict[str, torch.Tensor]
     temporal: dict[str, torch.Tensor]
     item_state: dict[str, torch.Tensor] | None = None
-    affordance_positions: dict[str, torch.Tensor] | None = None
+    affordance_layout: AffordanceLayout | None = None
     agent_positions: torch.Tensor | None = None
     device: torch.device = torch.device("cpu")
     history: TemporalHistory | None = None

@@ -1,221 +1,51 @@
-# Unified Server Usage Guide
+# Unified server usage
 
-> ⚠️ **Recovered from archive 2026-08-26 — accurate subsystem, stale config paths.**
->
-> The subsystem this document describes **does ship** (module paths verified against
-> `src/townlet/` on 2026-08-26). It is recovered because it is the only operator
-> documentation for that surface.
->
-> **Known wrong:** every example config path of the form `configs/<name>.yaml` is dead.
-> That flat layout was replaced by config *packs* — pack-root shared files plus
-> `levels/<level>/` overrides, e.g. `configs/default_curriculum/levels/L1_full_observability/`.
-> See `CLAUDE.md` §"Configuration System". Translate paths as you read; do not copy the
-> example invocations verbatim.
+The unified server starts a training thread and a separate live inference process. The viewer loads checkpoints from the selected training run. Start the Vue frontend in a second terminal.
 
+## Start a run
 
-## Overview
+From the repository root, choose a configuration pack, level, WebSocket port and world roster. Each roster entry names one training lane. The example level has eight lanes. Save this declaration as `world-roster.json` and keep it with the run.
 
-The unified server runs **training + inference** in a single command, while the frontend runs separately for better stability and Vue.js Hot Module Replacement (HMR) support.
-
-## Quick Start
-
-### Terminal 1: Training + Inference Server
+```json
+{
+  "schema": "world-roster-v1",
+  "world_ids": ["world-a", "world-b", "world-c", "world-d", "world-e", "world-f", "world-g", "world-h"]
+}
+```
 
 ```bash
-# Activate environment
-source .venv/bin/activate
-
-# Start training + inference (will run until episodes complete)
-python run_demo.py --config configs/level_1_full_observability.yaml --episodes 10000
-
-# For L3 debugging:
-python run_demo.py --config configs/level_3_temporal.yaml --episodes 10000
+uv run python scripts/run_demo.py \
+  --config configs/default_curriculum --level L1_full_observability \
+  --world-roster world-roster.json --inference-port 8766 \
+  --metrics-db runs/l1-demo/metrics.db --checkpoint-dir runs/l1-demo/checkpoints
 ```
 
-### Terminal 2: Frontend (once checkpoints exist)
+The training configuration supplies the episode budget. Use `--episodes N` to override it. Use `--debug` for detailed logging. When you omit both output arguments, the supervisor creates a timestamped directory using the pack’s configured output subdirectory.
 
-```bash
-# Start Vue dev server
-cd frontend && npm run dev
+In a second terminal, run `npm run dev` from `frontend/` and open the URL printed by the development server. Use `tensorboard --logdir runs/l1-demo/tensorboard` to inspect training metrics.
 
-# Open browser to http://localhost:5173
+## Resume and branch
+
+Repeat the launch command with the same metrics database, checkpoint root, roster and configuration to continue from the latest publication. The run declaration beside the database supplies the persistent run ID. Keep the declaration, database, checkpoint files and their SHA-256 sidecars together when moving a run.
+
+The checkpoint filename contains a positive publication sequence. The payload records the next training episode and the save reason. A periodic save and a final save can share an episode boundary while having distinct sequences. The runner selects the greatest numeric sequence inside the selected run, checks its digest and validates its source and boundary before restoring the learner for a fresh episode.
+
+## Find the artifacts
+
+For the command above, the run directory contains these paths. The directory suffix under `checkpoints/` and `tensorboard/` is the SHA-256 digest of the run ID.
+
+```text
+runs/l1-demo/
+├── metrics.db
+├── metrics.db.run.json
+├── config_snapshot/
+├── checkpoints/
+│   └── run-<digest>/
+│       ├── checkpoint_ep00001.pt
+│       └── checkpoint_ep00001.pt.sha256
+└── tensorboard/
+    └── run-<digest>/
+        └── events.out.tfevents...
 ```
 
-## Architecture
-
-```
-run_demo.py (Main Process)
-  ├─> Training Thread
-  │   └─> DemoRunner (saves checkpoints every 100 episodes)
-  │
-  └─> Inference Thread
-      └─> LiveInferenceServer (WebSocket on port 8766)
-          ├─> Watches for new checkpoints
-          ├─> Runs inference at 5 steps/sec
-          └─> Broadcasts state to frontend
-```
-
-## Command Line Options
-
-```bash
-python run_demo.py --help
-```
-
-**Required:**
-
-- `--config PATH` - Training configuration YAML file
-
-**Optional:**
-
-- `--episodes N` - Number of training episodes (default: 10000)
-- `--checkpoint-dir PATH` - Custom checkpoint directory (auto-generated if not provided)
-- `--inference-port PORT` - WebSocket port (default: 8766)
-- `--debug` - Enable debug logging with full tracebacks
-
-## Examples
-
-### Resume from Checkpoint
-
-```bash
-python run_demo.py \
-  --config configs/level_1_full_observability.yaml \
-  --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints \
-  --episodes 20000
-```
-
-### Custom Inference Port
-
-```bash
-python run_demo.py \
-  --config configs/level_1_full_observability.yaml \
-  --episodes 5000 \
-  --inference-port 8800
-
-# Frontend will auto-connect to http://localhost:8800
-```
-
-### Short Training Run for Testing
-
-```bash
-python run_demo.py \
-  --config configs/level_1_full_observability.yaml \
-  --episodes 100
-```
-
-## Directory Structure
-
-Training creates organized runs directory:
-
-```
-runs/
-└── L1_full_observability/          # Level name from config
-    └── 2025-11-02_123456/          # Timestamp
-        ├── config.yaml              # Copy of training config
-        ├── checkpoints/             # Model checkpoints
-        │   ├── checkpoint_ep00000.pt
-        │   ├── checkpoint_ep00100.pt
-        │   └── ...
-        ├── tensorboard/             # TensorBoard logs
-        │   └── events.out.tfevents...
-        └── metrics.db               # SQLite episode metrics
-```
-
-## TensorBoard
-
-View training metrics:
-
-```bash
-tensorboard --logdir runs/L1_full_observability/2025-11-02_123456/tensorboard
-# Open http://localhost:6006
-```
-
-## Graceful Shutdown
-
-Press `Ctrl+C` once to trigger graceful shutdown:
-
-1. Inference server stops immediately
-2. Training finishes current episode
-3. Final checkpoint saved
-4. All threads cleaned up
-
-## Benefits of Split Architecture
-
-**Why Training + Inference Unified:**
-
-- Single command to start both
-- Training automatically updates checkpoints
-- Inference watches for new checkpoints
-- No port conflicts or coordination issues
-
-**Why Frontend Separate:**
-
-- Vue HMR works without restart
-- Frontend can be restarted independently
-- Easier frontend development workflow
-- No subprocess management complexity
-
-## Troubleshooting
-
-**"Port 8766 already in use"**
-
-```bash
-# Find and kill existing process
-lsof -ti:8766 | xargs kill -9
-
-# Or use custom port
-python run_demo.py --config ... --inference-port 8800
-```
-
-**"No checkpoints found" in frontend**
-
-```bash
-# Wait for first checkpoint (saved at episode 0)
-# Or point frontend to existing checkpoint directory
-```
-
-**Inference server not connecting**
-
-```bash
-# Check inference server is running
-curl http://localhost:8766/health  # Should return 200 OK
-
-# Check frontend config (frontend/.env or frontend/vite.config.ts)
-# VITE_WS_URL should match inference port
-```
-
-## For L3 Debugging
-
-Level 3 uses temporal mechanics - you'll want to watch:
-
-- Time-of-day cycles (24-tick days)
-- Multi-tick interactions (jobs take 5 ticks to complete)
-- Operating hours (Bar open 6pm-4am, Job 8am-6pm, etc.)
-- Interaction progress bars in visualization
-
-```bash
-# Start L3 training + inference
-python run_demo.py --config configs/level_3_temporal.yaml --episodes 10000
-
-# In another terminal: frontend
-cd frontend && npm run dev
-```
-
-## Implementation Details
-
-**Phase 2 Complete (Current):**
-
-- ✅ Training runs in background thread
-- ✅ Inference runs in separate thread with proper async shutdown
-- ✅ Auto-generated directory structure
-- ✅ Graceful shutdown on Ctrl+C
-- ✅ Training completion detection
-
-**Phase 3 Deferred:**
-
-- ⏳ Frontend subprocess integration (manual start preferred for HMR)
-
-## See Also
-
-- `DEMO_README.md` - Legacy 3-terminal workflow documentation
-- `docs/UNIFIED_SERVER_PLAN.md` - Architecture and design decisions
-- `TRAINING_UI_GUIDE.md` - Frontend visualization guide
+When recording is enabled, the recorder writes below the same run’s checkpoint directory. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.

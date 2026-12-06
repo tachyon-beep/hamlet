@@ -44,6 +44,8 @@ def _outcome(world_id: Any) -> LaneOutcome:
     return LaneOutcome(
         outcome=EpisodeCompletion(
             agent_idx=0,
+            terminal=None,
+            terminal_outcome=None,
             reason="cap",
             survival_time=1,
             final_observation=torch.tensor([[1.0, -2.0]], dtype=torch.float32, device="cpu"),
@@ -55,6 +57,7 @@ def _outcome(world_id: Any) -> LaneOutcome:
         reward_extrinsic=1.0,
         reward_intrinsic=0.25,
         reward_shaping=0.25,
+        reward_composition=0.0,
         policy_entropy=0.5,
         world_id=world_id,
         world_episode_seq=1,
@@ -169,3 +172,16 @@ def test_whitespace_and_existing_exact_ids_have_distinct_fingerprints() -> None:
     assert roster.world_ids == world_ids
     fingerprints = [freeze_lane_outcome(_outcome(world_id)).fingerprint for world_id in roster.world_ids]
     assert len(set(fingerprints)) == len(world_ids)
+
+
+def test_stored_outcome_requires_exact_composition_when_large_terms_cancel() -> None:
+    state = {
+        **lane_outcome_state(_outcome("world-A")),
+        "reward_total": 0.0,
+        "reward_extrinsic": float(2**60),
+        "reward_intrinsic": 1.0,
+        "reward_shaping": float(-(2**60)),
+    }
+    with pytest.raises(ValueError, match="composition"):
+        lane_outcome_from_state(state)
+    assert lane_outcome_from_state({**state, "reward_composition": -1.0}).reward_composition == -1.0

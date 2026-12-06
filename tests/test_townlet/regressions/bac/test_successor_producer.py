@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.training.replay_contract import validate_successor_masks
 
@@ -74,35 +75,37 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     level = pack / "levels" / "L0"
     _write(
         level / "items.yaml",
-        {"version": "1.0", "items": [{"item_type": "token", "spawn_count": 1, "placement": {"mode": "random"}}]},
+        {"items_appearance": {"version": "1.0", "items": [{"item_type": "token", "spawn_count": 1, "placement": {"mode": "random"}}]}},
     )
-    training = yaml.safe_load((level / "training.yaml").read_text())
-    training["training"]["population"]["size"] = 2
-    training["training"]["training_loop"]["max_steps_per_episode"] = lifespan
-    training["training"]["enabled_actions"] = {"custom": ["GET"]} if only_get else None
-    _write(level / "training.yaml", training)
+    documents = read_level_documents(level)
+    documents["run"]["identity"]["worlds"] = 2
+    documents["curriculum"]["episode"]["time_limit"] = lifespan
+    documents["curriculum"]["enabled_actions"] = {"custom": ["GET"]} if only_get else None
+    write_level_documents(level, documents)
     if terminal:
         _write(
             pack / "transition_rules.yaml",
             {
-                "version": "1.0",
-                "transition_rules": [
-                    {
-                        "id": "authored_lane_death",
-                        "phase": "apply_transition_rules",
-                        "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
-                        "writes": [
-                            {
-                                "variable_id": "bar.energy",
-                                "expression": "0.0",
-                                "composition": "overwrite",
-                                "condition": None,
-                                "clamp": None,
-                                "effect": None,
-                            }
-                        ],
-                    }
-                ],
+                "transition_rules": {
+                    "version": "1.0",
+                    "transition_rules": [
+                        {
+                            "id": "authored_lane_death",
+                            "phase": "apply_transition_rules",
+                            "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
+                            "writes": [
+                                {
+                                    "variable_id": "bar.energy",
+                                    "expression": "0.0",
+                                    "composition": "overwrite",
+                                    "condition": None,
+                                    "clamp": None,
+                                    "effect": None,
+                                }
+                            ],
+                        }
+                    ],
+                }
             },
         )
     return pack
@@ -185,7 +188,7 @@ def test_terminal_and_inactive_rows_are_valid_empty_successors(tmp_path: Path) -
 
 def test_external_cap_keeps_real_selectable_nonterminal_successor(tmp_path: Path) -> None:
     rig = _parent(tmp_path, only_get=False, terminal=False, lifespan=10)
-    # The runner stops collecting after two ticks; this is not an environment retirement.
+    # The runner stops collecting after two ticks; the environment ends nothing.
     _successor(rig, "WAIT")
     _, _, dones, capped = _successor(rig, "WAIT")
     assert not dones.any()
@@ -210,11 +213,3 @@ def test_truly_live_empty_successor_has_located_diagnostic(tmp_path: Path) -> No
     assert "[0, 1]" in message
     assert not env.dones.any()
     assert not env.get_action_masks().any()  # No fabricated rescue action.
-
-
-def test_empty_mask_at_retirement_is_valid(tmp_path: Path) -> None:
-    rig = _parent(tmp_path, only_get=True, terminal=False, lifespan=1)
-    _, _, dones, info = _successor(rig, "GET")
-    assert dones.all()
-    assert info["newly_retired"].all()
-    assert not info["successor_action_masks"].any()

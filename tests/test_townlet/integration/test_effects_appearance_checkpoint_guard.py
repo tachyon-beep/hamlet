@@ -127,11 +127,11 @@ def test_effect_or_appearance_edit_moves_a_compared_hash_and_refuses_resume(tmp_
         assert moved == {edit.mover}, f"edit is no longer narrow: moved={sorted(moved)}"
 
     # LEG 3 — negative control: the unedited pack resumes.
-    assert assert_checkpoint_identity(base_checkpoint, base, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(base_checkpoint, base) is True
 
     # LEG 4 — guard: the edited universe is refused through the composed gate, by name.
     with pytest.raises(ValueError, match=f"{edit.mover} mismatch"):
-        assert_checkpoint_identity(base_checkpoint, mutated, force_new_vfs=False)
+        assert_checkpoint_identity(base_checkpoint, mutated)
 
 
 def test_effect_expression_respelling_moves_nothing(tmp_path: Path) -> None:
@@ -144,7 +144,7 @@ def test_effect_expression_respelling_moves_nothing(tmp_path: Path) -> None:
     )
     respelled = _compile(respelled_pack)
     assert respelled.effects_hash == base.effects_hash
-    assert assert_checkpoint_identity(_stamped(base), respelled, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(_stamped(base), respelled) is True
 
 
 def test_none_versus_value_is_a_change_for_both_nullable_hashes(tmp_path: Path) -> None:
@@ -155,19 +155,19 @@ def test_none_versus_value_is_a_change_for_both_nullable_hashes(tmp_path: Path) 
     effects_vanished = dict(checkpoint)
     effects_vanished["effects_hash"] = None
     with pytest.raises(ValueError, match="effects_hash mismatch: checkpoint=None, current="):
-        assert_checkpoint_identity(effects_vanished, base, force_new_vfs=False)
+        assert_checkpoint_identity(effects_vanished, base)
 
     rules_vanished = dict(checkpoint)
     rules_vanished["items_appearance_hash"] = None
     with pytest.raises(ValueError, match="items_appearance_hash mismatch: checkpoint=None, current="):
-        assert_checkpoint_identity(rules_vanished, base, force_new_vfs=False)
+        assert_checkpoint_identity(rules_vanished, base)
 
     # A pack without effects or spawn rules stamps None for both and resumes against itself.
     bare = UniverseCompiler().compile(REPO / "configs" / "test" / "token_transfer_a", primary_level="L0_transfer", use_cache=False)
     assert bare.effects_hash is None and bare.get_level("L0_transfer").items_appearance_hash is None
     bare_checkpoint = _stamped(bare)
     assert bare_checkpoint["effects_hash"] is None and bare_checkpoint["items_appearance_hash"] is None
-    assert assert_checkpoint_identity(bare_checkpoint, bare, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(bare_checkpoint, bare) is True
 
 
 def test_both_hashes_survive_the_artifact_round_trip(tmp_path: Path) -> None:

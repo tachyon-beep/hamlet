@@ -47,10 +47,6 @@ src/townlet/demo/unified_server.py:*:*:host  # Network host (infrastructure)
 
 # State DTOs - Metadata/operational defaults ONLY
 # Empty dicts/lists for checkpoint metadata are acceptable (not behavioral)
-src/townlet/training/state.py:PopulationCheckpoint:__init__:curriculum_states  # Metadata (empty dict)
-src/townlet/training/state.py:PopulationCheckpoint:__init__:exploration_states  # Metadata (empty dict)
-src/townlet/training/state.py:PopulationCheckpoint:__init__:pareto_frontier  # Metadata (empty list)
-src/townlet/training/state.py:PopulationCheckpoint:__init__:metrics_summary  # Metadata (empty dict)
 src/townlet/training/state.py:BatchedAgentState:__init__:info  # Runtime dict (operational)
 
 # Networks - Operational defaults ONLY (BAC params removed)

@@ -115,7 +115,7 @@ def _reset_compiled_env(compiled, level_name, world_ids):
         level_name=level_name,
         device="cpu",
         world_roster=WorldRosterDeclaration(world_ids),
-        training_seed=compiled.get_level(level_name).training.seed,
+        training_seed=compiled.get_level(level_name).run.identity.seed,
         lane_world_ids=world_ids,
     )
     owner = object()
@@ -124,7 +124,7 @@ def _reset_compiled_env(compiled, level_name, world_ids):
         owner,
     )
     authority = env.bind_boundary_authority(owner=owner, role_owners=role_owners)
-    release = env.install_boundary_release(authority.bootstrap(first_batch_episode=0))
+    release = env.install_boundary_release(authority.bootstrap())
     env.reset(reservation=env.prepare_episode(batch_episode=0, release=release))
     return env
 

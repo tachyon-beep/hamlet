@@ -2,8 +2,10 @@
 Command-line interface for episode recording tools.
 
 Usage:
-    python -m townlet.recording.export_video <episode_id> --database demo.db --recordings recordings/ --output output.mp4
-    python -m townlet.recording.batch_export --database demo.db --recordings recordings/ --output-dir videos/
+    python -m townlet.recording export EPISODE --run-id RUN_ID --lane 0 --database demo.db \
+        --recordings CHECKPOINT_RUN_NAMESPACE --output output.mp4
+    python -m townlet.recording batch --run-id RUN_ID --lane 0 --database demo.db \
+        --recordings CHECKPOINT_RUN_NAMESPACE --output-dir videos/
 """
 
 import argparse
@@ -27,13 +29,15 @@ def main():
 
     # Single episode export
     export_parser = subparsers.add_parser("export", help="Export single episode to MP4")
+    export_parser.add_argument("--run-id", type=str, required=True, help="Training run that owns the recording")
+    export_parser.add_argument("--lane", type=int, required=True, help="Recorded world lane")
     export_parser.add_argument("episode_id", type=int, help="Episode ID to export")
     export_parser.add_argument("--database", required=True, type=Path, help="Path to demo database")
     export_parser.add_argument(
         "--recordings",
         required=True,
         type=Path,
-        help="Base directory for recordings",
+        help="Base for indexed recording paths (the checkpoint run namespace for DemoRunner)",
     )
     export_parser.add_argument("--output", required=True, type=Path, help="Output MP4 file path")
     export_parser.add_argument("--fps", type=int, default=30, help="Frames per second (default: 30)")
@@ -58,12 +62,14 @@ def main():
 
     # Batch export
     batch_parser = subparsers.add_parser("batch", help="Batch export multiple episodes")
+    batch_parser.add_argument("--run-id", type=str, required=True, help="Training run that owns the recording")
+    batch_parser.add_argument("--lane", type=int, required=True, help="Recorded world lane")
     batch_parser.add_argument("--database", required=True, type=Path, help="Path to demo database")
     batch_parser.add_argument(
         "--recordings",
         required=True,
         type=Path,
-        help="Base directory for recordings",
+        help="Base for indexed recording paths (the checkpoint run namespace for DemoRunner)",
     )
     batch_parser.add_argument("--output-dir", required=True, type=Path, help="Output directory for MP4 files")
     batch_parser.add_argument("--stage", type=int, help="Filter by curriculum stage")
@@ -103,6 +109,8 @@ def main():
         success = export_episode_video(
             episode_id=args.episode_id,
             database_path=args.database,
+            run_id=args.run_id,
+            lane=args.lane,
             recordings_base_dir=args.recordings,
             output_path=args.output,
             fps=args.fps,
@@ -122,6 +130,8 @@ def main():
         # Batch export
         count = batch_export_videos(
             database_path=args.database,
+            run_id=args.run_id,
+            lane=args.lane,
             recordings_base_dir=args.recordings,
             output_dir=args.output_dir,
             stage=args.stage,
@@ -135,6 +145,9 @@ def main():
             style=args.style,
         )
 
+        if not count:
+            logger.error("No videos were exported")
+            return 1
         logger.info(f"✓ Exported {count} videos to {args.output_dir}")
         return 0
 

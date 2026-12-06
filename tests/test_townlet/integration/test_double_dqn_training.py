@@ -11,9 +11,6 @@ Tasks verified:
 
 import sqlite3
 
-import torch
-
-from tests.test_townlet.helpers.config_builder import mutate_brain_yaml, mutate_training_yaml
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 
@@ -29,37 +26,14 @@ class TestDoubleDoubleTraining:
         """Create minimal config modifier for fast integration tests."""
 
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["population"]["size"] = len(WORLDS.world_ids)
-            training_loop = training["training_loop"]
-
-            # Keep runs short for integration speed
-            training_loop["max_episodes"] = 10
-            training_loop["max_steps_per_episode"] = 50
-
-            # Reduce buffer warmup / batch size to keep CPU-friendly
-            replay = training["replay_buffer"]
-            replay["min_size"] = 16
-            replay["batch_size"] = 8
-
-            curriculum_cfg = training.get("curriculum", {}) or {}
-            curriculum_cfg["strategy"] = "adversarial"  # Ensure initialize_population is available
-            training["curriculum"] = curriculum_cfg
+            data["run"]["identity"].update(worlds=len(WORLDS.world_ids), episodes=10)
+            data["curriculum"]["episode"]["time_limit"] = 50
+            learner = data["learner"]
+            learner["algorithm"]["double"] = use_double_dqn
+            learner["replay"].update(min_size=16, batch_size=8)
+            learner["loss"] = {"type": "huber", "huber_delta": 1.0}
 
         return modifier
-
-    @staticmethod
-    def _force_huber_loss(config_dir) -> None:
-        """Align agent loss with validation rules (huber requires huber_delta)."""
-
-        def _mutate_agent(data: dict) -> None:
-            brain = data or {}
-            loss_cfg = brain.get("loss", {}) or {}
-            loss_cfg["type"] = "huber"
-            loss_cfg["huber_delta"] = 1.0
-            brain["loss"] = loss_cfg
-
-        mutate_brain_yaml(config_dir, _mutate_agent)
 
     def test_training_with_double_dqn_enabled(self, tmp_path, config_pack_factory):
         """Full training loop should work with Double DQN enabled.
@@ -71,13 +45,6 @@ class TestDoubleDoubleTraining:
         - Replay buffer fills
         """
         config_dir = config_pack_factory(modifier=self._create_fast_test_config(use_double_dqn=True))
-
-        # Set use_double_dqn for this level in training.yaml overrides
-        def training_mutator(data: dict) -> None:
-            data["training"]["q_learning"]["use_double_dqn"] = True
-
-        mutate_training_yaml(config_dir, training_mutator)
-        self._force_huber_loss(config_dir)
 
         db_path = tmp_path / "test.db"
         checkpoint_dir = tmp_path / "checkpoints"
@@ -106,7 +73,7 @@ class TestDoubleDoubleTraining:
 
         # Verify: use_double_dqn flag is True
         assert runner.population.training_step_counter > 0
-        assert runner.population.use_double_dqn is True, "Population should have use_double_dqn=True"
+        assert runner.population.learner_config.algorithm.double is True, "Population should have use_double_dqn=True"
 
         # Verify: Database has episode records
         conn = sqlite3.connect(str(db_path))
@@ -126,13 +93,6 @@ class TestDoubleDoubleTraining:
         - Q-learning still functions
         """
         config_dir = config_pack_factory(modifier=self._create_fast_test_config(use_double_dqn=False))
-
-        # Set use_double_dqn override to False for this level
-        def training_mutator(data: dict) -> None:
-            data["training"]["q_learning"]["use_double_dqn"] = False
-
-        mutate_training_yaml(config_dir, training_mutator)
-        self._force_huber_loss(config_dir)
 
         db_path = tmp_path / "test.db"
         checkpoint_dir = tmp_path / "checkpoints"
@@ -155,7 +115,7 @@ class TestDoubleDoubleTraining:
 
         # Verify: use_double_dqn flag is False
         assert runner.population.training_step_counter > 0
-        assert runner.population.use_double_dqn is False, "Population should have use_double_dqn=False"
+        assert runner.population.learner_config.algorithm.double is False, "Population should have use_double_dqn=False"
 
         # Verify: Database has episode records
         conn = sqlite3.connect(str(db_path))
@@ -166,41 +126,17 @@ class TestDoubleDoubleTraining:
 
         assert episode_count == 10, f"Database should have 10 episode records, got {episode_count}"
 
-    def test_checkpoint_persists_double_dqn_flag(self, tmp_path, config_pack_factory):
-        """Checkpoints should save and restore use_double_dqn flag.
-
-        Verifies:
-        - Training with use_double_dqn=True saves flag to checkpoint
-        - Loading checkpoint restores flag correctly
-        - Training can resume with correct algorithm
-        """
+    def test_checkpoint_resume_preserves_declared_double_dqn(self, tmp_path, config_pack_factory):
+        """A checkpoint is stamped with the learner and resumes using that declaration."""
 
         # Create config with 5 episodes to hit checkpoint interval
         def modifier(data: dict) -> None:
-            training = data["training"]
-            training["population"]["size"] = len(WORLDS.world_ids)
-            training_loop = training["training_loop"]
-
-            training_loop["max_episodes"] = 5
-            training_loop["checkpointing"]["interval"] = 5
-            training_loop["max_steps_per_episode"] = 50
-
-            replay = training["replay_buffer"]
-            replay["min_size"] = 8
-            replay["batch_size"] = 4
-
-            curriculum_cfg = training.get("curriculum", {}) or {}
-            curriculum_cfg["strategy"] = "adversarial"
-            training["curriculum"] = curriculum_cfg
+            self._create_fast_test_config(use_double_dqn=True)(data)
+            data["run"]["identity"]["episodes"] = 5
+            data["run"]["envelope"]["checkpoint_interval"] = 5
+            data["learner"]["replay"].update(min_size=8, batch_size=4)
 
         config_dir = config_pack_factory(modifier=modifier)
-
-        # Set use_double_dqn in training.yaml overrides
-        def training_mutator(data: dict) -> None:
-            data["training"]["q_learning"]["use_double_dqn"] = True
-
-        mutate_training_yaml(config_dir, training_mutator)
-        self._force_huber_loss(config_dir)
 
         db_path = tmp_path / "test.db"
         checkpoint_dir = tmp_path / "checkpoints"
@@ -216,18 +152,15 @@ class TestDoubleDoubleTraining:
         )
         runner1.run()
 
-        # Verify checkpoint exists
-        checkpoints = list(checkpoint_dir.glob("checkpoint_ep*.pt"))
-        assert len(checkpoints) > 0, "Checkpoint should be saved"
+        from townlet.training.checkpoint_utils import load_checkpoint_for_mode
+        from townlet.training.load_modes import select_latest_checkpoint
 
-        # Load checkpoint and verify brain_hash persisted (use_double_dqn is managed by brain.yaml)
-        checkpoint_path = checkpoints[0]
-        checkpoint_data = torch.load(checkpoint_path, weights_only=False)
+        run_id = runner1.training_run.run_id
+        publication = select_latest_checkpoint(checkpoint_dir, run_id=run_id)
+        assert publication is not None and publication.next_episode == 5
+        checkpoint_data = load_checkpoint_for_mode(publication.path, source_run_id=run_id, requested_mode="learned_fresh_episode")
 
-        # Check that checkpoint contains brain_hash (proof brain.yaml was used)
-        assert "brain_hash" in checkpoint_data, "Checkpoint should contain brain_hash (from brain.yaml)"
-        # Note: use_double_dqn is no longer in training_config (moved to brain.yaml)
-        # The important test is that it's restored correctly when loading (tested below)
+        assert checkpoint_data["learner_hash"] == runner1.level.learner_hash
 
         # Phase 2: Load checkpoint and resume training
         runner2 = DemoRunner(
@@ -243,8 +176,8 @@ class TestDoubleDoubleTraining:
         # We verify flag after run() when population is initialized
         runner2.run()
 
-        # Verify flag restored correctly from checkpoint
-        assert runner2.population.use_double_dqn is True, "Loaded population should have use_double_dqn=True"
+        # Verify the admitted learner still uses Double DQN after resume.
+        assert runner2.population.learner_config.algorithm.double is True, "Loaded population should have use_double_dqn=True"
 
         # Verify: Training completed additional episodes
         assert runner2.current_episode == 10, "Should complete 10 total episodes"

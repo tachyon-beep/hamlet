@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="1.247" timestamp="2026-11-30T01:40:29.062201+11:00" hostname="nyx"><testcase classname="" name="runs.pw08a-owner-7U41hv7x.test_hold_overlay" time="0.000"><error message="collection failure">ImportError while importing test module '/home/john/hamlet/runs/pw08a-owner-7U41hv7x/test_hold_overlay.py'.
-Hint: make sure your test modules/packages have valid Python names.
-Traceback:
-/home/john/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
-    return _bootstrap._gcd_import(name[level:], package, level)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../test_hold_overlay.py:6: in &lt;module&gt;
-    from townlet.training.checkpoint_utils import ScopedCuriosityRestoreTarget, prepare_scoped_curiosity_payload
-E   ImportError: cannot import name 'ScopedCuriosityRestoreTarget' from 'townlet.training.checkpoint_utils' (/home/john/hamlet/src/townlet/training/checkpoint_utils.py)</error></testcase></testsuite></testsuites>

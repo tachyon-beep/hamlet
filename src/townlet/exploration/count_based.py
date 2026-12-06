@@ -19,6 +19,8 @@ import torch
 from townlet.config.exploration_policy import ExplorationServiceReceipt, IntrinsicTransitionContext, ResolvedExplorationPolicy
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 
+COUNT_STATE_SCHEMA = "count-state-v3"
+
 _STATE_FIELDS = frozenset(
     (
         "schema_version",
@@ -163,7 +165,7 @@ class CountExploration(EpsilonGreedyExploration):
     def checkpoint_state(self) -> dict[str, Any]:
         """Return independent native checkpoint data, including full provenance."""
         return {
-            "schema_version": "count-state-v1",
+            "schema_version": COUNT_STATE_SCHEMA,
             "policy_identity": self.policy.policy_identity,
             "policy": self.policy.to_dict(),
             "quantization_width": self._quantization_width,
@@ -180,8 +182,8 @@ class CountExploration(EpsilonGreedyExploration):
 
     def prepare_state(self, state: dict[str, Any]) -> _PreparedCount:
         """Validate the complete candidate and detach its mutable owned data."""
-        if not isinstance(state, Mapping) or set(state) != _STATE_FIELDS or state["schema_version"] != "count-state-v1":
-            raise ValueError("count checkpoint requires the complete count-state-v1 schema")
+        if not isinstance(state, Mapping) or set(state) != _STATE_FIELDS or state["schema_version"] != COUNT_STATE_SCHEMA:
+            raise ValueError(f"count checkpoint requires the complete {COUNT_STATE_SCHEMA} schema")
         try:
             restored_policy = ResolvedExplorationPolicy.from_dict(deepcopy(state["policy"]))
         except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as error:

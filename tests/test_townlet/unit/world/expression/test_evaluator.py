@@ -107,7 +107,7 @@ def test_evaluate_path_access_bar():
     evaluator = Evaluator(context=ctx)
 
     # bar.energy
-    node = PathAccess(segments=["bar", "energy"])
+    node = PathAccess(segments=("bar", "energy"))
     result = evaluator.evaluate(node)
 
     assert torch.equal(result, torch.tensor([0.5, 0.8]))
@@ -125,7 +125,7 @@ def test_evaluate_path_access_vfs():
     evaluator = Evaluator(context=ctx)
 
     # is_night: a variable is its bare id; a dotted path is a meter or item reference
-    node = PathAccess(segments=["is_night"])
+    node = PathAccess(segments=("is_night",))
     result = evaluator.evaluate(node)
 
     assert torch.equal(result, torch.tensor([True, False]))
@@ -163,7 +163,7 @@ def test_evaluate_index_access():
 
     # items[0]
     node = IndexAccess(
-        base=PathAccess(segments=["items"]),
+        base=PathAccess(segments=("items",)),
         index=Constant(value=0),
     )
     result = evaluator.evaluate(node)
@@ -181,7 +181,7 @@ def test_evaluate_function_call_max():
     # max(3, 7)
     node = FunctionCall(
         function_name="max",
-        arguments=[Constant(value=3), Constant(value=7)],
+        arguments=(Constant(value=3), Constant(value=7)),
     )
     result = evaluator.evaluate(node)
 
@@ -198,7 +198,7 @@ def test_evaluate_function_call_min():
     # min(3, 7)
     node = FunctionCall(
         function_name="min",
-        arguments=[Constant(value=3), Constant(value=7)],
+        arguments=(Constant(value=3), Constant(value=7)),
     )
     result = evaluator.evaluate(node)
 
@@ -215,7 +215,7 @@ def test_evaluate_function_call_abs():
     # abs(-5)
     node = FunctionCall(
         function_name="abs",
-        arguments=[Constant(value=-5)],
+        arguments=(Constant(value=-5),),
     )
     result = evaluator.evaluate(node)
 
@@ -232,7 +232,7 @@ def test_evaluate_function_call_clamp():
     # clamp(15, 0, 10)
     node = FunctionCall(
         function_name="clamp",
-        arguments=[Constant(value=15), Constant(value=0), Constant(value=10)],
+        arguments=(Constant(value=15), Constant(value=0), Constant(value=10)),
     )
     result = evaluator.evaluate(node)
 
@@ -249,7 +249,7 @@ def test_evaluate_function_call_unknown():
     # unknown_func(42)
     node = FunctionCall(
         function_name="unknown_func",
-        arguments=[Constant(value=42)],
+        arguments=(Constant(value=42),),
     )
 
     try:
@@ -274,7 +274,7 @@ def test_evaluate_if_then_else_vectorized():
     # if bar.energy < 0.2 then 1 else 0
     node = IfThenElse(
         condition=BinaryOp(
-            left=PathAccess(segments=["bar", "energy"]),
+            left=PathAccess(segments=("bar", "energy")),
             op=OperatorType.LT,
             right=Constant(value=0.2),
         ),
@@ -305,7 +305,7 @@ def test_full_integration_if_then_else():
     # if bar.energy < 0.2 then 10 * (0.2 - bar.energy) else 0
     node = IfThenElse(
         condition=BinaryOp(
-            left=PathAccess(segments=["bar", "energy"]),
+            left=PathAccess(segments=("bar", "energy")),
             op=OperatorType.LT,
             right=Constant(value=0.2),
         ),
@@ -315,7 +315,7 @@ def test_full_integration_if_then_else():
             right=BinaryOp(
                 left=Constant(value=0.2),
                 op=OperatorType.SUB,
-                right=PathAccess(segments=["bar", "energy"]),
+                right=PathAccess(segments=("bar", "energy")),
             ),
         ),
         false_branch=Constant(value=0),

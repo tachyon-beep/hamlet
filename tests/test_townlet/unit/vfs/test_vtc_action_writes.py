@@ -60,7 +60,6 @@ def _action(*, action_id: int, name: str, writes: list[WriteSpec]) -> ActionConf
         costs={},
         effects={},
         delta=None,
-        teleport_to=None,
         enabled=True,
         description=None,
         icon=None,

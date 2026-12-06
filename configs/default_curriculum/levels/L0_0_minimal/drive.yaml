@@ -1,49 +1,29 @@
 drive:
-  version: '1.0'
-  modifiers:
-    energy_crisis:
-      bar: energy
-      ranges:
-      - name: range_0
-        min: 0.0
-        max: 0.2
-        multiplier: 0.0
-      - name: range_1
-        min: 0.2
-        max: 1.0
-        multiplier: 1.0
+  # Bug side of "Low Energy Delirium". Differs from L0_5 only in the three
+  # lesson knobs: extrinsic type, no energy_crisis suppression, base_weight.
+  modifiers: {}
   extrinsic:
-    type: constant_base_with_shaped_bonus
-    base_reward: 0.01
-    bar_bonuses:
-    - bar: energy
-      center: 0.0
-      scale: 0.5
-    - bar: health
-      center: 0.0
-      scale: 0.5
-    variable_bonuses: []
+    type: multiplicative
+    base: 1.0
+    bars: [energy, health]      # health is pinned at 1.0 in this level
     apply_modifiers: []
   intrinsic:
     strategy: adaptive_rnd
-    base_weight: 0.1
-    apply_modifiers:
-    - energy_crisis
+    base_weight: 0.5
+    apply_modifiers: []
+    scope: per_world
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
     adaptive_config:
-      enabled: true
       threshold: 100.0
       decay_rate: 0.995
       min_weight: 0.01
-  shaping:
-  - type: approach_reward
-    weight: 0.01
-    target_affordance: EAT
-    max_distance: 5.0
-  - type: completion_bonus
-    weight: 0.1
-    affordance: SLEEP
+      min_survival_fraction: 0.4
+      survival_window: 100
+  shaping: []
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true

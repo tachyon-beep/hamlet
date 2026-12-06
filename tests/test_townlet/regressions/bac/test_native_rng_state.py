@@ -10,6 +10,8 @@ import random
 import pytest
 import torch
 
+from tests.test_townlet.helpers.checkpoint_publication import episode_publication
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import compiled as compiled
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
 from townlet.exploration.rng_custody import process_rng_domain
@@ -182,7 +184,7 @@ def _run_native_setter_fault(pack, directory, cut):
     )
     with DemoRunner(**kwargs) as source:
         source.run()
-    assert (directory / "checkpoints/checkpoint_ep00001.pt").is_file()
+    assert episode_publication(directory, 1).is_file()
 
     original_install = NativeRNGState.install
     original_python = random.setstate
@@ -237,15 +239,19 @@ def test_native_restore_setter_failure_quarantines_real_receiver(tmp_path, cut):
     shutil.copytree(
         Path(__file__).resolve().parents[4] / "configs/test/bac_remediation/feedforward", pack, ignore=shutil.ignore_patterns(".compiled")
     )
-    path = pack / "levels/L0_0_minimal/training.yaml"
-    document = yaml.safe_load(path.read_text())
-    training = document["training"]
-    training["population"]["size"] = 2
-    training["replay_buffer"].update(capacity=64, batch_size=2, min_size=2)
-    training["training_loop"].update(max_episodes=1, max_steps_per_episode=3, train_frequency=1)
-    training["training_loop"]["checkpointing"]["interval"] = 1
-    training["bac_options"]["curiosity_scope"] = {"scope": "shared", "seed_policy": "legacy_shared_v1"}
-    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    level_dir = pack / "levels/L0_0_minimal"
+    document = read_level_documents(level_dir)
+    document["run"]["identity"]["worlds"] = 2
+    document["learner"]["replay"].update(capacity=64, batch_size=2, min_size=2)
+    document["run"]["identity"]["episodes"] = 1
+    document["curriculum"]["episode"]["time_limit"] = 3
+    document["learner"]["update"]["train_frequency"] = 1
+    document["run"]["envelope"]["checkpoint_interval"] = 1
+    write_level_documents(level_dir, document)
+    drive_path = level_dir / "drive.yaml"
+    drive = yaml.safe_load(drive_path.read_text())
+    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     before = process_rng_domain().status()
     child = multiprocessing.get_context("spawn").Process(target=_run_native_setter_fault, args=(pack, tmp_path / "run", cut))
     child.start()

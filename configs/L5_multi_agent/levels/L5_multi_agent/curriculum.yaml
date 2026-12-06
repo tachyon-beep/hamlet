@@ -1,5 +1,4 @@
 curriculum:
-  version: "1.0"
 
   # L5: N independent single-agent worlds (see variables.yaml); not multi-agent
   # 8x8 grid, 4 bars, 4 affordances, one agent-scope expression variable
@@ -8,3 +7,12 @@ curriculum:
   vision_range: 0.5 # 4x4 (1/2) window on 8×8 grid
   active_temporal: false # No time-based dynamics
   day_length: null # Temporal mechanics disabled for this level
+  episode:
+    time_limit: 1200
+  enabled_affordances:
+    - SLEEP
+    - DOCTOR
+    - COOK
+    - WORK
+  enabled_actions:
+    custom: []

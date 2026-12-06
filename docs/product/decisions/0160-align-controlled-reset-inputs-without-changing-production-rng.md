@@ -79,7 +79,7 @@ isolation remains separate work. No convergence or recovery-exit claim follows.
 ## Review and handoff
 
 The Astra scoped verdict is retained before creating the new bank. The
-[prospective instrument registration](../evidence/episode-lanes/controlled-reset-registration.md)
+prospective instrument registration
 freezes instrument SHA256
 `f166e8f48165c46da4fba5413839b9a001e22a2da5abd04b31a6904f29eb6d77`
 and recipe registration SHA256
@@ -88,7 +88,7 @@ before any amended-family capture. Implementation acceptance remains
 pending the complete candidate, all gates and the requested final Astra review
 against PRD criteria one through eight. This decision accepts only the explicit
 comparison-fixture amendment; it supplies no runtime or product acceptance.
-The independent [Astra scoped review](../evidence/episode-lanes/controlled-reset-review.md)
+The independent Astra scoped review
 approves this CPU-only comparison control with no blockers. Its requested CPU
 clarification is incorporated below by seeding only `torch.default_generator`.
 The original failed banks remain unqualified; the new bank and final candidate

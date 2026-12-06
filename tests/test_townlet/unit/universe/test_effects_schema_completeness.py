@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.manual_episode import create_world_environment
+from tests.test_townlet._fixtures.lifecycle_programs import symbols_for_level
 from townlet.effects.compiler import CommandCompiler
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.universe.compiler import UniverseCompiler
@@ -19,14 +19,14 @@ from townlet.world.expression.type_checker import TypeCheckError
 CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 
 
-def _env(pack: str, level: str):
+def _compile_symbols(pack: str, level: str):
     universe = UniverseCompiler().compile(CONFIGS / pack, primary_level=level, use_cache=False)
-    return universe, create_world_environment(universe, level=level, worlds=("schema-world",), device="cpu")
+    return universe, symbols_for_level(universe, level)
 
 
 def test_item_state_is_item_dot_name_of_the_bound_profile():
-    universe, env = _env("test/items_smoke", "L0_smoke")
-    namespace = env.command_symbols.namespace
+    universe, symbols = _compile_symbols("test/items_smoke", "L0_smoke")
+    namespace = symbols.namespace
     assert universe.compiled_vfs_profiles is not None and universe.compiled_vfs_profiles.item_profiles
     for name, profile in universe.compiled_vfs_profiles.item_profiles.items():
         schema = namespace.schema(EFFECT_PIPELINE.with_item(ItemBinding.of_profile(name)))
@@ -38,8 +38,8 @@ def test_item_state_is_item_dot_name_of_the_bound_profile():
 
 
 def test_meters_locals_and_tick_are_served():
-    _, env = _env("test/effects_smoke", "L0_effects")
-    schema = env.command_symbols.namespace.schema(EFFECT_PIPELINE)
+    _, symbols = _compile_symbols("test/effects_smoke", "L0_effects")
+    schema = symbols.namespace.schema(EFFECT_PIPELINE)
     for name in ("intensity", "elapsed_ticks", "duration_remaining", "tick", "bar.energy"):
         assert name in schema
     assert "target.bar.energy" not in schema and "energy" not in schema
@@ -96,7 +96,7 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
         )
     (pack / "variables.yaml").write_text(yaml.safe_dump(variables))
     effects_path = pack / "effects.yaml"
-    effects = yaml.safe_load(effects_path.read_text())
+    effects = yaml.safe_load(effects_path.read_text())["effects"]
     effects["effect_definitions"] = [
         dict(
             id="type_probe",
@@ -111,6 +111,6 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
         )
     ]
     effects["max_active_effects"] = {"global": 1, "agent": 0, "item": 0, "affordance": 0}
-    effects_path.write_text(yaml.safe_dump(effects))
+    effects_path.write_text(yaml.safe_dump({"effects": effects}))
     with pytest.raises(CompilationError, match="expected float, got vec2f"):
         UniverseCompiler().compile(pack, primary_level="L0_effects", use_cache=False)

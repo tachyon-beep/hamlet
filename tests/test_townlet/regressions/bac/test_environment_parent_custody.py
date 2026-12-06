@@ -36,7 +36,8 @@ def _observe_claim(monkeypatch: Any, peer_method: str | None) -> dict[str, Any]:
         try:
             if peer_method is not None:
                 try:
-                    getattr(self.env, peer_method)()
+                    peer_args = {"lane": 0} if peer_method == "affordance_map_for_world" else {}
+                    getattr(self.env, peer_method)(**peer_args)
                 except ValueError as error:
                     seen["peer_errors"].append(error)
             return claim(self, **kwargs)
@@ -76,7 +77,7 @@ def test_genuine_claim_preserves_independently_owned_predecessor(compiled: Any, 
     assert torch.equal(rig.env.step_counts, torch.ones_like(rig.env.step_counts))
 
 
-@pytest.mark.parametrize("peer_method", ["get_action_masks", "get_affordance_positions", "vfs_random_state"])
+@pytest.mark.parametrize("peer_method", ["get_action_masks", "affordance_map_for_world", "vfs_random_state"])
 def test_claim_callback_cannot_enter_peer_env_work(compiled: Any, monkeypatch: Any, peer_method: str) -> None:
     """A general callback reentry exemption would allow these independent reads."""
     seen = _observe_claim(monkeypatch, peer_method)
@@ -88,7 +89,7 @@ def test_claim_callback_cannot_enter_peer_env_work(compiled: Any, monkeypatch: A
     # The actual POP callback still runs once and earns its genuine validation;
     # the refused probe cannot replace it or consume that validation slot.
     assert len(seen["claims"]) == len(seen["checks"]) == 1
-    assert len(seen["peer_errors"]) == 1
+    assert [str(error) for error in seen["peer_errors"]] == ["ENV callback has no permission for this public entry"]
     assert result[3]["intrinsic_transition"].accepted is candidate["accepted"]
     assert rig.env.global_tick == 1
     assert torch.equal(rig.env.step_counts, torch.ones_like(rig.env.step_counts))
@@ -738,7 +739,7 @@ def test_claim_diagnostic_read_grants_neither_retention_nor_boundary_work(compil
                 with self.env.retain_parent_custody():
                     pytest.fail("callback retained a new ENV scope")
             with pytest.raises(ValueError):
-                self.env._world_authority.bootstrap(first_batch_episode=0)
+                self.env._world_authority.bootstrap()
         finally:
             state["probing"] = False
         state["claims"] += 1
@@ -757,7 +758,6 @@ def test_reset_callback_reads_owned_cursors_without_export_or_mutation_rights(co
     """Provisional reset diagnostics must not become healthy exports or reentry rights."""
     evaluate = VectorizedHamletEnv._evaluate_vfs_profiles
     observed: list[Any] = []
-    layout: dict[str, Any] = {}
 
     def observe(self: Any) -> None:
         if self.world_phase == "resetting":
@@ -769,15 +769,12 @@ def test_reset_callback_reads_owned_cursors_without_export_or_mutation_rights(co
                 cursors[IDS[0]] = 99
             with pytest.raises(ValueError):
                 self.vfs_random_state()
-            with pytest.raises(ValueError):
-                self.set_affordance_positions(layout)
             assert dict(self.accepted_episode_seqs) == dict.fromkeys(IDS, 0)
             observed.append(cursors)
         return evaluate(self)
 
     monkeypatch.setattr(VectorizedHamletEnv, "_evaluate_vfs_profiles", observe)
     rig = make_parent(compiled, "none", "shared")
-    layout.update(rig.env.get_affordance_positions())
     reservation, _ = begin(rig, retired=IDS[1:])
     assert len(observed) == 1
     assert dict(observed[0]) == dict.fromkeys(IDS, 0)

@@ -15,17 +15,10 @@ from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.state import RewardTensor
 
 
-def _split_rewards(extrinsic: torch.Tensor, intrinsic: torch.Tensor, intrinsic_weight: float = 1.0) -> RewardTensor:
-    return RewardTensor(
-        total=extrinsic + intrinsic * intrinsic_weight,
-        extrinsic=extrinsic,
-        intrinsic=intrinsic,
-        shaping=None,
-        is_composed=False,
-    )
+def _split_rewards(extrinsic: torch.Tensor, intrinsic: torch.Tensor, intrinsic_weight: float = 1.0) -> torch.Tensor:
+    return extrinsic + intrinsic * intrinsic_weight
 
 
 class TestReplayBufferCapacityProperties:
@@ -179,12 +172,8 @@ class TestReplayBufferSamplingProperties:
         intrinsic_weight=st.floats(min_value=0.0, max_value=10.0),
     )
     @settings(max_examples=30)
-    def test_reward_combination_is_correct(self, intrinsic_weight):
-        """Property: RewardTensor correctly computes total from components.
-
-        The RewardTensor DTO should correctly combine extrinsic and intrinsic rewards
-        using the provided weight, for any valid weight value.
-        """
+    def test_sampling_preserves_delivered_reward(self, intrinsic_weight):
+        """Sampling preserves a precomputed delivered reward for every weight."""
         buffer = ReplayBuffer(capacity=100, device=torch.device("cpu"))
 
         # Push transitions with known reward values
@@ -200,7 +189,6 @@ class TestReplayBufferSamplingProperties:
         next_obs = torch.randn(num_transitions, obs_dim)
         dones = torch.zeros(num_transitions, dtype=torch.bool)
 
-        # CRIT-07: Compute rewards using RewardTensor
         rewards = _split_rewards(extrinsic=extrinsic_values, intrinsic=intrinsic_values, intrinsic_weight=intrinsic_weight)
 
         buffer.push(obs, actions, rewards, next_obs, dones)
@@ -296,16 +284,11 @@ class TestReplayBufferSerializationProperties:
 
         # Serialize
         state = buffer.serialize()
-        assert state["format_version"] == 5
+        assert state["format_version"] == 8
         assert state["action_dim"] is None
         assert state["legality_mode"] == "unconstrained"
         assert state["next_action_masks"] is None
-        assert state["historical_archives"] == []
         assert torch.equal(state["legality_recorded"], torch.zeros(num_to_push, dtype=torch.bool))
-        assert torch.equal(state["rewards_extrinsic_present"], torch.ones(num_to_push, dtype=torch.bool))
-        assert torch.equal(state["rewards_intrinsic_present"], torch.ones(num_to_push, dtype=torch.bool))
-        assert torch.equal(state["rewards_shaping_present"], torch.zeros(num_to_push, dtype=torch.bool))
-        assert state["rewards_shaping"] is None
 
         # Create new buffer and deserialize
         new_buffer = ReplayBuffer(capacity=capacity, device=torch.device("cpu"))
@@ -328,9 +311,3 @@ class TestReplayBufferSerializationProperties:
             assert new_buffer.action_dim is None
             assert new_buffer.legality_mode == "unconstrained"
             assert new_buffer.next_action_masks is None
-            assert new_buffer.historical_archives == ()
-            for component in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-                assert torch.equal(getattr(new_buffer, component)[: new_buffer.size], getattr(buffer, component)[: buffer.size])
-                assert torch.equal(
-                    getattr(new_buffer, f"{component}_present")[: new_buffer.size], getattr(buffer, f"{component}_present")[: buffer.size]
-                )

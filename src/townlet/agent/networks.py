@@ -1,8 +1,8 @@
-"""Neural network architectures for townlet agents."""
+"""Composed Q-networks and token encoders for townlet agents."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple, cast, overload
 
 import torch
 import torch.nn as nn
@@ -10,171 +10,10 @@ import torch.nn.functional as F  # noqa: N812
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from townlet.agent.token_input import TokenInputAssembler as _TokenInputAssembler
-from townlet.config.bac_options import TokenEncoderOptions
+from townlet.config.brain_config import Activation, BrainConfig, TokenSetConfig
 
 if TYPE_CHECKING:
     from townlet.universe.dto.token_spec import TokenSpec
-
-
-class SimpleQNetwork(nn.Module):
-    """Simple MLP Q-network with LayerNorm."""
-
-    def __init__(self, obs_dim: int, action_dim: int, hidden_dim: int):
-        """
-        Initialize simple MLP Q-network.
-
-        Args:
-            obs_dim: Observation dimension
-            action_dim: Number of actions
-            hidden_dim: Hidden layer dimension (typically 128-256)
-
-        Note (PDR-002):
-            All network architecture parameters must be explicitly specified.
-            No BAC (BRAIN_AS_CODE) defaults allowed.
-        """
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(obs_dim, hidden_dim),
-            nn.LayerNorm(hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, hidden_dim),
-            nn.LayerNorm(hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, action_dim),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Forward pass.
-
-        Args:
-            x: [batch, obs_dim] observations
-
-        Returns:
-            q_values: [batch, action_dim]
-        """
-        return cast(torch.Tensor, self.net(x))
-
-
-class DuelingQNetwork(nn.Module):
-    """Dueling Q-Network with value and advantage streams.
-
-    Architecture (Wang et al. 2016):
-    - Shared layers: obs → feature representation
-    - Value stream: feature → V(s) [scalar]
-    - Advantage stream: feature → A(s,a) [action_dim]
-    - Aggregation: Q(s,a) = V(s) + (A(s,a) - mean(A(s,:)))
-
-    The mean subtraction ensures identifiability: V(s) represents
-    state value, A(s,a) represents relative action advantage.
-    """
-
-    def __init__(
-        self,
-        obs_dim: int,
-        action_dim: int,
-        shared_dims: list[int],
-        value_dims: list[int],
-        advantage_dims: list[int],
-        activation: str = "relu",
-        value_activation: str | None = None,
-        advantage_activation: str | None = None,
-        dropout: float = 0.0,
-        layer_norm: bool = True,
-    ):
-        """Initialize Dueling Q-Network.
-
-        Args:
-            obs_dim: Observation dimension
-            action_dim: Number of actions
-            shared_dims: Shared layer sizes (e.g., [256, 128])
-            value_dims: Value stream layer sizes (e.g., [128])
-            advantage_dims: Advantage stream layer sizes (e.g., [128])
-            activation: Activation function for shared layers
-            value_activation: Activation for value stream (defaults to activation)
-            advantage_activation: Activation for advantage stream (defaults to activation)
-            dropout: Dropout probability for shared layers (0.0 = no dropout)
-            layer_norm: Apply LayerNorm after shared/stream layers
-        """
-        super().__init__()
-
-        # Default per-stream activations to shared activation
-        value_activation = value_activation or activation
-        advantage_activation = advantage_activation or activation
-
-        # Shared layers
-        shared_layers: list[nn.Module] = []
-        in_features = obs_dim
-        for dim in shared_dims:
-            shared_layers.append(nn.Linear(in_features, dim))
-            if layer_norm:
-                shared_layers.append(nn.LayerNorm(dim))
-            shared_layers.append(self._get_activation(activation))
-            if dropout > 0.0:
-                shared_layers.append(nn.Dropout(dropout))
-            in_features = dim
-        self.shared = nn.Sequential(*shared_layers)
-
-        # Value stream: feature → V(s)
-        value_layers: list[nn.Module] = []
-        in_features = shared_dims[-1]
-        for dim in value_dims:
-            value_layers.append(nn.Linear(in_features, dim))
-            if layer_norm:
-                value_layers.append(nn.LayerNorm(dim))
-            value_layers.append(self._get_activation(value_activation))
-            in_features = dim
-        value_layers.append(nn.Linear(in_features, 1))  # Scalar value
-        self.value_stream = nn.Sequential(*value_layers)
-
-        # Advantage stream: feature → A(s,a)
-        advantage_layers: list[nn.Module] = []
-        in_features = shared_dims[-1]
-        for dim in advantage_dims:
-            advantage_layers.append(nn.Linear(in_features, dim))
-            if layer_norm:
-                advantage_layers.append(nn.LayerNorm(dim))
-            advantage_layers.append(self._get_activation(advantage_activation))
-            in_features = dim
-        advantage_layers.append(nn.Linear(in_features, action_dim))
-        self.advantage_stream = nn.Sequential(*advantage_layers)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Forward pass with dueling decomposition.
-
-        Args:
-            x: [batch, obs_dim] observations
-
-        Returns:
-            q_values: [batch, action_dim]
-                Q(s,a) = V(s) + (A(s,a) - mean(A(s,:)))
-        """
-        # Shared feature extraction
-        features = self.shared(x)  # [batch, shared_dims[-1]]
-
-        # Value stream: V(s)
-        value = self.value_stream(features)  # [batch, 1]
-
-        # Advantage stream: A(s,a)
-        advantage = self.advantage_stream(features)  # [batch, action_dim]
-
-        # Dueling aggregation: Q(s,a) = V(s) + (A(s,a) - mean(A(s,:)))
-        # Mean subtraction ensures identifiability
-        advantage_mean = advantage.mean(dim=1, keepdim=True)  # [batch, 1]
-        q_values: torch.Tensor = value + (advantage - advantage_mean)  # [batch, action_dim]
-
-        return q_values
-
-    @staticmethod
-    def _get_activation(activation: str) -> nn.Module:
-        """Get activation function module."""
-        activations = {
-            "relu": nn.ReLU(),
-            "gelu": nn.GELU(),
-            "swish": nn.SiLU(),
-            "tanh": nn.Tanh(),
-            "elu": nn.ELU(),
-        }
-        return activations[activation]
 
 
 class _TokenTypeLayout(NamedTuple):
@@ -221,71 +60,10 @@ class TokenSetEncoder(nn.Module):
     width (Global Constraints); the token path is per-token-row only.
     """
 
-    def __init__(
-        self,
-        token_spec: TokenSpec,
-        token_embed_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-    ):
-        """Initialize a token-native Q-network from a compiled TokenSpec.
-
-        Args:
-            token_spec: The compiled token artifact. The roster is compiled, never
-                authored — capacities, payload widths and the serialization layout
-                all come from here.
-            token_embed_dim: Embedding width every live type projects into.
-            aggregator_type: ``"mean"`` or ``"attention"`` — declared, never defaulted.
-            num_heads: Attention heads; required for ``"attention"``, must be None
-                for ``"mean"`` (the PDR-0112 aggregator contract).
-        """
-        self._initialize(
-            token_spec=token_spec,
-            token_embed_dim=token_embed_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            token_encoder_mode="linear",
-            token_encoder_hidden_width=None,
-        )
-
-    @classmethod
-    def from_resolved_encoder(
-        cls,
-        *,
-        token_spec: TokenSpec,
-        token_embed_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        token_encoder_mode: Literal["linear", "interaction_mlp"],
-        token_encoder_hidden_width: int | None,
-    ) -> TokenSetEncoder:
-        """Construct from an explicit selection resolved at the config boundary."""
-        encoder = cls.__new__(cls)
-        encoder._initialize(
-            token_spec=token_spec,
-            token_embed_dim=token_embed_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            token_encoder_mode=token_encoder_mode,
-            token_encoder_hidden_width=token_encoder_hidden_width,
-        )
-        return encoder
-
-    def _initialize(
-        self,
-        token_spec: TokenSpec,
-        token_embed_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        *,
-        token_encoder_mode: Literal["linear", "interaction_mlp"],
-        token_encoder_hidden_width: int | None,
-    ) -> None:
+    def __init__(self, token_spec: TokenSpec, config: TokenSetConfig) -> None:
         super().__init__()
-        encoder_options = TokenEncoderOptions(mode=token_encoder_mode, hidden_width=token_encoder_hidden_width)
-        if token_embed_dim <= 0:
-            raise ValueError("token_embed_dim must be positive")
-
+        token_embed_dim = config.token_embed_dim
+        row_encoder = config.row_encoder
         layouts: list[_TokenTypeLayout] = []
         compact_layout = token_spec.compact_layout()
         for token_type in token_spec.types:
@@ -310,15 +88,12 @@ class TokenSetEncoder(nn.Module):
         self.obs_dim = token_spec.total_dims
         self.token_embed_dim = token_embed_dim
         self.input_assembler = _TokenInputAssembler(token_spec)
-        self.token_encoder_mode = encoder_options.mode
-        self.token_encoder_hidden_width = encoder_options.hidden_width
 
         # Keep linear modules and their creation order unchanged for retained state/RNG identity.
-        if self.token_encoder_mode == "linear":
+        if row_encoder.mode == "linear":
             self.encoders = nn.ModuleDict({layout.type_name: nn.Linear(layout.payload_width, token_embed_dim) for layout in self._layouts})
         else:
-            hidden_width = self.token_encoder_hidden_width
-            assert hidden_width is not None  # validated explicit interaction selection
+            hidden_width = row_encoder.hidden_width
             self.encoders = nn.ModuleDict(
                 {
                     layout.type_name: nn.Sequential(
@@ -333,28 +108,20 @@ class TokenSetEncoder(nn.Module):
         # and the per-type projection weights already break type symmetry at step 0.
         self.type_embeddings = nn.ParameterDict({layout.type_name: nn.Parameter(torch.zeros(token_embed_dim)) for layout in self._layouts})
 
-        self.aggregator_type = aggregator_type
-        if aggregator_type == "attention":
-            if num_heads is None:
-                raise ValueError("aggregator_type='attention' requires num_heads")
-            if token_embed_dim % num_heads != 0:
-                raise ValueError(f"token_embed_dim ({token_embed_dim}) must be divisible by num_heads ({num_heads})")
-            self.num_heads: int | None = num_heads
-            # Explicit QKV + output projection (Global Constraints: never nn.MultiheadAttention).
+        self.aggregator_type = config.aggregator.type
+        if config.aggregator.type == "attention":
+            self.num_heads: int | None = config.aggregator.num_heads
+            # Explicit QKV + output projection.
             self.q_proj: nn.Linear | None = nn.Linear(token_embed_dim, token_embed_dim)
             self.k_proj: nn.Linear | None = nn.Linear(token_embed_dim, token_embed_dim)
             self.v_proj: nn.Linear | None = nn.Linear(token_embed_dim, token_embed_dim)
             self.out_proj: nn.Linear | None = nn.Linear(token_embed_dim, token_embed_dim)
-        elif aggregator_type == "mean":
-            if num_heads is not None:
-                raise ValueError("aggregator_type='mean' takes no num_heads")
+        else:
             self.num_heads = None
             self.q_proj = None
             self.k_proj = None
             self.v_proj = None
             self.out_proj = None
-        else:
-            raise ValueError(f"Unknown aggregator_type: {aggregator_type!r}. Supported: mean, attention")
 
     @property
     def token_type_names(self) -> tuple[str, ...]:
@@ -422,234 +189,145 @@ class TokenSetEncoder(nn.Module):
         return self.pooled_embedding(obs)
 
 
-class TokenSetQNetwork(nn.Module):
-    """Q-network composed from a shared token-set encoder and a Q-head."""
+def _activation(activation: Activation) -> nn.Module:
+    factories: dict[Activation, type[nn.Module]] = {"relu": nn.ReLU, "gelu": nn.GELU, "swish": nn.SiLU, "tanh": nn.Tanh, "elu": nn.ELU}
+    return factories[activation]()
 
-    def __init__(
-        self,
-        token_spec: TokenSpec,
-        action_dim: int,
-        token_embed_dim: int,
-        q_head_hidden_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-    ):
-        self._initialize(
-            token_spec=token_spec,
-            action_dim=action_dim,
-            token_embed_dim=token_embed_dim,
-            q_head_hidden_dim=q_head_hidden_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            token_encoder_mode="linear",
-            token_encoder_hidden_width=None,
-        )
 
-    @classmethod
-    def from_resolved_encoder(
-        cls,
-        *,
-        token_spec: TokenSpec,
-        action_dim: int,
-        token_embed_dim: int,
-        q_head_hidden_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        token_encoder_mode: Literal["linear", "interaction_mlp"],
-        token_encoder_hidden_width: int | None,
-    ) -> TokenSetQNetwork:
-        """Build the declared row encoder without a throwaway linear network."""
-        network = cls.__new__(cls)
-        network._initialize(
-            token_spec=token_spec,
-            action_dim=action_dim,
-            token_embed_dim=token_embed_dim,
-            q_head_hidden_dim=q_head_hidden_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            token_encoder_mode=token_encoder_mode,
-            token_encoder_hidden_width=token_encoder_hidden_width,
-        )
-        return network
+def _hidden_layers(
+    in_features: int, hidden: list[int], *, activation: Activation, layer_norm: bool, dropout: float
+) -> tuple[list[nn.Module], int]:
+    layers: list[nn.Module] = []
+    for width in hidden:
+        layers.append(nn.Linear(in_features, width))
+        if layer_norm:
+            layers.append(nn.LayerNorm(width))
+        layers.append(_activation(activation))
+        if dropout > 0.0:
+            layers.append(nn.Dropout(dropout))
+        in_features = width
+    return layers, in_features
 
-    def _initialize(
-        self,
-        token_spec: TokenSpec,
-        action_dim: int,
-        token_embed_dim: int,
-        q_head_hidden_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        *,
-        token_encoder_mode: Literal["linear", "interaction_mlp"],
-        token_encoder_hidden_width: int | None,
-    ) -> None:
+
+def _run_layers(features: torch.Tensor, layers: tuple[nn.Module, ...]) -> torch.Tensor:
+    for layer in layers:
+        features = layer(features)
+    return features
+
+
+HiddenState = tuple[torch.Tensor, torch.Tensor]
+
+
+class QNetwork(nn.Module):
+    """Encode a frame, optionally unroll memory, then evaluate each action."""
+
+    def __init__(self, config: BrainConfig, *, obs_dim: int, action_dim: int, token_spec: TokenSpec | None) -> None:
         super().__init__()
         if action_dim <= 0:
             raise ValueError("action_dim must be positive")
-        if q_head_hidden_dim <= 0:
-            raise ValueError("q_head_hidden_dim must be positive")
         self.action_dim = action_dim
-        self.encoder = TokenSetEncoder.from_resolved_encoder(
-            token_spec=token_spec,
-            token_embed_dim=token_embed_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            token_encoder_mode=token_encoder_mode,
-            token_encoder_hidden_width=token_encoder_hidden_width,
-        )
-        self.obs_dim = self.encoder.obs_dim
-        self.token_embed_dim = self.encoder.token_embed_dim
-        self.token_encoder_mode = self.encoder.token_encoder_mode
-        self.token_encoder_hidden_width = self.encoder.token_encoder_hidden_width
-        self.q_head = nn.Sequential(
-            nn.Linear(token_embed_dim, q_head_hidden_dim),
-            nn.LayerNorm(q_head_hidden_dim),
-            nn.ReLU(),
-            nn.Linear(q_head_hidden_dim, action_dim),
-        )
+        self.obs_dim = obs_dim
+
+        self.encoder: TokenSetEncoder | None = None
+        encoder, head = config.encoder, config.head
+        flat_layer_count = 0
+        if encoder.type == "token_set":
+            if token_spec is None or token_spec.total_dims != obs_dim:
+                raise ValueError("brain.encoder.type=token_set requires a compiled TokenSpec matching obs_dim")
+            self.encoder = TokenSetEncoder(token_spec, encoder)
+            self._frame_layers: tuple[nn.Module, ...] = (self.encoder,)
+            width = encoder.token_embed_dim
+        else:
+            layers, width = _hidden_layers(
+                obs_dim, encoder.hidden, activation=encoder.activation, layer_norm=encoder.layer_norm, dropout=encoder.dropout
+            )
+            if head.type == "dueling_q":
+                self.shared = nn.Sequential(*layers)
+                self._frame_layers = (self.shared,)
+            else:
+                # Number the flat Q stack from input to output. The position of
+                # its state keys is independent of where the memory is inserted.
+                self._frame_layers = self._register_numbered_layers(layers, start=0)
+                flat_layer_count = len(layers)
+
+        memory = config.memory
+        self.lstm: nn.LSTM | None = None
+        if memory.type == "lstm":
+            self.lstm = nn.LSTM(width, memory.hidden_size, memory.num_layers, dropout=memory.dropout, batch_first=True)
+            width = memory.hidden_size
+
+        self.q_head: nn.Sequential | None = None
+        self.value_stream: nn.Sequential | None = None
+        self.advantage_stream: nn.Sequential | None = None
+        self._q_layers: tuple[nn.Module, ...] = ()
+        if head.type == "q":
+            layers, out_width = _hidden_layers(width, head.hidden, activation="relu", layer_norm=True, dropout=0.0)
+            layers.append(nn.Linear(out_width, action_dim))
+            if encoder.type == "flat_mlp":
+                self._q_layers = self._register_numbered_layers(layers, start=flat_layer_count)
+            else:
+                self.q_head = nn.Sequential(*layers)
+                self._q_layers = (self.q_head,)
+        else:
+            value, advantage = head.value_stream, head.advantage_stream
+            layers, out_width = _hidden_layers(width, value.hidden, activation=value.activation, layer_norm=head.layer_norm, dropout=0.0)
+            self.value_stream = nn.Sequential(*layers, nn.Linear(out_width, 1))
+            layers, out_width = _hidden_layers(
+                width, advantage.hidden, activation=advantage.activation, layer_norm=head.layer_norm, dropout=0.0
+            )
+            self.advantage_stream = nn.Sequential(*layers, nn.Linear(out_width, action_dim))
+
+    def _register_numbered_layers(self, layers: list[nn.Module], *, start: int) -> tuple[nn.Module, ...]:
+        for index, layer in enumerate(layers, start=start):
+            self.add_module(str(index), layer)
+        return tuple(layers)
+
+    @property
+    def token_set_encoder(self) -> TokenSetEncoder:
+        if self.encoder is None:
+            raise ValueError("A token-set encoder is required")
+        return self.encoder
 
     @property
     def token_type_names(self) -> tuple[str, ...]:
-        return self.encoder.token_type_names
+        return self.token_set_encoder.token_type_names
 
     def pooled_embedding(self, obs: torch.Tensor) -> torch.Tensor:
-        return cast(torch.Tensor, self.encoder(obs))
+        return self.token_set_encoder.pooled_embedding(obs)
 
-    def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        return cast(torch.Tensor, self.q_head(self.encoder(obs)))
-
-
-class RecurrentTokenQNetwork(nn.Module):
-    """Token-set encoder followed by one sequence-level LSTM call and a Q-head."""
-
-    def __init__(
-        self,
-        token_spec: TokenSpec,
-        action_dim: int,
-        token_embed_dim: int,
-        q_head_hidden_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        lstm_hidden_size: int,
-        lstm_num_layers: int,
-        lstm_dropout: float,
-    ):
-        self._initialize(
-            token_spec=token_spec,
-            action_dim=action_dim,
-            token_embed_dim=token_embed_dim,
-            q_head_hidden_dim=q_head_hidden_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            lstm_hidden_size=lstm_hidden_size,
-            lstm_num_layers=lstm_num_layers,
-            lstm_dropout=lstm_dropout,
-            token_encoder_mode="linear",
-            token_encoder_hidden_width=None,
-        )
-
-    @classmethod
-    def from_resolved_encoder(
-        cls,
-        *,
-        token_spec: TokenSpec,
-        action_dim: int,
-        token_embed_dim: int,
-        q_head_hidden_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        lstm_hidden_size: int,
-        lstm_num_layers: int,
-        lstm_dropout: float,
-        token_encoder_mode: Literal["linear", "interaction_mlp"],
-        token_encoder_hidden_width: int | None,
-    ) -> RecurrentTokenQNetwork:
-        """Construct the resolved row encoder before the unchanged sequence memory."""
-        network = cls.__new__(cls)
-        network._initialize(
-            token_spec=token_spec,
-            action_dim=action_dim,
-            token_embed_dim=token_embed_dim,
-            q_head_hidden_dim=q_head_hidden_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            lstm_hidden_size=lstm_hidden_size,
-            lstm_num_layers=lstm_num_layers,
-            lstm_dropout=lstm_dropout,
-            token_encoder_mode=token_encoder_mode,
-            token_encoder_hidden_width=token_encoder_hidden_width,
-        )
-        return network
-
-    def _initialize(
-        self,
-        token_spec: TokenSpec,
-        action_dim: int,
-        token_embed_dim: int,
-        q_head_hidden_dim: int,
-        aggregator_type: str,
-        num_heads: int | None,
-        lstm_hidden_size: int,
-        lstm_num_layers: int,
-        lstm_dropout: float,
-        *,
-        token_encoder_mode: Literal["linear", "interaction_mlp"],
-        token_encoder_hidden_width: int | None,
-    ) -> None:
-        super().__init__()
-        if action_dim <= 0:
-            raise ValueError("action_dim must be positive")
-        if q_head_hidden_dim <= 0:
-            raise ValueError("q_head_hidden_dim must be positive")
-        self.action_dim = action_dim
-        self.hidden_dim = lstm_hidden_size
-        self.encoder = TokenSetEncoder.from_resolved_encoder(
-            token_spec=token_spec,
-            token_embed_dim=token_embed_dim,
-            aggregator_type=aggregator_type,
-            num_heads=num_heads,
-            token_encoder_mode=token_encoder_mode,
-            token_encoder_hidden_width=token_encoder_hidden_width,
-        )
-        self.obs_dim = self.encoder.obs_dim
-        self.token_embed_dim = self.encoder.token_embed_dim
-        self.token_encoder_mode = self.encoder.token_encoder_mode
-        self.token_encoder_hidden_width = self.encoder.token_encoder_hidden_width
-        self.lstm = nn.LSTM(
-            input_size=token_embed_dim,
-            hidden_size=lstm_hidden_size,
-            num_layers=lstm_num_layers,
-            dropout=lstm_dropout,
-            batch_first=True,
-        )
-        self.q_head = nn.Sequential(
-            nn.Linear(lstm_hidden_size, q_head_hidden_dim),
-            nn.LayerNorm(q_head_hidden_dim),
-            nn.ReLU(),
-            nn.Linear(q_head_hidden_dim, action_dim),
-        )
-
-    @property
-    def token_type_names(self) -> tuple[str, ...]:
-        return self.encoder.token_type_names
-
-    def initial_hidden(self, batch_size: int, device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
+    def initial_hidden(self, batch_size: int, device: torch.device) -> HiddenState:
+        if self.lstm is None:
+            raise ValueError("Initial hidden state requires brain.memory.type=lstm")
         shape = (self.lstm.num_layers, batch_size, self.lstm.hidden_size)
         return torch.zeros(shape, device=device), torch.zeros(shape, device=device)
 
-    def forward(
-        self,
-        observations: torch.Tensor,
-        hidden: tuple[torch.Tensor, torch.Tensor],
-    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
-        if observations.dim() != 3 or observations.shape[2] != self.encoder.obs_dim:
+    def _evaluate(self, features: torch.Tensor) -> torch.Tensor:
+        if self.value_stream is None:
+            return _run_layers(features, self._q_layers)
+        assert self.advantage_stream is not None
+        value = self.value_stream(features)
+        advantage = self.advantage_stream(features)
+        return cast(torch.Tensor, value + (advantage - advantage.mean(dim=-1, keepdim=True)))
+
+    @overload
+    def forward(self, observations: torch.Tensor) -> torch.Tensor: ...
+
+    @overload
+    def forward(self, observations: torch.Tensor, hidden: HiddenState, /) -> tuple[torch.Tensor, HiddenState]: ...
+
+    def forward(self, observations: torch.Tensor, *hidden: HiddenState) -> torch.Tensor | tuple[torch.Tensor, HiddenState]:
+        if self.lstm is None:
+            if hidden:
+                raise ValueError("Hidden state is only accepted with brain.memory.type=lstm")
+            return self._evaluate(_run_layers(observations, self._frame_layers))
+        if len(hidden) != 1:
+            raise ValueError("brain.memory.type=lstm requires one (h, c) state")
+        if observations.dim() != 3 or observations.shape[-1] != self.obs_dim:
             raise ValueError(
-                f"Expected observations with shape [batch, sequence, observation] where observation={self.encoder.obs_dim}, "
+                f"Expected observations with shape [batch, sequence, observation] where observation={self.obs_dim}, "
                 f"got {tuple(observations.shape)}"
             )
-        batch_size, sequence_length, observation_dim = observations.shape
-        flat_observations = observations.reshape(batch_size * sequence_length, observation_dim)
-        encoded = self.encoder(flat_observations).reshape(batch_size, sequence_length, -1)
-        recurrent, new_hidden = self.lstm(encoded, hidden)
-        return cast(torch.Tensor, self.q_head(recurrent)), new_hidden
+        batch, sequence, width = observations.shape
+        encoded = _run_layers(observations.reshape(batch * sequence, width), self._frame_layers).reshape(batch, sequence, -1)
+        features, new_hidden = self.lstm(encoded, hidden[0])
+        return self._evaluate(features), new_hidden

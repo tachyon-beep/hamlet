@@ -1,4 +1,0 @@
-worktree /home/john/hamlet/runs/pw04-step1/nyx-reviewed-integration-8O30rV3d/source
-HEAD e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d
-detached
-

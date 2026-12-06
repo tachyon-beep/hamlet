@@ -4,26 +4,58 @@
     {
       "delta": {
         "only_in_frozen": [
+          "levels/L0_0_minimal/training.yaml",
+          "levels/L0_5_dual_resource/training.yaml",
+          "levels/L1_full_observability/training.yaml",
+          "levels/L2_partial_observability/training.yaml",
+          "levels/L3_temporal_mechanics/training.yaml",
           "vfs_profiles.yaml"
         ],
         "only_in_live": [
+          "levels/L0_0_minimal/arena.yaml",
+          "levels/L0_0_minimal/evaluation.yaml",
+          "levels/L0_0_minimal/learner.yaml",
+          "levels/L0_0_minimal/run.yaml",
+          "levels/L0_5_dual_resource/arena.yaml",
+          "levels/L0_5_dual_resource/evaluation.yaml",
+          "levels/L0_5_dual_resource/learner.yaml",
+          "levels/L0_5_dual_resource/run.yaml",
+          "levels/L1_full_observability/arena.yaml",
+          "levels/L1_full_observability/evaluation.yaml",
+          "levels/L1_full_observability/learner.yaml",
+          "levels/L1_full_observability/run.yaml",
+          "levels/L2_partial_observability/arena.yaml",
+          "levels/L2_partial_observability/evaluation.yaml",
+          "levels/L2_partial_observability/learner.yaml",
+          "levels/L2_partial_observability/run.yaml",
+          "levels/L3_temporal_mechanics/arena.yaml",
+          "levels/L3_temporal_mechanics/evaluation.yaml",
+          "levels/L3_temporal_mechanics/learner.yaml",
+          "levels/L3_temporal_mechanics/run.yaml",
           "variables.yaml"
         ],
         "differing": [
+          "actions.yaml",
+          "brain.yaml",
+          "effects.yaml",
           "environment.yaml",
           "experiment.yaml",
           "levels/L0_0_minimal/affordances.yaml",
-          "levels/L0_0_minimal/training.yaml",
+          "levels/L0_0_minimal/bars.yaml",
+          "levels/L0_0_minimal/curriculum.yaml",
+          "levels/L0_0_minimal/drive.yaml",
           "levels/L0_5_dual_resource/affordances.yaml",
-          "levels/L0_5_dual_resource/training.yaml",
+          "levels/L0_5_dual_resource/curriculum.yaml",
+          "levels/L0_5_dual_resource/drive.yaml",
           "levels/L1_full_observability/affordances.yaml",
-          "levels/L1_full_observability/training.yaml",
+          "levels/L1_full_observability/curriculum.yaml",
+          "levels/L1_full_observability/drive.yaml",
           "levels/L2_partial_observability/affordances.yaml",
           "levels/L2_partial_observability/curriculum.yaml",
-          "levels/L2_partial_observability/training.yaml",
+          "levels/L2_partial_observability/drive.yaml",
           "levels/L3_temporal_mechanics/affordances.yaml",
           "levels/L3_temporal_mechanics/curriculum.yaml",
-          "levels/L3_temporal_mechanics/training.yaml",
+          "levels/L3_temporal_mechanics/drive.yaml",
           "stratum.yaml"
         ]
       },
@@ -63,38 +95,53 @@
         "vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
       },
       "live_files": {
-        "actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
-        "brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
-        "effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+        "actions.yaml": "9226086b76ba92e0ab137fa0c7ced2319d814bf876c227f6c8f7b876249d7ff0",
+        "brain.yaml": "0e0252d02677313c006c33d3f68e8b68eec1ec918ad5c4ee25613ea5d047bb33",
+        "effects.yaml": "64f8b2f281b9b8190e49a4bba7b7d80cbef8b6092a7a9237b26b7051870ba7b9",
         "environment.yaml": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b",
         "experiment.yaml": "d0e0d0116cbc4d0231907712dc4c63965f9864668c129d67924a89b6853dfef3",
         "items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
-        "levels/L0_0_minimal/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
-        "levels/L0_0_minimal/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L0_0_minimal/curriculum.yaml": "e24d6f042e667615359ff43b8c6e2c84982695bfcd6c8ed5795f48a2eb3201e8",
-        "levels/L0_0_minimal/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L0_0_minimal/training.yaml": "804809b1390e2cd5c5504bdd909577c9cd6d739f1c48ad9e555179cf2c1d8c32",
-        "levels/L0_5_dual_resource/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L0_0_minimal/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L0_0_minimal/arena.yaml": "54e7250d14570fe1db16a59e02a485ff7c8e009b900ea4ed57b7e4156015fa5e",
+        "levels/L0_0_minimal/bars.yaml": "b79da44080e39e482650f47b74cd08725530bd3aa05920dd50b843bda07f7948",
+        "levels/L0_0_minimal/curriculum.yaml": "67f52163991cbbd207ac73e106eede6cb168cd9d8c1556c6d5e894e0d63b86b3",
+        "levels/L0_0_minimal/drive.yaml": "435a1261a373489509fac296b1f6da90b52b3c81df1280df49f449c4f5154c7c",
+        "levels/L0_0_minimal/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L0_0_minimal/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L0_0_minimal/run.yaml": "d94e0491ca0454c36824f89a683aaed20637913dd7a76566ae3f086b4a2f1538",
+        "levels/L0_5_dual_resource/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L0_5_dual_resource/arena.yaml": "36aed2870583f84435581712c6df42eb84a9294cf8e534aac7a042639949a1d5",
         "levels/L0_5_dual_resource/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L0_5_dual_resource/curriculum.yaml": "4fe63e0ff053cb2e6aebcfc7b8518e104c0809ec9394e16df2b5d546d41591d3",
-        "levels/L0_5_dual_resource/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L0_5_dual_resource/training.yaml": "06d00ea1a3e712512f80897cb78efce52e5a4b3549af59050313ef7c7e764cf8",
-        "levels/L1_full_observability/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L0_5_dual_resource/curriculum.yaml": "c8da34e560b252031a6392b51e2bc89f2dd0f5ecbce914c04c098127a4862634",
+        "levels/L0_5_dual_resource/drive.yaml": "dc82e0538d1925f1ce76895f30299c0616b900399489a4be0c6950b65c91cdf4",
+        "levels/L0_5_dual_resource/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L0_5_dual_resource/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L0_5_dual_resource/run.yaml": "a3c41f00ae5d5e74a83f9f02c30a80661cc5d96b7ed13e2fc4b1de2f0fd00009",
+        "levels/L1_full_observability/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L1_full_observability/arena.yaml": "3c3e0117a70e0e5449eacf1f308b136a2ce14734c3237374fd92f41e701bcde9",
         "levels/L1_full_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L1_full_observability/curriculum.yaml": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243",
-        "levels/L1_full_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L1_full_observability/training.yaml": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d",
-        "levels/L2_partial_observability/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L1_full_observability/curriculum.yaml": "350025e833ae75092c03fe250e81aef105bab598ce329f864165e8bb8d8df8f5",
+        "levels/L1_full_observability/drive.yaml": "149863bb539bc8a6243458d70e5ef8a479fce230d04d8cf2d006b2d6ec0f268a",
+        "levels/L1_full_observability/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L1_full_observability/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L1_full_observability/run.yaml": "cc0b68006f130282eb3facb8151ea4110f52baef6b5ba5a2909b9083b6ed577f",
+        "levels/L2_partial_observability/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L2_partial_observability/arena.yaml": "3c3e0117a70e0e5449eacf1f308b136a2ce14734c3237374fd92f41e701bcde9",
         "levels/L2_partial_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L2_partial_observability/curriculum.yaml": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795",
-        "levels/L2_partial_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L2_partial_observability/training.yaml": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da",
-        "levels/L3_temporal_mechanics/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L2_partial_observability/curriculum.yaml": "8b4c29c26ca4d72910a5b8405f4de8d542237f84f010259ae1c795fd7f3030a0",
+        "levels/L2_partial_observability/drive.yaml": "149863bb539bc8a6243458d70e5ef8a479fce230d04d8cf2d006b2d6ec0f268a",
+        "levels/L2_partial_observability/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L2_partial_observability/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L2_partial_observability/run.yaml": "73e3e7a8dcd4a225ac1fabda007099b3893da50d997045904a9c4d523f3a5ca7",
+        "levels/L3_temporal_mechanics/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L3_temporal_mechanics/arena.yaml": "3c3e0117a70e0e5449eacf1f308b136a2ce14734c3237374fd92f41e701bcde9",
         "levels/L3_temporal_mechanics/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L3_temporal_mechanics/curriculum.yaml": "51bc9217952ee8df8e90ea368d6a14093604f504234fdad65e56f3a7999d649f",
-        "levels/L3_temporal_mechanics/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L3_temporal_mechanics/training.yaml": "fbaa4a9952f6553e4b9fee794c13c52ed1d5129f40106e1d0fbc7e6d137fda5b",
-        "stratum.yaml": "740d99ed47564a8e8825cae83c1c03601715dc7d1ea70dbb458162bed165a545",
+        "levels/L3_temporal_mechanics/curriculum.yaml": "f1e514488253261b3bfc952fb9d1dd0f709021a3f66cca38669c0a8e6a277f07",
+        "levels/L3_temporal_mechanics/drive.yaml": "149863bb539bc8a6243458d70e5ef8a479fce230d04d8cf2d006b2d6ec0f268a",
+        "levels/L3_temporal_mechanics/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L3_temporal_mechanics/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L3_temporal_mechanics/run.yaml": "8ee6435daa24275c49b4317ebf1848e43648e941d8c0dc68c17072e11294c810",
+        "stratum.yaml": "92ac3975d3ec900de7d1ec5fa14dce21c35f06dc31a8349d5c05205d40ce96f9",
         "variables.yaml": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
       },
       "pack": "configs/default_curriculum"
@@ -102,16 +149,25 @@
     {
       "delta": {
         "only_in_frozen": [
+          "levels/L1_full_observability/training.yaml",
           "vfs_profiles.yaml"
         ],
         "only_in_live": [
+          "levels/L1_full_observability/arena.yaml",
+          "levels/L1_full_observability/evaluation.yaml",
+          "levels/L1_full_observability/learner.yaml",
+          "levels/L1_full_observability/run.yaml",
           "variables.yaml"
         ],
         "differing": [
+          "actions.yaml",
+          "brain.yaml",
+          "effects.yaml",
           "environment.yaml",
           "experiment.yaml",
           "levels/L1_full_observability/affordances.yaml",
-          "levels/L1_full_observability/training.yaml",
+          "levels/L1_full_observability/curriculum.yaml",
+          "levels/L1_full_observability/drive.yaml",
           "stratum.yaml"
         ]
       },
@@ -131,18 +187,21 @@
         "vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
       },
       "live_files": {
-        "actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
-        "brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
-        "effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+        "actions.yaml": "9226086b76ba92e0ab137fa0c7ced2319d814bf876c227f6c8f7b876249d7ff0",
+        "brain.yaml": "0e0252d02677313c006c33d3f68e8b68eec1ec918ad5c4ee25613ea5d047bb33",
+        "effects.yaml": "64f8b2f281b9b8190e49a4bba7b7d80cbef8b6092a7a9237b26b7051870ba7b9",
         "environment.yaml": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b",
         "experiment.yaml": "7e12bfb79d77393e67794d76736d16660044685b8d371e32389ac5f269932798",
         "items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
-        "levels/L1_full_observability/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L1_full_observability/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L1_full_observability/arena.yaml": "fbc9e576771cafa6cf26425c9e595b9e64d67d73ab0854a05e5a6d76027ef70c",
         "levels/L1_full_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L1_full_observability/curriculum.yaml": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243",
-        "levels/L1_full_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L1_full_observability/training.yaml": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d",
-        "stratum.yaml": "b516656ecca108758df3152e0d96a312c94a674a4726018f8983b905849cdd4d",
+        "levels/L1_full_observability/curriculum.yaml": "350025e833ae75092c03fe250e81aef105bab598ce329f864165e8bb8d8df8f5",
+        "levels/L1_full_observability/drive.yaml": "0f2e4021965e9a298d552af06ff34022c6056afea6fa07c24c43c3d5fd2ce8ba",
+        "levels/L1_full_observability/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L1_full_observability/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L1_full_observability/run.yaml": "cc0b68006f130282eb3facb8151ea4110f52baef6b5ba5a2909b9083b6ed577f",
+        "stratum.yaml": "92ac3975d3ec900de7d1ec5fa14dce21c35f06dc31a8349d5c05205d40ce96f9",
         "variables.yaml": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
       },
       "pack": "configs/differential/boundary_wrap"
@@ -150,17 +209,25 @@
     {
       "delta": {
         "only_in_frozen": [
+          "levels/L2_partial_observability/training.yaml",
           "vfs_profiles.yaml"
         ],
         "only_in_live": [
+          "levels/L2_partial_observability/arena.yaml",
+          "levels/L2_partial_observability/evaluation.yaml",
+          "levels/L2_partial_observability/learner.yaml",
+          "levels/L2_partial_observability/run.yaml",
           "variables.yaml"
         ],
         "differing": [
+          "actions.yaml",
+          "brain.yaml",
+          "effects.yaml",
           "environment.yaml",
           "experiment.yaml",
           "levels/L2_partial_observability/affordances.yaml",
           "levels/L2_partial_observability/curriculum.yaml",
-          "levels/L2_partial_observability/training.yaml",
+          "levels/L2_partial_observability/drive.yaml",
           "stratum.yaml"
         ]
       },
@@ -180,18 +247,21 @@
         "vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
       },
       "live_files": {
-        "actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
-        "brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
-        "effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+        "actions.yaml": "9226086b76ba92e0ab137fa0c7ced2319d814bf876c227f6c8f7b876249d7ff0",
+        "brain.yaml": "0e0252d02677313c006c33d3f68e8b68eec1ec918ad5c4ee25613ea5d047bb33",
+        "effects.yaml": "64f8b2f281b9b8190e49a4bba7b7d80cbef8b6092a7a9237b26b7051870ba7b9",
         "environment.yaml": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b",
         "experiment.yaml": "7c1f679fbdac82d95fbd41919bc5c8d5d25d3b3bc2d87886a87bdfeba2930261",
         "items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
-        "levels/L2_partial_observability/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L2_partial_observability/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L2_partial_observability/arena.yaml": "c1a3fe2c15bf186dbdd503b8bc225a904d4b9d28e87e3ccca06f416e47fcc791",
         "levels/L2_partial_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L2_partial_observability/curriculum.yaml": "219785448971fea947685c45b5044904096bb102b331b99496ad7b7e44cfc795",
-        "levels/L2_partial_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L2_partial_observability/training.yaml": "01d9ce77e8114a7bbf618af44a2f877cd09eb3a54c87779a0ae0c1ad6f0cb1da",
-        "stratum.yaml": "bf3b7b7ad0582944fd9b769d83f3e6a540f6cb9e56f6cdde4115fb54326f1845",
+        "levels/L2_partial_observability/curriculum.yaml": "8b4c29c26ca4d72910a5b8405f4de8d542237f84f010259ae1c795fd7f3030a0",
+        "levels/L2_partial_observability/drive.yaml": "0f2e4021965e9a298d552af06ff34022c6056afea6fa07c24c43c3d5fd2ce8ba",
+        "levels/L2_partial_observability/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L2_partial_observability/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L2_partial_observability/run.yaml": "73e3e7a8dcd4a225ac1fabda007099b3893da50d997045904a9c4d523f3a5ca7",
+        "stratum.yaml": "43a47f7de3816a6f1d20ae268e435035e2eb453f8be36d228efeda31518934ff",
         "variables.yaml": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
       },
       "pack": "configs/differential/div003_cubic_partial"
@@ -199,16 +269,25 @@
     {
       "delta": {
         "only_in_frozen": [
+          "levels/L1_full_observability/training.yaml",
           "vfs_profiles.yaml"
         ],
         "only_in_live": [
+          "levels/L1_full_observability/arena.yaml",
+          "levels/L1_full_observability/evaluation.yaml",
+          "levels/L1_full_observability/learner.yaml",
+          "levels/L1_full_observability/run.yaml",
           "variables.yaml"
         ],
         "differing": [
+          "actions.yaml",
+          "brain.yaml",
+          "effects.yaml",
           "environment.yaml",
           "experiment.yaml",
           "levels/L1_full_observability/affordances.yaml",
-          "levels/L1_full_observability/training.yaml",
+          "levels/L1_full_observability/curriculum.yaml",
+          "levels/L1_full_observability/drive.yaml",
           "stratum.yaml"
         ]
       },
@@ -228,18 +307,21 @@
         "vfs_profiles.yaml": "2e18b5da45955a7cd66020b2e38210f03d093960372e5104f6b8607985c0242d"
       },
       "live_files": {
-        "actions.yaml": "5f94d0b8c4b2d10beffd479b43e1d21a95d5601d46dcd034931e73f0e0cd45be",
-        "brain.yaml": "6beae4fd3e47613042f7ae533a462c62fdb468e80315b718bdc73d9e852a152b",
-        "effects.yaml": "dba0d3dec16ffe31f7e4ecbef0de7f0297d06aa5f4afd05fe4e2f9d1c555c688",
+        "actions.yaml": "9226086b76ba92e0ab137fa0c7ced2319d814bf876c227f6c8f7b876249d7ff0",
+        "brain.yaml": "0e0252d02677313c006c33d3f68e8b68eec1ec918ad5c4ee25613ea5d047bb33",
+        "effects.yaml": "64f8b2f281b9b8190e49a4bba7b7d80cbef8b6092a7a9237b26b7051870ba7b9",
         "environment.yaml": "47713f31364ed06448495bb7f03c8458b270795663b45ece62f4828efb5d600b",
         "experiment.yaml": "0fc7c953b58f38626c8f8af4d68619519a01a6b61d805fcc6a560a9244e5efb0",
         "items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
-        "levels/L1_full_observability/affordances.yaml": "d937ef40e4fa92ec89539386b9249944203ca82ba883892ef05695afc8f4e07c",
+        "levels/L1_full_observability/affordances.yaml": "a851b65be7c9f11ceec747f4d801e25e27925793095b5be4a305eacf886fafb1",
+        "levels/L1_full_observability/arena.yaml": "578853076ae2e6acdc924e68334012e48b08cc29ce6cad2786f856010e3e1e39",
         "levels/L1_full_observability/bars.yaml": "c55c7736c0c6ae948cdb8d597a1ea13c8087f19a04b91e341ff8c4a5d10cdc57",
-        "levels/L1_full_observability/curriculum.yaml": "fc41e113e7ca1d9a588a608a431fb6a6bb0cc02f422faad927201a6164b72243",
-        "levels/L1_full_observability/drive.yaml": "1dfaca1e050a33fc1776b065481ce77f77789ea9b450a35ee3cf86171bb048e8",
-        "levels/L1_full_observability/training.yaml": "405667dff01972d67478172c4452cd4fadda45ff90d985383ead1a18724b471d",
-        "stratum.yaml": "772242034c34fb5dd598ff2566473d123c287a9213730b50c8645508d5d8ca3d",
+        "levels/L1_full_observability/curriculum.yaml": "350025e833ae75092c03fe250e81aef105bab598ce329f864165e8bb8d8df8f5",
+        "levels/L1_full_observability/drive.yaml": "0f2e4021965e9a298d552af06ff34022c6056afea6fa07c24c43c3d5fd2ce8ba",
+        "levels/L1_full_observability/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L1_full_observability/learner.yaml": "179d6f15c0841d4f92a07c61780ab6fbe40470008dc7669d80165d18ae99037b",
+        "levels/L1_full_observability/run.yaml": "cc0b68006f130282eb3facb8151ea4110f52baef6b5ba5a2909b9083b6ed577f",
+        "stratum.yaml": "92ac3975d3ec900de7d1ec5fa14dce21c35f06dc31a8349d5c05205d40ce96f9",
         "variables.yaml": "ffb6c3d39e421df9304e997e90470479490641b99b49e88a033094f29b11dac2"
       },
       "pack": "configs/differential/div003_rect"
@@ -247,18 +329,26 @@
     {
       "delta": {
         "only_in_frozen": [
+          "levels/L0_effects/training.yaml",
           "variables_reference.yaml",
           "vfs_profiles.yaml"
         ],
         "only_in_live": [
+          "levels/L0_effects/arena.yaml",
+          "levels/L0_effects/evaluation.yaml",
+          "levels/L0_effects/learner.yaml",
+          "levels/L0_effects/run.yaml",
           "variables.yaml"
         ],
         "differing": [
+          "actions.yaml",
+          "brain.yaml",
           "effects.yaml",
           "environment.yaml",
           "experiment.yaml",
           "levels/L0_effects/affordances.yaml",
-          "levels/L0_effects/training.yaml",
+          "levels/L0_effects/curriculum.yaml",
+          "levels/L0_effects/drive.yaml",
           "stratum.yaml"
         ]
       },
@@ -279,18 +369,21 @@
         "vfs_profiles.yaml": "cd366849c42e19d5e612c476e9e63b26a5436164a49d166f5f6b8bd1742af2c8"
       },
       "live_files": {
-        "actions.yaml": "0669a6fe6b0fe7993f8df34c56381087c6c7d5ba51053d2eeed83472951c1a93",
-        "brain.yaml": "190c53df401613b1fadd812033946d6c89b1cbcd7cc30bb62f5959ba710716b9",
-        "effects.yaml": "2fd5be1fe7702258e051dbf247381fbc06fad532fde8f85820cd0320a3bef786",
+        "actions.yaml": "e11c5a5438614a46f8ab17c3d075ca727b661df3df798858b16b0a59dc703950",
+        "brain.yaml": "5ed8c13d56f4e733af3d83ebc67a33f95bd7ce147b9f9cd6b7f2edcc1eb5e32e",
+        "effects.yaml": "b898d6d1498a3c3b021db606ae3ac31b24942b05bba23327a33078f75875ee62",
         "environment.yaml": "9a52a0e4d6ac28dae2455b60ca1ff529b8014400aad6d031fff3c36d915737a2",
         "experiment.yaml": "d0161a0e963d9f40d1a511e5eda1d0f76e960fd3db37aca82fde95c65f2b336d",
         "items.yaml": "074f34266cf8a9c60d0760e2fa8ba6c6d73d85d3ea19c45699b504abc053c3d5",
-        "levels/L0_effects/affordances.yaml": "ae71d29aa54c369134db8c96e46edab9193f5e0070578edb1632d8ed234b4d50",
+        "levels/L0_effects/affordances.yaml": "48911c3509fafe5173b1d8b2f2cd219af9562a146119552be84712678e973963",
+        "levels/L0_effects/arena.yaml": "b4edeb8ae4395fde794c82be5254473372f1add75e01a2a38988c615ab05b336",
         "levels/L0_effects/bars.yaml": "7ee452518d4a3ad1bb0f47079ca1754fd4a11a61ff01a3295a3e14bebc9eed82",
-        "levels/L0_effects/curriculum.yaml": "d48203cf3e965184e46be319a97c9babe815311f7efc41939682f6837bb3f4ad",
-        "levels/L0_effects/drive.yaml": "4c3b0c9c278c8e872de2bbc87d2a36eaa6fd545e31ae3a1f34c92df87e04eddf",
-        "levels/L0_effects/training.yaml": "528bbb3a8bcb0d406005caefc538244c004f7667d0ac7aca1f20043feef9ac9a",
-        "stratum.yaml": "3d7d7c38f5879e30042d39af802e4844e935bd48f521903421199a60079ed97c",
+        "levels/L0_effects/curriculum.yaml": "30246aafcc090953a44c1698d502cd95d9d33c5b8c4f381dcce49e12b50a5b66",
+        "levels/L0_effects/drive.yaml": "3175cb09c74e6db393e55f5630e818fcdb9878b2679fea5f14d61eebb1d5b153",
+        "levels/L0_effects/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L0_effects/learner.yaml": "de04eab5d8baae88cc52b62a54c0bf55174be7b052c6b9d4962abff553e83f58",
+        "levels/L0_effects/run.yaml": "29604f2a82f61d83ff504c8fc3f5ca4a905bd3cfb404547c36279ebefc0510d3",
+        "stratum.yaml": "e79b02004181e17dea07e6dd48ac4656281ba64b31b2b9bc4012f79920865df8",
         "variables.yaml": "2550ef32e6f60d16688069966e9ec978e4f1803e748b452aaa08655c752a1268"
       },
       "pack": "configs/test/effects_smoke"
@@ -302,21 +395,30 @@
           "bars.yaml",
           "drive_as_code.yaml",
           "levels/L0_smoke/brain.yaml",
+          "levels/L0_smoke/training.yaml",
           "substrate.yaml",
           "training.yaml",
           "variables_reference.yaml",
           "vfs_profiles.yaml"
         ],
         "only_in_live": [
+          "levels/L0_smoke/arena.yaml",
+          "levels/L0_smoke/evaluation.yaml",
+          "levels/L0_smoke/learner.yaml",
+          "levels/L0_smoke/run.yaml",
           "variables.yaml"
         ],
         "differing": [
+          "actions.yaml",
+          "brain.yaml",
           "effects.yaml",
           "environment.yaml",
           "experiment.yaml",
           "items.yaml",
           "levels/L0_smoke/affordances.yaml",
-          "levels/L0_smoke/training.yaml",
+          "levels/L0_smoke/curriculum.yaml",
+          "levels/L0_smoke/drive.yaml",
+          "levels/L0_smoke/items.yaml",
           "stratum.yaml"
         ]
       },
@@ -344,19 +446,22 @@
         "vfs_profiles.yaml": "d4f8b345d2117559233dea34772d87253de9602bb049cad1cddf00c67258e57a"
       },
       "live_files": {
-        "actions.yaml": "c98d76e064dce68b4c51031904f632ac21b651eaee92f2c0d4661ce14fdd15ef",
-        "brain.yaml": "e0fff02ab1af345bd9dedb056c606f67d719057ced39cf143ad68c5bcf5a7627",
-        "effects.yaml": "897a5d8d013f96e7f1f0d37dd90c38ccf05aedef493ad9099e2f960967a64d2e",
+        "actions.yaml": "9ccd3ff47b133f18684b5e4400d5f7152eb6e1581e14e1a379617af1db6cccf4",
+        "brain.yaml": "318e17e841d020a62671eae527bdc49e76c55c2e3f7d081344d2f3a3087e27c5",
+        "effects.yaml": "7beca3a989e22659a4d46955973e6a6942487cf9c757888c75e3fe008eb69001",
         "environment.yaml": "e9c11a3f51e29e459cb081c300b04c6c047ef4d53e8e640ba2d7d2b6e874b4c0",
         "experiment.yaml": "4bedc329e30775073b042ceb5d39c361390b8ef77d3d6493f5fdcc9ba846d2e0",
         "items.yaml": "1c17e72093af65a0bf72d6325f82fdb0ca647d4d00026fa674864078ecf46aea",
-        "levels/L0_smoke/affordances.yaml": "ea1bfad43a47adf749d5aa8e37cb8cd150d2c765018cbfa00a3cdee5698166b9",
+        "levels/L0_smoke/affordances.yaml": "f899a9345e0f036d7ae403510df84eaa10308f752a3154c0d48364caba74c74d",
+        "levels/L0_smoke/arena.yaml": "a213aed64e15bc8a8a8d17499b8da3eb1d5ac3e333743616b874bdb7167137f5",
         "levels/L0_smoke/bars.yaml": "040b63ba2a146cd3c762a547cae6d51243bee3a5cdf4fccecedde516d998d9d2",
-        "levels/L0_smoke/curriculum.yaml": "ad5461940b42f7030c7c258441ccdbc4142ba1c1da409756c3520389f47b8963",
-        "levels/L0_smoke/drive.yaml": "f6e177a29b05a16e43599bf8b05c42e978379925a6e813e7ae4eede2a725a396",
-        "levels/L0_smoke/items.yaml": "5e170612edf95c3381f4f3c0e72ddf04b5286516be44a23e1f4eae5dfe715039",
-        "levels/L0_smoke/training.yaml": "1a2a47c166b3ab3952850d359c048dbcdfba3c2ec31e63c37c5bd73c24458181",
-        "stratum.yaml": "aad8b287c76fd5b1cb6f67b11934948757c854edc184f9a0a6791d3665df653e",
+        "levels/L0_smoke/curriculum.yaml": "a1387603191430ef9df24e97b11808489cdc19eee880a345b4cfebf744923d02",
+        "levels/L0_smoke/drive.yaml": "6bb09b4bed23c812bc6ec1d1305cc903e264b8591c74d37e313ab55ccff8620f",
+        "levels/L0_smoke/evaluation.yaml": "4b8ca1483e095e71907f38b759dc97bb50b4a2756b8e2657511f35e32bd479ce",
+        "levels/L0_smoke/items.yaml": "832358b8ee345383414180bb7e662d6742b1d54ade5141d59ba164ad5e68c49d",
+        "levels/L0_smoke/learner.yaml": "e9bbbf8272bed35204a1a72e6bb5f0920a324ec1b1c9b68f190f3dbd0590bbac",
+        "levels/L0_smoke/run.yaml": "5af4c0f3eb6274d71dcc1d1afd92e8c5ab5d6c27cee774d00dc7c1def42298f9",
+        "stratum.yaml": "294d81de6b5e78da31e6a312ac05e6fe3b3ce22bc6a0f8d3765e2bd1680882d3",
         "variables.yaml": "cbc5eb5fd41dcb37b319d065e112be8b76979373187766cd67695ab1b85764ce"
       },
       "pack": "configs/test/items_smoke"

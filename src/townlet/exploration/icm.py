@@ -14,6 +14,7 @@ from torch import Tensor, nn
 from torch.nn import functional
 
 from townlet.config.exploration_policy import ExplorationServiceReceipt, IntrinsicTransitionContext, ResolvedExplorationPolicy
+from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
 from townlet.exploration.rnd import (
     AdamRestoreRecipe,
@@ -56,6 +57,9 @@ def _owned(value: Any) -> Any:
     return deepcopy(value)
 
 
+ICM_STATE_SCHEMA = "icm-state-v6"
+
+
 class ICMExploration(EpsilonGreedyExploration):
     """Raw transition reward and independently admitted inverse/forward training.
 
@@ -92,15 +96,14 @@ class ICMExploration(EpsilonGreedyExploration):
             "learning_rate": learning_rate,
             "inverse_weight": inverse_weight,
             "forward_weight": forward_weight,
-            "training_batch_size": training_batch_size,
-            "max_pending_transitions": max_pending_transitions,
+            "predictor_batch_size": training_batch_size,
         }
         for name, value in {"obs_dim": obs_dim, "action_dim": action_dim, **parameters}.items():
             integer = name not in ("learning_rate", "inverse_weight", "forward_weight")
             _number(value, name, integer, 1 if integer else 0)
         if learning_rate <= 0 or max_pending_transitions < training_batch_size:
             raise ValueError("ICM requires positive learning_rate and capacity >= training_batch_size")
-        if parameters != dict(policy.provider_parameters):
+        if parameters != dict(policy.provider_parameters) or max_pending_transitions != policy.max_pending_rows:
             raise ValueError("ICM constructor parameters disagree with the selected policy")
         device = torch.device(device)
         if device.type not in {"cpu", "cuda"}:
@@ -193,7 +196,7 @@ class ICMExploration(EpsilonGreedyExploration):
                 inputs = torch.cat((features, functional.one_hot(actions[active], self.action_dim).to(features)), dim=1)
                 rewards[active] = 0.5 * (self.forward_model(inputs) - target).square().mean(dim=1)
             if not torch.isfinite(rewards).all():
-                raise ValueError("ICM transition produced nonfinite novelty")
+                raise NonFiniteRewardError("ICM transition produced nonfinite novelty")
         return rewards.detach()
 
     def compute_intrinsic_rewards(self, observations: Tensor, *args: Any, **kwargs: Any) -> Tensor:
@@ -271,21 +274,13 @@ class ICMExploration(EpsilonGreedyExploration):
             self._service_position, self._ordinary_updates_at_position = position, 0
         for index in indices:
             if len(self._pending) == self.max_pending_transitions:
-                if self.policy.overflow_policy == "service_before_admit":
-                    self._train_batch(True)
-                elif self.policy.overflow_policy == "drop_oldest":
-                    self._pending.popleft()
-                    self._counters["dropped_rows"] += 1
-                else:
-                    self._counters["admitted_rows"] += 1
-                    self._counters["dropped_rows"] += 1
-                    continue
+                self._train_batch(True)
             self._pending.append(
                 {"predecessor": _owned(predecessor[index]), "action": int(actions[index].item()), "successor": _owned(successor[index])}
             )
             self._counters["admitted_rows"] += 1
         while len(self._pending) >= self.training_batch_size:
-            if self.policy.service_mode == "paced_fifo" and self._ordinary_updates_at_position >= self.policy.max_updates_per_tick:
+            if self._ordinary_updates_at_position == 1:
                 break
             self._train_batch(False)
 
@@ -310,7 +305,7 @@ class ICMExploration(EpsilonGreedyExploration):
             dict[str, Any],
             _owned(
                 {
-                    "schema": "icm-state-v4",
+                    "schema": ICM_STATE_SCHEMA,
                     "policy": self.policy.to_dict(),
                     "policy_identity": self.policy.policy_identity,
                     "config": self._config(),
@@ -407,8 +402,8 @@ class ICMExploration(EpsilonGreedyExploration):
         try:
             _validate_adam_recipe(self._named_model_parameters(), state["adam_restore_recipe"], state["optimizer"])
             owned = _owned(state)
-            if type(owned) is not dict or owned.keys() != self.checkpoint_state().keys() or owned["schema"] != "icm-state-v4":
-                raise ValueError("ICM restore configuration requires complete icm-state-v4")
+            if type(owned) is not dict or owned.keys() != self.checkpoint_state().keys() or owned["schema"] != ICM_STATE_SCHEMA:
+                raise ValueError(f"ICM restore configuration requires complete {ICM_STATE_SCHEMA}")
             candidate = deepcopy(self)
             candidate.optimizer = _adam_from_recipe(candidate._named_model_parameters(), owned["adam_restore_recipe"], owned["optimizer"])
             for module in (candidate.encoder, candidate.inverse_model, candidate.forward_model):
@@ -424,8 +419,8 @@ class ICMExploration(EpsilonGreedyExploration):
         try:
             _validate_adam_recipe(self._named_model_parameters(), state["adam_restore_recipe"], state["optimizer"])
             state = _owned(state)
-            if not isinstance(state, dict) or state.keys() != self.checkpoint_state().keys() or state["schema"] != "icm-state-v4":
-                raise ValueError("ICM requires complete icm-state-v4 checkpoint")
+            if not isinstance(state, dict) or state.keys() != self.checkpoint_state().keys() or state["schema"] != ICM_STATE_SCHEMA:
+                raise ValueError(f"ICM requires complete {ICM_STATE_SCHEMA} checkpoint")
             recipe = _validate_adam_candidate(
                 self._named_model_parameters(), self.optimizer, state["adam_restore_recipe"], state["optimizer"], exact_options=True
             )
@@ -490,9 +485,7 @@ class ICMExploration(EpsilonGreedyExploration):
             if self.service_clock_unit == "world_eligible_admission":
                 if tick != counters["admitted_rows"] or (tick == 0 and (updates or budget)):
                     raise ValueError("ICM private service position disagrees with admissions")
-            if budget > updates - counters["mandatory_service_updates"] or (
-                policy.service_mode == "paced_fifo" and budget > policy.max_updates_per_tick
-            ):
+            if budget > updates - counters["mandatory_service_updates"] or budget > 1:
                 raise ValueError("ICM checkpoint service tick budget is invalid")
             for name in ("epsilon", "epsilon_decay", "epsilon_min", "last_loss"):
                 _number(state[name], name, False, 0)

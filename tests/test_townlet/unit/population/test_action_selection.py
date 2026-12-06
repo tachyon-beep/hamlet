@@ -1,12 +1,15 @@
 """Population inference applies the real predecessor mask to eligible Q values."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import torch
 import yaml
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, copy_authored_config, walk_training_lanes
+from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
+from townlet.exploration.action_selection import world_selection_draws
 
 
 def _build_parent(tmp_path, architecture, destinations):
@@ -15,8 +18,10 @@ def _build_parent(tmp_path, architecture, destinations):
     path = config / "brain.yaml"
     brain = yaml.safe_load(path.read_text())
     family = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation" / architecture / "brain.yaml"
-    brain["architecture"] = yaml.safe_load(family.read_text())["architecture"]
+    brain["brain"].update(yaml.safe_load(family.read_text())["brain"])
     path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    if architecture == "recurrent":
+        author_recurrent_pack(config, length=8, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
     parent = build_authored_parent(config, worlds)
     parent.enter()
     walk_training_lanes(parent, torch.tensor(destinations, device=parent.env.device))
@@ -50,9 +55,17 @@ def test_epsilon_greedy_selection(selection_parent, epsilon):
     actions = []
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(714)
-        for _ in range(64):
-            actions.append(pop.select_epsilon_greedy_actions(env, epsilon=epsilon))
+        ambient = torch.get_rng_state()
+        for decision in range(64):
+            # Noise is keyed on each world's decision index, not on a stream: the same decision repeats exactly.
+            def at_decision(*, context, decision_indices, decision=decision):
+                return world_selection_draws(context=context, decision_indices=torch.full_like(decision_indices, decision))
+
+            with patch("townlet.population.vectorized.world_selection_draws", new=at_decision):
+                actions.append(pop.select_epsilon_greedy_actions(env, epsilon=epsilon))
+                assert torch.equal(actions[-1], pop.select_epsilon_greedy_actions(env, epsilon=epsilon))
             expected.append(pop.last_selected_q_values.masked_fill(~masks, -torch.inf).argmax(dim=1))
+        assert torch.equal(ambient, torch.get_rng_state())
     selected = torch.stack(actions)
     assert selected.shape == (64, 2)
     assert masks[torch.arange(2), selected].all()

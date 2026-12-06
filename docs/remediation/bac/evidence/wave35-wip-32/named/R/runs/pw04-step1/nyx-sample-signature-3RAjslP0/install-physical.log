@@ -1,4 +1,0 @@
-switch uniform 1 [1]
-switch priority 1 [1]
-foreign uniform None []
-foreign priority None []

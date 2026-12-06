@@ -1,5 +1,4 @@
 curriculum:
-  version: "1.0"
 
   # L0_0: Minimal temporal credit assignment
   # 3×3 grid, 1 bar (energy), 1 affordance (RECHARGE)
@@ -9,3 +8,23 @@ curriculum:
   vision_range: 0.5           # 5×5 window on 8×8 grid
   active_temporal: false      # No time-based dynamics
   day_length: null            # Temporal mechanics disabled for this level
+  episode:
+    time_limit: 1000
+  enabled_affordances:
+    - EAT
+    - SLEEP
+    - SHOWER
+    - EXERCISE
+    - WORK
+    - SOCIALIZE
+    - MEDITATE
+    - DRINK_WATER
+    - BRUSH_TEETH
+    - LAUNDRY
+    - COOK
+    - CLEAN_HOUSE
+    - ENTERTAINMENT
+    - DOCTOR
+  enabled_actions:
+    custom:
+      - REST

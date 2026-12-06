@@ -17,8 +17,10 @@ import yaml
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, copy_authored_config
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training.load_modes import select_latest_checkpoint
 
 NUM_AGENTS = 2
 LIFESPAN = 4
@@ -79,14 +81,14 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": rules}, sort_keys=False))
     return pack
 
 
-def _runner(pack: Path, tmp_path: Path, name: str) -> DemoRunner:
+def _runner(pack: Path, tmp_path: Path) -> DemoRunner:
     return DemoRunner(
         config_dir=pack,
-        db_path=tmp_path / f"{name}.db",
+        db_path=tmp_path / "training.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=4,
         level_name=LEVEL_NAME,
@@ -101,7 +103,7 @@ def _values(population: VectorizedPopulation) -> dict[str, torch.Tensor]:
 
 def _trained_checkpoint(tmp_path: Path) -> tuple[Path, dict[str, torch.Tensor]]:
     pack = _author_pack(tmp_path / "pack")
-    with _runner(pack, tmp_path, "first") as runner:
+    with _runner(pack, tmp_path) as runner:
         complete = runner._complete_training_episode
 
         def stop_at_third_boundary():
@@ -116,14 +118,16 @@ def _trained_checkpoint(tmp_path: Path) -> tuple[Path, dict[str, torch.Tensor]]:
         assert torch.equal(saved["season"], saved["standing"] * 4)
         assert bool((saved["season"] > LIFESPAN).all())
         assert bool((saved[EPISODE] <= LIFESPAN).all())
-        payload = torch.load(tmp_path / "checkpoints/checkpoint_ep00003.pt", weights_only=False)
+        publication = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
+        assert publication is not None and publication.next_episode == 3
+        payload = torch.load(publication.path, weights_only=False)
         assert set(payload["vfs_persistent_state"]) == set(PERSISTENT)
         return pack, saved
 
 
 def test_persistent_state_survives_resume_exactly_and_episode_state_is_not_restored(tmp_path: Path) -> None:
     pack, saved = _trained_checkpoint(tmp_path)
-    with _runner(pack, tmp_path, "second") as runner:
+    with _runner(pack, tmp_path) as runner:
         load = runner.load_checkpoint
         observed = []
 
@@ -165,7 +169,7 @@ def test_persistent_state_survives_resume_exactly_and_episode_state_is_not_resto
 def test_a_mismatched_pack_is_refused_before_any_state_is_applied(tmp_path: Path) -> None:
     _trained_checkpoint(tmp_path)
     other_pack = _author_pack(tmp_path / "other", season_initial=5.0)
-    with _runner(other_pack, tmp_path, "other") as runner:
+    with _runner(other_pack, tmp_path) as runner:
         load = runner.load_checkpoint
 
         def observe_load():
@@ -193,6 +197,7 @@ def _server(pack: Path, checkpoint_dir: Path):
     from townlet.demo.live_inference import LiveInferenceServer
 
     server = LiveInferenceServer(
+        source_run_id=read_training_run(checkpoint_dir.parent / "training.db").run_id,
         world_roster=WorldRosterDeclaration(tuple(f"authored-lane-{i}" for i in range(NUM_AGENTS))),
         checkpoint_dir=checkpoint_dir,
         level_name=LEVEL_NAME,
@@ -221,6 +226,6 @@ async def test_serving_a_checkpoint_restores_its_persistent_world(tmp_path: Path
     server.env.begin_viewer_episode()
     assert torch.equal(registry.get("season", reader="engine"), saved["season"])
     wait = torch.full((NUM_AGENTS,), server.env.action_ids["WAIT"], dtype=torch.long, device=server.env.device)
-    server.env.step_viewer_episode(wait, 1.0)
+    server.env.step_viewer_episode(wait)
     assert torch.equal(registry.get("season", reader="engine"), saved["season"] + 1)
     server.env.end_viewer_episode()

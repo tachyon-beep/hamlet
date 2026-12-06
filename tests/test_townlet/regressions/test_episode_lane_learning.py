@@ -65,8 +65,8 @@ class AdmissionWitness:
         self.normalized.extend((coordinate, row_digest(row)) for (coordinate, _), row in zip(self.current, observations, strict=True))
 
     def reconcile_normalization(self, rnd, observations: torch.Tensor, result: torch.Tensor) -> None:
-        # Independently pool scalar moments from all eligible errors, including
-        # the initial pseudo-sample. Do not call RunningMeanStd.update here.
+        # Independently pool scalar moments from all eligible errors on top of the
+        # initial statistics. Do not call RunningMeanStd.update here.
         with torch.no_grad():
             errors = ((rnd.fixed_network(observations) - rnd.predictor_network(observations)) ** 2).mean(dim=1)
         self.raw_errors.extend(float(value) for value in errors)
@@ -79,7 +79,7 @@ class AdmissionWitness:
         assert rnd.reward_rms.count == pytest.approx(count)
         assert rnd.reward_rms.mean == pytest.approx(mean, rel=1e-5, abs=1e-8)
         assert rnd.reward_rms.var == pytest.approx(variance, rel=1e-5, abs=1e-8)
-        expected = errors / (math.sqrt(variance) + 1e-8)
+        expected = errors / (math.sqrt(variance + mean**2) + 1e-8)
         assert torch.allclose(result, expected, rtol=1e-5, atol=1e-6), "eligible RND normalization differs from independent pooled moments"
         self.current_normalized = {coordinate: float(value) for (coordinate, _), value in zip(self.current, expected, strict=True)}
 
@@ -98,14 +98,15 @@ class AdmissionWitness:
             active_agents.add(agent)
             energy = float(env.meters[agent, env.meter_name_to_index["energy"]])
             health = float(env.meters[agent, env.meter_name_to_index["health"]])
-            retired = bool(state.info["newly_retired"][agent])
-            authored_terminal = bool(state.info["newly_terminal"][agent]) and not retired
+            authored_terminal = bool(state.info["newly_terminal"][agent])
             raw_weighted = self.current_normalized[coordinate] * 0.1
             modifier = 0.0 if 0.0 <= energy < 0.2 else 1.0
             intrinsic = 0.0 if authored_terminal else raw_weighted * modifier * self.current_scale
             extrinsic = 0.0 if authored_terminal else math.fsum((0.01, 0.5 * energy, 0.5 * health))
-            extrinsic += float(retired)
-            distance = math.dist(env.positions[agent].tolist(), env.affordances["EAT"].tolist())
+            assert env.substrate.distance_metric == "manhattan"
+            distance = sum(
+                abs(a - b) for a, b in zip(env.positions[agent].tolist(), env.affordance_layout["EAT"][agent].tolist(), strict=True)
+            )
             shaping = 0.0 if authored_terminal else max(0.0, min(0.01, 0.01 * (1.0 - distance / 5.0)))
             for name, expected in (
                 ("extrinsic", extrinsic),
@@ -293,7 +294,7 @@ def qualify_real_learner(
     def target_hook(module, args):
         target_inputs.append(args[0].detach().clone())
 
-    original_loss = population._loss_values
+    original_loss = population._learner._loss_values
 
     def capture_loss(prediction, target):
         assert len(batches) == len(targets) + 1
@@ -327,7 +328,7 @@ def qualify_real_learner(
 
     with ExitStack() as stack:
         stack.enter_context(population.target_network.register_forward_pre_hook(target_hook))
-        stack.enter_context(patch.object(population, "_loss_values", side_effect=capture_loss))
+        stack.enter_context(patch.object(population._learner, "_loss_values", side_effect=capture_loss))
         stack.enter_context(patch.object(replay_type, "sample_batch", new=sample))
         stack.enter_context(admission.observe())
         q_steps = stack.enter_context(patch.object(population.optimizer, "step", wraps=population.optimizer.step))
@@ -377,7 +378,7 @@ def qualify_real_learner(
     truncated_rows = 0
     ordinary_rows = 0
     for batch, actual in zip(batches, targets, strict=True):
-        expected = batch["rewards"] + population.gamma * 3.0 * (~batch["dones"]).float()
+        expected = batch["rewards"] + population.learner_config.algorithm.gamma * 3.0 * (~batch["dones"]).float()
         selected = batch["loss_mask"] if mode == "recurrent" else torch.ones_like(batch["dones"], dtype=torch.bool)
         assert torch.allclose(actual[selected], expected[selected], atol=1e-6)
         observations = batch["observations"].reshape(-1, population.env.observation_dim)[selected.flatten()]
@@ -387,7 +388,9 @@ def qualify_real_learner(
         truncated_rows += int(truncated_mask.sum())
         if truncated_mask.any():
             assert torch.allclose(
-                actual[selected][truncated_mask], batch["rewards"][selected][truncated_mask] + population.gamma * 3.0, atol=1e-6
+                actual[selected][truncated_mask],
+                batch["rewards"][selected][truncated_mask] + population.learner_config.algorithm.gamma * 3.0,
+                atol=1e-6,
             ), "truncation target lost the final-successor bootstrap"
         ordinary_rows += sum(
             not bool(done) and row_digest(row) not in cut_rows for row, done in zip(observations, batch["dones"][selected], strict=True)
@@ -432,15 +435,21 @@ def test_real_population_negative_controls_fail_independent_conformance(tmp_path
     env = population.env
     original_step = env.step
     original_finalize = population._finalize_episode
+    reported_winners = torch.full_like(env.dones, -1, dtype=torch.int64)
 
-    def step(actions, depletion_multiplier, *, vector_step):
-        observation, rewards, dones, info = original_step(actions, depletion_multiplier, vector_step=vector_step)
+    def step(actions, *, vector_step):
+        observation, rewards, dones, info = original_step(actions, vector_step=vector_step)
         if corruption == "post_step_eligibility":
             info["active_on_entry"] = ~dones.clone()
         elif corruption == "ghost_admission":
             info["active_on_entry"] = torch.ones_like(dones)
         elif corruption == "repeated_completion":
+            # Forge both readings so the duplicate reaches the downstream
+            # conformance check rather than failing for missing terminal identity.
+            reported_winners.copy_(torch.where(info["newly_terminal"], info["terminal"], reported_winners))
             info["newly_terminal"] = dones.clone()
+            info["terminal"] = reported_winners.clone()
+            env._terminal_winner = info["terminal"]
         return observation, rewards, dones, info
 
     def finalize(agent_idx, reason):

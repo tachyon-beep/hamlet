@@ -1,7 +1,0 @@
-def pytest_sessionstart(session):
-    from townlet.exploration import curiosity_checkpoint
-
-    def discard_attached_gradients(provider, values, family):
-        return None
-
-    curiosity_checkpoint.attach_gradients = discard_attached_gradients

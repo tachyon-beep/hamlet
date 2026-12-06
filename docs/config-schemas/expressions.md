@@ -234,27 +234,28 @@ A pack's `effects` declaration (`effects.md`). A `modify` command's `value` is t
 so an increment reads its target:
 
 ```yaml
-version: "1.0"
-max_active_effects:
-  global: 0
-  agent: 1
-  item: 0
-  affordance: 0
-effect_definitions:
-  - id: "regeneration"
-    scope: agent
-    duration: 10
-    reapply_policy: renew
-    observable: true
-    on_spawn: []
-    on_tick:
-      - if: "bar.health < 0.5"
-        then:
-          - modify: bar.health
-            value: "bar.health + 0.1"
-        else: []
-    on_despawn: []
-    on_interrupt: []
+effects:
+  version: "1.0"
+  max_active_effects:
+    global: 0
+    agent: 1
+    item: 0
+    affordance: 0
+  effect_definitions:
+    - id: "regeneration"
+      scope: agent
+      duration: 10
+      reapply_policy: renew
+      observable: true
+      on_spawn: []
+      on_tick:
+        - if: "bar.health < 0.5"
+          then:
+            - modify: bar.health
+              value: "bar.health + 0.1"
+          else: []
+      on_despawn: []
+      on_interrupt: []
 ```
 
 ### Spawn Conditions (Items)
@@ -263,16 +264,17 @@ A level's `items_appearance` declaration (`items.md`); `is_winter` is a declared
 `bool`, and the predicate reads it and the world's agent's meter:
 
 ```yaml
-version: "1.0"
-items:
-  - item_type: "apple"
-    spawn_count: 2
-    placement:
-      mode: random
-    schedule:
-      type: periodic
-      period: 50
-    when: "not is_winter and bar.energy < 0.8"
+items_appearance:
+  version: "1.0"
+  items:
+    - item_type: "apple"
+      spawn_count: 2
+      placement:
+        mode: random
+      schedule:
+        type: periodic
+        period: 50
+      when: "not is_winter and bar.energy < 0.8"
 ```
 
 ## Type System Reference
@@ -447,7 +449,7 @@ Boolean combination and masked selection; `gather`/`scatter` index rows of a per
 | `gather(values, index)` | the element type of `values` (int for vec2i/vec3i/vecNi, else float) | `values[index]`: one element of a vector (or tensor1d) inside the reading world's value. | — |
 | `masked_add(value, delta, mask)` | the numeric type of `value` and `delta` (promoted) | `value + delta` where `mask` holds, `value` elsewhere. | — |
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
-| `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (a literal >= 2) with a 1.0 at `index`. | — |
+| `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
 | `scatter(base, index, update)` | the type of `base` | A copy of the vector (or tensor1d) `base` with element `index` set to `update`, inside each world's value. | — |
 | `where(condition, if_true, if_false)` | the branch type (numeric branches promote; a reference and an int give the reference) | Select `if_true` where `condition` holds, else `if_false`; the branches must share a type. | — |
 
@@ -485,11 +487,11 @@ Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); th
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width, measured in float (default euclidean). | — |
+| `distance(a, b[, "manhattan" \| "euclidean"])` | float | Distance between two vector variables of one width. The optional metric is a string literal (default euclidean). | — |
 | `manhattan_distance(a, b)` | float | L1 distance between two vector variables of one width, measured in float. | — |
-| `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point`; `candidates` is a tensor2d of rows in the point's world. | — |
+| `nearest(point, candidates[, "manhattan" \| "euclidean"])` | int | Row index of the candidate nearest to `point` in its world's tensor2d. The optional metric is a string literal. | — |
 | `normalize(v)` | the float vector type of `v`'s width (vec2f, vec3f or vecNf) | `v` scaled to unit euclidean length (the zero vector stays zero). | — |
-| `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. | — |
+| `within_radius(a, b, radius[, "manhattan" \| "euclidean"])` | bool | True when `distance(a, b)` is at most `radius`. The optional metric is a string literal. | — |
 
 ### Affordance
 

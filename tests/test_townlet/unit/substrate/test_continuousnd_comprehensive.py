@@ -20,7 +20,7 @@ class TestContinuousNDActionGeneration:
     """Test get_default_actions() for N-dimensional continuous substrates."""
 
     def test_get_default_actions_4d_count(self):
-        """4D continuous should generate 10 actions (8 movement + INTERACT + WAIT)."""
+        """4D continuous should generate 9 actions (8 movement + INTERACT)."""
         substrate = ContinuousNDSubstrate(
             bounds=[
                 (0.0, 10.0),
@@ -31,44 +31,47 @@ class TestContinuousNDActionGeneration:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
 
-        # 2*4 + 2 = 10 actions
-        assert len(actions) == 10
+        # 2*4 + 1 = 9 actions
+        assert len(actions) == 9
 
         # Verify action IDs are sequential
         for i, action in enumerate(actions):
             assert action.id == i
 
     def test_get_default_actions_7d_count(self):
-        """7D continuous should generate 16 actions (14 movement + INTERACT + WAIT)."""
+        """7D continuous should generate 15 actions (14 movement + INTERACT)."""
         substrate = ContinuousNDSubstrate(
             bounds=[(0.0, 10.0)] * 7,
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
 
-        # 2*7 + 2 = 16 actions
-        assert len(actions) == 16
+        # 2*7 + 1 = 15 actions
+        assert len(actions) == 15
 
     def test_get_default_actions_10d_count(self):
-        """10D continuous should generate 22 actions (20 movement + INTERACT + WAIT)."""
+        """10D continuous should generate 21 actions (20 movement + INTERACT)."""
         substrate = ContinuousNDSubstrate(
             bounds=[(0.0, 10.0)] * 10,
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
 
-        # 2*10 + 2 = 22 actions
-        assert len(actions) == 22
+        # 2*10 + 1 = 21 actions
+        assert len(actions) == 21
 
     def test_get_default_actions_dimension_names_4d(self):
         """Action names should follow DIM{N}_NEG/POS pattern for 4D."""
@@ -77,12 +80,13 @@ class TestContinuousNDActionGeneration:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
         names = [a.name for a in actions]
 
-        # Expected pattern: DIM0_NEG, DIM0_POS, DIM1_NEG, DIM1_POS, ..., INTERACT, WAIT
+        # Expected pattern: DIM0_NEG, DIM0_POS, DIM1_NEG, DIM1_POS, ..., INTERACT
         expected = [
             "DIM0_NEG",
             "DIM0_POS",
@@ -93,7 +97,6 @@ class TestContinuousNDActionGeneration:
             "DIM3_NEG",
             "DIM3_POS",
             "INTERACT",
-            "WAIT",
         ]
         assert names == expected
 
@@ -104,6 +107,7 @@ class TestContinuousNDActionGeneration:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
@@ -128,6 +132,7 @@ class TestContinuousNDActionGeneration:
             boundary="clamp",
             movement_delta=2.5,  # Non-standard value
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
@@ -147,6 +152,7 @@ class TestContinuousNDActionGeneration:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         actions = substrate.get_default_actions()
@@ -173,6 +179,7 @@ class TestContinuousNDBounceEdgeCases:
             boundary="bounce",
             movement_delta=1.0,
             interaction_radius=0.5,
+            distance_metric="euclidean",
         )
 
         # Position near boundary
@@ -192,6 +199,7 @@ class TestContinuousNDBounceEdgeCases:
             boundary="bounce",
             movement_delta=1.0,
             interaction_radius=0.5,
+            distance_metric="euclidean",
         )
 
         # Position near lower boundary
@@ -220,6 +228,7 @@ class TestContinuousNDNormalizePositions:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         positions = torch.tensor(
@@ -252,6 +261,7 @@ class TestContinuousNDNormalizePositions:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         positions = torch.tensor(
@@ -280,6 +290,7 @@ class TestContinuousNDNormalizePositions:
             boundary="clamp",
             movement_delta=0.5,
             interaction_radius=1.0,
+            distance_metric="euclidean",
         )
 
         positions = torch.tensor(
@@ -314,6 +325,7 @@ class TestContinuousNDValidationErrorPaths:
                 boundary="invalid_boundary",  # Invalid
                 movement_delta=0.5,
                 interaction_radius=1.0,
+                distance_metric="euclidean",
             )
 
         error_msg = str(exc_info.value).lower()

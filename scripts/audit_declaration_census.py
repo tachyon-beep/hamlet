@@ -13,7 +13,7 @@ results is how a static sweep launders itself into a measurement).
 
 TWO HASH FAMILIES, AND CONFLATING THEM IS WHAT BROKE THE FIRST VERSION OF THIS SCRIPT:
 
-  RAW    — stratum_hash, environment_hash, actions_hash, training_hash, bars_hash, ... Each is
+  RAW    — stratum_hash, environment_hash, actions_hash, learner_hash, bars_hash, ... Each is
            _compute_pydantic_hash over a whole config file, so EVERY declared value in that file
            moves it by construction. A raw-hash move proves only "this value is in a file that
            gets hashed". It is provenance for checkpoint safety, and it is never evidence that
@@ -24,7 +24,7 @@ TWO HASH FAMILIES, AND CONFLATING THEM IS WHAT BROKE THE FIRST VERSION OF THIS S
 
 WHAT THIS SCRIPT DOES *NOT* DO: emit a verdict. The first version compared five hand-picked
 hashes, found `boundary` and `distance_metric` moving none of them, and reported them as
-unhashed — a false finding (both move stratum_hash). Widening to all 16 then made the CONTROLS
+unhashed — a false finding (now boundary moves arena_hash and distance_metric moves stratum_hash). Widening to all 16 then made the CONTROLS
 move hashes too, because raw-file hashes move for everything. Either way the automated verdict
 was wrong, because "should this declaration reach a derived artifact?" is a judgement about
 intent that no perturbation can settle: `boundary` changes dynamics and legitimately reaches no
@@ -54,8 +54,8 @@ _DERIVED = {"observation_schema", "action_schema", "vfs", "variable_schema", "tr
 #
 # The first version of this script compared five hashes chosen by hand and so
 # reported `boundary` and `distance_metric` as "structural declarations the
-# compiler does not encode". Both are in fact hashed, into `stratum_hash`,
-# which the hardcoded list omitted. A census that decides what to look at in
+# compiler does not encode". Both are in fact hashed: `arena_hash` covers
+# boundary, and `stratum_hash` covers distance_metric. A census that decides what to look at in
 # advance measures its own list, not the tree. driver.py already had this
 # right (collect_provenance_hashes); this now matches it.
 
@@ -63,8 +63,8 @@ _DERIVED = {"observation_schema", "action_schema", "vfs", "variable_schema", "tr
 PROBES = [
     (
         "boundary",
-        "stratum.yaml",
-        "stratum.substrate.grid.boundary",
+        f"levels/{LEVEL}/arena.yaml",
+        "arena.axes.0.boundary",
         "wrap",
         "structural",
         "clamp->wrap: edge behaviour",
@@ -100,14 +100,6 @@ PROBES = [
         "disabled",
         "structural",
         "enabled->disabled",
-    ),
-    (
-        "vision_support",
-        "stratum.yaml",
-        "stratum.vision_support",
-        "global",
-        "control",
-        "declares SUPPORTED modes; gates validity, not structure",
     ),
     (
         "range_type",
@@ -151,9 +143,9 @@ PROBES = [
     ),
     (
         "learning_rate",
-        f"levels/{LEVEL}/training.yaml",
-        "training.population.size",
-        16,
+        f"levels/{LEVEL}/learner.yaml",
+        "learner.optimizer.learning_rate",
+        0.0002,
         "control",
         "hyperparameter",
     ),
@@ -173,12 +165,11 @@ def dotted_set(doc, path, value):
 
 
 def compile_hashes(pack: Path):
-    import dataclasses
-
+    from townlet.oracle.driver import collect_provenance_hashes
     from townlet.universe.compiler import UniverseCompiler
 
     u = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    return {f.name: getattr(u, f.name) for f in dataclasses.fields(u) if f.name.endswith("_hash")}, u
+    return collect_provenance_hashes(u, u.get_level(LEVEL)), u
 
 
 def main():
@@ -229,7 +220,7 @@ def main():
         families = [m for m in moved.split(",") if m] if moved != "NOTHING" else []
         derived = sorted(set(families) & _DERIVED)
         raw = sorted(set(families) - _DERIVED)
-        print(f"  {pid:<20} derived={derived or '[]':<40} raw={raw}")
+        print(f"  {pid:<20} derived={str(derived):<40} raw={raw}")
 
 
 if __name__ == "__main__":

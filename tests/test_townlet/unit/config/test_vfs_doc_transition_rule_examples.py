@@ -75,7 +75,7 @@ def _doc_examples() -> list[tuple[str, dict[str, Any]]]:
             if isinstance(data, dict) and "transition_rules" in data:
                 examples.append((label, data))
             elif isinstance(data, list) and data and all(isinstance(entry, dict) and "writes" in entry for entry in data):
-                examples.append((label, {"version": "1.0", "transition_rules": data}))
+                examples.append((label, {"transition_rules": {"version": "1.0", "transition_rules": data}}))
     return examples
 
 
@@ -86,7 +86,12 @@ def test_the_docs_carry_the_transition_rule_examples() -> None:
     labels = [label for label, _ in EXAMPLES]
     assert len(EXAMPLES) >= 8, labels
     # The meter-targeting examples (§12.3, §14.3) are among them: they are the ones that crashed.
-    targets = {write["variable_id"] for _, example in EXAMPLES for rule in example["transition_rules"] for write in rule["writes"]}
+    targets = {
+        write["variable_id"]
+        for _, example in EXAMPLES
+        for rule in example["transition_rules"]["transition_rules"]
+        for write in rule["writes"]
+    }
     assert {"bar.energy", "bar.mood", "public_reputation"} <= targets
 
 
@@ -124,7 +129,7 @@ def _state_after_steps(pack: Path, targets: set[str], steps: int) -> dict[str, t
 
 @pytest.mark.parametrize(("label", "example"), EXAMPLES, ids=[label for label, _ in EXAMPLES])
 def test_a_doc_transition_rule_example_compiles_steps_and_writes_its_target(tmp_path: Path, label: str, example: dict[str, Any]) -> None:
-    targets = {write["variable_id"] for rule in example["transition_rules"] for write in rule["writes"]}
+    targets = {write["variable_id"] for rule in example["transition_rules"]["transition_rules"] for write in rule["writes"]}
     moved = set()
     for initial in METER_START:
         with_rules = _state_after_steps(_pack(tmp_path, example, f"with-{initial}", initial), targets, steps=2)

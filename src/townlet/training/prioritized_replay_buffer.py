@@ -1,9 +1,9 @@
-"""Prioritized replay with matching estimators, stable handles and owned history.
+"""Prioritized replay with matching estimators and stable handles.
 
-Legacy sample/update addresses immediate physical slots on the external NumPy
+Physical-slot sample/update addresses the external NumPy
 stream. Qualified batches use persisted sampler configuration and monotonic
-IDs scoped to this buffer/checkpoint history. Exact captured5 adapts to6 without
-losing active legality; maskless4 remains isolated archival history.
+IDs scoped to this buffer/checkpoint history. Only the current wire format may
+restore active rows.
 """
 
 from __future__ import annotations
@@ -13,15 +13,15 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 import torch
 
 from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
-from townlet.training import historical_checkpoint as history
 from townlet.training import per_sampling
 from townlet.training.replay_contract import (
+    FlatReplayRequest,
     HistoricalLegalityUnavailable,
     PreparedReplay,
     ReplayBatch,
@@ -31,6 +31,7 @@ from townlet.training.replay_contract import (
     ReplayRequest,
     SamplingReceipt,
     StagedReplayData,
+    clone_transport,
     replay_device_prepare,
     replay_device_sample,
     replay_local,
@@ -40,16 +41,25 @@ from townlet.training.replay_contract import (
     validate_successor_masks,
 )
 
-if TYPE_CHECKING:
-    from townlet.training.state import RewardTensor
-
-PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 6
+PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION = 15
 PRIORITIZED_REPLAY_BUFFER_KIND = "prioritized"
-_COMPONENTS = ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping")
-_PRESENCE_FIELDS = tuple(f"{name}_present" for name in _COMPONENTS)
-_PER_TENSOR_FIELDS = ("observations", "actions", "rewards", *_COMPONENTS, "next_observations", "dones")
-_STORAGE_FIELDS = (*_PER_TENSOR_FIELDS, "next_action_masks", "legality_recorded", *_PRESENCE_FIELDS)
-_LEGACY_STATE_KEYS = frozenset(
+
+
+def _per_tensor_spec(name: str, size: int, obs_dim: int) -> tuple[tuple[int, ...], torch.dtype]:
+    if name in ("observations", "next_observations"):
+        return (size, obs_dim), torch.float32
+    if name == "actions":
+        return (size,), torch.int64
+    if name == "dones":
+        return (size,), torch.bool
+    if name == "rewards":
+        return (size,), torch.float32
+    raise ValueError(f"Unknown PER tensor field {name!r}")
+
+
+_PER_TENSOR_FIELDS = ("observations", "actions", "rewards", "next_observations", "dones")
+_STORAGE_FIELDS = (*_PER_TENSOR_FIELDS, "next_action_masks", "legality_recorded")
+_PER_RING_STATE_KEYS = frozenset(
     {
         "replay_kind",
         "format_version",
@@ -65,15 +75,13 @@ _LEGACY_STATE_KEYS = frozenset(
         *_PER_TENSOR_FIELDS,
     }
 )
-_CAPTURED_STATE_KEYS = _LEGACY_STATE_KEYS | {
+_PER_ROW_STATE_KEYS = _PER_RING_STATE_KEYS | {
     "action_dim",
     "legality_mode",
-    "historical_archives",
     "next_action_masks",
     "legality_recorded",
-    *_PRESENCE_FIELDS,
 }
-PRIORITIZED_REPLAY_BUFFER_STATE_KEYS = _CAPTURED_STATE_KEYS | {
+PRIORITIZED_REPLAY_BUFFER_STATE_KEYS = _PER_ROW_STATE_KEYS | {
     "unit_ids",
     "next_unit_id",
     "sampling_mode",
@@ -103,28 +111,12 @@ class _SamplerConfiguration:
 
 @dataclass(frozen=True, slots=True)
 class PrioritizedReplayBatch(ReplayBatch):
-    """Optional reward values are recorded exactly where presence is true."""
-
-    rewards_extrinsic_present: torch.Tensor
-    rewards_intrinsic_present: torch.Tensor
-    rewards_shaping_present: torch.Tensor
+    """A batch of flat delivered transitions."""
 
     def __post_init__(self) -> None:
         ReplayBatch.__post_init__(self)
         if self.observations.ndim != 2:
             raise ValueError("prioritized batches contain flat transition rows")
-        for name in _COMPONENTS:
-            present, value = getattr(self, f"{name}_present"), getattr(self, name)
-            if not isinstance(present, torch.Tensor) or present.dtype != torch.bool:
-                raise ValueError(f"{name}_present must be a bool tensor")
-            if present.shape != self.rewards.shape or present.device != self.rewards.device:
-                raise ValueError(f"{name}_present must match reward rows and device")
-            if value is None:
-                if bool(present.any()):
-                    raise ValueError(f"{name} cannot omit recorded component values")
-            elif not bool(present.any()) or bool((value[~present] != 0).any()):
-                raise ValueError(f"{name} must use None when absent and zero placeholders where unrecorded")
-            object.__setattr__(self, f"{name}_present", present.detach().clone())
 
 
 @dataclass(frozen=True)
@@ -132,16 +124,10 @@ class _PrioritizedRows:
     observations: torch.Tensor | None
     actions: torch.Tensor | None
     rewards: torch.Tensor | None
-    rewards_extrinsic: torch.Tensor | None
-    rewards_intrinsic: torch.Tensor | None
-    rewards_shaping: torch.Tensor | None
     next_observations: torch.Tensor | None
     dones: torch.Tensor | None
     next_action_masks: torch.Tensor | None
     legality_recorded: torch.Tensor | None
-    rewards_extrinsic_present: torch.Tensor | None
-    rewards_intrinsic_present: torch.Tensor | None
-    rewards_shaping_present: torch.Tensor | None
 
 
 @dataclass(frozen=True)
@@ -154,8 +140,6 @@ class _ValidatedPrioritizedState(_PrioritizedRows):
     obs_dim: int | None
     action_dim: int | None
     legality_mode: str
-    archives: tuple[history.HistoricalReplayArchive, ...]
-    legacy_state: Mapping[str, Any] | None
     unit_ids: np.ndarray
     next_unit_id: int
     sampler: _SamplerConfiguration
@@ -170,7 +154,6 @@ class _PrioritizedRestoreCandidate(_PrioritizedRows):
     size_current: int
     action_dim: int | None
     legality_mode: str
-    archives: tuple[history.HistoricalReplayArchive, ...]
     unit_ids: np.ndarray
     next_unit_id: int
     sampler: _SamplerConfiguration
@@ -184,7 +167,9 @@ class _NativePrioritizedPayload:
 
 
 class PrioritizedReplayBuffer(ReplayCustody):
-    """Physical ring storage; archival priorities cannot address active rows."""
+    """Physical ring storage."""
+
+    _flat_wire_version = PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
 
     def _init_custody(self, device: torch.device) -> None:
         self._init_device_custody(device)
@@ -197,8 +182,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
             "readiness": "PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA",
             "serialize": "PRIORITIZED_REPLAY_BUFFER_SERIALIZE_CUDA",
             "validate_serialized": "PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA",
-            "historical_archives": "PRIORITIZED_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA",
-            "install_historical_archive": "PRIORITIZED_REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA",
             "update_priorities": "PRIORITIZED_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA",
             "update_unit_priorities": "PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA",
         }
@@ -207,15 +190,13 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def _replay_children(self, value: object) -> tuple[object, ...]:
         if isinstance(value, (_ValidatedPrioritizedState, _PrioritizedRestoreCandidate, _SamplerConfiguration, _NativePrioritizedPayload)):
             return tuple(getattr(value, field.name) for field in fields(value))
-        if type(value) is history.HistoricalReplayArchive:
-            return (object.__getattribute__(value, "original_state"),)
         return super()._replay_children(value)
 
     def _replay_inventory(
         self, route: str, args: tuple[Any, ...], kwargs: Mapping[str, Any]
     ) -> tuple[torch.device | None, tuple[object, ...]]:
         if route == "load_prepared":
-            return self._flat_install_inventory(self._replay_argument(args, kwargs, 0, "candidate"), self._historical_archives)
+            return self._flat_install_inventory(self._replay_argument(args, kwargs, 0, "candidate"))
         retained = tuple(getattr(self, name) for name in _STORAGE_FIELDS)
         if route in ("push", "push_recorded"):
             return self._push_inventory(route, args, kwargs, retained, size=self.size_current)
@@ -227,11 +208,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         if route == "readiness":
             return None, (self.legality_recorded,)
         if route == "serialize":
-            return None, (*(retained if self.size_current else ()), self._historical_archives)
-        if route == "historical_archives":
-            return None, (self._historical_archives,)
-        if route == "install_historical_archive":
-            return None, (self._historical_archives, self._replay_argument(args, kwargs, 0, "archive"))
+            return None, (retained if self.size_current else ())
         if route in ("validate_serialized", "prepare_serialized", "stage_native_restore"):
             return self._transport_inventory(
                 self._replay_argument(args, kwargs, 0, "state"),
@@ -243,9 +220,9 @@ class PrioritizedReplayBuffer(ReplayCustody):
             state = self._replay_argument(args, kwargs, 0, "state")
             if not isinstance(state, _ValidatedPrioritizedState):
                 return None, ()
-            values = (state, *retained, self._historical_archives)
+            values = (state, *retained)
             count = state.size_current
-            if state.legacy_state is None and isinstance(count, int) and not isinstance(count, bool) and count > 0:
+            if isinstance(count, int) and not isinstance(count, bool) and count > 0:
                 return self.device, values
             return None, values
         if route in ("sample", "sample_batch"):
@@ -259,7 +236,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 with_replacement=route == "sample_batch" and self._sampler.mode == "independent_with_replacement",
                 strict=False,
             )
-        return None, (*retained, self._historical_archives)
+        return None, retained
 
     def __init__(self, capacity: int, alpha: float, beta: float, beta_annealing: bool, device: torch.device):
         self.capacity, self.alpha, self.beta = capacity, alpha, beta
@@ -267,19 +244,12 @@ class PrioritizedReplayBuffer(ReplayCustody):
         self.observations: torch.Tensor | None = None
         self.actions: torch.Tensor | None = None
         self.rewards: torch.Tensor | None = None
-        self.rewards_extrinsic: torch.Tensor | None = None
-        self.rewards_intrinsic: torch.Tensor | None = None
-        self.rewards_shaping: torch.Tensor | None = None
         self.next_observations: torch.Tensor | None = None
         self.dones: torch.Tensor | None = None
         self.next_action_masks: torch.Tensor | None = None
         self.legality_recorded: torch.Tensor | None = None
-        self.rewards_extrinsic_present: torch.Tensor | None = None
-        self.rewards_intrinsic_present: torch.Tensor | None = None
-        self.rewards_shaping_present: torch.Tensor | None = None
         self.action_dim: int | None = None
         self.legality_mode = "unconstrained"
-        self._historical_archives: tuple[history.HistoricalReplayArchive, ...] = ()
         self.priorities = np.zeros(capacity, dtype=np.float32)
         self.max_priority = 1.0
         self.position = self.size_current = 0
@@ -287,6 +257,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         self.next_unit_id = 0
         self._id_to_slot: dict[int, int] = {}
         self._sampler = self._external_sampler("legacy-constructor")
+        self._installation_identity = object()
         self._init_custody(device)
 
     @staticmethod
@@ -387,7 +358,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         mode, origin = state["sampling_mode"], state["sampling_origin"]
         if type(mode) is not str or mode not in per_sampling.WEIGHT_RULES:
             raise ValueError("PER sampling_mode is unsupported")
-        if type(origin) is not str or origin not in ("authored", "bac-options-v1", "legacy-constructor", "captured5-physical-slot-adapter"):
+        if type(origin) is not str or origin not in ("authored", "legacy-constructor"):
             raise ValueError("PER sampling_origin is unsupported")
         if type(state["sampling_objective_unit"]) is not str or state["sampling_objective_unit"] != "transition":
             raise ValueError("PER sampling_objective_unit must be transition")
@@ -400,15 +371,15 @@ class PrioritizedReplayBuffer(ReplayCustody):
         if ownership == "numpy_global_legacy":
             if (
                 mode != per_sampling.SUCCESSIVE
-                or origin not in ("legacy-constructor", "captured5-physical-slot-adapter")
+                or origin != "legacy-constructor"
                 or descriptor["bit_generator"] is not None
                 or descriptor["state"] is not None
             ):
                 raise ValueError("PER external-global sampler ownership/configuration contradicts its metadata")
             rng = None
         elif ownership == "owned_numpy_generator":
-            if origin not in ("authored", "bac-options-v1"):
-                raise ValueError("PER owned Generator requires authored or bac-options-v1 origin")
+            if origin != "authored":
+                raise ValueError("PER owned Generator requires authored sampling_origin")
             rng = cls._restore_generator(descriptor["bit_generator"], descriptor["state"], prefix=prefix)
         else:
             raise ValueError("PER sampling_rng ownership is unsupported")
@@ -442,52 +413,20 @@ class PrioritizedReplayBuffer(ReplayCustody):
 
     @property
     @replay_read
-    def retained_transitions(self) -> int:
-        return self.size_current
+    def installation_identity(self) -> object:
+        """Opaque local identity of the most recent successful replay installation."""
+        return self._installation_identity
 
     @property
-    @replay_local(mutation=False, ordinary_serialization=False)
-    def historical_archives(self) -> tuple[history.HistoricalReplayArchive, ...]:
-        return tuple(self._own_archive(archive) for archive in self._historical_archives)
-
-    @staticmethod
-    def _own_archive(archive: history.HistoricalReplayArchive) -> history.HistoricalReplayArchive:
-        if not isinstance(archive, history.HistoricalReplayArchive):
-            raise ValueError("historical archive must be a HistoricalReplayArchive")
-        owned = history._archive_from_state(history._record(archive))
-        if owned.source_formats["replay_kind"] != PRIORITIZED_REPLAY_BUFFER_KIND:
-            raise ValueError("historical archive replay kind differs from prioritized storage")
-        # Preserve stricter PER4 cross-field validation as well as archive digest validation.
-        state = owned.original_state
-        capacity = PrioritizedReplayBuffer._require_int(state["capacity"], "capacity", minimum=1, maximum=2**63 - 1)
-        alpha = PrioritizedReplayBuffer._require_float(state["alpha"], "alpha", minimum=0.0, maximum=1.0)
-        beta_initial = PrioritizedReplayBuffer._require_float(state["beta_initial"], "beta_initial", minimum=0.0, maximum=1.0)
-        annealing = state["beta_annealing"]
-        assert isinstance(annealing, bool)  # The owned archive validated this exact type.
-        validator = _PrioritizedArchiveValidator(capacity, alpha, beta_initial, annealing, torch.device("cpu"))
-        validator._validate_serialized(state, expected_obs_dim=None)
-        return owned
-
-    def _merge_archives(self, incoming: tuple[history.HistoricalReplayArchive, ...]) -> tuple[history.HistoricalReplayArchive, ...]:
-        result = []
-        seen = set()
-        for archive in (*self._historical_archives, *incoming):
-            owned = self._own_archive(archive)
-            if owned.source_digest not in seen:
-                seen.add(owned.source_digest)
-                result.append(owned)
-        return tuple(result)
-
-    @replay_local(mutation=True, ordinary_serialization=False)
-    def install_historical_archive(self, archive: history.HistoricalReplayArchive) -> None:
-        archives = self._merge_archives((archive,))
-        self._historical_archives = archives
+    @replay_read
+    def retained_transitions(self) -> int:
+        return self.size_current
 
     def _validate_push(
         self,
         observations: torch.Tensor,
         actions: torch.Tensor,
-        rewards: RewardTensor,
+        rewards: torch.Tensor,
         next_observations: torch.Tensor,
         dones: torch.Tensor,
         *,
@@ -499,14 +438,14 @@ class PrioritizedReplayBuffer(ReplayCustody):
             raise ValueError("next_observations must be 2D with dtype torch.float32")
         if actions.ndim != 1 or actions.dtype != torch.int64:
             raise ValueError("actions must be 1D with dtype torch.int64")
-        if rewards.total.ndim != 1 or rewards.total.dtype != torch.float32:
-            raise ValueError("rewards.total must be 1D with dtype torch.float32")
+        if not isinstance(rewards, torch.Tensor) or rewards.ndim != 1 or rewards.dtype != torch.float32:
+            raise ValueError("rewards must be 1D with dtype torch.float32")
         if dones.ndim != 1 or dones.dtype != torch.bool:
             raise ValueError("dones must be 1D with dtype torch.bool")
         batch_size, obs_dim = observations.shape
         if batch_size > self.capacity:
             raise ValueError(f"batch_size ({batch_size}) exceeds buffer capacity ({self.capacity})")
-        if actions.shape[0] != batch_size or rewards.total.shape[0] != batch_size or dones.shape[0] != batch_size:
+        if actions.shape[0] != batch_size or rewards.shape[0] != batch_size or dones.shape[0] != batch_size:
             raise ValueError("PER transition batch tensors must have the same leading dimension.")
         if next_observations.shape != observations.shape:
             raise ValueError(
@@ -518,21 +457,14 @@ class PrioritizedReplayBuffer(ReplayCustody):
         for name, value in (
             ("observations", observations),
             ("next_observations", next_observations),
-            ("rewards.total", rewards.total),
-            ("rewards.extrinsic", rewards.extrinsic),
-            ("rewards.intrinsic", rewards.intrinsic),
-            ("rewards.shaping", rewards.shaping),
+            ("rewards", rewards),
         ):
-            if value is None:
-                continue
-            if name.startswith("rewards.") and (value.shape != (batch_size,) or value.dtype != torch.float32):
-                raise ValueError(f"{name} must have shape ({batch_size},) and dtype torch.float32")
             prefix.require(lambda: bool(torch.isfinite(value).all()), f"{name} must contain only finite values", (value,))
         return batch_size
 
     @replay_local(mutation=True, ordinary_serialization=False)
     def push(
-        self, observations: torch.Tensor, actions: torch.Tensor, rewards: RewardTensor, next_observations: torch.Tensor, dones: torch.Tensor
+        self, observations: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_observations: torch.Tensor, dones: torch.Tensor
     ) -> None:
         """Retain the explicitly unconstrained public adapter and legacy sample."""
         masks = None
@@ -545,7 +477,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
         self,
         observations: torch.Tensor,
         actions: torch.Tensor,
-        rewards: RewardTensor,
+        rewards: torch.Tensor,
         next_observations: torch.Tensor,
         dones: torch.Tensor,
         next_action_masks: torch.Tensor,
@@ -605,16 +537,10 @@ class PrioritizedReplayBuffer(ReplayCustody):
         values = {
             "observations": observations,
             "actions": actions,
-            "rewards": rewards.total,
+            "rewards": rewards,
             "next_observations": next_observations,
             "dones": dones,
         }
-        for name, value in zip(_COMPONENTS, (rewards.extrinsic, rewards.intrinsic, rewards.shaping), strict=True):
-            if value is None:
-                values[name] = torch.zeros_like(rewards.total)
-            else:
-                values[name] = value
-            values[f"{name}_present"] = torch.full((batch_size,), value is not None, dtype=torch.bool, device=rewards.total.device)
         values["legality_recorded"] = torch.full((batch_size,), masks is not None, dtype=torch.bool, device=dones.device)
         if masks is not None:
             values["next_action_masks"] = masks
@@ -695,13 +621,9 @@ class PrioritizedReplayBuffer(ReplayCustody):
         return result
 
     def _check_request(self, request: ReplayRequest) -> None:
-        if not isinstance(request, ReplayRequest) or (
-            request.sequence_mode,
-            request.sequence_objective,
-            request.sequence_length,
-        ) != ("feedforward", "transition", 1):
+        if type(request) is not FlatReplayRequest:
             raise ValueError("prioritized replay supports flat transition requests")
-        if request.sampling_mode != self._sampler.mode:
+        if not request.matches(sampling_mode=self._sampler.mode):
             raise ValueError("PER request sampling_mode differs from configured mode; use configure_sampling explicitly")
 
     @replay_local(mutation=False, ordinary_serialization=False)
@@ -719,7 +641,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             sampleable = 0
         if self.size_current < request.min_transitions:
             return ReplayReadiness(False, self.size_current, sampleable, "warmup")
-        if not sampleable or (request.sampling_mode == per_sampling.SUCCESSIVE and sampleable < request.batch_size):
+        if not sampleable or (self._sampler.mode == per_sampling.SUCCESSIVE and sampleable < request.batch_size):
             return ReplayReadiness(False, self.size_current, sampleable, "batch_unavailable")
         return ReplayReadiness(True, self.size_current, sampleable, "ready")
 
@@ -745,14 +667,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
         indices, weights = receipt.indices, receipt.weights
         selected = torch.tensor(indices, dtype=torch.int64, device=self._effective_replay_device)
         select_rows = replay_row_selector(selected, transport=True)
-        components: dict[str, Any] = {}
-        for name in _COMPONENTS:
-            present = select_rows(getattr(self, f"{name}_present"))
-            if bool(present.any()):
-                components[name] = select_rows(getattr(self, name))
-            else:
-                components[name] = None
-            components[f"{name}_present"] = present
         return PrioritizedReplayBatch(
             **{
                 name: select_rows(getattr(self, name))
@@ -763,7 +677,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
             unit_ids=torch.from_numpy(self.unit_ids[indices].copy()).to(self._effective_replay_device),
             weights=torch.from_numpy(weights.copy()).to(self._effective_replay_device),
             sampling=receipt,
-            **components,
         )
 
     @replay_local(mutation=True, ordinary_serialization=False)
@@ -842,7 +755,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
 
     @replay_mutation
     def clear(self) -> None:
-        """Clear active storage, keeping archives and the current annealed beta."""
+        """Clear active storage, keeping the current annealed beta."""
         priorities = np.zeros(self.capacity, dtype=np.float32)
         unit_ids = np.full(self.capacity, -1, dtype=np.int64)
         reverse: dict[int, int] = {}
@@ -885,7 +798,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
             "size_current": self.size_current,
             "action_dim": None if empty else self.action_dim,
             "legality_mode": "unconstrained" if empty else self.legality_mode,
-            "historical_archives": [history._record(archive) for archive in self._historical_archives],
             "unit_ids": self.unit_ids.copy(),
             "next_unit_id": self.next_unit_id,
             **self._sampler_metadata(self._sampler),
@@ -896,12 +808,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 state[name] = None
             else:
                 state[name] = value[: self.size_current].detach().cpu().clone()
-        for name in _COMPONENTS:
-            present = state[f"{name}_present"]
-            if present is not None:
-                assert isinstance(present, torch.Tensor)
-                if not bool(present.any()):
-                    state[name] = None
         return state
 
     @staticmethod
@@ -959,34 +865,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
             return unit_ids, counter
         return unit_ids.copy(), counter
 
-    def _serialized_validation(
-        self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix
-    ) -> _ValidatedPrioritizedState:
-        if not isinstance(state, Mapping):
-            raise ValueError(f"Prioritized replay checkpoint payload must be a mapping; got {type(state).__name__}.")
-        version = state.get("format_version")
-        if type(version) is not int or version not in (4, 5, PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION):
-            prefix.scalar(version, lambda value: None)
-            raise ValueError(f"Cannot load PER checkpoint with format_version {version!r}; supported format_version values are 4, 5 and 6.")
-        legacy = version == 4
-        if legacy:
-            expected_keys = _LEGACY_STATE_KEYS
-        elif version == 5:
-            expected_keys = _CAPTURED_STATE_KEYS
-        else:
-            expected_keys = PRIORITIZED_REPLAY_BUFFER_STATE_KEYS
-        kind = state.get("replay_kind")
-        prefix.opaque(kind)
-        if kind != PRIORITIZED_REPLAY_BUFFER_KIND:
-            raise ValueError(
-                f"PER checkpoint replay_kind is {state.get('replay_kind')!r}; expected 'prioritized'. Regenerate the checkpoint."
-            )
-        prefix.keys(state, expected_keys)
-        if set(state) != expected_keys:
-            raise ValueError(
-                f"PER checkpoint key set mismatch: missing={sorted(expected_keys - set(state))}, "
-                f"unknown={sorted(set(state) - expected_keys)}. Regenerate the checkpoint."
-            )
+    def _validate_checkpoint_ring(self, state: Mapping[str, Any], prefix: ReplayPrefix) -> tuple[int, float, int, int, np.ndarray, float]:
         capacity = prefix.scalar(state["capacity"], lambda value: self._require_int(value, "capacity", minimum=1, maximum=2**63 - 1))
         if capacity != self.capacity:
             raise ValueError(
@@ -1039,43 +918,53 @@ class PrioritizedReplayBuffer(ReplayCustody):
         )
         if maximum <= 0:
             raise ValueError("PER checkpoint max_priority must be positive. Regenerate the checkpoint.")
-        if not legacy:
-            self._insertion_priority(maximum)
         prefix.require(
             lambda: not (size and maximum < float(priorities[:size].max())),
             "PER checkpoint max_priority is below an active priority. Regenerate the checkpoint.",
             (priorities,),
         )
-        geometry: int | None = None
-        mode = "unconstrained"
-        archives: tuple[history.HistoricalReplayArchive, ...] = ()
-        if not legacy:
-            mode = state["legality_mode"]
-            if type(mode) is not str or mode not in ("unconstrained", "recorded"):
-                raise ValueError("PER checkpoint legality_mode is unsupported")
-            geometry = state["action_dim"]
-            if mode == "recorded":
-                prefix.scalar(geometry, lambda value: self._require_int(value, "action_dim", minimum=1, maximum=2**63 - 1))
-                if self.action_dim is not None and geometry != self.action_dim:
-                    raise ValueError("PER checkpoint action_dim differs from current buffer vocabulary")
-            elif geometry is not None:
-                raise ValueError("Unconstrained PER cannot claim an action width")
-            if not isinstance(state["historical_archives"], list):
-                raise ValueError("PER checkpoint historical_archives must be a list")
-            archives = tuple(
-                prefix.archive(item, lambda: self._own_archive(history._archive_from_state(item))) for item in state["historical_archives"]
+        return capacity, beta, size, position, priorities, maximum
+
+    def _serialized_validation(
+        self, state: Mapping[str, Any], *, expected_obs_dim: int | None, prefix: ReplayPrefix
+    ) -> _ValidatedPrioritizedState:
+        if not isinstance(state, Mapping):
+            raise ValueError(f"Prioritized replay checkpoint payload must be a mapping; got {type(state).__name__}.")
+        version = state.get("format_version")
+        if type(version) is not int or version != PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION:
+            prefix.scalar(version, lambda value: None)
+            raise ValueError(f"PER checkpoint requires current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}; got {version!r}")
+        expected_keys = PRIORITIZED_REPLAY_BUFFER_STATE_KEYS
+        kind = state.get("replay_kind")
+        prefix.opaque(kind)
+        if kind != PRIORITIZED_REPLAY_BUFFER_KIND:
+            raise ValueError(
+                f"PER checkpoint replay_kind is {state.get('replay_kind')!r}; expected 'prioritized'. Regenerate the checkpoint."
             )
+        prefix.keys(state, expected_keys)
+        if set(state) != expected_keys:
+            raise ValueError(
+                f"PER checkpoint key set mismatch: missing={sorted(expected_keys - set(state))}, "
+                f"unknown={sorted(set(state) - expected_keys)}. Regenerate the checkpoint."
+            )
+        capacity, beta, size, position, priorities, maximum = self._validate_checkpoint_ring(state, prefix)
+        self._insertion_priority(maximum)
+        mode = state["legality_mode"]
+        if type(mode) is not str or mode not in ("unconstrained", "recorded"):
+            raise ValueError("PER checkpoint legality_mode is unsupported")
+        geometry = state["action_dim"]
+        if mode == "recorded":
+            prefix.scalar(geometry, lambda value: self._require_int(value, "action_dim", minimum=1, maximum=2**63 - 1))
+            if self.action_dim is not None and geometry != self.action_dim:
+                raise ValueError("PER checkpoint action_dim differs from current buffer vocabulary")
+        elif geometry is not None:
+            raise ValueError("Unconstrained PER cannot claim an action width")
         tensors: dict[str, Any] = dict.fromkeys(_STORAGE_FIELDS)
         obs_dim = None
         if not size:
-            names: tuple[str, ...]
-            if legacy:
-                names = _PER_TENSOR_FIELDS
-            else:
-                names = _STORAGE_FIELDS
-            if any(state[name] is not None for name in names):
+            if any(state[name] is not None for name in _STORAGE_FIELDS):
                 raise ValueError("Empty PER checkpoint tensor fields must be null. Regenerate the checkpoint.")
-            if not legacy and (geometry is not None or mode != "unconstrained"):
+            if geometry is not None or mode != "unconstrained":
                 raise ValueError("Unallocated empty PER cannot claim captured action metadata")
         else:
             observations = state["observations"]
@@ -1095,82 +984,38 @@ class PrioritizedReplayBuffer(ReplayCustody):
                     "Regenerate the checkpoint."
                 )
             for name in _PER_TENSOR_FIELDS:
-                if not legacy and name in _COMPONENTS and state[name] is None:
-                    continue
-                shape: tuple[int, ...]
-                if name in ("observations", "next_observations"):
-                    shape = (size, obs_dim)
-                else:
-                    shape = (size,)
-                if name == "actions":
-                    dtype = torch.int64
-                elif name == "dones":
-                    dtype = torch.bool
-                else:
-                    dtype = torch.float32
+                shape, dtype = _per_tensor_spec(name, size, obs_dim)
                 tensors[name] = self._require_tensor(state, name, dtype=dtype, shape=shape, prefix=prefix)
-                if not legacy and tensors[name].device != observations.device:
+                if tensors[name].device != observations.device:
                     raise ValueError("PER checkpoint row tensor devices must agree")
-            if not legacy:
+            prefix.require(
+                lambda: not bool((tensors["actions"] < 0).any()), "PER checkpoint actions must be nonnegative", (tensors["actions"],)
+            )
+            recorded = self._require_tensor(state, "legality_recorded", dtype=torch.bool, shape=(size,), prefix=prefix)
+            if recorded.device != observations.device:
+                raise ValueError("PER checkpoint legality devices must agree with rows")
+            tensors["legality_recorded"] = recorded
+            if mode == "recorded":
+                assert geometry is not None
+                masks = self._require_tensor(state, "next_action_masks", dtype=torch.bool, shape=(size, geometry), prefix=prefix)
+                prefix.masks(masks, tensors["dones"], action_dim=geometry)
+                if not prefix.planning and not bool(recorded.all()):
+                    raise HistoricalLegalityUnavailable("current PER contains unrecorded successor legality")
+                prefix.values.append(recorded)
                 prefix.require(
-                    lambda: not bool((tensors["actions"] < 0).any()), "PER checkpoint actions must be nonnegative", (tensors["actions"],)
+                    lambda: not bool((tensors["actions"] >= geometry).any()),
+                    "PER checkpoint actions exceed the declared vocabulary",
+                    (tensors["actions"],),
                 )
-                for name in _COMPONENTS:
-                    present = self._require_tensor(state, f"{name}_present", dtype=torch.bool, shape=(size,), prefix=prefix)
-                    if present.device != observations.device:
-                        raise ValueError("PER checkpoint presence devices must agree with rows")
-                    value = tensors[name]
-                    if value is None:
-                        prefix.require(
-                            lambda: not bool(present.any()), f"PER checkpoint {name} omits recorded component values", (present,)
-                        )
-                    else:
-                        prefix.require(
-                            lambda: bool(present.any()) and not bool((value[~present] != 0).any()),
-                            f"PER checkpoint {name} has invalid absent-component placeholders",
-                            (present, value),
-                        )
-                    tensors[f"{name}_present"] = present
-                recorded = self._require_tensor(state, "legality_recorded", dtype=torch.bool, shape=(size,), prefix=prefix)
-                if recorded.device != observations.device:
-                    raise ValueError("PER checkpoint legality devices must agree with rows")
-                tensors["legality_recorded"] = recorded
-                if mode == "recorded":
-                    assert geometry is not None
-                    masks = self._require_tensor(state, "next_action_masks", dtype=torch.bool, shape=(size, geometry), prefix=prefix)
-                    prefix.masks(masks, tensors["dones"], action_dim=geometry)
-                    if not prefix.planning and not bool(recorded.all()):
-                        raise HistoricalLegalityUnavailable("current PER contains unrecorded successor legality")
-                    prefix.values.append(recorded)
-                    prefix.require(
-                        lambda: not bool((tensors["actions"] >= geometry).any()),
-                        "PER checkpoint actions exceed the declared vocabulary",
-                        (tensors["actions"],),
-                    )
-                    tensors["next_action_masks"] = masks
-                else:
-                    if state["next_action_masks"] is not None:
-                        raise ValueError("Unconstrained PER cannot claim recorded masks or partial capture")
-                    prefix.require(
-                        lambda: not bool(recorded.any()), "Unconstrained PER cannot claim recorded masks or partial capture", (recorded,)
-                    )
-        if version == 6:
-            unit_ids, counter = self._validate_identity(state, capacity, size, prefix=prefix)
-            sampler = self._sampler_validation(state, prefix=prefix)
-        else:
-            if legacy:
-                prefix.values.append(state)
-            prefix.finish()
-            unit_ids = np.full(capacity, -1, dtype=np.int64)
-            if legacy:
-                # This import starts fresh active replay under the current
-                # configured owner, without reissuing the target's retired IDs.
-                counter, sampler = self.next_unit_id, self._clone_sampler(self._sampler)
+                tensors["next_action_masks"] = masks
             else:
-                # Captured5 has legality but predates handles/private RNG. Its
-                # explicit history boundary deterministically names live slots.
-                unit_ids[:size] = np.arange(size, dtype=np.int64)
-                counter, sampler = size, self._external_sampler("captured5-physical-slot-adapter")
+                if state["next_action_masks"] is not None:
+                    raise ValueError("Unconstrained PER cannot claim recorded masks or partial capture")
+                prefix.require(
+                    lambda: not bool(recorded.any()), "Unconstrained PER cannot claim recorded masks or partial capture", (recorded,)
+                )
+        unit_ids, counter = self._validate_identity(state, capacity, size, prefix=prefix)
+        sampler = self._sampler_validation(state, prefix=prefix)
         prefix.finish()
         return _ValidatedPrioritizedState(
             **tensors,
@@ -1182,8 +1027,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
             obs_dim=obs_dim,
             action_dim=geometry,
             legality_mode=mode,
-            archives=archives,
-            legacy_state=history._clone(state) if legacy else None,
             unit_ids=unit_ids,
             next_unit_id=counter,
             sampler=sampler,
@@ -1195,58 +1038,35 @@ class PrioritizedReplayBuffer(ReplayCustody):
     def _materialize_serialized(self, state: _ValidatedPrioritizedState) -> _PrioritizedRestoreCandidate:
         if not isinstance(state, _ValidatedPrioritizedState):
             raise ValueError("PER materialization requires validated replay state")
-        if state.legacy_state is not None:
-            owned = history._clone(state.legacy_state)
-        else:
-            owned = history._clone(
-                {
-                    "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
-                    "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
-                    "capacity": self.capacity,
-                    "alpha": self.alpha,
-                    "beta": state.beta,
-                    "beta_initial": self.beta_initial,
-                    "beta_annealing": self.beta_annealing,
-                    "priorities": state.priorities,
-                    "max_priority": state.max_priority,
-                    "position": state.position,
-                    "size_current": state.size_current,
-                    "action_dim": state.action_dim,
-                    "legality_mode": state.legality_mode,
-                    "historical_archives": [history._record(archive) for archive in state.archives],
-                    "unit_ids": state.unit_ids,
-                    "next_unit_id": state.next_unit_id,
-                    **self._sampler_metadata(state.sampler),
-                    **{name: getattr(state, name) for name in _STORAGE_FIELDS},
-                }
-            )
+        owned = clone_transport(
+            {
+                "replay_kind": PRIORITIZED_REPLAY_BUFFER_KIND,
+                "format_version": PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
+                "capacity": self.capacity,
+                "alpha": self.alpha,
+                "beta": state.beta,
+                "beta_initial": self.beta_initial,
+                "beta_annealing": self.beta_annealing,
+                "priorities": state.priorities,
+                "max_priority": state.max_priority,
+                "position": state.position,
+                "size_current": state.size_current,
+                "action_dim": state.action_dim,
+                "legality_mode": state.legality_mode,
+                "unit_ids": state.unit_ids,
+                "next_unit_id": state.next_unit_id,
+                **self._sampler_metadata(state.sampler),
+                **{name: getattr(state, name) for name in _STORAGE_FIELDS},
+            }
+        )
         # A prior DTO is not authorization: validate a new owned snapshot against
         # the current destination before preparing storage or issuing its token.
         state = self._validate_serialized(owned, expected_obs_dim=state.obs_dim)
-        if state.legacy_state is not None:
-            archive = history.archive_standalone_replay(state.legacy_state)
-            return _PrioritizedRestoreCandidate(
-                **dict.fromkeys(_STORAGE_FIELDS),
-                beta=state.beta,
-                priorities=np.zeros(self.capacity, dtype=np.float32),
-                max_priority=1.0,
-                position=0,
-                size_current=0,
-                action_dim=None,
-                legality_mode="unconstrained",
-                archives=self._merge_archives((archive,)),
-                unit_ids=state.unit_ids.copy(),
-                next_unit_id=state.next_unit_id,
-                sampler=self._clone_sampler(state.sampler),
-            )
         storage: dict[str, torch.Tensor | None] = {}
         for name in _STORAGE_FIELDS:
             value = getattr(state, name)
             if value is None:
-                if state.size_current and name in _COMPONENTS:
-                    storage[name] = torch.zeros(self.capacity, dtype=torch.float32, device=self._effective_replay_device)
-                else:
-                    storage[name] = None
+                storage[name] = None
             else:
                 allocated = torch.zeros((self.capacity, *value.shape[1:]), dtype=value.dtype, device=self._effective_replay_device)
                 allocated[: state.size_current].copy_(value.to(self._effective_replay_device))
@@ -1260,7 +1080,6 @@ class PrioritizedReplayBuffer(ReplayCustody):
             size_current=state.size_current,
             action_dim=state.action_dim,
             legality_mode=state.legality_mode,
-            archives=self._merge_archives(state.archives),
             unit_ids=state.unit_ids.copy(),
             next_unit_id=state.next_unit_id,
             sampler=self._clone_sampler(state.sampler),
@@ -1271,7 +1090,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
 
     @replay_local(mutation=False, ordinary_serialization=False)
     def validate_serialized(self, state: Mapping[str, Any], *, expected_obs_dim: int | None) -> _ValidatedPrioritizedState:
-        """Pure strict current/old validation; never archives, materializes or installs."""
+        """Validate the current PER wire format without mutating live storage."""
         return self._validate_serialized(state, expected_obs_dim=expected_obs_dim)
 
     @replay_device_prepare
@@ -1290,11 +1109,12 @@ class PrioritizedReplayBuffer(ReplayCustody):
             material = self._prepared_payload(candidate)
             if not isinstance(material, _PrioritizedRestoreCandidate):
                 raise ValueError("PER installation requires a prepared restore candidate")
-            archives = self._merge_archives(material.archives)
             storage = {name: None if (value := getattr(material, name)) is None else value.detach().clone() for name in _STORAGE_FIELDS}
             priorities, unit_ids = material.priorities.copy(), material.unit_ids.copy()
             reverse = {int(unit): slot for slot, unit in enumerate(unit_ids[: material.size_current])}
             sampler = self._clone_sampler(material.sampler)
+
+            installation_identity = object()
 
             def publish() -> None:
                 for name, value in storage.items():
@@ -1303,10 +1123,11 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 self.position, self.size_current = material.position, material.size_current
                 self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
                 self.unit_ids, self.next_unit_id, self._id_to_slot = unit_ids, material.next_unit_id, reverse
-                self._sampler, self._historical_archives = sampler, archives
+                self._sampler = sampler
 
             self._validate_replay(candidate, lease)
             self._publish_replay(candidate, publish)
+            self._installation_identity = installation_identity
 
     def stage_native_restore(
         self, state: Mapping[str, Any], *, expected_obs_dim: int, parent_plan: object, lineage: RNGOperation | None
@@ -1325,7 +1146,7 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 or type(state["format_version"]) is not int
                 or state["format_version"] != PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
             ):
-                raise ValueError("Native PER restore requires current format_version 6")
+                raise ValueError(f"Native PER restore requires current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}")
             material = self._prepare_serialized(state, expected_obs_dim=expected_obs_dim)
             payload = _NativePrioritizedPayload(
                 material,
@@ -1353,6 +1174,8 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 raise ValueError("Native PER configuration changed after staging")
             material = payload.material
 
+            installation_identity = object()
+
             def publish() -> None:
                 for name in _STORAGE_FIELDS:
                     setattr(self, name, getattr(material, name))
@@ -1360,27 +1183,12 @@ class PrioritizedReplayBuffer(ReplayCustody):
                 self.position, self.size_current = material.position, material.size_current
                 self.action_dim, self.legality_mode = material.action_dim, material.legality_mode
                 self.unit_ids, self.next_unit_id, self._id_to_slot = material.unit_ids, material.next_unit_id, payload.reverse
-                self._sampler, self._historical_archives = material.sampler, material.archives
+                self._sampler = material.sampler
 
             self._publish_native_replay_data(data, publish)
-
-    def load_for_mode(self, state: Mapping[str, Any], *, requested_mode: history.AccessMode, lineage: RNGOperation | None) -> None:
-        if requested_mode not in ("auto", "recorded_full_resume", "archived_history_fresh_episode", "inference"):
-            raise ValueError("requested_mode is unsupported")
-        validated = self.validate_serialized(state, expected_obs_dim=None)
-        if validated.legacy_state is not None and requested_mode == "recorded_full_resume":
-            raise HistoricalLegalityUnavailable("missing historical successor masks; use approved archived_history_fresh_episode")
-        if validated.legacy_state is None and requested_mode == "archived_history_fresh_episode":
-            raise ValueError("current PER cannot discard qualified active rows")
-        with process_rng_domain().hold_restore_membership(lineage=lineage):
-            self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)
+            self._installation_identity = installation_identity
 
     def load_from_serialized(self, state: Mapping[str, Any], *, lineage: RNGOperation | None) -> None:
-        self.load_for_mode(state, requested_mode="auto", lineage=lineage)
-
-
-class _PrioritizedArchiveValidator(PrioritizedReplayBuffer):
-    """Validation-only temporary; it never samples or enrolls a lifetime owner."""
-
-    def _init_custody(self, device: torch.device) -> None:
-        pass
+        validated = self.validate_serialized(state, expected_obs_dim=None)
+        with process_rng_domain().hold_restore_membership(lineage=lineage):
+            self.load_prepared(self.materialize_validated(validated, lineage=lineage), lineage=lineage)

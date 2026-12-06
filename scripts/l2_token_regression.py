@@ -41,10 +41,15 @@ MAX_STEPS_PER_EPISODE = 1000
 
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from townlet.config.world_roster import WorldRosterDeclaration, canonical_bytes  # noqa: E402
+from townlet.config.brain_config import BrainConfig  # noqa: E402
+from townlet.config.world_roster import WorldRosterDeclaration  # noqa: E402
+from townlet.demo.run_identity import read_training_run  # noqa: E402
 from townlet.determinism import seed_all  # noqa: E402
-from townlet.training.checkpoint_utils import safe_torch_load, verify_checkpoint_digest  # noqa: E402
-from townlet.training.episode_accounting import read_episode_accounting  # noqa: E402
+from townlet.training.episode_accounting import (  # noqa: E402
+    read_run_accounting,
+    verified_checkpoint_counters,
+)
+from townlet.training.load_modes import select_latest_checkpoint  # noqa: E402
 
 ARCHITECTURES = ("token_feedforward", "token_recurrent")
 AGGREGATORS = ("mean", "attention")
@@ -102,21 +107,19 @@ def validate_brain_template(path: Path, *, architecture: str, aggregator: str) -
         raise ValueError(f"unknown aggregator {aggregator!r}; expected one of {AGGREGATORS}")
     if not path.is_file():
         raise FileNotFoundError(path)
-    raw = yaml.safe_load(path.read_text())
-    if not isinstance(raw, dict) or not isinstance(raw.get("architecture"), dict):
-        raise ValueError(f"{path} must contain an architecture mapping")
-    architecture_block = cast(dict[str, Any], raw["architecture"])
-    expected_type = "token_set" if architecture == "token_feedforward" else "recurrent"
-    actual_type = architecture_block.get("type")
-    if actual_type != expected_type:
-        raise ValueError(f"{architecture} requires architecture.type {expected_type!r}; template declares {actual_type!r}")
-    typed_block = architecture_block.get(expected_type)
-    if not isinstance(typed_block, dict) or not isinstance(typed_block.get("aggregator"), dict):
-        raise ValueError(f"{path} architecture.{expected_type}.aggregator must be declared")
-    actual_aggregator = typed_block["aggregator"].get("type")
+    document = yaml.safe_load(path.read_text())
+    if not isinstance(document, dict) or set(document) != {"brain"}:
+        raise ValueError(f"{path} must author the template under the 'brain:' wrapper")
+    with_brain = BrainConfig.model_validate(document["brain"])
+    if with_brain.encoder.type != "token_set" or with_brain.head.type != "q":
+        raise ValueError(f"{path} requires brain.encoder.type=token_set and brain.head.type=q")
+    expected_memory = "none" if architecture == "token_feedforward" else "lstm"
+    if with_brain.memory.type != expected_memory:
+        raise ValueError(f"{architecture} requires brain.memory.type={expected_memory}; template declares {with_brain.memory.type!r}")
+    actual_aggregator = with_brain.encoder.aggregator.type
     if actual_aggregator != aggregator:
         raise ValueError(f"aggregator mismatch: cell requires {aggregator!r}; template declares {actual_aggregator!r}")
-    return raw
+    return with_brain.model_dump()
 
 
 def run_directory(run_root: Path, architecture: str, aggregator: str, seed: int) -> Path:
@@ -138,7 +141,7 @@ def _pin_run_root(run_root: Path, *, identity: dict[str, str]) -> None:
 
 
 def _rewrite_seed(pack: Path, seed: int) -> str:
-    config_path = pack / "levels" / LEVEL / "training.yaml"
+    config_path = pack / "levels" / LEVEL / "run.yaml"
     old_lines = config_path.read_text().splitlines(keepends=True)
     new_lines: list[str] = []
     hits = 0
@@ -182,13 +185,8 @@ def _hardware_metadata() -> dict[str, Any]:
 
 def read_run_world_roster(run_dir: Path, metadata: dict[str, Any]) -> WorldRosterDeclaration:
     """Read the exact persisted declaration and require matching run provenance."""
-    manifest = (run_dir / "run-world-roster.json").read_bytes()
-    roster = WorldRosterDeclaration.from_dict(json.loads(manifest))
-    if (
-        manifest != canonical_bytes(roster.to_dict()) + b"\n"
-        or metadata["world_roster"] != roster.to_dict()
-        or metadata["world_roster_manifest_digest"] != roster.manifest_digest
-    ):
+    roster = read_training_run(run_dir / "demo.db").world_roster
+    if metadata["world_roster"] != roster.to_dict() or metadata["world_roster_manifest_digest"] != roster.manifest_digest:
         raise ValueError("Run world roster differs from its canonical authored metadata")
     return roster
 
@@ -210,10 +208,10 @@ def validate_resume_run(
         raise FileNotFoundError(f"resume requires the existing run metadata and pack: {meta_path}, {run_dir / 'pack'}")
     if (run_dir / "greedy_eval.json").exists():
         raise ValueError(f"{run_dir} already has greedy_eval.json and is not an unfinished training run")
-    if not any((run_dir / "checkpoints").glob("checkpoint_ep*.pt")):
+    run = read_training_run(run_dir / "demo.db")
+    if select_latest_checkpoint(run_dir / "checkpoints", run_id=run.run_id) is None:
         raise FileNotFoundError(f"resume requires a checkpoint under {run_dir / 'checkpoints'}")
-
-    metadata = json.loads(meta_path.read_text())
+    metadata = json.loads(meta_path.read_bytes())
     if read_run_world_roster(run_dir, metadata) != world_roster:
         raise ValueError("Resume requires the exact original authored world roster and order")
     expected: dict[str, Any] = {
@@ -408,52 +406,36 @@ def write_training_curves(run_dir: Path) -> None:
     ``transitions.csv`` retains the digest-verified checkpoint counters, which must
     agree with episode accounting and end at the metadata's realized count.
     """
-    rows = read_episode_accounting(run_dir)
-    counters: list[tuple[int, int]] = []
-    for checkpoint_path in sorted((run_dir / "checkpoints").glob("checkpoint_ep*.pt")):
-        verify_checkpoint_digest(checkpoint_path, required=True)
-        checkpoint = safe_torch_load(checkpoint_path, map_location="cpu", allow_unsafe_pickle=True)
-        episode = checkpoint["episode"]
-        completed = checkpoint["completed_live_agent_steps"]
-        if any(type(value) is not int or value < 0 for value in (episode, completed)):
-            raise ValueError(f"{checkpoint_path}: episode and completed_live_agent_steps must be nonnegative integers")
-        counters.append((episode, completed))
-    if not counters:
-        raise FileNotFoundError(f"no checkpoint under {run_dir / 'checkpoints'}")
-    _require_monotone_counters(counters, context=str(run_dir / "checkpoints"))
-    realized = json.loads((run_dir / "meta.json").read_text()).get("realized_live_agent_steps")
-    if type(realized) is not int or realized < 0:
-        raise ValueError(f"{run_dir}: realized_live_agent_steps must be a nonnegative integer")
-    if counters[-1][1] != realized:
-        raise ValueError(
-            f"{run_dir}: latest checkpoint counter {counters[-1][1]} does not match meta.json realized_live_agent_steps={realized!r}"
-        )
-    episode_counters = {}
-    cumulative = 0
-    for row in rows:
-        cumulative += row.live_agent_transitions
-        episode_counters[row.episode_id] = cumulative
-    # Periodic checkpoints use the just-published episode index; the final
-    # checkpoint uses the next index. Both carry all published rows through
-    # their cursor, without changing the existing checkpoint clock.
-    if any(
-        episode > rows[-1].episode_id + 1 or sum(row.live_agent_transitions for row in rows if row.episode_id <= episode) != counter
-        for episode, counter in counters
-    ):
-        raise ValueError(f"{run_dir}: checkpoint/episode live-agent transition accounting disagreement")
-    with (run_dir / "curves.csv").open("w") as handle:
-        handle.write(
-            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
-        )
-        for row in rows:
-            handle.write(
-                f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
-                f"{episode_counters[row.episode_id]},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
+    with read_run_accounting(run_dir) as (run, rows), verified_checkpoint_counters(run_dir, run, rows) as counters:
+        if not counters:
+            raise FileNotFoundError(f"no checkpoint under {run_dir / 'checkpoints'}")
+        meta_path = run_dir / "meta.json"
+        content = meta_path.read_bytes()
+        realized = json.loads(content).get("realized_live_agent_steps")
+        if type(realized) is not int or realized < 0:
+            raise ValueError(f"{run_dir}: realized_live_agent_steps must be a nonnegative integer")
+        if counters[-1][1] != realized:
+            raise ValueError(
+                f"{run_dir}: latest checkpoint counter {counters[-1][1]} does not match meta.json realized_live_agent_steps={realized!r}"
             )
-    with (run_dir / "transitions.csv").open("w") as handle:
-        handle.write("episode,completed_live_agent_steps\n")
-        for episode, counter in counters:
-            handle.write(f"{episode},{counter}\n")
+        cumulative = 0
+        lines = [
+            "episode,survival_steps_agent0,batch_episode_steps,live_agent_transitions,"
+            "total_live_agent_transitions_cumulative,epsilon,intrinsic_weight\n"
+        ]
+        for row in rows:
+            cumulative += row.live_agent_transitions
+            lines.append(
+                f"{row.episode_id},{row.survival_steps_agent0},{row.batch_episode_steps},{row.live_agent_transitions},"
+                f"{cumulative},{row.epsilon:.6f},{row.intrinsic_weight:.6f}\n"
+            )
+        if cumulative != realized:
+            raise ValueError(f"{run_dir}: checkpoint/episode live-agent transition accounting disagreement")
+        transitions = "".join(f"{episode},{counter}\n" for episode, counter in counters)
+        if meta_path.read_bytes() != content:
+            raise ValueError("meta.json changed during export")
+    (run_dir / "curves.csv").write_text("".join(lines))
+    (run_dir / "transitions.csv").write_text("episode,completed_live_agent_steps\n" + transitions)
     print(f"[l2_token_regression] curves: {len(rows)} episodes; transitions: {len(counters)} checkpoints ending at {realized} -> {run_dir}")
 
 

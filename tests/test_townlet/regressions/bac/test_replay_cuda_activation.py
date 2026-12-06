@@ -19,12 +19,10 @@ import torch
 
 from townlet.exploration import rng_custody as custody
 from townlet.training import prioritized_replay_buffer, replay_buffer
-from townlet.training.historical_checkpoint import HistoricalReplayArchive, archive_standalone_replay
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_contract import FlatReplayRequest
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
-from townlet.training.state import RewardTensor
 
 # Each row names one actual source route, including flat's distinct validation
 # prelude. PER load_for_mode calls its existing validate_serialized route.
@@ -32,25 +30,20 @@ _ROUTES = (
     ("sequence", "update_priorities", "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "tensor", torch.Tensor),
     ("sequence", "store_episode", "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA", "mapping", Mapping),
     ("sequence", "store_captured_episode", "SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA", "mapping", Mapping),
-    ("sequence", "historical_archives", "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "none", type(None)),
     ("sequence", "serialize", "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA", "none", type(None)),
     ("sequence", "validate_serialized", "SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "mapping", Mapping),
     ("flat", "push", "REPLAY_BUFFER_PUSH_CUDA", "tensor", torch.Tensor),
     ("flat", "push_recorded", "REPLAY_BUFFER_PUSH_RECORDED_CUDA", "tensor", torch.Tensor),
-    ("flat", "readiness", "REPLAY_BUFFER_READINESS_CUDA", "request", ReplayRequest),
+    ("flat", "readiness", "REPLAY_BUFFER_READINESS_CUDA", "request", FlatReplayRequest),
     ("flat", "serialize", "REPLAY_BUFFER_SERIALIZE_CUDA", "none", type(None)),
     ("flat", "validate_serialized", "REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "mapping", Mapping),
-    ("flat", "load_for_mode", "REPLAY_BUFFER_LOAD_FOR_MODE_VALIDATION_CUDA", "mapping", Mapping),
-    ("flat", "historical_archives", "REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "none", type(None)),
-    ("flat", "install_historical_archive", "REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA", "archive", HistoricalReplayArchive),
+    ("flat", "load_from_serialized", "REPLAY_BUFFER_LOAD_VALIDATION_CUDA", "mapping", Mapping),
     ("per", "push", "PRIORITIZED_REPLAY_BUFFER_PUSH_CUDA", "tensor", torch.Tensor),
     ("per", "push_recorded", "PRIORITIZED_REPLAY_BUFFER_PUSH_RECORDED_CUDA", "tensor", torch.Tensor),
     ("per", "declare_unconstrained_action_dim", "PRIORITIZED_REPLAY_BUFFER_DECLARE_UNCONSTRAINED_ACTION_DIM_CUDA", "integer", int),
-    ("per", "readiness", "PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA", "request", ReplayRequest),
+    ("per", "readiness", "PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA", "request", FlatReplayRequest),
     ("per", "serialize", "PRIORITIZED_REPLAY_BUFFER_SERIALIZE_CUDA", "none", type(None)),
     ("per", "validate_serialized", "PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "mapping", Mapping),
-    ("per", "historical_archives", "PRIORITIZED_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "none", type(None)),
-    ("per", "install_historical_archive", "PRIORITIZED_REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA", "archive", HistoricalReplayArchive),
     ("per", "update_priorities", "PRIORITIZED_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "indices", np.ndarray),
     ("per", "update_unit_priorities", "PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA", "indices", np.ndarray),
 )
@@ -334,7 +327,7 @@ def _rows(owner: Any) -> None:
     owner.push_recorded(
         observations,
         torch.tensor([0, 1], dtype=torch.int64),
-        RewardTensor(torch.tensor([1.0, 2.0], dtype=torch.float32)),
+        torch.tensor([1.0, 2.0], dtype=torch.float32),
         observations + 1,
         torch.tensor([False, True]),
         torch.tensor([[True, False], [False, False]]),
@@ -459,7 +452,7 @@ def test_real_plain_push_owns_numeric_rows_and_declares_legal_masks(family: str,
     owner.push(
         source,
         torch.tensor([1, 0], dtype=torch.int64),
-        RewardTensor(torch.tensor([9.0, 10.0]), extrinsic=torch.tensor([3.0, 4.0])),
+        torch.tensor([9.0, 10.0]),
         incoming + 1,
         torch.tensor([False, True]),
     )
@@ -471,22 +464,20 @@ def test_real_plain_push_owns_numeric_rows_and_declares_legal_masks(family: str,
     assert torch.equal(result["next_observations"][2:], torch.tensor([[6.0, 7.0], [8.0, 9.0]]))
     assert torch.equal(result["actions"][2:], torch.tensor([1, 0], dtype=torch.int64))
     assert torch.equal(result["rewards"][2:], torch.tensor([9.0, 10.0]))
-    assert torch.equal(result["rewards_extrinsic"][2:], torch.tensor([3.0, 4.0]))
-    assert torch.equal(result["rewards_extrinsic_present"], torch.tensor([False, False, True, True]))
     assert torch.equal(result["next_action_masks"][2:], torch.ones((2, 2), dtype=torch.bool))
     assert bool(result["legality_recorded"].all())
 
 
-def test_real_flat_load_for_mode_completes_validation_before_install(owners: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    _contract(_name("flat", "load_for_mode"))
+def test_real_flat_load_completes_validation_before_install(owners: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _contract(_name("flat", "load_from_serialized"))
     make, _ = owners
     source, target = make("flat"), make("flat")
     _rows(source)
     expected = source.serialize()
     supplied = {key: _SourceOnCUDA(value) if isinstance(value, torch.Tensor) else value for key, value in expected.items()}
     events: list[object] = []
-    _observe_real_local_route(monkeypatch, target, _name("flat", "load_for_mode"), events)
-    target.load_for_mode(supplied, requested_mode="auto", lineage=None)
+    _observe_real_local_route(monkeypatch, target, _name("flat", "load_from_serialized"), events)
+    target.load_from_serialized(supplied, lineage=None)
     first_completion = events.index(("complete", 1))
     assert events[0] == "gate-enter" and events[first_completion + 1] == "gate-exit"
     tensor_count = sum(isinstance(value, torch.Tensor) for value in expected.values())
@@ -504,86 +495,6 @@ def test_real_flat_load_for_mode_completes_validation_before_install(owners: Any
     supplied["observations"].fill_(99)
     assert torch.equal(target.observations[:2], torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
     assert len(target) == 2 and target.device == torch.device("cpu")
-
-
-def _nonempty_per_archive(owner: PrioritizedReplayBuffer, *, cuda_source: bool) -> HistoricalReplayArchive:
-    state = owner.serialize()
-    legacy = {key: state[key] for key in prioritized_replay_buffer._LEGACY_STATE_KEYS}
-    legacy["format_version"] = 4
-    for field in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-        if legacy[field] is None:
-            legacy[field] = torch.zeros_like(legacy["rewards"])
-    if cuda_source:
-        legacy = {key: _SourceOnCUDA(value) if isinstance(value, torch.Tensor) else value for key, value in legacy.items()}
-    return archive_standalone_replay(legacy)
-
-
-def test_cpu_archive_fixture_preserves_nonempty_per_rows(owners: Any) -> None:
-    make, _ = owners
-    source, target = make("per"), make("per")
-    _rows(source)
-    archive = _nonempty_per_archive(source, cuda_source=False)
-    target.install_historical_archive(archive)
-    returned = target.historical_archives
-    assert len(returned) == 1 and returned[0].archived_row_count == 2 and len(target) == 0
-    rows = returned[0].original_state
-    assert torch.equal(rows["observations"], torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
-    rows["observations"].fill_(99)
-    assert torch.equal(target.historical_archives[0].original_state["observations"], torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
-
-
-def test_cpu_backed_cuda_archive_fixture_has_verified_owned_rows(owners: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    make, _ = owners
-    source = make("per")
-    _rows(source)
-    monkeypatch.setattr(torch, "cuda", _NoCUDA())
-    monkeypatch.setattr(_SourceOnCUDA, "events", [], raising=False)
-    archive = _nonempty_per_archive(source, cuda_source=True)
-    assert type(archive) is HistoricalReplayArchive and archive.archived_row_count == 2
-    rows = archive.original_state
-    assert rows["observations"].device == torch.device("cuda", 1)
-    assert torch.equal(rows["observations"].as_subclass(torch.Tensor), torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
-    rows["observations"].fill_(99)
-    assert torch.equal(archive.original_state["observations"].as_subclass(torch.Tensor), torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
-
-
-def test_real_per_historical_property_clones_nonempty_cuda_archive(owners: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    _contract(_name("per", "historical_archives"))
-    _contract(_name("per", "install_historical_archive"))
-    make, _ = owners
-    source, target = make("per"), make("per")
-    _rows(source)
-    monkeypatch.setattr(_SourceOnCUDA, "events", [], raising=False)
-    # Public archive construction computes and validates the real digest over
-    # the CPU-backed source; no digest or canonical archive is fabricated.
-    archive = _nonempty_per_archive(source, cuda_source=True)
-    install_events: list[object] = []
-    with monkeypatch.context() as installing:
-        _observe_real_local_route(installing, target, _name("per", "install_historical_archive"), install_events)
-        target.install_historical_archive(archive)
-    assert install_events[0] == "gate-enter" and install_events[-2:] == [("complete", 1), "gate-exit"]
-    assert [event for event in install_events if isinstance(event, tuple)] == [("complete", 1)]
-    assert "clone-source" in install_events[1:-2] and "copy-to-cpu" in install_events[1:-2]
-    installed = target._historical_archives[0]
-    assert installed is not archive and installed.source_digest == archive.source_digest
-    retained = object.__getattribute__(installed, "original_state")
-    incoming = object.__getattribute__(archive, "original_state")
-    incoming["observations"].fill_(77)
-    assert torch.equal(retained["observations"].as_subclass(torch.Tensor), torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
-    events: list[object] = []
-    _observe_real_local_route(monkeypatch, target, _name("per", "historical_archives"), events)
-    returned = target.historical_archives
-    assert events[0] == "gate-enter" and events[-2:] == [("complete", 1), "gate-exit"]
-    assert events.count("gate-enter") == events.count("gate-exit") == 1
-    assert [event for event in events if isinstance(event, tuple)] == [("complete", 1)]
-    assert "clone-source" in events[1:-2] and "copy-to-cpu" in events[1:-2]
-    assert len(returned) == 1 and type(returned[0]) is HistoricalReplayArchive
-    assert returned[0] is not installed and returned[0].source_digest == archive.source_digest
-    assert returned[0].archived_row_count == 2 and len(target) == 0
-    owned = object.__getattribute__(returned[0], "original_state")
-    assert torch.equal(owned["observations"].as_subclass(torch.Tensor), torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
-    owned["observations"].fill_(99)
-    assert torch.equal(retained["observations"].as_subclass(torch.Tensor), torch.tensor([[1.0, 2.0], [3.0, 4.0]]))
 
 
 def test_real_stale_unit_priority_refusal_preserves_numeric_state(owners: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -609,7 +520,7 @@ def test_real_stale_unit_priority_refusal_preserves_numeric_state(owners: Any, m
 
 @pytest.mark.parametrize("family", ("direct", "unconstrained", "uniform", "prioritized"))
 def test_recurrent_ingestion_refuses_callbacks_before_ownership(family: str) -> None:
-    from test_replay_rng_custody import _assert_same_transport, _episode, _options, _sequence_qualified
+    from test_replay_rng_custody import _assert_same_transport, _episode, _sequence_qualified, _uniform_options
 
     class CallbackTensor(torch.Tensor):
         @property
@@ -626,7 +537,9 @@ def test_recurrent_ingestion_refuses_callbacks_before_ownership(family: str) -> 
     if family == "direct":
         owner = SequentialReplayBuffer(8, torch.device("cpu"))
     elif family == "unconstrained":
-        owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="unconstrained")
+        owner = SequentialReplayBuffer.for_replay(
+            8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="unconstrained"
+        )
     else:
         owner = _sequence_qualified(prioritized=family == "prioritized")
 
@@ -655,16 +568,15 @@ def test_recurrent_ingestion_refuses_callbacks_before_ownership(family: str) -> 
     assert type(owner.serialize()["episodes"][-1]["observations"]) is torch.Tensor
 
 
-def test_recurrent_foreign_nested_archive_refuses_before_cloning_or_inventory() -> None:
+def test_recurrent_foreign_nested_row_refuses_before_cloning_or_inventory() -> None:
     from dataclasses import replace
 
-    from test_replay_rng_custody import _assert_same_transport, _sequence_direct, _sequence_qualified
+    from test_replay_rng_custody import _assert_same_transport, _sequence_qualified
 
     class ForeignRow(dict):
         def items(self) -> Any:
             pytest.fail("foreign nested row clone or inventory ran")
 
-    direct = _sequence_direct()
     owner = _sequence_qualified(prioritized=False)
     before = owner.serialize()
     state = owner.serialize()
@@ -674,17 +586,7 @@ def test_recurrent_foreign_nested_archive_refuses_before_cloning_or_inventory() 
     dto = owner.validate_serialized(before, expected_obs_dim=1)
     with pytest.raises(ValueError, match="plain"):
         owner.materialize_validated(replace(dto, episodes=(ForeignRow(dto.episodes[0]),)), lineage=None)
-    from townlet.training.historical_checkpoint import archive_standalone_replay
-
-    archive = archive_standalone_replay(direct.serialize())
-    raw = object.__getattribute__(archive, "original_state")
-    raw["episodes"][0] = ForeignRow(raw["episodes"][0])
-    with pytest.raises(ValueError, match="plain"):
-        owner.prepare_archived_import((archive,), expected_obs_dim=1, lineage=None)
     _assert_same_transport(before, owner.serialize())
-    owner._historical_archives = (archive,)
-    with pytest.raises(ValueError, match="plain"):
-        owner.serialize()
 
 
 @pytest.mark.parametrize("location", ("live", "prepared", "native"))
@@ -786,7 +688,7 @@ def test_device_inventory_releases_owner_before_next_preparation(family: str) ->
 def test_recurrent_store_completes_exact_devices_and_owns_rows(family: str, source_index: int | None) -> None:
     from unittest.mock import patch
 
-    from test_replay_rng_custody import _episode, _options
+    from test_replay_rng_custody import _episode, _priority_options, _uniform_options
 
     if not torch.cuda.is_available() or torch.cuda.device_count() < 2:
         pytest.skip("requires two physical CUDA devices")
@@ -800,20 +702,20 @@ def test_recurrent_store_completes_exact_devices_and_owns_rows(family: str, sour
             owner = SequentialReplayBuffer.for_prioritized_replay(
                 8,
                 target,
-                options=_options(),
+                options=_priority_options("successive_without_replacement"),
                 action_dim=2,
                 legality_mode="captured",
                 alpha=0.6,
                 beta=0.4,
                 beta_annealing=False,
-                beta_vector_tick_horizon=100,
-                current_vector_tick=0,
+                beta_episode_horizon=100,
+                completed_episodes=0,
                 rng=np.random.default_rng(911),
                 origin="authored",
             )
         else:
             mode = "unconstrained" if family == "unconstrained" else "captured"
-            owner = SequentialReplayBuffer.for_replay(8, target, options=_options(), action_dim=2, legality_mode=mode)
+            owner = SequentialReplayBuffer.for_replay(8, target, options=_uniform_options(), action_dim=2, legality_mode=mode)
         rows = {key: value.to(source) for key, value in _episode().items()}
         masks = torch.ones((3, 2), dtype=torch.bool, device=source)
         recorded = torch.ones(3, dtype=torch.bool, device=source)
@@ -832,9 +734,9 @@ def test_recurrent_store_completes_exact_devices_and_owns_rows(family: str, sour
 
 
 def test_recurrent_store_signature_and_metadata_failures_make_no_cuda_calls(monkeypatch: pytest.MonkeyPatch) -> None:
-    from test_replay_rng_custody import _episode, _options
+    from test_replay_rng_custody import _episode, _uniform_options
 
-    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="captured")
+    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="captured")
     # A changed selector is an adversarial seam: a Python/metadata refusal must not consult it.
     owner.device = torch.device("cuda")
     monkeypatch.setattr(torch, "cuda", _NoCUDA())
@@ -876,13 +778,13 @@ def test_direct_store_nonmapping_never_dispatches_tensor_ops(entry: str, layout:
 
 @pytest.mark.parametrize("family", ("direct", "unconstrained", "uniform", "prioritized"))
 def test_recurrent_store_plain_and_read_only_episode_mappings(family: str) -> None:
-    from test_replay_rng_custody import _episode, _options, _sequence_qualified
+    from test_replay_rng_custody import _episode, _sequence_qualified, _uniform_options
 
     cpu = torch.device("cpu")
     if family == "direct":
         owner = SequentialReplayBuffer(8, cpu)
     elif family == "unconstrained":
-        owner = SequentialReplayBuffer.for_replay(8, cpu, options=_options(), action_dim=2, legality_mode="unconstrained")
+        owner = SequentialReplayBuffer.for_replay(8, cpu, options=_uniform_options(), action_dim=2, legality_mode="unconstrained")
     else:
         owner = _sequence_qualified(prioritized=family == "prioritized")
         owner.clear()
@@ -920,23 +822,3 @@ def test_recurrent_store_plain_and_read_only_episode_mappings(family: str) -> No
     rows["observations"].zero_()
     copies = owner.serialize()["episodes"]
     assert len(copies) == 2 and all(torch.equal(row["observations"], expected) for row in copies)
-
-
-def test_recurrent_archive_property_plans_only_its_owned_history() -> None:
-    from test_sequence_history import old_state
-
-    from townlet.training.historical_checkpoint import archive_standalone_replay
-
-    owner, state = old_state(True)
-    archive = archive_standalone_replay(state)
-    owner.load_from_serialized(state, lineage=None)
-    owner.device = torch.device("cuda")
-    selected, inputs = owner._replay_inventory("historical_archives", (), {})
-    assert selected is None and len(inputs) == 1 and inputs[0] is owner._historical_archives
-    version = owner._replay_revision
-    first, second = owner.historical_archives[0], owner.historical_archives[0]
-    assert first.source_digest == second.source_digest == archive.source_digest
-    original = object.__getattribute__(first, "original_state")
-    original["episodes"][0]["observations"].zero_()
-    assert bool(second.original_state["episodes"][0]["observations"].any())
-    assert owner._replay_revision == version

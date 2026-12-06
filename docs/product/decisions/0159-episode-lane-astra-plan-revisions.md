@@ -9,7 +9,7 @@ Related: PDR-0158/0157/0058, PRD-0005, revision `hamlet-272374260c`, execution
 
 ## Evidence and decision
 
-The [independent Astra review](../../plans/2026-10-02-truthful-episode-lanes.astra-review.md)
+The independent Astra review
 requested changes to original plan hash
 `e490ce761885cc1bb3b0d35a27f06ef2ddc518ba7f0ae932065ba95dd1fc10af`.
 Its exact SQLite read-only proposal created original WAL/SHM companions on an
@@ -19,7 +19,7 @@ not complete runner acceptance. Source inspection also exposed raw-vs-composed
 recording rewards, a multiplication-based observer cumulative reward and omitted
 TensorBoard shaping forwarding. Retain that review and PDR-0158 as history.
 
-Choose the [revised plan](../../plans/2026-10-02-truthful-episode-lanes.md), with
+Choose the revised plan, with
 three bounded changes:
 
 1. Preflight never opens the original family with SQLite. Raw header/family reads
@@ -47,7 +47,7 @@ three bounded changes:
    earlier positive reward, zero terminal reward and nonzero modifiers/shaping.
    No frontend redesign or raw-novelty reconstruction is added.
 
-[Revision evidence](../evidence/episode-lanes/planning/astra-revision/receipt.md)
+Revision evidence
 retains the executed private-copy controls, complete original-family hashes,
 source/import identity, commands and byte archives. These are proposal feasibility
 and refusal evidence, not runtime repair acceptance. The original discovery and
@@ -57,7 +57,7 @@ source `ec463fdaaa632e4e1f778b938ace94f53a73a745` through revision parent
 
 ## Review, handoff and limits
 
-Astra [re-review](../../plans/2026-10-02-truthful-episode-lanes.astra-revision-review.md)
+Astra re-review
 returns **APPROVED_WITH_WARNINGS**, no blocking revisions, for final plan SHA256
 `159ab22fc58bb43a5c2e9756c5bfbc9546f10ecb1d5a42145a357b104acb1b6c`.
 It independently passes the 22 DB controls and eleven numeric refusal controls.

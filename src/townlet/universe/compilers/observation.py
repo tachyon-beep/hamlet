@@ -9,10 +9,8 @@ leaves this compiler as a located ``CompilationError`` carrying its error code.
 
 from __future__ import annotations
 
-from collections.abc import Collection
-from typing import Final
-
-import torch
+from collections.abc import Collection, Mapping
+from typing import TYPE_CHECKING
 
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.bars_v2_config import BarsV2Config
@@ -21,20 +19,22 @@ from townlet.config.environment_config import (
     EnvironmentConfig as EnvConfigV21,
 )
 from townlet.config.items_config import ItemsCatalogConfig
-from townlet.config.stratum_config import StratumConfig
+from townlet.effects.affordance_identity import AFFORDANCE_LIFECYCLE_STAGES, AffordanceMeterWrite
 from townlet.effects.catalog import EffectCatalog
-from townlet.substrate.factory import SubstrateFactory
-from townlet.universe.compiled import CompiledVFSProfiles
+from townlet.effects.schema import CommandNode
+from townlet.substrate.base import SpatialSubstrate
+from townlet.universe.compilers.effects import affordance_key, effect_key
 from townlet.universe.dto.token_spec import (
     TOKEN_TRANSPORT_VERSION,
     MeterDeclaration,
     TokenSpec,
     TokenSpecRefusalError,
     TokenSubject,
+    affordance_meter_writes,
     build_token_type,
     canonical_token_bindings,
-    canonical_token_contexts,
     check_indistinguishability,
+    lower_token_contexts,
     mean_census_advisory,
     require_position_rank,
     token_identities,
@@ -42,18 +42,50 @@ from townlet.universe.dto.token_spec import (
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, variable_location_key
 from townlet.universe.stages import CompilationStage
+from townlet.vfs.namespace import ReadContext
 from townlet.vfs.schema import VariableDef
+from townlet.world.expression.checked import Expr
 
-#: Brain architectures whose Q-network pools the token set through ``TokenSetEncoder``
-#: (``population/vectorized.py`` ``is_token_native``). They see tokens as a set, so two
-#: declarations with equal static identity are one token to them for every weight setting.
-#: ``feedforward`` and ``dueling`` read the flat view by slot position and need no such check.
-PERMUTATION_INVARIANT_ARCHITECTURES: Final[frozenset[str]] = frozenset({"token_set", "recurrent"})
+if TYPE_CHECKING:
+    from townlet.universe.compiled import CompiledVFSProfiles
+
+
+def resolved_affordance_writes(
+    level_name: str,
+    affordances: AffordancesV2Config,
+    effect_catalog: EffectCatalog | None,
+    level_expressions: Mapping[str, Expr],
+    effect_expressions: Mapping[str, Expr],
+    level_commands: Mapping[str, tuple[CommandNode, ...]],
+    effect_commands: Mapping[str, tuple[CommandNode, ...]],
+) -> dict[str, tuple[AffordanceMeterWrite, ...]]:
+    """Project affordance identity from the same L1 operands on both compile paths."""
+    effect_positions = {} if effect_catalog is None else {name: index for index, name in enumerate(effect_catalog.effects)}
+
+    def read_effect(effect_id: str, hook: str) -> tuple[CommandNode, ...]:
+        return effect_commands[effect_key(effect_positions[effect_id], hook)]
+
+    def writes(index: int) -> tuple[AffordanceMeterWrite, ...]:
+        prefix = affordance_key(level_name, index, "")
+
+        def read_value(_text: str, effect_id: str | None, path: str, context: ReadContext) -> Expr:
+            if effect_id is None:
+                expr = level_expressions[prefix + path]
+            else:
+                expr = effect_expressions[effect_key(effect_positions[effect_id], path)]
+            if expr.context != context:
+                raise ValueError(f"Expression {expr.origin.pointer!r} was checked in the wrong context")
+            return expr
+
+        by_hook = {hook: level_commands.get(prefix + hook, ()) for hook in AFFORDANCE_LIFECYCLE_STAGES}
+        return affordance_meter_writes(affordances.affordances[index], effect_catalog, by_hook, read_effect, read_value)
+
+    return {affordance.name: writes(index) for index, affordance in enumerate(affordances.affordances)}
 
 
 def reads_tokens_as_a_set(brain: BrainConfig) -> bool:
     """Whether the level's effective brain is a permutation-invariant token encoder."""
-    return brain.architecture.type in PERMUTATION_INVARIANT_ARCHITECTURES
+    return brain.encoder.type == "token_set"
 
 
 class ObservationCompiler:
@@ -61,7 +93,7 @@ class ObservationCompiler:
 
     def build_token_spec(
         self,
-        stratum: StratumConfig,
+        substrate: SpatialSubstrate,
         meter_declarations: tuple[MeterDeclaration, ...],
         affordances: AffordancesV2Config,
         items_catalog: ItemsCatalogConfig | None,
@@ -73,6 +105,9 @@ class ObservationCompiler:
         enabled_affordances: Collection[str],
         level_name: str,
         source_map: SourceMap | None,
+        level_expressions: Mapping[str, Expr],
+        effect_expressions: Mapping[str, Expr],
+        commands: Mapping[str, tuple[CommandNode, ...]],
     ) -> tuple[TokenSpec, tuple[str, ...]]:
         """Compile the TokenSpec for one level (token-obs spec §§1–2).
 
@@ -101,8 +136,11 @@ class ObservationCompiler:
         advisory (spec §2), which stays an instrument, not a refusal.
         """
         try:
+            writes = resolved_affordance_writes(
+                level_name, affordances, compiled_effect_catalog, level_expressions, effect_expressions, commands, commands
+            )
             return self._build_token_spec(
-                stratum,
+                substrate,
                 meter_declarations,
                 affordances,
                 items_catalog,
@@ -111,13 +149,14 @@ class ObservationCompiler:
                 vfs_variables,
                 brain,
                 enabled_affordances=enabled_affordances,
+                meter_writes=writes,
             )
         except TokenSpecRefusalError as exc:
             raise self._compilation_error(exc, level_name=level_name, source_map=source_map) from exc
 
     def _build_token_spec(
         self,
-        stratum: StratumConfig,
+        substrate: SpatialSubstrate,
         meter_declarations: tuple[MeterDeclaration, ...],
         affordances: AffordancesV2Config,
         items_catalog: ItemsCatalogConfig | None,
@@ -127,12 +166,11 @@ class ObservationCompiler:
         brain: BrainConfig,
         *,
         enabled_affordances: Collection[str],
+        meter_writes: Mapping[str, tuple[AffordanceMeterWrite, ...]],
     ) -> tuple[TokenSpec, tuple[str, ...]]:
         advisories: list[str] = []
 
-        substrate_cfg = stratum.stratum.substrate
-        substrate_instance = SubstrateFactory.build(substrate_cfg, torch.device("cpu"))
-        position_rank = require_position_rank(substrate_instance.position_dim, substrate_type=substrate_cfg.type)
+        position_rank = require_position_rank(substrate.position_dim, substrate_type=type(substrate).__name__)
 
         bindings = canonical_token_bindings(
             meter_declarations=meter_declarations,
@@ -144,7 +182,7 @@ class ObservationCompiler:
         )
         contexts = {
             type_name: (slot_context_payloads, effect_catalog_contexts)
-            for type_name, slot_context_payloads, effect_catalog_contexts in canonical_token_contexts(
+            for type_name, slot_context_payloads, effect_catalog_contexts in lower_token_contexts(
                 position_rank=position_rank,
                 meter_declarations=meter_declarations,
                 affordances=affordances,
@@ -152,6 +190,7 @@ class ObservationCompiler:
                 compiled_effect_catalog=compiled_effect_catalog,
                 compiled_vfs_profiles=compiled_vfs_profiles,
                 vfs_variables=vfs_variables,
+                meter_writes=meter_writes,
             )
         }
         spec = TokenSpec(
@@ -178,15 +217,12 @@ class ObservationCompiler:
                     compiled_effect_catalog=compiled_effect_catalog,
                     compiled_vfs_profiles=compiled_vfs_profiles,
                     vfs_variables=vfs_variables,
+                    meter_writes=meter_writes,
                 )
             )
 
-        architecture = brain.architecture
-        aggregator_type: str | None = None
-        if architecture.type == "token_set" and architecture.token_set is not None:
-            aggregator_type = architecture.token_set.aggregator.type
-        if aggregator_type is not None:
-            census_note = mean_census_advisory(spec, aggregator=aggregator_type)
+        if brain.encoder.type == "token_set":
+            census_note = mean_census_advisory(spec, aggregator=brain.encoder.aggregator.type)
             if census_note is not None:
                 advisories.append(census_note)
 

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_runner_world_roster.py::test_runner_refuses_invalid_existing_manifest_before_rng_or_storage_mutation[schema]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "E   TypeError: DemoRunner.__init__() got an unexpected keyword argument 'world_roster'",
-  "candidate_tree": "f64dd02ce7f077cffab9740640238e569ea79259"
-}

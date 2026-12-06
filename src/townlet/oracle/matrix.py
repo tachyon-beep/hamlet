@@ -1,9 +1,9 @@
 """The declared comparison matrix.
 
 Cells are DECLARED, not discovered — per the no-defaults principle, every
-parameter of every cell is explicit here. The five default_curriculum levels
-are three distinct universes (PDR-0018); all five are cells anyway, because
-the harness compares runtimes, not curricula.
+parameter of every cell is explicit here. The three standing default_curriculum
+levels still compare against the frozen inputs. L0_0 and L0_5 now carry
+different authored worlds and rewards, so they are not comparison cells.
 
 Expected divergences are declared here too (hamlet-56ec575ae2 / PDR-0037): a
 cell that is REGISTERED to diverge binds to its known-divergences entry via
@@ -21,8 +21,6 @@ from townlet.oracle.trace_io import _TRACE_STREAMS, RunParams
 
 _DEFAULT_PACK = "configs/default_curriculum"
 _DEFAULT_LEVELS = (
-    "L0_0_minimal",
-    "L0_5_dual_resource",
     "L1_full_observability",
     "L2_partial_observability",
     "L3_temporal_mechanics",

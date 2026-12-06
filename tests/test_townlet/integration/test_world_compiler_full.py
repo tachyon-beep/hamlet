@@ -10,7 +10,7 @@ import pytest
 
 from townlet.universe.compiler import UniverseCompiler
 
-PRIMARY_LEVEL = "L0_0_minimal"
+PRIMARY_LEVEL = "L1_full_observability"
 
 
 @pytest.fixture
@@ -21,23 +21,21 @@ def compiler():
 
 @pytest.fixture
 def integration_config_dir():
-    """Use L0_0_minimal as test config (already minimal and valid)."""
-    # Use existing minimal config from default curriculum
+    """Use the full-observability level as a representative default config."""
     return Path("configs/default_curriculum")
 
 
 class TestWorldCompilerPipeline:
     """Test complete compilation pipeline."""
 
-    def test_compile_minimal_config(self, compiler, integration_config_dir):
-        """Compiler can parse and validate minimal config pack."""
+    def test_compile_default_config(self, compiler, integration_config_dir):
+        """Compiler can parse and validate the default config pack."""
         # Compile the config
         universe = compiler.compile(integration_config_dir, primary_level=PRIMARY_LEVEL)
 
         # Verify compilation succeeded
         assert universe is not None
         assert universe.metadata is not None
-        assert universe.get_level(PRIMARY_LEVEL).optimization_data is not None
 
         # Verify levels loaded (default_curriculum has 5 levels)
         assert universe.all_levels is not None
@@ -53,22 +51,20 @@ class TestWorldCompilerPipeline:
         assert hasattr(universe.metadata, "affordance_ids")
         assert hasattr(universe.metadata, "action_count")
 
-        # Check optimization data
-        optimization_data = universe.get_level(PRIMARY_LEVEL).optimization_data
-        assert not hasattr(optimization_data, "action_mask_table")
-        assert hasattr(optimization_data, "modulation_data")
-
         # Check level structure
-        level = universe.get_level("L0_0_minimal")
+        level = universe.get_level(PRIMARY_LEVEL)
         assert hasattr(level, "affordances")
         assert hasattr(level, "bars")
-        assert hasattr(level, "training")
+        assert level.learner.algorithm.type == "dqn"
+        assert level.run.identity.worlds > 0
+        assert level.evaluation.seed != level.run.identity.seed
+        assert not hasattr(level, "training")
 
     def test_affordance_effects_compilation(self, compiler, integration_config_dir):
         """Affordance interactions compile to Effects commands."""
         universe = compiler.compile(integration_config_dir, primary_level=PRIMARY_LEVEL)
 
-        level = universe.get_level("L0_0_minimal")
+        level = universe.get_level(PRIMARY_LEVEL)
         eat_affordance = next(a for a in level.affordances.affordances if a.name == "EAT")
 
         # Verify interactions field exists

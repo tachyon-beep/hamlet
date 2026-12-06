@@ -34,7 +34,6 @@ def _empty_schedule_with_bounds(program: "vtc.VTCBoundsClampProgram") -> VTCTran
         action_write_program=vtc.VTCActionWriteProgram(writes=()),
         affordance_gate_program=vtc.VTCAffordanceGateProgram(rules=()),
         interaction_progress_program=vtc.VTCInteractionProgressProgram(progress_rules=(), completion_bonus_rules=()),
-        terminal_condition_program=vtc.VTCTerminalConditionProgram(rules=()),
         passive_depletion_program=vtc.VTCPassiveDepletionProgram(rules=()),
         modulation_program=vtc.VTCModulationProgram(rules=()),
         threshold_cascade_program=vtc.VTCThresholdCascadeProgram(rules=()),

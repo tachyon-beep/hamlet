@@ -17,9 +17,9 @@ Total: 1333 lines consolidated into structured test classes.
 import pytest
 import torch
 
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
+from townlet.exploration.adaptive_intrinsic import ADAPTIVE_STATE_SCHEMA, AdaptiveIntrinsicExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
-from townlet.exploration.rnd import RNDExploration
+from townlet.exploration.rnd import RND_STATE_SCHEMA, RNDExploration
 from townlet.training.state import BatchedAgentState
 
 # =============================================================================
@@ -54,7 +54,7 @@ class TestEpsilonGreedyActionSelection:
         )
 
         # Select actions (should all be random since epsilon=1.0)
-        actions = exploration.select_actions(q_values, state, action_masks=None)
+        actions = exploration.select_actions(q_values, state, action_masks=None, draws=torch.rand(q_values.shape[0], 2))
 
         # Check shape and range
         assert actions.shape == (batch_size,)
@@ -86,7 +86,7 @@ class TestEpsilonGreedyActionSelection:
 
         # Select actions many times to ensure randomness respects masks
         for _ in range(50):
-            actions = exploration.select_actions(q_values, state, action_masks=action_masks)
+            actions = exploration.select_actions(q_values, state, action_masks=action_masks, draws=torch.rand(q_values.shape[0], 2))
 
             # All actions should be 0 or 1 (only valid actions)
             assert torch.all((actions == 0) | (actions == 1))
@@ -113,7 +113,7 @@ class TestEpsilonGreedyActionSelection:
         )
 
         # Select actions (should all be greedy = action 2)
-        actions = exploration.select_actions(q_values, state, action_masks=None)
+        actions = exploration.select_actions(q_values, state, action_masks=None, draws=torch.rand(q_values.shape[0], 2))
 
         # All should select action 2
         assert torch.all(actions == 2)
@@ -273,7 +273,9 @@ class TestRNDNetworkInitialization:
 
     def test_fixed_network_is_frozen(self):
         """Fixed network should have requires_grad=False for all parameters."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, device=torch.device("cpu")
+        )
 
         # Check all fixed network parameters are frozen
         for param in rnd.fixed_network.parameters():
@@ -281,7 +283,9 @@ class TestRNDNetworkInitialization:
 
     def test_predictor_network_is_trainable(self):
         """Predictor network should have requires_grad=True."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, device=torch.device("cpu")
+        )
 
         # Check predictor network parameters are trainable
         trainable_params = [p for p in rnd.predictor_network.parameters() if p.requires_grad]
@@ -289,7 +293,9 @@ class TestRNDNetworkInitialization:
 
     def test_networks_have_different_weights(self):
         """Fixed and predictor should start with different random weights."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, device=torch.device("cpu")
+        )
 
         # Get first layer weights
         fixed_weight = list(rnd.fixed_network.parameters())[0]
@@ -306,7 +312,13 @@ class TestRNDIntrinsicRewardComputation:
     def rnd(self):
         """Create RND exploration with small networks."""
         return RNDExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=10, embed_dim=8, learning_rate=0.01, device=torch.device("cpu")
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
+            obs_dim=10,
+            embed_dim=8,
+            learning_rate=0.01,
+            device=torch.device("cpu"),
         )
 
     def test_intrinsic_rewards_are_nonnegative(self, rnd):
@@ -353,12 +365,14 @@ class TestRNDBufferAccumulation:
 
     def test_buffer_starts_empty(self):
         """Buffer should be empty on initialization."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"))
+        rnd = RNDExploration(cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"))
         assert len(rnd.obs_buffer) == 0
 
     def test_update_adds_to_buffer(self):
         """update() should add observations to buffer."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=10, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=10, device=torch.device("cpu")
+        )
 
         batch = {"observations": torch.randn(3, 10)}
         rnd.update(batch)
@@ -368,7 +382,7 @@ class TestRNDBufferAccumulation:
 
     def test_update_without_observations_key(self):
         """update() should handle missing 'observations' gracefully."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"))
+        rnd = RNDExploration(cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"))
 
         batch = {"actions": torch.randint(0, 6, (3,))}
         rnd.update(batch)  # Should not crash
@@ -378,7 +392,9 @@ class TestRNDBufferAccumulation:
 
     def test_buffer_accumulates_across_updates(self):
         """Multiple update() calls should accumulate observations."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=20, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=20, device=torch.device("cpu")
+        )
 
         # Add observations in batches
         rnd.update({"observations": torch.randn(5, 10)})
@@ -396,7 +412,9 @@ class TestRNDPredictorTraining:
 
     def test_update_predictor_requires_minimum_buffer_size(self):
         """Should return 0.0 when buffer is too small."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=10, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=10, device=torch.device("cpu")
+        )
 
         # Add only 5 observations (less than batch size of 10)
         rnd.update({"observations": torch.randn(5, 10)})
@@ -407,7 +425,9 @@ class TestRNDPredictorTraining:
 
     def test_update_predictor_clears_buffer(self):
         """After training, buffer should be cleared."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=10, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=10, device=torch.device("cpu")
+        )
 
         # Manually add to buffer (bypass update() auto-training)
         for _ in range(10):
@@ -423,7 +443,9 @@ class TestRNDPredictorTraining:
 
     def test_update_predictor_keeps_excess_observations(self):
         """Observations beyond batch size should remain in buffer."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=5, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=5, device=torch.device("cpu")
+        )
 
         # Manually add 8 observations (bypass update() auto-training)
         for _ in range(8):
@@ -442,6 +464,7 @@ class TestRNDPredictorTraining:
         torch.manual_seed(123)
 
         rnd = RNDExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -473,7 +496,9 @@ class TestRNDPredictorTraining:
 
     def test_update_triggers_training_automatically(self):
         """update() should automatically call update_predictor when buffer full."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=5, device=torch.device("cpu"))
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, training_batch_size=5, device=torch.device("cpu")
+        )
 
         # Add exactly batch_size observations
         observations = torch.randn(5, 10)
@@ -496,6 +521,7 @@ class TestRNDLearningBehavior:
         torch.manual_seed(123)
 
         rnd = RNDExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -527,6 +553,7 @@ class TestRNDLearningBehavior:
         torch.manual_seed(456)
 
         rnd = RNDExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -559,6 +586,7 @@ class TestAdaptiveIntrinsicAnnealingLogic:
     def test_should_not_anneal_with_insufficient_data(self):
         """Should not anneal before survival_window filled."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -572,12 +600,12 @@ class TestAdaptiveIntrinsicAnnealingLogic:
             exploration.update_on_episode_end(survival_time=100.0)
 
         # Should not have annealed yet
-        assert not exploration.should_anneal()
         assert abs(exploration.current_intrinsic_weight - 1.0) < 1e-6
 
     def test_should_not_anneal_with_high_variance(self):
         """Should not anneal when survival variance is high."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -591,12 +619,12 @@ class TestAdaptiveIntrinsicAnnealingLogic:
             exploration.update_on_episode_end(survival_time=float(i * 2))
 
         # Should not anneal (high variance)
-        assert not exploration.should_anneal()
         assert abs(exploration.current_intrinsic_weight - 1.0) < 1e-6
 
     def test_should_not_anneal_consistent_failure(self):
         """Should NOT anneal when consistently failing (low variance, low survival)."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -611,12 +639,12 @@ class TestAdaptiveIntrinsicAnnealingLogic:
 
         # Low variance but LOW survival - should NOT anneal
         # This was the bug: premature annealing for "consistent failure"
-        assert not exploration.should_anneal()
         assert abs(exploration.current_intrinsic_weight - 1.0) < 1e-6
 
-    def test_should_anneal_consistent_success(self):
+    def test_anneals_on_consistent_success(self):
         """Should anneal when consistently succeeding (low variance, high survival)."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -631,59 +659,79 @@ class TestAdaptiveIntrinsicAnnealingLogic:
         for i in range(100):
             exploration.update_on_episode_end(survival_time=100.0 + (i % 10))
 
-        # Low variance AND high survival - should anneal
-        assert exploration.should_anneal()
-
         # Weight should have been reduced (called in update_on_episode_end)
         assert exploration.current_intrinsic_weight < 1.0
 
-    def test_anneal_weight_exponential_decay(self):
-        """anneal_weight should apply exponential decay."""
+    def test_declared_window_below_ten_anneals_once_full(self):
+        """The declared window is the only minimum: window 9 decides after 9 episodes."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
+            obs_dim=10,
+            survival_window=9,
+            variance_threshold=100.0,
+            decay_rate=0.5,
+            max_episode_length=200,
+            device=torch.device("cpu"),
+        )
+        for _ in range(8):
+            exploration.update_on_episode_end(survival_time=150.0)
+        assert exploration.current_intrinsic_weight == 1.0
+
+        exploration.update_on_episode_end(survival_time=150.0)
+        assert exploration.current_intrinsic_weight == 0.5
+
+    def test_window_without_a_variance_is_refused(self):
+        with pytest.raises(ValueError, match="survival_window must be at least 2"):
+            AdaptiveIntrinsicExploration(
+                cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, survival_window=1, device=torch.device("cpu")
+            )
+
+    def test_annealing_applies_exponential_decay(self):
+        """Each stable full window multiplies the weight by decay_rate."""
+        exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
             initial_intrinsic_weight=1.0,
             decay_rate=0.9,
             min_intrinsic_weight=0.1,
+            survival_window=2,
+            max_episode_length=200,
             device=torch.device("cpu"),
         )
+        exploration.update_on_episode_end(survival_time=150.0)
+        assert exploration.current_intrinsic_weight == 1.0
+        for expected in (0.9, 0.81, 0.729):
+            exploration.update_on_episode_end(survival_time=150.0)
+            assert abs(exploration.current_intrinsic_weight - expected) < 1e-6
 
-        # First anneal
-        exploration.anneal_weight()
-        assert abs(exploration.current_intrinsic_weight - 0.9) < 1e-6
-
-        # Second anneal
-        exploration.anneal_weight()
-        assert abs(exploration.current_intrinsic_weight - 0.81) < 1e-6
-
-        # Third anneal
-        exploration.anneal_weight()
-        assert abs(exploration.current_intrinsic_weight - 0.729) < 1e-6
-
-    def test_anneal_weight_respects_minimum(self):
-        """anneal_weight should not go below minimum."""
+    def test_annealing_respects_minimum(self):
+        """Annealing floors at min_intrinsic_weight."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
             initial_intrinsic_weight=0.15,
             decay_rate=0.5,
             min_intrinsic_weight=0.1,
+            survival_window=2,
+            max_episode_length=200,
             device=torch.device("cpu"),
         )
-
-        # This would normally give 0.075, but should floor at 0.1
-        exploration.anneal_weight()
-        assert abs(exploration.current_intrinsic_weight - 0.1) < 1e-6
-
-        # Should stay at floor
-        exploration.anneal_weight()
-        assert abs(exploration.current_intrinsic_weight - 0.1) < 1e-6
+        # 0.15 * 0.5 would give 0.075; it floors at 0.1 and stays there.
+        for _ in range(3):
+            exploration.update_on_episode_end(survival_time=150.0)
+            exploration.update_on_episode_end(survival_time=150.0)
+            assert abs(exploration.current_intrinsic_weight - 0.1) < 1e-6
 
     def test_update_on_episode_end_maintains_window(self):
         """update_on_episode_end should maintain sliding window."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -707,6 +755,7 @@ class TestAdaptiveIntrinsicActionSelection:
     def test_select_actions_delegates_to_rnd(self):
         """select_actions should delegate to RND."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -734,7 +783,7 @@ class TestAdaptiveIntrinsicActionSelection:
             device=device,
         )
 
-        actions = exploration.select_actions(q_values, agent_states)
+        actions = exploration.select_actions(q_values, agent_states, draws=torch.rand(q_values.shape[0], 2))
 
         # Should select argmax (epsilon=0.0)
         assert actions[0] == 2  # Max is index 2
@@ -747,6 +796,7 @@ class TestAdaptiveIntrinsicRNDUpdate:
     def test_update_delegates_to_rnd(self):
         """update should delegate to RND predictor."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -772,6 +822,7 @@ class TestAdaptiveIntrinsicEpsilonDecay:
     def test_decay_epsilon_delegates_to_rnd(self):
         """decay_epsilon should delegate to RND."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -799,6 +850,7 @@ class TestAdaptiveIntrinsicStatePersistence:
     def test_checkpoint_state_includes_all_config(self):
         """checkpoint_state should include RND state and annealing config."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -845,6 +897,7 @@ class TestAdaptiveIntrinsicStatePersistence:
                 assert actual == expected
 
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -860,22 +913,22 @@ class TestAdaptiveIntrinsicStatePersistence:
             "max_episode_length": 1000,
         }
         source = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"), **selected
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"), **selected
         )
         for survival in (50.0, 60.0, 70.0):
             source.update_on_episode_end(survival)
         source.current_intrinsic_weight = 0.3
         source.update({"observations": torch.randn(128, 10)})
         new_state = source.checkpoint_state()
-        assert new_state["schema"] == "adaptive-intrinsic-state-v4"
-        assert new_state["rnd_state"]["schema"] == "rnd-state-v4"
+        assert new_state["schema"] == ADAPTIVE_STATE_SCHEMA
+        assert new_state["rnd_state"]["schema"] == RND_STATE_SCHEMA
         before = exploration.checkpoint_state()
         for operation in (exploration.validate_state, exploration.prepare_state, exploration.load_state):
             with pytest.raises(ValueError, match="configuration differs from destination"):
                 operation(new_state)
             assert_native_equal(exploration.checkpoint_state(), before)
         exploration = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"), **selected
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=10, device=torch.device("cpu"), **selected
         )
         incomplete = {
             key: value
@@ -907,6 +960,7 @@ class TestAdaptiveIntrinsicStatePersistence:
     def test_checkpoint_restore_roundtrip(self):
         """Checkpoint and restore should preserve exact state."""
         original = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -922,13 +976,14 @@ class TestAdaptiveIntrinsicStatePersistence:
         # Add some history and modify state
         for i in range(20):
             original.update_on_episode_end(float(50 + i))
-        original.anneal_weight()
+        original.current_intrinsic_weight = 0.42 * 0.88
 
         # Save state
         state = original.checkpoint_state()
 
         # Create new exploration and restore
         restored = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -960,6 +1015,7 @@ class TestAdaptiveIntrinsicWeightGetter:
     def test_get_intrinsic_weight_returns_current_value(self):
         """get_intrinsic_weight should return current weight."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=10,
@@ -969,10 +1025,8 @@ class TestAdaptiveIntrinsicWeightGetter:
 
         assert abs(exploration.get_intrinsic_weight() - 0.65) < 1e-6
 
-        # Anneal and check again
-        exploration.anneal_weight()
-        expected = 0.65 * 0.99  # Default decay_rate
-        assert abs(exploration.get_intrinsic_weight() - expected) < 1e-6
+        exploration.current_intrinsic_weight = 0.3
+        assert exploration.get_intrinsic_weight() == 0.3
 
 
 # =============================================================================
@@ -986,6 +1040,7 @@ class TestRNDCheckpointCompleteness:
     def test_rnd_saves_predictor_optimizer(self, cpu_device, basic_env):
         """RND should save predictor optimizer state."""
         rnd = RNDExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=basic_env.observation_dim,
@@ -1001,6 +1056,7 @@ class TestRNDCheckpointCompleteness:
     def test_rnd_saves_epsilon(self, cpu_device, basic_env):
         """RND should save epsilon decay parameters."""
         rnd = RNDExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=basic_env.observation_dim,
@@ -1021,6 +1077,7 @@ class TestRNDCheckpointCompleteness:
     def test_rnd_saves_network_architecture_params(self, cpu_device, basic_env):
         """RND should save architecture parameters for reconstruction."""
         rnd = RNDExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=basic_env.observation_dim,
@@ -1036,7 +1093,9 @@ class TestRNDCheckpointCompleteness:
 
     def test_rnd_saves_network_weights(self, cpu_device, basic_env):
         """RND should save both fixed and predictor network weights."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
 
         state = rnd.checkpoint_state()
         assert "fixed_network" in state, "RND checkpoint must include fixed_network"
@@ -1049,7 +1108,12 @@ class TestRNDCheckpointCompleteness:
     def test_rnd_restores_epsilon(self, cpu_device, basic_env):
         """RND should restore epsilon from checkpoint."""
         rnd = RNDExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, epsilon_start=1.0, device=cpu_device
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
+            obs_dim=basic_env.observation_dim,
+            epsilon_start=1.0,
+            device=cpu_device,
         )
 
         # Decay epsilon
@@ -1061,7 +1125,12 @@ class TestRNDCheckpointCompleteness:
 
         # Create new RND and restore
         rnd2 = RNDExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, epsilon_start=1.0, device=cpu_device
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
+            obs_dim=basic_env.observation_dim,
+            epsilon_start=1.0,
+            device=cpu_device,
         )
         rnd2.load_state(state)
 
@@ -1069,7 +1138,9 @@ class TestRNDCheckpointCompleteness:
 
     def test_rnd_restores_network_weights(self, cpu_device, basic_env):
         """RND should restore network weights from checkpoint."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
 
         # Train predictor on some data
         obs = torch.randn(128, basic_env.observation_dim, device=cpu_device)
@@ -1084,7 +1155,9 @@ class TestRNDCheckpointCompleteness:
         state = rnd.checkpoint_state()
 
         # Create new RND and restore
-        rnd2 = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
+        rnd2 = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
         rnd2.load_state(state)
 
         # Networks should produce same output
@@ -1097,7 +1170,12 @@ class TestRNDCheckpointCompleteness:
     def test_rnd_restores_optimizer_state(self, cpu_device, basic_env):
         """RND should restore optimizer state from checkpoint."""
         rnd = RNDExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, learning_rate=1e-3, device=cpu_device
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
+            obs_dim=basic_env.observation_dim,
+            learning_rate=1e-3,
+            device=cpu_device,
         )
 
         # Train for a few steps to build optimizer state
@@ -1116,7 +1194,12 @@ class TestRNDCheckpointCompleteness:
 
         # Create new RND and restore
         rnd2 = RNDExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, learning_rate=1e-3, device=cpu_device
+            cardinality=256,
+            rng=None,
+            service_clock_unit="vector_tick",
+            obs_dim=basic_env.observation_dim,
+            learning_rate=1e-3,
+            device=cpu_device,
         )
         rnd2.load_state(state)
 
@@ -1131,6 +1214,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_saves_intrinsic_weight(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should save current intrinsic weight."""
         adaptive = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=basic_env.observation_dim,
@@ -1145,6 +1229,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_saves_annealing_params(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should save all annealing parameters."""
         adaptive = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=basic_env.observation_dim,
@@ -1168,7 +1253,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_saves_survival_history(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should save survival history for annealing."""
         adaptive = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
 
         # Simulate some survival times
@@ -1181,7 +1266,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_saves_rnd_state(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should save underlying RND state."""
         adaptive = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
 
         state = adaptive.checkpoint_state()
@@ -1196,6 +1281,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_restores_intrinsic_weight(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should restore intrinsic weight from checkpoint."""
         adaptive = AdaptiveIntrinsicExploration(
+            cardinality=256,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=basic_env.observation_dim,
@@ -1210,7 +1296,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
 
         # Create new instance and restore
         adaptive2 = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
         adaptive2.load_state(state)
 
@@ -1219,7 +1305,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_restores_survival_history(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should restore survival history from checkpoint."""
         adaptive = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
 
         # Set survival history
@@ -1229,7 +1315,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
 
         # Create new instance and restore
         adaptive2 = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
         adaptive2.load_state(state)
 
@@ -1238,7 +1324,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
     def test_adaptive_restores_rnd_state(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should restore RND state from checkpoint."""
         adaptive = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
 
         # Train RND predictor
@@ -1253,7 +1339,7 @@ class TestAdaptiveIntrinsicCheckpointCompleteness:
         # Save and restore
         state = adaptive.checkpoint_state()
         adaptive2 = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
         adaptive2.load_state(state)
 
@@ -1267,7 +1353,9 @@ class TestCheckpointRoundTrip:
 
     def test_rnd_roundtrip_preserves_behavior(self, cpu_device, basic_env):
         """RND should have identical behavior after save/restore."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
 
         # Train predictor
         for _ in range(5):
@@ -1281,7 +1369,9 @@ class TestCheckpointRoundTrip:
 
         # Save and restore
         state = rnd.checkpoint_state()
-        rnd2 = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
+        rnd2 = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
         rnd2.load_state(state)
 
         # Compute intrinsic rewards after restore
@@ -1293,7 +1383,7 @@ class TestCheckpointRoundTrip:
     def test_adaptive_roundtrip_preserves_behavior(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should have identical behavior after save/restore."""
         adaptive = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
 
         # Train and anneal
@@ -1312,7 +1402,7 @@ class TestCheckpointRoundTrip:
         # Save and restore
         state = adaptive.checkpoint_state()
         adaptive2 = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
         adaptive2.load_state(state)
 
@@ -1329,21 +1419,25 @@ class TestCheckpointStrictValidation:
 
     def test_rnd_rejects_missing_optimizer(self, cpu_device, basic_env):
         """RND should reject checkpoints without optimizer state."""
-        rnd = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
+        rnd = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
 
         state = rnd.checkpoint_state()
         # Simulate legacy checkpoint without optimizer
         del state["optimizer"]
 
         # Current exact-key validation refuses missing optimizer state.
-        rnd2 = RNDExploration(rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device)
-        with pytest.raises(ValueError, match="complete current rnd-state-v4 checkpoint"):
+        rnd2 = RNDExploration(
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+        )
+        with pytest.raises(ValueError, match=f"complete current {RND_STATE_SCHEMA} checkpoint"):
             rnd2.load_state(state)
 
     def test_adaptive_rejects_missing_survival_history(self, cpu_device, basic_env):
         """AdaptiveIntrinsic should reject checkpoints without survival history."""
         adaptive = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
 
         state = adaptive.checkpoint_state()
@@ -1352,7 +1446,7 @@ class TestCheckpointStrictValidation:
 
         # Current exact-key validation refuses missing history.
         adaptive2 = AdaptiveIntrinsicExploration(
-            rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
+            cardinality=256, rng=None, service_clock_unit="vector_tick", obs_dim=basic_env.observation_dim, device=cpu_device
         )
         with pytest.raises(ValueError, match="complete current native state"):
             adaptive2.load_state(state)

@@ -28,10 +28,8 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.exploration_policy import IntrinsicTransitionContext, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.exploration.curiosity_checkpoint import attach_gradients, capture_gradients, gradient_modules, validate_native
 from townlet.exploration.provider_factory import make_backend
 from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
@@ -131,34 +129,12 @@ def compiled() -> Any:
 
 def _selection(compiled: Any, family: str, scope: str) -> tuple[Any, WorldCuriosityDescriptor]:
     level = compiled.get_level("L0_test")
-    drive = level.drive.intrinsic.model_dump()
-    drive["strategy"] = family
-    training = deepcopy(level.training.model_dump())
-    training["replay_buffer"]["batch_size"] = 2
-    training["intrinsic"]["rnd"].update(feature_dim=4, learning_rate=0.001)
-    training["intrinsic"].update(initial_weight=0.4, survival_window=10, min_survival_fraction=0.01)
-    training["intrinsic"]["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training["training_loop"]["max_steps_per_episode"] = 20
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": scope, "seed_policy": "world_id_derived_v1" if scope == "per_world" else "legacy_shared_v1"},
-            "provider_parameter_source": "training",
-            "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-            "providers": {
-                "count_based": {"quantization_width": 0.125, "max_entries": 4},
-                "icm": {
-                    "feature_dim": 4,
-                    "hidden_dim": 8,
-                    "learning_rate": 0.001,
-                    "inverse_weight": 0.8,
-                    "forward_weight": 0.2,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                },
-            },
-        }
+    policy = resolve_exploration_policy(
+        declare_intrinsic(family, scope=scope, max_entries=4),
+        behaviour=level.learner.behaviour,
+        worlds=level.run.identity.worlds,
+        max_episode_length=level.curriculum.curriculum.episode.time_limit,
     )
-    policy = resolve_exploration_policy(IntrinsicStrategyConfig.model_validate(drive), TrainingV2Config.model_validate(training), options)
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy,
         world_ids=("target-z", "target-a"),
@@ -296,7 +272,7 @@ def test_control_real_compiled_selected_factory_native_roundtrip(compiled: Any, 
     assert _equal(owner.snapshot(lineage=None)["backend"], payload["backend"])
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("family", FAMILIES[1:])
 def test_control_real_private_factory_uses_actual_candidate_rng(compiled: Any, family: str) -> None:
     policy, descriptor = _selection(compiled, family, "per_world")
     rng = WorldRNGState.create(descriptor=descriptor, world_id="target-a", cuda_devices=())

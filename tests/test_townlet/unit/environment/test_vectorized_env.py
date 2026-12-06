@@ -7,7 +7,7 @@ Test Coverage Plan (Sprint 15):
 - Phase 15A: Initialization & Setup (__init__, reset, _build_movement_deltas)
 - Phase 15B: Core Loop (step, _execute_actions, _get_observations, get_action_masks)
 - Phase 15C: Interactions & Rewards (_handle_interactions, _calculate_shaped_rewards)
-- Phase 15D: Checkpointing (get/set_affordance_positions, randomize_affordance_positions)
+- Phase 15D: Affordance placement
 
 Testing Strategy:
 - Mock heavy dependencies (SubstrateFactory, AffordanceEngine, etc.)
@@ -19,7 +19,6 @@ Testing Strategy:
 from __future__ import annotations
 
 import shutil
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
@@ -33,6 +32,7 @@ from townlet.environment.env_factory import (
     _build_bar_index_map,
     _resolve_deployable_affordances,
 )
+from townlet.identity import identity
 from townlet.universe.compiled import CompiledVFSProfiles
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto import MeterInfo, MeterMetadata
@@ -40,12 +40,10 @@ from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
 from townlet.vfs.schema import WriteSpec
-from townlet.vfs.schema_hashes import compute_expression_schema_hash, compute_transition_graph_hash, compute_vfs_hash
+from townlet.vfs.schema_hashes import compute_expression_schema_hash, compute_vfs_hash
 from townlet.vfs.transition_schedule import (
     VTCTransitionState,
-    build_vtc_transition_schedule,
-    serialize_vtc_transition_schedule,
-    transition_rules_from_payload,
+    lower_transition_schedule,
 )
 
 DEFAULT_CURRICULUM_LEVELS = (
@@ -93,28 +91,18 @@ def _with_runtime_action_surface(
 
     runtime_action_space = replace(level.runtime_action_space, actions=tuple(patched_actions))
     patched_level = replace(level, runtime_action_space=runtime_action_space)
-    schedule_payload = serialize_vtc_transition_schedule(level.transition_schedule)
-    transition_schedule = build_vtc_transition_schedule(
+    config = universe.transition_rules
+    transition_schedule = lower_transition_schedule(
         runtime_action_space=runtime_action_space,
         level=patched_level,
-        transition_rules=transition_rules_from_payload(schedule_payload, field_name="test.transition_schedule"),
+        transition_rules=() if config is None else config.rule_sources(),
+        checked=None,
         vfs_variables=level.vfs_variables,
         expression_profiles=(
             () if disable_vfs_profiles else (universe.compiled_vfs_profiles.global_profile, universe.compiled_vfs_profiles.agent_profile)
         ),
     )
-    transition_graph_hash = compute_transition_graph_hash(
-        transition_schedule.phase_graph,
-        transition_schedule.action_write_program,
-        affordance_gate_program=transition_schedule.affordance_gate_program,
-        interaction_progress_program=transition_schedule.interaction_progress_program,
-        terminal_condition_program=transition_schedule.terminal_condition_program,
-        threshold_cascade_program=transition_schedule.threshold_cascade_program,
-        modulation_program=transition_schedule.modulation_program,
-        passive_depletion_program=transition_schedule.passive_depletion_program,
-        transition_rule_program=transition_schedule.transition_rule_program,
-        bounds_clamp_program=transition_schedule.bounds_clamp_program,
-    )
+    transition_graph_hash = identity(transition_schedule)
     profiles = None if disable_vfs_profiles else universe.compiled_vfs_profiles
     vfs_hash = compute_vfs_hash(
         level.variable_schema_hash,
@@ -481,23 +469,21 @@ class TestVectorizedHamletEnvStep:
         assert env.global_tick == 24
         assert env.time_of_day == 0
 
-    def test_step_retirement_bonus(self, custom_env_builder):
+    def test_step_cap_neither_ends_the_world_nor_pays(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"training_loop": {"max_steps_per_episode": 5}},
+            overrides={"curriculum": {"episode": {"time_limit": 5}}},
         )
-        env.agent_lifespan = 5
         _, step = start_manual_episode(env)
 
         wait_action_idx = env.action_ids["WAIT"]
         actions = torch.tensor([wait_action_idx], device=env.device)
-        for _ in range(4):
-            dones = step(actions).dones
-            assert not dones[0]
-
-        result = step(actions)
-        rewards, dones = result.rewards, result.dones
-        assert dones[0]
-        assert rewards[0].item() >= 1.0
+        results = [step(actions) for _ in range(6)]
+        assert not any(bool(result.dones[0]) for result in results)
+        components = results[4].info["reward_components"]
+        declared = sum(components[name] for name in ("extrinsic", "intrinsic", "shaping", "composition"))
+        torch.testing.assert_close(results[4].rewards.double(), declared)
+        # The cap tick is an ordinary tick: its reward sits between its neighbours'.
+        assert abs(results[4].rewards[0].item() - results[3].rewards[0].item()) < 0.5
 
     def test_step_info_contains_metadata(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
@@ -558,7 +544,6 @@ class TestVFSWriteBackLoudness:
             vfs_state={"__definitely_not_a_registered_variable__": torch.zeros(env.num_agents)},
             attempted_vfs_targets=frozenset({"__definitely_not_a_registered_variable__"}),
             bars_state={},
-            dones=None,
         )
 
         with pytest.raises(KeyError, match=r"__definitely_not_a_registered_variable__"):
@@ -645,11 +630,11 @@ def reward_parent(tmp_path, test_config_pack_path):
         pack = tmp_path / f"reward-{num_agents}-{energy}"
         shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
         level = pack / "levels/L0_test"
-        training = yaml.safe_load((level / "training.yaml").read_text())
-        training["training"]["population"]["size"] = num_agents
-        (level / "training.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
+        training = yaml.safe_load((level / "run.yaml").read_text())
+        training["run"]["identity"]["worlds"] = num_agents
+        (level / "run.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
         drive = yaml.safe_load((level / "drive.yaml").read_text())
-        drive["drive"]["intrinsic"] = {"strategy": "none", "base_weight": 0.0, "apply_modifiers": []}
+        drive["drive"]["intrinsic"] = {"strategy": "none"}
         (level / "drive.yaml").write_text(yaml.safe_dump(drive, sort_keys=False))
         _set_initial_energy(level, energy)
         worlds = tuple(f"reward-world-{index}" for index in range(num_agents))
@@ -859,15 +844,15 @@ class TestGetActionMasks:
 
     def test_get_action_masks_temporal_mechanics_masks_closed_affordances(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"environment": {"enable_temporal_mechanics": True}},
+            overrides={"curriculum": {"active_temporal": True, "day_length": 24}},
         )
         start_manual_episode(env)
 
-        bar_pos = env.affordances.get("Bar")
+        bar_pos = env.affordance_layout.get("Bar")
         if bar_pos is None:
             pytest.skip("Test config missing 'Bar' affordance")
 
-        env.positions[0] = bar_pos.clone()
+        env.positions[0] = bar_pos[0].clone()
 
         env.time_of_day = 10  # Bar closed mid-morning
         closed_masks = env.get_action_masks()
@@ -880,14 +865,14 @@ class TestGetActionMasks:
 
     def test_get_action_masks_respect_training_enabled_actions(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"enabled_actions": {"custom": ["INTERACT", "WAIT"]}},
+            overrides={"curriculum": {"enabled_actions": {"custom": ["UP", "DOWN", "LEFT", "RIGHT", "WAIT"]}}},
             num_agents=2,
         )
         start_manual_episode(env)
 
         masks = env.get_action_masks()
         disabled_ids = [action.id for action in env.action_space.get_disabled_actions()]
-        assert disabled_ids, "Expected at least one disabled action from enabled_actions override"
+        assert env.action_space.get_action_by_name("INTERACT").id in disabled_ids
 
         for disabled_id in disabled_ids:
             assert torch.all(~masks[:, disabled_id]), f"Action {disabled_id} should be masked for all agents"
@@ -920,7 +905,7 @@ class TestHandleInteractions:
 
     def test_handle_interactions_multi_tick_when_temporal_enabled(self, custom_env_builder):
         """Should use multi-tick interactions when temporal mechanics enabled."""
-        env = custom_env_builder(overrides={"environment": {"enable_temporal_mechanics": True}})
+        env = custom_env_builder(overrides={"curriculum": {"active_temporal": True, "day_length": 24}})
         start_manual_episode(env)
 
         # Multi-tick mode should initialize progress tracking
@@ -932,6 +917,7 @@ class TestHandleInteractions:
         """Multi-tick progress should be advanced by the compiled VTC program."""
         from townlet.environment.action_executor import ActionExecutor
         from townlet.vfs import vtc
+        from townlet.world.affordance_layout import AffordanceLayout
 
         calls = []
 
@@ -969,7 +955,7 @@ class TestHandleInteractions:
             num_agents = 1
             device = torch.device("cpu")
             affordance_engine = AffordanceEngineStub()
-            affordances = {"REST": torch.tensor([1, 1])}
+            affordance_layout = AffordanceLayout(torch.tensor([[[1, 1]]]), {"REST": 0})
             substrate = Substrate()
             money_idx = None
             global_tick = 0
@@ -1045,16 +1031,16 @@ class TestCustomActionExecution:
     """Test custom actions after VTC owns action meter effects."""
 
     def test_execute_actions_does_not_apply_legacy_runtime_costs_or_effects(self, compile_universe, cpu_device, env_factory):
-        universe = compile_universe(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
+        universe = compile_universe(Path("configs/default_curriculum"), primary_level="L1_full_observability")
         universe = _with_runtime_action_surface(
             universe,
-            "L0_0_minimal",
+            "L1_full_observability",
             "REST",
             costs={"mood": 0.1},
             effects={"energy": 0.2},
             writes=(),
         )
-        env = env_factory(universe=universe, level_name="L0_0_minimal", num_agents=2, device_override=cpu_device)
+        env = env_factory(universe=universe, level_name="L1_full_observability", num_agents=2, device_override=cpu_device)
         start_manual_episode(env)
         env.meters.fill_(0.5)
 
@@ -1081,244 +1067,8 @@ class TestCustomActionExecution:
 # =============================================================================
 
 
-class TestGetAffordancePositions:
-    """Test VectorizedHamletEnv.get_affordance_positions()."""
-
-    def test_get_affordance_positions_returns_dict(self, cpu_env_factory):
-        """Should return dict with positions, ordering, and position_dim."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        positions = env.get_affordance_positions()
-
-        assert isinstance(positions, dict)
-        assert "positions" in positions
-        assert "ordering" in positions
-        assert "position_dim" in positions
-
-    def test_get_affordance_positions_has_correct_position_dim(self, cpu_env_factory):
-        """Should include position_dim matching substrate."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        checkpoint_data = env.get_affordance_positions()
-
-        # Grid2D should have position_dim = 2
-        assert checkpoint_data["position_dim"] == 2
-
-    def test_get_affordance_positions_includes_all_affordances(self, cpu_env_factory):
-        """Should include all affordances in positions dict."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        checkpoint_data = env.get_affordance_positions()
-
-        # Should have same affordances
-        assert set(checkpoint_data["positions"].keys()) == set(env.affordances.keys())
-
-    def test_get_affordance_positions_converts_to_lists(self, cpu_env_factory):
-        """Should convert tensor positions to lists."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        checkpoint_data = env.get_affordance_positions()
-
-        # All positions should be lists
-        for name, pos in checkpoint_data["positions"].items():
-            assert isinstance(pos, list)
-
-    def test_get_affordance_positions_uses_exact_deployed_subset(self, cpu_env_factory):
-        env = cpu_env_factory()
-        start_manual_episode(env)
-        deployed_name = next(iter(env.affordances))
-        env.affordances = {deployed_name: env.affordances[deployed_name]}
-
-        checkpoint_data = env.get_affordance_positions()
-
-        assert checkpoint_data["ordering"] == [deployed_name]
-        assert set(checkpoint_data["positions"]) == {deployed_name}
-        env.validate_affordance_positions(checkpoint_data)
-
-    def test_get_affordance_positions_preserves_continuous_coordinates(self, continuous1d_env):
-        start_manual_episode(continuous1d_env)
-        deployed_name = next(iter(continuous1d_env.affordances))
-        continuous1d_env.affordances[deployed_name] = torch.tensor([3.25], device=continuous1d_env.device)
-
-        checkpoint_data = continuous1d_env.get_affordance_positions()
-
-        assert checkpoint_data["positions"][deployed_name] == [3.25]
-        continuous1d_env.validate_affordance_positions(checkpoint_data)
-
-
-class TestSetAffordancePositions:
-    """Test VectorizedHamletEnv.set_affordance_positions()."""
-
-    def test_set_affordance_positions_updates_affordances(self, cpu_env_factory):
-        """Should update affordance positions from checkpoint data."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        # Get current positions
-        original_checkpoint = env.get_affordance_positions()
-
-        # Randomize positions
-        env.randomize_affordance_positions()
-
-        # Restore from checkpoint
-        env.set_affordance_positions(original_checkpoint)
-
-        # Positions should match original
-        restored_checkpoint = env.get_affordance_positions()
-        assert restored_checkpoint["positions"] == original_checkpoint["positions"]
-
-    def test_set_affordance_positions_validates_position_dim(self, cpu_env_factory):
-        """Should validate position_dim matches substrate."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        # Create invalid checkpoint with wrong position_dim
-        invalid_checkpoint = {
-            "positions": {},
-            "ordering": [],
-            "position_dim": 3,  # Wrong! Should be 2 for Grid2D
-        }
-
-        with pytest.raises(ValueError, match="position_dim mismatch"):
-            env.set_affordance_positions(invalid_checkpoint)
-
-    def test_validate_affordance_positions_requires_exact_layout_keys(self, cpu_env_factory):
-        env = cpu_env_factory()
-        start_manual_episode(env)
-        checkpoint = env.get_affordance_positions()
-
-        missing = deepcopy(checkpoint)
-        missing.pop("ordering")
-        with pytest.raises(ValueError, match="exactly"):
-            env.validate_affordance_positions(missing)
-
-        unknown = deepcopy(checkpoint)
-        unknown["extra"] = None
-        with pytest.raises(ValueError, match="exactly"):
-            env.validate_affordance_positions(unknown)
-
-    def test_validate_affordance_positions_requires_exact_affordance_identity(self, cpu_env_factory):
-        env = cpu_env_factory()
-        start_manual_episode(env)
-        checkpoint = env.get_affordance_positions()
-        assert len(checkpoint["ordering"]) >= 2
-
-        duplicate_ordering = deepcopy(checkpoint)
-        duplicate_ordering["ordering"][-1] = duplicate_ordering["ordering"][0]
-        with pytest.raises(ValueError, match="duplicates"):
-            env.validate_affordance_positions(duplicate_ordering)
-
-        reordered = deepcopy(checkpoint)
-        reordered["ordering"] = list(reversed(reordered["ordering"]))
-        with pytest.raises(ValueError, match="ordering"):
-            env.validate_affordance_positions(reordered)
-
-        missing_position = deepcopy(checkpoint)
-        missing_position["positions"].pop(missing_position["ordering"][-1])
-        with pytest.raises(ValueError, match="position names"):
-            env.validate_affordance_positions(missing_position)
-
-        unknown_position = deepcopy(checkpoint)
-        unknown_position["positions"]["unknown"] = [0] * env.substrate.position_dim
-        with pytest.raises(ValueError, match="position names"):
-            env.validate_affordance_positions(unknown_position)
-
-    @pytest.mark.parametrize(
-        ("position", "error_match"),
-        [
-            ([0], "coordinate sequence"),
-            (["bad", 0], "numeric"),
-            ([True, 0], "numeric"),
-            ([0.5, 0], "integer-compatible"),
-            ([-1, 0], "bounds"),
-            ([10_000, 0], "bounds"),
-        ],
-    )
-    def test_validate_affordance_positions_rejects_malformed_coordinates(self, cpu_env_factory, position, error_match):
-        env = cpu_env_factory()
-        start_manual_episode(env)
-        checkpoint = env.get_affordance_positions()
-        checkpoint["positions"][checkpoint["ordering"][0]] = position
-
-        with pytest.raises(ValueError, match=error_match):
-            env.validate_affordance_positions(checkpoint)
-
-    def test_bad_late_position_causes_zero_state_mutation(self, cpu_env_factory):
-        env = cpu_env_factory()
-        start_manual_episode(env)
-        checkpoint = env.get_affordance_positions()
-        ordering = checkpoint["ordering"]
-        assert len(ordering) >= 2
-
-        valid_positions = env.substrate.get_all_positions()
-        first_name = ordering[0]
-        last_name = ordering[-1]
-        replacement = next(position for position in valid_positions if position != checkpoint["positions"][first_name])
-        checkpoint["positions"][first_name] = replacement
-        checkpoint["positions"][last_name] = [max(position[0] for position in valid_positions) + 1, 0]
-
-        before_positions = {name: position.clone() for name, position in env.affordances.items()}
-        before_ordering = list(env.affordance_names)
-        before_count = env.num_affordance_types
-
-        with pytest.raises(ValueError, match="bounds"):
-            env.set_affordance_positions(checkpoint)
-
-        assert env.affordance_names == before_ordering
-        assert env.num_affordance_types == before_count
-        assert all(torch.equal(env.affordances[name], before_positions[name]) for name in before_positions)
-
-
-class TestRandomizeAffordancePositions:
-    """Test VectorizedHamletEnv.randomize_affordance_positions()."""
-
-    def test_randomize_affordance_positions_changes_positions(self, cpu_env_factory):
-        """Should change affordance positions."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        # Get current positions
-        original_positions = env.get_affordance_positions()
-
-        # Randomize
-        env.randomize_affordance_positions()
-
-        # Get new positions
-        new_positions = env.get_affordance_positions()
-
-        # At least some positions should change
-        # (with 8x8 grid, very unlikely all stay the same)
-        assert original_positions["positions"] != new_positions["positions"]
-
-    def test_randomize_affordance_positions_maintains_affordance_count(self, cpu_env_factory):
-        """Should keep same number of affordances."""
-        env = cpu_env_factory()
-        start_manual_episode(env)
-
-        original_count = len(env.affordances)
-
-        env.randomize_affordance_positions()
-
-        assert len(env.affordances) == original_count
-
-    def test_randomize_affordance_positions_stays_in_bounds(self, cpu_env_factory):
-        """Should keep all positions within grid bounds."""
-        env = cpu_env_factory()
-        bounds = torch.tensor((env.substrate.width, env.substrate.height), device=env.device)
-        start_manual_episode(env)
-
-        env.randomize_affordance_positions()
-
-        # All positions should be within the substrate's per-axis bounds.
-        for affordance_pos in env.affordances.values():
-            assert torch.all(affordance_pos >= 0).item()
-            assert torch.all(affordance_pos < bounds).item()
-
-    def test_static_affordance_positions_respected_when_randomization_disabled(
+class TestAffordancePlacement:
+    def test_static_affordance_positions_respected(
         self,
         tmp_path,
         test_config_pack_path: Path,
@@ -1329,23 +1079,25 @@ class TestRandomizeAffordancePositions:
         shutil.copytree(test_config_pack_path, target)
 
         level_dir = target / "levels" / "L0_test"
-        training_path = level_dir / "training.yaml"
+        training_path = level_dir / "curriculum.yaml"
         training_data = yaml.safe_load(training_path.read_text())
-        training_block = training_data.setdefault("training", {})
-        training_block["randomize_affordances"] = False
+        training_block = training_data["curriculum"]
         training_block["enabled_affordances"] = ["EAT", "SLEEP"]
         training_path.write_text(yaml.safe_dump(training_data, sort_keys=False))
+        arena_path = level_dir / "arena.yaml"
+        arena_doc = yaml.safe_load(arena_path.read_text())
+        arena = arena_doc["arena"]
+        positions = {"EAT": [2, 2], "SLEEP": [0, 0]}
+        arena["placement"]["affordances"] = {name: {"type": "fixed", "at": cell} for name, cell in positions.items()}
+        arena["spawn"]["avoid_affordances"] = False
+        arena_path.write_text(yaml.safe_dump(arena_doc, sort_keys=False))
 
         env = env_factory(config_dir=target, num_agents=1, device_override=cpu_device)
         start_manual_episode(env)
 
-        assert env.randomize_affordances is False
-        initial_positions = {name: pos.clone() for name, pos in env.affordances.items()}
-
-        # Subsequent calls to randomize should no-op when disabled
-        env.randomize_affordance_positions()
-        for name, pos in initial_positions.items():
-            assert torch.allclose(pos, env.affordances.get(name))
+        assert set(env.affordance_slots) == positions.keys()
+        for name, cell in positions.items():
+            assert env.affordance_layout[name].tolist() == [cell]
 
 
 # =============================================================================

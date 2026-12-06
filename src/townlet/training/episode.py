@@ -3,14 +3,33 @@
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass, fields, replace
 from numbers import Real
 from typing import Any, Literal, get_args
 
 import torch
 
-CompletionReason = Literal["authored_terminal", "retirement", "cap", "budget", "shutdown", "checkpoint"]
-RunnerCompletionReason = Literal["cap", "budget", "shutdown", "checkpoint"]
+from townlet.config.terminals_config import TERMINAL_ID_PATTERN, TerminalOutcome
+from townlet.environment.reward_ledger import require_composition
+
+NativeCompletionReason = Literal["authored_terminal", "cap", "budget", "shutdown", "checkpoint"]
+CompletionReason = Literal[NativeCompletionReason, "failure"]
+RunnerCompletionReason = Literal["cap", "budget", "checkpoint"]
+# Cuts made from outside the episode. They end a lane without saying anything about
+# survival, so no learning statistic (curriculum stage/dwell, annealing history) reads them.
+EXTERNAL_TRUNCATION_REASONS: frozenset[str] = frozenset({"budget", "shutdown", "checkpoint"})
+
+
+def require_terminal_ending(reason: object, terminal_id: object, terminal_outcome: object) -> None:
+    """A terminal ending owns both its identifier and outcome. A truncation owns neither."""
+    if reason == "authored_terminal":
+        if not isinstance(terminal_id, str) or re.fullmatch(TERMINAL_ID_PATTERN, terminal_id) is None:
+            raise ValueError("Terminal completion requires a valid terminal id")
+        if terminal_outcome not in get_args(TerminalOutcome):
+            raise ValueError("Terminal completion requires a success or failure outcome")
+    elif terminal_id is not None or terminal_outcome is not None:
+        raise ValueError("Nonterminal completion cannot carry a terminal id or outcome")
 
 
 @dataclass(frozen=True)
@@ -22,6 +41,34 @@ class EpisodeCompletion:
     survival_time: int
     final_observation: torch.Tensor
     final_meters: torch.Tensor
+    terminal: str | None
+    terminal_outcome: TerminalOutcome | None
+
+    def __post_init__(self) -> None:
+        if self.reason not in get_args(NativeCompletionReason):
+            raise ValueError("Unknown completion reason")
+        require_terminal_ending(self.reason, self.terminal, self.terminal_outcome)
+
+
+@dataclass(frozen=True)
+class LaneEnding:
+    """Observed end of a participated lane during an unsuccessful run."""
+
+    batch_episode: int
+    agent_idx: int
+    world_id: str
+    world_episode_seq: int
+    reason: CompletionReason
+    survival_time: int
+    final_observation: torch.Tensor
+    final_meters: torch.Tensor
+    terminal: str | None
+    terminal_outcome: TerminalOutcome | None
+
+    def __post_init__(self) -> None:
+        if self.reason not in get_args(CompletionReason):
+            raise ValueError("Unknown lane ending reason")
+        require_terminal_ending(self.reason, self.terminal, self.terminal_outcome)
 
 
 @dataclass(frozen=True)
@@ -39,6 +86,7 @@ class LaneOutcome:
     reward_extrinsic: float
     reward_intrinsic: float
     reward_shaping: float
+    reward_composition: float
     policy_entropy: float
     world_id: str
     world_episode_seq: int
@@ -52,11 +100,12 @@ class LaneOutcome:
                 raise ValueError(f"{name} must be an integer >= {minimum}")
         if not isinstance(self.world_id, str) or not self.world_id:
             raise ValueError("world_id must be a concrete nonempty string")
-        for name in ("reward_total", "reward_extrinsic", "reward_intrinsic", "reward_shaping", "policy_entropy"):
+        for name in ("reward_total", "reward_extrinsic", "reward_intrinsic", "reward_shaping", "reward_composition", "policy_entropy"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(float(value)):
                 raise ValueError(f"{name} must be a finite real value")
             object.__setattr__(self, name, float(value))
+        require_composition(self.reward_total, self.reward_extrinsic, self.reward_intrinsic, self.reward_shaping, self.reward_composition)
         object.__setattr__(
             self,
             "outcome",
@@ -78,8 +127,6 @@ def lane_outcome_from_state(state: dict[str, Any]) -> LaneOutcome:
     for name in ("agent_idx", "survival_time"):
         if type(completion[name]) is not int or completion[name] < (1 if name == "survival_time" else 0):
             raise ValueError(f"Invalid completion {name}")
-    if completion["reason"] not in get_args(CompletionReason):
-        raise ValueError("Unknown completion reason")
     for name in ("final_observation", "final_meters"):
         reading = completion[name]
         if not isinstance(reading, torch.Tensor) or reading.layout != torch.strided or not torch.isfinite(reading).all().item():

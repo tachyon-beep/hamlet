@@ -35,7 +35,7 @@ the usual layer of declared-and-inert: `recovery.natural`, `on_drop`, the capabi
 ## Gaps
 
 Full defect sites, reproductions and refutations: `review-2026-10-24/findings_items.md`
-(F-numbers) and filigree ids.
+(F-numbers) and issue ids.
 
 | id | sev | gap | source |
 |---|---|---|---|

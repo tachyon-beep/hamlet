@@ -3,13 +3,14 @@
 import pytest
 from pydantic import ValidationError
 
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet.unit.config.fixtures import (
     PRODUCTION_CONFIG_PACKS,
     VALID_CURRICULUM_PARAMS,
     make_temp_yaml,
     make_valid_params,
 )
-from townlet.config.curriculum import CurriculumConfig, load_curriculum_config
+from townlet.config.curriculum_config import CurriculumConfig
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 
 
@@ -30,6 +31,14 @@ class TestCurriculumConfigValidation:
         assert config.curriculum.vision_range == 0.5
         assert config.curriculum.active_temporal is False
         assert config.curriculum.day_length is None
+
+    def test_inactive_curriculum_must_state_day_length(self):
+        """No-defaults: an inactive curriculum states `day_length: null`; omitting it refuses, naming the field."""
+        params = {key: value for key, value in VALID_CURRICULUM_PARAMS.items() if key != "day_length"}
+        assert params["active_temporal"] is False
+        with pytest.raises(ValidationError) as exc_info:
+            CurriculumConfig(curriculum=params)
+        assert "day_length" in str(exc_info.value) and "Field required" in str(exc_info.value)
 
     def test_vision_range_bounds(self):
         """vision_range must be within [0,1]."""
@@ -55,7 +64,7 @@ class TestCurriculumConfigLoading:
         """Load curriculum config from YAML file."""
         make_temp_yaml(tmp_path, "curriculum", VALID_CURRICULUM_PARAMS)
 
-        config = load_curriculum_config(tmp_path)
+        config = CurriculumConfig.model_validate(yaml_document(tmp_path / "curriculum.yaml"))
         assert config.curriculum.active_vision == VALID_CURRICULUM_PARAMS["active_vision"]
 
     def test_load_from_real_config_L0(self):  # noqa: N802
@@ -64,7 +73,7 @@ class TestCurriculumConfigLoading:
         if not config_dir.exists():
             pytest.skip(f"Config pack not found: {config_dir}")
 
-        config = load_curriculum_config(config_dir)
+        config = CurriculumConfig.model_validate(yaml_document(config_dir / "curriculum.yaml"))
         assert config.curriculum.active_vision in {"global", "partial"}
         assert 0.0 <= config.curriculum.vision_range <= 1.0
 
@@ -103,7 +112,6 @@ class TestCurriculumConfigLoading:
             yaml.dump(
                 {
                     "curriculum": {
-                        "version": "1.0",
                         "active_vision": "global",
                         # Missing: vision_range, active_temporal, day_length
                     }
@@ -112,7 +120,7 @@ class TestCurriculumConfigLoading:
             )
 
         with pytest.raises(ValueError) as exc_info:
-            load_curriculum_config(tmp_path)
+            CurriculumConfig.model_validate(yaml_document(tmp_path / "curriculum.yaml"))
 
         error = str(exc_info.value)
         assert "curriculum" in error.lower() or "validation" in error.lower()

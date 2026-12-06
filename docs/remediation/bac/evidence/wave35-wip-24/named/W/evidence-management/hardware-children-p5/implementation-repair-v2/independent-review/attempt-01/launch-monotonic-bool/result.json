@@ -1,9 +1,0 @@
-{
-  "name": "launch-monotonic-bool",
-  "expected": "refused",
-  "mode": "pure",
-  "observed": "refused",
-  "error": "uint: exact integer required",
-  "matched_expectation": true,
-  "receipt_exists": false
-}

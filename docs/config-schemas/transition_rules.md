@@ -44,18 +44,19 @@ See [declaration discovery](declarations.md).
 ## File Structure
 
 ```yaml
-version: "1.0"            # required, literal
-transition_rules:         # required list (may be empty, but say so explicitly)
-  - id: "seen_stealing_damages_reputation"
-    phase: "apply_transition_rules"
-    condition: "was_observed and chosen_action == STEAL"   # or null
-    writes:
-      - variable_id: "public_reputation"
-        expression: "-0.15"
-        composition: "additive_delta"
-        condition: null                # combined (AND) with the rule condition when set
-        clamp: [0.0, 1.0]              # or null
-        effect: "reputation_delta"     # effect label, or null
+transition_rules:
+  version: "1.0"            # required, literal
+  transition_rules:         # required list (may be empty, but say so explicitly)
+    - id: "seen_stealing_damages_reputation"
+      phase: "apply_transition_rules"
+      condition: "was_observed and chosen_action == STEAL"   # or null
+      writes:
+        - variable_id: "public_reputation"
+          expression: "-0.15"
+          composition: "additive_delta"
+          condition: null                # combined (AND) with the rule condition when set
+          clamp: [0.0, 1.0]              # or null
+          effect: "reputation_delta"     # effect label, or null
 ```
 
 The compiler derives this rule's reads as `("chosen_action", "was_observed")` — the
@@ -120,10 +121,9 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
   (`VTC-WRITE-TYPE`; rules in [variables.md](variables.md#transition-phases-and-evaluation-order)).
 - A write to a variable that carries an `expression` → compile error (`UAC-STATIC-WRITE`),
   naming both the write and the declaration.
-- A write to a meter (`bar.<name>`) scheduled after `clamp_and_validate` → compile error
-  (`UAC-STATIC-WRITE`): the meter would escape its declared bounds. A write meant to end the
-  episode this tick belongs at `apply_transition_rules`, which runs before
-  `evaluate_terminal_conditions`.
+- `evaluate_terminal_conditions` → unknown phase (`UAC-STATIC-WRITE`). Schedule
+  the write at `clamp_and_validate` or earlier. The allowed names are listed in
+  [transition phases and evaluation order](variables.md#transition-phases-and-evaluation-order).
 - A `clamp` on a `bool`, `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target →
   compile error (`VTC-WRITE-TYPE`): a clamp bounds a number, and a reference's number is a row.
 - A value that reads state (a variable, a meter, `agent_id`) written into a vector or tensor

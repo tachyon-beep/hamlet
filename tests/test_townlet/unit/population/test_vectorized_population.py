@@ -9,20 +9,20 @@ import torch
 from tests.test_townlet.integration.test_intrinsic_exploration import make_intrinsic_parent, wait_steps
 from tests.test_townlet.regressions.fixtures.episode_lanes import resumed_scheduled_parents
 from townlet.config.brain_config import (
-    ArchitectureConfig,
     BrainConfig,
-    FeedforwardConfig,
-    LossConfig,
-    OptimizerConfig,
-    QLearningConfig,
-    ReplayConfig,
-    ScheduleConfig,
 )
 from townlet.config.exploration_policy import build_exploration
+from townlet.config.learner_config import (
+    ConstantScheduleConfig,
+    ExponentialScheduleConfig,
+    HuberLossConfig,
+    PrioritizedReplayConfig,
+    StepDecayScheduleConfig,
+)
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
-from townlet.population.vectorized import VectorizedPopulation
-from townlet.training.state import RewardTensor
+from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION, VectorizedPopulation
+from townlet.training.prioritized_replay_buffer import PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
 
 POPULATION_CHECKPOINT_KEYS = {
     "version",
@@ -63,10 +63,8 @@ def _make_population(
     params = {
         "obs_dim": env.observation_dim,
         "action_dim": env.action_dim,
-        "train_frequency": 1,
-        "batch_size": 32,
-        "sequence_length": 1,
-        "max_grad_norm": 10.0,
+        "learner_config": env.level.learner,
+        "run_config": env.level.run,
     }
     params.update(overrides)
     return VectorizedPopulation(
@@ -81,13 +79,13 @@ def _make_population(
 
 
 def _make_authored_population(*, env, curriculum, device, brain_config, **overrides):
-    policy = env.universe.effective_run.exploration
+    policy = env.universe.exploration_policy_for_level(env.level_name)
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy,
         world_ids=env.world_ids,
         observation_dim=env.observation_dim,
         action_dim=env.action_dim,
-        training_seed=env.level.training.seed,
+        training_seed=env.level.run.identity.seed,
     )
     runtime = build_exploration(
         policy=policy,
@@ -144,207 +142,32 @@ def _assert_recursive_state_equal(expected, actual) -> None:
         assert expected == actual
 
 
-class TestDoubleDQNConfiguration:
-    """Test Double DQN parameter plumbing."""
+class TestTrainingDeclaredLearnerParameters:
+    """gamma, target cadence, Double DQN, learning rate and capacity have one home: learner.yaml."""
 
-    def test_population_accepts_use_double_dqn_parameter(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """VectorizedPopulation should read use_double_dqn from brain_config."""
-        # Create brain_config with use_double_dqn=True
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test Double DQN",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128, 64],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=True,  # Double DQN enabled
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
+    def test_population_reads_the_levels_learner_declaration(self, basic_env, static_curriculum, cpu_device, minimal_brain_config):
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
-            device=cpu_device,
-            brain_config=brain_config,
-        )
-
-        assert population.use_double_dqn is True
-
-    def test_population_defaults_to_vanilla_dqn_when_false(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """VectorizedPopulation with use_double_dqn=False in brain_config uses vanilla DQN."""
-        # minimal_brain_config has use_double_dqn: false
-        population = _make_authored_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
-
-        assert population.use_double_dqn is False
-
-    def test_population_stores_use_double_dqn_attribute(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        cpu_device,
-        minimal_brain_config,
-        cpu_env_factory,
-    ):
-        """use_double_dqn should be stored as instance attribute from brain_config."""
-        # Create brain_config with use_double_dqn=False
-        brain_config_vanilla = BrainConfig(
-            version="1.0",
-            description="Test Vanilla DQN",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128, 64],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,  # Vanilla DQN
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
-        # Create brain_config with use_double_dqn=True
-        brain_config_double = BrainConfig(
-            version="1.0",
-            description="Test Double DQN",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128, 64],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=True,  # Double DQN
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
-        pop_vanilla = _make_authored_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            device=cpu_device,
-            brain_config=brain_config_vanilla,
-        )
-
-        pop_double = _make_authored_population(
-            env=cpu_env_factory(),
-            curriculum=adversarial_curriculum,
-            device=cpu_device,
-            brain_config=brain_config_double,
-        )
-
-        assert pop_vanilla.use_double_dqn is False
-        assert pop_double.use_double_dqn is True
+        learner = basic_env.level.learner
+        assert population._learner.algorithm == learner.algorithm
+        assert population.optimizer.param_groups[0]["lr"] == learner.optimizer.learning_rate
+        assert population.replay_buffer.capacity == learner.replay.capacity
 
 
 @pytest.fixture
 def simple_brain_config():
     """Create a simple BrainConfig for testing."""
-    return BrainConfig(
-        version="1.0",
-        description="Test brain config",
-        architecture=ArchitectureConfig(
-            type="feedforward",
-            feedforward=FeedforwardConfig(
-                hidden_layers=[128, 64],
-                activation="relu",
-                dropout=0.0,
-                layer_norm=False,
-            ),
-        ),
-        optimizer=OptimizerConfig(
-            type="adam",
-            learning_rate=0.001,
-            adam_beta1=0.9,
-            adam_beta2=0.999,
-            adam_eps=1e-8,
-            weight_decay=0.0,
-            schedule=ScheduleConfig(type="constant"),
-        ),
-        loss=LossConfig(type="mse"),
-        q_learning=QLearningConfig(
-            gamma=0.99,
-            target_update_frequency=100,
-            use_double_dqn=False,
-        ),
-        replay=ReplayConfig(
-            capacity=10000,
-            prioritized=False,
-        ),
+    return BrainConfig.model_validate(
+        dict(
+            description="Test brain config",
+            encoder=dict(type="flat_mlp", hidden=[128, 64], activation="relu", dropout=0.0, layer_norm=False),
+            memory=dict(type="none"),
+            head=dict(type="q", hidden=[]),
+        )
     )
 
 
@@ -354,14 +177,14 @@ class TestBrainConfigIntegration:
     def test_population_accepts_brain_config_parameter(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         simple_brain_config,
     ):
         """VectorizedPopulation should accept brain_config parameter."""
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=simple_brain_config,
         )
@@ -371,39 +194,32 @@ class TestBrainConfigIntegration:
     def test_population_builds_network_from_brain_config(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         simple_brain_config,
     ):
         """VectorizedPopulation should build Q-network from brain_config."""
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=simple_brain_config,
         )
 
-        # Network should be built from config (not hardcoded)
-        # Verify network architecture matches brain_config.architecture.feedforward
-        import torch.nn as nn
+        linear_layers = [layer for layer in population.q_network.modules() if isinstance(layer, torch.nn.Linear)]
+        assert [layer.out_features for layer in linear_layers] == [128, 64, population.action_dim]
 
-        assert isinstance(population.q_network, nn.Sequential)
-        # Config has hidden_layers=[128, 64], so we expect:
-        # Linear(obs_dim -> 128), ReLU, Linear(128 -> 64), ReLU, Linear(64 -> action_dim)
-        # Total: 5 layers (2 linear + 2 activation + 1 output linear)
-        assert len(population.q_network) == 5
-
-    def test_population_builds_optimizer_from_brain_config(
+    def test_population_builds_optimizer_from_learner_config(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         simple_brain_config,
     ):
-        """VectorizedPopulation should build optimizer from brain_config."""
+        """VectorizedPopulation should build optimizer from learner_config."""
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=simple_brain_config,
         )
@@ -412,117 +228,25 @@ class TestBrainConfigIntegration:
         import torch.optim as optim
 
         assert isinstance(population.optimizer, optim.Adam)
-        # Verify learning rate matches config
-        assert population.optimizer.param_groups[0]["lr"] == 0.001
-
-    def test_brain_config_sets_q_learning_parameters(
-        self,
-        basic_env,
-        adversarial_curriculum,
-        cpu_device,
-        minimal_brain_config,
-    ):
-        """brain_config q_learning fields should be used for Q-learning parameters."""
-        # Create brain_config with specific q_learning values
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test Q-learning parameters",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.90,
-                target_update_frequency=250,
-                use_double_dqn=True,
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
-        population = _make_authored_population(
-            env=basic_env,
-            curriculum=adversarial_curriculum,
-            device=cpu_device,
-            brain_config=brain_config,
-        )
-
-        # Verify brain_config values are used
-        assert population.gamma == 0.90
-        assert population.target_update_frequency == 250
-        assert population.use_double_dqn is True
 
     def test_configured_loss_function_is_used(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ):
         """Configured loss function should be used in training."""
-        import torch.nn as nn
-
-        # Create brain_config with Huber loss
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test Huber loss usage",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="huber", huber_delta=2.0),  # Huber loss with delta=2.0
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
+        learner = basic_env.level.learner.model_copy(update={"loss": HuberLossConfig(type="huber", huber_delta=2.0)})
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
-            brain_config=brain_config,
+            brain_config=minimal_brain_config,
+            learner_config=learner,
         )
-
-        # Verify loss function is HuberLoss with correct delta
-        assert isinstance(population.loss_fn, nn.HuberLoss)
-        assert population.loss_fn.delta == 2.0
+        # Huber with delta=2 is linear beyond 2.
+        torch.testing.assert_close(population._learner._loss_values(torch.tensor([1.0, 3.0]), torch.zeros(2)), torch.tensor([0.5, 4.0]))
 
 
 class TestSchedulerIntegration:
@@ -531,55 +255,21 @@ class TestSchedulerIntegration:
     def test_population_unpacks_scheduler_from_optimizer_factory(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ):
         """VectorizedPopulation should unpack (optimizer, scheduler) tuple."""
         from torch.optim.lr_scheduler import StepLR
 
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test step decay schedule",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(
-                    type="step_decay",
-                    step_size=100,
-                    gamma=0.1,
-                ),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
+        learner = basic_env.level.learner
+        optimizer = learner.optimizer.model_copy(update={"schedule": StepDecayScheduleConfig(type="step_decay", step_size=100, gamma=0.1)})
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
-            brain_config=brain_config,
+            brain_config=minimal_brain_config,
+            learner_config=learner.model_copy(update={"optimizer": optimizer}),
         )
 
         # Should unpack scheduler from OptimizerFactory.build()
@@ -589,49 +279,19 @@ class TestSchedulerIntegration:
     def test_population_has_no_scheduler_for_constant_schedule(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ):
         """VectorizedPopulation should have scheduler=None for constant schedule."""
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test constant schedule",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(type="constant"),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
+        learner = basic_env.level.learner
+        optimizer = learner.optimizer.model_copy(update={"schedule": ConstantScheduleConfig(type="constant")})
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
-            brain_config=brain_config,
+            brain_config=minimal_brain_config,
+            learner_config=learner.model_copy(update={"optimizer": optimizer}),
         )
 
         # Constant schedule should result in scheduler=None
@@ -641,54 +301,21 @@ class TestSchedulerIntegration:
     def test_exponential_scheduler_support(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ):
         """VectorizedPopulation should support ExponentialLR scheduler."""
         from torch.optim.lr_scheduler import ExponentialLR
 
-        brain_config = BrainConfig(
-            version="1.0",
-            description="Test exponential schedule",
-            architecture=ArchitectureConfig(
-                type="feedforward",
-                feedforward=FeedforwardConfig(
-                    hidden_layers=[128],
-                    activation="relu",
-                    dropout=0.0,
-                    layer_norm=False,
-                ),
-            ),
-            optimizer=OptimizerConfig(
-                type="adam",
-                learning_rate=0.001,
-                adam_beta1=0.9,
-                adam_beta2=0.999,
-                adam_eps=1e-8,
-                weight_decay=0.0,
-                schedule=ScheduleConfig(
-                    type="exponential",
-                    gamma=0.9999,
-                ),
-            ),
-            loss=LossConfig(type="mse"),
-            q_learning=QLearningConfig(
-                gamma=0.99,
-                target_update_frequency=100,
-                use_double_dqn=False,
-            ),
-            replay=ReplayConfig(
-                capacity=10000,
-                prioritized=False,
-            ),
-        )
-
+        learner = basic_env.level.learner
+        optimizer = learner.optimizer.model_copy(update={"schedule": ExponentialScheduleConfig(type="exponential", gamma=0.9999)})
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
-            brain_config=brain_config,
+            brain_config=minimal_brain_config,
+            learner_config=learner.model_copy(update={"optimizer": optimizer}),
         )
 
         assert isinstance(population.scheduler, ExponentialLR)
@@ -706,21 +333,23 @@ class TestPopulationCheckpointSchema:
     def _standard_population(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
+        **overrides,
     ):
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
+            **overrides,
         )
         observations = torch.zeros((2, basic_env.observation_dim), dtype=torch.float32, device=cpu_device)
         population.replay_buffer.push(
             observations,
             torch.zeros(2, dtype=torch.long, device=cpu_device),
-            RewardTensor.from_dac(torch.zeros(2, dtype=torch.float32, device=cpu_device)),
+            torch.zeros(2, dtype=torch.float32, device=cpu_device),
             observations.clone(),
             torch.zeros(2, dtype=torch.bool, device=cpu_device),
         )
@@ -729,55 +358,57 @@ class TestPopulationCheckpointSchema:
     def _scheduled_population(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ):
-        optimizer = minimal_brain_config.optimizer.model_copy(
-            update={"schedule": ScheduleConfig(type="step_decay", step_size=10, gamma=0.5)}
-        )
-        brain_config = minimal_brain_config.model_copy(update={"optimizer": optimizer})
+        learner = basic_env.level.learner
+        optimizer = learner.optimizer.model_copy(update={"schedule": StepDecayScheduleConfig(type="step_decay", step_size=10, gamma=0.5)})
+        learner = learner.model_copy(update={"optimizer": optimizer})
         return self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
-            brain_config,
+            minimal_brain_config,
+            learner_config=learner,
         )
 
     def test_immediately_previous_population_version_refuses_without_mutation(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        checkpoint["version"] = 8
+        previous = POPULATION_CHECKPOINT_FORMAT_VERSION - 1
+        checkpoint["version"] = previous
         before = _population_runtime_snapshot(population)
 
-        with pytest.raises(ValueError, match=r"population checkpoint version.*8.*expected=9"):
-            population.load_checkpoint_state(checkpoint)
+        pattern = rf"population checkpoint version.*{previous}.*expected={POPULATION_CHECKPOINT_FORMAT_VERSION}"
+        with pytest.raises(ValueError, match=pattern):
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
-    @pytest.mark.parametrize("invalid_version", (9.0, True))
+    @pytest.mark.parametrize("invalid_version", (11.0, True))
     def test_population_version_requires_an_exact_integer_before_mutation(
         self,
         invalid_version,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
@@ -786,7 +417,7 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match="population checkpoint version"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
@@ -804,13 +435,13 @@ class TestPopulationCheckpointSchema:
         invalid_case,
         message,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._scheduled_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
@@ -826,48 +457,9 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match=message):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
-
-    def test_population_materializes_replay_restore_exactly_once(
-        self,
-        monkeypatch,
-        basic_env,
-        adversarial_curriculum,
-        cpu_device,
-        minimal_brain_config,
-    ) -> None:
-        population = self._standard_population(
-            basic_env,
-            adversarial_curriculum,
-            cpu_device,
-            minimal_brain_config,
-        )
-        checkpoint = deepcopy(population.get_checkpoint_state())
-        validated = []
-        installed = []
-        buffer = population.replay_buffer
-        buffer_type = type(buffer)
-        validate = buffer_type.validate_serialized
-        materialize = buffer_type.materialize_validated
-
-        def record_validation(owner, *args, **kwargs):
-            result = validate(owner, *args, **kwargs)
-            validated.append((owner, result))
-            return result
-
-        def record_materialization(owner, data, **kwargs):
-            installed.append((owner, data))
-            return materialize(owner, data, **kwargs)
-
-        monkeypatch.setattr(buffer_type, "validate_serialized", record_validation)
-        monkeypatch.setattr(buffer_type, "materialize_validated", record_materialization)
-        population.load_checkpoint_state(checkpoint)
-        assert len(validated) == len(installed) == 1
-        assert validated[0][0] is buffer
-        assert installed[0][0] is population.replay_buffer and installed[0][0] is not buffer
-        assert validated[0][1] is installed[0][1]
 
     @pytest.mark.parametrize(
         "invalid_case",
@@ -878,20 +470,20 @@ class TestPopulationCheckpointSchema:
         invalid_case,
         monkeypatch,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        assert checkpoint["version"] == 9
+        assert checkpoint["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
         replay_state = checkpoint["replay_buffer"]
-        assert replay_state["format_version"] == 5
+        assert replay_state["format_version"] == 8
         assert replay_state["replay_kind"] == "standard"
         expected_message = ""
         if invalid_case == "replay-kind":
@@ -910,55 +502,57 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match=expected_message):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
+            population._validate_checkpoint_replay(checkpoint, current_obs_dim=population.env.observation_dim)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
     def test_per_wrong_kind_refuses_before_any_population_mutation(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        replay_config = minimal_brain_config.replay.model_copy(
-            update={
-                "prioritized": True,
-                "priority_alpha": 0.6,
-                "priority_beta": 0.4,
-                "priority_beta_annealing": True,
-            }
+        learner = basic_env.level.learner
+        replay_config = PrioritizedReplayConfig(
+            **learner.replay.model_dump(exclude={"type"}),
+            type="prioritized",
+            priority_alpha=0.6,
+            priority_beta=0.4,
+            priority_beta_annealing=True,
+            sampling_mode="successive_without_replacement",
         )
-        brain_config = minimal_brain_config.model_copy(update={"replay": replay_config})
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
-            brain_config=brain_config,
+            brain_config=minimal_brain_config,
+            learner_config=learner.model_copy(update={"replay": replay_config}),
         )
         checkpoint = population.get_checkpoint_state()
-        assert checkpoint["version"] == 9
+        assert checkpoint["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
         replay_state = checkpoint["replay_buffer"]
-        assert replay_state["format_version"] == 6
+        assert replay_state["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
         assert replay_state["replay_kind"] == "prioritized"
         replay_state["replay_kind"] = "standard"
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match="replay_kind"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
     def test_producer_emits_exact_current_key_sets(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -971,13 +565,13 @@ class TestPopulationCheckpointSchema:
     def test_validator_is_public_non_mutating_and_refuses_network_shape_mismatch(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -987,7 +581,7 @@ class TestPopulationCheckpointSchema:
         checkpoint["q_network"][first_key] = checkpoint["q_network"][first_key][:-1]
 
         with pytest.raises(ValueError, match="q_network.*shape mismatch"):
-            population.validate_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         after = population.q_network.state_dict()
         assert all(torch.equal(before[key], after[key]) for key in before)
@@ -995,13 +589,13 @@ class TestPopulationCheckpointSchema:
     def test_loader_refuses_network_dtype_mismatch_before_any_population_mutation(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
@@ -1011,20 +605,20 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match="target_network.*dtype mismatch"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
     def test_loader_refuses_invalid_optimizer_before_network_mutation(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
@@ -1035,20 +629,20 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match="optimizer.*parameter count"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
     def test_validator_refuses_boolean_optimizer_parameter_id(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
@@ -1057,29 +651,32 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match="optimizer.state entries must map integer ids"):
-            population.validate_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
     def test_loader_refuses_exploration_configuration_mismatch_before_mutation(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
         checkpoint = population.get_checkpoint_state()
-        checkpoint["exploration_state"]["selector"]["epsilon_decay"] = 0.5
+        exploration = checkpoint["exploration_state"]
+        exploration["selector"]["epsilon_decay"] = 0.5
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match="selector schedule differs from policy"):
-            population.load_checkpoint_state(checkpoint)
+            population.exploration.validate_restore_data(
+                state=exploration, mode=population.native_exploration_restore_mode(state=exploration, boundary_mode="initial")
+            )
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
@@ -1088,13 +685,13 @@ class TestPopulationCheckpointSchema:
         self,
         counter,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = self._standard_population(
             basic_env,
-            adversarial_curriculum,
+            static_curriculum,
             cpu_device,
             minimal_brain_config,
         )
@@ -1103,7 +700,7 @@ class TestPopulationCheckpointSchema:
         before = _population_runtime_snapshot(population)
 
         with pytest.raises(ValueError, match=counter):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
         _assert_recursive_state_equal(before, _population_runtime_snapshot(population))
 
@@ -1112,13 +709,13 @@ class TestPopulationCheckpointSchema:
         self,
         missing_key,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1127,18 +724,18 @@ class TestPopulationCheckpointSchema:
 
         expected_message = "population checkpoint version" if missing_key == "version" else "Population checkpoint key set mismatch"
         with pytest.raises(ValueError, match=expected_message):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     def test_loader_refuses_unknown_top_level_key(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1146,20 +743,20 @@ class TestPopulationCheckpointSchema:
         checkpoint["removed_field"] = 1
 
         with pytest.raises(ValueError, match="Population checkpoint key set mismatch"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     @pytest.mark.parametrize("missing_key", sorted(POPULATION_UNIVERSE_METADATA_KEYS))
     def test_loader_refuses_every_missing_universe_metadata_key(
         self,
         missing_key,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1167,18 +764,18 @@ class TestPopulationCheckpointSchema:
         checkpoint["universe_metadata"].pop(missing_key)
 
         with pytest.raises(ValueError, match="Population universe_metadata key set mismatch"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     def test_loader_refuses_unknown_universe_metadata_key(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1186,7 +783,7 @@ class TestPopulationCheckpointSchema:
         checkpoint["universe_metadata"]["removed_field"] = 1
 
         with pytest.raises(ValueError, match="Population universe_metadata key set mismatch"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     @pytest.mark.parametrize(
         ("field", "value", "message"),
@@ -1201,13 +798,13 @@ class TestPopulationCheckpointSchema:
         value,
         message,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1215,20 +812,20 @@ class TestPopulationCheckpointSchema:
         checkpoint["universe_metadata"][field] = value
 
         with pytest.raises(ValueError, match=message):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     @pytest.mark.parametrize("state_key", ("target_network", "replay_buffer", "exploration_state"))
     def test_loader_refuses_null_mandatory_state(
         self,
         state_key,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1236,18 +833,18 @@ class TestPopulationCheckpointSchema:
         checkpoint[state_key] = None
 
         with pytest.raises(ValueError, match=f"{state_key} must contain state"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     def test_loader_refuses_scheduler_state_when_current_scheduler_is_absent(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
             brain_config=minimal_brain_config,
         )
@@ -1255,30 +852,30 @@ class TestPopulationCheckpointSchema:
         checkpoint["scheduler"] = {"last_epoch": 7}
 
         with pytest.raises(ValueError, match="scheduler nullability mismatch"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     def test_loader_refuses_null_scheduler_when_current_scheduler_exists(
         self,
         basic_env,
-        adversarial_curriculum,
+        static_curriculum,
         cpu_device,
         minimal_brain_config,
     ) -> None:
-        optimizer = minimal_brain_config.optimizer.model_copy(
-            update={"schedule": ScheduleConfig(type="step_decay", step_size=10, gamma=0.5)}
-        )
-        brain_config = minimal_brain_config.model_copy(update={"optimizer": optimizer})
+        learner = basic_env.level.learner
+        optimizer = learner.optimizer.model_copy(update={"schedule": StepDecayScheduleConfig(type="step_decay", step_size=10, gamma=0.5)})
+        learner = learner.model_copy(update={"optimizer": optimizer})
         population = _make_authored_population(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             device=cpu_device,
-            brain_config=brain_config,
+            brain_config=minimal_brain_config,
+            learner_config=learner,
         )
         checkpoint = population.get_checkpoint_state()
         checkpoint["scheduler"] = None
 
         with pytest.raises(ValueError, match="scheduler nullability mismatch"):
-            population.load_checkpoint_state(checkpoint)
+            population._prepare_native_checkpoint_data(checkpoint, mode="initial", world_ids=population.env.world_ids)
 
     def test_loader_restores_counters_and_exploration_exactly(self, resumed_learning_pair):
         source, target = resumed_learning_pair
@@ -1288,7 +885,7 @@ class TestPopulationCheckpointSchema:
         _assert_recursive_state_equal(source.exploration.checkpoint_state(), target.exploration.checkpoint_state())
 
 
-def test_brain_config_none_raises_valueerror(basic_env, adversarial_curriculum, epsilon_greedy_exploration, cpu_device):
+def test_brain_config_none_raises_valueerror(basic_env, static_curriculum, epsilon_greedy_exploration, cpu_device):
     """VectorizedPopulation should reject brain_config=None per WP-C2."""
     import pytest
 
@@ -1297,28 +894,26 @@ def test_brain_config_none_raises_valueerror(basic_env, adversarial_curriculum, 
     with pytest.raises(ValueError, match="brain_config is required"):
         VectorizedPopulation(
             env=basic_env,
-            curriculum=adversarial_curriculum,
+            curriculum=static_curriculum,
             exploration=epsilon_greedy_exploration,
             agent_ids=["agent_0"],
             device=cpu_device,
             obs_dim=basic_env.observation_dim,
             action_dim=basic_env.action_dim,
-            train_frequency=1,
-            batch_size=32,
-            sequence_length=1,
-            max_grad_norm=10.0,
+            learner_config=basic_env.level.learner,
+            run_config=basic_env.level.run,
             brain_config=None,  # Should raise ValueError
         )
 
 
 @pytest.mark.parametrize("missing", [False, True], ids=["null", "absent"])
-def test_population_requires_compiled_token_spec(basic_env, adversarial_curriculum, cpu_device, minimal_brain_config, missing):
+def test_population_requires_compiled_token_spec(basic_env, static_curriculum, cpu_device, minimal_brain_config, missing):
     if missing:
         del basic_env.token_spec
     else:
         basic_env.token_spec = None
     with pytest.raises(ValueError, match="token_spec is required"):
-        _make_authored_population(env=basic_env, curriculum=adversarial_curriculum, device=cpu_device, brain_config=minimal_brain_config)
+        _make_authored_population(env=basic_env, curriculum=static_curriculum, device=cpu_device, brain_config=minimal_brain_config)
 
 
 def test_device_mismatch_refuses_before_the_physical_step(tmp_path):
@@ -1379,41 +974,54 @@ class TestRewardComponentWiring:
     def test_components_extracted_from_info_dict(self, reward_parent):
         (state,) = wait_steps(reward_parent, 1)
         components = state.info["reward_components"]
-        torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
+        torch.testing.assert_close(
+            state.rewards.double(), sum(components[key] for key in ("extrinsic", "intrinsic", "shaping", "composition"))
+        )
         torch.testing.assert_close(state.intrinsic_rewards, components["provider_intrinsic_raw"])
         assert components["intrinsic"].item() > 0
 
-    def test_reward_tensor_created_with_components(self, reward_parent):
+    def test_replay_stores_delivered_reward(self, reward_parent):
         (state,) = wait_steps(reward_parent, 1)
         buffer = reward_parent.population.replay_buffer
         assert buffer.retained_transitions == 1
-        for name in ("extrinsic", "intrinsic", "shaping"):
-            assert getattr(buffer, f"rewards_{name}_present")[0].item()
-            torch.testing.assert_close(getattr(buffer, f"rewards_{name}")[:1], state.info["reward_components"][name])
+        torch.testing.assert_close(buffer.rewards[:1], state.rewards)
 
-    def test_tensorboard_logging_called_when_components_present(self, reward_parent, tmp_path, monkeypatch):
+    def test_tensorboard_reward_means_keep_double_precision(self, reward_parent, tmp_path):
+        from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+        from tensorboard.compat.proto.types_pb2 import DT_DOUBLE
+        from tensorboard.util.tensor_util import make_ndarray
+
         from townlet.training.tensorboard_logger import TensorBoardLogger
 
-        metrics = []
-        logger = TensorBoardLogger(log_dir=tmp_path / "tb_logs")
-        reward_parent.population.tb_logger = logger
-        monkeypatch.setattr(logger, "log_custom_metric", lambda name, value, tick: metrics.append((name, value, tick)))
+        population = reward_parent.population
+        log_dir = tmp_path / "tb_logs"
+        components = {
+            "extrinsic": torch.tensor([2**25, 2**25], dtype=torch.float64),
+            "intrinsic": torch.zeros(2, dtype=torch.float64),
+            "shaping": torch.zeros(2, dtype=torch.float64),
+            "composition": torch.tensor([1 - 2**25, 1 - 2**25], dtype=torch.float64),
+        }
+        logger = TensorBoardLogger(segment=0, log_dir=log_dir)
+        population.tb_logger = logger
         try:
-            (state,) = wait_steps(reward_parent, 1)
+            population._log_reward_components(components, intrinsic_weight=None)
         finally:
             logger.close()
-        for name in ("extrinsic", "intrinsic", "shaping"):
-            value = state.info["reward_components"][name].mean().item()
-            assert (f"Rewards/{name.capitalize()}_Mean", value, 0) in metrics
 
-    def test_episode_container_has_component_keys(self, reward_parent):
+        events = EventAccumulator(str(log_dir)).Reload()
+        recorded = {}
+        for name in components:
+            tag = f"agent_0/Rewards/{name.capitalize()}_Mean"
+            (event,) = events.Tensors(tag)
+            assert event.tensor_proto.dtype == DT_DOUBLE
+            recorded[name] = make_ndarray(event.tensor_proto).item()
+        assert sum(recorded.values()) == 1.0
+
+    def test_episode_container_has_transition_keys(self, reward_parent):
         episode = reward_parent.population._new_episode_container()
         assert {
             "observations",
             "actions",
             "dones",
             "rewards",
-            "rewards_extrinsic",
-            "rewards_intrinsic",
-            "rewards_shaping",
         } <= episode.keys()

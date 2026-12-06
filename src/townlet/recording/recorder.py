@@ -13,10 +13,11 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import lz4.frame  # type: ignore[import-untyped]
 import msgpack  # type: ignore[import-untyped]
 import torch
 
+from townlet.config.run_config import RecordingConfig
+from townlet.recording.codec import RecordingCodec
 from townlet.recording.data_structures import (
     RECORDING_FORMAT_VERSION,
     EpisodeEndMarker,
@@ -34,7 +35,6 @@ from townlet.recording.receipts import (
 )
 
 logger = logging.getLogger(__name__)
-_STOP = object()
 _root_registry_lock = threading.Lock()
 
 
@@ -109,28 +109,9 @@ class _Boundary:
     accepted_frames: int
 
 
-def _sync_directory(path):
-    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-
-
-def _sync_directory_ancestry(path):
-    """Re-establish namespace durability even after an earlier failed creator.
-
-    Existence does not attest that a previous owner synced a newly created
-    ancestor entry. Fresh recorders therefore verify the complete physical
-    directory chain rather than trusting an in-memory creation ledger.
-    """
-    directory = Path(path).resolve()
-    while True:
-        _sync_directory(directory)
-        parent = directory.parent
-        if parent == directory:
-            break
-        directory = parent
+@dataclass(frozen=True)
+class _Discard:
+    """The bound episode was never committed; its provisional frames are dropped."""
 
 
 class EpisodeRecorder:
@@ -141,27 +122,33 @@ class EpisodeRecorder:
     A missing database is an explicit file-only mode, never an I/O fallback.
     """
 
-    def __init__(self, config: dict, output_dir: Path, database, curriculum):
-        self._initialize(config, output_dir, database, curriculum, LEGACY_RECORDING_RUN, 0, True)
+    def __init__(self, config: RecordingConfig, output_dir: Path, database, curriculum):
+        self._initialize(config, output_dir, database, curriculum, LEGACY_RECORDING_RUN, 0, True, output_dir)
 
     @classmethod
-    def for_scope(cls, config, output_dir, database, curriculum, *, run_id, lane):
+    def for_scope(cls, config: RecordingConfig, output_dir, database, curriculum, *, run_id, lane, locator_root):
         if not isinstance(run_id, str) or not run_id or run_id == LEGACY_RECORDING_RUN:
             raise ValueError("A scoped recorder requires a nonempty, nonreserved exact run ID")
         if type(lane) is not int or lane < 0:
             raise ValueError("Recording lane must be a nonnegative integer")
         instance = cls.__new__(cls)
-        instance._initialize(config, output_dir, database, curriculum, run_id, lane, False)
+        instance._initialize(config, output_dir, database, curriculum, run_id, lane, False, locator_root)
         return instance
 
-    def _initialize(self, config, output_dir, database, curriculum, run_id, lane, legacy):
+    def _initialize(self, config, output_dir, database, curriculum, run_id, lane, legacy, locator_root):
         self.config, self.database, self.curriculum = config, database, curriculum
         self.run_id, self.lane = run_id, lane
         self._legacy = legacy
         root = Path(output_dir).absolute()
+        locator = Path(locator_root).absolute()
         if legacy:
             self.output_dir = root
         else:
+            # Store locators to the actual sink, not an alias that might break
+            # when the checkpoint store is moved to another path.
+            root, locator = root.resolve(), locator.resolve()
+            if not root.is_relative_to(locator):
+                raise ValueError("Recording output directory escapes the locator root")
             namespace = hashlib.sha256(run_id.encode("utf-8")).hexdigest()
             self.output_dir = root / f"run-{namespace}" / f"lane-{lane}"
             if not self.output_dir.resolve().is_relative_to(root.resolve()):
@@ -178,12 +165,10 @@ class EpisodeRecorder:
         self._legacy_dropped_frames = 0
         self._legacy_rejected_finishes = 0
         # Existing configuration omissions retain their established meaning.
-        max_queue_size = config.get("max_queue_size", 1000)
-        if type(max_queue_size) is not int or max_queue_size <= 0:
-            raise ValueError("Recording queue capacity must be a positive integer")
-        self.queue: queue.Queue = queue.Queue(maxsize=max_queue_size)
+        self.queue: queue.Queue = queue.Queue(maxsize=config.max_queue_size)
         self.writer = RecordingWriter(self.queue, config, self.output_dir, database, curriculum)
         self.writer.run_id, self.writer.lane, self.writer.legacy = run_id, lane, legacy
+        self.writer.recordings_root = locator
         self.writer.path_root = root.parent
         self.writer_thread = threading.Thread(target=self.writer.writer_loop, daemon=True, name="RecordingWriter")
         self.writer_thread.start()
@@ -223,6 +208,7 @@ class EpisodeRecorder:
         extrinsic_reward: float,
         intrinsic_reward: float,
         shaping_reward: float,
+        composition_reward: float,
         done: bool,
         q_values: torch.Tensor | None = None,
         epsilon: float | None = None,
@@ -240,6 +226,7 @@ class EpisodeRecorder:
             extrinsic_reward,
             intrinsic_reward,
             shaping_reward,
+            composition_reward,
             done,
             q_values,
             epsilon,
@@ -259,6 +246,7 @@ class EpisodeRecorder:
         extrinsic_reward,
         intrinsic_reward,
         shaping_reward,
+        composition_reward,
         done,
         q_values,
         epsilon,
@@ -276,6 +264,7 @@ class EpisodeRecorder:
             extrinsic_reward,
             intrinsic_reward,
             shaping_reward,
+            composition_reward,
             done,
             q_values,
             epsilon,
@@ -295,6 +284,7 @@ class EpisodeRecorder:
         extrinsic_reward,
         intrinsic_reward,
         shaping_reward,
+        composition_reward,
         done,
         q_values,
         epsilon,
@@ -321,13 +311,14 @@ class EpisodeRecorder:
                     mask_tuple = tuple(action_masks)
             frame = RecordedStep(
                 step=step,
-                position=tuple(int(positions[i].item()) for i in range(positions.shape[0])),
+                position=tuple(positions.tolist()),
                 meters=tuple(meters.tolist()),
                 action=action,
                 reward=reward,
                 extrinsic_reward=extrinsic_reward,
                 intrinsic_reward=intrinsic_reward,
                 shaping_reward=shaping_reward,
+                composition_reward=composition_reward,
                 done=done,
                 q_values=q_tuple,
                 epsilon=epsilon,
@@ -377,8 +368,36 @@ class EpisodeRecorder:
             self._group_dropped = 0
             return ticket
 
+    def discard_episode(self):
+        """Drop the bound episode's provisional frames; the episode was never committed.
+
+        Admission is non-blocking and never raises: a closed recorder has nothing to drop, and a
+        full queue leaves the frames unended for the drain to report.
+        """
+        with self._admission:
+            if self._closing or self._active_episode is None:
+                return
+            try:
+                self.queue.put_nowait(_Discard())
+            except queue.Full:
+                logger.error("Recording queue full, episode %s frames left unended", self._active_episode)
+                return
+            self._active_episode = None
+            self._open_frames = 0
+            self._group_dropped = 0
+
+    def flush_completed_episodes(self) -> None:
+        """Wait for the accepted recording queue at a checkpoint boundary."""
+        with self._admission:
+            if self._active_episode is not None:
+                raise RuntimeError("Cannot checkpoint an open recording episode")
+        self.queue.join()
+        if self.writer.errors:
+            errors = tuple(self.writer.errors)
+            raise RecordingDrainError(self.run_id, tuple(self.writer.receipts), errors, self.writer.unbound_sequences) from errors[0]
+
     def shutdown(self):
-        """Fence admission, enqueue its ordered sentinel, drain and join once."""
+        """Close admission, drain accepted work in order and join the writer."""
         with self._shutdown_lock:
             if self._shutdown_error is not None:
                 raise self._shutdown_error
@@ -408,10 +427,15 @@ class EpisodeRecorder:
 class RecordingWriter:
     """Single queue owner; I/O failure resolves work and never abandons drain."""
 
-    def __init__(self, queue: queue.Queue, config: dict, output_dir: Path, database, curriculum):
+    def __init__(self, queue: queue.Queue, config: RecordingConfig, output_dir: Path, database, curriculum):
+        if config.criteria is None:
+            raise ValueError("Recording requires declared criteria")
         self.queue, self.config, self.output_dir = queue, config, Path(output_dir).absolute()
+        self.periodic = config.criteria.periodic
+        self.codec = RecordingCodec(config.compression)
         self.database, self.curriculum = database, curriculum
         self.run_id, self.lane, self.legacy = LEGACY_RECORDING_RUN, 0, True
+        self.recordings_root = self.output_dir
         self.path_root = self.output_dir.parent
         self.storage_mode: StorageMode
         if database is None:
@@ -426,25 +450,16 @@ class RecordingWriter:
         self.errors: list[Exception] = []
         self.unbound_sequences: list[int] = []
         self.running = True
-        self._stop_lock = threading.Lock()
-        self._stopping = False
         self._publication_path: Path | None = None
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        _sync_directory_ancestry(self.output_dir)
 
     def writer_loop(self):
         while True:
-            item = self.queue.get()
             try:
-                if item is _STOP:
-                    if self.episode_buffer:
-                        error = ValueError(f"Missing episode-end marker for accepted sequences {tuple(self._frame_sequences)}")
-                        self.errors.append(error)
-                        self.unbound_sequences.extend(
-                            sequence for sequence, ticket in zip(self._frame_sequences, self._frame_tickets) if ticket is None
-                        )
-                        self._resolve(self._frame_tickets, "failed", None, None, error)
-                    break
+                item = self.queue.get()
+            except queue.ShutDown:
+                break
+            try:
                 if isinstance(item, (RecordedStep, EpisodeEndMarker)):
                     if not self.legacy:
                         self.errors.append(
@@ -465,12 +480,24 @@ class RecordingWriter:
                     self.episode_buffer.append(item.frame)
                     self._frame_tickets.append(item.ticket)
                     self._frame_sequences.append(item.sequence)
+                elif isinstance(item, _Discard):
+                    self._resolve(self._frame_tickets, "discarded", None, None, None)
+                    self.episode_buffer.clear()
+                    self._frame_tickets.clear()
+                    self._frame_sequences.clear()
                 elif isinstance(item, _Boundary):
                     self._process_episode_end(item.marker.metadata, item.ticket, item.dropped_frames, item.accepted_frames)
                 else:
                     self.errors.append(TypeError("Unsupported recording queue item"))
             finally:
                 self.queue.task_done()
+        if self.episode_buffer:
+            error = ValueError(f"Missing episode-end marker for accepted sequences {tuple(self._frame_sequences)}")
+            self.errors.append(error)
+            self.unbound_sequences.extend(
+                sequence for sequence, ticket in zip(self._frame_sequences, self._frame_tickets) if ticket is None
+            )
+            self._resolve(self._frame_tickets, "failed", None, None, error)
         self.running = False
 
     def _resolve(self, tickets, status, path, index_id, error):
@@ -494,7 +521,7 @@ class RecordingWriter:
                 path, index_id = self._write_episode(metadata)
                 self._resolve(tickets, "persisted", path, index_id, None)
             else:
-                logger.debug("Skipped episode %s (no criteria matched)", metadata.episode_id)
+                logger.debug("Skipped episode %s (not selected by periodic criterion)", metadata.episode_id)
                 self._resolve(tickets, "not_selected", None, None, None)
         except Exception as error:
             if not isinstance(error, RecordingPublicationError):
@@ -517,15 +544,8 @@ class RecordingWriter:
             self._frame_sequences.clear()
 
     def _should_record_episode(self, metadata: EpisodeMetadata) -> bool:
-        """Periodic selects today; other accepted criterion dictionaries remain intact."""
-        criteria = self.config.get("criteria", {})
-        periodic = criteria.get("periodic", {})
-        if periodic.get("enabled", False):
-            interval = periodic.get("interval", 100)
-            if type(interval) is not int or interval <= 0:
-                raise ValueError("Periodic recording interval must be a positive integer")
-            return metadata.episode_id % interval == 0
-        return False
+        """Periodic selection is the only declared criterion."""
+        return self.periodic.enabled and metadata.episode_id % self.periodic.interval == 0
 
     def _payload(self, metadata):
         return {
@@ -541,7 +561,7 @@ class RecordingWriter:
         alias = None
         alias_state = canonical_state = index_state = "not_attempted"
         if self.legacy:
-            alias = self.output_dir / f"episode_{metadata.episode_id:06d}.msgpack.lz4"
+            alias = self.output_dir / f"episode_{metadata.episode_id:06d}{self.codec.suffix}"
         try:
             with ExitStack() as guards:
                 if self.legacy:
@@ -559,18 +579,12 @@ class RecordingWriter:
                 payload = self._payload(metadata)
                 validate_recording_episode(payload, expected_episode_id=metadata.episode_id)
                 serialized = msgpack.packb(payload, use_bin_type=True)
-                compression = self.config.get("compression", "lz4")
-                if compression == "lz4":
-                    compressed = lz4.frame.compress(serialized, compression_level=0)
-                else:
-                    compressed = serialized
-                final_path = self.output_dir / f"episode_{metadata.episode_id:06d}.msgpack.lz4"
+                compressed = self.codec.encode(serialized)
+                final_path = self.output_dir / f"episode_{metadata.episode_id:06d}{self.codec.suffix}"
                 if self.legacy:
                     container = self.output_dir / ".recording-generations"
                     if not container.exists():
                         container.mkdir()
-                        _sync_directory(container)
-                        _sync_directory(self.output_dir)
                     while True:
                         directory = container / uuid.uuid4().hex
                         try:
@@ -578,11 +592,9 @@ class RecordingWriter:
                         except FileExistsError:
                             continue
                         break
-                    _sync_directory(directory)
-                    _sync_directory(container)
                     final_path = directory / final_path.name
                 self._publish_file(final_path, compressed, False)
-                self._verify_artifact(final_path, compressed, compression, metadata.episode_id)
+                self._verify_artifact(final_path, compressed, metadata.episode_id)
                 legacy_file_path = None
                 if alias is not None:
                     phase, alias_state = "alias", "unconfirmed"
@@ -601,9 +613,10 @@ class RecordingWriter:
                         lane=self.lane,
                         sequence=self._end_sequence,
                         generation=generation,
-                        file_path=str(final_path),
+                        file_path=str(final_path.relative_to(self.recordings_root)),
                         legacy_file_path=legacy_file_path,
                         file_sha256=hashlib.sha256(compressed).hexdigest(),
+                        codec=self.codec.value,
                         frame_count=len(self.episode_buffer),
                         final_done=final_done,
                         metadata=metadata,
@@ -616,7 +629,7 @@ class RecordingWriter:
                     if self.legacy:
                         canonical_state = "confirmed"
                 phase = "reconciliation"
-                self._verify_artifact(final_path, compressed, compression, metadata.episode_id)
+                self._verify_artifact(final_path, compressed, metadata.episode_id)
                 if alias is not None and alias.read_bytes() != compressed:
                     alias_state = "unconfirmed"
                     raise OSError("Canonical recording alias changed before publication completed")
@@ -664,7 +677,6 @@ class RecordingWriter:
             with os.fdopen(descriptor, "wb") as stream:
                 stream.write(data)
                 stream.flush()
-                os.fsync(stream.fileno())
             if replace_alias:
                 os.replace(temporary, path)
             else:
@@ -680,20 +692,13 @@ class RecordingWriter:
                 if primary_error is not None:
                     raise ExceptionGroup("Recording publication and temporary cleanup failed", [primary_error, cleanup]) from primary_error
                 raise
-        _sync_directory(path.parent)
 
-    def _verify_artifact(self, path, expected, compression, episode):
+    def _verify_artifact(self, path, expected, episode):
         published = path.read_bytes()
         if published != expected:
             raise OSError("Published recording bytes differ from the durable capture")
-        if compression == "lz4":
-            readback = lz4.frame.decompress(published)
-        else:
-            readback = published
+        readback = self.codec.decode(published)
         validate_recording_episode(msgpack.unpackb(readback, raw=False), expected_episode_id=episode)
 
     def stop(self):
-        with self._stop_lock:
-            if not self._stopping:
-                self._stopping = True
-                self.queue.put(_STOP)
+        self.queue.shutdown(immediate=False)

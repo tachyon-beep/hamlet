@@ -17,11 +17,17 @@ import torch
 import torch.nn as nn
 import yaml
 
+from tests.test_townlet._fixtures.brain_configs import token_brain
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.agent.network_factory import NetworkFactory
-from townlet.agent.networks import RecurrentTokenQNetwork, TokenSetEncoder, TokenSetQNetwork
-from townlet.config.bac_options import TokenEncoderOptions, resolve_token_encoder
-from townlet.config.brain_config import LSTMConfig, RecurrentConfig, SetAggregatorConfig, TokenSetConfig, load_brain_config
+from townlet.agent.networks import QNetwork, TokenSetEncoder
+from townlet.config.brain_config import (
+    BrainConfig,
+    InteractionMLPRowEncoderConfig,
+    LinearRowEncoderConfig,
+    RowEncoderConfig,
+)
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import PAYLOAD_SCHEMAS, TOKEN_TRANSPORT_VERSION, SlotBinding, TokenSpec, build_token_type
@@ -155,7 +161,7 @@ bars:
 @dataclass(frozen=True)
 class AuthoredPair:
     spec: TokenSpec
-    config: TokenSetConfig
+    config: BrainConfig
     first: torch.Tensor
     second: torch.Tensor
     action_dim: int
@@ -182,12 +188,12 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     (pack / "variables.yaml").write_text(_VARIABLES)
     (pack / "levels" / "L0_test" / "bars.yaml").write_text(_BARS)
     brain_path = pack / "brain.yaml"
-    document = yaml.safe_load(brain_path.read_text())
-    document["architecture"]["token_set"]["token_encoder"] = {"mode": "interaction_mlp", "hidden_width": 1}
-    brain_path.write_text(yaml.safe_dump(document, sort_keys=False))
-    config = load_brain_config(pack).architecture.token_set
+    document = yaml.safe_load(brain_path.read_text())["brain"]
+    document["encoder"]["row_encoder"] = {"mode": "interaction_mlp", "hidden_width": 1}
+    brain_path.write_text(yaml.safe_dump({"brain": document}, sort_keys=False))
+    config = BrainConfig.model_validate(yaml_document(pack / "brain.yaml")["brain"])
     assert config is not None
-    assert config.token_encoder == TokenEncoderOptions(mode="interaction_mlp", hidden_width=1)
+    assert config.encoder.row_encoder == InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1)
     universe = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
     worlds = ("binding-left", "binding-right")
     env = universe.create_environment(
@@ -196,7 +202,7 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
         device="cpu",
         world_roster=WorldRosterDeclaration(worlds),
         lane_world_ids=worlds,
-        training_seed=universe.get_level("L0_test").training.seed,
+        training_seed=universe.get_level("L0_test").run.identity.seed,
     )
     initial, step = start_manual_episode(env)
     first = initial.clone()
@@ -276,38 +282,18 @@ def _toy_spec() -> TokenSpec:
     return TokenSpec(types=(schema,), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
 
 
-def _arguments(kind: str, spec: TokenSpec, aggregator: str, action_dim: int) -> dict[str, Any]:
-    arguments: dict[str, Any] = {
-        "token_spec": spec,
-        "token_embed_dim": 16,
-        "aggregator_type": aggregator,
-        "num_heads": 2 if aggregator == "attention" else None,
-    }
-    if kind != "encoder":
-        arguments.update(action_dim=action_dim, q_head_hidden_dim=64)
-    if kind == "recurrent":
-        arguments.update(lstm_hidden_size=12, lstm_num_layers=2, lstm_dropout=0.0)
-    return arguments
-
-
 def _new_model(kind: str, spec: TokenSpec, aggregator: str, mode: str, width: int | None, action_dim: int) -> Any:
-    model_class = {"encoder": TokenSetEncoder, "token_set": TokenSetQNetwork, "recurrent": RecurrentTokenQNetwork}[kind]
-    constructor = getattr(model_class, "from_resolved_encoder", None)
-    assert callable(constructor), f"{model_class.__name__} must expose callable from_resolved_encoder for resolved P4 selection"
-    return constructor(
-        **_arguments(kind, spec, aggregator, action_dim),
-        token_encoder_mode=mode,
-        token_encoder_hidden_width=width,
-    )
+    declaration = {"mode": mode, **({"hidden_width": width} if width is not None else {})}
+    return _factory(kind, spec, aggregator, declaration, action_dim)
 
 
-def _factory(kind: str, spec: TokenSpec, aggregator: str, declaration: TokenEncoderOptions | None, action_dim: int) -> Any:
-    aggregate = SetAggregatorConfig(type=aggregator, num_heads=2 if aggregator == "attention" else None)
-    values = dict(token_encoder=declaration, token_embed_dim=16, q_head_hidden_dim=64, aggregator=aggregate)
-    if kind == "token_set":
-        return NetworkFactory.build_token_set(TokenSetConfig(**values), action_dim, spec)
-    config = RecurrentConfig(**values, lstm=LSTMConfig(hidden_size=12, num_layers=2, dropout=0.0))
-    return NetworkFactory.build_recurrent(config, action_dim, spec)
+def _factory(kind: str, spec: TokenSpec, aggregator: str, declaration: RowEncoderConfig | dict[str, Any], action_dim: int) -> Any:
+    aggregate = {"type": "attention", "num_heads": 2} if aggregator == "attention" else {"type": "mean"}
+    memory = {"type": "lstm", "hidden_size": 12, "num_layers": 2, "dropout": 0.0} if kind == "recurrent" else {"type": "none"}
+    config = token_brain(embed_dim=16, head_width=64, aggregator=aggregate, row_encoder=declaration, memory=memory)
+    if kind == "encoder":
+        return TokenSetEncoder(spec, config.encoder)
+    return NetworkFactory.build(config, obs_dim=spec.total_dims, action_dim=action_dim, token_spec=spec)
 
 
 def _encoder(model: Any) -> TokenSetEncoder:
@@ -405,7 +391,7 @@ def _assert_zero_gradients(parameters: Any) -> None:
         assert torch.count_nonzero(parameter.grad) == 0, name
 
 
-def _memory_controls(model: RecurrentTokenQNetwork, pair: AuthoredPair, mode: str) -> None:
+def _memory_controls(model: QNetwork, pair: AuthoredPair, mode: str) -> None:
     """Select a real recurrent path; compare same current frame after different history."""
     hidden_size = model.lstm.hidden_size
     with torch.no_grad():
@@ -450,26 +436,14 @@ def _memory_controls(model: RecurrentTokenQNetwork, pair: AuthoredPair, mode: st
 @pytest.mark.parametrize("kind", ["encoder", "token_set", "recurrent"])
 @pytest.mark.parametrize("aggregator", ["mean", "attention"])
 @pytest.mark.parametrize("mode,width", [("linear", None), ("interaction_mlp", 3)])
-def test_from_resolved_encoder_requires_explicit_selection(kind: str, aggregator: str, mode: str, width: int | None) -> None:
+def test_declared_row_encoder_selects_projection(kind: str, aggregator: str, mode: str, width: int | None) -> None:
     """Missing selection must not silently choose a local policy or hidden width."""
     spec = _toy_spec()
-    selected, origin = resolve_token_encoder(TokenEncoderOptions(mode=mode, hidden_width=width))
-    assert origin == "authored"
-    model = _new_model(kind, spec, aggregator, selected.mode, selected.hidden_width, 3)
+    model = _new_model(kind, spec, aggregator, mode, width, 3)
     encoder = _encoder(model)
     assert encoder.aggregator_type == aggregator
     assert encoder.num_heads == (2 if aggregator == "attention" else None)
     _row_layers(encoder, mode, width)
-    constructor = getattr(type(model), "from_resolved_encoder", None)
-    assert callable(constructor)
-    arguments = _arguments(kind, spec, aggregator, 3)
-    with pytest.raises(TypeError):
-        constructor(**arguments, token_encoder_mode=selected.mode)
-    with pytest.raises(TypeError):
-        constructor(**arguments, token_encoder_hidden_width=selected.hidden_width)
-    for invalid_mode, invalid_width in (("linear", 1), ("interaction_mlp", None), ("interaction_mlp", 0), ("unknown", None)):
-        with pytest.raises((TypeError, ValueError)):
-            constructor(**arguments, token_encoder_mode=invalid_mode, token_encoder_hidden_width=invalid_width)
     keys = model.state_dict()
     prefix = "" if kind == "encoder" else "encoder."
     suffix = "weight" if mode == "linear" else "0.weight"
@@ -481,7 +455,7 @@ def test_from_resolved_encoder_requires_explicit_selection(kind: str, aggregator
 def test_mean_can_bind_descriptor_value(kind: str) -> None:
     """An affine factory route or an MLP after pooling cannot meet the .375/.125 witness."""
     spec = _toy_spec()
-    network = _factory(kind, spec, "mean", TokenEncoderOptions(mode="interaction_mlp", hidden_width=1), 3)
+    network = _factory(kind, spec, "mean", InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1), 3)
     _set_feature(network.encoder, spec, "interaction_mlp", authored=False)
     observations = torch.tensor([[1, 0.25, 0, 1, 0.75, 0], [1, 0.75, 0, 1, 0.25, 0]], dtype=torch.float32)
     pooled = network.encoder.pooled_embedding(observations)
@@ -489,7 +463,7 @@ def test_mean_can_bind_descriptor_value(kind: str) -> None:
     expected[:, 0] = torch.tensor([0.375, 0.125])
     torch.testing.assert_close(pooled, expected, rtol=0, atol=0)
     target_spec, target_observations = _semantic_permutation(spec, observations)
-    target = _factory(kind, target_spec, "mean", TokenEncoderOptions(mode="interaction_mlp", hidden_width=1), 3)
+    target = _factory(kind, target_spec, "mean", InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1), 3)
     target.load_state_dict(network.state_dict(), strict=True)
     torch.testing.assert_close(target.encoder.pooled_embedding(target_observations), expected, rtol=0, atol=1e-6)
 
@@ -499,7 +473,11 @@ def test_mean_can_bind_descriptor_value(kind: str) -> None:
 def test_attention_retains_nonuniform_row_interactions(kind: str, mode: str) -> None:
     """Attention must remain actual content-weighted attention in either encoder family."""
     spec = _toy_spec()
-    declaration = TokenEncoderOptions(mode=mode, hidden_width=1 if mode == "interaction_mlp" else None)
+    declaration = (
+        InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1)
+        if mode == "interaction_mlp"
+        else LinearRowEncoderConfig(mode="linear")
+    )
     model = _factory(kind, spec, "attention", declaration, 3)
     encoder = model.encoder
     assert encoder.aggregator_type == "attention" and encoder.num_heads == 2
@@ -524,9 +502,9 @@ def test_authored_mean_can_bind_descriptor_value(authored_pair: AuthoredPair, ki
     """Normal compiled reset/WAIT observations expose selected binding, without state injection."""
     pair = authored_pair
     if kind == "token_set":
-        model = NetworkFactory.build_token_set(pair.config, pair.action_dim, pair.spec)
+        model = NetworkFactory.build(pair.config, obs_dim=pair.spec.total_dims, action_dim=pair.action_dim, token_spec=pair.spec)
     else:
-        model = _factory(kind, pair.spec, "mean", pair.config.token_encoder, pair.action_dim)
+        model = _factory(kind, pair.spec, "mean", pair.config.encoder.row_encoder, pair.action_dim)
     _set_feature(model.encoder, pair.spec, "interaction_mlp", authored=True)
     for observation in (pair.first, pair.second):
         pooled = model.encoder.pooled_embedding(observation)
@@ -548,50 +526,14 @@ def test_authored_mean_can_bind_descriptor_value(authored_pair: AuthoredPair, ki
             assert torch.count_nonzero(other) == 0
 
 
-@pytest.mark.parametrize("kind", ["encoder", "token_set", "recurrent"])
-@pytest.mark.parametrize("aggregator", ["mean", "attention"])
-def test_linear_mean_is_preserved(kind: str, aggregator: str) -> None:
-    """The additive route must preserve old initialization/state and the truthful mean alias."""
+def test_linear_mean_remains_an_affine_pool():
     spec = _toy_spec()
-    model_class = {"encoder": TokenSetEncoder, "token_set": TokenSetQNetwork, "recurrent": RecurrentTokenQNetwork}[kind]
-    arguments = _arguments(kind, spec, aggregator, 3)
-    with torch.random.fork_rng(devices=[]):
-        torch.manual_seed(1701)
-        old = model_class(**arguments)
-        torch.manual_seed(1701)
-        selected = _new_model(kind, spec, aggregator, "linear", None, 3)
-        if kind != "encoder":
-            torch.manual_seed(1701)
-            omitted = _factory(kind, spec, aggregator, None, 3)
-            torch.manual_seed(1701)
-            explicit = _factory(kind, spec, aggregator, TokenEncoderOptions(mode="linear"), 3)
-            for control in (omitted, explicit):
-                assert control.state_dict().keys() == old.state_dict().keys()
-                for key, tensor in old.state_dict().items():
-                    assert torch.equal(tensor, control.state_dict()[key]), key
-    assert selected.state_dict().keys() == old.state_dict().keys()
-    for key, tensor in old.state_dict().items():
-        assert torch.equal(tensor, selected.state_dict()[key]), key
-    omitted_options, origin = resolve_token_encoder(None)
-    assert omitted_options.mode == "linear" and omitted_options.hidden_width is None
-    assert origin == "bac-options-v1: omitted token_encoder retains linear"
+    encoder = _new_model("encoder", spec, "mean", "linear", None, 3)
     observations = torch.tensor([[1, 0.25, 0, 1, 0.75, 0], [1, 0.75, 0, 1, 0.25, 0]], dtype=torch.float32)
-    old_encoder, selected_encoder = _encoder(old), _encoder(selected)
-    torch.testing.assert_close(old_encoder(observations), selected_encoder(observations), rtol=0, atol=0)
-    if kind == "token_set":
-        torch.testing.assert_close(old(observations), selected(observations), rtol=0, atol=0)
-    elif kind == "recurrent":
-        sequence = observations.unsqueeze(0)
-        old_q, old_h = old(sequence, old.initial_hidden(1, sequence.device))
-        new_q, new_h = selected(sequence, selected.initial_hidden(1, sequence.device))
-        torch.testing.assert_close(old_q, new_q, rtol=0, atol=0)
-        for first, second in zip(old_h, new_h, strict=True):
-            torch.testing.assert_close(first, second, rtol=0, atol=0)
-    if aggregator == "mean":
-        _set_feature(old_encoder, spec, "linear", authored=False)
-        expected = torch.zeros(2, 16)
-        expected[:, 0] = 1.0
-        torch.testing.assert_close(old_encoder(observations), expected, rtol=0, atol=0)
+    _set_feature(encoder, spec, "linear", authored=False)
+    expected = torch.zeros(2, 16)
+    expected[:, 0] = 1.0
+    torch.testing.assert_close(encoder(observations), expected, rtol=0, atol=0)
 
 
 @pytest.mark.parametrize("kind", ["token_set", "recurrent"])
@@ -600,7 +542,11 @@ def test_linear_mean_is_preserved(kind: str, aggregator: str) -> None:
 def test_semantic_permutation_absence_and_memory(authored_pair: AuthoredPair, kind: str, aggregator: str, mode: str) -> None:
     """Moving context with rows preserves semantics; absence cuts both MLP layers; memory stays real."""
     pair = authored_pair
-    declaration = TokenEncoderOptions(mode=mode, hidden_width=1 if mode == "interaction_mlp" else None)
+    declaration = (
+        InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1)
+        if mode == "interaction_mlp"
+        else LinearRowEncoderConfig(mode="linear")
+    )
     model = _factory(kind, pair.spec, aggregator, declaration, pair.action_dim)
     _set_feature(model.encoder, pair.spec, mode, authored=True)
     target_spec, permuted = _semantic_permutation(pair.spec, pair.first)

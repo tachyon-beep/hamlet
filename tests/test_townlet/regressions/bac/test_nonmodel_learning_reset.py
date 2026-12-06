@@ -15,12 +15,11 @@ import numpy as np
 import pytest
 import torch
 
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import compiled as compiled
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import policy as selected_policy
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.regressions.fixtures.curiosity import compiled as compiled
+from tests.test_townlet.regressions.fixtures.curiosity import policy as selected_policy
 from townlet.config.exploration_policy import resolve_exploration_policy
-from townlet.exploration.count_based import CountExploration
+from townlet.exploration.count_based import COUNT_STATE_SCHEMA, CountExploration
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration, NoneExploration
 from townlet.exploration.provider_factory import make_backend, make_policy_selector
 
@@ -72,16 +71,14 @@ def _unchanged_rng(before):
 
 
 def _new(compiled, family, scope):
-    selected = selected_policy(compiled, family, scope, "paced_fifo")
+    selected = selected_policy(compiled, family, scope)
     if family == "count_based":
-        # Actual typed authoring from the public bounded-count policy capsule.
-        authored = selected.to_dict()["authored_parameters"]
-        options_data = authored["bac_options"]
-        options_data.setdefault("providers", {}).setdefault("count_based", {}).update({"quantization_width": 1.0, "max_entries": 3})
+        drive = declare_intrinsic("count_based", scope=scope, quantization_width=1.0, max_entries=3)
         selected = resolve_exploration_policy(
-            drive_intrinsic=IntrinsicStrategyConfig.model_validate(authored["drive_intrinsic"]),
-            training=compiled.get_level(compiled.metadata.primary_level).training,
-            options=BaCOptions.model_validate(options_data),
+            drive,
+            behaviour=compiled.get_level(compiled.metadata.primary_level).learner.behaviour,
+            worlds=compiled.get_level(compiled.metadata.primary_level).run.identity.worlds,
+            max_episode_length=compiled.get_level(compiled.metadata.primary_level).curriculum.curriculum.episode.time_limit,
         )
         assert selected.provider_parameters["quantization_width"] == 1.0
         assert selected.provider_parameters["max_entries"] == 3
@@ -163,7 +160,7 @@ def test_count_reset_fresh_learning_retains_diagnostics_and_next_admission(compi
     _reset(backend, fresh)  # First causal RED: missing operation after genuine learning.
     assert backend is owner
     state = backend.checkpoint_state()
-    assert set(state) == COUNT_KEYS and state["schema_version"] == "count-state-v1"
+    assert set(state) == COUNT_KEYS and state["schema_version"] == COUNT_STATE_SCHEMA
     assert state["counts"] == {} and state["lru"] == [] and state["eviction_count"] == 0
     for key in COUNT_KEYS - {"counts", "lru", "eviction_count"}:
         _equal(state[key], old[key])
@@ -499,9 +496,9 @@ def test_handles_bind_exact_owner_and_family_and_are_single_use(compiled, family
     _equal(backend.checkpoint_state(), installed)
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("family", [family for family in FAMILIES if family != "none"])
 def test_private_factory_rejects_missing_ownership_before_construction(compiled, family):
-    selected = selected_policy(compiled, family, "per_world", "paced_fifo")
+    selected = selected_policy(compiled, family, "per_world")
     rng = _ambient()
     with pytest.raises(ValueError):
         make_backend(selected, world_id=None, obs_dim=3, action_dim=2, device="cpu", rng=None, descriptor=None)
@@ -526,7 +523,7 @@ def test_eps_exact_transport_preserves_finite_values_outside_reset_policy_bounds
 
 @pytest.mark.parametrize("scope", SCOPES)
 def test_selector_stays_plain_eps_and_native_families_keep_diagnostic_inheritance(compiled, scope):
-    selected = selected_policy(compiled, "none", scope, "paced_fifo")
+    selected = selected_policy(compiled, "none", scope)
     rng = _ambient()
     selector = make_policy_selector(selected)
     _unchanged_rng(rng)

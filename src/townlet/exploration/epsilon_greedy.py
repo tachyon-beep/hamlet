@@ -78,6 +78,8 @@ class EpsilonGreedyExploration(ExplorationStrategy):
         q_values: torch.Tensor,  # [batch, num_actions]
         agent_states: BatchedAgentState,
         action_masks: torch.Tensor | None = None,  # [batch, num_actions] bool
+        *,
+        draws: torch.Tensor,  # [batch, 2] per-row selection uniforms: explore, choice
     ) -> torch.Tensor:
         """
         Select actions with epsilon-greedy strategy and action masking.
@@ -94,6 +96,7 @@ class EpsilonGreedyExploration(ExplorationStrategy):
             q_values=q_values,
             epsilons=agent_states.epsilons,
             action_masks=action_masks,
+            draws=draws,
         )
 
     def compute_intrinsic_rewards(

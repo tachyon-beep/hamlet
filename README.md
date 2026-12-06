@@ -14,8 +14,8 @@ running, trainable experiment without writing an environment subclass, observati
 reward-function class. The currently supported declarations implement part of that vision;
 broader cognition, world modeling and authoring experiences remain unfinished.
 
-The survival world in `configs/default_curriculum` — eight meters, fourteen affordances and an
-8×8 grid — is the demonstration, rather than the limit of the intended product.
+The survival worlds in `configs/default_curriculum` — eight meters, fourteen declared
+affordances, and 3×3, 7×7 or 8×8 grids — illustrate the framework's authoring model.
 
 ## Status and verification
 
@@ -67,65 +67,76 @@ A conventional pack layout is:
 ```text
 configs/default_curriculum/
   experiment.yaml       # declared levels and experiment identity
-  stratum.yaml          # pack-wide spatial topology and capabilities
+  stratum.yaml          # pack-wide space kind and movement
   environment.yaml      # meter types, cascade/modulation graphs, affordance vocabulary
-  actions.yaml          # substrate/custom actions, writes and labels
-  brain.yaml            # architecture, optimizer, loss, Q-learning and replay
+  actions.yaml          # custom actions, writes and labels
+  brain.yaml            # encoder, memory and head only
   variables.yaml        # canonical state, policies and item profiles
   items.yaml            # optional item catalog
   effects.yaml          # optional effect catalog
   transition_rules.yaml # optional per-tick transition rules
   presentation.yaml     # optional display metadata (discovered by content)
   levels/<level>/
-    curriculum.yaml     # vision and temporal configuration
+    arena.yaml          # geometry, affordance placement and spawn (spatial only)
+    curriculum.yaml     # episode time limit, enabled world features, vision and clock
     bars.yaml           # meters, bounds and cascades
-    affordances.yaml    # costs, interactions, hours and placement
+    affordances.yaml    # costs, interactions and hours
     drive.yaml          # reward declarations
-    training.yaml       # training controls and enabled actions
+    terminals.yaml      # optional episode-ending predicates
+    learner.yaml        # algorithm, optimizer, loss, replay, update, behaviour
+    run.yaml            # identity and output envelope
+    evaluation.yaml     # held-out evaluation protocol
     brain.yaml          # optional COMPLETE replacement brain
-    items.yaml          # optional level item appearances
+    items_appearance.yaml # optional level spawn rules
 ```
 
 This tree is a convention, not the compiler's discovery rule. The required pack families are
 experiment, stratum, environment, actions, brain and variables; the required level families are
-curriculum, bars, affordances, drive and training. Pack catalogs cannot be moved to level scope.
-A level brain replaces the complete pack brain; partial patches are not supported. Training
-overrides five effective-brain scalars: gamma, target-update frequency, Double DQN, learning
-rate and replay capacity.
+curriculum, bars, affordances, drive, learner, run and evaluation. Levels can also declare
+[terminals](docs/config-schemas/terminals.md), with per-terminal payments in the drive. Spatial levels
+require an arena. Aspatial levels refuse it. Pack catalogs cannot be moved to level scope.
+A level brain replaces the complete pack brain; partial patches are not supported. Gamma,
+target-update frequency, Double DQN, learning rate and replay capacity are declared in the
+level's [learner declaration](docs/config-schemas/learner.md) only.
 
 ### Spatial configuration
 
-The current `configs/default_curriculum/stratum.yaml` is:
+The pack's `stratum.yaml` fixes what kind of space it uses and how agents move.
+For example, `configs/default_curriculum/stratum.yaml` declares:
 
 ```yaml
 stratum:
-  version: "1.0"
-
   substrate:
     type: grid
-
     grid:
       topology: square
-      width: 8
-      height: 8
-
-      boundary: clamp
-
       distance_metric: manhattan
-
       diagonals: true
-
-  vision_support: both
-
   temporal_support: enabled
 ```
 
-The stratum is pack-wide. Changing it changes every level's spatial execution; a stratum
-declaration at level scope is refused. The current vocabulary includes square/cubic grids, GridND,
-continuous spaces and aspatial worlds, with family-specific support boundaries. Coordinate and
-egocentric normalization are canonical; the deleted `observation_encoding` and
-`observation_mode` selectors are not accepted. The live viewer supports a narrower surface than
-the compiler; a declared spatial mode does not imply that it has a complete renderer.
+Each spatial level declares its extent, boundaries, affordance placement and
+spawn in `levels/<level>/arena.yaml`. For example, `configs/test/items_smoke` uses
+this 5×5 arena with one enabled affordance:
+
+```yaml
+arena:
+  axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}]
+  placement:
+    resample: every_episode
+    affordances:
+      energy_station: {type: fixed, at: [1, 1]}
+  spawn: {type: random, avoid_affordances: false}
+```
+
+A grid can declare a different size or boundary on each axis. A continuous
+arena declares one `[low, high]` pair per axis in `bounds` and a `boundary` mode.
+Placement must cover exactly the affordances in `curriculum.enabled_affordances`.
+See [arena declarations](docs/config-schemas/declarations.md#level-arenas) for the
+random placement form.
+Changing an arena affects only its level and does not change the pack's movement
+vocabulary. Coordinate and egocentric normalization follow the selected arena.
+The live viewer supports fewer spatial families than the compiler.
 
 Trial 001 records a historical substrate-swap witness: the survival rules were moved to a
 six-dimensional grid through configuration, without source changes. That establishes a specific
@@ -209,7 +220,6 @@ The current L1 `drive.yaml` is:
 
 ```yaml
 drive:
-  version: '1.0'
   modifiers:
     energy_crisis:
       bar: energy
@@ -240,7 +250,6 @@ drive:
     apply_modifiers:
     - energy_crisis
     adaptive_config:
-      enabled: true
       threshold: 100.0
       decay_rate: 0.995
       min_weight: 0.01
@@ -255,18 +264,22 @@ drive:
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true
 ```
 
 Rewards are configured rather than supplied through a `RewardStrategy` subclass. This declared
-surface is not fully implemented: `composition.normalize` and `composition.clip` are accepted
-but inert, and intrinsic strategy selection has unfinished integration. A parsed declaration is
+surface is not fully implemented: intrinsic strategy selection has unfinished integration. A parsed declaration is
 not proof that every field affects execution. See [DAC](docs/config-schemas/drive_as_code.md).
 
-The five default levels share meter, affordance and reward declarations. Partial visibility in
-L2 and active time in L3 change runtime behavior while preserving the compiled token layout.
-Their names do not establish five distinct curricula or five qualified learning outcomes.
+The five default levels share the meter and affordance vocabularies, but differ in what they
+deploy and how they play. L0_0 deploys only SLEEP and pins every meter except energy.
+Its 3×3 arena ships the multiplicative drive for the Low Energy Delirium lesson. L0_5
+deploys SLEEP, EAT, WORK and DOCTOR on 7×7 with L1's meter dynamics, and its drive suppresses
+intrinsic reward below 0.2 energy. The clean A/B uses L0_0's world with L0_5's
+`drive.yaml` as the treatment, a one-file swap. The behavioural contrast is unmeasured,
+pending the lean learning check (#8). See [Low Energy Delirium](docs/teachable_moments/low_energy_delerium.md).
+
+Partial visibility in L2 and active time in L3 change runtime behavior while preserving
+the compiled token layout.
 
 ## Install
 
@@ -307,21 +320,67 @@ uv run python -m townlet.universe inspect configs/default_curriculum \
 `--primary-level` is required for compile/validate and directory inspection. Compilation builds
 all world levels, with one cache artifact per selected primary level:
 `<pack>/.compiled/universe-<level>.msgpack`. The top-level effective brain is primary-level scoped.
-At `6475cc5b` the compiled artifact schema is **1.40**; any other version and missing policies
-refuse. This is separate from authored declaration versions and checkpoint format **9**.
+Compiled artifacts and training checkpoints have independently versioned contracts. Stale formats refuse.
 
-Train using the pack root:
+Set `WORLD_ROSTER` to the authored world-roster-v1 JSON file for the run, then train using the pack root.
 
 ```bash
 uv run scripts/run_demo.py --config configs/default_curriculum \
-    --level L1_full_observability --episodes 10000 --inference-port 8766
+    --world-roster "$WORLD_ROSTER" --level L1_full_observability --episodes 10000 --inference-port 8766
 ```
 
-`--level` and `--inference-port` are required. The unified launcher runs training and a WebSocket
+`--world-roster`, `--config`, `--level` and `--inference-port` are required. The unified launcher runs training and a WebSocket
 viewer backend in one process. Artifacts go under
-`runs/<run_metadata.output_subdir>/<timestamp>/`: checkpoints with digest sidecars, a metrics
+`runs/<run.envelope.output_subdir>/<timestamp>/`: checkpoints with digest sidecars, a metrics
 database, TensorBoard data, logs and a config snapshot. This command is a wired entry point;
 the current checkpoint did not run a new end-to-end training/browser campaign.
+
+### Resume training at a completed batch
+
+Use the original config pack, selected level and ordered roster. Set `CHECKPOINT_ROOT` to the original checkpoint directory and `METRICS_DB` to the original metrics database. Verify both paths belong to the intended run before launching. Omitting the existing database can select a fresh run.
+
+```bash
+uv run scripts/run_demo.py --config "$PACK" --level "$LEVEL" \
+    --world-roster "$WORLD_ROSTER" --checkpoint-dir "$CHECKPOINT_ROOT" \
+    --metrics-db "$METRICS_DB" --inference-port 8766
+```
+
+The metrics database's run sidecar identifies the run. The highest numbered checkpoint in that
+run's namespace determines the resume boundary. If that file is corrupt or missing according
+to the database's checkpoint frontier, the runner refuses instead of falling back. Resume
+removes database rows, recordings and TensorBoard event segments past the checkpoint before
+training continues. Each half can move independently. Keep the metrics database with its run
+sidecar, recording index and TensorBoard directory, and keep the checkpoint store with its
+digest sidecars and recording files. The seven pack and eight level resume hashes cover
+network, learner, drive, curriculum, run identity and the existing world declarations.
+`run.identity.episodes` sets the declared horizon. `--episodes` only sets the launch
+stop bound. Checkpoint cadence and recording settings can change on resume. Truncation uses
+the saved recording settings and files on disk before the new envelope takes effect.
+`output_subdir` only names a new server launch folder. Evaluation has its own identity
+and does not gate learner resume.
+
+A launch takes the database and checkpoint-store writer locks and validates every sink before it
+changes any of them, so a refused launch leaves both halves unchanged apart from lock files.
+Reopening a run that has already ended, whether on a failed declared horizon, its episode limit or its
+environment-step budget, changes nothing.
+
+To deliberately discard progress, add `--rewind-to-sequence N` for an existing checkpoint
+sequence. Do not delete checkpoints by hand. A TensorBoard instance that already read the
+discarded events needs a restart to forget them.
+
+A checkpoint at the `INITIAL` boundary (a zero-work stop) resumes at episode 0. A completed checkpoint resumes at the next
+episode and restores model, optimizer, replay, learning clocks and world state. An open
+episode interrupted by shutdown or an exception is not checkpointed. On reaching the
+declared horizon the run checkpoints its zero-update verdict,
+so reopening does not replay the last episode or train past a failed horizon.
+
+For prioritized replay with `priority_beta_annealing` enabled, importance-sampling beta anneals linearly with completed batch episodes over the declared `training.training_loop.max_episodes`. An `--episodes` override or any other stop bound does not change that horizon, so stopping a run and extending it anneals exactly as one uninterrupted run does. Updates in the last declared episode sample at one step short of 1.0, and beta reaches 1.0 once the declared episodes have completed. With annealing disabled, beta stays at its initial value.
+
+Configure `training.training_loop.checkpointing.interval` in completed batches.
+The runner does not publish a bootstrap checkpoint. It publishes at the declared
+interval and on a clean stop. A zero-work stop can publish a final checkpoint
+whose boundary is `INITIAL` and whose completed count is zero. Failed open
+episodes do not get a final publication.
 
 The frontend runs separately:
 
@@ -343,14 +402,10 @@ uv run python -m townlet.demo.live_inference <checkpoint_dir> 8766 0.2 10000 \
 
 Training resume and serving share an identity gate. Before loading weights it checks the
 checkpoint format version, VFS, action count, the architecture-appropriate token/layout
-contract, the reward (`drive`) hash, the effective brain, the five per-level content hashes
-(`curriculum`, `bars`, `affordances`, `training`, nullable `items_appearance`), the seven
-pack-scope content hashes (`experiment`, `stratum`, `environment`, `actions`, nullable `items`,
-`variables`, nullable `effects`) and the selected primary level. Every mismatch refuses, with one
-explicit exception: a VFS mismatch under `--force-new-vfs` starts a fresh run instead of
-resuming. An effect body or a level's spawn rules refuse resume too (they were outside every
-gate until 2026-10-31), and a `stratum.yaml` edit such as `boundary: clamp -> wrap` refuses
-even though no level hash moves. Resume restores persistent-lifetime VFS state and the random
+contract, the selected primary level, seven pack hashes, and nine level hashes
+including the effective brain, reward and arena. A mismatch refuses ordinary resume.
+For example, changing one boundary in a level's arena refuses resume on `arena_hash`
+without moving `stratum_hash`. Resume restores persistent-lifetime VFS state and the random
 draw state (run seed and episode counter).
 Permission-only changes in ordinary or qualified item state move variable/VFS identity and
 refuse exact resume; so does a hidden variable's `semantic_type` (through
@@ -367,15 +422,15 @@ a split across files moves it while every semantic hash stays put; a comment edi
 | --- | --- | --- |
 | Compiler | Nested declaration discovery, typed/scoped validation, compiled token and transition products, cache and CLI | Not every authored failure is yet a complete structured diagnostic; some command lowering remains runtime-owned |
 | Strata | Multiple spatial families and vectorized torch state | Edge/action/renderer semantics are uneven across families |
-| Universe as Code | Meters, affordances, effects, items, variables, rewards and transition programs | Some accepted settings and lifecycle/item semantics remain incomplete |
-| Brain as Code | `feedforward`, `dueling`, `token_set`, token-native `recurrent`; optimizer/loss/network factories and declared replay configuration | Cognitive topology, personality, goals, panic/compliance and think-loop graph are not implemented |
+| Universe as Code | Meters, affordances, effects, items, variables, rewards, terminals and transition programs | Some accepted settings and lifecycle/item semantics remain incomplete |
+| Brain as Code | Composable encoder, memory and Q-head with independent learner, run and evaluation declarations | Cognitive topology, personality, goals, panic/compliance and think-loop graph are not implemented |
 | Observation | Seven typed token families, compact serialization, masked publishers, policy-authorized registry/item plans | Agent-token capacity is zero by construction: the batch is independent single-agent worlds and agents-per-world cannot be declared; held-item/locality relationships are incomplete |
 | Integration/UX | Training, checkpoints, live server, Vue observer and recording machinery | Experiment controls, terminal lanes, randomness isolation, model handoff and browser journeys need further qualification |
 
 T15 learner changes (2026-11-02) cover recorded historical legality, backend readiness,
 recurrent objectives and finite TD telemetry. T16 runner wiring consumes the canonical effective
 brain, resolved replay policy and declared warmup, with an explicit fresh PER sampling stream
-and vector-tick beta horizon. [BAC status](docs/remediation/bac/STATUS.md) records package
+and a beta horizon measured in declared episodes. [BAC status](docs/remediation/bac/STATUS.md) records package
 qualification and remaining native/runtime/learning requirements. These bounded notes do not
 refresh the broader dated source/CI review above.
 
@@ -385,16 +440,13 @@ The RNG custody core provides scoped CUDA admission, idle enrollment and immutab
 
 R113's historical checkpoint records 1,203 PASS / 2 affected-replay peer-wait FAIL across 1,205 distinct cases. The test-only peer-observer repair is qualified at R115 on 54 unique affected-replay cases. R116 closes the bounded cold-import gap with five actual strict cases plus core 89, activation 67 and producer 840: 1,001 unique PASS, with 31 children included. Counts from different candidates are not added. Full B, B6 post-poison GPU capability, actual parent outcome ownership/lock handoff, recurrent and ordinary-runner integration, real one-/two-GPU qualification, global typing, full/default suites, coverage ≥70%, slow/learning checks, fresh final reviews and exact-final-remote CI remain open. The offered 16-worker CUDA server has no established access or GPU topology. P0 common transport adoption supplies no hardware or application qualification. Programme accounting remains 28 qualified / 38 remaining / 66 total. This remains unreleased work in progress. See [BAC status](docs/remediation/bac/STATUS.md) for current evidence and retained failures.
 
-The bounded CPU manual physical component now supports genuine stepping, temporal DAC work, delayed-command routing and authentic retirement. R148 records 212 PASS / 3 FAIL across 215 integrated cases, including all 34 manual cases; three causal passes overlap, and five independent adversarial cases pass with an actual fork witness. The three failures belong to the known G4 replay-lineage path and overlap the earlier 18 restore obligations. Packet F, C3, full RNG/device/outer-completion integration and actual hardware remain required. Global mypy still fails with 12 diagnostics. The P1 ASCII repair is boundedly adopted; P2 repair GREEN and repinning remain unrun, and P4 remains qualified against old P1 d91d only. Work is paused at the user’s request; the [pause handoff](docs/remediation/bac/PAUSE-HANDOFF-WIP25.md) records exact pins and resume steps. Accounting stays 28 qualified / 38 remaining / 66 total; see the [WIP25 evidence index](docs/remediation/bac/EVIDENCE-INDEX.md) for exact source identities, preserved failures and open gates.
+The bounded CPU manual physical component now supports genuine stepping, temporal DAC work and delayed-command routing. R148 records 212 PASS / 3 FAIL across 215 integrated cases, including all 34 manual cases; three causal passes overlap, and five independent adversarial cases pass with an actual fork witness. The three failures belong to the known G4 replay-lineage path and overlap the earlier 18 restore obligations. Packet F, C3, full RNG/device/outer-completion integration and actual hardware remain required. Global mypy still fails with 12 diagnostics. The P1 ASCII repair is boundedly adopted; P2 repair GREEN and repinning remain unrun, and P4 remains qualified against old P1 d91d only. Work is paused at the user’s request; the [pause handoff](docs/remediation/bac/PAUSE-HANDOFF-WIP25.md) records exact pins and resume steps. Accounting stays 28 qualified / 38 remaining / 66 total; see the [WIP25 evidence index](docs/remediation/bac/EVIDENCE-INDEX.md) for exact source identities, preserved failures and open gates.
 
-T17 token-set and recurrent factories consume the declared `linear` or `interaction_mlp`
-row encoder before either `mean` or `attention` pooling. Interaction jointly encodes each
-row's descriptor and live payload through Linear → ReLU → Linear with an explicit positive
-hidden width. Omission uses the central versioned linear resolution; the retained direct
-constructors continue to select linear. Linear mean retains its descriptor/value association
-limitation and remains selectable. See [encoder options](docs/remediation/bac/options.md#encoder-declaration-and-preservation)
-and [BAC architecture](docs/architecture/BAC.md#22-architecture-selection) for construction and
-learned-state/context contracts.
+The token-set encoder requires a `linear` or `interaction_mlp` row encoder before
+`mean` or `attention` pooling. Interaction encodes each row's descriptor and live
+payload jointly, with a required hidden width. A linear encoder followed by mean
+pooling cannot distinguish some descriptor/value reassignments. The
+[brain reference](docs/config-schemas/brain.md) describes all three network slots.
 
 T19 exposes caller-bound `LaneOutcome` snapshots and an immutable global `ClockLedger`.
 Current programmatic population rollout uses an actual world reservation, owned reset record
@@ -447,7 +499,7 @@ The public harness compares the preserved oracle and current implementation usin
 pack/level/seed/device inputs:
 
 ```bash
-uv run python -m townlet.oracle.harness --cell default_curriculum:L0_0_minimal
+uv run python -m townlet.oracle.harness --cell default_curriculum:L1_full_observability
 ```
 
 It creates or verifies a detached oracle worktree under `.oracle/`, runs both sides in separate
@@ -455,7 +507,8 @@ processes, and writes reports under `runs/differential/<run-id>/`. The sides rea
 explicit pack roots: frozen `oracle_fixtures/` and live `configs/`. `--scripted` replays the old
 side's actions on the new side.
 
-The matrix declares ten CPU cells and ten CUDA cells. CUDA rows explicitly skip when not enabled.
+The matrix declares eight CPU cells and eight CUDA cells. CUDA rows explicitly skip when not enabled.
+L0_0 and L0_5 are outside the matrix because their authored content now differs from the oracle.
 Acceptance compares observation, action, reward and done streams plus provenance hashes. A
 registered divergence must match its declared field/stream/crash shape; unexplained differences,
 stale allowances and empty or all-skipped runs fail. A registered observation difference does

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_replay_cuda_producer.py::test_dto_metadata_copy_inventory_is_pure_and_complete[per-position]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "family = 'per', field = 'position'\nsimulated_cuda = <test_replay_cuda_producer._SimCUDA object at 0x7f1db76f5350>\n\n    @pytest.mark.parametrize(\n        \"family,field\", [(\"flat\", \"position\"), (\"flat\", \"size\"), (\"per\", \"position\"), (\"per\", \"size_current\"), (\"per\", \"priorities\")]\n    )\n    def test_dto_metadata_copy_inventory_is_pure_and_complete(family: str, field: str, simulated_cuda: _SimCUDA) -> None:\n        owner = _owner(family, torch.device(\"cpu\"))\n        _push(owner, _rows(), recorded=True)\n        before = owner.serialize()\n        dto = owner.validate_serialized(before, expected_obs_dim=2)\n        malformed = replace(dto, **{field: _CUDAData(torch.tensor(1, dtype=torch.int64), 2)})\n        _, devices = _metadata_plan(owner, \"materialize_validated\", (malformed,), True, simulated_cuda)\n>       assert devices == (2,), \"Owned DTO reconstruction clones this malformed metadata before refusing it\"\nE       AssertionError: Owned DTO reconstruction clones this malformed metadata before refusing it\nE       assert () == (2,)\nE         \nE         Right contains one more item: 2\nE         Use -v to get more diff\n\ntests/test_townlet/regressions/bac/test_replay_cuda_producer.py:1450: AssertionError",
-  "candidate_tree": "f627cc1f54814e19b278e312b54635d6b861a089"
-}

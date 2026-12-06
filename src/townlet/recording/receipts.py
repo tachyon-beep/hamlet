@@ -67,7 +67,7 @@ class RecordingTicket:
 @dataclass(frozen=True)
 class RecordingReceipt:
     ticket: RecordingTicket
-    status: Literal["persisted", "not_selected", "failed"]
+    status: Literal["persisted", "not_selected", "discarded", "failed"]
     path: Path | None
     index_id: int | None
     error: Exception | None

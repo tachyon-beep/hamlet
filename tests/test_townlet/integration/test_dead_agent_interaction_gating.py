@@ -114,16 +114,29 @@ def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_u
     assert env.interaction_progress[1].item() == 0, "dead agent made multi-tick progress"
 
 
-def test_a_live_agent_keeps_its_affordance_tracking_when_only_dead_agents_interact(universe):
-    # The trigger-condition lock: gating the whole INTERACT block on the
-    # dones-filtered mask would change *which ticks call*
-    # _update_affordance_tracking.  The two-name form keeps the trigger on
-    # intent, so a tick where only a dead agent intends INTERACT still clears
-    # the live agent's stale tracking.  Green on current production code; red
-    # under the one-term "simplification".
+def test_interact_intent_still_triggers_tracking_on_the_action_tick(universe, monkeypatch):
     env, step = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
-    info = step(torch.tensor([env.action_ids["INTERACT"], env.action_ids["WAIT"]], dtype=torch.long)).info
-    assert info["successful_interactions"].get(0) == "WORK", "vacuity: live agent did not interact"
-    assert env._last_affordances[0] == "WORK", "vacuity: tracking did not record the live interaction"
-    step(torch.tensor([env.action_ids["WAIT"], env.action_ids["INTERACT"]], dtype=torch.long))
-    assert env._last_affordances[0] is None, "tracking went stale: a dead-only INTERACT tick must still run _update_affordance_tracking"
+    track = env._update_affordance_tracking
+    calls = []
+
+    def record_tracking(successes):
+        calls.append((env.global_tick, successes.copy()))
+        track(successes)
+
+    monkeypatch.setattr(env, "_update_affordance_tracking", record_tracking)
+    wait = env.action_ids["WAIT"]
+    interact = env.action_ids["INTERACT"]
+    start_tick = env.global_tick
+
+    info = step(torch.tensor([interact, wait], dtype=torch.long)).info
+    assert info["successful_interactions"] == {0: "WORK"}
+    assert env._last_affordances[0] == "WORK"
+    assert calls == [(start_tick, {0: "WORK"})]
+
+    info = step(torch.tensor([wait, interact], dtype=torch.long)).info
+    assert info["successful_interactions"] == {}
+    assert env._last_affordances[0] is None
+    assert calls == [(start_tick, {0: "WORK"}), (start_tick + 1, {})]
+
+    step(torch.tensor([wait, wait], dtype=torch.long))
+    assert calls == [(start_tick, {0: "WORK"}), (start_tick + 1, {})]

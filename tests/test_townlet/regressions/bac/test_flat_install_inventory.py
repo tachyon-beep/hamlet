@@ -1,4 +1,4 @@
-"""Flat replay installation inventories one issued payload and the archives it merges."""
+"""Flat replay installation inventories exactly one issued payload."""
 
 import pytest
 from test_replay_rng_custody import _flat, _per
@@ -15,8 +15,8 @@ def test_install_inventory_excludes_unselected_staging_and_replaced_rows(priorit
     material = owner._prepared_payload(selected)
 
     def inspect(values):
-        assert len(values) == 2
-        assert values[0] is material and values[1] is owner._historical_archives
+        assert len(values) == 1
+        assert values[0] is material
         return ()
 
     monkeypatch.setattr(owner, "_replay_cuda_devices", inspect)

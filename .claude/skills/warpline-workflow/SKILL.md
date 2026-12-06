@@ -13,8 +13,7 @@ description: >
 
 warpline is the federation's **temporal / change-impact authority** — "if I touch
 X, what breaks, and what must I re-verify?". It owns temporal change facts and
-dated edge snapshots; it does NOT own current structure (loomweave), work state
-(filigree), trust policy (wardline), or governance (legis).
+dated edge snapshots. Wardline owns trust policy and Legis owns governance.
 
 ## The tools (endorsed name / short shim — identical schema+data)
 
@@ -28,14 +27,13 @@ dated edge snapshots; it does NOT own current structure (loomweave), work state
   entity; reports `sei_resolution` only, never lineage.
 - `warpline_entity_churn_count_get` / `churn` — per-entity change-event counts.
 - `warpline_edge_snapshot_capture` / `capture_snapshot` — the only mutating tool;
-  captures dated loomweave edges into `.weft/warpline/`. Run when impact/reverify
-  reports `NO_SNAPSHOT` and loomweave is available.
+  records available edges in `.weft/warpline/`.
 
 ## Typical loop
 
 1. `changed` (rev_range, e.g. `HEAD~1..HEAD`) → read `next_actions`.
 2. `reverify` (or `blast_radius`) with the suggested arguments.
-3. If `completeness: NO_SNAPSHOT`, run `capture_snapshot`, then retry.
+3. If `completeness: NO_SNAPSHOT`, inspect affected callers in the checkout.
 
 ## Reading the answer honestly
 
@@ -45,7 +43,7 @@ dated edge snapshots; it does NOT own current structure (loomweave), work state
 - `enrichment` is a CLOSED vocab: `present` / `absent` (peer present, no fact) /
   `unavailable` (peer unreachable). Sibling absence is explicit, **never** an
   implied clean/allowed state. warpline never gates — its facts are advisory.
-- Every entity carries both `locator` and `sei` (`loomweave:eid:...`, opaque).
+- Every entity carries both `locator` and an opaque `sei` when available.
 - Every response is `meta.local_only: true`, `peer_side_effects: []`.
 
 ## References (progressive disclosure)

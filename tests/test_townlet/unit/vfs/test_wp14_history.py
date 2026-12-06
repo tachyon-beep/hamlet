@@ -78,9 +78,9 @@ def _env(universe, num_agents: int = 2, level: str = LEVEL):
 
 
 def _history_parent(pack):
-    path = pack / "levels" / LEVEL / "training.yaml"
+    path = pack / "levels" / LEVEL / "run.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["population"]["size"] = 2
+    data["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     parent = build_authored_parent(pack, ("history-0", "history-1"), level_name=LEVEL)
     parent.enter()
@@ -477,10 +477,10 @@ def test_l5_time_since_last_sleep_counts_ticks_since_energy_last_rose() -> None:
     universe = _compile(L5, level=L5_LEVEL)
     assert universe.vfs_history_spec == {"bar.energy": 1, "vfs.time_since_last_sleep": 1}
     env, step = _env(universe, level=L5_LEVEL)
-    sleep = env.affordances["SLEEP"]
+    sleep = env.affordance_layout["SLEEP"]
     targets = env.positions.clone()
-    targets[0] = sleep[0] if sleep.dim() > 1 else sleep
-    occupied = {tuple((p[0] if p.dim() > 1 else p).tolist()) for p in env.affordances.values()}
+    targets[0] = sleep[0]
+    occupied = {tuple(pos[0].tolist()) for _, pos in env.affordance_layout.items()}
     targets[1] = torch.tensor(next((x, y) for x in range(7, -1, -1) for y in range(7, -1, -1) if (x, y) not in occupied))
     walk_to_positions(env, step, targets)
     wait, interact = _action(env, "WAIT"), _action(env, "INTERACT")

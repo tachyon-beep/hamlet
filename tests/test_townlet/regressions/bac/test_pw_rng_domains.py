@@ -18,12 +18,13 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import RNDOptions
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
 from townlet.exploration import rng_custody
 from townlet.exploration import world_curiosity_state as ws
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.icm import ICMExploration
-from townlet.exploration.rnd import RNDExploration
+from townlet.exploration.adaptive_intrinsic import ADAPTIVE_STATE_SCHEMA, AdaptiveIntrinsicExploration
+from townlet.exploration.icm import ICM_STATE_SCHEMA, ICMExploration
+from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA, RNDExploration
 
 KINDS = ("rnd", "icm", "adaptive_rnd")
 
@@ -82,16 +83,14 @@ def _descriptor(kind, ids):
         for world in ids
     }
     return ws.WorldCuriosityDescriptor(
-        schema_version=1,
+        schema_version=2,
         scope="per_world",
         provider_kind=kind,
         provider_parameter_hash=hashlib.sha256(json.dumps(_parameters(kind), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         observation_dim=3,
         action_dim=2,
         world_ids=ids,
-        seed_policy="world_id_derived_v1",
         service_clock_unit="world_eligible_admission",
-        origin="authored",
         guarantee="world_id_owned_state",
         training_seed=29,
         seeds=seeds,
@@ -120,28 +119,25 @@ def _parameters(kind):
 
 
 def _icm_policy():
-    # Root's accepted fixture receipt supplies this genuine authored DATA recipe.
-    from townlet.config.bac_options import BaCOptions
-    from townlet.config.drive_as_code import IntrinsicStrategyConfig
     from townlet.config.exploration_policy import resolve_exploration_policy
-    from townlet.config.training_v2_config import TrainingV2Config
 
-    path = Path(__file__).resolve().parents[2] / "fixtures/bac_curiosity_pre_scope/manifest.json"
-    effective = json.loads(path.read_text())["artifacts"][0]["effective_run"]
-    training = copy.deepcopy(effective["training"])
-    training["population"]["size"] = 3
-    training["replay_buffer"].update(batch_size=2, min_size=2, capacity=64)
-    training["intrinsic"]["rnd"]["feature_dim"] = 4
-    options = {
-        "providers": {"icm": _parameters("icm")},
-        "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "overflow_policy": "service_before_admit"},
-        "curiosity_scope": {"scope": "per_world", "seed_policy": "world_id_derived_v1"},
-    }
-    training["bac_options"] = copy.deepcopy(options)
-    drive = copy.deepcopy(effective["exploration"]["authored_parameters"]["drive_intrinsic"])
-    drive.update(strategy="icm", icm_config={"feature_dim": 9, "hidden_dim": 11, "learning_rate": 0.001})
+    level = Path("configs/test/token_set_smoke/levels/L0_test")
+    p = _parameters("icm")
+    drive = declare_intrinsic(
+        "icm",
+        scope="per_world",
+        feature_dim=p["feature_dim"],
+        hidden_dim=p["hidden_dim"],
+        learning_rate=p["learning_rate"],
+        inverse_weight=p["inverse_weight"],
+        forward_weight=p["forward_weight"],
+        predictor_batch_size=p["training_batch_size"],
+    )
     return resolve_exploration_policy(
-        IntrinsicStrategyConfig.model_validate(drive), TrainingV2Config.model_validate(training), BaCOptions.model_validate(options)
+        drive,
+        behaviour=learner_dto(level).behaviour,
+        worlds=run_dto(level).identity.worlds,
+        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
     )
 
 
@@ -160,9 +156,19 @@ def _icm_context(observations, tick):
 def _factory(kind, *, service_clock_unit):
     def create(candidate_rng):
         if kind == "rnd":
-            backend = RNDExploration(**_parameters(kind), rng=candidate_rng, service_clock_unit=service_clock_unit)
+            backend = RNDExploration(
+                **_parameters(kind),
+                rng=candidate_rng,
+                service_clock_unit=service_clock_unit,
+                cardinality=1 if service_clock_unit == "world_eligible_admission" else 2,
+            )
         elif kind == "adaptive_rnd":
-            backend = AdaptiveIntrinsicExploration(**_parameters(kind), rng=candidate_rng, service_clock_unit=service_clock_unit)
+            backend = AdaptiveIntrinsicExploration(
+                **_parameters(kind),
+                rng=candidate_rng,
+                service_clock_unit=service_clock_unit,
+                cardinality=1 if service_clock_unit == "world_eligible_admission" else 2,
+            )
         else:
             policy = _icm_policy()
             return ICMExploration(
@@ -170,18 +176,10 @@ def _factory(kind, *, service_clock_unit):
                 obs_dim=3,
                 action_dim=2,
                 device="cpu",
-                **dict(policy.provider_parameters),
+                **{**_parameters("icm"), "max_pending_transitions": policy.max_pending_rows},
                 rng=candidate_rng,
                 service_clock_unit=service_clock_unit,
             )
-        backend.configure_service(
-            RNDOptions(
-                service_mode="paced_fifo",
-                max_updates_per_tick=1,
-                max_pending_rows=4,
-                overflow_policy="service_before_admit",
-            )
-        )
         return backend
 
     return create
@@ -219,9 +217,9 @@ def _learning_snapshot(value):
 
 def _assert_learning(before, after, kind, updates, pending):
     old, new = _rnd_state(_learning_snapshot(before), kind), _rnd_state(_learning_snapshot(after), kind)
-    assert new["schema"] == ("icm-state-v4" if kind == "icm" else "rnd-state-v4")
+    assert new["schema"] == (ICM_STATE_SCHEMA if kind == "icm" else RND_STATE_SCHEMA)
     if kind == "adaptive_rnd":
-        assert after["schema"] == "adaptive-intrinsic-state-v4"
+        assert after["schema"] == ADAPTIVE_STATE_SCHEMA
     model = "encoder" if kind == "icm" else "predictor_network"
     assert any(not torch.equal(old[model][key], value) for key, value in new[model].items())
     moments = new["optimizer"]["state"]
@@ -246,7 +244,7 @@ def _assert_learning(before, after, kind, updates, pending):
         assert service["optimizer_updates"] == updates and service["consumed_rows"] == updates * 2
         assert len(service["pending_observations"]) == pending
         assert service["admitted_rows"] == updates * 2 + pending + service["dropped_rows"]
-        assert service["version"] == 3 and service["optimizer_step_offset"] == 0
+        assert service["version"] == RND_SERVICE_VERSION and service["optimizer_step_offset"] == 0
         assert service["dropped_rows"] == 0
         assert new["reward_rms_count"] > old["reward_rms_count"]
         admitted = service["admitted_rows"]
@@ -806,9 +804,9 @@ if qualified:
 seeds = {world: {component: ws.derive_world_seed(training_seed=29, world_id=world, provider_kind="rnd", component=component)
                  for component in ws.WORLD_SEED_COMPONENTS} for world in ("a", "b")}
 descriptor = ws.WorldCuriosityDescriptor(
-    schema_version=1, scope="per_world", provider_kind="rnd", provider_parameter_hash="a" * 64,
-    observation_dim=3, action_dim=2, world_ids=("a", "b"), seed_policy="world_id_derived_v1",
-    service_clock_unit="world_eligible_admission", origin="authored", guarantee="world_id_owned_state",
+    schema_version=2, scope="per_world", provider_kind="rnd", provider_parameter_hash="a" * 64,
+    observation_dim=3, action_dim=2, world_ids=("a", "b"),
+    service_clock_unit="world_eligible_admission", guarantee="world_id_owned_state",
     training_seed=29, seeds=seeds)
 first = ws.WorldRNGState.create(descriptor=descriptor, world_id="a", cuda_devices=())
 second = ws.WorldRNGState.create(descriptor=descriptor, world_id="b", cuda_devices=())

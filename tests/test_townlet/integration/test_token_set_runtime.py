@@ -1,7 +1,7 @@
 """`token_set`, config-in/behaviour-out, over the live token observation.
 
 An unexercised code path in this codebase is not presumptively working. This file DRIVES
-`architecture.type: token_set` from an authored pack through a real environment.
+`encoder.type: token_set` from an authored pack through a real environment.
 
 The declared aggregator reaches the built network, tokens reach the network and change
 its output, rows pool as a set rather than a sequence, and gradients reach the encoders.
@@ -16,7 +16,8 @@ import pytest
 import torch
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
-from townlet.agent.networks import TokenSetQNetwork
+from townlet.agent.network_factory import NetworkFactory
+from townlet.agent.networks import QNetwork
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
 PACK = Path("configs/test/token_set_smoke")
@@ -49,9 +50,9 @@ def _element_type_slice(env) -> slice:
 
 def _network_with_permuted_element_contexts(
     env: VectorizedHamletEnv,
-    net: TokenSetQNetwork,
+    net: QNetwork,
     order: torch.Tensor,
-) -> TokenSetQNetwork:
+) -> QNetwork:
     """Build the equivalent ABI whose compiled slot contexts follow ``order``.
 
     Compact rows carry only live fields. A meaningful token permutation therefore
@@ -74,15 +75,11 @@ def _network_with_permuted_element_contexts(
             permuted_element_type if token_type.type_name == "variable_element" else token_type for token_type in env.token_spec.types
         ),
     )
-    first_head_layer = net.q_head[0]
-    assert isinstance(first_head_layer, torch.nn.Linear)
-    permuted_net = TokenSetQNetwork(
-        token_spec=permuted_spec,
+    permuted_net = NetworkFactory.build(
+        env.level.brain,
+        obs_dim=permuted_spec.total_dims,
         action_dim=net.action_dim,
-        token_embed_dim=net.token_embed_dim,
-        q_head_hidden_dim=first_head_layer.out_features,
-        aggregator_type=net.encoder.aggregator_type,
-        num_heads=net.encoder.num_heads,
+        token_spec=permuted_spec,
     )
     permuted_net.load_state_dict(net.state_dict())
     return permuted_net
@@ -91,7 +88,7 @@ def _network_with_permuted_element_contexts(
 def test_config_builds_a_token_set_network(setup) -> None:
     env, population = setup
     net = population.q_network
-    assert isinstance(net, TokenSetQNetwork)
+    assert isinstance(net, QNetwork)
     # The roster is COMPILED: one encoder per token type with capacity, keyed by NAME
     # (an nn.ModuleDict, never a list indexed by roster position).
     assert set(net.token_type_names) <= {t.type_name for t in env.token_spec.types}
@@ -156,7 +153,7 @@ def test_declared_attention_reaches_the_built_network(attention_setup) -> None:
     """The aggregator declaration is config-in/behaviour-out, not declared-but-inert."""
     _env, population = attention_setup
     net = population.q_network
-    assert isinstance(net, TokenSetQNetwork)
+    assert isinstance(net, QNetwork)
     assert net.encoder.aggregator_type == "attention"
     assert net.encoder.num_heads == 4
     assert net.encoder.q_proj is not None and net.encoder.out_proj is not None

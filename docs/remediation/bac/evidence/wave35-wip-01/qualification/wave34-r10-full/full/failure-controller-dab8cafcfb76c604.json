@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/integration/test_item_vfs_integration.py::test_item_spawn_with_initial_state",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "def test_item_spawn_with_initial_state():\n        \"\"\"Items spawned with initial_state should have custom VFS values.\"\"\"\n        # Setup: Compile config with items\n        config_dir = Path(\"configs/test/items_smoke\")\n    \n        compiler = UniverseCompiler()\n        compiled = compiler.compile(config_dir, primary_level=\"L0_smoke\", use_cache=False)\n    \n        # Create environment\n>       env = VectorizedHamletEnv(\n            universe=compiled,\n            level_name=\"L0_smoke\",\n            num_agents=1,\n            device=torch.device(\"cpu\"),\n        )\nE       TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/integration/test_item_vfs_integration.py:106: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

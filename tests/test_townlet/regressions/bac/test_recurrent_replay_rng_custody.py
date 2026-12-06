@@ -28,7 +28,7 @@ import torch
 from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
 from townlet.training import sequential_replay_buffer as recurrent
 from townlet.training.replay_contract import PreparedReplay
-from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+from townlet.training.sequential_replay_buffer import SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION, SequentialReplayBuffer
 
 _CPU = torch.device("cpu")
 _SUCCESSIVE = "successive_without_replacement"
@@ -83,14 +83,14 @@ def _priority_owner(family: str, mode: str) -> _ObservedReplay:
     owner = _ObservedReplay.for_prioritized_replay(
         8,
         _CPU,
-        options=retained._options().model_copy(update={"sampling_mode": mode}),
+        options=retained._priority_options(mode),
         action_dim=2,
         legality_mode="captured",
         alpha=0.6,
         beta=0.4,
         beta_annealing=False,
-        beta_vector_tick_horizon=100,
-        current_vector_tick=0,
+        beta_episode_horizon=100,
+        completed_episodes=0,
         rng=np.random.Generator(getattr(np.random, family)(911)),
         origin="authored",
     )
@@ -103,21 +103,17 @@ def _owner(profile: str) -> _ObservedReplay:
     if profile == "priority":
         return _priority_owner("PCG64", _SUCCESSIVE)
     if profile == "uniform":
-        owner = _ObservedReplay.for_replay(8, _CPU, options=retained._options(), action_dim=2, legality_mode="captured")
+        owner = _ObservedReplay.for_replay(8, _CPU, options=retained._uniform_options(), action_dim=2, legality_mode="captured")
         assert isinstance(owner, _ObservedReplay)
     else:
-        assert profile in ("legacy", "inspection")
+        assert profile == "legacy"
         owner = _ObservedReplay(8, _CPU)
     _store(owner, width=1, offset=0.0)
-    if profile == "inspection":
-        owner.load_from_serialized(owner.serialize(), lineage=None)
-        assert len(owner.historical_archives) == 1
-        _store(owner, width=1, offset=10.0)
     return owner
 
 
 def _request(mode: str) -> Any:
-    return recurrent.ReplayRequest(1, 2, 1, mode, "fixed_full", "window_mean")
+    return recurrent.SequentialReplayRequest(1, 1, 2, retained._priority_options(mode))
 
 
 def _live(owner: SequentialReplayBuffer) -> dict[str, Any]:
@@ -150,23 +146,13 @@ def _incoming(owner: SequentialReplayBuffer) -> dict[str, Any]:
     return saved
 
 
-@pytest.mark.parametrize("profile", ["uniform", "priority", "inspection"])
+@pytest.mark.parametrize("profile", ["uniform", "priority"])
 def test_recurrent_validated_width_rechecks_current_destination(profile: str) -> None:
     """Already-correct guard: stale target geometry cannot gain fresh authority."""
     owner = _owner(profile)
     saved = owner.serialize()
     validated = owner.validate_serialized(saved, expected_obs_dim=1)
     owner.clear()
-    if profile == "inspection":
-        # The preserved archive independently fixes width1: use its real refusal.
-        before = _live(owner)
-        with pytest.raises(ValueError, match="[Ww]idth|obs_dim"):
-            owner.prepare_serialized(saved, expected_obs_dim=2, lineage=None)
-        _same(before, _live(owner))
-        fresh = owner.materialize_validated(validated, lineage=None)
-        owner.load_prepared(fresh, lineage=None)
-        _same(saved, owner.serialize())
-        return
     _store(owner, width=2, offset=20.0)
     before = _live(owner)
     with pytest.raises(ValueError, match="[Ww]idth|obs_dim"):
@@ -213,29 +199,15 @@ def test_recurrent_mutated_priority_dto_provenance_cannot_gain_authority() -> No
     _same(before, _live(owner))
 
 
-def test_recurrent_mutated_inspection_dto_cannot_gain_authority() -> None:
-    """B1 intended RED: inspection's mutable active transport must stay valid."""
-    owner = _owner("inspection")
-    validated = owner.validate_serialized(owner.serialize(), expected_obs_dim=1)
-    validated.episodes[0]["observations"][0] = float("nan")
-    before = _live(owner)
-    with pytest.raises(ValueError):
-        owner.materialize_validated(validated, lineage=None)
-    _same(before, _live(owner))
-
-
-def test_recurrent_legacy_selected_original_state_is_revalidated() -> None:
-    """Existing archive guard validates selected original_state, not unused rows."""
+def test_recurrent_standalone_old_rows_are_refused_before_dto_creation() -> None:
     owner = _owner("legacy")
-    validated = owner.validate_serialized(owner.serialize(), expected_obs_dim=1)
-    validated.original_state["episodes"][0]["rewards"][0] = float("nan")
     before = _live(owner)
-    with pytest.raises(ValueError):
-        owner.materialize_validated(validated, lineage=None)
+    with pytest.raises(ValueError, match="format_version"):
+        owner.validate_serialized(owner.serialize(), expected_obs_dim=1)
     _same(before, _live(owner))
 
 
-@pytest.mark.parametrize("profile", ["uniform", "priority", "inspection", "legacy"])
+@pytest.mark.parametrize("profile", ["uniform", "priority"])
 def test_recurrent_valid_dto_preserves_selected_restore_capability(profile: str) -> None:
     owner = _owner(profile)
     if profile == "priority":
@@ -244,46 +216,20 @@ def test_recurrent_valid_dto_preserves_selected_restore_capability(profile: str)
     validated = owner.validate_serialized(saved, expected_obs_dim=1)
     candidate = owner.materialize_validated(validated, lineage=None)
     owner.load_prepared(candidate, lineage=None)
-    if profile == "legacy":
-        assert owner.num_transitions == 0
-        assert len(owner.historical_archives) == 1
-        _same(saved, owner.historical_archives[0].original_state)
-    else:
-        _same(saved, owner.serialize())
-        if profile != "inspection":
-            assert owner.sample_batch(_request(_SUCCESSIVE), lineage=None).observations.shape == (1, 2, 1)
+    _same(saved, owner.serialize())
+    request = recurrent.SequentialReplayRequest(1, 1, 2, owner.replay_options)
+    assert owner.sample_batch(request, lineage=None).observations.shape == (1, 2, 1)
 
 
-def test_recurrent_captured6_dto_adapts_to_prioritized_destination() -> None:
-    """Reconstruction must retain real captured6 active rows and priority custody."""
+def test_uniform_sequence_refused_before_prioritized_destination_or_rng_change() -> None:
     source, owner = _owner("uniform"), _owner("priority")
     owner.sample_batch(_request(_SUCCESSIVE), lineage=None)
-    before = owner.serialize()["priority_state"]
+    before, ambient = _live(owner), _ambient()
     incoming = _incoming(source)
-    assert incoming["format_version"] == 6 and "priority_state" not in incoming
-    validated = owner.validate_serialized(incoming, expected_obs_dim=1)
-    candidate = owner.materialize_validated(validated, lineage=None)
-    owner.load_prepared(candidate, lineage=None)
-    installed = owner.serialize()
-    assert installed["format_version"] == 7
-    for name, value in incoming.items():
-        if name != "format_version":
-            _same(value, installed[name])
-    priority = installed["priority_state"]
-    assert priority["initialization"] == {
-        "kind": "captured6_active_adapter",
-        "source_replay_kind": "sequential",
-        "source_format_version": 6,
-    }
-    for name in ("alpha", "beta_initial", "beta", "beta_annealing", "beta_vector_tick_horizon", "current_vector_tick", "origin", "rng"):
-        _same(before[name], priority[name])
-    assert priority["max_priority"] == 1.0 and priority["domains"] == []
-    ambient = _ambient()
-    sampled = owner.sample_batch(_request(_SUCCESSIVE), lineage=None)
-    assert sampled.observations.tolist() in ([[[41.0], [42.0]]], [[[42.0], [43.0]]])
-    assert sampled.legality_recorded.tolist() == [[True, True]]
-    assert sampled.sampling.population_size == 2
-    assert pickle.dumps(owner.serialize()["priority_state"]["rng"]) != pickle.dumps(priority["rng"])
+    assert incoming["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION and "priority_state" not in incoming
+    with pytest.raises(ValueError, match="replay_options"):
+        owner.validate_serialized(incoming, expected_obs_dim=1)
+    _same(before, _live(owner))
     _same(ambient, _ambient())
 
 
@@ -308,7 +254,8 @@ def test_recurrent_nested_preparation_refuses_intervening_work(profile: str, int
         candidate = owner.prepare_serialized(_incoming(owner), expected_obs_dim=1, lineage=lease)
         if interference == "sibling-sample":
             ambient = _ambient()
-            assert sibling.sample_batch(_request(_SUCCESSIVE), lineage=lease).observations.shape == (1, 2, 1)
+            request = recurrent.SequentialReplayRequest(1, 1, 2, sibling.replay_options)
+            assert sibling.sample_batch(request, lineage=lease).observations.shape == (1, 2, 1)
             assert random.getstate() != ambient[0]
         else:
             _store(owner, width=1, offset=20.0)
@@ -319,25 +266,16 @@ def test_recurrent_nested_preparation_refuses_intervening_work(profile: str, int
     assert peer is not None
 
 
-def _add_archive(owner: SequentialReplayBuffer) -> None:
-    source = _owner("legacy")
-    owner.load_from_serialized(source.serialize(), lineage=None)
-    assert len(owner.historical_archives) == 1
-    _store(owner, width=1, offset=10.0)
-
-
-@pytest.mark.parametrize("stage", ["episode-copy", "archive-merge", "policy-copy", "priority-copy"])
+@pytest.mark.parametrize("stage", ["episode-copy", "policy-copy", "priority-copy"])
 def test_recurrent_staging_fault_preserves_live_state_and_healthy_use(stage: str, monkeypatch: pytest.MonkeyPatch) -> None:
     owner = _owner("priority")
-    if stage == "archive-merge":
-        _add_archive(owner)
     owner.sample_batch(_request(_SUCCESSIVE), lineage=None)
     incoming = _incoming(owner)
     candidate = owner.prepare_serialized(incoming, expected_obs_dim=1, lineage=None)
     material = owner._retained_material
     before = _live(owner)
     staged: list[Any] = []
-    original_fragment, original_merge = owner._own_fragment, owner._merge_archives
+    original_fragment = owner._own_fragment
     original_priority = owner._restore_priority
     policy_type = type(material.replay_options)
     original_policy = policy_type.model_copy
@@ -350,13 +288,6 @@ def test_recurrent_staging_fault_preserves_live_state_and_healthy_use(stage: str
             staged.append(owned)
             raise RuntimeError("recurrent staged episode-copy fault")
         return owned
-
-    def merge_then_fail(archives: Any, *, expected_obs_dim: int | None) -> Any:
-        owned = original_merge(archives, expected_obs_dim=expected_obs_dim)
-        assert len(owned) == 1
-        _same(owned[0].original_state, archives[0].original_state)
-        staged.append(owned)
-        raise RuntimeError("recurrent staged archive-merge fault")
 
     def policy_then_fail(policy: Any, *args: Any, **kwargs: Any) -> Any:
         owned = original_policy(policy, *args, **kwargs)
@@ -378,8 +309,6 @@ def test_recurrent_staging_fault_preserves_live_state_and_healthy_use(stage: str
     with monkeypatch.context() as fault:
         if stage == "episode-copy":
             fault.setattr(owner, "_own_fragment", fragment_then_fail)
-        elif stage == "archive-merge":
-            fault.setattr(owner, "_merge_archives", merge_then_fail)
         elif stage == "policy-copy":
             fault.setattr(policy_type, "model_copy", policy_then_fail)
         else:

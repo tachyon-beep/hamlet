@@ -148,9 +148,9 @@ reduction across worlds.
 Ground capacity is `max_items_in_world` per world: a spawn into a world already holding that many
 items on the ground is refused. The rest of the arena (`max_items_per_agent × agents_per_world`)
 is for carried items. Each world draws its item randomness (random placement, `random` spawn
-positions, poisson and normal schedules) from its own stream, seeded from the run seed, the
-world and the episode, so one world's spawns never move another world's placements and the same
-seed is the same run. When an item despawns its live item-scoped effects and their delayed work
+positions, poisson and normal schedules) from its own stream. Each stream is keyed by the explicit training seed, stable world ID and that world’s
+episode sequence. Reordering lanes or adding a spectator preserves the placement of an existing
+world given the same declarations, local inputs and item draws. When an item despawns its live item-scoped effects and their delayed work
 are discarded with it (no hook runs: the item's state row is gone). A carried item's position,
 for `spawn_item position: self` as for its observation token, is its holder's.
 
@@ -164,13 +164,14 @@ so splitting it into multiple appearance declarations is refused.
 Defines spawn rules for specific level.
 
 ```yaml
-version: "1.0"
+items_appearance:
+  version: "1.0"
 
-items:
-  - item_type: string               # Item type ID from catalog
-    spawn_count: int                # Number to spawn at level start
-    spawn_interval: int | null      # Ticks between respawns (null = no respawn)
-    spawn_position: random | fixed  # Position strategy
+  items:
+    - item_type: string               # Item type ID from catalog
+      spawn_count: int                # Number to spawn at level start
+      spawn_interval: int | null      # Ticks between respawns (null = no respawn)
+      spawn_position: random | fixed  # Position strategy
 ```
 
 ---
@@ -257,23 +258,24 @@ Both may not be 0 while `item_types` is non-empty (see "Item arena" above).
 ### Items Appearance Schema
 
 ```yaml
-version: "1.0"
+items_appearance:
+  version: "1.0"
 
-items:
-  - item_type: "apple"
-    spawn_count: 3          # Spawn 3 apples at level start
-    spawn_interval: 100     # Respawn every 100 ticks
-    spawn_position: random
+  items:
+    - item_type: "apple"
+      spawn_count: 3          # Spawn 3 apples at level start
+      spawn_interval: 100     # Respawn every 100 ticks
+      spawn_position: random
 
-  - item_type: "medkit"
-    spawn_count: 1
-    spawn_interval: 200
-    spawn_position: random
+    - item_type: "medkit"
+      spawn_count: 1
+      spawn_interval: 200
+      spawn_position: random
 
-  - item_type: "coin"
-    spawn_count: 5
-    spawn_interval: null    # Only spawn at level start, no respawn
-    spawn_position: random
+    - item_type: "coin"
+      spawn_count: 5
+      spawn_interval: null    # Only spawn at level start, no respawn
+      spawn_position: random
 ```
 
 ### Field Reference: Appearance Rule
@@ -306,7 +308,8 @@ Each world places its own items.
   of bounds.
 
 Picking an item up uses the substrate's co-location rule (`is_on_position`): the exact cell on
-a grid, within `interaction_radius` on a continuous space, always on aspatial.
+a grid, within `interaction_radius` on a continuous space, always on aspatial. Continuous
+wrap uses the shortest per-axis displacement, so items within reach across a seam can be picked up.
 
 ### Validation Rules
 
@@ -428,20 +431,22 @@ items:
 
 **L0 Appearance** (`configs/my_experiment/levels/L0_minimal/items.yaml`):
 ```yaml
-version: "1.0"
-items:
-  - item_type: "apple"
-    spawn_count: 1          # Sparse resources (hard)
-    spawn_interval: null
+items_appearance:
+  version: "1.0"
+  items:
+    - item_type: "apple"
+      spawn_count: 1          # Sparse resources (hard)
+      spawn_interval: null
 ```
 
 **L1 Appearance** (`configs/my_experiment/levels/L1_abundant/items.yaml`):
 ```yaml
-version: "1.0"
-items:
-  - item_type: "apple"
-    spawn_count: 10         # Abundant resources (easy)
-    spawn_interval: 50      # Frequent respawns
+items_appearance:
+  version: "1.0"
+  items:
+    - item_type: "apple"
+      spawn_count: 10         # Abundant resources (easy)
+      spawn_interval: 50      # Frequent respawns
 ```
 
 Same item type, different difficulty tuning per level.

@@ -30,13 +30,21 @@ import pytest
 import test_world_rng_bootstrap as bootstrap
 import torch
 
-from townlet.config.bac_options import ReplayOptions
 from townlet.exploration.rng_custody import RNGDeviceInvocation, RNGOperation, process_rng_domain
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.replay_contract import PreparedReplay, ReplayCustody, ReplayRequest
+from townlet.training.replay_contract import (
+    FlatReplayRequest,
+    PreparedReplay,
+    PrioritizedReplayPolicy,
+    ReplayCustody,
+    SequentialPrioritizedReplayPolicy,
+    SequentialReplayRequest,
+    SequentialUniformReplayPolicy,
+    UniformReplayPolicy,
+    WindowMeanPriority,
+)
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
-from townlet.training.state import RewardTensor
 
 _CPU = torch.device("cpu")
 _SUCCESSIVE = "successive_without_replacement"
@@ -110,10 +118,10 @@ def _restore_cpu_ambient_states() -> Any:
         torch.set_rng_state(torch_state)
 
 
-def _flat_rows(offset: float = 0.0) -> tuple[torch.Tensor, torch.Tensor, RewardTensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+def _flat_rows(offset: float = 0.0) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     observations = torch.tensor([[1.0 + offset], [2.0 + offset], [3.0 + offset]], dtype=torch.float32)
     actions = torch.tensor([0, 1, 0], dtype=torch.int64)
-    rewards = RewardTensor(total=torch.tensor([1.0 + offset, 2.0 + offset, 3.0 + offset], dtype=torch.float32))
+    rewards = torch.tensor([1.0 + offset, 2.0 + offset, 3.0 + offset], dtype=torch.float32)
     successors = torch.tensor([[2.0 + offset], [3.0 + offset], [4.0 + offset]], dtype=torch.float32)
     dones = torch.tensor([False, False, True], dtype=torch.bool)
     masks = torch.tensor([[True, True], [True, True], [True, True]], dtype=torch.bool)
@@ -150,41 +158,42 @@ def _sequence_direct() -> SequentialReplayBuffer:
     return owner
 
 
-def _options() -> ReplayOptions:
-    return ReplayOptions(
-        sampling_mode=_SUCCESSIVE,
-        uniform_sequence_adapter="legacy_episode_length_with_replacement",
+def _uniform_options() -> SequentialUniformReplayPolicy:
+    return SequentialUniformReplayPolicy(
+        type="sequential_uniform", sequence_mode="fixed_full", retention_mode="whole_episode", sequence_objective="window_mean"
+    )
+
+
+def _priority_options(mode: str) -> SequentialPrioritizedReplayPolicy:
+    return SequentialPrioritizedReplayPolicy(
+        type="sequential_prioritized",
+        sampling_mode=mode,
         sequence_mode="fixed_full",
         retention_mode="whole_episode",
-        sequence_objective="window_mean",
-        priority_reduction="max_abs",
+        sequence_objective=WindowMeanPriority(type="window_mean", priority_reduction="max_abs"),
     )
 
 
 def _sequence_qualified(*, prioritized: bool) -> SequentialReplayBuffer:
-    options = _options()
     if prioritized:
         owner = SequentialReplayBuffer.for_prioritized_replay(
             8,
             _CPU,
-            options=options,
+            options=_priority_options(_SUCCESSIVE),
             action_dim=2,
             legality_mode="captured",
             alpha=0.6,
             beta=0.4,
             beta_annealing=False,
-            beta_vector_tick_horizon=100,
-            current_vector_tick=0,
+            beta_episode_horizon=100,
+            completed_episodes=0,
             rng=np.random.Generator(np.random.PCG64(911)),
             origin="authored",
         )
     else:
-        owner = SequentialReplayBuffer.for_replay(8, _CPU, options=options, action_dim=2, legality_mode="captured")
+        owner = SequentialReplayBuffer.for_replay(8, _CPU, options=_uniform_options(), action_dim=2, legality_mode="captured")
     episode = {
         **_episode(),
-        "rewards_extrinsic": None,
-        "rewards_intrinsic": None,
-        "rewards_shaping": None,
     }
     owner.store_captured_episode(
         episode,
@@ -194,16 +203,17 @@ def _sequence_qualified(*, prioritized: bool) -> SequentialReplayBuffer:
     return owner
 
 
-def _flat_request() -> ReplayRequest:
-    return ReplayRequest(1, 1, 1, "uniform_without_replacement", "feedforward", "transition")
+def _flat_request() -> FlatReplayRequest:
+    return FlatReplayRequest(1, 1, UniformReplayPolicy(type="uniform"))
 
 
-def _per_request() -> ReplayRequest:
-    return ReplayRequest(1, 1, 1, _SUCCESSIVE, "feedforward", "transition")
+def _per_request() -> FlatReplayRequest:
+    return FlatReplayRequest(1, 1, PrioritizedReplayPolicy(type="prioritized", sampling_mode=_SUCCESSIVE))
 
 
-def _sequence_request() -> ReplayRequest:
-    return ReplayRequest(1, 2, 1, _SUCCESSIVE, "fixed_full", "window_mean")
+def _sequence_request(*, prioritized: bool) -> SequentialReplayRequest:
+    policy = _priority_options(_SUCCESSIVE) if prioritized else _uniform_options()
+    return SequentialReplayRequest(1, 1, 2, policy)
 
 
 def test_healthy_flat_recorded_rows_and_both_sample_apis() -> None:
@@ -215,6 +225,18 @@ def test_healthy_flat_recorded_rows_and_both_sample_apis() -> None:
     assert batch.observations.shape == (1, 1)
     assert batch.legality_recorded.tolist() == [True]
     assert batch.sampling.population_size == 3
+
+
+def test_uniform_request_refuses_a_retagged_priority_policy():
+    forged = _per_request().policy.model_copy(update={"type": "uniform"})
+    with pytest.raises(ValueError, match="fields do not match its variant"):
+        FlatReplayRequest(1, 1, forged)
+
+    owner, request = _flat(), _flat_request()
+    object.__setattr__(request, "policy", forged)
+    assert owner._device_plan("sample_batch", (request,), {"lineage": None}, admitted=True) == (None, ())
+    with pytest.raises(ValueError, match="fields do not match its variant"):
+        owner.sample_batch(request, lineage=None)
 
 
 @pytest.mark.parametrize("local", [False, True], ids=["global", "owned-generator"])
@@ -248,8 +270,8 @@ def test_healthy_per_live_active_prefix_matches_serialized_rows() -> None:
 @pytest.mark.parametrize("prioritized", [False, True], ids=["uniform", "owned-generator-priority"])
 def test_healthy_recurrent_qualified_readiness_and_sample(prioritized: bool) -> None:
     owner = _sequence_qualified(prioritized=prioritized)
-    assert owner.readiness(_sequence_request()).ready
-    batch = owner.sample_batch(_sequence_request(), lineage=None)
+    assert owner.readiness(_sequence_request(prioritized=prioritized)).ready
+    batch = owner.sample_batch(_sequence_request(prioritized=prioritized), lineage=None)
     assert batch.observations.shape == (1, 2, 1)
     assert batch.legality_recorded.tolist() == [[True, True]]
     assert batch.sampling.population_size > 0
@@ -576,16 +598,10 @@ def _live_replay_state(owner: ReplayBuffer | PrioritizedReplayBuffer) -> dict[st
         "observations",
         "actions",
         "rewards",
-        "rewards_extrinsic",
-        "rewards_intrinsic",
-        "rewards_shaping",
         "next_observations",
         "dones",
         "next_action_masks",
         "legality_recorded",
-        "rewards_extrinsic_present",
-        "rewards_intrinsic_present",
-        "rewards_shaping_present",
     )
     state = {
         "transport": owner.serialize(),
@@ -768,48 +784,6 @@ def _publication_owner(kind: str) -> _ObservedFlatReplay | _ObservedPrioritizedR
     return owner
 
 
-def _install_real_historical_archive(owner: ReplayBuffer | PrioritizedReplayBuffer) -> None:
-    observations, actions, rewards, successors, dones, masks = _flat_rows()
-    owner.clear()
-    owner.push_recorded(
-        observations,
-        actions,
-        RewardTensor(
-            total=rewards.total,
-            extrinsic=rewards.total,
-            intrinsic=torch.zeros_like(rewards.total),
-            shaping=torch.zeros_like(rewards.total),
-        ),
-        successors,
-        dones,
-        masks,
-    )
-    saved = owner.serialize()
-    fields = (
-        "replay_kind",
-        "format_version",
-        "capacity",
-        "position",
-        "observations",
-        "actions",
-        "rewards",
-        "rewards_extrinsic",
-        "rewards_intrinsic",
-        "rewards_shaping",
-        "next_observations",
-        "dones",
-    )
-    if isinstance(owner, PrioritizedReplayBuffer):
-        fields += ("alpha", "beta", "beta_initial", "beta_annealing", "priorities", "max_priority", "size_current")
-    else:
-        fields += ("size",)
-    legacy = {name: saved[name] for name in fields}
-    legacy["format_version"] = 4
-    owner.load_from_serialized(legacy, lineage=None)
-    assert len(owner.historical_archives) == 1
-    owner.push_recorded(*_flat_rows(offset=10.0))
-
-
 @pytest.mark.parametrize("kind", ["flat", "per"])
 def test_reinitialized_authentic_handle_cannot_substitute_other_issued_material(kind: str) -> None:
     """B2 causal RED: current identity cannot authenticate another issuance's bytes."""
@@ -836,17 +810,14 @@ def test_reinitialized_authentic_handle_cannot_substitute_other_issued_material(
 
 
 @pytest.mark.parametrize("kind", ["flat", "per"])
-@pytest.mark.parametrize("stage", ["tensor-copy", "archive-copy"])
-def test_replay_staging_fault_preserves_full_live_state_and_healthy_use(kind: str, stage: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_replay_staging_fault_preserves_full_live_state_and_healthy_use(kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
     owner = _publication_owner(kind)
-    if stage == "archive-copy":
-        _install_real_historical_archive(owner)
     incoming = _incoming_repair_state(owner)
     candidate = owner.prepare_serialized(incoming, expected_obs_dim=1, lineage=None)
     material = owner._retained_material
     before = _live_replay_state(owner)
     staged: list[Any] = []
-    original_clone, original_merge = torch.Tensor.clone, owner._merge_archives
+    original_clone = torch.Tensor.clone
 
     def clone_then_fail(value: torch.Tensor, *args: Any, **kwargs: Any) -> torch.Tensor:
         owned = original_clone(value, *args, **kwargs)
@@ -855,22 +826,12 @@ def test_replay_staging_fault_preserves_full_live_state_and_healthy_use(kind: st
             raise RuntimeError("staged tensor copy fault")
         return owned
 
-    def merge_then_fail(incoming_archives: Any) -> Any:
-        owned = original_merge(incoming_archives)
-        assert len(owned) == 1
-        staged.extend(owned)
-        raise RuntimeError("staged archive copy fault")
-
     with monkeypatch.context() as fault:
-        if stage == "tensor-copy":
-            fault.setattr(torch.Tensor, "clone", clone_then_fail)
-        else:
-            fault.setattr(owner, "_merge_archives", merge_then_fail)
+        fault.setattr(torch.Tensor, "clone", clone_then_fail)
         with pytest.raises(RuntimeError, match="staged .* copy fault"):
             owner.load_prepared(candidate, lineage=None)
     assert len(staged) == 1, "fault must follow one real selected staging operation"
-    if stage == "tensor-copy":
-        _assert_same_transport(staged[0], material.observations)
+    _assert_same_transport(staged[0], material.observations)
     _assert_same_transport(before, _live_replay_state(owner))
     fresh = owner.prepare_serialized(incoming, expected_obs_dim=1, lineage=None)
     owner.load_prepared(fresh, lineage=None)
@@ -977,15 +938,15 @@ def test_recurrent_priority_sampling_advances_only_its_transport_generator() -> 
     owner = _sequence_qualified(prioritized=True)
     ambient_before = _ambient_cpu_state()
     local_before = owner.serialize()["priority_state"]["rng"]
-    owner.sample_batch(_sequence_request(), lineage=None)
+    owner.sample_batch(_sequence_request(prioritized=True), lineage=None)
     state = owner.serialize()
     _assert_same_transport(ambient_before, _ambient_cpu_state())
     assert pickle.dumps(state["priority_state"]["rng"]) != pickle.dumps(local_before)
     restored = _sequence_qualified(prioritized=True)
     restored.load_from_serialized(state, lineage=None)
     _assert_same_transport(state["priority_state"]["rng"], restored.serialize()["priority_state"]["rng"])
-    first = owner.sample_batch(_sequence_request(), lineage=None)
-    second = restored.sample_batch(_sequence_request(), lineage=None)
+    first = owner.sample_batch(_sequence_request(prioritized=True), lineage=None)
+    second = restored.sample_batch(_sequence_request(prioritized=True), lineage=None)
     _assert_same_selected_batch(first, second)
     _assert_same_transport(owner.serialize()["priority_state"]["rng"], restored.serialize()["priority_state"]["rng"])
     _assert_same_transport(ambient_before, _ambient_cpu_state())
@@ -1042,19 +1003,23 @@ def _replay_poison_child(queue: Any) -> None:
         identity["ppid"] = os.getppid()
         identity["replay_imports"] = {name: _resolved_module_path(name) for name in _REPLAY_IMPORTS}
         path.write_text(json.dumps(identity, sort_keys=True))
-    flat, per, recurrent = _flat(), _per(local=False), _sequence_direct()
-    saved = [(owner, owner.serialize()) for owner in (flat, per, recurrent)]
+    flat, per = _flat(), _per(local=False)
+    uniform = _sequence_qualified(prioritized=False)
+    priority = _sequence_qualified(prioritized=True)
+    draws = (
+        (flat, partial(flat.sample, 1, lineage=None)),
+        (per, partial(per.sample, 1, lineage=None)),
+        (uniform, partial(uniform.sample_sequences, 1, 2, lineage=None)),
+        (priority, partial(priority.sample_batch, _sequence_request(prioritized=True), lineage=None)),
+    )
+    saved = [(owner, owner.serialize()) for owner, _ in draws]
     physical = [(owner, _live_replay_state(owner)) for owner in (flat, per)]
     ambient = _ambient_cpu_state()
     domain = process_rng_domain()
     with domain.operation(participant=flat.rng_participant, operation_kind="prepare", lineage=None) as lease:
         prepared = [owner.prepare_serialized(state, expected_obs_dim=1, lineage=lease) for owner, state in saved]
         domain.poison(operation=lease, error=RuntimeError("replay poison control"))
-    for owner, draw in (
-        (flat, lambda: flat.sample(1, lineage=None)),
-        (per, lambda: per.sample(1, lineage=None)),
-        (recurrent, lambda: recurrent.sample_sequences(1, 2, lineage=None)),
-    ):
+    for owner, draw in draws:
         with pytest.raises(RuntimeError, match="Ambient RNG domain is poisoned after failed restoration"):
             draw()
         assert owner is not None
@@ -1063,7 +1028,7 @@ def _replay_poison_child(queue: Any) -> None:
         _assert_same_transport(state, owner.serialize())
     for owner, state in physical:
         _assert_same_transport(state, _live_replay_state(owner))
-    for (owner, state), candidate in zip(saved, prepared, strict=True):
+    for (owner, state), candidate, (_, draw) in zip(saved, prepared, draws, strict=True):
         for operation in (
             partial(owner.prepare_serialized, state, expected_obs_dim=1, lineage=None),
             partial(owner.load_prepared, candidate, lineage=None),
@@ -1078,7 +1043,7 @@ def _replay_poison_child(queue: Any) -> None:
         for operation in (
             partial(owner.prepare_serialized, state, expected_obs_dim=1, lineage=None),
             partial(owner.load_prepared, candidate, lineage=None),
-            partial(_direct_draw, "recurrent" if owner is recurrent else "per" if owner is per else "flat", owner),
+            draw,
         ):
             with pytest.raises(RuntimeError, match="Ambient RNG domain is poisoned after failed restoration"):
                 operation()
@@ -1138,7 +1103,7 @@ def test_isolated_replay_poison_refuses_all_direct_samplers() -> None:
 @pytest.mark.parametrize(
     "factory", (_flat, partial(_per, local=True), partial(_sequence_qualified, prioritized=True)), ids=("flat", "per", "sequence")
 )
-@pytest.mark.parametrize("route", ("single-load", "mode-load", "released-preparation"))
+@pytest.mark.parametrize("route", ("single-load", "held-preparation", "released-preparation"))
 def test_peer_retirement_across_replay_restore(factory, route, monkeypatch):
     destination = factory()
     state = destination.serialize()
@@ -1155,8 +1120,10 @@ def test_peer_retirement_across_replay_restore(factory, route, monkeypatch):
     monkeypatch.setattr(destination, "load_prepared", drop_peer)
     if route == "single-load":
         destination.load_from_serialized(state, lineage=None)
-    elif route == "mode-load":
-        destination.load_for_mode(state, requested_mode="auto", lineage=None)
+    elif route == "held-preparation":
+        with process_rng_domain().hold_restore_membership(lineage=None):
+            prepared = destination.prepare_serialized(state, expected_obs_dim=None, lineage=None)
+            destination.load_prepared(prepared, lineage=None)
     else:
         prepared = destination.prepare_serialized(state, expected_obs_dim=None, lineage=None)
         with pytest.raises(ValueError, match="membership changed"):

@@ -1,7 +1,0 @@
-{
-  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
-  "launcher_sha256": "717c409016ea8b7bb8688f9bdf9a37e41f2b57043b87de0e6d458f757cd7d723",
-  "outer_exit": 1,
-  "reason": "Sparse-path preflight used Git display quoting, which wraps Unicode archive pathnames; it refused before pytest. The repaired launcher uses NUL-delimited native Git paths and checks the full archive-only set.",
-  "status": "UNRUN"
-}

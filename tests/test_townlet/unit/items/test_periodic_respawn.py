@@ -4,15 +4,16 @@ from pathlib import Path
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
-from townlet.items.manager import ItemManager
 
 
 def test_respawn_timer_initialized_on_despawn():
     """When an item has a periodic schedule, despawning sets its respawn timer."""
     config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.from_yaml(config_path)
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
 
     # Load appearance config with a periodic schedule.
     appearance_config = ItemsAppearanceConfig(
@@ -27,9 +28,9 @@ def test_respawn_timer_initialized_on_despawn():
         ],
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=7, height=7),
         items_per_world=10,
         device="cpu",
@@ -53,7 +54,7 @@ def test_respawn_timer_initialized_on_despawn():
 def test_respawn_timer_not_set_without_periodic_schedule():
     """Items without a periodic schedule don't get respawn timers."""
     config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.from_yaml(config_path)
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
 
     appearance_config = ItemsAppearanceConfig(
         version="1.0",
@@ -67,9 +68,9 @@ def test_respawn_timer_not_set_without_periodic_schedule():
         ],
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=7, height=7),
         items_per_world=10,
         device="cpu",
@@ -88,7 +89,7 @@ def test_respawn_timer_not_set_without_periodic_schedule():
 def test_process_respawns_spawns_item_when_timer_expires():
     """process_respawns spawns item when timer expires."""
     config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.from_yaml(config_path)
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
 
     appearance_config = ItemsAppearanceConfig(
         version="1.0",
@@ -102,9 +103,9 @@ def test_process_respawns_spawns_item_when_timer_expires():
         ],
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=7, height=7),
         items_per_world=10,
         device="cpu",
@@ -138,7 +139,7 @@ def test_process_respawns_spawns_item_when_timer_expires():
 def test_process_respawns_respects_max_items_capacity():
     """process_respawns doesn't spawn if at max capacity."""
     config_path = Path("configs/test/items_smoke/items.yaml")
-    catalog = ItemsCatalogConfig.from_yaml(config_path)
+    catalog = ItemsCatalogConfig.model_validate(yaml_document(config_path)["items"])
 
     appearance_config = ItemsAppearanceConfig(
         version="1.0",
@@ -152,9 +153,9 @@ def test_process_respawns_respects_max_items_capacity():
         ],
     )
 
-    manager = ItemManager(
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=1,
+        world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=7, height=7),
         items_per_world=2,  # Small capacity
         device="cpu",

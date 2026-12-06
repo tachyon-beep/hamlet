@@ -243,7 +243,7 @@ def test_atomic_capture_preserves_snapshot_transport_and_explicit_lineage(compil
 def test_atomic_capture_reentry_refuses_during_native_and_gradient_intervals(compiled: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Both capture halves retain real owner/domain admission and RNG quiescence."""
     _, _, owner, actual_rng = _private(compiled, "rnd")
-    _, _, peer, _ = _private(compiled, "none")
+    _, _, peer, _ = _private(compiled, "count_based")
     backend = _raw(owner)
     real_checkpoint = type(backend).checkpoint_state
     phases: list[str] = []
@@ -291,7 +291,7 @@ def test_atomic_capture_reentry_refuses_during_native_and_gradient_intervals(com
 def test_atomic_capture_excludes_actual_peer_admission_through_cleanup(compiled: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """A split/unlocked capture exposes actual nonblocking admission at a cut."""
     _, _, owner, _ = _private(compiled, "rnd")
-    _, _, peer, _ = _private(compiled, "none")
+    _, _, peer, _ = _private(compiled, "count_based")
     backend = _raw(owner)
     domain = process_rng_domain()
     real_lock = domain._lock
@@ -389,7 +389,7 @@ def test_atomic_capture_failure_quarantines_without_poisoning_healthy_peers(
 ) -> None:
     """No failed native/callback/result-copy operation can report healthy success."""
     _, _, owner, _ = _private(compiled, "rnd")
-    _, _, peer, _ = _private(compiled, "none")
+    _, _, peer, _ = _private(compiled, "count_based")
     backend = _raw(owner)
     real_checkpoint = type(backend).checkpoint_state
     calls: list[str] = []
@@ -436,7 +436,7 @@ def test_atomic_capture_failure_quarantines_without_poisoning_healthy_peers(
 @pytest.mark.parametrize("invalid", (None, 17, "capture", {}))
 def test_atomic_capture_noncallable_refuses_before_native_work_and_keeps_owner_usable(compiled: Any, invalid: Any) -> None:
     """Malformed capture input is admission refusal rather than a live callback."""
-    _, _, owner, _ = _private(compiled, "none")
+    _, _, owner, _ = _private(compiled, "count_based")
     backend = _raw(owner)
     before = bootstrap._ambient()
     with pytest.MonkeyPatch.context() as patch:
@@ -455,7 +455,7 @@ def test_atomic_capture_noncallable_refuses_before_native_work_and_keeps_owner_u
 
 def test_atomic_capture_invalidates_prepared_destination_revision(compiled: Any) -> None:
     """New snapshots must not leave an earlier prepared handle current."""
-    policy, descriptor, owner, _ = _private(compiled, "none")
+    policy, descriptor, owner, _ = _private(compiled, "count_based")
     payload = owner.snapshot(lineage=None)
     handle = owner.prepare_restore(
         payload,
@@ -476,7 +476,7 @@ def _capture_poison_child(queue: Any, kind: str) -> None:
     # substituting a synthetic descriptor or copying its provider source.
     compiled_universe = bootstrap.compiled.__wrapped__()
     _, _, owner, actual_rng = _private(compiled_universe, "rnd")
-    _, _, peer, _ = _private(compiled_universe, "none")
+    _, _, peer, _ = _private(compiled_universe, "count_based")
     backend = _raw(owner)
     original_parameters = _parameters(backend, "rnd")
     original_native = owner.snapshot(lineage=None)["backend"]

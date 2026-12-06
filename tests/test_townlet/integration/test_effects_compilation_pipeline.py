@@ -14,7 +14,7 @@ class TestEffectsCompilationPipeline:
     """Verify command expressions are parsed and type-checked at compile time."""
 
     def _write_effects_yaml(self, config_dir: Path, effects: dict) -> None:
-        (config_dir / "effects.yaml").write_text(yaml.dump(effects))
+        (config_dir / "effects.yaml").write_text(yaml.dump({"effects": effects}))
 
     def test_modify_and_if_commands_have_compiled_asts(self, tmp_path: Path):
         config_dir = prepare_config_dir(tmp_path, name="effects_pipeline")
@@ -64,13 +64,13 @@ class TestEffectsCompilationPipeline:
         # on_spawn modify should have precompiled value_ast
         spawn_cmd = effect.on_spawn[0]
         assert spawn_cmd.type == CommandType.MODIFY
-        assert spawn_cmd.value_expr == "bar.health + 0.1 * bar.energy"
+        assert spawn_cmd.value_expr is None
         assert spawn_cmd.value_ast is not None
 
         # on_tick if should have condition_ast and nested modify with value_ast
         if_cmd = effect.on_tick[0]
         assert if_cmd.type == CommandType.IF
-        assert if_cmd.condition_expr == "bar.health < 0.5"
+        assert if_cmd.condition_expr is None
         assert if_cmd.condition_ast is not None
         assert if_cmd.then_commands is not None
         nested_modify = if_cmd.then_commands[0]

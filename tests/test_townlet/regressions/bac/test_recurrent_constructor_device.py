@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 import torch
-from test_replay_rng_custody import _options
+from test_replay_rng_custody import _priority_options
 
 from townlet.exploration.rng_custody import process_rng_domain
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
@@ -41,14 +41,14 @@ def test_invalid_factory_arguments_leave_membership_unchanged_and_never_call_pay
             SequentialReplayBuffer.for_prioritized_replay(
                 8,
                 torch.device("cpu"),
-                options=_options(),
+                options=_priority_options("successive_without_replacement"),
                 action_dim=2,
                 legality_mode="captured",
                 alpha=ForeignFloat(0.6) if case == "alpha" else np.float32(0.6),
                 beta=np.float64(0.4),
                 beta_annealing=False,
-                beta_vector_tick_horizon=100,
-                current_vector_tick=0,
+                beta_episode_horizon=100,
+                completed_episodes=0,
                 rng=ForeignGenerator(np.random.PCG64(911)) if case == "generator" else np.random.default_rng(911),
                 origin="" if case == "origin" else "authored",
             )
@@ -70,13 +70,13 @@ def test_priority_factory_accepts_native_integer_and_floating_aliases(field, sca
     owner = SequentialReplayBuffer.for_prioritized_replay(
         8,
         torch.device("cpu"),
-        options=_options(),
+        options=_priority_options("successive_without_replacement"),
         action_dim=2,
         legality_mode="captured",
         **probabilities,
         beta_annealing=False,
-        beta_vector_tick_horizon=100,
-        current_vector_tick=0,
+        beta_episode_horizon=100,
+        completed_episodes=0,
         rng=np.random.default_rng(911),
         origin="authored",
     )

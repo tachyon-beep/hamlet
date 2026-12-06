@@ -1,8 +1,0 @@
-{
-  "sha": "29d0204a70b6eef0017b3cee638812e2cc5c7899",
-  "candidate_tree": "aa583c282043c445c2286b0b93df244cad9149c5",
-  "module": "/workspace/hamlet/src/townlet/__init__.py",
-  "worker": "controller",
-  "torch": "2.11.0+cu130",
-  "threads": 1
-}

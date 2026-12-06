@@ -7,12 +7,13 @@ from pathlib import Path
 
 import msgpack  # type: ignore[import-untyped]
 import pytest
-import torch
+import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from townlet.config.curriculum_config import AuthoredCurriculumConfig
+from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.vfs.transition_schedule import serialize_vtc_transition_schedule
 
 ITEMS_SMOKE = Path("configs/test/items_smoke")
 ITEMS_SMOKE_LEVEL = "L0_smoke"
@@ -26,22 +27,12 @@ def _assert_level_metadata_equal(original: CompiledUniverse.LevelMetadata, resto
     """Compare every LevelMetadata field, so a field the artifact drops cannot hide."""
     for field in fields(CompiledUniverse.LevelMetadata):
         a, b = getattr(original, field.name), getattr(restored, field.name)
-        if field.name == "optimization_data":
-            assert a.cascade_data == b.cascade_data
-            assert a.modulation_data == b.modulation_data
-            assert a.affordance_position_map.keys() == b.affordance_position_map.keys()
-            for key, tensor in a.affordance_position_map.items():
-                other = b.affordance_position_map[key]
-                assert (tensor is None) == (other is None), key
-                if tensor is not None:
-                    assert torch.equal(tensor, other), key
+        if field.name == "substrate":
+            assert type(a) is type(b)
+            assert a.get_default_actions() == b.get_default_actions()
+            assert vars(a) == vars(b)
         elif field.name == "transition_schedule":
-            assert serialize_vtc_transition_schedule(a) == serialize_vtc_transition_schedule(b)
-        elif field.name == "items_appearance":
-            assert (a is None) == (b is None)
-            if a is not None:
-                assert a == b
-                assert [rule.when_ast for rule in a.items] == [rule.when_ast for rule in b.items]
+            assert identity(a) == identity(b)
         else:
             assert a == b, field.name
 
@@ -139,7 +130,7 @@ def test_compiled_universe_cache_round_trip_preserves_effect_commands(tmp_path: 
     assert len(restored_effect.on_tick) == 1
     assert restored_effect.on_tick[0].type == original_effect.on_tick[0].type
     assert restored_effect.on_tick[0].path == original_effect.on_tick[0].path
-    assert restored_effect.on_tick[0].value_expr == original_effect.on_tick[0].value_expr
+    assert restored_effect.on_tick[0].value_ast == original_effect.on_tick[0].value_ast
     assert restored_effect.on_tick[0].value_ast is not None
 
 
@@ -168,10 +159,54 @@ def test_compiled_universe_round_trip_serialization(minimal_compiled_universe_wi
         _assert_level_metadata_equal(level, restored.all_levels[name])
 
 
+@pytest.mark.parametrize(
+    ("field", "wrong"),
+    [
+        ("universe_name", "wrong pack"),
+        ("schema_version", "0.0"),
+        ("substrate_type", "aspatial"),
+        ("position_dim", -1),
+        ("meter_count", -1),
+        ("meter_names", []),
+        ("meter_name_to_index", {}),
+        ("affordance_count", -1),
+        ("affordance_ids", []),
+        ("affordance_id_to_index", {}),
+        ("action_count", -1),
+        ("observation_dim", -1),
+        ("grid_cells", -1),
+        ("ticks_per_day", -1),
+        ("config_version", "0.0"),
+    ],
+)
+def test_artifact_rejects_inconsistent_universe_metadata(minimal_compiled_universe_with_profiles, field, wrong):
+    payload = minimal_compiled_universe_with_profiles.to_dict()
+    assert payload["metadata"][field] != wrong
+    payload["metadata"][field] = wrong
+    with pytest.raises(ValueError, match=rf"metadata\.{field}\b"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_artifact_rejects_clock_period_overwrite_with_matching_hash_and_metadata() -> None:
+    level = "L3_temporal_mechanics"
+    original = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level, use_cache=False)
+    payload = original.to_dict()
+    stored_level = payload["all_levels"][level]
+    curriculum = original.get_level(level).curriculum.curriculum
+    assert curriculum.day_length == payload["metadata"]["ticks_per_day"] == 24
+
+    stored_level["curriculum"]["curriculum"]["day_length"] = 25
+    stored_level["curriculum_hash"] = identity(AuthoredCurriculumConfig.model_validate(stored_level["curriculum"]).curriculum)
+    payload["metadata"]["ticks_per_day"] = 25
+
+    with pytest.raises(ValueError, match=r"day_length.*period_of"):
+        CompiledUniverse.from_dict(payload)
+
+
 def test_presentation_survives_msgpack_round_trip(tmp_path: Path, test_config_pack_path: Path) -> None:
     pack = tmp_path / "pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "display.yaml").write_text('version: "1.0"\nmeters: {}\naffordances:\n  EAT: {label: Eat, icon: "E"}\n')
+    (pack / "display.yaml").write_text('presentation:\n  version: "1.0"\n  meters: {}\n  affordances:\n    EAT: {label: Eat, icon: "E"}\n')
     original = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
     assert original.presentation is not None
 
@@ -238,13 +273,13 @@ def test_cache_served_compile_preserves_spawn_predicates(tmp_path: Path, monkeyp
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     appearance_path = pack / "levels" / ITEMS_SMOKE_LEVEL / "items.yaml"
     text = appearance_path.read_text()
-    gated = text.replace("  - item_type: apple\n", '  - item_type: apple\n    when: "1.0 < 0.0"\n', 1)
+    gated = text.replace("    - item_type: apple\n", '    - item_type: apple\n      when: "1.0 < 0.0"\n', 1)
     assert gated != text
     appearance_path.write_text(gated)
 
     fresh, cached = _compile_fresh_and_cache_served(pack, monkeypatch)
 
-    cached_appearance = _selected(cached).items_appearance
+    cached_appearance = _selected(cached).spawn_program
     assert cached_appearance is not None
     apple_rule = next(rule for rule in cached_appearance.items if rule.item_type == "apple")
     assert apple_rule.when_ast is not None
@@ -288,18 +323,49 @@ def test_compiled_universe_serializes_vfs_evaluation_marks(minimal_compiled_univ
     assert "vfs_evaluation_marks" in data
 
 
-def test_compiled_universe_deserializes_vfs_evaluation_marks(minimal_compiled_universe_with_profiles):
-    """CompiledUniverse.from_dict() should deserialize VFS evaluation marks."""
-    # Setup: Manually add evaluation marks to test serialization
-    from dataclasses import replace
+@pytest.mark.parametrize("scope", ["global", "agent"])
+def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
+    """A standalone artifact derives and validates evaluation marks for both scopes."""
+    pack = tmp_path / "pack"
+    shutil.copytree(Path("configs/default_curriculum"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "variables.yaml"
+    variables = yaml.safe_load(path.read_text())
+    variables["variables"]["declarations"].append(
+        {
+            "id": "local_phase",
+            "scope": "agent",
+            "type": "scalar",
+            "lifetime": "episode",
+            "semantic_type": "custom",
+            "readable_by": ["engine"],
+            "writable_by": ["engine"],
+            "exposed_to": [],
+            "initial_value": 0.0,
+            "expression": "day_phase + bar.energy",
+        }
+    )
+    path.write_text(yaml.safe_dump(variables, sort_keys=False))
+    original = UniverseCompiler().compile(pack, primary_level="L1_full_observability", use_cache=False)
+    restored = _msgpack_round_trip(original)
+    assert restored.vfs_evaluation_marks == original.vfs_evaluation_marks == {"global": {"day_phase"}, "agent": {"local_phase"}}
 
-    original = minimal_compiled_universe_with_profiles
-    with_marks = replace(original, vfs_evaluation_marks={"global": {"day_count", "total_earnings"}, "agent": {"motivation"}})
+    payload = original.to_dict()
+    del payload["vfs_evaluation_marks"][scope]
+    with pytest.raises(ValueError, match=rf"vfs_evaluation_marks\.{scope}"):
+        CompiledUniverse.from_dict(payload)
 
-    # Exercise: Round-trip serialization
-    data = with_marks.to_dict()
-    restored = CompiledUniverse.from_dict(data)
 
-    # Verify: Marks preserved (sets converted to lists then back to sets)
-    assert restored.vfs_evaluation_marks is not None
-    assert restored.vfs_evaluation_marks == {"global": {"day_count", "total_earnings"}, "agent": {"motivation"}}
+def test_artifact_does_not_record_where_the_pack_was_compiled(tmp_path: Path) -> None:
+    """Checked-expression origins are stored pack-relative; only experiment_dir names the location."""
+    import json
+
+    pack = tmp_path / "located" / "effects_smoke"
+    shutil.copytree(Path("configs/test/effects_smoke"), pack)
+    level = sorted(path.name for path in (pack / "levels").iterdir())[0]
+    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    payload = universe.to_dict()
+    payload.pop("experiment_dir")
+    assert str(tmp_path) not in json.dumps(payload, default=str)
+    restored = CompiledUniverse.from_dict(universe.to_dict())
+    origins = {expr.origin.path for expr in restored.effect_expressions.values()}
+    assert origins and all(path.is_relative_to(pack) for path in origins)

@@ -41,14 +41,11 @@ invalid_sort, peer_unavailable, snapshot_unavailable, internal_error`. Switch on
 
 ## Keying
 
-Every entity carries BOTH `locator` and `sei` (`loomweave:eid:<32-hex>`, opaque —
-warpline never mints or parses it). `warpline_entity_key_id` is warpline-internal and
+Each entity record has a `locator` and an opaque `sei` when available. `warpline_entity_key_id` is warpline-internal and
 NOT a federation key; key on `sei` (preferred) or `locator`.
 
 ## Seam boundaries (deconfliction-first; advisory never gates)
 
-- loomweave owns current structure + SEI minting/resolution.
-- filigree owns work state; warpline reads links, never files/closes/claims.
 - wardline owns trust policy; warpline re-derives risk as ordering signal, never a
   clean/allow verdict. wardline absent → `risk: unavailable`, never `clean`.
 - legis owns governance + the rename feed; warpline emits advisory impact only. The

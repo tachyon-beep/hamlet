@@ -1,9 +1,0 @@
-{
-  "schema": "bac-hardware-availability-v1",
-  "worktrees": [
-    {
-      "directory_exists": true,
-      "path": "/home/john/hamlet/runs/pw04-step1/nyx-cpu-init-namespace-OLneYjK5/source"
-    }
-  ]
-}

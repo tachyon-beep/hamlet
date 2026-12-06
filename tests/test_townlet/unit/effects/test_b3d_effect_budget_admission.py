@@ -20,6 +20,7 @@ from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.config.effects_config import EffectScope
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.manager import EffectManager, SpawnRefusal
+from townlet.vfs.random_draws import VFSWorldContext
 
 MODEL_PACK = Path("configs/reference/model_pack")
 LEVEL = "L0_demo"
@@ -44,7 +45,7 @@ def _manager(**budget: int) -> EffectManager:
         effects={"stacker": _effect("stacker", "stack"), "renewer": _effect("renewer", "renew")},
         max_active_effects={"global": 0, "agent": 1, "item": 0, "affordance": 0} | budget,
     )
-    return EffectManager(catalog=catalog, device="cpu")
+    return EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second"), training_seed=16)
 
 
 def test_a_stack_beyond_the_budget_is_refused_in_that_world_only() -> None:
@@ -81,7 +82,7 @@ def test_reset_clears_the_refusal_record() -> None:
     manager = _manager(agent=0)
     assert manager.spawn_effect("stacker", 0, 1.0, current_step=0) is None
     assert len(manager.spawn_refusals) == 1
-    manager.reset()
+    manager.reset(VFSWorldContext(training_seed=16, world_ids=("first", "second"), world_episode_seqs=(1, 1)))
     assert manager.spawn_refusals == []
 
 
@@ -91,9 +92,10 @@ def test_an_overflowing_world_does_not_kill_the_batch(tmp_path: Path, monkeypatc
     pack = tmp_path / "model-pack"
     shutil.copytree(MODEL_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     place_start_item_at_origin(pack, LEVEL, "apple")
-    training_path = pack / "levels" / LEVEL / "training.yaml"
+    training_path = pack / "levels" / LEVEL / "curriculum.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["training"]["enabled_actions"]["custom"].extend(["GET", "USE_SLOT_0"])
+    # Adding item actions makes this a complete action set. Keep the grid connected.
+    training["curriculum"]["enabled_actions"]["custom"].extend(["UP", "DOWN", "LEFT", "RIGHT", "GET", "USE_SLOT_0"])
     training_path.write_text(yaml.safe_dump(training, sort_keys=False))
     env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device="cpu")
     place_agents_at_origin(env, monkeypatch)

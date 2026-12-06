@@ -15,20 +15,16 @@ import torch.nn as nn
 import torch.nn.functional as F  # noqa: N812
 import yaml
 
+from tests.test_townlet._fixtures.brain_configs import flat_brain, token_brain
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.helpers.token_widths import fixed_width_for
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.token_input import TokenInputAssembler
-from townlet.config.bac_options import ReplayOptions
 from townlet.config.brain_config import (
-    DuelingConfig,
-    DuelingStreamConfig,
-    FeedforwardConfig,
+    BrainConfig,
     LSTMConfig,
-    RecurrentConfig,
-    SetAggregatorConfig,
-    TokenSetConfig,
 )
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
@@ -36,17 +32,18 @@ from townlet.environment.token_publishers import EffectSlotBatch, EffectTokenPub
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.exploration.rnd import RNDExploration
 from townlet.training.checkpoint_utils import CHECKPOINT_FORMAT_VERSION, persist_checkpoint_digest
+from townlet.training.load_modes import checkpoint_path, select_latest_checkpoint
 from townlet.training.prioritized_replay_buffer import (
     PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
     PrioritizedReplayBuffer,
 )
-from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, HistoricalLegalityUnavailable, ReplayBuffer
-from townlet.training.replay_contract import ReplayRequest
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, ReplayBuffer
+from townlet.training.replay_contract import SequentialReplayRequest, SequentialUniformReplayPolicy
 from townlet.training.sequential_replay_buffer import (
+    SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION,
     SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION,
     SequentialReplayBuffer,
 )
-from townlet.training.state import RewardTensor
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import (
@@ -141,38 +138,41 @@ def _assert_per_type_assembly_parity(spec: TokenSpec, compact: torch.Tensor) -> 
 def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> None:
     copied_pack = tmp_path / f"{case.key}-pack"
     shutil.copytree(case.config_path, copied_pack)
-    training_path = copied_pack / "levels" / case.level_name / "training.yaml"
-    payload = yaml.safe_load(training_path.read_text())
-    payload["training"]["population"]["size"] = 2
-    payload["training"]["training_loop"]["max_steps_per_episode"] = 4
-    training_path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    level_dir = copied_pack / "levels" / case.level_name
+    payload = read_level_documents(level_dir)
+    payload["run"]["identity"]["worlds"] = 2
+    payload["curriculum"]["episode"]["time_limit"] = 4
+    write_level_documents(level_dir, payload)
     checkpoint_dir = tmp_path / f"{case.key}-checkpoints"
 
-    def runner(role: str) -> DemoRunner:
+    def runner() -> DemoRunner:
         return DemoRunner(
             config_dir=copied_pack,
-            db_path=tmp_path / f"{case.key}-{role}.db",
+            db_path=tmp_path / f"{case.key}.db",
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
             level_name=case.level_name,
             world_roster=WorldRosterDeclaration(("substrate-left", "substrate-right")),
         )
 
-    with runner("producer") as producer:
+    with runner() as producer:
         producer.run()
         saved_ledger = producer.population.clock_ledger
         assert saved_ledger.completed_batch_episodes == 1
-    with runner("receiver") as receiver:
+    with runner() as receiver:
         receiver.run()
         assert receiver.population.clock_ledger == saved_ledger
 
-    current_path = checkpoint_dir / "checkpoint_ep00001.pt"
+    run_id = producer.training_run.run_id
+    publication = select_latest_checkpoint(checkpoint_dir, run_id=run_id)
+    assert publication is not None and publication.next_episode == 1
+    current_path = publication.path
     previous_payload = torch.load(current_path, map_location=CPU, weights_only=False)
     previous_payload["version"] = CHECKPOINT_FORMAT_VERSION - 1
-    previous_path = checkpoint_dir / "checkpoint_ep99999.pt"
+    previous_path = checkpoint_path(checkpoint_dir, run_id=run_id, sequence=99999)
     torch.save(previous_payload, previous_path)
     persist_checkpoint_digest(previous_path)
-    with runner("invalid") as receiver, pytest.raises(ValueError, match=rf"Expected version {CHECKPOINT_FORMAT_VERSION}"):
+    with runner() as receiver, pytest.raises(ValueError, match=rf"Expected version {CHECKPOINT_FORMAT_VERSION}"):
         receiver.run()
 
 
@@ -202,7 +202,7 @@ def test_substrate_matrix(
         device=CPU,
         world_roster=WorldRosterDeclaration(worlds),
         lane_world_ids=worlds,
-        training_seed=level.training.seed,
+        training_seed=level.run.identity.seed,
     )
     observations, step = start_manual_episode(env)
     wait_actions = torch.full((2,), env.action_ids["WAIT"], dtype=torch.long)
@@ -228,7 +228,8 @@ def test_substrate_matrix(
     affordance_rows = observations[:, affordance_layout.start : affordance_layout.end].view(
         2, affordance_layout.capacity, affordance_layout.compact_row_width
     )
-    affordance_positions, affordance_deployed = env._affordance_layout()
+    affordance_positions, affordance_deployed = env.affordance_positions, env.affordance_deployed
+    assert affordance_positions.shape == (env.num_agents, affordance_layout.capacity, case.position_rank)
     assert int(affordance_deployed.sum()) == case.deployed_affordances
     expected_presence = env.substrate.visible(
         env.positions,
@@ -253,9 +254,9 @@ def l1_runtime(tmp_path_factory: pytest.TempPathFactory) -> tuple[TokenSpec, int
     case = next(case for case in SUBSTRATE_CASES if case.key == "grid2d")
     pack = tmp_path_factory.mktemp("compact-l1") / "pack"
     shutil.copytree(case.config_path, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "levels" / case.level_name / "training.yaml"
+    path = pack / "levels" / case.level_name / "run.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["population"]["size"] = 4
+    data["run"]["identity"]["worlds"] = 4
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     rig = build_authored_parent(pack, tuple(f"compact-{n}" for n in range(4)), level_name=case.level_name)
     rig.enter()
@@ -293,43 +294,49 @@ def test_batch_256_architecture_matrix(
     spec, action_dim, observations = l1_runtime
     batch = _batch_256_observations(observations)
     if architecture == "feedforward":
-        network = NetworkFactory.build_feedforward(
-            FeedforwardConfig(hidden_layers=[32], activation="relu", dropout=0.0, layer_norm=False),
+        network = NetworkFactory.build(
+            flat_brain(hidden=[32], activation="relu", dropout=0.0, layer_norm=False),
             obs_dim=spec.total_dims,
             action_dim=action_dim,
+            token_spec=None,
         )
         _train_network_once(network, batch, action_dim)
     elif architecture == "dueling":
-        network = NetworkFactory.build_dueling(
-            DuelingConfig(
-                shared_layers=[32],
-                value_stream=DuelingStreamConfig(hidden_layers=[16], activation="relu"),
-                advantage_stream=DuelingStreamConfig(hidden_layers=[16], activation="relu"),
+        network = NetworkFactory.build(
+            flat_brain(
+                hidden=[32],
                 activation="relu",
                 dropout=0.0,
                 layer_norm=False,
+                head={
+                    "type": "dueling_q",
+                    "value_stream": {"hidden": [16], "activation": "relu"},
+                    "advantage_stream": {"hidden": [16], "activation": "relu"},
+                    "layer_norm": False,
+                },
             ),
             obs_dim=spec.total_dims,
             action_dim=action_dim,
+            token_spec=None,
         )
         _train_network_once(network, batch, action_dim)
     elif architecture in {"token_mean", "token_attention"}:
         aggregator_type = "mean" if architecture == "token_mean" else "attention"
-        network = NetworkFactory.build_token_set(
-            TokenSetConfig(
-                token_embed_dim=16,
-                q_head_hidden_dim=16,
-                aggregator=SetAggregatorConfig(
-                    type=aggregator_type,
-                    num_heads=None if aggregator_type == "mean" else 4,
-                ),
+        network = NetworkFactory.build(
+            token_brain(
+                embed_dim=16,
+                head_width=16,
+                aggregator={"type": "mean"} if aggregator_type == "mean" else {"type": "attention", "num_heads": 4},
+                row_encoder={"mode": "linear"},
             ),
+            obs_dim=spec.total_dims,
             action_dim=action_dim,
             token_spec=spec,
         )
         _train_network_once(network, batch, action_dim)
     elif architecture == "rnd":
         rnd = RNDExploration(
+            cardinality=1,
             rng=None,
             service_clock_unit="vector_tick",
             obs_dim=spec.total_dims,
@@ -355,12 +362,13 @@ def test_batch_256_architecture_matrix(
         assert_never(architecture)
 
 
-def _recurrent_config() -> RecurrentConfig:
-    return RecurrentConfig(
-        token_embed_dim=16,
-        aggregator=SetAggregatorConfig(type="mean"),
-        lstm=LSTMConfig(hidden_size=32, num_layers=1, dropout=0.0),
-        q_head_hidden_dim=16,
+def _recurrent_config() -> BrainConfig:
+    return token_brain(
+        embed_dim=16,
+        head_width=16,
+        aggregator={"type": "mean"},
+        row_encoder={"mode": "linear"},
+        memory=LSTMConfig(type="lstm", hidden_size=32, num_layers=1, dropout=0.0),
     )
 
 
@@ -377,7 +385,7 @@ def test_batch_256_recurrent_bptt(l1_runtime: tuple[TokenSpec, int, torch.Tensor
     terminals[:128, 1] = True
     terminals[128:160, -1] = True
 
-    network = NetworkFactory.build_recurrent(_recurrent_config(), action_dim=action_dim, token_spec=spec)
+    network = NetworkFactory.build(_recurrent_config(), obs_dim=spec.total_dims, action_dim=action_dim, token_spec=spec)
     optimizer = torch.optim.Adam(network.parameters(), lr=1e-3)
     lstm_before = {name: parameter.detach().clone() for name, parameter in network.lstm.named_parameters()}
     hidden = network.initial_hidden(BATCH_SIZE, CPU)
@@ -400,12 +408,12 @@ def test_batch_256_recurrent_bptt(l1_runtime: tuple[TokenSpec, int, torch.Tensor
     assert torch.count_nonzero(~validity) > 0
 
 
-def _transition_batch(obs_dim: int, batch_size: int = 8) -> tuple[torch.Tensor, torch.Tensor, RewardTensor, torch.Tensor, torch.Tensor]:
+def _transition_batch(obs_dim: int, batch_size: int = 8) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     observations = torch.linspace(-1.0, 1.0, batch_size * obs_dim, dtype=torch.float32).view(batch_size, obs_dim)
     next_observations = observations.roll(1, dims=0)
     actions = torch.arange(batch_size, dtype=torch.long) % 3
     total = torch.linspace(-0.25, 0.25, batch_size, dtype=torch.float32)
-    rewards = RewardTensor.from_dac(total, extrinsic=total.clone(), intrinsic=torch.zeros_like(total), shaping=torch.zeros_like(total))
+    rewards = total
     dones = torch.zeros(batch_size, dtype=torch.bool)
     dones[-1] = True
     return observations, actions, rewards, next_observations, dones
@@ -437,13 +445,11 @@ def _qualified_sequence(action_dim: int) -> SequentialReplayBuffer:
     return SequentialReplayBuffer.for_replay(
         16,
         CPU,
-        options=ReplayOptions(
-            sampling_mode="successive_without_replacement",
-            uniform_sequence_adapter="legacy_episode_length_with_replacement",
+        options=SequentialUniformReplayPolicy(
+            type="sequential_uniform",
             sequence_mode="fixed_full",
             retention_mode="whole_episode",
             sequence_objective="window_mean",
-            priority_reduction="max_abs",
         ),
         action_dim=action_dim,
         legality_mode="unconstrained",  # Explicit invariant for newly authored synthetic rows only.
@@ -470,26 +476,21 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         episode = {
             "observations": observations,
             "actions": actions,
-            "rewards": rewards.total,
-            "rewards_extrinsic": rewards.extrinsic,
-            "rewards_intrinsic": rewards.intrinsic,
-            "rewards_shaping": rewards.shaping,
+            "rewards": rewards,
             "next_observations": next_observations,
             "dones": dones,
         }
         legacy_transport = SequentialReplayBuffer(capacity=16, device=CPU)
         legacy_transport.store_episode(episode)
         sample = legacy_transport.sample_sequences(batch_size=2, seq_len=4, lineage=None)
-        assert legacy_transport.serialize()["format_version"] == 5
+        assert legacy_transport.serialize()["format_version"] == 6
         replay = _qualified_sequence(action_dim)
         replay.store_episode(episode)
-        request = ReplayRequest(
+        request = SequentialReplayRequest(
             batch_size=2,
             sequence_length=4,
             min_transitions=1,
-            sampling_mode="successive_without_replacement",
-            sequence_mode="fixed_full",
-            sequence_objective="window_mean",
+            policy=replay.replay_options,
         )
         qualified = replay.sample_batch(request, lineage=None)
         assert qualified.observations.shape == qualified.next_observations.shape == (2, 4, spec.total_dims)
@@ -501,7 +502,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         assert qualified.legality_recorded.dtype is torch.bool and qualified.legality_recorded.all()
         assert qualified.next_action_masks.shape == (2, 4, action_dim)
         assert qualified.next_action_masks.dtype is torch.bool and qualified.next_action_masks.all()
-        assert qualified.sampling.mode == "legacy_episode_length_with_replacement"
+        assert not hasattr(qualified.sampling, "mode")
         assert qualified.sampling.objective_unit == "window" and qualified.sampling.weight_rule == "uniform"
         assert qualified.sampling.population_size == 5
         assert np.array_equal(qualified.sampling.conditional_draw_probabilities, np.full(2, 1 / 5, dtype=np.float64))
@@ -511,9 +512,6 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             selection = slice(endpoint - 3, endpoint + 1)
             for name, values in episode.items():
                 _assert_exact_state(values[selection], getattr(qualified, name)[row])
-            for name in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-                presence = getattr(qualified, f"{name}_present")
-                assert presence.dtype is torch.bool and presence.all()
         current_version = SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
         restored = _qualified_sequence(action_dim)
     else:
@@ -538,14 +536,11 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
     if replay_kind == "sequential":
         assert state["action_dim"] == action_dim and state["legality_mode"] == "unconstrained"
         assert state["num_transitions"] == 8 and state["next_episode_id"] == 1 and state["next_transition_id"] == 8
-        assert state["historical_archives"] == []
         assert state["replay_options"] == {
-            "sampling_mode": "successive_without_replacement",
-            "uniform_sequence_adapter": "legacy_episode_length_with_replacement",
+            "type": "sequential_uniform",
             "sequence_mode": "fixed_full",
             "retention_mode": "whole_episode",
             "sequence_objective": "window_mean",
-            "priority_reduction": "max_abs",
         }
         assert len(state["episodes"]) == 1
         record = state["episodes"][0]
@@ -567,26 +562,29 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         # Current keys with an old tag are a mixed schema, not a genuine v4 artifact.
         previous["format_version"] = 4
         before_input = copy.deepcopy(previous)
-        with pytest.raises(ValueError, match="Replay checkpoint key set mismatch"):
+        with pytest.raises(ValueError, match="format_version"):
             restored.load_from_serialized(previous, lineage=None)
     elif replay_kind == "prioritized":
-        # PER6 keys with old5 or old4 tags are mixed schemas, not captured history.
-        assert state["format_version"] == 6
-        assert previous["format_version"] == 5
-        for old_version in (5, 4):
+        # Retagging current PER rows does not make them a supported historical transport.
+        assert state["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+        assert previous["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION - 1
+        for old_version in (8, 7, 6, 5, 4):
             previous["format_version"] = old_version
             before_input = copy.deepcopy(previous)
-            with pytest.raises(ValueError, match="PER checkpoint key set mismatch"):
+            with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"):
                 restored.load_from_serialized(previous, lineage=None)
             _assert_exact_state(before_input, previous)
             _assert_exact_state(before_live, restored.serialize())
     else:
-        # Captured6 with an old5 or prioritized7 tag is mixed schema, never a genuine artifact of either version.
-        assert state["format_version"] == 6 and previous["format_version"] == 5
-        for mixed_version in (5, 7):
+        # Retagging current uniform rows does not make them valid older or prioritized transport.
+        assert (
+            state["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
+            and previous["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION - 1
+        )
+        for mixed_version in (5, 8, 9, 11, 12):
             previous["format_version"] = mixed_version
             before_input = copy.deepcopy(previous)
-            with pytest.raises(ValueError, match="Sequential checkpoint key set mismatch"):
+            with pytest.raises(ValueError, match="format_version|key set mismatch"):
                 restored.load_from_serialized(previous, lineage=None)
             _assert_exact_state(before_input, previous)
             _assert_exact_state(before_live, restored.serialize())
@@ -594,7 +592,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
     _assert_exact_state(before_live, restored.serialize())
 
     if replay_kind == "standard":
-        # Authored historical shape: no current legality/presence/archive fields.
+        # Authored obsolete shape: no current legality/presence fields.
         legacy = {
             "replay_kind": "standard",
             "format_version": 4,
@@ -603,34 +601,19 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             "position": 8,
             "observations": observations.clone(),
             "actions": actions.clone(),
-            "rewards": rewards.total.clone(),
-            "rewards_extrinsic": rewards.extrinsic.clone(),
-            "rewards_intrinsic": rewards.intrinsic.clone(),
-            "rewards_shaping": rewards.shaping.clone(),
+            "rewards": rewards.clone(),
             "next_observations": next_observations.clone(),
             "dones": dones.clone(),
         }
         before_legacy = copy.deepcopy(legacy)
-        restored.validate_serialized(legacy, expected_obs_dim=spec.total_dims)
+        with pytest.raises(ValueError, match="format_version"):
+            restored.validate_serialized(legacy, expected_obs_dim=spec.total_dims)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
-        with pytest.raises(HistoricalLegalityUnavailable, match="missing historical successor masks"):
-            restored.load_for_mode(legacy, requested_mode="recorded_full_resume", lineage=None)
+        with pytest.raises(ValueError, match="format_version"):
+            restored.load_from_serialized(legacy, lineage=None)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
-
-        archived = ReplayBuffer(capacity=16, device=CPU)
-        archived.load_from_serialized(legacy, lineage=None)
-        assert archived.retained_transitions == len(archived) == archived.position == 0
-        assert len(archived.historical_archives) == 1
-        with pytest.raises(ValueError, match="Buffer size"):
-            archived.sample(batch_size=1, lineage=None)
-        _assert_exact_state(before_legacy, legacy)
-        archived_state = archived.serialize()
-        assert archived_state["format_version"] == current_version
-        archive_restored = ReplayBuffer(capacity=16, device=CPU)
-        archive_restored.load_from_serialized(archived_state, lineage=None)
-        _assert_exact_state(archived_state, archive_restored.serialize())
 
         unsupported = copy.deepcopy(legacy)
         unsupported["format_version"] = 3
@@ -653,10 +636,7 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             "beta_annealing": True,
             "observations": observations.clone(),
             "actions": actions.clone(),
-            "rewards": rewards.total.clone(),
-            "rewards_extrinsic": rewards.extrinsic.clone(),
-            "rewards_intrinsic": rewards.intrinsic.clone(),
-            "rewards_shaping": rewards.shaping.clone(),
+            "rewards": rewards.clone(),
             "next_observations": next_observations.clone(),
             "dones": dones.clone(),
             "priorities": legacy_priorities,
@@ -665,56 +645,19 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
             "size_current": 8,
         }
         before_legacy = copy.deepcopy(legacy)
-        restored.validate_serialized(legacy, expected_obs_dim=spec.total_dims)
+        with pytest.raises(ValueError, match="format_version"):
+            restored.validate_serialized(legacy, expected_obs_dim=spec.total_dims)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
-        with pytest.raises(HistoricalLegalityUnavailable, match="missing historical successor masks"):
-            restored.load_for_mode(legacy, requested_mode="recorded_full_resume", lineage=None)
+        with pytest.raises(ValueError, match="format_version"):
+            restored.load_from_serialized(legacy, lineage=None)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
-
-        archived = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
-        archived.load_from_serialized(legacy, lineage=None)
-        assert archived.retained_transitions == len(archived) == archived.size_current == archived.position == 0
-        assert np.array_equal(archived.priorities, np.zeros(16, dtype=np.float32))
-        assert archived.max_priority == 1.0
-        assert archived.beta_initial == 0.4
-        assert archived.beta == 1.0
-        archives = archived.historical_archives
-        assert len(archives) == 1
-        archive = archives[0]
-        assert archive.source_formats == {"scope": "standalone_replay", "replay": 4, "replay_kind": "prioritized"}
-        assert archive.archived_row_count == 8
-        _assert_exact_state(before_legacy, archive.original_state)
-        archived_rows = archive.query_rows(offset=0, limit=8)
-        for field in (
-            "observations",
-            "actions",
-            "rewards",
-            "rewards_extrinsic",
-            "rewards_intrinsic",
-            "rewards_shaping",
-            "next_observations",
-            "dones",
-        ):
-            _assert_exact_state(before_legacy[field], archived_rows[field])
-        assert torch.equal(archived_rows["priorities"], torch.from_numpy(legacy_priorities[:8]))
-        with pytest.raises(ValueError, match="Buffer size"):
-            archived.sample(batch_size=1, lineage=None)
-        _assert_exact_state(before_legacy, legacy)
-
-        archived_state = archived.serialize()
-        assert archived_state["format_version"] == 6
-        before_archived_state = copy.deepcopy(archived_state)
-        archive_restored = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
-        archive_restored.load_from_serialized(archived_state, lineage=None)
-        _assert_exact_state(before_archived_state, archived_state)
-        _assert_exact_state(before_archived_state, archive_restored.serialize())
 
         unsupported = copy.deepcopy(legacy)
         unsupported["format_version"] = 3
         before_unsupported = copy.deepcopy(unsupported)
-        with pytest.raises(ValueError, match="Cannot load PER checkpoint with format_version 3"):
+        with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}; got 3"):
             restored.load_from_serialized(unsupported, lineage=None)
         _assert_exact_state(before_unsupported, unsupported)
         _assert_exact_state(before_live, restored.serialize())
@@ -730,75 +673,42 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
                 {
                     "observations": observations.clone(),
                     "actions": actions.clone(),
-                    "rewards": rewards.total.clone(),
-                    "rewards_extrinsic": rewards.extrinsic.clone(),
-                    "rewards_intrinsic": rewards.intrinsic.clone(),
-                    "rewards_shaping": rewards.shaping.clone(),
+                    "rewards": rewards.clone(),
                     "next_observations": next_observations.clone(),
                     "dones": dones.clone(),
                 }
             ],
         }
         before_legacy = copy.deepcopy(legacy)
-        restored.validate_serialized(legacy, expected_obs_dim=spec.total_dims)
+        with pytest.raises(ValueError, match="format_version"):
+            restored.validate_serialized(legacy, expected_obs_dim=spec.total_dims)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
-        with pytest.raises(HistoricalLegalityUnavailable, match="missing historical successor masks"):
-            restored.load_for_mode(legacy, requested_mode="recorded_full_resume", lineage=None)
+        with pytest.raises(ValueError, match="format_version"):
+            restored.load_from_serialized(legacy, lineage=None)
         _assert_exact_state(before_legacy, legacy)
         _assert_exact_state(before_live, restored.serialize())
 
-        archived = _qualified_sequence(action_dim)
-        archived.load_from_serialized(legacy, lineage=None)
-        assert archived.retained_transitions == archived.num_transitions == len(archived) == 0
-        assert archived.readiness(request).reason == "warmup"
-        with pytest.raises(ValueError, match="buffer is empty"):
-            archived.sample_sequences(batch_size=1, seq_len=1, lineage=None)
-        with pytest.raises(ValueError, match="warmup"):
-            archived.sample_batch(request, lineage=None)
-        archives = archived.historical_archives
-        assert len(archives) == 1
-        archive = archives[0]
-        assert archive.source_formats == {"scope": "standalone_replay", "replay": 5, "replay_kind": "sequential"}
-        assert archive.archived_row_count == 8
-        _assert_exact_state(before_legacy, archive.original_state)
-        rows = archive.query_rows(offset=0, limit=8)
-        for field, values in legacy["episodes"][0].items():
-            _assert_exact_state(values, rows[field])
-        for field in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-            assert rows[f"{field}_present"].all()
-        assert torch.equal(rows["episode_ids"], torch.zeros(8, dtype=torch.int64))
-        _assert_exact_state(before_legacy, legacy)
-
-        archived_state = archived.serialize()
-        assert archived_state["format_version"] == 6
-        archive_restored = _qualified_sequence(action_dim)
-        archive_restored.load_from_serialized(archived_state, lineage=None)
-        _assert_exact_state(archived_state, archive_restored.serialize())
-        # Fresh qualified data stays active while the old artifact stays archive-only.
-        archive_restored.store_episode(episode)
-        combined = archive_restored.serialize()
-        assert combined["num_transitions"] == 8
-        assert combined["next_episode_id"] == 1 and combined["next_transition_id"] == 8
-        _assert_exact_state(archived_state["historical_archives"], combined["historical_archives"])
-        combined_restored = _qualified_sequence(action_dim)
-        combined_restored.load_for_mode(combined, requested_mode="recorded_full_resume", lineage=None)
-        _assert_exact_state(combined, combined_restored.serialize())
-
-        # Old5 keys retagged7 still fail the key-set contract; supported7 never supplies missing priority state.
+        # Old unqualified keys still fail when retagged as current prioritized replay.
         mixed_legacy = copy.deepcopy(legacy)
-        mixed_legacy["format_version"] = 7
+        mixed_legacy["format_version"] = SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
         before_mixed_legacy = copy.deepcopy(mixed_legacy)
         with pytest.raises(ValueError, match="Sequential checkpoint key set mismatch"):
             restored.load_from_serialized(mixed_legacy, lineage=None)
         _assert_exact_state(before_mixed_legacy, mixed_legacy)
         _assert_exact_state(before_live, restored.serialize())
 
-        for unsupported_version in (4, 8):
+        for unsupported_version in (4, 7, 8, 9, 10, 11, 12):
             unsupported = copy.deepcopy(legacy)
             unsupported["format_version"] = unsupported_version
             before_unsupported = copy.deepcopy(unsupported)
-            with pytest.raises(ValueError, match="supported format_version values are 5, 6 and 7"):
+            with pytest.raises(
+                ValueError,
+                match=(
+                    f"current format_version {SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION} or "
+                    f"{SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"
+                ),
+            ):
                 restored.load_from_serialized(unsupported, lineage=None)
             _assert_exact_state(before_unsupported, unsupported)
             _assert_exact_state(before_live, restored.serialize())

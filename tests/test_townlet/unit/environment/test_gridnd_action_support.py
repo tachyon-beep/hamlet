@@ -67,7 +67,7 @@ class TestGridNDActions:
         interact_idx = 2 * env.substrate.position_dim
 
         # Find a position that is guaranteed to be off all affordances.
-        occupied_positions = {tuple(pos.tolist()) for pos in env.affordances.values()}
+        occupied_positions = {tuple(pos[0].tolist()) for _, pos in env.affordance_layout.items()}
         cells = itertools.product(*(range(size) for size in env.substrate.dimension_sizes))
         start = env.positions[0].tolist()
         nearest_free = min(

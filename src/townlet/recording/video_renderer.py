@@ -30,22 +30,6 @@ AFFORDANCE_COLORS = {
     "Hospital": "#1abc9c",
 }
 
-# Meter colors
-METER_COLORS = {
-    "energy": "#f1c40f",
-    "hygiene": "#3498db",
-    "satiation": "#2ecc71",
-    "money": "#27ae60",
-    "health": "#e74c3c",
-    "fitness": "#e67e22",
-    "mood": "#9b59b6",
-    "social": "#1abc9c",
-}
-
-# Action names
-# Note: Using simple characters to avoid font glyph warnings with DejaVu Sans
-ACTION_NAMES = ["↑ Up", "↓ Down", "← Left", "→ Right", "⚡ Interact", "• Wait"]
-
 
 class EpisodeVideoRenderer:
     """Renders episode frames for video export.
@@ -53,15 +37,17 @@ class EpisodeVideoRenderer:
     Produces high-quality matplotlib visualizations optimized for YouTube.
     """
 
-    def __init__(self, grid_size: int = 8, dpi: int = 100, style: str = "dark"):
+    def __init__(self, *, width: int, height: int, dpi: int = 100, style: str = "dark"):
         """Initialize video renderer.
 
         Args:
-            grid_size: Grid dimensions (8 for 8×8 grid)
+            width: Arena cells along x (the recording's substrate)
+            height: Arena cells along y
             dpi: Dots per inch (100 = 1600×900, 150 = 2400×1350)
             style: Visual style ("dark" or "light")
         """
-        self.grid_size = grid_size
+        self.width = width
+        self.height = height
         self.dpi = dpi
         self.style = style
 
@@ -104,11 +90,11 @@ class EpisodeVideoRenderer:
 
         # Main grid view (left, spans both rows)
         ax_grid = fig.add_subplot(gs[:, 0])
-        self._render_grid(ax_grid, step_data, affordances)
+        self._render_grid(ax_grid, step_data, affordances, metadata["substrate"]["blocked"])
 
         # Meters (top right)
         ax_meters = fig.add_subplot(gs[0, 1])
-        self._render_meters(ax_meters, step_data)
+        self._render_meters(ax_meters, step_data, metadata["meter_names"])
 
         # Info panel (top right, second column)
         ax_info = fig.add_subplot(gs[0, 2])
@@ -133,16 +119,16 @@ class EpisodeVideoRenderer:
 
         return frame_rgb
 
-    def _render_grid(self, ax, step_data: dict, affordances: dict):
+    def _render_grid(self, ax, step_data: dict, affordances: dict, blocked: list[list[int]]):
         """Render grid with agent and affordances."""
-        ax.set_xlim(-0.5, self.grid_size - 0.5)
-        ax.set_ylim(-0.5, self.grid_size - 0.5)
+        ax.set_xlim(-0.5, self.width - 0.5)
+        ax.set_ylim(-0.5, self.height - 0.5)
         ax.set_aspect("equal")
         ax.invert_yaxis()  # Y increases downward
 
         # Grid background
-        for x in range(self.grid_size):
-            for y in range(self.grid_size):
+        for x in range(self.width):
+            for y in range(self.height):
                 rect = patches.Rectangle(
                     (x - 0.5, y - 0.5),
                     1,
@@ -154,16 +140,10 @@ class EpisodeVideoRenderer:
                 )
                 ax.add_patch(rect)
 
-        # Extract affordance positions (handle both formats)
-        # Format 1: {name: [x, y], ...}
-        # Format 2: {positions: {name: [x, y], ...}, ordering: [...]}
-        if "positions" in affordances and isinstance(affordances["positions"], dict):
-            affordance_positions = affordances["positions"]
-        else:
-            affordance_positions = affordances
+        for x, y in blocked:
+            ax.add_patch(patches.Rectangle((x - 0.5, y - 0.5), 1, 1, facecolor="#505966", edgecolor="#9aa5b1", linewidth=1, hatch="///"))
 
-        # Draw affordances
-        for name, pos in affordance_positions.items():
+        for name, pos in affordances.items():
             x, y = pos[0], pos[1]
             color = AFFORDANCE_COLORS.get(name, "#95a5a6")
 
@@ -198,39 +178,27 @@ class EpisodeVideoRenderer:
         # Agent label
         ax.text(agent_x, agent_y, "A", ha="center", va="center", fontsize=12, color="white", weight="bold", zorder=11)
 
-        # Action arrow
-        action = step_data["action"]
-        if action < 4:  # Movement actions
-            dx, dy = [(0, -1), (0, 1), (-1, 0), (1, 0)][action]
-            ax.arrow(agent_x, agent_y, dx * 0.3, dy * 0.3, head_width=0.2, head_length=0.15, fc="yellow", ec="yellow", alpha=0.8, zorder=9)
-
         ax.set_xticks([])
         ax.set_yticks([])
         ax.set_title("Grid View", color=self.text_color, fontsize=14, weight="bold")
 
-    def _render_meters(self, ax, step_data: dict):
-        """Render meter bars."""
+    def _render_meters(self, ax, step_data: dict, meter_names: list[str]):
+        """Render meter bars in their recorded frame order."""
         meters = step_data["meters"]
-        # TODO: Get meter names from episode metadata to support variable meter counts
-        # For now, assumes 8 standard meters (sufficient for all production configs)
-        meter_names = ["energy", "hygiene", "satiation", "money", "health", "fitness", "mood", "social"]
-
         ax.set_xlim(0, 1)
-        ax.set_ylim(0, len(meters))
-        ax.set_yticks(range(len(meters)))
-        ax.set_yticklabels([name.capitalize() for name in meter_names])
+        ax.set_ylim(-0.5, len(meter_names) - 0.5)
+        ax.set_yticks(range(len(meter_names)), labels=meter_names)
         ax.set_xticks([0, 0.5, 1.0])
         ax.set_xticklabels(["0", "50", "100"])
 
         # Draw bars
-        for i, (name, value) in enumerate(zip(meter_names, meters)):
-            color = METER_COLORS.get(name, "#95a5a6")
+        for i, value in enumerate(meters):
 
             # Background bar
             ax.barh(i, 1.0, height=0.8, left=0, color=self.grid_color, alpha=0.5)
 
             # Value bar
-            ax.barh(i, value, height=0.8, left=0, color=color, alpha=0.9)
+            ax.barh(i, value, height=0.8, left=0, color=self.agent_color, alpha=0.9)
 
             # Value text
             ax.text(value + 0.02, i, f"{value * 100:.0f}%", va="center", fontsize=9, color=self.text_color)
@@ -254,7 +222,7 @@ class EpisodeVideoRenderer:
             f"Step: {step_data['step']}",
             f"Survival: {metadata['survival_steps']}",
             "",
-            f"Action: {ACTION_NAMES[step_data['action']]}",
+            f"Action: index {step_data['action']}",
             f"Reward: {step_data['reward']:.2f}",
             f"Total: {metadata['total_reward']:.1f}",
         ]
@@ -306,17 +274,14 @@ class EpisodeVideoRenderer:
             )
             return
 
-        # Action names (handle both 5 and 6 action cases)
-        all_action_names = ["Up", "Down", "Left", "Right", "Interact", "Wait"]
-        action_names = all_action_names[: len(q_values)]
+        # The recording stores action indices, without an action label table.
+        action_indices = [str(index) for index in range(len(q_values))]
         action = step_data["action"]
-
-        # Color bars
         colors = ["#95a5a6"] * len(q_values)
-        colors[action] = "#2ecc71"  # Highlight chosen action
+        if 0 <= action < len(q_values):
+            colors[action] = "#2ecc71"
 
-        # Draw bars
-        bars = ax.bar(action_names, q_values, color=colors, alpha=0.8, edgecolor="white", linewidth=1.5)
+        bars = ax.bar(action_indices, q_values, color=colors, alpha=0.8, edgecolor="white", linewidth=1.5)
 
         # Value labels on bars
         for bar, val in zip(bars, q_values):

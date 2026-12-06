@@ -1,9 +1,0 @@
-Traceback (most recent call last):
-  File "<string>", line 4, in <module>
-    r=c.observe(sys.argv[1],json.loads(sys.argv[2]));r.update(identity=c.identity._identity(),tree="fd9d99fee26ebe1ffe66a259d42f8d58ec5fc095",torch_version=str(torch.__version__))
-  File "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/tools/bac_hardware/child_cuda_injected_failures.py", line 168, in observe
-    details = h9(case[1], case[2], seed)
-  File "/home/john/hamlet/runs/pw04-step1/nyx-injected-owners-jXY2MFkc/tools/bac_hardware/child_cuda_injected_failures.py", line 137, in h9
-    assert final == after
-           ^^^^^^^^^^^^^^
-AssertionError

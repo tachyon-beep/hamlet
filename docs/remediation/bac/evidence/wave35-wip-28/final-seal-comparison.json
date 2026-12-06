@@ -1,6 +1,0 @@
-{
-  "status": "PASS",
-  "frozen_receipt_sha256": "e5668ad3d54864d0bcc3effe6b7d0d8c6ae47fd9f86185c221e6e3a8d5079e57",
-  "sealed_receipt_sha256": "8d4a9aae7f820753ed3b7c65690eb973403d192f0f596f80ee8c125fc8518de8",
-  "changes": "Only status and actual independent terminal review added. Frozen subject and contract unchanged."
-}

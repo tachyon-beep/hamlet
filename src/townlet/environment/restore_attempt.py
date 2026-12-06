@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from threading import current_thread
-from typing import TYPE_CHECKING, Any, Never, SupportsIndex
+from typing import TYPE_CHECKING, Any, Never, SupportsIndex, cast
 from weakref import WeakKeyDictionary, ref
 
 from townlet.config.world_roster import WorldRecord
@@ -272,24 +272,36 @@ class WorldRestoreAttempt:
             raise ValueError("parent comparison must return None")
         scope.validate_prepared_restore(prepared=prepared)
 
-    def _prepare(self, state: Any, mode: str | None, initialization: str | None) -> None:
+    def prepare_child(self, *, state: Any, mode: str) -> None:
         with self._stage("ACQUIRED", "PREPARING", "PREPARED") as record:
-            if mode is None and initialization is None:
-                raise ValueError("restore mode or private initialization must be explicit")
             with self._retained(record, "prepare"):
                 record.preparation_entered = True
-                if initialization is None:
-                    handle = record.child.prepare_restore(
-                        state=state,
-                        mode=mode,
+                if record.profile == "runtime":
+                    from townlet.training.checkpoint_utils import (
+                        ScopedCuriosityLoadMode,
+                        ScopedCuriosityRestoreTarget,
+                        prepare_scoped_curiosity_payload,
+                    )
+
+                    owner = record.env._world_role_owners["curiosity"]
+                    target = ScopedCuriosityRestoreTarget(
+                        descriptor=owner.descriptor,
+                        runtime=record.child,
+                        curiosity_owner=owner,
                         accepted=None,
                         parent_restore=record.prepared,
                         validate_parent_restore=record.parent_adapter,
                     )
+                    handle = prepare_scoped_curiosity_payload(
+                        state,
+                        target_descriptor=target,
+                        load_mode=cast(ScopedCuriosityLoadMode, mode),
+                    )
                 else:
-                    handle = record.child.prepare_private_initialization(
+                    handle = record.child.prepare_restore(
                         state=state,
-                        initialization=initialization,
+                        mode=mode,
+                        accepted=None,
                         parent_restore=record.prepared,
                         validate_parent_restore=record.parent_adapter,
                     )
@@ -298,12 +310,6 @@ class WorldRestoreAttempt:
                 record.observation = record.child.restore_installation_outcome(prepared=handle)
                 if _result(record).status != "pending":
                     raise ValueError("restore preparation supplied an already-attempted installation")
-
-    def prepare_child(self, *, state: Any, mode: str) -> None:
-        self._prepare(state, mode, None)
-
-    def prepare_private_initialization(self, *, state: Any, initialization: str) -> None:
-        self._prepare(state, None, initialization)
 
     def issue_release(self, *, boundary: Any) -> None:
         with self._stage("PREPARED", "ISSUING_RELEASE", "RELEASED") as record:

@@ -1,8 +1,9 @@
-"""Real PER/POP native data staging; actual C installation remains integration-owned."""
+"""PER staging, installation identity and committed runner restore."""
 
 from __future__ import annotations
 
 import copy
+import multiprocessing
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -11,12 +12,23 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
-import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.bac import test_population_restore
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
-from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
+from tests.test_townlet.regressions.bac.test_population_restore import runner
+from tests.test_townlet.regressions.bac.test_replay_rng_custody import (
+    _flat_rows,
+    _incoming_repair_state,
+    _per_request,
+    _publication_owner,
+)
+from tests.test_townlet.regressions.fixtures.replay_config import prioritize_level
+from townlet.training.prioritized_replay_buffer import PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION, PrioritizedReplayBuffer
 from townlet.training.replay_contract import StagedReplayData
 from townlet.universe.compiler import UniverseCompiler
+
+runner_pack = test_population_restore.pack
 
 
 @pytest.fixture(scope="module")
@@ -24,11 +36,18 @@ def per_compiled(tmp_path_factory: pytest.TempPathFactory) -> Any:
     root = Path(__file__).resolve().parents[4]
     config = tmp_path_factory.mktemp("native-per") / "config"
     shutil.copytree(root / "configs/test/bac_remediation/feedforward", config)
-    brain_path = config / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    brain["replay"].update(prioritized=True, priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=True)
-    brain_path.write_text(yaml.safe_dump(brain))
+    enable_per(config)
     return UniverseCompiler().compile(config, primary_level="L0_0_minimal", use_cache=False)
+
+
+def enable_per(config: Path) -> None:
+    prioritize_level(
+        config / "levels" / "L0_0_minimal" / "learner.yaml",
+        alpha=0.6,
+        beta=0.4,
+        annealing=True,
+        sampling_mode="successive_without_replacement",
+    )
 
 
 def assert_equal(left: Any, right: Any) -> None:
@@ -82,7 +101,9 @@ def test_native_per_stages_real_parent_without_publication(per_compiled: Any) ->
     target, plan, state = prepared_parent(per_compiled)
     replay = target.population.replay_buffer
     before = replay.serialize()
+    identity = replay.installation_identity
     data = stage(target, plan, state)
+    assert replay.installation_identity is identity
     assert type(data) is StagedReplayData
     assert target.population.replay_buffer is replay
     assert_equal(replay.serialize(), before)
@@ -90,6 +111,7 @@ def test_native_per_stages_real_parent_without_publication(per_compiled: Any) ->
         copy.deepcopy(data)
     with pytest.raises((ValueError, RuntimeError)):
         refuse_without_finalizer(target, plan, data)
+    assert replay.installation_identity is identity
     assert_equal(replay.serialize(), before)
 
 
@@ -215,17 +237,141 @@ def test_native_per_rejects_valid_historical_transport(per_compiled: Any, versio
         for field in (
             "action_dim",
             "legality_mode",
-            "historical_archives",
             "next_action_masks",
             "legality_recorded",
-            "rewards_extrinsic_present",
-            "rewards_intrinsic_present",
-            "rewards_shaping_present",
         ):
             del state[field]
     state["format_version"] = version
-    # The generic historical route accepts this transport; native resume must not.
-    replay.validate_serialized(state, expected_obs_dim=target.env.observation_dim)
-    with pytest.raises(ValueError, match="current.*6|format.*6"):
+    with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"):
+        replay.validate_serialized(state, expected_obs_dim=target.env.observation_dim)
+    with pytest.raises(ValueError, match=f"current format_version {PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION}"):
         stage(target, plan, state)
     assert_equal(replay.serialize(), before)
+
+
+def test_raw_installation_identity_and_transport() -> None:
+    replay = PrioritizedReplayBuffer(8, 0.6, 0.4, True, torch.device("cpu"))
+    before = replay.installation_identity
+    assert type(before) is object
+    assert _publication_owner("per").installation_identity is not before
+    with pytest.raises(AttributeError):
+        replay.installation_identity = before
+    replay.push(*_flat_rows()[:5])
+    assert replay.installation_identity is before
+    replay.clear()
+    replay.push_recorded(*_flat_rows())
+    replay.configure_sampling(sampling_mode="successive_without_replacement", rng=np.random.default_rng(18), origin="authored")
+    assert replay.installation_identity is before
+    replay.sample(1, lineage=None)
+    batch = replay.sample_batch(_per_request(), lineage=None)
+    replay.update_unit_priorities(batch.unit_ids.numpy(), torch.ones(1))
+    replay.update_priorities(np.array([0]), torch.tensor([2.0]))
+    replay.anneal_beta(10, 5)
+    assert replay.installation_identity is before
+    state = replay.serialize()
+    assert state["format_version"] == PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
+    assert set(state) == set("""
+        replay_kind format_version capacity alpha beta beta_initial beta_annealing priorities max_priority position
+        size_current action_dim legality_mode unit_ids next_unit_id sampling_mode sampling_origin
+        sampling_objective_unit sampling_weight_rule sampling_rng observations actions rewards
+        next_observations dones next_action_masks legality_recorded
+
+    """.split())
+    candidate = replay.prepare_serialized(state, expected_obs_dim=1, lineage=None)
+    assert replay.installation_identity is before
+    replay.load_prepared(candidate, lineage=None)
+    first = replay.installation_identity
+    assert first is not before
+    with pytest.raises(ValueError, match="consumed"):
+        replay.load_prepared(candidate, lineage=None)
+    assert replay.installation_identity is first
+    replay.load_from_serialized(state, lineage=None)
+    second = replay.installation_identity
+    assert second is not first and second is not before
+    assert_equal(state, replay.serialize())
+    stale = replay.prepare_serialized(state, expected_obs_dim=1, lineage=None)
+    replay.clear()
+    with pytest.raises(ValueError, match="destination changed"):
+        replay.load_prepared(stale, lineage=None)
+    assert replay.installation_identity is second
+
+
+def test_partial_raw_installation_preserves_marker_and_quarantines_owner() -> None:
+    replay = _publication_owner("per")
+    identity = replay.installation_identity
+    state = _incoming_repair_state(replay)
+    candidate = replay.prepare_serialized(state, expected_obs_dim=1, lineage=None)
+    replay._fail_publication = True
+    with pytest.raises(RuntimeError, match="assignment fault after observations publication"):
+        replay.load_prepared(candidate, lineage=None)
+    assert torch.equal(replay.observations[:3], state["observations"])
+    assert replay._installation_identity is identity
+    with pytest.raises(RuntimeError, match="quarantined"):
+        _ = replay.installation_identity
+
+
+def _native_identity_probe(config: Path, root: Path, *, fail: bool) -> None:
+    with runner(config, root, 1) as donor:
+        donor.run()
+        saved = donor.population.replay_buffer.serialize()
+        assert saved["size_current"] > 0
+    observed = []
+    install = PrioritizedReplayBuffer.install_native_restore
+    set_field = PrioritizedReplayBuffer.__setattr__
+
+    def observe(owner, data, **kwargs):
+        prior = owner.installation_identity
+        if fail:
+
+            def inject(receiver, name, value):
+                if receiver is owner and name == "actions":
+                    assert torch.equal(owner.observations[: saved["size_current"]], saved["observations"])
+                    raise RuntimeError("native assignment fault after observations")
+                set_field(receiver, name, value)
+
+            with pytest.MonkeyPatch.context() as fault:
+                fault.setattr(PrioritizedReplayBuffer, "__setattr__", inject)
+                with pytest.raises(RuntimeError, match="native assignment fault"):
+                    install(owner, data, **kwargs)
+            assert owner._installation_identity is prior
+            with pytest.raises(RuntimeError, match="quarantined"):
+                _ = owner.installation_identity
+            observed.append(owner)
+            raise RuntimeError("verified failed PB publication")
+        install(owner, data, **kwargs)
+        assert owner.installation_identity is not prior
+        observed.append(owner)
+
+    with pytest.MonkeyPatch.context() as patch, runner(config, root, 1) as receiver:
+        patch.setattr(PrioritizedReplayBuffer, "install_native_restore", observe)
+        if fail:
+            with pytest.raises(RuntimeError, match="verified failed PB publication"):
+                receiver.run()
+        else:
+            receiver.run()
+            assert_equal(receiver.population.replay_buffer.serialize(), saved)
+        assert observed == [receiver.population.replay_buffer]
+
+
+@pytest.mark.parametrize("fail", [False, True], ids=["committed", "partial-publication"])
+def test_native_runner_installation_identity(runner_pack: Path, tmp_path: Path, fail: bool) -> None:
+    enable_per(runner_pack)
+    # Exercise PB publication while the genuine committed checkpoint is still in warmup.
+    level = runner_pack / "levels/L0_0_minimal"
+    documents = read_level_documents(level)
+    documents["learner"]["replay"]["min_size"] = 64
+    documents["run"]["identity"]["episodes"] = 8
+    write_level_documents(level, documents)
+    if not fail:
+        _native_identity_probe(runner_pack, tmp_path / "run", fail=False)
+        return
+    process = multiprocessing.get_context("spawn").Process(
+        target=_native_identity_probe, args=(runner_pack, tmp_path / "run"), kwargs={"fail": True}
+    )
+    process.start()
+    process.join(120)
+    if process.is_alive():
+        process.terminate()
+        process.join()
+        pytest.fail("Native publication fault child exceeded 120 seconds")
+    assert process.exitcode == 0

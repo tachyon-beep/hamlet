@@ -1,8 +1,0 @@
-genuine [{'stage': 2, 'dwell': 1, 'episodes_at_stage': 1, 'difficulty': 0.0}]
-Traceback (most recent call last):
-  File "/home/john/hamlet/runs/t20-v3-review-VOuuzCuZ/../t20-rereview-9wvKat5Y/stage_probe.py", line 9, in <module>
-    r.validate_checkpoint_state(bad); r.load_state(bad)
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
-  File "/mnt/recovery/hamlet-bac-nyx-20261128/t20-coherent-ygWqqUfV/source/src/townlet/curriculum/adversarial.py", line 325, in validate_checkpoint_state
-    raise ValueError("Curriculum lane contradicts replayed completion journal")
-ValueError: Curriculum lane contradicts replayed completion journal

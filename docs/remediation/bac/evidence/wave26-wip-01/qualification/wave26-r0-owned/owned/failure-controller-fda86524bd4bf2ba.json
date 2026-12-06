@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_env_accepted_auth.py::test_public_authentication_requires_explicit_keyword_argument",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))\n\n    def test_public_authentication_requires_explicit_keyword_argument(compiled):\n        run = _Run(_env(compiled))\n        accepted = run.reset(1)[1].accepted\n>       method = _validator(run.env)\n                 ^^^^^^^^^^^^^^^^^^^\n\ntests/test_townlet/regressions/bac/test_env_accepted_auth.py:187: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nenv = <townlet.environment.vectorized_env.VectorizedHamletEnv object at 0x7fb6392b9d10>\n\n    def _validator(env):\n        method = getattr(env, \"validate_accepted_episode\", None)\n>       assert callable(method), \"actual ENV must expose public validate_accepted_episode\"\nE       AssertionError: actual ENV must expose public validate_accepted_episode\nE       assert False\nE        +  where False = callable(None)\n\ntests/test_townlet/regressions/bac/test_env_accepted_auth.py:45: AssertionError",
-  "candidate_tree": "909eb617bfa5b159c73865a63284e9cf6a9c2e68"
-}

@@ -15,11 +15,10 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.exploration_policy import resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.exploration.provider_factory import make_backend
+from townlet.exploration.rnd import RND_STATE_SCHEMA
 from townlet.exploration.world_curiosity_state import OwnedWorldBackend, ServiceClock, WorldCuriosityDescriptor, WorldRNGState
 from townlet.universe.compiler import UniverseCompiler
 
@@ -73,23 +72,10 @@ def compiled_level():
 @pytest.fixture(params=FAMILIES)
 def setup_native(request, compiled_level):
     family = request.param
-    drive = IntrinsicStrategyConfig.model_validate({**compiled_level.drive.intrinsic.model_dump(), "strategy": family})
-    training_data = compiled_level.training.model_dump()
-    training_data["replay_buffer"]["batch_size"] = 2
-    intrinsic = training_data["intrinsic"]
-    intrinsic["rnd"].update(feature_dim=4, learning_rate=0.001)
-    intrinsic.update(initial_weight=0.4, survival_window=10, min_survival_fraction=0.1)
-    intrinsic["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training_data["training_loop"]["max_steps_per_episode"] = 20
-    training = TrainingV2Config.model_validate(training_data)
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": "per_world", "seed_policy": "world_id_derived_v1"},
-            "provider_parameter_source": "training",
-            "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-        }
+    drive = declare_intrinsic(family, scope="per_world")
+    policy = resolve_exploration_policy(
+        drive, behaviour=compiled_level.learner.behaviour, worlds=compiled_level.run.identity.worlds, max_episode_length=20
     )
-    policy = resolve_exploration_policy(drive, training, options)
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy, world_ids=("native-world",), observation_dim=3, action_dim=2, training_seed=731
     )
@@ -112,7 +98,7 @@ def rnd_backend(backend, family):
 def native_rnd(state):
     """Locate the actual serialized RND schema, without reimplementing a codec."""
     if isinstance(state, dict):
-        if state.get("schema") == "rnd-state-v4":
+        if state.get("schema") == RND_STATE_SCHEMA:
             return state
         for value in state.values():
             if isinstance(value, dict):

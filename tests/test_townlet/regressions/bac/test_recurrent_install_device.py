@@ -4,13 +4,13 @@ from dataclasses import replace
 
 import pytest
 import torch
-from test_replay_rng_custody import _episode, _options
+from test_replay_rng_custody import _episode, _uniform_options
 
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
 
 def test_install_uses_materialized_storage_without_resolving_a_new_destination(monkeypatch):
-    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="captured")
+    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="captured")
     owner.store_captured_episode(
         _episode(), next_action_masks=torch.ones(3, 2, dtype=torch.bool), legality_recorded=torch.ones(3, dtype=torch.bool)
     )
@@ -54,14 +54,14 @@ def test_foreign_install_refuses_before_caller_metaclass_or_handle_callbacks():
             calls.append(name)
             return super().__getattribute__(name)
 
-    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="captured")
+    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="captured")
     with pytest.raises(ValueError, match="foreign"):
         owner.load_prepared(Foreign(), lineage=None)
     assert not calls
 
 
 def test_stale_handle_refuses_before_planning_its_tensor_copies():
-    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_options(), action_dim=2, legality_mode="captured")
+    owner = SequentialReplayBuffer.for_replay(8, torch.device("cpu"), options=_uniform_options(), action_dim=2, legality_mode="captured")
     owner.store_captured_episode(
         _episode(), next_action_masks=torch.ones(3, 2, dtype=torch.bool), legality_recorded=torch.ones(3, dtype=torch.bool)
     )

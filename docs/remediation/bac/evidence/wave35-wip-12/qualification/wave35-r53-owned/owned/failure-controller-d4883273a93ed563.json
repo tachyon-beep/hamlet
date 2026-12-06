@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_pw_local_service.py::test_owned_native_real_learning_and_rng_continuation[icm]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "kind = 'icm'\n\n    @pytest.mark.parametrize(\"kind\", PROVIDERS)\n    def test_owned_native_real_learning_and_rng_continuation(kind: str) -> None:\n        source = _owned(kind)\n    \n        def warm_and_draw(backend: Any, sources: Any) -> None:\n            _warm(backend)\n            torch.rand(5)\n            random.random()\n            np.random.random(3)\n            sources.numpy.random(4)\n    \n        ambient = _ambient()\n>       source.call(warm_and_draw)\nE       TypeError: OwnedWorldBackend.call() missing 1 required keyword-only argument: 'lineage'\n\ntests/test_townlet/regressions/bac/test_pw_local_service.py:589: TypeError",
-  "candidate_tree": "70b6d777bbd0a29d1088d9a53d586046a9c2a817"
-}

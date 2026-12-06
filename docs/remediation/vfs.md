@@ -31,7 +31,7 @@ happens to touch it.
 ## Gaps
 
 Full defect sites, reproductions and refutations: `review-2026-10-24/findings_vfs.md`
-(referenced below as F-numbers) and the filigree ids where a backlog bug is folded in.
+(referenced below as F-numbers) and the issue ids where a backlog bug is folded in.
 
 | id | sev | gap | source |
 |---|---|---|---|

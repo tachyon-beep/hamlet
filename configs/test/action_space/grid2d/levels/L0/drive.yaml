@@ -1,5 +1,4 @@
 drive:
-  version: '1.0'
   modifiers:
     neutral:
       bar: energy
@@ -18,14 +17,19 @@ drive:
     strategy: adaptive_rnd
     base_weight: 0.0
     apply_modifiers: []
+    scope: shared
+    initial_weight: 0.0
+    rnd_config:
+      feature_dim: 8
+      learning_rate: 0.0005
+      predictor_batch_size: 8
     adaptive_config:
-      enabled: false
-      threshold: 0.0
-      decay_rate: 1.0
+      threshold: 10.0
+      decay_rate: 0.99
       min_weight: 0.0
+      min_survival_fraction: 0.3
+      survival_window: 5
   shaping: []
   composition:
     normalize: false
     clip: null
-    log_components: false
-    log_modifiers: false

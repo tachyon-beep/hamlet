@@ -3,13 +3,40 @@
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields
-from typing import cast, get_args
+from typing import Annotated, cast, get_args
 
-from townlet.training.episode import CompletionReason
+import numpy as np
+from pydantic import Field, TypeAdapter
 
-RECORDING_FORMAT_VERSION = 2
-REWARD_REL_TOL = 1e-5
-REWARD_ABS_TOL = 1e-6
+from townlet.config.stratum_config import FLOAT32_MAX
+from townlet.config.terminals_config import TerminalOutcome
+from townlet.environment.reward_ledger import accumulate, derive_composition, require_composition
+from townlet.substrate.description import SubstrateDescription
+from townlet.training.episode import CompletionReason, require_terminal_ending
+
+RecordedPosition = tuple[int | float, ...]
+
+RECORDING_FORMAT_VERSION = 6
+_SUBSTRATE_ADAPTER: TypeAdapter[SubstrateDescription] = TypeAdapter(Annotated[SubstrateDescription, Field(discriminator="kind")])
+
+
+def _validate_substrate(value: object) -> SubstrateDescription:
+    description = _SUBSTRATE_ADAPTER.validate_python(value)
+    rank = description["rank"]
+    if description["kind"] == "grid":
+        sizes = description["sizes"]
+        if rank < 2 or len(sizes) != rank or len(description["boundaries"]) != rank or any(size <= 0 for size in sizes):
+            raise ValueError("Recording grid rank, sizes and boundaries disagree")
+        walls = [tuple(cell) for cell in description["blocked"]]
+        if walls != sorted(set(walls)) or any(
+            len(cell) != rank or any(not 0 <= coordinate < size for coordinate, size in zip(cell, sizes)) for cell in walls
+        ):
+            raise ValueError("Recording walls must be unique, sorted, in-bounds grid cells")
+    elif description["kind"] == "continuous":
+        bounds = description["bounds"]
+        if rank < 1 or len(bounds) != rank or any(len(pair) != 2 or pair[0] >= pair[1] for pair in bounds):
+            raise ValueError("Recording continuous rank and bounds disagree")
+    return description
 
 
 def finite_recording_reward(value: object) -> float:
@@ -24,22 +51,20 @@ def finite_recording_reward(value: object) -> float:
     return result
 
 
-def reconcile_recording_reward(observed: object, expected: object) -> None:
-    actual = finite_recording_reward(observed)
-    reference = finite_recording_reward(expected)
-    if not math.isclose(actual, reference, rel_tol=REWARD_REL_TOL, abs_tol=REWARD_ABS_TOL):
-        raise ValueError("Recording reward ledger mismatch")
-
-
-def build_recording_reward_payload(*, total: float, extrinsic: float, intrinsic: float, shaping: float) -> dict[str, float]:
+def build_recording_reward_payload(
+    *, total: object, extrinsic: object, intrinsic: object, shaping: object, composition: object
+) -> dict[str, float]:
     values = {
         "reward": finite_recording_reward(total),
         "extrinsic_reward": finite_recording_reward(extrinsic),
         "intrinsic_reward": finite_recording_reward(intrinsic),
         "shaping_reward": finite_recording_reward(shaping),
+        "composition_reward": finite_recording_reward(composition),
     }
-    reconcile_recording_reward(
-        values["reward"], math.fsum(values[key] for key in ("extrinsic_reward", "intrinsic_reward", "shaping_reward"))
+    # Compare the original residual. Converting a stored integer to float
+    # first could round an inexact value onto the expected residual.
+    require_composition(
+        values["reward"], values["extrinsic_reward"], values["intrinsic_reward"], values["shaping_reward"], cast(float, composition)
     )
     return values
 
@@ -49,15 +74,27 @@ def _count(value: object, name: str) -> None:
         raise ValueError(f"Recording {name} must be a nonnegative integer")
 
 
-def _position(value: object) -> tuple[int, ...]:
+def _position(value: object) -> RecordedPosition:
     if not isinstance(value, (tuple, list)):
-        raise ValueError("Recording position must contain integer coordinates")
+        raise ValueError("Recording position must be a coordinate sequence")
     for coordinate in value:
-        _count(coordinate, "coordinate")
+        if type(coordinate) is int and coordinate >= 0:
+            continue
+        if type(coordinate) is float and abs(coordinate) <= FLOAT32_MAX and float(np.float32(coordinate)) == coordinate:
+            continue
+        raise ValueError("Recording coordinates must be nonnegative integers or finite float32 values")
     return tuple(value)
 
 
-def validate_affordance_layout(value: object) -> dict[str, tuple[int, ...]]:
+def _validate_position_kind(position: RecordedPosition, substrate: SubstrateDescription) -> None:
+    if len(position) != substrate["rank"]:
+        raise ValueError("Recording positions and arena rank disagree")
+    coordinate_type = float if substrate["kind"] == "continuous" else int
+    if any(type(coordinate) is not coordinate_type for coordinate in position):
+        raise ValueError(f"Recording {substrate['kind']} coordinates must be {coordinate_type.__name__} values")
+
+
+def validate_affordance_layout(value: object) -> dict[str, RecordedPosition]:
     if not isinstance(value, dict) or any(type(name) is not str or not name for name in value):
         raise ValueError("Recording affordance layout must be flat named positions")
     layout = {name: _position(position) for name, position in value.items()}
@@ -78,13 +115,14 @@ class RecordedStep:
     """One entry-eligible transition with canonical total and composed contributors."""
 
     step: int
-    position: tuple[int, ...]
+    position: RecordedPosition
     meters: tuple[float, ...]
     action: int
     reward: float
     extrinsic_reward: float
     intrinsic_reward: float  # Effective DAC contributor, already weighted and modulated.
     shaping_reward: float
+    composition_reward: float
     done: bool  # Actual MDP terminal flag; caller truncation does not fabricate it.
     q_values: tuple[float, ...] | None
     epsilon: float | None = None
@@ -103,7 +141,11 @@ class RecordedStep:
         if type(self.done) is not bool:
             raise ValueError("Recording done must be bool")
         build_recording_reward_payload(
-            total=self.reward, extrinsic=self.extrinsic_reward, intrinsic=self.intrinsic_reward, shaping=self.shaping_reward
+            total=self.reward,
+            extrinsic=self.extrinsic_reward,
+            intrinsic=self.intrinsic_reward,
+            shaping=self.shaping_reward,
+            composition=self.composition_reward,
         )
         if self.q_values is not None:
             if not isinstance(self.q_values, (tuple, list)):
@@ -129,15 +171,20 @@ class EpisodeMetadata:
     episode_id: int
     survival_steps: int
     completion_reason: CompletionReason
+    terminal_id: str | None
+    terminal_outcome: TerminalOutcome | None
     total_reward: float
     extrinsic_reward: float
     intrinsic_reward: float
     shaping_reward: float
+    composition_reward: float
     curriculum_stage: int
     epsilon: float
     intrinsic_weight: float  # Context only; recorded intrinsic is not reweighted.
     timestamp: float
-    affordance_layout: dict[str, tuple[int, ...]]
+    affordance_layout: dict[str, RecordedPosition]
+    substrate: SubstrateDescription
+    meter_names: tuple[str, ...]  # In recorded frame-lane order.
     affordance_visits: dict[str, int]
     custom_action_uses: dict[str, int]
 
@@ -149,12 +196,23 @@ class EpisodeMetadata:
         _count(self.curriculum_stage, "curriculum stage")
         if type(self.completion_reason) is not str or self.completion_reason not in get_args(CompletionReason):
             raise ValueError("Unsupported recording completion reason")
-        build_recording_reward_payload(
-            total=self.total_reward, extrinsic=self.extrinsic_reward, intrinsic=self.intrinsic_reward, shaping=self.shaping_reward
-        )
+        require_terminal_ending(self.completion_reason, self.terminal_id, self.terminal_outcome)
+        require_composition(self.total_reward, self.extrinsic_reward, self.intrinsic_reward, self.shaping_reward, self.composition_reward)
         for value in (self.epsilon, self.intrinsic_weight, self.timestamp):
             finite_recording_reward(value)
         layout = validate_affordance_layout(self.affordance_layout)
+        if (
+            not isinstance(self.meter_names, (list, tuple))
+            or not self.meter_names
+            or any(type(name) is not str or not name for name in self.meter_names)
+            or len(set(self.meter_names)) != len(self.meter_names)
+        ):
+            raise ValueError("Recording meter names must be a nonempty sequence of distinct names")
+        object.__setattr__(self, "meter_names", tuple(self.meter_names))
+        substrate = _validate_substrate(self.substrate)
+        for position in layout.values():
+            _validate_position_kind(position, substrate)
+        object.__setattr__(self, "substrate", substrate)
         _named_counts(self.affordance_visits)
         _named_counts(self.custom_action_uses)
         object.__setattr__(self, "affordance_layout", layout)
@@ -183,39 +241,61 @@ def deserialize_step(data: dict) -> RecordedStep:
 def deserialize_metadata(data: dict) -> EpisodeMetadata:
     """Deserialize exact metadata with an owned flat named-position mapping."""
     candidate = _require_fields(data, EpisodeMetadata)
-    candidate["affordance_layout"] = validate_affordance_layout(candidate["affordance_layout"])
     return EpisodeMetadata(**candidate)
 
 
 def reconcile_recording_episode(metadata: Mapping[str, object], steps: Sequence[Mapping[str, object]]) -> None:
     if not steps:
         raise ValueError("A recording must contain eligible frames")
-    for row in steps:
+    # These use the same readings and arithmetic as the episode owner, so
+    # they must agree exactly. Episode composition is not a sum of frame residuals.
+    frame_to_metadata = {
+        "reward": "total_reward",
+        "extrinsic_reward": "extrinsic_reward",
+        "intrinsic_reward": "intrinsic_reward",
+        "shaping_reward": "shaping_reward",
+    }
+    frames = [
         build_recording_reward_payload(
-            total=finite_recording_reward(row["reward"]),
-            extrinsic=finite_recording_reward(row["extrinsic_reward"]),
-            intrinsic=finite_recording_reward(row["intrinsic_reward"]),
-            shaping=finite_recording_reward(row["shaping_reward"]),
+            total=row["reward"],
+            extrinsic=row["extrinsic_reward"],
+            intrinsic=row["intrinsic_reward"],
+            shaping=row["shaping_reward"],
+            composition=row["composition_reward"],
         )
-    for frame_key, metadata_key in (
-        ("reward", "total_reward"),
-        ("extrinsic_reward", "extrinsic_reward"),
-        ("intrinsic_reward", "intrinsic_reward"),
-        ("shaping_reward", "shaping_reward"),
-    ):
-        reconcile_recording_reward(metadata[metadata_key], math.fsum(finite_recording_reward(row[frame_key]) for row in steps))
-    reconcile_recording_reward(
-        metadata["total_reward"],
-        math.fsum(finite_recording_reward(metadata[key]) for key in ("extrinsic_reward", "intrinsic_reward", "shaping_reward")),
+        for row in steps
+    ]
+    expected = {metadata_key: accumulate(frame[frame_key] for frame in frames) for frame_key, metadata_key in frame_to_metadata.items()}
+    expected["composition_reward"] = derive_composition(
+        expected["total_reward"], expected["extrinsic_reward"], expected["intrinsic_reward"], expected["shaping_reward"]
     )
+    for key, total in expected.items():
+        stored = metadata[key]
+        finite_recording_reward(stored)
+        if stored != total:
+            raise ValueError(f"Recording {key} differs from its eligible frames")
+
+
+class UnsupportedRecordingFormatError(ValueError):
+    """The artifact declares a format this reader does not support."""
+
+
+def require_recording_format(data: object) -> dict:
+    """Check the artifact version before interpreting any format-specific fields."""
+    if not isinstance(data, dict) or "version" not in data:
+        raise ValueError("Recording payload has no format version")
+    if type(data["version"]) is not int or data["version"] != RECORDING_FORMAT_VERSION:
+        raise UnsupportedRecordingFormatError(
+            f"Unsupported recording format version {data['version']!r}; expected {RECORDING_FORMAT_VERSION}"
+        )
+    return data
 
 
 def validate_recording_episode(data: object, *, expected_episode_id: int) -> None:
     """Validate local candidates completely before writer output or replay installation."""
-    if not isinstance(data, dict) or set(data) != {"version", "metadata", "steps", "affordances"}:
+    data = require_recording_format(data)
+    if set(data) != {"version", "metadata", "steps", "affordances"}:
         raise ValueError("Unsupported recording payload fields")
-    if type(data["version"]) is not int or data["version"] != RECORDING_FORMAT_VERSION:
-        raise ValueError("Unsupported recording format version")
     metadata = deserialize_metadata(data["metadata"])
     if metadata.episode_id != expected_episode_id:
         raise ValueError("Recording episode identity mismatch")
@@ -230,7 +310,20 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
         raise ValueError("Recording frame indices or position dimensions disagree")
     if any(len(position) != rank for position in layout.values()):
         raise ValueError("Recording frame and affordance position dimensions disagree")
-    terminal = metadata.completion_reason in {"authored_terminal", "retirement"}
+    if any(len(step.meters) != len(metadata.meter_names) for step in steps):
+        raise ValueError("Recording frame meter count differs from its meter names")
+    substrate = metadata.substrate
+    for step in steps:
+        _validate_position_kind(step.position, substrate)
+    if substrate["kind"] == "grid":
+        sizes = substrate["sizes"]
+        walls = {tuple(cell) for cell in substrate["blocked"]}
+        positions = [step.position for step in steps] + list(layout.values())
+        if any(any(coordinate >= size for coordinate, size in zip(position, sizes)) for position in positions):
+            raise ValueError("Recording position lies outside its arena")
+        if any(position in walls for position in positions):
+            raise ValueError("Recording position lies on a blocked cell")
+    terminal = metadata.terminal_id is not None
     if any(step.done for step in steps[:-1]) or steps[-1].done != terminal:
         raise ValueError("Recording terminal flags disagree with completion")
     reconcile_recording_episode(data["metadata"], data["steps"])

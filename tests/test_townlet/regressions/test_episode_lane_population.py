@@ -10,12 +10,14 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
     build_authored_parent,
     controlled_action_schedule,
     copy_authored_config,
 )
+from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
 from tests.test_townlet.regressions.fixtures.training_parent import ParentFixture
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
@@ -31,47 +33,47 @@ def make_lane_population(
     rnd_batch_size: int,
     double_dqn: bool,
     replay_min_size: int | None = None,
-    adversarial: bool = False,
 ) -> ParentFixture:
     """Compile the authored pack and selected architecture through supported YAML."""
     config = copy_authored_config(directory, lifespan=lifespan, num_agents=num_agents)
-    training_path = config / "levels" / LEVEL_NAME / "training.yaml"
-    training_doc = yaml.safe_load(training_path.read_text())
-    training = training_doc["training"]
-    training["training_loop"].update(train_frequency=1, max_episodes=100, max_grad_norm=1.0, sequence_length=sequence_length)
-    training["replay_buffer"].update(
+    level_dir = config / "levels" / LEVEL_NAME
+    training_doc = read_level_documents(level_dir)
+    training_doc["learner"]["update"]["train_frequency"] = 1
+    training_doc["run"]["identity"]["episodes"] = 100
+    training_doc["learner"]["update"]["max_grad_norm"] = 1.0
+    training_doc["learner"]["replay"].update(
         capacity=1000, batch_size=batch_size, min_size=batch_size if replay_min_size is None else replay_min_size
     )
-    training["q_learning"].update(use_double_dqn=double_dqn, target_update_frequency=1000)
-    training["bac_options"] = {"provider_parameter_source": "drive", "rnd": {"service_mode": "occupancy_fifo"}}
-    if adversarial:
-        training["curriculum"]["strategy"] = "adversarial"
-        training["curriculum"]["adversarial"]["min_steps_at_stage"] = 1000
-    training_path.write_text(yaml.safe_dump(training_doc, sort_keys=False))
-    drive_path = training_path.with_name("drive.yaml")
+    training_doc["learner"]["algorithm"]["double"] = double_dqn
+    training_doc["learner"]["algorithm"]["target_sync_updates"] = 1000
+    if mode == "per":
+        with_priority(training_doc["learner"], alpha=0.6, beta=0.4, annealing=False, sampling_mode="successive_without_replacement")
+    elif mode == "recurrent":
+        with_sequences(
+            training_doc["learner"],
+            length=sequence_length,
+            sequence_mode="fixed_full",
+            retention_mode="whole_episode",
+            objective="window_mean",
+        )
+    write_level_documents(level_dir, training_doc)
+    drive_path = level_dir / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"] = {"predictor_batch_size": rnd_batch_size}
+    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = rnd_batch_size
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     brain_path = config / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
+    brain = yaml.safe_load(brain_path.read_text())["brain"]
     if mode == "recurrent":
-        brain["architecture"] = {
-            "type": "recurrent",
-            "recurrent": {
-                "token_embed_dim": 16,
-                "aggregator": {"type": "mean"},
-                "lstm": {"hidden_size": 16, "num_layers": 1, "dropout": 0.0},
-                "q_head_hidden_dim": 16,
-            },
-        }
+        brain.update(
+            {
+                "encoder": {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 16, "aggregator": {"type": "mean"}},
+                "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
+                "head": {"type": "q", "hidden": [16]},
+            }
+        )
     else:
-        brain["architecture"]["feedforward"]["hidden_layers"] = [16, 16]
-    brain["q_learning"]["use_double_dqn"] = double_dqn
-    brain["q_learning"]["target_update_frequency"] = 1000
-    brain["replay"]["capacity"] = 1000
-    if mode == "per":
-        brain["replay"].update(prioritized=True, priority_alpha=0.6, priority_beta=0.4, priority_beta_annealing=False)
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+        brain["encoder"]["hidden"] = [16, 16]
+    brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
     rig = build_authored_parent(config, tuple(f"lane-{i}" for i in range(num_agents)))
     rig.enter()
     return rig
@@ -126,6 +128,48 @@ def test_two_five_replay_contains_seven_transitions_and_two_terminal_rows(tmp_pa
         assert replay.dones[:7].sum() == 2
 
 
+def test_reward_rows_stay_on_device_and_publish_only_the_eligible_prefix(tmp_path: Path) -> None:
+    from townlet.environment.reward_ledger import accumulate_rows, derive_composition
+
+    rig = make_lane_population(
+        tmp_path / "pack",
+        mode="standard",
+        num_agents=2,
+        lifespan=20,
+        batch_size=128,
+        sequence_length=1,
+        rnd_batch_size=128,
+        double_dqn=False,
+    )
+    population = rig.population
+    buffer = population._episode_reward_rows
+    assert isinstance(buffer, torch.Tensor)
+    assert buffer.shape == (20, 2, 4)  # the declared max_steps_per_episode (lifespan)
+    assert buffer.device == population.device and buffer.dtype == torch.float64
+    rows = [[], []]
+    with controlled_action_schedule(population.exploration, population.env, schedule_for((2, 5))):
+        for tick in range(5):
+            state = population.step_population(population.env)
+            components = state.info["reward_components"]
+            for lane, end in enumerate((2, 5)):
+                if tick < end:
+                    rows[lane].append(
+                        tuple(
+                            float(column[lane])
+                            for column in (state.rewards, *(components[k] for k in ("extrinsic", "intrinsic", "shaping")))
+                        )
+                    )
+    assert population._episode_reward_rows is buffer
+    with pytest.raises(ValueError, match="exceeds available eligible rows"):
+        population.episode_reward_prefix(lane=0, steps=3)
+    for lane, event in enumerate(population.completed_outcomes):
+        expected = accumulate_rows(rows[lane])
+        assert buffer[: len(rows[lane]), lane].tolist() == [list(row) for row in rows[lane]]
+        assert population.episode_reward_prefix(lane=lane, steps=1) == rows[lane][0]
+        assert (event.reward_total, event.reward_extrinsic, event.reward_intrinsic, event.reward_shaping) == expected
+        assert event.reward_composition == derive_composition(*expected)
+
+
 @pytest.mark.parametrize("mode", ["standard", "per", "recurrent"])
 @pytest.mark.parametrize("end_ticks", [(2, 5), (5, 2), (2, 2), (2,)])
 def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path: Path, mode: str, end_ticks: tuple[int, ...]) -> None:
@@ -149,9 +193,6 @@ def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path:
             "observations",
             "actions",
             "rewards",
-            "rewards_extrinsic",
-            "rewards_intrinsic",
-            "rewards_shaping",
             "next_observations",
             "dones",
         )
@@ -202,11 +243,6 @@ def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path:
                         "rewards": state.rewards,
                         "next_observations": state.observations,
                         "dones": state.dones,
-                        **{
-                            f"rewards_{key}": value
-                            for key, value in state.info["reward_components"].items()
-                            if key in {"extrinsic", "intrinsic", "shaping"}
-                        },
                     }
                     for name, value in fields.items():
                         expected[name].append(value[active].detach().clone())
@@ -245,7 +281,7 @@ def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path:
 
 
 @pytest.mark.parametrize("mode", ["standard", "per", "recurrent"])
-@pytest.mark.parametrize("reason", ["cap", "budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("reason", ["cap", "budget", "checkpoint"])
 def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_path: Path, mode: str, reason: str) -> None:
     rig = make_lane_population(
         tmp_path / "pack",
@@ -307,7 +343,8 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         assert torch.equal(event.outcome.final_observation, observation)
         assert torch.equal(event.outcome.final_meters, meters)
     rig.complete()
-    assert survival_history(rig) == [1, 1]
+    # Only the horizon is a survival reading; an external cut never enters the annealing history.
+    assert survival_history(rig) == ([1, 1] if reason == "cap" else [])
     if isinstance(population.replay_buffer, SequentialReplayBuffer):
         assert all(not item["dones"].any() for item in population.replay_buffer.episodes)
     else:
@@ -317,11 +354,11 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
     assert record is rig.record
     assert population.episode_step_counts.tolist() == [0, 0]
     assert population.episode_completions == [None, None]
-    assert survival_history(rig) == [1, 1]
+    assert survival_history(rig) == ([1, 1] if reason == "cap" else [])
     assert population.flush_episode(0, reason="checkpoint") is None
 
 
-def test_authored_death_and_healthy_retirement_have_distinct_owned_reasons(tmp_path: Path) -> None:
+def test_authored_death_and_the_step_cap_have_distinct_owned_reasons(tmp_path: Path) -> None:
     rig = make_lane_population(
         tmp_path / "pack",
         mode="standard",
@@ -340,15 +377,24 @@ def test_authored_death_and_healthy_retirement_have_distinct_owned_reasons(tmp_p
         for _ in range(5):
             state = population.step_population(population.env)
             events.extend(state.info["episode_completions"])
-    assert [(event.agent_idx, event.reason, event.survival_time) for event in events] == [(0, "authored_terminal", 2), (1, "retirement", 5)]
+    # The cap ends nothing inside the population: the caller truncates the surviving lane.
+    assert [(event.agent_idx, event.reason, event.survival_time) for event in events] == [(0, "authored_terminal", 2)]
     assert state.rewards[0] == 0.0
-    assert state.rewards[1] > 1.0
+    components = state.info["reward_components"]
+    assert state.rewards[1] == sum(components[name][1] for name in ("extrinsic", "intrinsic", "shaping", "composition"))
+    assert not bool(state.dones[1])
+    capped = population.flush_episode(1, reason="cap")
+    assert (capped.agent_idx, capped.reason, capped.survival_time) == (1, "cap", 5)
     rig.complete()
     assert survival_history(rig) == [2, 5]
-    assert population.replay_buffer.dones[:7].sum() == 2
+    # The capped lane's last stored transition stays non-terminal, with its real successor.
+    replay = population.replay_buffer
+    assert replay.dones[:7].bool().tolist() == [False, False, True, False, False, False, False]
+    assert torch.equal(replay.next_observations[6], state.observations[1])
+    assert torch.equal(replay.next_action_masks[6], state.info["successor_action_masks"][1])
 
 
-def test_recurrent_dead_hidden_stays_zero_with_full_adversarial_q_rows(tmp_path: Path) -> None:
+def test_recurrent_dead_hidden_stays_zero_with_full_q_rows(tmp_path: Path) -> None:
     torch.manual_seed(71)
     rig = make_lane_population(
         tmp_path / "pack",
@@ -359,7 +405,6 @@ def test_recurrent_dead_hidden_stays_zero_with_full_adversarial_q_rows(tmp_path:
         sequence_length=1,
         rnd_batch_size=128,
         double_dqn=False,
-        adversarial=True,
     )
     population = rig.population
     curriculum = population.curriculum
@@ -383,9 +428,7 @@ def test_recurrent_dead_hidden_stays_zero_with_full_adversarial_q_rows(tmp_path:
                 reference_tensor[:, state.dones] = 0.0
             for expected_tensor, actual_tensor in zip(reference_hidden, population.rollout_hidden, strict=True):
                 assert torch.equal(expected_tensor, actual_tensor)
-            assert len(population.current_curriculum_decisions) == 2
-            assert population.current_curriculum_decisions[0].depletion_multiplier == 0.2
-            assert [curriculum.get_stage_info(i)["current_stage"] for i in range(2)] == [1, 1]
+            assert [curriculum.get_stage_info(i)["current_stage"] for i in range(2)] == [0, 0]
             probabilities = torch.softmax(observed_q_inputs[-1], dim=1)
             entropy = -(probabilities * torch.log(probabilities + 1e-10)).sum(dim=1)
             assert entropy.shape == (2,) and torch.isfinite(entropy).all()
@@ -406,5 +449,5 @@ def test_recurrent_dead_hidden_stays_zero_with_full_adversarial_q_rows(tmp_path:
     rig.complete()
     for lane, length in enumerate((2, 5)):
         reading = curriculum.get_stage_info(lane)
-        assert reading["current_stage"] == 1
+        assert reading["current_stage"] == 0
         assert reading["steps_at_stage"] == length

@@ -143,7 +143,7 @@ class TestActionSelectionProperties:
         epsilons = torch.full((num_agents,), epsilon)
 
         # Select actions
-        actions = epsilon_greedy_action_selection(q_values=q_values, epsilons=epsilons)
+        actions = epsilon_greedy_action_selection(q_values=q_values, epsilons=epsilons, draws=torch.rand(q_values.shape[0], 2))
 
         # PROPERTY: All actions are valid indices
         assert torch.all(actions >= 0), f"Invalid action {actions.min()} < 0"
@@ -176,7 +176,7 @@ class TestActionSelectionProperties:
         epsilons = torch.zeros(num_agents)
 
         # Select actions
-        actions = epsilon_greedy_action_selection(q_values=q_values, epsilons=epsilons)
+        actions = epsilon_greedy_action_selection(q_values=q_values, epsilons=epsilons, draws=torch.rand(q_values.shape[0], 2))
 
         # PROPERTY: All actions should be greedy
         assert torch.equal(actions, greedy_actions), f"Expected greedy {greedy_actions}, got {actions}"
@@ -210,7 +210,9 @@ class TestActionSelectionProperties:
         epsilons = torch.full((num_agents,), 0.5)
 
         # Select actions with masks
-        actions = epsilon_greedy_action_selection(q_values=q_values, epsilons=epsilons, action_masks=action_masks)
+        actions = epsilon_greedy_action_selection(
+            q_values=q_values, epsilons=epsilons, action_masks=action_masks, draws=torch.rand(q_values.shape[0], 2)
+        )
 
         # PROPERTY: No selected action should be masked
         for agent_idx in range(num_agents):

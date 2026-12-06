@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
-from townlet.effects.catalog import CompiledEffect, EffectCatalog
-from townlet.effects.parser import CommandParser
+from townlet.effects.catalog import EffectCatalog
+from townlet.effects.command_context import loop_body_context
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.numeric import require_float32
-from townlet.world.expression import ExpressionParser
+from townlet.vfs.namespace import ANY_ITEM, EFFECT_PIPELINE, INTERACTION_PIPELINE, ReadContext
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, PathAccess
+from townlet.world.expression.checked import Expr
 
 AFFORDANCE_LIFECYCLE_STAGES = ("on_start", "per_tick", "on_completion", "on_early_exit", "on_failure")
 EFFECT_LIFECYCLE_STAGES = ("on_spawn", "on_tick", "on_despawn", "on_interrupt")
@@ -118,19 +119,24 @@ class AffordanceMeterWrite:
             raise ValueError(f"Affordance meter write source {self.source!r} {requirement} spawned_effect identity")
 
 
+MeterExpressionReader = Callable[[str, str | None, str, ReadContext], Expr]
+EffectCommandReader = Callable[[str, str], Sequence[CommandNode]]
+
+
 def extract_affordance_meter_writes(
     affordance: AffordanceParamConfig,
     *,
+    commands_by_hook: Mapping[str, Sequence[CommandNode]],
     effect_catalog: EffectCatalog | None,
+    read_effect: EffectCommandReader,
+    read_value: MeterExpressionReader,
 ) -> tuple[AffordanceMeterWrite, ...]:
     """Extract every reachable meter write without aggregating declarations.
 
-    The executable command AST and compiled effect catalog are the sole source. Costs
+    Walk only the resolved command trees, before any expression inlining. Costs
     are inserted at the lifecycle points where the runtime applies them. Spawned
     effects are resolved recursively; missing references and cycles fail loudly.
     """
-    command_parser = CommandParser()
-    expression_parser = ExpressionParser()  # type: ignore[no-untyped-call]
     writes: list[AffordanceMeterWrite] = []
     for stage_name in AFFORDANCE_LIFECYCLE_STAGES:
         stage = _lifecycle_stage(stage_name)
@@ -138,18 +144,16 @@ def extract_affordance_meter_writes(
             writes.extend(_cost_writes(affordance.costs, stage=stage, source="cost"))
         if stage == "per_tick":
             writes.extend(_cost_writes(affordance.costs_per_tick, stage=stage, source="cost_per_tick"))
-        if stage in affordance.interactions:
-            stage_commands = affordance.interactions[stage]
-        else:
-            stage_commands = []
-        commands = command_parser.parse_commands(stage_commands)
         writes.extend(
             _meter_writes(
-                commands,
-                expression_parser,
+                commands_by_hook[stage_name],
+                read_value,
+                read_effect,
                 effect_catalog,
                 affordance.name,
                 stage,
+                path=stage_name,
+                context=INTERACTION_PIPELINE,
                 source="interaction",
                 dynamic=False,
                 effect_path=(),
@@ -197,24 +201,31 @@ def _cost_writes(
 
 def _meter_writes(
     commands: Iterable[CommandNode],
-    expression_parser: ExpressionParser,
+    read_value: MeterExpressionReader,
+    read_effect: EffectCommandReader,
     effect_catalog: EffectCatalog | None,
     affordance_name: str,
     stage: AffordanceLifecycleStage,
     *,
+    path: str,
+    context: ReadContext,
     source: AffordanceWriteSource,
     dynamic: bool,
     effect_path: tuple[str, ...],
     spawned_effect: SpawnedEffectIdentity | None,
 ) -> Iterable[AffordanceMeterWrite]:
-    for command in commands:
+    for index, command in enumerate(commands):
+        origin = f"{path}[{index}]"
         if command.type == CommandType.MODIFY:
             assert command.path is not None and command.value_expr is not None
             meter_target = _meter_target(command.path, affordance_name, stage)
             if meter_target is not None:
                 meter_name, target = meter_target
-                expression = expression_parser.parse(command.value_expr)
-                delta = _affine_delta(command.path, expression, affordance_name=affordance_name, stage=stage)
+                effect_id = None
+                if effect_path:
+                    effect_id = effect_path[-1]
+                expression = read_value(command.value_expr, effect_id, f"{origin}.value", context)
+                delta = _affine_delta(command.path, expression.ast, affordance_name=affordance_name, stage=stage)
                 yield AffordanceMeterWrite(
                     meter_name,
                     -1 if dynamic or delta is None else 1,
@@ -225,93 +236,58 @@ def _meter_writes(
                     spawned_effect,
                 )
             continue
-
         if command.type == CommandType.SPAWN_EFFECT:
             yield from _spawned_effect_writes(
-                command,
-                expression_parser,
-                effect_catalog,
-                affordance_name,
-                stage,
-                effect_path=effect_path,
+                command, read_value, read_effect, effect_catalog, affordance_name, stage, effect_path=effect_path
             )
-        elif command.type == CommandType.IF:
-            yield from _nested_writes(
-                command.then_commands, expression_parser, effect_catalog, affordance_name, stage, source, effect_path, spawned_effect
-            )
-            yield from _nested_writes(
-                command.else_commands, expression_parser, effect_catalog, affordance_name, stage, source, effect_path, spawned_effect
-            )
-        elif command.type == CommandType.SWITCH:
-            for _when, branch in command.cases or ():
-                yield from _nested_writes(
-                    branch, expression_parser, effect_catalog, affordance_name, stage, source, effect_path, spawned_effect
-                )
-            yield from _nested_writes(
-                command.default_commands,
-                expression_parser,
-                effect_catalog,
-                affordance_name,
-                stage,
-                source,
-                effect_path,
-                spawned_effect,
-            )
-        elif command.type == CommandType.PARALLEL:
-            yield from _meter_writes(
-                command.parallel_commands or (),
-                expression_parser,
-                effect_catalog,
-                affordance_name,
-                stage,
-                source=source,
-                dynamic=dynamic,
-                effect_path=effect_path,
-                spawned_effect=spawned_effect,
-            )
-        elif command.type in {CommandType.DELAY, CommandType.FOR_EACH}:
-            if command.type == CommandType.DELAY:
-                nested = command.delay_commands
-            else:
-                nested = command.body
-            yield from _nested_writes(
-                nested, expression_parser, effect_catalog, affordance_name, stage, source, effect_path, spawned_effect
-            )
-        elif command.type == CommandType.SAMPLE:
+            continue
+        if command.type == CommandType.SAMPLE:
             meter_target = _meter_target(command.sample_store_path, affordance_name, stage)
             if meter_target is not None:
                 meter_name, target = meter_target
                 yield AffordanceMeterWrite(meter_name, -1, None, stage, source, target, spawned_effect)
-        elif command.type != CommandType.SPAWN_ITEM:
+            continue
+        if command.type == CommandType.SPAWN_ITEM:
+            continue
+
+        branches: list[tuple[str, Iterable[CommandNode]]]
+        if command.type == CommandType.IF:
+            branches = [("then", command.then_commands), ("else", command.else_commands)]
+        elif command.type == CommandType.SWITCH:
+            branches = [(f"cases[{i}].do", body) for i, (_, body) in enumerate(command.cases)]
+            branches.append(("default", command.default_commands))
+        elif command.type == CommandType.PARALLEL:
+            branches = [("parallel", command.parallel_commands)]
+        elif command.type == CommandType.DELAY:
+            branches = [("do", command.delay_commands)]
+        elif command.type == CommandType.FOR_EACH:
+            branches = [("do", command.body)]
+        else:
             raise AssertionError(f"Unhandled affordance command type in static identity extraction: {command.type}")
-
-
-def _nested_writes(
-    commands: Iterable[CommandNode] | None,
-    expression_parser: ExpressionParser,
-    effect_catalog: EffectCatalog | None,
-    affordance_name: str,
-    stage: AffordanceLifecycleStage,
-    source: AffordanceWriteSource,
-    effect_path: tuple[str, ...],
-    spawned_effect: SpawnedEffectIdentity | None,
-) -> Iterable[AffordanceMeterWrite]:
-    return _meter_writes(
-        commands or (),
-        expression_parser,
-        effect_catalog,
-        affordance_name,
-        stage,
-        source=source,
-        dynamic=True,
-        effect_path=effect_path,
-        spawned_effect=spawned_effect,
-    )
+        child_context = context
+        if command.type == CommandType.FOR_EACH:
+            child_context = loop_body_context(command, context)
+        for suffix, branch in branches:
+            yield from _meter_writes(
+                branch,
+                read_value,
+                read_effect,
+                effect_catalog,
+                affordance_name,
+                stage,
+                path=f"{origin}.{suffix}",
+                context=child_context,
+                source=source,
+                dynamic=dynamic or command.type != CommandType.PARALLEL,
+                effect_path=effect_path,
+                spawned_effect=spawned_effect,
+            )
 
 
 def _spawned_effect_writes(
     command: CommandNode,
-    expression_parser: ExpressionParser,
+    read_value: MeterExpressionReader,
+    read_effect: EffectCommandReader,
     effect_catalog: EffectCatalog | None,
     affordance_name: str,
     stage: AffordanceLifecycleStage,
@@ -348,13 +324,17 @@ def _spawned_effect_writes(
         observable=effect.observable,
     )
     next_path = (*effect_path, effect_id)
+    context = EFFECT_PIPELINE.with_item(ANY_ITEM if effect.scope == EffectScope.ITEM else None)
     for effect_stage in EFFECT_LIFECYCLE_STAGES:
         yield from _meter_writes(
-            _effect_commands(effect, effect_stage),
-            expression_parser,
+            read_effect(effect_id, effect_stage),
+            read_value,
+            read_effect,
             effect_catalog,
             affordance_name,
             stage,
+            path=effect_stage,
+            context=context,
             source=_effect_source(effect_stage),
             dynamic=True,
             effect_path=next_path,
@@ -395,12 +375,6 @@ def _spawn_intensity(command: CommandNode, *, affordance_name: str, stage: str) 
         )
     except ValueError as exc:
         raise AffordanceIdentityError(affordance_name, str(exc)) from exc
-
-
-def _effect_commands(effect: CompiledEffect, stage: str) -> list[CommandNode]:
-    commands = getattr(effect, stage)
-    assert isinstance(commands, list)
-    return commands
 
 
 def _effect_source(stage: str) -> AffordanceWriteSource:
@@ -469,7 +443,7 @@ def _require_finite_affine(delta: float, *, affordance_name: str, stage: str, pa
 
 
 def _is_path(node: object, path: str) -> bool:
-    return isinstance(node, PathAccess) and node.segments == path.split(".")
+    return isinstance(node, PathAccess) and node.segments == tuple(path.split("."))
 
 
 def _is_number(value: object) -> bool:

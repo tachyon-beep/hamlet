@@ -1,6 +1,0 @@
-[
-  "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_preserves_current_shared_native_roundtrip",
-  "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_scoped_payload_preparation_validates_before_install",
-  "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically[optimizer]",
-  "tests/test_townlet/regressions/bac/test_pw_checkpoint_consumer.py::test_staged_consumer_refuses_malformed_last_world_atomically[tail]"
-]

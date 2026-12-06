@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.world_roster import WorldRosterDeclaration, world_binding
+from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration, world_binding
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.scoped_curiosity import CuriosityBank
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
@@ -53,22 +53,22 @@ class Component:
     def __init__(self, compiled, manual: bool):
         selected = compiled.get_level(compiled.metadata.primary_level)
         self.roster = WorldRosterDeclaration(IDS)
-        training = compiled.effective_run.training
+        run = selected.run
         self.env = compiled.create_environment(
             num_agents=2,
             level_name=compiled.metadata.primary_level,
             device=torch.device("cpu"),
             world_roster=self.roster,
-            training_seed=training.seed,
+            training_seed=run.identity.seed,
             lane_world_ids=IDS,
         )
-        policy = compiled.effective_run.exploration
+        policy = compiled.exploration_policy_for_level(selected.level_name)
         descriptor = WorldCuriosityDescriptor.from_policy(
             policy,
             world_ids=IDS,
             observation_dim=selected.token_spec.total_dims,
             action_dim=selected.action_metadata.total_actions,
-            training_seed=training.seed,
+            training_seed=run.identity.seed,
         )
         self.allocations = []
         self.bank = CuriosityBank(
@@ -88,13 +88,13 @@ class Component:
         self.manual = self.env.bind_manual_execution(population_owner=roles["population"]) if manual else None
         self.bank_state = self.bank.checkpoint_state()
         self.world_state = {
-            "schema": "world-lifecycle-v4",
+            "schema": WORLD_LIFECYCLE_SCHEMA,
             "kind": "INITIAL",
             "next_batch_episode": 0,
             "world_roster": self.roster.to_dict(),
             "manifest_digest": self.roster.manifest_digest,
             "roster_semantic_identity": self.roster.semantic_identity,
-            "training_seed": training.seed,
+            "training_seed": run.identity.seed,
             "execution_identity": self.env.semantic_execution_identity,
             "saved_lane_binding": None,
             "destination_lane_binding": world_binding(IDS),
@@ -258,7 +258,6 @@ def test_actual_child_publication_then_failure_fences_receiver(compiled, monkeyp
     assert rig.env._world_restore_terminal is True
     for action in (
         rig.env.get_action_masks,
-        rig.env.get_affordance_positions,
         rig.env.vfs_random_state,
         rig.env.accepted_binding_batches,
         rig.prepare_world,
@@ -266,34 +265,18 @@ def test_actual_child_publication_then_failure_fences_receiver(compiled, monkeyp
         with pytest.raises(ValueError):
             action()
     with pytest.raises(ValueError):
-        rig.manual.step(accepted=None, actions=torch.zeros(2, dtype=torch.int64), depletion_multiplier=1.0)
+        rig.manual.step(accepted=None, actions=torch.zeros(2, dtype=torch.int64))
     assert not rig.journal
 
 
-@pytest.mark.parametrize("request_kind", ("damaged_state", "missing_private_initialization"))
-def test_caught_preparation_error_cannot_continue(compiled, request_kind):
+def test_caught_preparation_error_cannot_continue(compiled):
     rig = Component(compiled, False)
     damaged = dict(rig.bank_state, schema="invalid-current-schema")
     with rig.attempt() as attempt:
         with pytest.raises((TypeError, ValueError)):
-            if request_kind == "damaged_state":
-                attempt.prepare_child(state=damaged, mode="initial")
-            else:
-                attempt.prepare_private_initialization(state=rig.bank_state, initialization=None)
+            attempt.prepare_child(state=damaged, mode="initial")
         with pytest.raises(ValueError):
             attempt.prepare_child(state=rig.bank_state, mode="initial")
         with pytest.raises(ValueError):
             attempt.issue_release(boundary=rig.boundary())
     assert not rig.journal
-
-
-@pytest.mark.parametrize("operation", ("prepare", "install"))
-def test_native_layout_rejects_unissued_parent_and_handle(compiled, operation):
-    rig = Component(compiled, False)
-    before = rig.env.get_affordance_positions()
-    with pytest.raises(ValueError):
-        if operation == "prepare":
-            rig.env.prepare_native_layout(before, parent_plan=object())
-        else:
-            rig.env.install_native_layout(prepared=object(), parent_plan=object(), attempt=object(), restored=object())
-    equal(rig.env.get_affordance_positions(), before)

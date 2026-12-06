@@ -130,7 +130,7 @@ class EpisodeMetadata:
 
 - Background thread writes to disk
 - Buffers episodes in memory until `EpisodeEndMarker`
-- Serializes with MessagePack + LZ4 compression
+- Serializes episodes as MessagePack with configurable `lz4` or `none` encoding
 - Inserts metadata into database
 
 ### 3. Criteria (`src/townlet/recording/criteria.py`)
@@ -359,7 +359,7 @@ python -m townlet.recording batch \
 **Compression**:
 
 - Serialized with MessagePack (binary JSON)
-- Compressed with LZ4 (fast compression)
+- Defaults to LZ4 compression. Raw MessagePack uses `compression: none` and the `.msgpack` suffix.
 - Typical size: 15-30 KB per episode
 
 ### Video Format

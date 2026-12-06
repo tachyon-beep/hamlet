@@ -11,8 +11,10 @@ import msgpack
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import make_test_episode_metadata, make_test_recorded_step
-from townlet.recording.data_structures import EpisodeEndMarker, EpisodeMetadata, RecordedStep
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid, make_test_episode_metadata, make_test_recorded_step
+from tests.test_townlet.utils.recording_config import recording_config
+from townlet.environment.reward_ledger import derive_composition
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, EpisodeEndMarker, EpisodeMetadata, RecordedStep
 from townlet.recording.receipts import RecordingTicket
 
 
@@ -25,7 +27,7 @@ def test_record_step_uses_recording_output_dir_fixture(mock_thread, mock_writer_
 
     mock_writer_class.return_value = Mock(receipts=[], errors=[], unbound_sequences=[], running=True)
     recorder = EpisodeRecorder(
-        config={"max_queue_size": 10},
+        config=recording_config(max_queue_size=10),
         output_dir=recording_output_dir,
         database=None,
         curriculum=None,
@@ -44,6 +46,7 @@ def test_record_step_uses_recording_output_dir_fixture(mock_thread, mock_writer_
         done=False,
         extrinsic_reward=0.5,
         shaping_reward=0.0,
+        composition_reward=0.0,
     )
 
     assert recording_output_dir.exists()
@@ -65,7 +68,7 @@ class TestEpisodeRecorderEdgeCases:
         from townlet.recording.recorder import EpisodeRecorder
 
         mock_writer_class.return_value = Mock(receipts=[], errors=[], unbound_sequences=[], running=True)
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         recorder = EpisodeRecorder(
             config=config,
@@ -91,6 +94,7 @@ class TestEpisodeRecorderEdgeCases:
             q_values=q_values_list,  # List, not tensor
             extrinsic_reward=0.9,
             shaping_reward=0.0,
+            composition_reward=derive_composition(1.0, 0.9, 0.1, 0.0),
         )
 
         # Should convert list to tuple without error
@@ -105,7 +109,7 @@ class TestEpisodeRecorderEdgeCases:
         from townlet.recording.recorder import EpisodeRecorder
 
         mock_writer_class.return_value = Mock(receipts=[], errors=[], unbound_sequences=[], running=True)
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         recorder = EpisodeRecorder(
             config=config,
@@ -131,6 +135,7 @@ class TestEpisodeRecorderEdgeCases:
             action_masks=action_masks_list,  # List, not tensor
             extrinsic_reward=0.9,
             shaping_reward=0.0,
+            composition_reward=derive_composition(1.0, 0.9, 0.1, 0.0),
         )
 
         # Should convert list to tuple without error
@@ -154,7 +159,7 @@ class TestEpisodeRecorderEdgeCases:
         from townlet.recording.recorder import EpisodeRecorder
 
         mock_writer_class.return_value = Mock(receipts=[], errors=[], unbound_sequences=[], running=True)
-        recorder = EpisodeRecorder({"max_queue_size": 1}, recording_output_dir, None, None)
+        recorder = EpisodeRecorder(recording_config(max_queue_size=1), recording_output_dir, None, None)
         recorder.begin_episode(100)
         frame = dict(
             step=0,
@@ -166,6 +171,7 @@ class TestEpisodeRecorderEdgeCases:
             done=False,
             extrinsic_reward=1.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
         assert recorder.record_step(**frame) is None
         assert recorder.queue.full()
@@ -193,9 +199,17 @@ class TestEpisodeRecorderEdgeCases:
 
         mock_writer_class.return_value = Mock(receipts=[], errors=[], unbound_sequences=[], running=True)
         if route == "legacy_bound_frame":
-            recorder = EpisodeRecorder({"max_queue_size": 1}, recording_output_dir, None, None)
+            recorder = EpisodeRecorder(recording_config(max_queue_size=1), recording_output_dir, None, None)
         else:
-            recorder = EpisodeRecorder.for_scope({"max_queue_size": 1}, recording_output_dir, None, None, run_id="capacity", lane=2)
+            recorder = EpisodeRecorder.for_scope(
+                recording_config(max_queue_size=1),
+                recording_output_dir,
+                None,
+                None,
+                run_id="capacity",
+                lane=2,
+                locator_root=recording_output_dir,
+            )
         recorder.begin_episode(100)
         frame = dict(
             step=0,
@@ -206,6 +220,7 @@ class TestEpisodeRecorderEdgeCases:
             extrinsic_reward=1.0,
             intrinsic_reward=0.0,
             shaping_reward=0.0,
+            composition_reward=0.0,
             done=False,
             q_values=None,
             epsilon=None,
@@ -232,7 +247,7 @@ class TestEpisodeRecorderEdgeCases:
         """Shutdown drains the closed accepted set before returning immutable receipts."""
         from townlet.recording.recorder import EpisodeRecorder
 
-        config = {"max_queue_size": 100}
+        config = recording_config(max_queue_size=100)
 
         mock_writer = Mock(receipts=[], errors=[], unbound_sequences=[], running=False)
         mock_writer_class.return_value = mock_writer
@@ -272,7 +287,7 @@ class TestRecordingWriterProcessing:
         test_queue = queue.Queue()
         writer = RecordingWriter(
             queue=test_queue,
-            config={"compression": "lz4", "criteria": {"periodic": {"enabled": True, "interval": 1}}},
+            config=recording_config(1, compression="lz4"),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -287,6 +302,7 @@ class TestRecordingWriterProcessing:
             extrinsic_reward=0.8,
             intrinsic_reward=0.5,
             shaping_reward=0.2,
+            composition_reward=-(2**-54),
             done=True,
             q_values=(1.0, 2.0, 3.0),
             epsilon=0.25,
@@ -297,16 +313,21 @@ class TestRecordingWriterProcessing:
         metadata = EpisodeMetadata(
             episode_id=37,
             survival_steps=1,
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             total_reward=1.5,
             extrinsic_reward=0.8,
             intrinsic_reward=0.5,
             shaping_reward=0.2,
+            composition_reward=-(2**-54),
             curriculum_stage=2,
             epsilon=0.25,
             intrinsic_weight=0.4,
             timestamp=1234567890.0,
             affordance_layout={"Bed": (2, 3)},
+            substrate=make_recording_grid([8, 8]),
+            meter_names=("charge", "signal"),
             affordance_visits={"Bed": 1},
             custom_action_uses={"WAIT": 1},
         )
@@ -341,20 +362,25 @@ class TestRecordingWriterProcessing:
         assert expected_path.read_bytes() == published
         payload = msgpack.unpackb(lz4.frame.decompress(published), raw=False)
         assert payload == {
-            "version": 2,
+            "version": RECORDING_FORMAT_VERSION,
             "metadata": {
                 "episode_id": 37,
                 "survival_steps": 1,
                 "completion_reason": "authored_terminal",
+                "terminal_id": "test_terminal",
+                "terminal_outcome": "failure",
                 "total_reward": 1.5,
                 "extrinsic_reward": 0.8,
                 "intrinsic_reward": 0.5,
                 "shaping_reward": 0.2,
+                "composition_reward": -(2**-54),
                 "curriculum_stage": 2,
                 "epsilon": 0.25,
                 "intrinsic_weight": 0.4,
                 "timestamp": 1234567890.0,
                 "affordance_layout": {"Bed": [2, 3]},
+                "substrate": make_recording_grid([8, 8]),
+                "meter_names": ["charge", "signal"],
                 "affordance_visits": {"Bed": 1},
                 "custom_action_uses": {"WAIT": 1},
             },
@@ -368,6 +394,7 @@ class TestRecordingWriterProcessing:
                     "extrinsic_reward": 0.8,
                     "intrinsic_reward": 0.5,
                     "shaping_reward": 0.2,
+                    "composition_reward": -(2**-54),
                     "done": True,
                     "q_values": [1.0, 2.0, 3.0],
                     "epsilon": 0.25,
@@ -383,7 +410,7 @@ class TestRecordingWriterProcessing:
         from townlet.recording.recorder import RecordingWriter
 
         test_queue = queue.Queue()
-        writer = RecordingWriter(test_queue, {"criteria": {}}, recording_output_dir, None, None)
+        writer = RecordingWriter(test_queue, recording_config(periodic=False), recording_output_dir, None, None)
         test_queue.put(object())
         writer.stop()
         worker = threading.Thread(target=writer.writer_loop, daemon=True)
@@ -402,7 +429,7 @@ class TestRecordingWriterProcessing:
         from townlet.recording.recorder import RecordingWriter
 
         test_queue = queue.Queue()
-        writer = RecordingWriter(test_queue, {"criteria": {}}, recording_output_dir, None, None)
+        writer = RecordingWriter(test_queue, recording_config(periodic=False), recording_output_dir, None, None)
         test_queue.put(make_test_recorded_step())
         writer.stop()
         worker = threading.Thread(target=writer.writer_loop, daemon=True)
@@ -424,7 +451,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"criteria": {}},
+            config=recording_config(periodic=False),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -445,7 +472,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"criteria": {"periodic": {"enabled": True, "interval": 100}}},
+            config=recording_config(100),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -463,10 +490,15 @@ class TestRecordingWriterProcessing:
             intrinsic_weight=0.0,
             timestamp=1234567890.0,
             affordance_layout={"Bed": (2, 3)},
+            substrate=make_recording_grid([8, 8]),
+            meter_names=TEST_METER_NAMES,
             affordance_visits={"Bed": 1},
             custom_action_uses={},
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
@@ -492,7 +524,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"criteria": {"periodic": {"enabled": True, "interval": 100}}},
+            config=recording_config(100),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -510,10 +542,15 @@ class TestRecordingWriterProcessing:
             intrinsic_weight=0.0,
             timestamp=1234567890.0,
             affordance_layout={"Bed": (2, 3)},
+            substrate=make_recording_grid([8, 8]),
+            meter_names=TEST_METER_NAMES,
             affordance_visits={"Bed": 1},
             custom_action_uses={},
+            terminal_id="test_terminal",
+            terminal_outcome="failure",
             completion_reason="authored_terminal",
             shaping_reward=0.0,
+            composition_reward=0.0,
         )
 
         ticket = RecordingTicket(sequence=1, episode=metadata.episode_id, lane=0)
@@ -528,7 +565,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"criteria": {"periodic": {"enabled": True, "interval": 50}}},
+            config=recording_config(50),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -542,7 +579,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"criteria": {"periodic": {"enabled": False, "interval": 50}}},
+            config=recording_config(50, periodic=False),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -551,26 +588,25 @@ class TestRecordingWriterProcessing:
         metadata = make_test_episode_metadata()
         assert writer._should_record_episode(metadata) is False
 
-    def test_should_record_episode_no_criteria(self, recording_output_dir):
+    def test_writer_refuses_config_without_criteria(self, recording_output_dir):
+        from townlet.config.run_config import RecordingConfig
         from townlet.recording.recorder import RecordingWriter
 
-        writer = RecordingWriter(
-            queue=queue.Queue(),
-            config={"criteria": {}},
-            output_dir=recording_output_dir,
-            database=None,
-            curriculum=None,
-        )
-
-        metadata = make_test_episode_metadata()
-        assert writer._should_record_episode(metadata) is False
+        with pytest.raises(ValueError, match="criteria"):
+            RecordingWriter(
+                queue.Queue(),
+                RecordingConfig(enabled=False, output_dir="recordings", max_queue_size=1000, compression="lz4", criteria=None),
+                recording_output_dir,
+                None,
+                None,
+            )
 
     def test_write_episode_with_lz4_compression(self, recording_output_dir):
         from townlet.recording.recorder import RecordingWriter
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"compression": "lz4"},
+            config=recording_config(compression="lz4"),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -588,7 +624,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"compression": "none"},
+            config=recording_config(compression="none"),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -597,7 +633,7 @@ class TestRecordingWriterProcessing:
         writer.episode_buffer.append(make_test_recorded_step(done=True))
         writer._write_episode(make_test_episode_metadata(episode_id=99, survival_steps=1, total_reward=1.0))
 
-        expected_path = recording_output_dir / "episode_000099.msgpack.lz4"
+        expected_path = recording_output_dir / "episode_000099.msgpack"
         assert expected_path.exists()
 
     def test_write_episode_with_database_insertion(self, recording_output_dir):
@@ -611,7 +647,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={"compression": "lz4", "criteria": {"periodic": {"enabled": True, "interval": 1}}},
+            config=recording_config(1, compression="lz4"),
             output_dir=extra_dir,
             database=mock_database,
             curriculum=None,
@@ -645,7 +681,7 @@ class TestRecordingWriterProcessing:
         assert call_kwargs["lane"] == 0
         assert call_kwargs["sequence"] == ticket.sequence
         assert call_kwargs["generation"] == 1
-        assert call_kwargs["file_path"] == str(immutable_path)
+        assert call_kwargs["file_path"] == str(immutable_path.relative_to(extra_dir))
         assert call_kwargs["legacy_file_path"] == "nested/episode_000055.msgpack.lz4"
         assert call_kwargs["file_sha256"] == hashlib.sha256(published).hexdigest()
         assert call_kwargs["frame_count"] == 1
@@ -667,7 +703,7 @@ class TestRecordingWriterProcessing:
 
         writer = RecordingWriter(
             queue=queue.Queue(),
-            config={},
+            config=recording_config(),
             output_dir=recording_output_dir,
             database=None,
             curriculum=None,
@@ -678,3 +714,38 @@ class TestRecordingWriterProcessing:
         writer.writer_loop()
         assert writer.running is False
         assert writer.queue.unfinished_tasks == 0
+
+
+@pytest.mark.parametrize("interrupt_after_close", [False, True])
+def test_writer_close_retries_after_interruption(recording_output_dir, monkeypatch, interrupt_after_close):
+    from townlet.recording.recorder import RecordingWriter
+
+    work = queue.Queue()
+    writer = RecordingWriter(work, recording_config(), recording_output_dir, None, None)
+    work.put(make_test_recorded_step())
+
+    def interrupt_call(original):
+        def interrupt(*args, **kwargs):
+            if interrupt_after_close:
+                original(*args, **kwargs)
+            raise KeyboardInterrupt("recording close interrupted")
+
+        return interrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(work, "put", interrupt_call(work.put))
+        patch.setattr(work, "shutdown", interrupt_call(work.shutdown))
+        with pytest.raises(KeyboardInterrupt, match="recording close interrupted"):
+            writer.stop()
+
+    writer.stop()
+    with pytest.raises(queue.ShutDown):
+        work.put_nowait(object())
+    worker = threading.Thread(target=writer.writer_loop, daemon=True)
+    worker.start()
+    worker.join(5)
+    assert not worker.is_alive()
+    assert work.unfinished_tasks == 0
+    assert len(writer.errors) == 1
+    assert "Missing episode-end marker" in str(writer.errors[0])
+    assert writer.unbound_sequences == [0]

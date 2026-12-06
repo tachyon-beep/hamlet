@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from townlet.training.episode import FrozenLaneOutcome, LaneOutcome
-from townlet.training.state import BatchedAgentState, CurriculumDecision
 
 
 @dataclass(frozen=True)
@@ -31,7 +30,7 @@ class PreparedNativeCurriculum:
 
 
 class CurriculumManager(ABC):
-    """One completion protocol; decisions only read previously committed state."""
+    """One completion protocol for lane clocks and reporting."""
 
     @abstractmethod
     def initialize_population(self, num_agents: int) -> None:
@@ -51,11 +50,6 @@ class CurriculumManager(ABC):
     def commit_episode_outcomes(self, outcomes: Sequence[LaneOutcome]) -> None:
         """Prepare and install an owned sequence through the one current protocol."""
         self.commit_prepared_episode_outcomes(self.prepare_episode_outcomes(outcomes))
-
-    @abstractmethod
-    def get_batch_decisions(self, agent_states: BatchedAgentState | None, agent_ids: list[str]) -> list[CurriculumDecision]:
-        """Read committed decisions in lane order without changing state."""
-        raise NotImplementedError
 
     @abstractmethod
     def get_stage_info(self, agent_idx: int) -> dict[str, Any]:

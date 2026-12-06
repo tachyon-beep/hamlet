@@ -15,7 +15,7 @@ from townlet.exploration.rng_custody import RNGOperation, process_rng_domain
 _scopes: WeakKeyDictionary[Any, Any] = WeakKeyDictionary()
 _records: WeakKeyDictionary[_Custody, _Record] = WeakKeyDictionary()
 _PID = os.getpid()
-_COHORT = frozenset({"prepare_restore", "prepare_private_initialization", "install_restore", "validate_restore_data"})
+_COHORT = frozenset({"prepare_restore", "install_restore", "validate_restore_data"})
 
 
 @dataclass(frozen=True, slots=True)

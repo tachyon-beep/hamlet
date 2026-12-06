@@ -36,7 +36,7 @@ def test_executor_modify_bar():
 
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)
@@ -63,7 +63,7 @@ def test_executor_modify_with_target():
 
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)
@@ -90,7 +90,7 @@ def test_executor_modify_constant():
 
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)
@@ -139,7 +139,7 @@ def test_executor_if_then():
     # Compile the command and nested commands
     schema = {"bar.energy": "float", "is_crisis": "bool"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
     assert command.then_commands[0].path == "is_crisis"
 
     executor = CommandExecutor()
@@ -189,7 +189,7 @@ def test_executor_if_else():
     # Compile the command and nested commands
     schema = {"bar.energy": "float", "status": "float"}
     compiler = command_compiler(schema)
-    compiler.compile_command(command)
+    command = compiler.compile_command(command)
 
     executor = CommandExecutor()
     executor.execute(command, context)

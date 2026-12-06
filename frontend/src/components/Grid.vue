@@ -1,5 +1,5 @@
 <template>
-  <div class="grid-container">
+  <div v-if="props.grid" class="grid-container">
     <!-- ✅ Heat map toggle with keyboard accessibility -->
     <button
       v-if="Object.keys(props.heatMap).length > 0"
@@ -15,15 +15,15 @@
 
     <!-- ✅ SVG with role and comprehensive aria-label -->
     <svg
-      :viewBox="`0 0 ${props.gridWidth * cellSize} ${props.gridHeight * cellSize}`"
+      :viewBox="`0 0 ${props.grid.width * cellSize} ${props.grid.height * cellSize}`"
       class="grid-svg"
       role="img"
       :aria-label="gridAriaLabel"
     >
       <!-- Grid cells -->
-      <g v-for="y in props.gridHeight" :key="`row-${y}`">
+      <g v-for="y in props.grid.height" :key="`row-${y}`">
         <rect
-          v-for="x in props.gridWidth"
+          v-for="x in props.grid.width"
           :key="`cell-${x}-${y}`"
           :x="(x - 1) * cellSize"
           :y="(y - 1) * cellSize"
@@ -48,8 +48,19 @@
         />
       </g>
 
+      <!-- Walls sit above the heat map, which represents visits to floor cells. -->
+      <rect
+        v-for="[x, y] in props.grid.blocked"
+        :key="`wall-${x}-${y}`"
+        :x="x * cellSize"
+        :y="y * cellSize"
+        :width="cellSize"
+        :height="cellSize"
+        class="grid-wall"
+      />
+
       <!-- Affordances -->
-    <g v-for="affordance in props.affordances" :key="`affordance-${affordance.x}-${affordance.y}`">
+    <g v-for="affordance in props.grid.affordances" :key="`affordance-${affordance.x}-${affordance.y}`">
       <rect
         :x="affordance.x * cellSize + cellSize * 0.1"
         :y="affordance.y * cellSize + cellSize * 0.1"
@@ -115,6 +126,9 @@
     </g>
   </svg>
   </div>
+  <p v-else-if="props.substrate && (props.substrate.kind !== 'grid' || props.substrate.rank !== 2)" class="grid-unrendered">
+    No grid view for this substrate.
+  </p>
 </template>
 
 <script setup>
@@ -125,40 +139,28 @@ import { useSimulationStore } from '../stores/simulation'
 
 // ✅ Props First: Receive data from parent instead of importing store
 const props = defineProps({
-  gridWidth: {
-    type: Number,
-    default: 8
-  },
-  gridHeight: {
-    type: Number,
-    default: 8
-  },
-  agents: {
-    type: Array,
-    default: () => []
-  },
-  affordances: {
-    type: Array,
-    default: () => []
+  grid: {
+    type: [Object, null],
+    required: true
   },
   heatMap: {
     type: Object,
     default: () => ({})
   },
   substrate: {
-    type: Object,
-    default: () => ({ type: 'grid2d', position_dim: 2 })
+    type: [Object, null],
+    required: true
   }
 })
 
 // Filter valid agents
-const validAgents = computed(() => (props.agents || []).filter(a => a && a.id))
+const validAgents = computed(() => (props.grid?.agents ?? []).filter(a => a && a.id))
 
 // Agent trail tracking (last 3 positions for each agent)
 const agentTrails = ref({})
 
 // Watch for agent position changes and update trail
-watch(() => props.agents, (newAgents, oldAgents) => {
+watch(() => props.grid?.agents, (newAgents) => {
   if (!newAgents || newAgents.length === 0) return
 
   newAgents.forEach(agent => {
@@ -205,10 +207,11 @@ function getAgentTrail(agentId) {
 // ✅ Computed aria-label for screen readers
 const gridAriaLabel = computed(() => {
   const agentCount = validAgents.value.length
-  const affordanceCount = props.affordances.length
+  const affordanceCount = props.grid.affordances.length
+  const wallCount = props.grid.blocked.length
   const heatMapStatus = showHeatMap.value ? 'Heat map is visible showing agent movement patterns' : 'Heat map is hidden'
 
-  return `${props.gridWidth} by ${props.gridHeight} simulation grid. ${agentCount} agent${agentCount !== 1 ? 's' : ''} visible. ${affordanceCount} affordance${affordanceCount !== 1 ? 's' : ''} available: ${props.affordances.map(a => a.type).join(', ')}. ${heatMapStatus}.`
+  return `${props.grid.width} by ${props.grid.height} simulation grid. ${wallCount} blocked cells. ${agentCount} agent${agentCount !== 1 ? 's' : ''} visible. ${affordanceCount} affordance${affordanceCount !== 1 ? 's' : ''} available: ${props.grid.affordances.map(a => a.type).join(', ')}. ${heatMapStatus}.`
 })
 
 // ✅ Toggle heat map function
@@ -342,6 +345,16 @@ function getHeatColor(intensity) {
   fill: var(--color-bg-secondary);
   stroke: var(--color-bg-tertiary);
   stroke-width: 1;
+}
+
+.grid-wall {
+  fill: #505966;
+  stroke: #9aa5b1;
+  stroke-width: 2;
+}
+
+.grid-unrendered {
+  color: var(--color-text-secondary);
 }
 
 .heat-map-cell {

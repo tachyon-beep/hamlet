@@ -84,17 +84,36 @@ def test_observation_encoding_is_not_a_substrate_constructor_parameter(substrate
 def test_spatial_egocentric_deltas_use_one_bounded_encoding() -> None:
     cases = [
         (
-            Grid2DSubstrate(width=8, height=4, boundary="clamp", distance_metric="manhattan"),
+            Grid2DSubstrate(
+                width=8,
+                height=4,
+                boundaries=("clamp",) * 2,
+                distance_metric="manhattan",
+                topology="square",
+                enable_diagonals=True,
+                blocked=(),
+            ),
             torch.tensor([[0, 0]]),
             torch.tensor([[7, 3]]),
         ),
         (
-            Grid3DSubstrate(width=8, height=4, depth=3, boundary="clamp", distance_metric="manhattan"),
+            Grid3DSubstrate(
+                width=8,
+                height=4,
+                depth=3,
+                boundaries=("clamp",) * 3,
+                distance_metric="manhattan",
+                topology="cubic",
+                enable_diagonals=True,
+                blocked=(),
+            ),
             torch.tensor([[0, 0, 0]]),
             torch.tensor([[7, 3, 2]]),
         ),
         (
-            GridNDSubstrate(dimension_sizes=[5, 4, 3, 2], boundary="clamp", distance_metric="manhattan"),
+            GridNDSubstrate(
+                dimension_sizes=[5, 4, 3, 2], boundaries=("clamp",) * 4, distance_metric="manhattan", topology="hypercube", blocked=()
+            ),
             torch.tensor([[0, 0, 0, 0]]),
             torch.tensor([[4, 3, 2, 1]]),
         ),
@@ -106,7 +125,6 @@ def test_spatial_egocentric_deltas_use_one_bounded_encoding() -> None:
                 movement_delta=0.5,
                 interaction_radius=1.0,
                 distance_metric="euclidean",
-                action_discretization={"num_directions": 8, "num_magnitudes": 3},
             ),
             torch.tensor([[-5.0, 10.0]]),
             torch.tensor([[5.0, 30.0]]),

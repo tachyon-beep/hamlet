@@ -16,7 +16,8 @@ from typing import Any
 import pytest
 import torch
 
-from townlet.config.world_roster import WorldRosterDeclaration
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.universe.compiler import UniverseCompiler
 
@@ -60,39 +61,29 @@ class LocalProducerOwners:
     def __init__(self, compiled: Any, env: Any, roster: WorldRosterDeclaration, seed: int):
         from townlet.agent.network_factory import NetworkFactory
         from townlet.agent.optimizer_factory import OptimizerFactory
-        from townlet.config.bac_options import resolve_bac_options
-        from townlet.config.brain_config import apply_training_overrides
-        from townlet.config.drive_as_code import IntrinsicStrategyConfig
         from townlet.config.exploration_policy import build_exploration, resolve_exploration_policy
-        from townlet.config.training_v2_config import TrainingV2Config
         from townlet.curriculum.factory import build_curriculum
         from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
         from townlet.training.clock_ledger import ClockLedger
         from townlet.training.replay_buffer import ReplayBuffer
 
         self.env, self.roster = env, roster
-        data = compiled.get_level(env.level_name).training.model_dump()
-        data["population"]["size"], data["seed"] = env.num_agents, seed
-        training = TrainingV2Config.model_validate(data)
-        options = resolve_bac_options(training.bac_options, training=training).options
-        brain = apply_training_overrides(compiled.brain, training)
-        assert brain.architecture.token_set is not None
-        self.network = NetworkFactory.build_token_set(
-            config=brain.architecture.token_set, action_dim=env.action_dim, token_spec=env.token_spec
+        level = compiled.get_level(env.level_name)
+        learner = level.learner
+        brain = compiled.brain
+
+        self.network = NetworkFactory.build(
+            brain, obs_dim=env.token_spec.total_dims, action_dim=env.action_dim, token_spec=env.token_spec
         ).to(env.device)
-        self.optimizer, self.scheduler = OptimizerFactory.build(config=brain.optimizer, parameters=self.network.parameters())
-        self.replay = ReplayBuffer(capacity=brain.replay.capacity, device=env.device)
-        self.curriculum = build_curriculum(
-            training,
-            curriculum_options=compiled.effective_run.options.curriculum,
-            static_policy=compiled.effective_run.static_policy,
-            device=env.device,
-        )
+        self.optimizer, self.scheduler = OptimizerFactory.build(config=learner.optimizer, parameters=self.network.parameters())
+        self.replay = ReplayBuffer(capacity=learner.replay.capacity, device=env.device)
+        self.curriculum = build_curriculum()
         self.curriculum.initialize_population(env.num_agents)
         self.policy = resolve_exploration_policy(
-            drive_intrinsic=IntrinsicStrategyConfig(strategy="none", base_weight=0.0, apply_modifiers=[]),
-            training=training,
-            options=options,
+            drive_intrinsic=declare_intrinsic("none", scope="shared"),
+            behaviour=learner.behaviour,
+            worlds=env.num_agents,
+            max_episode_length=level.curriculum.curriculum.episode.time_limit,
         )
         descriptor = WorldCuriosityDescriptor.from_policy(
             self.policy, world_ids=env.world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=seed
@@ -227,7 +218,8 @@ class LocalProducerOwners:
         self.episode_horizon = self.control_horizon
         self.activation, self.participation = None, None
         self.rewards = {
-            name: torch.zeros(self.env.num_agents, device=self.env.device) for name in ("total", "extrinsic", "intrinsic", "shaping")
+            name: torch.zeros(self.env.num_agents, device=self.env.device, dtype=torch.float64)
+            for name in ("total", "extrinsic", "intrinsic", "shaping")
         }
         self.intent = self.parent.issue(
             kind="initial_participation_intent",
@@ -335,7 +327,6 @@ class LocalProducerOwners:
         return record["tick"]
 
     def step(self, actions):
-        from townlet.training.state import RewardTensor
 
         handle = self.issue_step(actions)
         predecessor = self.previous.clone()
@@ -349,12 +340,7 @@ class LocalProducerOwners:
                 self.replay.push_recorded(
                     predecessor[active],
                     actions[active],
-                    RewardTensor.from_dac(
-                        reward[active],
-                        extrinsic=components["extrinsic"][active],
-                        intrinsic=components["intrinsic"][active],
-                        shaping=components["shaping"][active],
-                    ),
+                    reward[active],
                     observation[active],
                     dones[active],
                     info["successor_action_masks"][active],
@@ -400,7 +386,7 @@ def bound(compiled, ids, lanes, seed=731):
 
 
 def bootstrap(owners):
-    release = owners.authority.bootstrap(first_batch_episode=0)
+    release = owners.authority.bootstrap()
     owners.env.install_boundary_release(release)
     return release
 
@@ -790,6 +776,7 @@ def initial_snapshot(owners, release):
 
 
 def completed_snapshot(owners, accepted):
+    from townlet.environment.reward_ledger import derive_composition
     from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome
 
     env = owners.env
@@ -804,6 +791,8 @@ def completed_snapshot(owners, accepted):
         LaneOutcome(
             outcome=EpisodeCompletion(
                 agent_idx=row,
+                terminal=None,
+                terminal_outcome=None,
                 reason="cap",
                 survival_time=int(owners.counts[row]),
                 final_observation=owners.current_obs[row].detach().cpu().clone(),
@@ -815,6 +804,9 @@ def completed_snapshot(owners, accepted):
             reward_extrinsic=float(owners.rewards["extrinsic"][row]),
             reward_intrinsic=float(owners.rewards["intrinsic"][row]),
             reward_shaping=float(owners.rewards["shaping"][row]),
+            reward_composition=derive_composition(
+                *(float(owners.rewards[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
+            ),
             policy_entropy=0.0,
             world_id=wid,
             world_episode_seq=accepted.world_episode_seqs[row],
@@ -892,7 +884,9 @@ def completed_snapshot(owners, accepted):
     owners.saved_ledger = owners.ledger
     owners.saved_component = owners.component_state()
     owners.release = release
-    return env.checkpoint_world_state(kind="COMPLETED", release=release, retained_binding_batches=tuple(owners.committed), initial=None)
+    return env.checkpoint_world_state(
+        kind="COMPLETED", release=release, retained_binding_batches=env.accepted_binding_batches(), initial=None
+    )
 
 
 def prepare_restore(owners, state, *, runtime_state, component_ledger, component_state):
@@ -952,7 +946,7 @@ def test_native_roundtrip_projects_destination_and_preserves_history(compiled, k
         _, result = accept(source, release, retired_world_ids=())
         state = completed_snapshot(source, result.accepted)
         sequence = 1
-    assert state["schema"] == "world-lifecycle-v4"
+    assert state["schema"] == WORLD_LIFECYCLE_SCHEMA
     assert state["vfs_random_context"]["world_episode_seqs"] == [sequence, sequence]
     destination = bound(compiled, ("a", "b"), ("b", "a"))
     before = destination.env.vfs_random_state()
@@ -1071,7 +1065,7 @@ def test_component_vfs_mixed_then_all_active_two_real_boundaries(compiled):
         assert owners.ledger.completed_batch_episodes == batch + 1
         assert tuple(state["last_closed_episode"]["participated_world_ids"]) == tuple(wid for wid in ("b", "a") if wid not in retired)
         assert state["vfs_random_context"]["world_episode_seqs"] == [batch + 1, batch + 1]
-        assert len(state["accepted_bindings"]) == batch + 1
+        assert len(state["accepted_bindings"]) == 1
         release = owners.release
     assert owners.env.prepare_episode(batch_episode=release.next_batch_episode, release=release).world_episode_seqs == (3, 3)
 

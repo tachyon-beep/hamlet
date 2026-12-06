@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, fields, is_dataclass, replace
-from dataclasses import field as dataclass_field
 from pathlib import Path
+from stat import S_IMODE
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
 
 import msgpack  # type: ignore[import]
@@ -14,25 +15,40 @@ import torch
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.arena_config import ArenaConfig
 from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.brain_config import BrainConfig
-from townlet.config.curriculum_config import CurriculumConfig
+from townlet.config.curriculum_config import AuthoredCurriculumConfig, CurriculumConfig
 from townlet.config.drive_as_code import DriveAsCodeConfig
-from townlet.config.effective_run import EffectiveRunConfig, resolve_effective_run
 from townlet.config.environment_config import EnvironmentConfig
+from townlet.config.evaluation_config import EvaluationConfig
 from townlet.config.experiment_config import ExperimentConfig
+from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
+from townlet.config.learner_config import LearnerConfig
 from townlet.config.presentation_config import PresentationConfig
+from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
-from townlet.config.training_v2_config import TrainingV2Config
+from townlet.config.transition_rules_config import TransitionRulesConfig
+from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
-from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.programs import LevelInteractions
+from townlet.effects.schema import CommandNode
+from townlet.identity import identity
+from townlet.substrate.base import SpatialSubstrate
+from townlet.substrate.factory import SubstrateFactory
+from townlet.universe.ast_codec import (
+    decode_commands,
+    encode_ast,
+    encode_commands,
+    encode_expr,
+)
+from townlet.universe.clocks import collect_clock_periods
+from townlet.universe.compilers.terminals import CompiledTerminals, lower_terminals
 from townlet.universe.dto import (
     ActionMetadata,
     ActionSpaceMetadata,
-    AffordanceInfo,
     AffordanceMetadata,
-    MeterInfo,
     MeterMetadata,
     RuntimeAction,
     RuntimeActionSpace,
@@ -48,26 +64,47 @@ from townlet.universe.dto.token_spec import (
     TokenContext,
     TokenSpec,
     TokenTypeSchema,
-    canonical_token_bindings,
-    canonical_token_contexts,
 )
-from townlet.universe.optimization import OptimizationData
+from townlet.universe.families import (
+    FamilyHash,
+    FamilyHashes,
+    FamilyValues,
+    HashContext,
+    OptionalConfig,
+    RequiredConfig,
+    Role,
+    Scope,
+    artifact_family_fields,
+    checkpoint_fields,
+    decode_families,
+    encode_families,
+    level_hashes,
+    pack_hashes,
+    resume_gate_hash,
+    scoped_families,
+)
+from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.source_map import SourceMap
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
     compute_token_layout_hash,
     compute_token_type_schema_hash,
 )
-from townlet.vfs.namespace import ENGINE_TICK, ExpressionSource, expression_sources, inline_expression_reads
-from townlet.vfs.profiles import CompiledGlobalProfile, CompiledItemProfile
-from townlet.vfs.schema import NormalizationSpec, VariableDef, VariableScope
-from townlet.vfs.schema_hashes import compute_expression_schema_hash, compute_variable_schema_hash, compute_vfs_hash
+from townlet.vfs.history import collect_history_requirements
+from townlet.vfs.namespace import expression_sources
+from townlet.vfs.profiles import CompiledGlobalProfile
+from townlet.vfs.schema import VariableDef
+from townlet.vfs.schema_hashes import (
+    compute_action_schema_hash,
+    compute_expression_schema_hash,
+    compute_variable_schema_hash,
+    compute_vfs_hash,
+)
 from townlet.vfs.transition_schedule import (
     VTCTransitionSchedule,
-    build_vtc_transition_schedule,
-    serialize_vtc_transition_schedule,
-    transition_rules_from_payload,
+    lower_transition_schedule,
 )
-from townlet.world.expression.references import ENTITY_NAMES
+from townlet.world.expression.checked import Expr, Origin
 
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldRosterDeclaration
@@ -173,50 +210,45 @@ if TYPE_CHECKING:
 # are required on load; a 1.39 artifact lacks them and is refused as stale.
 # 1.42 requires the current roster-bound effective view. Older native formats
 # describe a different policy contract and must be recompiled from authoring.
-COMPILED_SCHEMA_VERSION = "1.42"
+# 1.43 binds natural meter recovery into each level’s compiled transition identity.
+# 1.44 stores the selected base brain with each level so runtime identity follows the level in use.
+# 1.45 stores unit-scale Continuous2D actions and rank-specific direction declarations.
+# 1.46 stores exact Continuous2D cardinal vectors and checks GridND clamp action sets.
+# 1.47 validates grid action sets under per-axis sticky movement.
+# 1.48 binds labels to compiled actions and requires usable stratum vision support.
+# 1.49 carries pack brain authoring and per-level replacement declarations for standalone identity checks.
+# 1.50 drops the brain-side copies of training-declared learner parameters and adds replay geometry refusals.
+# 1.51 merges the reward ledger: typed drive provider blocks (RND/adaptive fields required) and the reward-arithmetic magnitude cap.
+# 1.59 combines one home per fact (1.53-1.58: replay, evaluation, encoder and option-layer shapes)
+# with compiler step 0 (1.52: the level optimization data product removed).
+# 1.60 derives authored fields from the declaration registry and transports every registered family.
+# 1.61 carries independent learner, run and evaluation declarations.
+# 1.62 transports checked trees and derives command programs without parsing.
+# 1.63 stores each action expression once, under its named write site.
+# 1.64 merges the brain encoder/memory/head slots (brain slots' 1.62) with 1.63.
+# 1.65 defines level arenas and rebuilds one substrate per level on decode.
+# 1.66 binds structural identities and independently rebuilt runtime products.
+# 1.67 transports the authored clock reference, not its resolved period.
+COMPILED_SCHEMA_VERSION = "1.71"  # Level terminal programs.
 
-REQUIRED_COMPILED_UNIVERSE_FIELDS: tuple[str, ...] = (
+_UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
     "metadata",
-    "experiment",
-    "stratum",
-    "environment",
-    "actions",
-    "brain",
-    "items_catalog",
-    "presentation",
     "compiled_vfs_profiles",
     "compiled_effect_catalog",
-    "vfs_history_spec",
+    "effect_expressions",
     "vfs_evaluation_marks",
     "experiment_dir",
-    "brain_hash",
-    "pack_brain_hash",
-    "experiment_hash",
-    "stratum_hash",
-    "environment_hash",
-    "actions_hash",
-    "items_hash",
-    "variables_hash",
-    "effects_hash",
     "all_levels",
-    "effective_run",
+    "authored_brain_hash",
 )
 """Every top-level key ``to_dict`` writes. A payload with a key outside this set is a foreign or stale artifact."""
 
-COMPILED_LEVEL_FIELDS = (
+_LEVEL_PRODUCT_FIELDS = (
     "level_name",
-    "bars",
-    "affordances",
-    "drive",
-    "drive_hash",
-    "curriculum_hash",
-    "bars_hash",
-    "affordances_hash",
-    "training_hash",
-    "items_appearance_hash",
-    "curriculum",
-    "training",
+    "level_expressions",
+    "level_commands",
+    "terminal_program",
     "token_spec",
     "token_type_schema_hash",
     "layout_hash",
@@ -224,19 +256,19 @@ COMPILED_LEVEL_FIELDS = (
     "runtime_action_space",
     "action_schema_hash",
     "transition_graph_hash",
-    "transition_schedule",
     "vfs_hash",
     "meter_metadata",
     "meter_declarations",
     "affordance_metadata",
-    "optimization_data_raw",
     "observation_schema_hash",
     "vfs_variables",
     "variable_schema_hash",
-    "items_appearance",
     "token_advisories",
 )
-"""Every key ``to_dict`` writes for one level under ``all_levels``."""
+"""Every non-family key ``to_dict`` writes under ``all_levels``."""
+
+REQUIRED_COMPILED_UNIVERSE_FIELDS = (*_UNIVERSE_PRODUCT_FIELDS, *artifact_family_fields(False))
+COMPILED_LEVEL_FIELDS = (*_LEVEL_PRODUCT_FIELDS, *artifact_family_fields(True))
 
 
 @dataclass(frozen=True)
@@ -263,31 +295,32 @@ class CompiledUniverse:
     # in `all_levels[metadata.primary_level]`.
     metadata: UniverseMetadata
 
-    # Shared experiment-level configs (v2.1)
-    experiment: ExperimentConfig
-    stratum: StratumConfig
-    environment: EnvironmentConfig
-    actions: ActionsConfig
-    brain: BrainConfig
-
-    # Every compiled level product, including the selected level's products.
+    family_values: FamilyValues
+    family_hashes: FamilyHashes
     all_levels: dict[str, CompiledUniverse.LevelMetadata]
+    effect_expressions: dict[str, Expr]
+    effect_commands: dict[str, tuple[CommandNode, ...]]
 
-    # The sixth pack-scope content hash: the canonical content of the discovered
-    # `variables` declaration (`townlet.vfs.schema_hashes.compute_variables_hash`),
-    # independent of which file carries it. Required: every pack declares `variables`.
-    variables_hash: str
+    experiment = RequiredConfig("experiment", ExperimentConfig)
+    stratum = RequiredConfig("stratum", StratumConfig)
+    environment = RequiredConfig("environment", EnvironmentConfig)
+    actions = RequiredConfig("actions", ActionsConfig)
+    pack_brain = RequiredConfig("brain", BrainConfig)
+    _items = OptionalConfig("items", ItemsCatalogConfig)
+    transition_rules = OptionalConfig("transition_rules", TransitionRulesConfig)
+    presentation = OptionalConfig("presentation", PresentationConfig)
 
-    items_catalog: ItemsCatalogConfig | None = None
-
-    # Observer-only presentation (PDR-0025). References resolved at compile time; enters no
-    # semantic hash and no checkpoint gate. None is the honest default.
-    presentation: PresentationConfig | None = None
+    @property
+    def items_catalog(self) -> ItemsCatalogConfig | None:
+        items = self._items
+        if items is None or not items.has_arena:
+            return None
+        return items
 
     # Compiled VFS profiles (experiment-level artifact)
     compiled_vfs_profiles: CompiledVFSProfiles | None = None
 
-    # Compiled effects catalog (per-level artifact)
+    # Pack-scoped effect programs (derived, not serialized)
     compiled_effect_catalog: EffectCatalog | None = None
 
     # Temporal history requirements for VFS expressions
@@ -301,35 +334,39 @@ class CompiledUniverse:
 
     # Provenance
     experiment_dir: Path | None = None
-    # brain_hash is the SHA256 of the PRIMARY LEVEL's EFFECTIVE brain config —
-    # brain.yaml merged with that level's training.yaml overrides via
-    # apply_training_overrides — not of brain.yaml. It is level-scoped, like drive_hash.
-    brain_hash: str | None = None
-    # Hash of the PACK-ROOT brain under the primary level's training overrides (PDR-0027).
-    # pack_brain_hash != brain_hash means: this level declared its own brain.yaml.
-    pack_brain_hash: str | None = None
-    experiment_hash: str | None = None
-    stratum_hash: str | None = None
-    environment_hash: str | None = None
-    actions_hash: str | None = None
-    items_hash: str | None = None
-    # The seventh pack-scope content hash: canonical content of the `effects` declaration
-    # (`townlet.vfs.schema_hashes.compute_effects_hash`); None when the pack declares none.
-    effects_hash: str | None = None
+    brain_hash = FamilyHash("brain_hash")
+    pack_brain_hash = FamilyHash("pack_brain_hash")
+    experiment_hash = FamilyHash("experiment_hash")
+    stratum_hash = FamilyHash("stratum_hash")
+    environment_hash = FamilyHash("environment_hash")
+    actions_hash = FamilyHash("actions_hash")
+    items_hash = FamilyHash("items_hash")
+    variables_hash = FamilyHash("variables_hash")
+    effects_hash = FamilyHash("effects_hash")
 
-    effective_run: EffectiveRunConfig = dataclass_field(init=False)
+    @property
+    def brain(self) -> BrainConfig:
+        return self.get_level(self.metadata.primary_level).brain
+
+    def resume_family_hashes_for_level(self, level_name: str) -> FamilyHashes:
+        """Select the registered resume families, not launch settings."""
+        level = self.get_level(level_name)
+        return {
+            field.key: (level.family_hashes if field.stored_at_level else self.family_hashes)[field.key]
+            for level_scope in (False, True)
+            for field in checkpoint_fields(level_scope)
+            if field.role is Role.GATES_RESUME
+        }
+
+    def resume_hash_for_level(self, level_name: str) -> str:
+        """Bind the native world to the registered resume families."""
+        return resume_gate_hash(self.resume_family_hashes_for_level(level_name))
 
     @property
     def authored_brain_hash(self) -> str:
-        return self.effective_run.authored_brain_hash
-
-    @property
-    def authored_identity(self) -> str:
-        return self.effective_run.authored_identity
-
-    @property
-    def execution_hash(self) -> str:
-        return self.effective_run.execution_hash
+        digest = self.brain_hash
+        assert digest is not None
+        return digest
 
     @property
     def brain_forked(self) -> bool:
@@ -341,11 +378,34 @@ class CompiledUniverse:
         """Per-level metadata for multi-level compilation."""
 
         level_name: str
-        bars: BarsV2Config
-        affordances: AffordancesV2Config
-        drive: DriveAsCodeConfig
+        family_values: FamilyValues
+        family_hashes: FamilyHashes
+        replacements: frozenset[str]
+        level_expressions: dict[str, Expr]
+        level_commands: dict[str, tuple[CommandNode, ...]]
+        interactions: LevelInteractions
+        spawn_program: ItemsAppearanceConfig | None
+        terminal_program: CompiledTerminals
+        # Derived from family_values and the variable declarations, never encoded directly.
         curriculum: CurriculumConfig
-        training: TrainingV2Config
+
+        substrate: SpatialSubstrate
+        arena = OptionalConfig("arena", ArenaConfig)
+        arena_hash = FamilyHash("arena_hash")
+
+        brain = RequiredConfig("brain", BrainConfig)
+        bars = RequiredConfig("bars", BarsV2Config)
+        affordances = RequiredConfig("affordances", AffordancesV2Config)
+        drive = RequiredConfig("drive", DriveAsCodeConfig)
+        learner = RequiredConfig("learner", LearnerConfig)
+        run = RequiredConfig("run", RunConfig)
+        evaluation = RequiredConfig("evaluation", EvaluationConfig)
+        items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
+
+        @property
+        def brain_replaced(self) -> bool:
+            return "brain" in self.replacements
+
         # The token observation artifact and its transfer/layout contracts.
         token_spec: TokenSpec
         token_type_schema_hash: str
@@ -359,21 +419,17 @@ class CompiledUniverse:
         meter_metadata: MeterMetadata
         meter_declarations: tuple[MeterDeclaration, ...]
         affordance_metadata: AffordanceMetadata
-        optimization_data: OptimizationData
         observation_schema_hash: str
         vfs_variables: tuple[VariableDef, ...]
         variable_schema_hash: str
-        drive_hash: str | None
-        curriculum_hash: str | None
-        bars_hash: str | None
-        affordances_hash: str | None
-        training_hash: str | None
-        # Canonical content of the level's spawn rules (`compute_items_appearance_hash`);
-        # None when the level declares no item appearance. Compared on resume.
-        items_appearance_hash: str | None
-        # Spawn rules; `None` when the level declares no item appearance. Each rule's
-        # `when_ast` is derived from its `when` text (re-parsed on load, never serialized).
-        items_appearance: ItemsAppearanceConfig | None
+        drive_hash = FamilyHash("drive_hash")
+        curriculum_hash = FamilyHash("curriculum_hash")
+        bars_hash = FamilyHash("bars_hash")
+        affordances_hash = FamilyHash("affordances_hash")
+        learner_hash = FamilyHash("learner_hash")
+        run_hash = FamilyHash("run_hash")
+        evaluation_hash = FamilyHash("evaluation_hash")
+        items_appearance_hash = FamilyHash("items_appearance_hash")
         token_advisories: tuple[str, ...]
 
     def __post_init__(self) -> None:
@@ -381,25 +437,54 @@ class CompiledUniverse:
             raise ValueError("all_levels must be a non-empty dict of LevelMetadata")
         if self.metadata.primary_level not in self.all_levels:
             raise ValueError(f"primary_level {self.metadata.primary_level!r} is absent from all_levels")
-        self._derive_effective_run({"capture_origin": "current compiled configuration"})
+        self._validate_level_names()
+        self._validate_export_stamps()
+        self._validate_meter_rosters()
 
-    def _derive_effective_run(self, origins: Mapping[str, str]) -> None:
-        object.__setattr__(self, "effective_run", self._resolve_effective_run(origins))
+    def _validate_level_names(self) -> None:
+        """Keep the embedded level labels consistent before publication or export."""
+        for name, level in self.all_levels.items():
+            _require_level_name(name, level.level_name)
 
-    def _resolve_effective_run(self, origins: Mapping[str, str]) -> EffectiveRunConfig:
-        """Resolve a candidate from actual compiled inputs without installing it."""
-        declared_meter_names = self._validate_meter_rosters()
-        level = self.get_level(self.metadata.primary_level)
-        return resolve_effective_run(
-            self.brain,
-            level.training,
-            primary_level=self.metadata.primary_level,
-            origins=origins,
-            drive_intrinsic=level.drive.intrinsic,
-            declared_meter_names=declared_meter_names,
+    def _validate_export_stamps(self) -> None:
+        """Check shallow-mutable, context-free policy declarations at in-memory boundaries.
+
+        The loader independently checks *all* family stamps with its complete checked
+        expression tables. Export and clone need not parse declarations again.
+        """
+        primary = self.metadata.primary_level
+        pack_stamps: FamilyHashes = {}
+        for family in scoped_families(False):
+            if family.verify_on_export:
+                field = family.hash_field(False)
+                pack_stamps[field] = family.hash(self.family_values[family.key], HashContext({}, {}, primary, None), level=False)
+        for name, level in self.all_levels.items():
+            expected: FamilyHashes = {}
+            for family in scoped_families(True):
+                if not family.verify_on_export:
+                    continue
+                field = family.hash_field(True)
+                digest = family.hash(level.family_values[family.key], HashContext({}, {}, name, None), level=True)
+                expected[field] = digest
+                if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
+                    pack_field = family.hash_field(False)
+                    if family.key not in level.replacements and digest != pack_stamps[pack_field]:
+                        raise ValueError(f"Compiled universe level {name!r} inherited {family.key} disagrees with {pack_field}")
+                    if name == primary:
+                        pack_stamps[field] = digest
+            _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
+        _require_hashes(self.family_hashes, pack_stamps, prefix="")
+
+    def exploration_policy_for_level(self, level_name: str) -> ResolvedExplorationPolicy:
+        level = self.get_level(level_name)
+        return resolve_exploration_policy(
+            level.drive.intrinsic,
+            behaviour=level.learner.behaviour,
+            worlds=level.run.identity.worlds,
+            max_episode_length=level.curriculum.curriculum.episode.time_limit,
         )
 
-    def _validate_meter_rosters(self) -> tuple[str, ...]:
+    def _validate_meter_rosters(self) -> None:
         """Keep authored bars, compiled declarations and public summaries aligned."""
         environment_names = tuple(meter.name for meter in self.environment.environment.meters)
         if any(not isinstance(name, str) or not name.strip() for name in environment_names) or len(set(environment_names)) != len(
@@ -420,7 +505,6 @@ class CompiledUniverse:
                 raise ValueError(f"Compiled universe meter roster for {level_name!r} has inconsistent meter indices")
 
         selected = self.get_level(self.metadata.primary_level)
-        selected_names = tuple(meter.name for meter in selected.bars.meters)
         metadata_names = tuple(meter.name for meter in selected.meter_metadata.meters)
         if (
             tuple(self.metadata.meter_names) != metadata_names
@@ -428,13 +512,6 @@ class CompiledUniverse:
             or self.metadata.meter_name_to_index != {meter.name: meter.index for meter in selected.meter_metadata.meters}
         ):
             raise ValueError("Compiled universe selected meter roster disagrees with public metadata summary")
-        return selected_names
-
-    def _validate_effective_run(self, run: EffectiveRunConfig) -> EffectiveRunConfig:
-        """Compare the complete transported view with independently resolved inputs."""
-        expected = self._resolve_effective_run(run.origins)
-        expected.validate_payload(run.to_dict())
-        return expected
 
     @property
     def available_levels(self) -> list[str]:
@@ -471,6 +548,7 @@ class CompiledUniverse:
             # not recoverable from any other — L0_5_dual_resource and
             # L1_full_observability are identical on every hash a checkpoint stamps.
             primary_level=level_name,
+            grid_cells=level.substrate.get_capacity(),
             meter_count=len(meter_names),
             meter_names=meter_names,
             meter_name_to_index=meter_name_to_index,
@@ -484,108 +562,62 @@ class CompiledUniverse:
 
     def clone(self) -> CompiledUniverse:
         """Clone the compiled universe."""
-        cloned = CompiledUniverse(
+        return CompiledUniverse(
             metadata=deepcopy(self.metadata),
-            experiment=deepcopy(self.experiment),
-            stratum=deepcopy(self.stratum),
-            environment=deepcopy(self.environment),
-            actions=deepcopy(self.actions),
-            brain=deepcopy(self.brain),
+            family_values=deepcopy(self.family_values),
+            family_hashes=dict(self.family_hashes),
             all_levels={name: _clone_level(level) for name, level in self.all_levels.items()},
-            variables_hash=self.variables_hash,
-            items_catalog=deepcopy(self.items_catalog) if self.items_catalog is not None else None,
-            presentation=deepcopy(self.presentation) if self.presentation is not None else None,
+            effect_expressions=deepcopy(self.effect_expressions),
+            effect_commands=deepcopy(self.effect_commands),
             compiled_vfs_profiles=deepcopy(self.compiled_vfs_profiles) if self.compiled_vfs_profiles is not None else None,
             compiled_effect_catalog=deepcopy(self.compiled_effect_catalog) if self.compiled_effect_catalog is not None else None,
             vfs_history_spec=deepcopy(self.vfs_history_spec) if self.vfs_history_spec is not None else None,
             vfs_evaluation_marks=deepcopy(self.vfs_evaluation_marks) if self.vfs_evaluation_marks is not None else None,
             experiment_dir=self.experiment_dir,
-            brain_hash=self.brain_hash,
-            pack_brain_hash=self.pack_brain_hash,
-            experiment_hash=self.experiment_hash,
-            stratum_hash=self.stratum_hash,
-            environment_hash=self.environment_hash,
-            actions_hash=self.actions_hash,
-            items_hash=self.items_hash,
-            effects_hash=self.effects_hash,
         )
-        run = EffectiveRunConfig.from_dict(self.effective_run.to_dict())
-        expected = cloned._validate_effective_run(run)
-        object.__setattr__(cloned, "effective_run", expected)
-        return cloned
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to a serialization-friendly dictionary."""
-        expected = self._validate_effective_run(self.effective_run)
+        self._validate_level_names()
+        self._validate_export_stamps()
+        self._validate_meter_rosters()
         return {
             "compiled_schema_version": COMPILED_SCHEMA_VERSION,
             "metadata": _dataclass_to_plain(self.metadata),
-            "experiment": self.experiment.model_dump(),
-            "stratum": self.stratum.model_dump(),
-            "environment": self.environment.model_dump(),
-            "actions": self.actions.model_dump(),
-            "brain": self.brain.model_dump(),
-            "effective_run": expected.to_dict(),
-            "items_catalog": self.items_catalog.model_dump() if self.items_catalog is not None else None,
-            "presentation": self.presentation.model_dump() if self.presentation is not None else None,
+            **encode_families(self.family_values, self.family_hashes, frozenset(), level=False),
+            "authored_brain_hash": self.authored_brain_hash,
             "compiled_vfs_profiles": (
                 _serialize_vfs_profiles(self.compiled_vfs_profiles) if self.compiled_vfs_profiles is not None else None
             ),
             "compiled_effect_catalog": (
-                _serialize_effect_catalog(self.compiled_effect_catalog) if self.compiled_effect_catalog is not None else None
-            ),
-            "vfs_history_spec": self.vfs_history_spec,
-            "vfs_evaluation_marks": (
-                # Sets become sorted lists: the artifact bytes do not follow PYTHONHASHSEED.
-                {k: sorted(v) for k, v in self.vfs_evaluation_marks.items()}
-                if self.vfs_evaluation_marks is not None
+                _serialize_effect_catalog(self.compiled_effect_catalog, self.effect_commands)
+                if self.compiled_effect_catalog is not None
                 else None
             ),
+            "effect_expressions": {key: encode_expr(expr, root=self.experiment_dir) for key, expr in self.effect_expressions.items()},
+            "vfs_evaluation_marks": (_serialize_evaluation_marks(self.vfs_evaluation_marks)),
             "experiment_dir": None if self.experiment_dir is None else str(self.experiment_dir),
-            "brain_hash": self.brain_hash,
-            "pack_brain_hash": self.pack_brain_hash,
-            "experiment_hash": self.experiment_hash,
-            "stratum_hash": self.stratum_hash,
-            "environment_hash": self.environment_hash,
-            "actions_hash": self.actions_hash,
-            "items_hash": self.items_hash,
-            "variables_hash": self.variables_hash,
-            "effects_hash": self.effects_hash,
             "all_levels": {
                 name: {
                     "level_name": meta.level_name,
-                    "bars": meta.bars.model_dump(),
-                    "affordances": meta.affordances.model_dump(by_alias=True),
-                    "drive": meta.drive.model_dump(),
-                    "drive_hash": meta.drive_hash,
-                    "curriculum_hash": meta.curriculum_hash,
-                    "bars_hash": meta.bars_hash,
-                    "affordances_hash": meta.affordances_hash,
-                    "training_hash": meta.training_hash,
-                    "items_appearance_hash": meta.items_appearance_hash,
-                    "curriculum": meta.curriculum.model_dump(),
-                    "training": meta.training.model_dump(),
+                    "level_expressions": {key: encode_expr(expr, root=self.experiment_dir) for key, expr in meta.level_expressions.items()},
+                    "level_commands": {key: encode_commands(nodes) for key, nodes in meta.level_commands.items()},
+                    "terminal_program": meta.terminal_program.to_plain(),
+                    **encode_families(meta.family_values, meta.family_hashes, meta.replacements, level=True),
                     "token_spec": _serialize_token_spec(meta.token_spec),
                     "token_type_schema_hash": meta.token_type_schema_hash,
                     "layout_hash": meta.layout_hash,
-                    "action_metadata": _dataclass_to_plain(meta.action_metadata),
+                    "action_metadata": _serialize_action_metadata(meta.action_metadata),
                     "runtime_action_space": _dataclass_to_plain(meta.runtime_action_space),
                     "action_schema_hash": meta.action_schema_hash,
                     "transition_graph_hash": meta.transition_graph_hash,
-                    "transition_schedule": serialize_vtc_transition_schedule(meta.transition_schedule),
                     "vfs_hash": meta.vfs_hash,
                     "meter_metadata": _dataclass_to_plain(meta.meter_metadata),
                     "meter_declarations": [_serialize_meter_declaration(meter) for meter in meta.meter_declarations],
                     "affordance_metadata": _dataclass_to_plain(meta.affordance_metadata),
-                    "optimization_data_raw": {
-                        "cascade_data": meta.optimization_data.cascade_data,
-                        "modulation_data": meta.optimization_data.modulation_data,
-                        "affordance_position_map": _serialize_affordance_positions(meta.optimization_data.affordance_position_map),
-                    },
                     "observation_schema_hash": meta.observation_schema_hash,
-                    "vfs_variables": [var.model_dump() for var in meta.vfs_variables],
+                    "vfs_variables": [var.model_dump(mode="json") for var in meta.vfs_variables],
                     "variable_schema_hash": meta.variable_schema_hash,
-                    "items_appearance": None if meta.items_appearance is None else meta.items_appearance.model_dump(),
                     "token_advisories": list(meta.token_advisories),
                 }
                 for name, meta in self.all_levels.items()
@@ -595,166 +627,333 @@ class CompiledUniverse:
     @classmethod
     def from_dict(cls, payload: Mapping[str, Any]) -> CompiledUniverse:
         """Create CompiledUniverse from a dictionary produced by to_dict/save_to_cache."""
+        from townlet.universe.compilers.actions import ActionCompiler
+        from townlet.universe.compilers.artifact import (
+            bind_stored_expressions,
+            rebuild_profiles,
+            recheck_declarations,
+            require_product,
+            validate_stored_commands,
+        )
+        from townlet.universe.compilers.effects import EffectsCompiler
+        from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
+        from townlet.universe.compilers.observation import ObservationCompiler
+        from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
+        from townlet.universe.errors import CompilationError, CompilationErrorCollector
+
         _validate_compiled_schema_version(payload, source="dictionary")
-        known_fields = REQUIRED_COMPILED_UNIVERSE_FIELDS
+        known_fields = (*_UNIVERSE_PRODUCT_FIELDS, *artifact_family_fields(False))
         _refuse_unknown_fields(payload, known_fields, field_name="compiled universe")
         for field_name in known_fields:
             _required_field(payload, field_name)
-        effective_payload = _required_mapping(payload, "effective_run")
-        _required_mapping(effective_payload, "effective_run.static_policy")
 
-        # The profiles deserialize before the levels: each level's transition schedule
-        # inlines the expression variables its writes and rules read (VFS round-2 S4).
-        raw_vfs_profiles = _required_field(payload, "compiled_vfs_profiles")
-        compiled_vfs_profiles: CompiledVFSProfiles | None
-        expression_profiles: tuple[CompiledGlobalProfile | None, ...]
-        if raw_vfs_profiles is None:
-            compiled_vfs_profiles = None
-            expression_profiles = ()
-        else:
-            compiled_vfs_profiles = _deserialize_vfs_profiles(raw_vfs_profiles)
-            expression_profiles = (compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
-        sources = expression_sources(expression_profiles)
-        all_levels: dict[str, CompiledUniverse.LevelMetadata] = {}
+        pack_values, stored_pack_hashes, _ = decode_families(payload, "compiled universe", level=False)
+        stored_metadata = _required_mapping(payload, "metadata")
+        primary_name = _required_field(stored_metadata, "metadata.primary_level")
+        if not isinstance(primary_name, str):
+            raise ValueError("Compiled universe cache field 'metadata.primary_level' must be a level name")
+        experiment_dir = _experiment_dir(_required_field(payload, "experiment_dir"))
         raw_levels = _required_mapping(payload, "all_levels")
-        for name, meta in raw_levels.items():
-            meta = _required_mapping(raw_levels, f"all_levels.{name}")
+        level_families = {}
+        for name in raw_levels:
             level_field = f"all_levels.{name}"
-            _refuse_unknown_fields(meta, COMPILED_LEVEL_FIELDS, field_name=level_field)
-            level_opt_payload = _required_mapping(meta, f"all_levels.{name}.optimization_data_raw")
-            level_affordance_position_map = _deserialize_affordance_positions(
-                _required_field(level_opt_payload, f"all_levels.{name}.optimization_data_raw.affordance_position_map")
+            meta = _required_mapping(raw_levels, level_field)
+            level_fields = (*_LEVEL_PRODUCT_FIELDS, *artifact_family_fields(True))
+            _refuse_unknown_fields(meta, level_fields, field_name=level_field)
+            for field_name in level_fields:
+                _required_field(meta, f"{level_field}.{field_name}")
+            _require_level_name(name, meta["level_name"])
+            level_families[name] = decode_families(meta, level_field, level=True)
+
+        variables = pack_values["variables"]
+        assert isinstance(variables, VariablesConfig)
+        clock_errors = CompilationErrorCollector(stage="Compiled universe clock declaration")
+        clocks = collect_clock_periods(
+            variables,
+            _required_mapping(payload, "variables")["declarations"],
+            at=lambda pointer: Origin.synthetic(f"variables.{pointer}", pointer),
+            errors=clock_errors,
+        )
+        try:
+            clock_errors.check_and_raise()
+        except CompilationError as exc:
+            raise ValueError(str(exc)) from exc
+        levels: dict[str, CurriculumLevel] = {}
+        for name, (values, _, _) in level_families.items():
+            authored = values["curriculum"]
+            assert isinstance(authored, AuthoredCurriculumConfig)
+            try:
+                resolved = clocks.resolve(authored)
+            except ValueError as exc:
+                raise ValueError(f"Compiled universe cache field 'all_levels.{name}.curriculum': {exc}") from exc
+            levels[name] = CurriculumLevel(name, values, resolved)
+        declarations = RawConfigsV21(
+            family_values=pack_values,
+            levels=levels,
+            experiment_dir=Path(".") if experiment_dir is None else experiment_dir,
+            source_map=SourceMap(),
+        )
+        stratum = declarations.stratum.stratum
+        substrates = {name: SubstrateFactory.build(stratum.substrate, level.arena) for name, level in levels.items()}
+        checked = recheck_declarations(declarations, primary_name, substrates)
+        compiled_vfs_profiles = rebuild_profiles(declarations, primary_name, checked.sites)
+        expression_profiles = (compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
+        require_product(
+            payload["compiled_vfs_profiles"], _serialize_vfs_profiles(compiled_vfs_profiles), field_name="compiled_vfs_profiles"
+        )
+        vfs_compiler = VFSCompiler()
+        vfs_variables = vfs_compiler.build_runtime_variables(declarations.variables)
+        serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
+        evaluation_marks = vfs_compiler.derive_evaluation_marks(declarations.variables)
+        require_product(payload["vfs_evaluation_marks"], _serialize_evaluation_marks(evaluation_marks), field_name="vfs_evaluation_marks")
+        history_spec = collect_history_requirements(*expression_profiles) or None
+        effect_expressions = bind_stored_expressions(
+            _required_mapping(payload, "effect_expressions"),
+            {key: expr for key, expr in checked.sites.items() if key.startswith("effects:")},
+            field_name="effect_expressions",
+            root=experiment_dir,
+        )
+        sources = expression_sources(expression_profiles)
+        items = declarations.items
+        time_enabled = stratum.temporal_support == "enabled"
+        effects_compiler = EffectsCompiler()
+        effect_metadata = effects_compiler.effect_metadata(declarations.effects)
+        effect_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith("effects:")}
+        raw_effects = payload["compiled_effect_catalog"]
+        if raw_effects is not None:
+            stored_effects = _required_mapping(raw_effects, "compiled_effect_catalog.effects")
+            _effect_budget_from_plain(
+                _required_field(raw_effects, "compiled_effect_catalog.max_active_effects"), has_effects=bool(stored_effects)
             )
-            level_bars = BarsV2Config.model_validate(_required_field(meta, f"{level_field}.bars"))
-            level_affordances = AffordancesV2Config.model_validate(_required_field(meta, f"{level_field}.affordances"))
-            level_drive = DriveAsCodeConfig.model_validate(_required_field(meta, f"{level_field}.drive"))
-            level_curriculum = CurriculumConfig.model_validate(_required_field(meta, f"{level_field}.curriculum"))
-            level_training = TrainingV2Config.model_validate(_required_field(meta, f"{level_field}.training"))
-            level_runtime_action_space = _runtime_action_space_from_plain(
-                _required_mapping(meta, f"all_levels.{name}.runtime_action_space"),
-                f"all_levels.{name}.runtime_action_space",
+            if effect_metadata is not None and set(stored_effects) == set(effect_metadata.effects):
+                if list(stored_effects) != list(effect_metadata.effects):
+                    raise ValueError("Compiled universe cache field 'compiled_effect_catalog.effects' disagrees with declaration order")
+        require_product(
+            raw_effects,
+            None if effect_metadata is None else _serialize_effect_catalog(effect_metadata, effect_commands),
+            field_name="compiled_effect_catalog",
+        )
+        action_compiler = ActionCompiler()
+        observation_compiler = ObservationCompiler()
+        all_levels: dict[str, CompiledUniverse.LevelMetadata] = {}
+        for name, (values, stored_hashes, replacements) in level_families.items():
+            meta = raw_levels[name]
+            level_field = f"all_levels.{name}"
+            level = declarations.levels[name]
+            substrate = substrates[name]
+            level_action_metadata = action_compiler.build_action_space_metadata(
+                substrate,
+                declarations.actions,
+                level.curriculum.curriculum.enabled_actions,
+                level.affordances,
+                items,
+                declarations.action_label_overrides,
+                level_name=name,
+                source_map=None,
             )
-            raw_variables = _required_field(meta, f"all_levels.{name}.vfs_variables")
-            for index, variable in enumerate(raw_variables):
-                _required_field(variable, f"all_levels.{name}.vfs_variables[{index}].semantic_type")
-            level_vfs_variables = tuple(VariableDef(**var) for var in raw_variables)
-            level_transition_payload = _required_mapping(meta, f"all_levels.{name}.transition_schedule")
-            level_schedule = build_vtc_transition_schedule(
+            level_runtime_action_space = action_compiler.build_runtime_action_space(level_action_metadata)
+            require_product(
+                meta["action_metadata"], _serialize_action_metadata(level_action_metadata), field_name=f"{level_field}.action_metadata"
+            )
+            require_product(
+                meta["runtime_action_space"],
+                _dataclass_to_plain(level_runtime_action_space),
+                field_name=f"{level_field}.runtime_action_space",
+            )
+            require_product(meta["vfs_variables"], serialized_variables, field_name=f"{level_field}.vfs_variables")
+            meter_declarations = observation_compiler.compile_meter_declarations(
+                declarations.environment, level.bars, level_name=name, source_map=None
+            )
+            require_product(
+                meta["meter_declarations"],
+                [_serialize_meter_declaration(meter) for meter in meter_declarations],
+                field_name=f"{level_field}.meter_declarations",
+            )
+            meter_metadata = MetadataCompiler.build_meter_metadata(declarations.environment, level.bars)
+            affordance_metadata = MetadataCompiler.build_affordance_metadata(level.affordances)
+            for field, summary in (("meter_metadata", meter_metadata), ("affordance_metadata", affordance_metadata)):
+                require_product(meta[field], _dataclass_to_plain(summary), field_name=f"{level_field}.{field}")
+            level_expressions = bind_stored_expressions(
+                _required_mapping(meta, f"{level_field}.level_expressions"),
+                checked.levels[name],
+                field_name=f"{level_field}.level_expressions",
+                root=experiment_dir,
+            )
+            level_commands = {
+                key: decode_commands(nodes, field_name=f"{level_field}.level_commands.{key}")
+                for key, nodes in _required_mapping(meta, f"{level_field}.level_commands").items()
+            }
+            validate_stored_commands(
+                level_commands,
+                {key: nodes for key, nodes in checked.commands.items() if key.startswith(("items:", f"levels/{name}/"))},
+                field_name=f"{level_field}.level_commands",
+            )
+            level_schedule = lower_transition_schedule(
                 runtime_action_space=level_runtime_action_space,
-                level=_SerializedLevel(
-                    bars=level_bars,
-                    affordances=level_affordances,
-                ),
-                transition_rules=transition_rules_from_payload(
-                    level_transition_payload,
-                    field_name=f"all_levels.{name}.transition_schedule",
-                ),
-                vfs_variables=level_vfs_variables,
+                level=level,
+                transition_rules=declarations.transition_rules,
+                vfs_variables=vfs_variables,
                 expression_profiles=expression_profiles,
+                checked=level_expressions,
             )
+            terminal_program = lower_terminals(level, level_expressions)
+            require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
+            appearance = level.items_appearance
+            context = HashContext(checked.sites, checked.levels[name], name, None)
+            hashes = level_hashes(values, context)
+            for family in scoped_families(True):
+                if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL and family.key not in replacements:
+                    inherited = hashes.get(family.hash_field(True))
+                    baseline = family.hash(pack_values[family.key], context, level=False)
+                    if inherited != baseline:
+                        raise ValueError(f"{level_field}: inherited {family.key} disagrees with {family.field(False)}")
+            _require_hashes(stored_hashes, hashes, prefix=f"{level_field}.")
+            brain = declarations.brain if level.brain is None else level.brain
+            stored_token_spec = _token_spec_from_plain(meta["token_spec"])
+            try:
+                token_spec, token_advisories = observation_compiler.build_token_spec(
+                    substrate,
+                    meter_declarations,
+                    level.affordances,
+                    items,
+                    effect_metadata,
+                    compiled_vfs_profiles,
+                    vfs_variables,
+                    brain,
+                    enabled_affordances=level.curriculum.curriculum.enabled_affordances,
+                    level_name=name,
+                    source_map=None,
+                    level_expressions=level_expressions,
+                    effect_expressions=effect_expressions,
+                    commands=checked.commands,
+                )
+            except CompilationError as exc:
+                raise ValueError(f"Compiled universe cache field '{level_field}.token_spec' cannot be rebuilt: {exc}") from exc
+            _verify_token_spec(name, stored_token_spec, token_spec)
+            require_product(meta["token_spec"], _serialize_token_spec(token_spec), field_name=f"{level_field}.token_spec")
+            require_product(meta["token_advisories"], list(token_advisories), field_name=f"{level_field}.token_advisories")
             all_levels[name] = CompiledUniverse.LevelMetadata(
-                level_name=_required_field(meta, f"{level_field}.level_name"),
-                bars=level_bars,
-                affordances=level_affordances,
-                drive=level_drive,
-                drive_hash=_required_field(meta, f"all_levels.{name}.drive_hash"),
-                curriculum_hash=_required_field(meta, f"all_levels.{name}.curriculum_hash"),
-                bars_hash=_required_field(meta, f"all_levels.{name}.bars_hash"),
-                affordances_hash=_required_field(meta, f"all_levels.{name}.affordances_hash"),
-                training_hash=_required_field(meta, f"all_levels.{name}.training_hash"),
-                items_appearance_hash=_required_field(meta, f"all_levels.{name}.items_appearance_hash"),
-                curriculum=level_curriculum,
-                training=level_training,
-                token_spec=_token_spec_from_plain(_required_field(meta, f"all_levels.{name}.token_spec")),
+                level_name=name,
+                family_values=values,
+                curriculum=level.curriculum,
+                substrate=substrate,
+                family_hashes=hashes,
+                replacements=replacements,
+                level_expressions=level_expressions,
+                level_commands=level_commands,
+                interactions=effects_compiler.lower_interactions(
+                    name,
+                    level.affordances.affordances,
+                    items,
+                    effects_compiler.build_symbols(
+                        variables=vfs_variables,
+                        meter_names=(meter.name for meter in level.bars.meters),
+                        compiled_vfs_profiles=compiled_vfs_profiles,
+                        expressions=sources,
+                        time_enabled=time_enabled,
+                    ),
+                    source_map=None,
+                    checked=level_expressions,
+                    commands=level_commands,
+                ),
+                terminal_program=terminal_program,
+                spawn_program=(
+                    None
+                    if appearance is None
+                    else compile_item_spawn_conditions(
+                        appearance, checked=level_expressions, expressions=sources, source_map=None, level_name=name
+                    )
+                ),
+                token_spec=token_spec,
                 token_type_schema_hash=_required_field(meta, f"all_levels.{name}.token_type_schema_hash"),
                 layout_hash=_required_field(meta, f"all_levels.{name}.layout_hash"),
-                action_metadata=_action_space_metadata_from_plain(
-                    _required_field(meta, f"{level_field}.action_metadata"), f"{level_field}.action_metadata"
-                ),
+                action_metadata=level_action_metadata,
                 runtime_action_space=level_runtime_action_space,
                 action_schema_hash=_required_field(meta, f"all_levels.{name}.action_schema_hash"),
                 transition_graph_hash=_required_field(meta, f"all_levels.{name}.transition_graph_hash"),
                 transition_schedule=level_schedule,
                 vfs_hash=_required_field(meta, f"all_levels.{name}.vfs_hash"),
-                meter_metadata=_meter_metadata_from_plain(
-                    _required_field(meta, f"{level_field}.meter_metadata"), f"{level_field}.meter_metadata"
-                ),
-                meter_declarations=_meter_declarations_from_plain(
-                    _required_field(meta, f"all_levels.{name}.meter_declarations"),
-                    f"all_levels.{name}.meter_declarations",
-                ),
-                affordance_metadata=_affordance_metadata_from_plain(
-                    _required_field(meta, f"{level_field}.affordance_metadata"), f"{level_field}.affordance_metadata"
-                ),
-                optimization_data=OptimizationData(
-                    cascade_data=_required_field(level_opt_payload, f"all_levels.{name}.optimization_data_raw.cascade_data"),
-                    modulation_data=_required_field(level_opt_payload, f"all_levels.{name}.optimization_data_raw.modulation_data"),
-                    affordance_position_map=level_affordance_position_map,
-                ),
+                meter_metadata=meter_metadata,
+                meter_declarations=meter_declarations,
+                affordance_metadata=affordance_metadata,
                 observation_schema_hash=_required_field(meta, f"all_levels.{name}.observation_schema_hash"),
-                vfs_variables=level_vfs_variables,
+                vfs_variables=vfs_variables,
                 variable_schema_hash=_required_field(meta, f"all_levels.{name}.variable_schema_hash"),
-                items_appearance=_items_appearance_from_plain(_required_field(meta, f"{level_field}.items_appearance"), sources),
                 token_advisories=tuple(_required_field(meta, f"all_levels.{name}.token_advisories")),
             )
 
+        primary = all_levels[primary_name]
+        universe_summary = MetadataCompiler.derive_universe_summary(declarations, primary, experiment_dir=declarations.experiment_dir)
+        universe_summary["schema_version"] = SCHEMA_VERSION
+        for field, value in universe_summary.items():
+            field_name = f"metadata.{field}"
+            stored = _required_field(stored_metadata, field_name)
+            try:
+                require_product(stored, _dataclass_to_plain(value), field_name=field_name)
+            except ValueError as exc:
+                if field == "grid_cells" and primary.arena is not None:
+                    raise ValueError(f"{exc}. Expected capacity {value} comes from 'all_levels.{primary_name}.arena'") from exc
+                raise
+        metadata = UniverseMetadata(**{**stored_metadata, **universe_summary})
+        computed_pack_hashes = pack_hashes(
+            pack_values,
+            primary.family_hashes,
+            HashContext(checked.sites, checked.levels[primary_name], primary_name, primary.transition_schedule.transition_rule_program),
+        )
+        _require_hashes(stored_pack_hashes, computed_pack_hashes, prefix="")
         compiled = CompiledUniverse(
-            metadata=UniverseMetadata(**_required_mapping(payload, "metadata")),
-            experiment=ExperimentConfig.model_validate(payload["experiment"]),
-            stratum=StratumConfig.model_validate(payload["stratum"]),
-            environment=EnvironmentConfig.model_validate(payload["environment"]),
-            actions=ActionsConfig.model_validate(payload["actions"]),
-            brain=BrainConfig.model_validate(payload["brain"]),
-            items_catalog=(
-                ItemsCatalogConfig.model_validate(_required_field(payload, "items_catalog"))
-                if _required_field(payload, "items_catalog") is not None
-                else None
-            ),
-            presentation=(
-                PresentationConfig.model_validate(_required_field(payload, "presentation"))
-                if _required_field(payload, "presentation") is not None
-                else None
-            ),
+            metadata=metadata,
+            family_values=pack_values,
+            family_hashes=computed_pack_hashes,
             compiled_vfs_profiles=compiled_vfs_profiles,
-            compiled_effect_catalog=(
-                _deserialize_effect_catalog(_required_field(payload, "compiled_effect_catalog"), sources)
-                if _required_field(payload, "compiled_effect_catalog") is not None
-                else None
-            ),
-            vfs_history_spec=_required_field(payload, "vfs_history_spec"),
-            vfs_evaluation_marks=(
-                {k: set(v) for k, v in _required_field(payload, "vfs_evaluation_marks").items()}
-                if _required_field(payload, "vfs_evaluation_marks") is not None
-                else None
-            ),  # Convert lists back to sets
-            experiment_dir=None if _required_field(payload, "experiment_dir") is None else Path(payload["experiment_dir"]),
-            brain_hash=_required_field(payload, "brain_hash"),
-            pack_brain_hash=_required_field(payload, "pack_brain_hash"),
-            experiment_hash=_required_field(payload, "experiment_hash"),
-            stratum_hash=_required_field(payload, "stratum_hash"),
-            environment_hash=_required_field(payload, "environment_hash"),
-            actions_hash=_required_field(payload, "actions_hash"),
-            items_hash=_required_field(payload, "items_hash"),
-            variables_hash=_required_field(payload, "variables_hash"),
-            effects_hash=_required_field(payload, "effects_hash"),
+            compiled_effect_catalog=effect_metadata,
+            effect_expressions=effect_expressions,
+            effect_commands=effect_commands,
+            vfs_history_spec=history_spec,
+            vfs_evaluation_marks=evaluation_marks,
+            experiment_dir=experiment_dir,
             all_levels=all_levels,
         )
-        _validate_compiled_token_coherence(compiled)
-        run = EffectiveRunConfig.from_dict(effective_payload)
-        expected = compiled._validate_effective_run(run)
-        object.__setattr__(compiled, "effective_run", expected)
-        return compiled
+        _validate_compiled_product_hashes(compiled)
+        # Validate transport types before comparing with the independently resolved run.
+        if _required_field(payload, "authored_brain_hash") != compiled.authored_brain_hash:
+            raise ValueError("authored_brain_hash disagrees with the selected brain")
+        return replace(
+            compiled,
+            compiled_effect_catalog=effects_compiler.lower_catalog(
+                effect_metadata,
+                effects_compiler.build_symbols(
+                    variables=primary.vfs_variables,
+                    meter_names=(meter.name for meter in primary.bars.meters),
+                    compiled_vfs_profiles=compiled_vfs_profiles,
+                    expressions=sources,
+                    time_enabled=time_enabled,
+                ),
+                effect_expressions,
+                effect_commands,
+            ),
+        )
 
     def save_to_cache(self, path: Path) -> None:
         """Serialize compiled universe to MessagePack file."""
         data = self.to_dict()
         packed = msgpack.packb(data, use_bin_type=True)
-        path.write_bytes(packed)
+        # Publish only after a complete write and close on the destination filesystem.
+        with TemporaryDirectory(dir=path.parent, prefix=".universe-") as directory:
+            staged = Path(directory) / path.name
+            staged.write_bytes(packed)
+            try:
+                mode = path.stat().st_mode
+            except FileNotFoundError:
+                pass
+            else:
+                staged.chmod(S_IMODE(mode))
+            staged.replace(path)
 
     @classmethod
     def load_from_cache(cls, path: Path) -> CompiledUniverse:
         """Deserialize a compiled universe from MessagePack file."""
-        payload = msgpack.unpackb(path.read_bytes(), raw=False, strict_map_key=False)
+        payload = msgpack.unpackb(path.read_bytes(), raw=False, strict_map_key=False, object_pairs_hook=_unique_artifact_mapping)
         _validate_compiled_schema_version(payload, source=str(path))
         return cls.from_dict(payload)
 
@@ -805,25 +1004,6 @@ class CompiledUniverse:
         )
 
 
-def _items_appearance_from_plain(payload: Any, sources: Mapping[str, ExpressionSource]) -> ItemsAppearanceConfig | None:
-    """Rebuild a level's spawn rules, re-deriving each `when_ast` from its `when` text.
-
-    The `when` string is the authority; the AST is a parse of it with every pure
-    expression variable inlined, exactly as `VFSCompiler.compile_item_spawn_conditions`
-    stored it. Type checking and refusals are compile-time and are not repeated here.
-    """
-    if payload is None:
-        return None
-    from townlet.world.expression import ExpressionParser
-
-    appearance = ItemsAppearanceConfig.model_validate(payload)
-    parser = ExpressionParser()
-    for rule in appearance.items:
-        if rule.when is not None:
-            rule.when_ast = inline_expression_reads(parser.parse(rule.when), sources, consumer="an item spawn")
-    return appearance
-
-
 def _clone_level(level: CompiledUniverse.LevelMetadata) -> CompiledUniverse.LevelMetadata:
     """Deep-copy one level; the two action products go through their own plain round trip.
 
@@ -855,14 +1035,21 @@ def _dataclass_to_plain(obj: Any) -> Any:
     return obj
 
 
-@dataclass(frozen=True)
-class _SerializedLevel:
-    bars: BarsV2Config
-    affordances: AffordancesV2Config
+def _serialize_evaluation_marks(marks: dict[str, set[str]] | None) -> dict[str, list[str]] | None:
+    return None if marks is None else {key: sorted(names) for key, names in marks.items()}
 
 
 def _missing_required_field(field_name: str) -> ValueError:
     return ValueError(f"Compiled universe cache is missing required field '{field_name}'; recompile the config pack.")
+
+
+def _unique_artifact_mapping(pairs: list[tuple[Any, Any]]) -> dict[Any, Any]:
+    result: dict[Any, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Compiled universe cache has duplicate field {key!r}")
+        result[key] = value
+    return result
 
 
 def _required_field(payload: Mapping[str, Any], field_name: str) -> Any:
@@ -910,145 +1097,67 @@ def _require_exact_keys(payload: Mapping[str, Any], expected: set[str], *, field
         )
 
 
-def _validate_compiled_policy_coherence(
-    compiled: CompiledUniverse, level_name: str, level: CompiledUniverse.LevelMetadata
-) -> Mapping[str, CompiledItemProfile]:
-    """Both products of each ordinary declaration must agree before publication.
+def _experiment_dir(raw: str | None) -> Path | None:
+    if raw is None:
+        return None
+    return Path(raw)
 
-    Global/agent profiles own expression products; the registry owns ordinary
-    storage and access. Their same-entity type, shape, lifetime, normalization and
-    policy must agree. Item policies have one qualified compiled authority and
-    enter identity below.
-    """
-    definitions = {variable.id: variable for variable in level.vfs_variables}
-    if len(definitions) != len(level.vfs_variables):
-        raise ValueError(f"Compiled universe cache policy coherence failure for {level_name!r}: duplicate registry identity")
+
+def _require_hashes(stored: FamilyHashes, computed: FamilyHashes, *, prefix: str) -> None:
+    for key, value in computed.items():
+        if stored[key] != value:
+            raise ValueError(f"Compiled universe cache field '{prefix}{key}' disagrees with its checked declaration")
+
+
+def _require_level_name(name: str, embedded_name: object) -> None:
+    if embedded_name != name:
+        raise ValueError(f"Compiled universe level_name disagrees with all_levels key {name!r}: {embedded_name!r}")
+
+
+def _verify_token_spec(level_name: str, stored: TokenSpec, rebuilt: TokenSpec) -> None:
+    if stored.position_rank != rebuilt.position_rank:
+        raise _token_coherence_error(
+            level_name, f"TokenSpec position_rank {stored.position_rank} does not match substrate rank {rebuilt.position_rank}"
+        )
+    roster = tuple(row.type_name for row in stored.types)
+    if roster != TOKEN_TYPE_ROSTER:
+        raise _token_coherence_error(level_name, f"TokenSpec types {roster!r} do not match the exact engine roster {TOKEN_TYPE_ROSTER!r}")
+    for actual, expected in zip(stored.types, rebuilt.types, strict=True):
+        if actual.slot_bindings != expected.slot_bindings:
+            raise _token_coherence_error(level_name, f"{actual.type_name} slot bindings disagree with rebuilt token_spec")
+        if actual.slot_context_payloads != expected.slot_context_payloads:
+            raise _token_coherence_error(level_name, f"{actual.type_name} slot context payloads disagree with rebuilt token_spec")
+        if actual.effect_catalog_contexts != expected.effect_catalog_contexts:
+            raise _token_coherence_error(level_name, f"{actual.type_name} effect catalog contexts disagree with rebuilt token_spec")
+
+
+def _validate_compiled_product_hashes(compiled: CompiledUniverse) -> None:
+    selected = compiled.get_level(compiled.metadata.primary_level)
     profiles = compiled.compiled_vfs_profiles
-    for scope, profile in (
-        (VariableScope.GLOBAL, None if profiles is None else profiles.global_profile),
-        (VariableScope.AGENT, None if profiles is None else profiles.agent_profile),
-    ):
-        expected = {
-            variable.id: variable
-            for variable in level.vfs_variables
-            if variable.scope == scope and not (scope == VariableScope.GLOBAL and variable.id == ENGINE_TICK)
-        }
-        variables = () if profile is None else profile.variables
-        actual = {variable.name: variable for variable in variables}
-        if len(actual) != len(variables) or set(actual) != set(expected):
-            raise ValueError(
-                f"Compiled universe cache policy coherence failure for {level_name!r}: " f"{scope.value} profile/registry rosters disagree"
-            )
-        for name, variable in actual.items():
-            definition = expected[name]
-            # Expression products spell scalar storage as float. The remaining
-            # same-entity metadata is copied directly from the declaration.
-            # Initializers are intentionally not compared: exposed deterministic
-            # tensor modes are lowered to literals only in the registry product.
-            profile_type = "scalar" if variable.type == "float" else variable.type
-            if profile_type != definition.type:
-                raise ValueError(
-                    f"Compiled universe cache policy coherence failure for {level_name!r}: "
-                    f"{scope.value} variable {name!r} type disagrees"
-                )
-            for field in ("lifetime", "dims", "shape", "normalization"):
-                if getattr(variable, field) != getattr(definition, field):
-                    raise ValueError(
-                        f"Compiled universe cache policy coherence failure for {level_name!r}: "
-                        f"{scope.value} variable {name!r} {field} disagrees"
-                    )
-            for field in ("readable_by", "writable_by", "exposed_to"):
-                if tuple(sorted(getattr(variable, field))) != tuple(sorted(getattr(definition, field))):
-                    raise ValueError(
-                        f"Compiled universe cache policy coherence failure for {level_name!r}: "
-                        f"{scope.value} variable {name!r} {field} disagrees"
-                    )
-    if profiles is None:
-        # Explicit absence of every compiled profile is valid only with the
-        # empty ordinary roster proved above; this is not an old-artifact reader.
-        return {}
-    if profiles.item_profiles is None:
-        raise ValueError("Compiled universe cache policy coherence failure: missing qualified item profile roster")
-    return profiles.item_profiles
-
-
-def _validate_compiled_token_coherence(compiled: CompiledUniverse) -> None:
-    """Refuse a deserialized artifact whose derived token products disagree."""
+    assert profiles is not None and profiles.item_profiles is not None
+    variable_hash = compute_variable_schema_hash(selected.vfs_variables, profiles.item_profiles)
+    expression_hash = compute_expression_schema_hash(global_profile=profiles.global_profile, agent_profile=profiles.agent_profile)
     for level_name, level in compiled.all_levels.items():
-        item_profiles = _validate_compiled_policy_coherence(compiled, level_name, level)
-        if level.token_spec.position_rank != compiled.metadata.position_dim:
+        if level.substrate.position_dim != compiled.metadata.position_dim:
             raise _token_coherence_error(
                 level_name,
-                f"TokenSpec position_rank {level.token_spec.position_rank} does not match persisted "
-                f"substrate position rank {compiled.metadata.position_dim}",
+                f"arena substrate position rank {level.substrate.position_dim} does not match universe position rank "
+                f"{compiled.metadata.position_dim}",
             )
-        actual_roster = tuple(token_type.type_name for token_type in level.token_spec.types)
-        if actual_roster != TOKEN_TYPE_ROSTER:
-            raise _token_coherence_error(
-                level_name,
-                f"TokenSpec types {actual_roster!r} do not match the exact engine roster {TOKEN_TYPE_ROSTER!r}",
-            )
-
-        expected_bindings = canonical_token_bindings(
-            meter_declarations=level.meter_declarations,
-            affordances=level.affordances,
-            items_catalog=compiled.items_catalog,
-            compiled_effect_catalog=compiled.compiled_effect_catalog,
-            compiled_vfs_profiles=compiled.compiled_vfs_profiles,
-            vfs_variables=level.vfs_variables,
-        )
-        for type_name, canonical_bindings in expected_bindings:
-            token_type = level.token_spec.get_type(type_name)
-            if token_type is None:
-                raise _token_coherence_error(level_name, f"TokenSpec has no {type_name} type")
-            if token_type.slot_bindings != canonical_bindings:
-                raise _token_coherence_error(
-                    level_name,
-                    f"{type_name} slot bindings do not match canonical bindings derived from persisted declarations",
-                )
-
-        expected_contexts = canonical_token_contexts(
-            position_rank=level.token_spec.position_rank,
-            meter_declarations=level.meter_declarations,
-            affordances=level.affordances,
-            items_catalog=compiled.items_catalog,
-            compiled_effect_catalog=compiled.compiled_effect_catalog,
-            compiled_vfs_profiles=compiled.compiled_vfs_profiles,
-            vfs_variables=level.vfs_variables,
-        )
-        for type_name, slot_context_payloads, effect_catalog_contexts in expected_contexts:
-            token_type = level.token_spec.get_type(type_name)
-            if token_type is None:
-                raise _token_coherence_error(level_name, f"TokenSpec has no {type_name} type")
-            if token_type.slot_context_payloads != slot_context_payloads:
-                raise _token_coherence_error(
-                    level_name,
-                    f"{type_name} slot context payloads do not match canonical contexts derived from persisted declarations",
-                )
-            if token_type.effect_catalog_contexts != effect_catalog_contexts:
-                raise _token_coherence_error(
-                    level_name,
-                    f"{type_name} effect catalog contexts do not match the persisted compiled catalog",
-                )
-
         computed_hashes = {
-            "variable_schema_hash": compute_variable_schema_hash(level.vfs_variables, item_profiles),
+            "action_schema_hash": compute_action_schema_hash(level.runtime_action_space.actions, level.level_expressions),
+            "transition_graph_hash": identity(level.transition_schedule),
+            "variable_schema_hash": variable_hash,
             "token_type_schema_hash": compute_token_type_schema_hash(level.token_spec),
             "layout_hash": compute_token_layout_hash(level.token_spec),
             "observation_schema_hash": compute_observation_schema_hash(level.token_spec),
         }
-        # The expression programs are universe-scoped and deserialized with their ASTs
-        # re-parsed from source text, so the fifth term recomputes from the artifact alone.
-        profiles = compiled.compiled_vfs_profiles
         computed_hashes["vfs_hash"] = compute_vfs_hash(
             computed_hashes["variable_schema_hash"],
             computed_hashes["observation_schema_hash"],
-            level.action_schema_hash,
-            level.transition_graph_hash,
-            compute_expression_schema_hash(
-                global_profile=None if profiles is None else profiles.global_profile,
-                agent_profile=None if profiles is None else profiles.agent_profile,
-            ),
+            computed_hashes["action_schema_hash"],
+            computed_hashes["transition_graph_hash"],
+            expression_hash,
         )
         for field_name, computed_value in computed_hashes.items():
             stored_value = getattr(level, field_name)
@@ -1063,24 +1172,12 @@ def _token_coherence_error(level_name: str, detail: str) -> ValueError:
     return ValueError(f"Compiled universe cache token coherence failure for level {level_name!r}: {detail}; recompile the config pack.")
 
 
-def _serialize_affordance_positions(position_map: dict[str, torch.Tensor | None]) -> dict[str, Any]:
-    serialized: dict[str, Any] = {}
-    for key, value in position_map.items():
-        if isinstance(value, torch.Tensor):
-            serialized[key] = value.tolist()
-        else:
-            serialized[key] = value
-    return serialized
-
-
-def _deserialize_affordance_positions(payload: dict[str, Any]) -> dict[str, torch.Tensor | None]:
-    restored: dict[str, torch.Tensor | None] = {}
-    for key, value in payload.items():
-        if value is None:
-            restored[key] = None
-        else:
-            restored[key] = torch.tensor(value)
-    return restored
+def _serialize_action_metadata(metadata: ActionSpaceMetadata) -> dict[str, Any]:
+    # String keys have the same wire representation in JSON and MessagePack.
+    return {
+        **_dataclass_to_plain(metadata),
+        "labels": {str(key): value for key, value in metadata.labels.items()},
+    }
 
 
 def _action_space_metadata_from_plain(payload: Mapping[str, Any], field_name: str = "action_space_metadata") -> ActionSpaceMetadata:
@@ -1103,10 +1200,6 @@ def _runtime_action_space_from_plain(payload: Mapping[str, Any], field_name: str
     )
 
 
-def _meter_metadata_from_plain(payload: Mapping[str, Any], field_name: str = "meter_metadata") -> MeterMetadata:
-    return MeterMetadata(meters=tuple(MeterInfo(**entry) for entry in _required_field(payload, f"{field_name}.meters")))
-
-
 def _serialize_meter_declaration(meter: MeterDeclaration) -> dict[str, Any]:
     """Serialize the compiler-owned declaration consumed by the live meter publisher."""
     return {
@@ -1122,39 +1215,6 @@ def _serialize_meter_declaration(meter: MeterDeclaration) -> dict[str, Any]:
         "interact_depletion": meter.interact_depletion,
         "natural_recovery": meter.natural_recovery,
     }
-
-
-def _meter_declarations_from_plain(payload: Any, field_name: str) -> tuple[MeterDeclaration, ...]:
-    """Deserialize required per-level meter declarations without reconstructing them."""
-    if not isinstance(payload, list):
-        raise ValueError(f"Compiled universe cache field '{field_name}' must be a list; recompile the config pack.")
-
-    declarations: list[MeterDeclaration] = []
-    for index, raw_declaration in enumerate(payload):
-        declaration_name = f"{field_name}.{index}"
-        if not isinstance(raw_declaration, Mapping):
-            raise ValueError(f"Compiled universe cache field '{declaration_name}' must be a mapping; recompile the config pack.")
-        normalization_payload = _required_mapping(raw_declaration, f"{declaration_name}.normalization")
-        declarations.append(
-            MeterDeclaration(
-                name=_required_field(raw_declaration, f"{declaration_name}.name"),
-                normalization=NormalizationSpec.model_validate(normalization_payload),
-                initial=_required_field(raw_declaration, f"{declaration_name}.initial"),
-                min=_required_field(raw_declaration, f"{declaration_name}.min"),
-                max=_required_field(raw_declaration, f"{declaration_name}.max"),
-                lethal_min=_required_field(raw_declaration, f"{declaration_name}.lethal_min"),
-                lethal_max=_required_field(raw_declaration, f"{declaration_name}.lethal_max"),
-                passive_depletion=_required_field(raw_declaration, f"{declaration_name}.passive_depletion"),
-                move_depletion=_required_field(raw_declaration, f"{declaration_name}.move_depletion"),
-                interact_depletion=_required_field(raw_declaration, f"{declaration_name}.interact_depletion"),
-                natural_recovery=_required_field(raw_declaration, f"{declaration_name}.natural_recovery"),
-            )
-        )
-    return tuple(declarations)
-
-
-def _affordance_metadata_from_plain(payload: Mapping[str, Any], field_name: str = "affordance_metadata") -> AffordanceMetadata:
-    return AffordanceMetadata(affordances=tuple(AffordanceInfo(**entry) for entry in _required_field(payload, f"{field_name}.affordances")))
 
 
 def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
@@ -1179,7 +1239,7 @@ def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
                         "slot_index": binding.slot_index,
                         "filler_kind": binding.filler_kind,
                         "filler_ref": binding.filler_ref,
-                        "scope": binding.scope,
+                        "scope": None if binding.scope is None else str(binding.scope),
                     }
                     for binding in t.slot_bindings
                 ],
@@ -1301,11 +1361,12 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
 
 
 def _serialize_compiled_variable(var: Any) -> dict[str, Any]:
-    """Serialize one CompiledVariable to a msgpack-safe dict (AST reconstructed on load)."""
+    """Serialize one CompiledVariable with its checked expression AST."""
     return {
         "name": var.name,
         "type": var.type,
         "expression": var.expression,
+        "ast": None if var.ast is None else encode_ast(var.ast),
         "initial_value": var.initial_value,
         "result_type": var.result_type,
         "exposed_to": list(var.exposed_to),
@@ -1350,82 +1411,13 @@ def _serialize_vfs_profiles(profiles: CompiledVFSProfiles) -> dict[str, Any]:
     else:
         result["item_profiles"] = None
 
-    return result
+    return {key: _dataclass_to_plain(value) for key, value in result.items()}
 
 
-def _deserialize_compiled_variable(var: dict[str, Any], *, field_name: str) -> Any:
-    """Rebuild one CompiledVariable, reconstructing its expression AST."""
-    from townlet.vfs.profiles import CompiledVariable
-    from townlet.vfs.schema import NormalizationSpec
-    from townlet.world.expression import ExpressionParser
+def _serialize_effect_catalog(catalog: EffectCatalog, commands: Mapping[str, tuple[CommandNode, ...]]) -> dict[str, Any]:
+    """Transport effect metadata and resolved syntax, never its lifecycle programs."""
+    from townlet.universe.compilers.effects import EFFECT_HOOKS, effect_key
 
-    expression = _required_field(var, f"{field_name}.expression")
-    raw_normalization = _required_field(var, f"{field_name}.normalization")
-    return CompiledVariable(
-        name=_required_field(var, f"{field_name}.name"),
-        type=_required_field(var, f"{field_name}.type"),
-        expression=expression,
-        ast=ExpressionParser().parse(expression) if expression else None,
-        initial_value=_required_field(var, f"{field_name}.initial_value"),
-        result_type=_required_field(var, f"{field_name}.result_type"),
-        exposed_to=tuple(_required_field(var, f"{field_name}.exposed_to")),
-        lifetime=_required_field(var, f"{field_name}.lifetime"),
-        readable_by=_required_field(var, f"{field_name}.readable_by"),
-        writable_by=_required_field(var, f"{field_name}.writable_by"),
-        shape=_required_field(var, f"{field_name}.shape"),
-        initial_value_mode=_required_field(var, f"{field_name}.initial_value_mode"),
-        initial_value_params=_required_field(var, f"{field_name}.initial_value_params"),
-        dims=_required_field(var, f"{field_name}.dims"),
-        semantic_type=_required_field(var, f"{field_name}.semantic_type"),
-        normalization=None if raw_normalization is None else NormalizationSpec(**raw_normalization),
-    )
-
-
-def _deserialize_profile(payload: dict[str, Any] | None, *, field_name: str) -> Any | None:
-    """Rebuild a CompiledGlobalProfile (used for both global and agent profiles)."""
-    from townlet.vfs.profiles import CompiledGlobalProfile
-
-    if payload is None:
-        return None
-    raw_variables = _required_field(payload, f"{field_name}.variables")
-    variables = [
-        _deserialize_compiled_variable(var, field_name=f"{field_name}.variables[{index}]") for index, var in enumerate(raw_variables)
-    ]
-    dependencies = {name: tuple(deps) for name, deps in _required_field(payload, f"{field_name}.dependencies").items()}
-    return CompiledGlobalProfile(variables=variables, dependencies=dependencies)
-
-
-def _deserialize_vfs_profiles(payload: dict[str, Any]) -> CompiledVFSProfiles:
-    """Deserialize CompiledVFSProfiles from dict."""
-    from townlet.vfs.profiles import CompiledItemProfile
-
-    item_profiles = None
-    raw_items = _required_field(payload, "compiled_vfs_profiles.item_profiles")
-    if raw_items is not None:
-        item_profiles = {}
-        for name, profile in raw_items.items():
-            item_field = f"compiled_vfs_profiles.item_profiles.{name}"
-            raw_variables = _required_field(profile, f"{item_field}.variables")
-            variables = [
-                _deserialize_compiled_variable(var, field_name=f"{item_field}.variables[{index}]")
-                for index, var in enumerate(raw_variables)
-            ]
-            item_profiles[name] = CompiledItemProfile(
-                profile_name=_required_field(profile, f"{item_field}.profile_name"), variables=variables
-            )
-
-    global_profile_payload = _required_field(payload, "compiled_vfs_profiles.global_profile")
-    agent_profile_payload = _required_field(payload, "compiled_vfs_profiles.agent_profile")
-
-    return CompiledVFSProfiles(
-        global_profile=_deserialize_profile(global_profile_payload, field_name="compiled_vfs_profiles.global_profile"),
-        agent_profile=_deserialize_profile(agent_profile_payload, field_name="compiled_vfs_profiles.agent_profile"),
-        item_profiles=item_profiles,
-    )
-
-
-def _serialize_effect_catalog(catalog: EffectCatalog) -> dict[str, Any]:
-    """Serialize EffectCatalog to dict."""
     return {
         "max_active_effects": None if catalog.max_active_effects is None else dict(catalog.max_active_effects),
         "effects": {
@@ -1435,40 +1427,11 @@ def _serialize_effect_catalog(catalog: EffectCatalog) -> dict[str, Any]:
                 "duration": effect.duration,
                 "reapply_policy": effect.reapply_policy,
                 "observable": effect.observable,
-                "on_spawn": _serialize_command_pipeline(effect.on_spawn),
-                "on_tick": _serialize_command_pipeline(effect.on_tick),
-                "on_despawn": _serialize_command_pipeline(effect.on_despawn),
-                "on_interrupt": _serialize_command_pipeline(effect.on_interrupt),
+                **{hook: encode_commands(commands[effect_key(position, hook)]) for hook in EFFECT_HOOKS},
             }
-            for effect_id, effect in catalog.effects.items()
+            for position, (effect_id, effect) in enumerate(catalog.effects.items())
         },
     }
-
-
-def _deserialize_effect_catalog(payload: dict[str, Any], sources: Mapping[str, ExpressionSource]) -> EffectCatalog:
-    """Deserialize EffectCatalog from dict."""
-    from townlet.effects.catalog import CompiledEffect
-
-    effects: dict[str, CompiledEffect] = {}
-    for effect_id, effect_data in payload["effects"].items():
-        effect_field = f"compiled_effect_catalog.effects.{effect_id}"
-        effects[effect_id] = CompiledEffect(
-            id=effect_data["id"],
-            scope=effect_data["scope"],
-            duration=effect_data["duration"],
-            reapply_policy=effect_data["reapply_policy"],
-            observable=effect_data["observable"],
-            on_spawn=_deserialize_command_pipeline(effect_data["on_spawn"], sources, field_name=f"{effect_field}.on_spawn"),
-            on_tick=_deserialize_command_pipeline(effect_data["on_tick"], sources, field_name=f"{effect_field}.on_tick"),
-            on_despawn=_deserialize_command_pipeline(effect_data["on_despawn"], sources, field_name=f"{effect_field}.on_despawn"),
-            on_interrupt=_deserialize_command_pipeline(effect_data["on_interrupt"], sources, field_name=f"{effect_field}.on_interrupt"),
-        )
-
-    max_active_effects = _effect_budget_from_plain(
-        _required_field(payload, "compiled_effect_catalog.max_active_effects"),
-        has_effects=bool(effects),
-    )
-    return EffectCatalog(effects=effects, max_active_effects=max_active_effects)
 
 
 def _effect_budget_from_plain(payload: Any, *, has_effects: bool) -> dict[str, int] | None:
@@ -1505,159 +1468,3 @@ def _effect_budget_from_plain(payload: Any, *, has_effects: bool) -> dict[str, i
             )
         budget[scope] = value
     return budget
-
-
-def _serialize_command_pipeline(commands: list[CommandNode]) -> list[dict[str, Any]]:
-    return [_serialize_command_node(command) for command in commands]
-
-
-def _serialize_command_node(command: CommandNode) -> dict[str, Any]:
-    return {
-        "type": command.type.value,
-        "path": command.path,
-        "value_expr": command.value_expr,
-        "effect_id": command.effect_id,
-        "target": command.target,
-        "target_expr": command.target_expr,
-        "intensity": command.intensity,
-        "item_type": command.item_type,
-        "position": command.position,
-        "position_expr": command.position_expr,
-        "quantity": command.quantity,
-        "initial_state": command.initial_state,
-        "sample_distribution": command.sample_distribution,
-        "sample_params": command.sample_params,
-        "sample_store_path": command.sample_store_path,
-        "condition_expr": command.condition_expr,
-        "then_commands": _serialize_command_pipeline(command.then_commands or []),
-        "else_commands": _serialize_command_pipeline(command.else_commands or []),
-        "collection": command.collection,
-        "collection_expr": command.collection_expr,
-        "iterator": command.iterator,
-        "body": _serialize_command_pipeline(command.body or []),
-        "switch_expr": command.switch_expr,
-        "cases": [
-            {"when": when_expr, "commands": _serialize_command_pipeline(case_commands)} for when_expr, case_commands in command.cases or []
-        ],
-        "default_commands": _serialize_command_pipeline(command.default_commands or []),
-        "parallel_commands": _serialize_command_pipeline(command.parallel_commands or []),
-        "delay_ticks_expr": command.delay_ticks_expr,
-        "delay_commands": _serialize_command_pipeline(command.delay_commands or []),
-    }
-
-
-def _deserialize_command_pipeline(
-    payload: list[dict[str, Any]], sources: Mapping[str, ExpressionSource], *, field_name: str
-) -> list[CommandNode]:
-    from townlet.world.expression import ExpressionParser
-
-    commands = [_deserialize_command_node(command_data, field_name=f"{field_name}[{index}]") for index, command_data in enumerate(payload)]
-    parser = ExpressionParser()
-    for command in commands:
-        _hydrate_command_asts(command, parser, sources)
-    return commands
-
-
-def _deserialize_command_node(payload: dict[str, Any], *, field_name: str) -> CommandNode:
-    def required(name: str) -> Any:
-        return _required_field(payload, f"{field_name}.{name}")
-
-    def command_list(name: str) -> list[CommandNode]:
-        return [
-            _deserialize_command_node(command, field_name=f"{field_name}.{name}[{index}]") for index, command in enumerate(required(name))
-        ]
-
-    cases: list[tuple[str, list[CommandNode]]] = []
-    for case_index, case in enumerate(required("cases")):
-        case_field = f"{field_name}.cases[{case_index}]"
-        case_commands = [
-            _deserialize_command_node(command, field_name=f"{case_field}.commands[{command_index}]")
-            for command_index, command in enumerate(_required_field(case, f"{case_field}.commands"))
-        ]
-        cases.append((_required_field(case, f"{case_field}.when"), case_commands))
-
-    return CommandNode(
-        type=CommandType(required("type")),
-        path=required("path"),
-        value_expr=required("value_expr"),
-        effect_id=required("effect_id"),
-        target=required("target"),
-        target_expr=required("target_expr"),
-        intensity=required("intensity"),
-        item_type=required("item_type"),
-        position=required("position"),
-        position_expr=required("position_expr"),
-        quantity=required("quantity"),
-        initial_state=required("initial_state"),
-        sample_distribution=required("sample_distribution"),
-        sample_params=required("sample_params"),
-        sample_store_path=required("sample_store_path"),
-        condition_expr=required("condition_expr"),
-        then_commands=command_list("then_commands"),
-        else_commands=command_list("else_commands"),
-        collection=required("collection"),
-        collection_expr=required("collection_expr"),
-        iterator=required("iterator"),
-        body=command_list("body"),
-        switch_expr=required("switch_expr"),
-        cases=cases,
-        default_commands=command_list("default_commands"),
-        parallel_commands=command_list("parallel_commands"),
-        delay_ticks_expr=required("delay_ticks_expr"),
-        delay_commands=command_list("delay_commands"),
-    )
-
-
-def _hydrate_command_asts(command: CommandNode, parser: Any, sources: Mapping[str, ExpressionSource]) -> None:
-    """Re-derive every AST of ``command`` from its text, inlining pure expression variables as ``CommandCompiler`` did."""
-
-    def parse(text: str) -> Any:
-        return inline_expression_reads(parser.parse(text), sources, consumer="a command pipeline")
-
-    if command.value_expr is not None:
-        command.value_ast = parse(command.value_expr)
-
-    simple_target = command.target in ENTITY_NAMES or isinstance(command.target, int)
-    if command.target_expr is not None and not simple_target:
-        command.target_ast = parse(command.target_expr)
-
-    simple_position = command.position == "random" or command.position in ENTITY_NAMES or command.position is None
-    if command.position_expr is not None and not simple_position:
-        command.position_ast = parse(command.position_expr)
-
-    if command.sample_params:
-        command.sample_param_asts = {}
-        for name, raw_value in command.sample_params.items():
-            if (command.sample_distribution or "").lower() == "categorical" and name == "probs":
-                command.sample_param_asts[name] = [parse(str(probability)) for probability in raw_value]
-            else:
-                command.sample_param_asts[name] = parse(str(raw_value))
-
-    if command.condition_expr is not None:
-        command.condition_ast = parse(command.condition_expr)
-
-    if command.collection_expr is not None:
-        command.collection_ast = parse(command.collection_expr)
-
-    if command.switch_expr is not None:
-        command.switch_ast = parse(command.switch_expr)
-        command.case_asts = [(parse(when_expr), case_commands) for when_expr, case_commands in command.cases or []]
-
-    if command.delay_ticks_expr is not None:
-        command.delay_ticks_ast = parse(command.delay_ticks_expr)
-
-    for child in _iter_nested_commands(command):
-        _hydrate_command_asts(child, parser, sources)
-
-
-def _iter_nested_commands(command: CommandNode) -> list[CommandNode]:
-    children: list[CommandNode] = []
-    children.extend(command.then_commands or [])
-    children.extend(command.else_commands or [])
-    children.extend(command.body or [])
-    children.extend(command.default_commands or [])
-    children.extend(command.parallel_commands or [])
-    children.extend(command.delay_commands or [])
-    for _, case_commands in command.cases or []:
-        children.extend(case_commands)
-    return children

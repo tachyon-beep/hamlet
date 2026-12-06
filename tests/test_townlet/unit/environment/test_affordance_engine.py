@@ -17,16 +17,13 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_symbols
+from tests.test_townlet._fixtures.lifecycle_programs import make_affordance_engine
 from townlet.config.affordances_v2_config import (
     AffordanceParamConfig,
-    DeploymentConfig,
     OpeningHoursConfig,
     TimeWindowConfig,
 )
 from townlet.effects.executor import CommandExecutor
-from townlet.environment.affordance_engine import (
-    AffordanceEngine,
-)
 from townlet.vfs import vtc
 
 
@@ -80,7 +77,6 @@ def _affordance(
         costs_per_tick={} if costs_per_tick is None else costs_per_tick,
         interactions={},
         opening_hours=make_opening_hours(opening_hours),
-        deployment=DeploymentConfig(type="random"),
     )
 
 
@@ -130,7 +126,7 @@ class TestAffordanceQueries:
         bars_config, _ = affordance_engine_components
 
         with pytest.raises(TypeError, match="AffordanceParamConfig"):
-            AffordanceEngine(
+            make_affordance_engine(
                 (object(),),  # type: ignore[arg-type]
                 num_agents=1,
                 device=cpu_device,
@@ -141,7 +137,7 @@ class TestAffordanceQueries:
     def test_get_num_affordances(self, cpu_device, affordance_engine_components):
         """Get number of affordances should return correct count."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=1,
             device=cpu_device,
@@ -155,7 +151,7 @@ class TestAffordanceQueries:
     def test_get_affordance_action_map(self, cpu_device, affordance_engine_components):
         """Get affordance action map should return name-to-index mapping."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=1,
             device=cpu_device,
@@ -186,7 +182,7 @@ class TestAffordabilityChecking:
     def test_can_afford_single_cost(self, cpu_device, affordance_engine_components):
         """Check affordability with single cost (money)."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=4,
             device=cpu_device,
@@ -208,7 +204,7 @@ class TestAffordabilityChecking:
     def test_can_afford_multiple_costs(self, cpu_device, affordance_engine_components):
         """Check affordability with no costs (always affordable)."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=4,
             device=cpu_device,
@@ -231,7 +227,7 @@ class TestAffordabilityChecking:
     def test_can_afford_all_agents_can_afford(self, cpu_device, affordance_engine_components):
         """All agents can afford should return all True."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=4,
             device=cpu_device,
@@ -251,7 +247,7 @@ class TestAffordabilityChecking:
     def test_can_afford_mixed_affordability(self, cpu_device, affordance_engine_components):
         """Mixed affordability should return correct mask."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=4,
             device=cpu_device,
@@ -277,7 +273,7 @@ class TestCostQueries:
     def test_get_duration_ticks_instant(self, cpu_device, affordance_engine_components):
         """Instant affordances always resolve in one tick."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=1,
             device=cpu_device,
@@ -295,7 +291,7 @@ class TestCostQueries:
     def test_get_duration_ticks_multi_tick(self, cpu_device, affordance_engine_components):
         """Get required ticks for multi-tick affordance should return correct value."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=1,
             device=cpu_device,
@@ -314,7 +310,7 @@ class TestCostQueries:
     def test_get_duration_ticks_invalid_affordance(self, cpu_device, affordance_engine_components):
         """Unknown affordances fail instead of inheriting instant semantics."""
         bars_config, affordance_config = affordance_engine_components
-        engine = AffordanceEngine(
+        engine = make_affordance_engine(
             affordance_config,
             num_agents=1,
             device=cpu_device,
@@ -331,7 +327,7 @@ class TestDictCostAffordances:
 
     def _build_engine(self, affordances: tuple, cpu_device):
         meter_map = {"energy": 0, "money": 1}
-        return AffordanceEngine(
+        return make_affordance_engine(
             affordances, num_agents=1, device=cpu_device, meter_name_to_idx=meter_map, **_bounds_kwargs(meter_map, cpu_device)
         )
 
@@ -414,7 +410,7 @@ def test_affordance_engine_executes_effects_commands():
 
     from unittest.mock import Mock
 
-    from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+    from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 
     # Create affordance with interactions (Effects commands)
     affordance = AffordanceParamConfig(
@@ -429,7 +425,6 @@ def test_affordance_engine_executes_effects_commands():
             "on_failure": [],
         },
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="random"),
     )
 
     # Create mock VFS registry and effects schema
@@ -447,7 +442,7 @@ def test_affordance_engine_executes_effects_commands():
 
     # Create affordance engine - should compile Effects at init
     meter_name_to_idx = {"energy": 0, "health": 1}
-    engine = AffordanceEngine(
+    engine = make_affordance_engine(
         affordance_config=(affordance,),
         num_agents=2,
         device=torch.device("cpu"),
@@ -475,7 +470,7 @@ def test_affordance_engine_executes_effects_commands():
 
 def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_mask():
     """VTC completion masks should be the only trigger for on_completion commands."""
-    from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+    from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 
     affordance = AffordanceParamConfig(
         name="REST",
@@ -491,10 +486,9 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
             "on_failure": [],
         },
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="random"),
     )
 
-    engine = AffordanceEngine(
+    engine = make_affordance_engine(
         affordance_config=(affordance,),
         num_agents=1,
         device=torch.device("cpu"),
@@ -532,7 +526,7 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
 
 def test_affordance_effects_apply_modulation_multiplier():
     """Effect deltas inherit the modulation multiplier (not just costs)."""
-    from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+    from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 
     affordance = AffordanceParamConfig(
         name="TEST_AFFORDANCE",
@@ -546,7 +540,6 @@ def test_affordance_effects_apply_modulation_multiplier():
             "on_failure": [],
         },
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="random"),
     )
 
     schema = {
@@ -567,7 +560,7 @@ def test_affordance_effects_apply_modulation_multiplier():
         ]
     )
 
-    engine = AffordanceEngine(
+    engine = make_affordance_engine(
         affordance_config=(affordance,),
         num_agents=1,
         device=torch.device("cpu"),
@@ -590,7 +583,6 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
     """AffordanceEngine should get modulation multipliers from the compiled VTC program."""
     from townlet.config.affordances_v2_config import (
         AffordanceParamConfig,
-        DeploymentConfig,
         ModulationParamConfig,
         OpeningHoursConfig,
     )
@@ -609,7 +601,6 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
             "on_failure": [],
         },
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="random"),
     )
     modulation_program = vtc.compile_vtc_modulations(
         [
@@ -623,7 +614,7 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
         ]
     )
 
-    engine = AffordanceEngine(
+    engine = make_affordance_engine(
         affordance_config=(affordance,),
         num_agents=1,
         device=torch.device("cpu"),
@@ -659,7 +650,7 @@ def test_get_meter_idx_validation_raises_on_unknown_meter():
     )
 
     # Only define "energy" as valid meter, not "nonexistent_bar"
-    engine = AffordanceEngine(
+    engine = make_affordance_engine(
         affordance_config=(affordance_with_bad_meter,),
         num_agents=1,
         device=torch.device("cpu"),

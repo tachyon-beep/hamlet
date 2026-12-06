@@ -128,22 +128,23 @@ Effects is the **bedrock** of the World Compiler (T0 Pillar 3):
 ## File Structure
 
 ```yaml
-version: "1.0"
+effects:
+  version: "1.0"
 
-effect_definitions:
-  - id: string                     # Unique effect identifier
-    description: string            # Human-readable description (optional)
-    scope: global|agent|item|affordance  # Where effect attaches
-    duration: int                  # Ticks until auto-despawn (REQUIRED)
-    intensity: float               # Default intensity multiplier (default: 1.0)
-    reapply_policy: stack|renew|merge|replace  # Reapply behavior (REQUIRED)
-    observable: bool               # Whether agents can observe this effect (default: true)
+  effect_definitions:
+    - id: string                     # Unique effect identifier
+      description: string            # Human-readable description (optional)
+      scope: global|agent|item|affordance  # Where effect attaches
+      duration: int                  # Ticks until auto-despawn (REQUIRED)
+      intensity: float               # Default intensity multiplier (default: 1.0)
+      reapply_policy: stack|renew|merge|replace  # Reapply behavior (REQUIRED)
+      observable: bool               # Whether agents can observe this effect (default: true)
 
-    # Lifecycle command pipelines
-    on_spawn: CommandConfig[]      # Execute when effect spawned
-    on_tick: CommandConfig[]       # Execute each step while active
-    on_despawn: CommandConfig[]    # Execute before removal
-    on_interrupt: CommandConfig[]  # Execute on forced removal
+      # Lifecycle command pipelines
+      on_spawn: CommandConfig[]      # Execute when effect spawned
+      on_tick: CommandConfig[]       # Execute each step while active
+      on_despawn: CommandConfig[]    # Execute before removal
+      on_interrupt: CommandConfig[]  # Execute on forced removal
 ```
 
 **Required Fields**:

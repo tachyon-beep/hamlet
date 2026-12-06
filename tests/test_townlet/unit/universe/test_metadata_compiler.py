@@ -25,8 +25,6 @@ def _metadata_compiler() -> MetadataCompiler:
     return MetadataCompiler(
         schema_version="test",
         compiler_version="test",
-        compute_config_mtime=lambda _path: 0.0,
-        build_cache_fingerprint=lambda _path: ("hash", "provenance"),
         get_git_sha=lambda: "sha",
     )
 

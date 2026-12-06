@@ -1,9 +1,0 @@
-{
-  "admission": null,
-  "disposition": "refused",
-  "reasons": [
-    "ValueError: Git query failed: Git query interrupted: TimeoutExpired; Git cleanup kill failed: ProcessLookupError: injected robustness control; Git cleanup incomplete; reap/EOF not established: TimeoutExpired: Command 'stub Git' timed out after 30 seconds"
-  ],
-  "schema": "bac-hardware-capture-result-v1",
-  "spec": null
-}

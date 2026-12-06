@@ -1,5 +1,4 @@
 drive:
-  version: '1.0'
   modifiers:
     energy_crisis:
       bar: energy
@@ -46,8 +45,8 @@ drive:
         max: 1.0
         multiplier: 1.0
   extrinsic:
-    type: vfs_variable
-    base: 0.0
+    type: constant_base_with_shaped_bonus
+    base_reward: 0.0
     bar_bonuses: []
     variable_bonuses:
     - variable: hidden_score
@@ -55,11 +54,7 @@ drive:
     apply_modifiers: []
   intrinsic:
     strategy: none
-    base_weight: 0.0
-    apply_modifiers: []
   shaping: []
   composition:
     normalize: false
     clip: null
-    log_components: true
-    log_modifiers: true

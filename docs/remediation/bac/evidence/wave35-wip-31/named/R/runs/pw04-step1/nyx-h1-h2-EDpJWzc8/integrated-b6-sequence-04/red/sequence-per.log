@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "/home/john/hamlet/runs/pw04-step1/nyx-h1-h2-EDpJWzc8/integrated-b6-sequence-04/mixed-poison.py", line 37, in <module>
-    else:raise AssertionError("recurrent owner acquired unapproved permission")
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: recurrent owner acquired unapproved permission

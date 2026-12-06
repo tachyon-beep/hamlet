@@ -89,7 +89,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
     advance["writes"] = writes
     _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"version": "1.0", "transition_rules": rules})
+        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
     return pack
 
 

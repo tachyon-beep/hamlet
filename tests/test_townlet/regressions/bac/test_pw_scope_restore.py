@@ -18,10 +18,8 @@ import numpy as np
 import pytest
 import torch
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from townlet.config.exploration_policy import IntrinsicTransitionContext, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration import scoped_curiosity as bank_module
@@ -35,17 +33,11 @@ from townlet.exploration.world_curiosity_state import (
     WorldRNGState,
 )
 from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome
-from townlet.training.historical_checkpoint import (
-    decode_historical_envelope,
-    encode_historical_envelope,
-    prepare_historical_envelope,
-    resolve_historical_access,
-)
-from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.state import RewardTensor
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, ReplayBuffer
+from townlet.universe.compiled import COMPILED_SCHEMA_VERSION
 from townlet.universe.compiler import UniverseCompiler
 
-FAMILIES = ("none", "count_based", "rnd", "adaptive_rnd", "icm")
+FAMILIES = ("count_based", "rnd", "adaptive_rnd", "icm")
 TRAINABLE = ("rnd", "adaptive_rnd", "icm")
 IDS = ("PW06/A", "PW06/B")
 SEED = 10291
@@ -54,45 +46,15 @@ REFUSAL = (ValueError, TypeError, RuntimeError, KeyError)
 
 def policy_for(compiled_universe, family, scope):
     level = compiled_universe.get_level("L0_test")
-    drive = IntrinsicStrategyConfig.model_validate(dict(level.drive.intrinsic.model_dump(), strategy=family))
-    training = level.training.model_dump()
-    training["replay_buffer"]["batch_size"] = 2
-    training["intrinsic"]["rnd"].update(feature_dim=4, learning_rate=0.001)
-    training["intrinsic"].update(initial_weight=0.4, survival_window=10, min_survival_fraction=0.1)
-    training["intrinsic"]["annealing"].update(min_weight=0.01, threshold=100.0, decay_rate=0.9)
-    training["training_loop"]["max_steps_per_episode"] = 20
-    options = BaCOptions.model_validate(
-        {
-            "curiosity_scope": {"scope": scope, "seed_policy": "world_id_derived_v1" if scope == "per_world" else "legacy_shared_v1"},
-            "provider_parameter_source": "training",
-            "rnd": {"service_mode": "paced_fifo", "max_updates_per_tick": 1, "max_pending_rows": 4, "overflow_policy": "drop_oldest"},
-            "providers": {
-                "count_based": {"quantization_width": 0.125, "max_entries": 16},
-                "icm": {
-                    "feature_dim": 4,
-                    "hidden_dim": 8,
-                    "learning_rate": 0.001,
-                    "inverse_weight": 0.8,
-                    "forward_weight": 0.2,
-                    "training_batch_size": 2,
-                    "max_pending_transitions": 4,
-                },
-            },
-        }
+    return resolve_exploration_policy(
+        declare_intrinsic(family, scope=scope), behaviour=level.learner.behaviour, worlds=level.run.identity.worlds, max_episode_length=20
     )
-    return resolve_exploration_policy(drive, TrainingV2Config.model_validate(training), options)
 
 
-def captured_payload():
+def current_captured_replay():
     replay = ReplayBuffer(capacity=4, device=torch.device("cpu"))
     observations = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-    rewards = RewardTensor(
-        torch.tensor([1.0, 2.0]),
-        extrinsic=torch.tensor([0.5, 1.0]),
-        intrinsic=torch.tensor([0.5, 1.0]),
-        shaping=None,
-        is_composed=True,
-    )
+    rewards = torch.tensor([1.0, 2.0])
     replay.push_recorded(
         observations=observations,
         actions=torch.tensor([0, 1], dtype=torch.int64),
@@ -101,13 +63,7 @@ def captured_payload():
         dones=torch.tensor([False, True]),
         next_action_masks=torch.tensor([[True, False], [False, False]]),
     )
-    return {
-        "version": 10,
-        "action_dim": 2,
-        "episode": 3,
-        "completed_live_agent_steps": 7,
-        "population_state": {"version": 7, "total_steps": 9, "training_step_counter": 2, "replay_buffer": replay.serialize()},
-    }
+    return replay.serialize()
 
 
 def same(left, right):
@@ -227,7 +183,7 @@ class RecordedIssuer:
 @pytest.fixture(scope="module")
 def compiled():
     result = UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
-    assert result.to_dict()["compiled_schema_version"] == "1.42"
+    assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
     return result
 
 
@@ -266,7 +222,6 @@ class Rig:
         self.authority = self.env.bind_boundary_authority(owner=self.other, role_owners=roles)
         self.manual_session = self.env.bind_manual_execution(population_owner=self.population)
         self.release, self.accepted, self.observation = None, None, None
-        self.retained_batches = (1,)
 
     def report_allocation(self, estimate):
         self.reports.append(estimate)
@@ -275,7 +230,7 @@ class Rig:
 
     def begin(self, batch):
         if self.release is None:
-            self.release = self.env.install_boundary_release(self.authority.bootstrap(first_batch_episode=batch))
+            self.release = self.env.install_boundary_release(self.authority.bootstrap())
         reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
         self.env.validate_episode_reservation(reservation)
         reset = self.env.reset(reservation=reservation)
@@ -290,7 +245,7 @@ class Rig:
 
     def actual_step(self):
         actions = self.env.get_action_masks().to(torch.int64).argmax(dim=1)
-        result = self.manual_session.step(accepted=self.accepted, actions=actions, depletion_multiplier=1.0)
+        result = self.manual_session.step(accepted=self.accepted, actions=actions)
         assert bool((self.env.step_counts > 0).all())
         return result
 
@@ -341,6 +296,8 @@ class Rig:
             LaneOutcome(
                 outcome=EpisodeCompletion(
                     agent_idx=index,
+                    terminal=None,
+                    terminal_outcome=None,
                     reason="checkpoint",
                     survival_time=int(self.env.step_counts[index]),
                     final_observation=self.observation[index],
@@ -352,6 +309,7 @@ class Rig:
                 reward_extrinsic=float(index + 1),
                 reward_intrinsic=0.0,
                 reward_shaping=0.0,
+                reward_composition=0.0,
                 policy_entropy=0.5,
                 world_id=world,
                 world_episode_seq=self.accepted.world_episode_seqs[index],
@@ -408,7 +366,7 @@ class Rig:
 
     def world_checkpoint(self):
         return self.env.checkpoint_world_state(
-            kind="COMPLETED", release=self.release, retained_binding_batches=self.retained_batches, initial=None
+            kind="COMPLETED", release=self.release, retained_binding_batches=(self.release.next_batch_episode - 1,), initial=None
         )
 
 
@@ -565,7 +523,7 @@ def actual_owner_witness(owner, family):
 def test_pristine_real_bank_env_producer_control(compiled, family, scope):
     """No CP lookup: root runs this genuine fixture/learning control first."""
     rig = Rig(compiled, family, scope, IDS)
-    activation = rig.begin(1)
+    activation = rig.begin(0)
     WorldReceiptIssuer.validate(activation, kind="activation", owner=rig.bank)
     rig.env.validate_accepted_episode(accepted=rig.accepted)
     with pytest.raises(REFUSAL):
@@ -681,45 +639,21 @@ def test_pristine_owned_provider_gradient_pairing_control(compiled, family):
         independent(learned_state, owner.call(trained_witness, lineage=None))
 
 
-def test_pristine_historical_current_captured_replay_control():
-    payload = captured_payload()
-    before = deepcopy(payload)
-    policy = resolve_historical_access(payload, requested_mode="recorded_full_resume")
-    assert policy.active_retained_transitions == 2 and policy.effective_mode == "recorded_full_resume"
-
-    def forbidden_legacy(_):
-        pytest.fail("current captured input must not invoke historical source validation")
-
-    prepared = prepare_historical_envelope(payload, requested_mode="recorded_full_resume", validate_legacy=forbidden_legacy)
-    independent(prepared.available_learned_state, before)
-    same(payload, before)
-    same(prepared.policy.restored_clocks, {"episode": 3, "completed_live_agent_steps": 7, "total_steps": 9, "training_step_counter": 2})
-    decoded = decode_historical_envelope(encode_historical_envelope(prepared))
-    independent(decoded.available_learned_state, before)
-    captured = decoded.available_learned_state["population_state"]["replay_buffer"]
-    assert captured["format_version"] == 5 and captured["size"] == 2
-    assert bool(captured["legality_recorded"].all())
-    assert bool(captured["rewards_extrinsic_present"].all()) and bool(captured["rewards_intrinsic_present"].all())
-    assert not bool(captured["rewards_shaping_present"].any()) and captured["rewards_shaping"] is None
-    with pytest.raises(ValueError):
-        resolve_historical_access(payload, requested_mode="archived_history_fresh_episode")
-
-
 def test_pristine_completed_env_preinstall_parent_control(compiled):
     """Genuine completed ENV lifecycle/preparation, independent of missing CP."""
-    source = Rig(compiled, "none", "per_world", IDS)
-    source.begin(1)
+    source = Rig(compiled, "count_based", "per_world", IDS)
+    source.begin(0)
     source.actual_step()
     source.train()
     world_state, arguments = source.complete()
-    destination = Rig(compiled, "none", "per_world", IDS[::-1])
+    destination = Rig(compiled, "count_based", "per_world", IDS[::-1])
     parent = Correlation(destination, world_state)
     assert destination.env.world_phase == "fresh-bound"
     assert dict(destination.env.accepted_episode_seqs) == dict.fromkeys(IDS, 0)
     with pytest.raises(REFUSAL):
         destination.env.validate_accepted_episode(accepted=source.accepted)
     same(parent.prepared.payload["state"]["last_closed_episode"]["completion_content"], arguments["completion_content"])
-    foreign = Correlation(Rig(compiled, "none", "per_world", IDS), world_state).prepared
+    foreign = Correlation(Rig(compiled, "count_based", "per_world", IDS), world_state).prepared
     for invalid in (copy(parent.prepared), foreign):
         boundary = destination.other.receipt("restored_boundary", kind="COMPLETED", state=world_state, prepared=parent.prepared)
         with pytest.raises(REFUSAL):
@@ -732,7 +666,7 @@ def test_pristine_completed_env_preinstall_parent_control(compiled):
 @pytest.mark.parametrize("family", FAMILIES)
 def test_private_restore_matches_by_world_id(compiled, family):
     source = Rig(compiled, family, "per_world", IDS)
-    source.begin(1)
+    source.begin(0)
     source.actual_step()
     source.train()
     world_state, _ = source.complete()
@@ -757,7 +691,7 @@ def test_private_restore_matches_by_world_id(compiled, family):
             independent(by_id(saved)[world], by_id(exported)[world])
         assert exported["dispatch_identity"] is None
         saved, world_state = exported, destination.world_checkpoint()
-    destination.begin(2)
+    destination.begin(1)
     assert dict(destination.env.accepted_episode_seqs) == dict.fromkeys(IDS, 2)
     revision = destination.bank.mutation_revision
     destination.bank.begin_episode(accepted=destination.accepted)
@@ -768,7 +702,7 @@ def test_private_restore_matches_by_world_id(compiled, family):
         assert world["cursor"]["eligible_seq"] == 0 and not world["phase_cache"]
     destination.event(6, IDS)
     destination.event(7, IDS)
-    source.begin(2)
+    source.begin(1)
     source.event(6, IDS)
     source.event(7, IDS)
     for world in IDS:
@@ -894,7 +828,7 @@ INVALID_CASES += [
     )
 ]
 INVALID_CASES += [
-    ("none", defect)
+    ("count_based", defect)
     for defect in ("epsilon", "epsilon_missing", "epsilon_bool", "epsilon_decay", "epsilon_nan", "epsilon_min", "gradient_extra")
 ]
 INVALID_CASES += [("count_based", defect) for defect in ("lru", "count_width_short", "count_width_long", "gradient_extra")]
@@ -903,7 +837,7 @@ INVALID_CASES += [("count_based", defect) for defect in ("lru", "count_width_sho
 @pytest.mark.parametrize("family,defect", INVALID_CASES, ids=[f"{family}-{defect}" for family, defect in INVALID_CASES])
 def test_invalid_last_world_leaves_all_runtime_state_unchanged(compiled, family, defect):
     rig = Rig(compiled, family, "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     before = rig.bank.checkpoint_state()
     malformed = deepcopy(before)
@@ -923,7 +857,7 @@ def test_initial_and_live_scope_roundtrip(compiled, family, scope):
     prepared = prepare(rig, initial, "initial", None)
     rig.bank.install_restore(prepared=prepared)
     independent(initial, rig.bank.checkpoint_state())
-    rig.begin(1)
+    rig.begin(0)
     context, stamp, reward, receipts = rig.train()
     saved = rig.bank.checkpoint_state()
     before_rng = ambient()
@@ -951,7 +885,7 @@ def test_initial_and_live_scope_roundtrip(compiled, family, scope):
 @pytest.mark.parametrize("phase", ("reserved", "rewarded", "settled", "inactive", "stale_private"))
 def test_live_phase_dedup_resume(compiled, family, phase):
     rig = Rig(compiled, family, "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     active = () if phase == "inactive" else (IDS[0],)
     context = rig.context(6, active)
@@ -966,7 +900,7 @@ def test_live_phase_dedup_resume(compiled, family, phase):
     saved = rig.bank.checkpoint_state()
     source, source_context, source_stamp = rig, context, stamp
     rig = Rig(compiled, family, "per_world", IDS[::-1])
-    rig.begin(1)
+    rig.begin(0)
     indexes = [source.order.index(world) for world in rig.order]
     context = IntrinsicTransitionContext(
         predecessor=context.predecessor[indexes],
@@ -1026,7 +960,7 @@ def test_native_gradients_are_owned_before_next_update(compiled, family):
     rig = Rig(compiled, family, "per_world", IDS)
     initial = rig.bank.checkpoint_state()
     assert all(value is None for world in initial["worlds"] for module in world["gradients"].values() for value in module.values())
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     saved = rig.bank.checkpoint_state()
     for world in saved["worlds"]:
@@ -1060,7 +994,7 @@ def test_native_gradients_are_owned_before_next_update(compiled, family):
 def test_installed_actual_parameters_gradients_adam_and_source_isolation(compiled, monkeypatch, family):
     trace = OwnerTrace(monkeypatch)
     source = Rig(compiled, family, "per_world", IDS)
-    source.begin(1)
+    source.begin(0)
     source.train()
     source_owners = trace.latest()
     source_actual = {world: actual_owner_witness(source_owners[world], family) for world in IDS}
@@ -1070,7 +1004,7 @@ def test_installed_actual_parameters_gradients_adam_and_source_isolation(compile
     names = list(module)
     module[names[0]], module[names[1]] = None, torch.zeros_like(module[names[1]])
     destination = Rig(compiled, family, "per_world", IDS[::-1])
-    destination.begin(1)
+    destination.begin(0)
     prepared = prepare(destination, saved, "live_episode", None)
     destination.bank.install_restore(prepared=prepared)
     installed = trace.latest()
@@ -1112,7 +1046,7 @@ def test_installed_actual_parameters_gradients_adam_and_source_isolation(compile
 @pytest.mark.parametrize("defect", ("foreign", "copy", "consumed", "snapshot", "real_mutation", "caller_mutation"))
 def test_restore_token_and_input_custody(compiled, defect):
     rig = Rig(compiled, "rnd", "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     saved = rig.bank.checkpoint_state()
     other = Rig(compiled, "rnd", "per_world", IDS) if defect == "foreign" else None
@@ -1146,7 +1080,7 @@ def test_restore_token_and_input_custody(compiled, defect):
 def test_restore_allocation_refusal_is_atomic(compiled, monkeypatch, allocation):
     trace = OwnerTrace(monkeypatch)
     rig = Rig(compiled, "rnd", "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     mode, parent = "live_episode", None
     if allocation == "outcome":
@@ -1226,14 +1160,14 @@ def test_restore_allocation_refusal_is_atomic(compiled, monkeypatch, allocation)
     rig.bank.install_restore(prepared=prepared)
     if parent is not None:
         parent.install_env()
-        rig.begin(2)
+        rig.begin(1)
     rig.event(6, IDS)
 
 
 def test_pending_completion_export_refuses_purely(compiled, monkeypatch):
     trace = OwnerTrace(monkeypatch)
     rig = Rig(compiled, "adaptive_rnd", "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.actual_step()
     rig.train()
     arguments = rig.completion_arguments()
@@ -1254,14 +1188,14 @@ def test_pending_completion_export_refuses_purely(compiled, monkeypatch):
 
 @pytest.mark.parametrize("order", (IDS, IDS[::-1]), ids=("same", "reversed"))
 def test_historical_completion_cannot_authorize_receiving_live_close(compiled, order):
-    source = Rig(compiled, "none", "per_world", IDS)
-    source.begin(1)
+    source = Rig(compiled, "count_based", "per_world", IDS)
+    source.begin(0)
     source.actual_step()
     source.train()
     _, arguments = source.complete()
     history = source.bank.checkpoint_state()
-    receiving = Rig(compiled, "none", "per_world", order)
-    receiving.begin(1)
+    receiving = Rig(compiled, "count_based", "per_world", order)
+    receiving.begin(0)
     receiving.actual_step()
     receiving.train()
     before = receiving.bank.checkpoint_state()
@@ -1270,7 +1204,7 @@ def test_historical_completion_cannot_authorize_receiving_live_close(compiled, o
         with pytest.raises(REFUSAL):
             receiving.env.prepare_episode_close(
                 accepted=receiving.accepted,
-                boundary_key=1,
+                boundary_key=source.accepted.batch_episode,
                 completion_content=arguments["completion_content"],
                 participated_world_ids=order,
                 dispositions=evidence,
@@ -1283,7 +1217,7 @@ def test_historical_completion_cannot_authorize_receiving_live_close(compiled, o
 @pytest.mark.parametrize("defect", ("parent_copy", "closure", "binding", "content", "prepared_status", "callback_late"))
 def test_completed_parent_correlation_refuses_before_install(compiled, defect):
     source = Rig(compiled, "rnd", "per_world", IDS)
-    source.begin(1)
+    source.begin(0)
     source.actual_step()
     source.train()
     world_state, _ = source.complete()
@@ -1326,7 +1260,7 @@ def test_completed_parent_correlation_refuses_before_install(compiled, defect):
 
 def test_quarantine_requires_healthy_restore_not_native_export(compiled):
     rig = Rig(compiled, "rnd", "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     saved = rig.bank.checkpoint_state()
     rig.bank.quarantine_episode(accepted=rig.accepted, reason="runtime_failure")
@@ -1343,7 +1277,7 @@ def test_quarantine_requires_healthy_restore_not_native_export(compiled):
 @pytest.mark.parametrize("scope", ("shared", "per_world"))
 def test_count_scope_coupling_positive(compiled, scope):
     rig = Rig(compiled, "count_based", scope, IDS)
-    rig.begin(1)
+    rig.begin(0)
     observations = torch.full((2, 3), 0.375)
     context = IntrinsicTransitionContext(
         predecessor=observations,
@@ -1384,12 +1318,12 @@ def test_zero_width_selected_family_control(compiled, family):
         assert not reports
     else:
         bank = construct()
-        assert reports and bank.snapshot_world(world_id=IDS[0])["backend"]["backend"]["epsilon"] == rig.policy.epsilon_start
+        assert reports and bank.snapshot_world(world_id=IDS[0])["backend"]["epsilon"] == rig.policy.epsilon_start
 
 
 def test_bank_entry_terminal_once_then_inactive(compiled):
     rig = Rig(compiled, "rnd", "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.event(1, IDS)
     saved = rig.bank.checkpoint_state()
     rig.bank.install_restore(prepared=prepare(rig, saved, "live_episode", None))
@@ -1400,26 +1334,19 @@ def test_bank_entry_terminal_once_then_inactive(compiled):
     same(after[IDS[0]]["backend"], by_id(saved)[IDS[0]]["backend"])
 
 
-def test_current_hc_preserves_captured_rows_and_private_counters(compiled):
-    """Actual HC owned-envelope unit; not an invented full DQN parent schema."""
+def test_current_replay_preserves_captured_rows_and_private_counters(compiled):
+    """Independent current-owner continuation."""
     rig = Rig(compiled, "icm", "per_world", IDS)
-    rig.begin(1)
+    rig.begin(0)
     rig.train()
     state = rig.bank.checkpoint_state()
-    payload = captured_payload()
-    # HC preserves arbitrary supplied learned-state data; this fixture key is
-    # expressly test-owned and does not claim a production parent field name.
-    payload["pw06_test_owned_bank"] = state
-
-    def forbidden_legacy(_):
-        pytest.fail("current captured replay must not take the historical branch")
-
-    prepared = prepare_historical_envelope(payload, requested_mode="recorded_full_resume", validate_legacy=forbidden_legacy)
-    decoded = decode_historical_envelope(encode_historical_envelope(prepared))
-    retained = decoded.available_learned_state
-    independent(retained, payload)
-    assert decoded.policy.active_retained_transitions == 2
-    rig.bank.install_restore(prepared=prepare(rig, retained["pw06_test_owned_bank"], "live_episode", None))
+    active = current_captured_replay()
+    destination = ReplayBuffer(capacity=4, device=torch.device("cpu"))
+    destination.load_from_serialized(active, lineage=None)
+    independent(destination.serialize(), active)
+    assert active["format_version"] == REPLAY_BUFFER_FORMAT_VERSION and active["size"] == 2
+    assert bool(active["legality_recorded"].all())
+    rig.bank.install_restore(prepared=prepare(rig, state, "live_episode", None))
     same(rig.bank.checkpoint_state(), state)
     rig.event(6, IDS)
 
@@ -1428,7 +1355,6 @@ def test_current_hc_preserves_captured_rows_and_private_counters(compiled):
 def test_batch_zero_current_bank_resume(compiled, mode):
     """Actual batch zero is distinct from each world's positive first sequence."""
     source = Rig(compiled, "count_based", "per_world", IDS)
-    source.retained_batches = (0,)
     source.begin(0)
     assert source.accepted.batch_episode == 0
     assert tuple(source.accepted.world_episode_seqs) == (1, 1)
@@ -1440,7 +1366,6 @@ def test_batch_zero_current_bank_resume(compiled, mode):
         assert world_state["completed_boundary_key"] == 0 and world_state["next_batch_episode"] == 1
     saved = source.bank.checkpoint_state()
     destination = Rig(compiled, "count_based", "per_world", IDS[::-1])
-    destination.retained_batches = (0,)
     parent = None
     if mode == "live_episode":
         destination.begin(0)
@@ -1472,7 +1397,7 @@ def test_batch_zero_current_bank_resume(compiled, mode):
 @pytest.mark.parametrize("retained_view", (0, -1), ids=("first_callback", "final_callback"))
 def test_parent_retained_callback_view_cannot_mutate_prepared_history(compiled, retained_view):
     source = Rig(compiled, "count_based", "per_world", IDS)
-    source.begin(1)
+    source.begin(0)
     source.actual_step()
     source.train()
     world_state, _ = source.complete()
@@ -1520,6 +1445,6 @@ def test_parent_retained_callback_view_cannot_mutate_prepared_history(compiled, 
     with pytest.raises(REFUSAL):
         destination.bank.commit_completion(prepared=source.source_prepared)
     parent.install_env()
-    destination.begin(2)
+    destination.begin(1)
     assert tuple(destination.accepted.world_episode_seqs) == (2, 2)
     destination.event(6, IDS)

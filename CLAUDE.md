@@ -19,9 +19,9 @@ of "you must write Python for this" into "you can declare this."
 Python, that is a product defect, not a shortcut. Prefer declarative surface over engine
 special-casing, even when the special case is smaller.
 
-The survival world in `configs/default_curriculum` — eight meters, fourteen affordances, one 8×8
-grid — is **the first-class demonstration of the idea, not the product**. Do not harden its
-content into the framework.
+The survival worlds in `configs/default_curriculum` — eight meters, fourteen declared
+affordances, and per-level 3×3, 7×7 or 8×8 grids — are **the first-class demonstration of
+the idea, not the product**. Do not harden their content into the framework.
 
 Repo directory is `hamlet`; the distribution and the only source tree are `townlet`. Same
 project. **Work only in `src/townlet/`.**
@@ -42,7 +42,7 @@ first when resuming: phase table, open-items register, working method, the full 
 Rulings that change how you write code, in brief (details in STATUS §3):
 
 - **S1 — the batch is N independent single-agent worlds** (2026-10-25). `global` is per world;
-  items, effects, affordance state and RNG are per world. The isolation check is a **world-0
+  items, effects, affordance layout and state, and RNG are per world. The isolation check is a **world-0
   differential**: two runs that differ only in world 0's actions must leave worlds 1..N-1
   bitwise identical.
 - **One spelling per reference.** `x` is a registry variable (read in this world by its declared
@@ -126,9 +126,9 @@ do not add to `docs/oracle/known-divergences.md` as a precondition for changing 
 
 - **Source**: `src/townlet/universe/compiler.py`. The pipeline order has one authority,
   `CompilationStage` (`universe/stages.py`): 0 preflight → 1 parse → 2 limits → 3 semantics
-  (cross-validate) → 4 symbols → 5 resolve → 6 shared schemas and effects → 7 levels and
-  optimization data → 8 emit/cache. Never hand-write "Stage N" strings.
-- **Docs**: `docs/architecture/COMPILER.md` (its seven-stage table is a framing; §2 maps it onto
+  (cross-validate) → 4 symbols → 5 resolve → 6 shared schemas and effects → 7 levels → 8
+  emit/cache. Never hand-write "Stage N" strings.
+- **Docs**: `docs/architecture/COMPILER.md` (its six-stage table is a framing; §2 maps it onto
   the source numbering). `docs/architecture/archive/COMPILER_ARCHITECTURE.md` is design-era:
   useful for intent, but it describes sub-compilers that were never wired and asserts a
   backwards-compatibility success criterion this project rejects.
@@ -173,7 +173,7 @@ uv sync --extra dev --extra recording      # Development environment
 **Both extras are required for development.** `mypy src/townlet` type-checks
 `src/townlet/recording/`, whose imports (matplotlib, pillow) live in the
 `recording` extra. Omitting it produces spurious `import-not-found` errors.
-Until the recording subsystem is removed (filigree `hamlet-16ae192d42`), the dev
+Until the recording subsystem is removed (issue `hamlet-16ae192d42`), the dev
 environment needs both. CI installs `--all-extras`.
 
 ### Training (Townlet System)
@@ -188,10 +188,12 @@ Levels live under `configs/default_curriculum/levels/` — there are no flat
 
 ### DemoRunner Context Manager Pattern
 
-`DemoRunner.__init__` compiles the pack and opens the SQLite database and TensorBoard writer;
-the environment, population and curriculum are built only inside `run()` (so
-`load_checkpoint()` cannot be called on a fresh runner). Use the context manager so those
-resources close on every path:
+`DemoRunner.__init__` only compiles the pack; it writes nothing. `run()` takes both writer locks
+(database and checkpoint store), validates the latest checkpoint against the recorded frontier,
+and only then opens the SQLite database and TensorBoard writer, truncates every sink to that
+checkpoint and builds the environment, population and curriculum (so `load_checkpoint()` cannot
+be called on a fresh runner). A refused launch changes nothing but lock files. Use the context
+manager so whatever `run()` opened closes on every path:
 
 ```python
 # ✅ GOOD: Guaranteed cleanup
@@ -199,7 +201,7 @@ with DemoRunner(config_dir=..., db_path=..., checkpoint_dir=..., level_name="L1_
     runner.run()
     network_weights = runner.population.q_network.state_dict()
 
-# ❌ BAD: DB connection and TensorBoard writer leak if run() is never called or fails in setup
+# ❌ BAD: the DB connection, TensorBoard writer and locks leak if run() fails in setup
 # (run() cleans up itself only once its training loop has started)
 runner = DemoRunner(...)
 ```
@@ -215,7 +217,7 @@ MEDITATE, DRINK_WATER, BRUSH_TEETH, LAUNDRY, COOK, CLEAN_HOUSE, ENTERTAINMENT, D
 `affordances.yaml` is byte-identical across all five levels (verified 2026-10-31). Documents that
 list a different set (Bed/Job/Hospital…) describe something never shipped.
 
-**Position encoding** (`stratum.yaml`): there is one token position contract: substrate
+**Position encoding** (`stratum.yaml` and each level's `arena.yaml`): there is one token position contract: substrate
 coordinates are normalized to `[0, 1]`; egocentric deltas use the same per-axis denominator and
 land in `[-1, 1]`; both are padded to `MAX_POSITION_RANK` (8, `config/stratum_config.py`).
 `observation_encoding` and `observation_mode` are deleted; a config that declares either fails
@@ -253,8 +255,8 @@ Content is per-universe; the type system is not. `total_dims = Σ_type capacity 
 width)`. Identity is the declared payload applied recursively (a meter is its declared
 parameters, an affordance carries its targets' meter signatures), never a name or a slot
 index — so two entities identical in every declared parameter are refused at compile time
-**when the level's effective brain is a permutation-invariant token encoder** (`token_set`,
-`recurrent`); a flat brain (`feedforward`, `dueling`) reads slots by position and compiles
+**when the level's effective brain declares `encoder.type: token_set`**. A flat MLP reads slots
+by position and compiles
 them unchanged (`[TOKEN-IDENTITY]`, S3 ruling 2026-10-25). The check covers exposed variables, observable effects,
 and deployed affordances only where tokens carry no position lanes (aspatial): on a spatial
 substrate two identical affordances differ by position.
@@ -290,10 +292,11 @@ ask the compiled artifact (`level.action_metadata`).
   world-unit radius without cell quantization. All use the substrate's declared distance metric,
   and `wrap` uses toroidal shortest-path deltas.
 - `substrate.egocentric_delta()` supplies bounded entity-minus-observer offsets using the same
-  per-axis denominator as normalized positions. Aspatial has no spatial filtering: `visible()`
+  per-axis denominator as normalized positions. Aspatial has no spatial filtering, so it refuses
+  `active_vision: partial` at compile; its `visible()`
   returns all true and `egocentric_delta()` returns width-zero deltas.
-- `stratum.vision_support` must admit the level's declared `active_vision`; this is a config
-  capability check, not a substrate window-capability matrix.
+- Every substrate supports both curriculum vision modes. Aspatial levels have no spatial
+  tokens to filter.
 
 See `docs/architecture/STRATA.md` §7 and `docs/manual/pomdp_compatibility_matrix.md`.
 
@@ -351,8 +354,9 @@ engine-only variable never reaches an observation.
 
 - **Global Vocabulary** (pack-level `actions.yaml`, e.g. `configs/default_curriculum/actions.yaml`):
   all levels in a pack share one action vocabulary. There is no `configs/global_actions.yaml`.
-- **Custom Actions** in `default_curriculum`: WAIT, REST (energy recovery), MEDITATE (mood
-  boost); a level enables them through `training.yaml: enabled_actions`.
+- **Custom Actions** in `default_curriculum`: WAIT, REST and MEDITATE. REST and MEDITATE
+  declare no writes despite their descriptions. Levels select enabled actions through
+  `curriculum.enabled_actions`.
 - **Action Labels**: Configurable terminology (gaming, 6dof, cardinal, math presets)
 
 See `docs/config-schemas/enabled_actions.md` (its banner corrects where the vocabulary lives).
@@ -372,74 +376,102 @@ Drive As Code (DAC) is a declarative reward function compiler that extracts all 
 The following filenames are a readable convention, not compiler dispatch:
 ```
 configs/default_curriculum/
-├── experiment.yaml       # experiment name and metadata
-├── stratum.yaml          # substrate: grid 8×8, shared by EVERY level
-├── environment.yaml      # meter roster, cascade/modulation graphs, affordance vocabulary
-├── brain.yaml            # required pack brain; complete level overrides allowed
-├── actions.yaml, effects.yaml, items.yaml, variables.yaml
+├── experiment.yaml      # experiment:
+├── stratum.yaml          # stratum:
+├── environment.yaml      # environment:
+├── brain.yaml            # brain: network (complete level replacements allowed)
+├── actions.yaml          # actions:
+├── effects.yaml          # effects:
+├── items.yaml            # items:
+├── variables.yaml        # variables: registry state and item profiles
 └── levels/<level>/
-    ├── bars.yaml
-    ├── affordances.yaml
-    ├── drive.yaml        # required typed DAC reward declaration
-    ├── training.yaml
-    └── curriculum.yaml   # vision + temporal switches
+    ├── arena.yaml        # arena: extent, boundaries, grid walls or map, placement and spawn; spatial levels only
+    ├── bars.yaml         # bars:
+    ├── affordances.yaml  # affordances:
+    ├── drive.yaml        # drive: rewards and curiosity
+    ├── terminals.yaml  # optional success and failure predicates
+    ├── learner.yaml      # learner: algorithm, optimizer, loss, replay, update, behaviour
+    ├── run.yaml          # run: identity and envelope
+    ├── evaluation.yaml   # evaluation: held-out protocol
+    └── curriculum.yaml   # curriculum: world controls, time limit, vision and clock
 ```
-A declaration may move to `levels/<level>/mechanics/rewards.yml`, or share a multi-document
-file with other declarations. Keep the existing `drive:` wrapper: renaming a file does not
-change its content vocabulary. Required families are checked after discovery. Catalog fragments
-merge in sorted pack-relative path/document order, preserving each authored list's order;
-duplicates, even identical ones, refuse with both `file:line` origins.
+`universe/families.py:FAMILIES` is the registry for wrappers, scope, required
+declarations, hashes and compile hooks. Filenames do not select a schema. A
+declaration may move to a nested file or share a multi-document YAML file, but
+keeps its wrapper. Catalog fragments merge in sorted pack-relative
+path/document order and preserve authored list order. Duplicate declarations
+name both source locations.
 
 **Architecture**: Each level's `drive` declaration → compiled by UAC →
 executed by `DACEngine` (`src/townlet/environment/dac_engine.py`).
 
 **Formula**:
 ```
-total_reward = extrinsic + (intrinsic × effective_intrinsic_weight) + shaping
+total_reward = compose(extrinsic + intrinsic × runtime_intrinsic_scale × effective_intrinsic_weight + shaping)
 
 where:
     effective_intrinsic_weight = base_weight × modifier₁ × modifier₂ × ...
+    compose = the drive's composition block: tanh if normalize, then clip (each only when declared)
 ```
+
+A done lane delivers its terminal reward on the firing step, bypassing composition, and zero thereafter.
+A lowered lethal flag pays zero. Four components are published (`environment/reward_ledger.py`):
+extrinsic, the weighted intrinsic term, shaping, and `composition` = delivered − (their sum),
+which carries normalization, the clip and float32 rounding. A non-finite term raises
+`NonFiniteRewardError` and fails the run; the open episode writes no checkpoint, DB row or
+recording (TensorBoard keeps only end-of-run summaries).
 
 ### Components
 
-Modifiers, extrinsic strategies (9), intrinsic strategies (5, including `none`) and shaping
+Modifiers, extrinsic strategies (8), intrinsic strategies (5, including `none`) and shaping
 bonuses: the `type`/`strategy` literals in `src/townlet/config/drive_as_code.py` are the
 vocabulary. Prose and examples: `docs/config-schemas/drive_as_code.md`.
 
 ### Pedagogical Pattern: "Low Energy Delirium" Bug
 
-**Bug**: Multiplicative reward (energy × health) + high intrinsic weight → agents exploit low bars for exploration
+Both drives are authored. In **L0_0_minimal**, the extrinsic term is energy × health,
+and the intrinsic term has `base_weight: 0.5` with no crisis suppression. As energy
+falls, novelty can account for more of the total reward. **L0_5_dual_resource** uses a
+constant base with energy and health bonuses, `base_weight: 0.1`, and the
+`energy_crisis` modifier, which zeros the weighted intrinsic term below 0.2 energy.
 
-⚠️ **THIS CURRICULUM IS NOT IMPLEMENTED.** Re-verified 2026-10-31: `drive.yaml` is
-**byte-identical** across all five levels. Each declares `constant_base_with_shaped_bonus` with
-`adaptive_rnd` at `base_weight: 0.1`. No shipped level declares a `multiplicative` extrinsic, so
-the contrast the lesson depends on does not exist and cannot be demonstrated by running these
-packs.
-
-The intended design, for whoever authors it:
-- **L0_0_minimal**: should demonstrate the bug (multiplicative, no suppression)
-- **L0_5_dual_resource**: should fix it (constant_base_with_shaped_bonus)
-- **Comparison**: students learn the importance of reward structure design
+The reward mechanism and scripted survival are tested. Whether trained agents exhibit
+the predicted behavioural contrast is unmeasured, pending the lean learning check (#8).
+The clean A/B uses L0_0's world with L0_5's `drive.yaml` as the treatment, a one-file swap.
 
 ### Checkpoint identity
 
-`training/checkpoint_utils.py` (`CHECKPOINT_FORMAT_VERSION = 9`) refuses a resume unless the
-checkpoint's hashes match the compiled universe: the seven pack hashes (`PACK_HASH_KEYS`:
-experiment, stratum, environment, actions, items, variables, effects), the five level hashes
-(`LEVEL_HASH_KEYS`: curriculum, bars, affordances, training, items_appearance), `drive_hash`,
-`brain_hash`, and the observation contract — `token_type_schema_hash` for a token brain
-(`token_set`, `recurrent`), `layout_hash` for a flat one. A stale format version is refused, not
-migrated.
+`training/checkpoint_utils.py` gates resume on every family whose registry role is
+`GATES_RESUME` (`universe/families.py`): seven pack families (actions, effects, environment,
+items, stratum, transition_rules, variables) and ten level families (affordances, arena, bars,
+brain, curriculum, drive, items_appearance, learner, run, terminals). `experiment` and `evaluation` are
+recorded, not gated. Every family hash is derived from the resolved declaration, and a compiled
+artifact's hashes and derived products are recomputed on load, not trusted.
+The pack's `stratum_hash` identifies the kind of space. Each spatial level's `arena_hash`
+identifies its geometry and is null for aspatial levels.
+The selected observation contract is checked separately. The run digest covers
+only `run.identity`, including the declared horizon. Roster membership and
+binding protect per-world continuation. Affordance layout is re-derived from the run
+seed and accepted world cursors, not stored. The checkpoint stores `run_identity`
+and uses its declared episodes for the horizon verdict. `run.envelope` and
+`evaluation` do not gate learner identity. On resume, recover recording sinks
+only in the recording roots this run has admitted (the DB sink binding keeps every one; nothing is
+discovered by scanning the tree) before
+admitting the new envelope. The server uses `output_subdir` only to name new
+launch folders.
+Evaluation reports stamp the evaluation declaration and resolved protocol.
+Stale formats are refused. Transfer retains the token-type schema and encoder
+compatibility checks.
 
 ### Q-Learning Algorithm Variants
 
-`training.yaml: q_learning.use_double_dqn` selects vanilla vs Double DQN (it overrides
-`brain.yaml`'s value and is covered by `brain_hash`). Recurrent learning keeps the online
-current-prefix graph connected and branches each exact stored successor under no-grad.
-Double DQN adds an online successor forward per real timestep in each length group
-(`VectorizedPopulation._recurrent_predictions`, `population/vectorized.py:675`). Details:
-`docs/architecture/BAC.md` §2.5 and `docs/config-schemas/training.md`.
+`learner.algorithm.double` selects DQN versus Double DQN. The update lives in
+`training/dqn_learner.py`; network construction remains in the population.
+`learner.replay.type` selects the buffer. Recurrent brains require sequential
+replay and other brains require flat replay. Recurrent learning preserves the
+online current-prefix graph and evaluates exact stored successors under
+no-grad. See [learner schema](docs/config-schemas/learner.md) and
+[architecture notes](docs/architecture/BAC.md).
 
 ## Configuration System
 
@@ -449,27 +481,28 @@ directories — is shown in the DAC "Key Components" section above.
 
 ### Active Config Packs (Curriculum)
 
-⚠️ **What follows is the INTENDED curriculum. The shipped configs do not implement it.**
-Re-verified by diff 2026-10-31 — the levels live under `configs/default_curriculum/levels/`:
+The shipped levels live under `configs/default_curriculum/levels/`.
 
-| level | intended | actually shipped |
+| Level | Arena | Deployment and mechanics |
 |---|---|---|
-| L0_0_minimal | 3×3 grid, 1 affordance | 8×8, 14 affordances |
-| L0_5_dual_resource | 7×7 grid, 4 affordances | 8×8, 14 affordances — `training.yaml` **identical to L1** but for `output_subdir` |
-| L1_full_observability | 8×8, 14 affordances | as intended |
-| L2_partial_observability | token-filtered POMDP | genuinely differs (`active_vision: partial`) |
-| L3_temporal_mechanics | 24-tick day/night | genuinely differs (`active_temporal: true`, `day_length: {period_of: day_phase}` resolves the authored clock period to 24) |
+| L0_0_minimal | 3×3 | SLEEP only, with all meters except energy held at their initial values |
+| L0_5_dual_resource | 7×7 | SLEEP, EAT, WORK and DOCTOR, with L1's meter dynamics |
+| L1_full_observability | 8×8 | All 14 affordances, global vision |
+| L2_partial_observability | 8×8 | All 14 affordances, token-filtered POMDP (`active_vision: partial`) |
+| L3_temporal_mechanics | 8×8 | All 14 affordances, 24-tick day/night (`active_temporal: true`) |
 
-`bars.yaml`, `affordances.yaml` and `drive.yaml` are **byte-identical across all five levels**,
-and no level overrides the pack `brain.yaml` (feedforward). Grid size is set once in the
-pack-scope `stratum` declaration (8×8) and **no level can override it**.
+`affordances.yaml` is byte-identical across the five levels. So is `bars.yaml` except in
+L0_0, which zeros the non-energy meter rates. The levels share the pack's flat MLP
+`brain.yaml`, use the same learner settings, and use per-world curiosity. Each level
+declares its own dimensions in `arena.yaml`. The pack's `stratum` fixes the kind of space
+and movement vocabulary without supplying any geometry to override.
 For active temporal levels, `curriculum.day_length: {period_of: day_phase}` resolves the finite,
 positive integral period of the declared global temporal variable derived from ambient `tick`.
 An active literal day length duplicating that clock fact is refused; inactive levels keep
 `day_length: null`. See [clock references](docs/config-schemas/declarations.md#clock-period-reference).
-L0_0/L0_5/L1 differ only in `training.yaml` (hyperparameters, and L0_0 does not enable
-MEDITATE); their `curriculum.yaml` files differ only in comments. L2 and L3 reuse L1's
-`training.yaml` but for `output_subdir`. Five documented levels are **three distinct universes**.
+L0_0 and L0_5 use the same curiosity predictor and annealing settings as L1. L0_0
+does not enable the inert MEDITATE action, and its authored run horizon is shorter.
+Each level has a distinct output subdirectory.
 
 **Future**: L4 (multi-zone), L5 (multi-agent), L6 (communication). Multi-agent and
 communication wait on agents-per-world being declarable (S1); the shipped
@@ -479,13 +512,19 @@ communication wait on agents-per-world being declarable (S1); the shipped
 
 - `grid`: 2D discrete grid (Grid2DSubstrate) — or 3D with `topology: cubic` (Grid3DSubstrate).
   There is no `grid3d` type.
-- `gridnd`: 4D–8D discrete grid (GridNDSubstrate)
+- `gridnd`: 4D–8D discrete grid (GridNDSubstrate, declared `rank`)
 - `continuous`: 1D–3D continuous space
 - `continuousnd`: 4D–8D continuous space
 - `aspatial`: No positioning, pure resource management
 
 Rank is capped at `MAX_POSITION_RANK` (8), the widest position a token carries
 (`config/stratum_config.py`).
+
+**Arena**: Each spatial level requires an `arena` declaration. Grids declare one
+`axes` entry per position axis with an explicit `size` and `boundary`. Continuous
+levels declare `bounds` and `boundary`. Aspatial levels reject arenas. The
+compiler builds one device-independent substrate for each level and runtime uses
+the selected level's instance.
 
 **Boundary Modes**: clamp (hard walls), wrap (toroidal), bounce (elastic), sticky
 
@@ -503,7 +542,7 @@ examples (aspatial, toroidal grid, euclidean distance) and a side-by-side compar
 enforces this, with `ConfigDict(extra="forbid")` so stray keys fail at parse time.
 
 DTOs live in `src/townlet/config/`, one module per declaration family (e.g.
-`stratum_config.py` holds `SubstrateConfig`/`StratumConfig`; `training_v2_config.py`,
+`stratum_config.py` holds `SubstrateConfig`/`StratumConfig`; `learner_config.py`, `run_config.py`, `evaluation_config.py`,
 `bars_v2_config.py`, `affordances_v2_config.py`, `drive_as_code.py`, `variables_config.py`,
 `transition_rules_config.py`, …), plus `townlet.environment.action_config.ActionConfig`.
 `scripts/no_defaults_lint.py` and its ratchet (see the Lint job above) hold the line.
@@ -512,27 +551,25 @@ DTOs live in `src/townlet/config/`, one module per declaration family (e.g.
 
 **Exemptions**: Only metadata (descriptions) and computed values (e.g., observation_dim).
 
-## Network Architecture Selection
+## Brain Slots
 
-`brain.yaml` selects `feedforward`, `dueling`, `token_set`, or `recurrent`. `TokenSetQNetwork`
-and `RecurrentTokenQNetwork` share `TokenSetEncoder`: per-type projections and learned type
-embeddings followed by the declared `mean` or `attention` aggregator. The recurrent network
-folds `[batch, sequence, observation]` into frame batches for token encoding, then makes one LSTM
-call over the complete pooled sequence before its Q-head. Observation width and token roster come
-only from the compiled artifact; do not write dimension literals here.
-
-- LSTM hidden state resets at episode start, persists during rollout, and observes replay sequence
-  and terminal boundaries during training.
+`brain.yaml` declares an encoder, memory and head. The encoder reads each frame with a
+`flat_mlp` or a `token_set` encoder. The token encoder applies a declared row projection per
+compiled token type, adds learned type embeddings, and pools with `mean` or `attention`.
+`memory.type: lstm` requires sequential replay. The network folds a sequence into a batch
+of frames for encoding and makes one LSTM call over the encoded sequence. Rollout state is
+population-owned and resets at episode boundaries. The `q` or `dueling_q` head evaluates
+each step. Observation width and token roster come from the compiled artifact.
 
 **Training Details**:
 
 - Gradient clipping: `clip_grad_norm_(..., max_norm=self.max_grad_norm)` — the threshold is the
-  **declared training hyperparameter** `max_grad_norm` in `training.yaml`, not an engine
+  **declared learner hyperparameter** `learner.update.max_grad_norm`, not an engine
   constant (`default_curriculum` declares `10.0`).
 - Economic balance: WORK pays $22.5 (`bar.money + 22.5`). "Sustainable with proper cycles" has
   **never been measured**; treat it as an intention, not a finding.
-- Intrinsic weight annealing is declared in `training.yaml: intrinsic` — variance
-  `annealing.threshold`, and a survival gate of `min_survival_fraction × max_steps_per_episode`
+- Intrinsic weight annealing is declared in `drive.yaml: intrinsic.adaptive_config` —
+  variance `threshold`, and a survival gate of `min_survival_fraction × curriculum.episode.time_limit`
   (`default_curriculum`: 100.0 and 0.4 × 1000 = 400 steps).
 
 ## Frontend Visualization
@@ -568,39 +605,8 @@ When in doubt:
   form of this defect to spot, because `if name == "money"` reads as a helpful default rather
   than as a hardcoded domain fact.
 - Keep the framework/instance boundary sharp: `default_curriculum` content (its meters,
-  affordances, 8×8 grid) is example data, not framework. Do not freeze it into the engine.
+  affordances, grid arenas) is example data, not framework. Do not freeze it into the engine.
 - Preserve "interesting failures" as teaching material; document unexpected behaviour rather
   than immediately fixing it.
 - The goal is a framework others author in, not production-ready agents.
 - **Work only in `src/townlet/`.**
-
-## Filigree Issue Tracker
-
-`filigree` tracks this project's work: `filigree session-context` at session
-start, then `filigree start-next-work --assignee <name>`. Name yourself on
-writes: `filigree --actor <name>` (CLI) or `actor=<name>` (MCP);
-`session-context` also reads `FILIGREE_ACTOR`.
-
-Reference: the **filigree-workflow** skill, `filigree --help`, and the
-`mcp__filigree__*` tool schemas. Prefer MCP tools; fall back to the CLI.
-
-Two rules `--help` will not tell you:
-
-1. Claim atomically: `work_start` / `work_start_next` (MCP) or `start-work` /
-   `start-next-work` (CLI). Never chain a claim with a separate status update;
-   that two-step form races other agents.
-2. On `SCHEMA_MISMATCH` the installed filigree is older than the project
-   database. Surface it to the user; do not retry.
-## Loomweave (code structure + SEI identity)
-
-Loomweave pre-extracts this repo into a queryable map — entities, their
-call/reference/import/relation edges, and subsystems — each carrying a Stable
-Entity Identity (SEI). Ask its `mcp__loomweave__*` tools, not grep, for "what
-calls X", "what subclasses X", "where is X defined", "find the thing that
-does Y".
-
-- Never hand-construct an entity id: take it from `entity_find` / `entity_at` /
-  `entity_resolve`, and bind cross-tool records on the `sei`, not the `id`.
-- If `project_status_get` reports stale, re-index before answering.
-
-Full reference: `loomweave-workflow` skill, `loomweave --help`, MCP schemas.

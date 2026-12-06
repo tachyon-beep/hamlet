@@ -4,9 +4,10 @@ Constructors detach/clone tensors and copy receipt arrays; producer mutations
 cannot rewrite history. Frozen fields prevent rebinding, not tensor mutation:
 consumers own their transport and must not mutate it while a learner uses it.
 No missing-mask inference is performed here. Explicitly unconstrained adapters
-must supply their declared all-legal mask; constrained old history is archival.
+must supply their declared all-legal mask.
 """
 
+import copy
 import sys
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
@@ -15,20 +16,37 @@ from dataclasses import dataclass, fields, replace
 from functools import wraps
 from os import getpid
 from threading import RLock, current_thread
-from typing import Any, Concatenate, Literal, NoReturn, cast
+from typing import Annotated, Any, Concatenate, Literal, NoReturn, cast, get_args
 from weakref import ReferenceType, WeakKeyDictionary, ref
 
 import numpy as np
 import numpy.typing as npt
 import torch
+from pydantic import BaseModel, ConfigDict, Field
 from torch import Tensor
 
+from townlet.config.learner_config import PriorityReduction, RetentionMode, SamplingMode, SequenceMode, SequenceObjective
 from townlet.exploration import rng_custody
 from townlet.exploration.rng_custody import RNGAdmission, RNGCurrentToken, RNGOperation, RNGParticipant, process_rng_domain
 
 
 class HistoricalLegalityUnavailable(ValueError):  # noqa: N818 - approved public interface
-    """Unknown historical legality belongs in the approved archive, not replay."""
+    """Rows without recorded successor legality cannot enter constrained replay."""
+
+
+def clone_transport(value: Any) -> Any:
+    """Own a transport graph: tensors are detached clones, containers are rebuilt."""
+    if isinstance(value, Tensor):
+        return value.detach().clone()
+    if isinstance(value, OrderedDict):
+        return OrderedDict((clone_transport(key), clone_transport(item)) for key, item in value.items())
+    if isinstance(value, Mapping):
+        return {clone_transport(key): clone_transport(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [clone_transport(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(clone_transport(item) for item in value)
+    return copy.deepcopy(value)
 
 
 class PreparedReplay:
@@ -73,39 +91,6 @@ class _NativeReplayData:
 
 class _ReplayPrefixStopError(Exception):
     """Internal planning stop; never a validation or publication result."""
-
-
-def _archive_clone_stable(value: object, active: set[int]) -> bool:
-    """Certify an ordinary clone graph without invoking its clone protocols."""
-    value_type = type(value)
-    if any(value_type is scalar for scalar in (type(None), bool, int, float, str, bytes)):
-        return True
-    if value_type is Tensor:
-        # Exact native tensors can still carry per-instance detach overrides.
-        # Base access avoids user lookup; any instance state makes this opaque.
-        try:
-            attributes = object.__getattribute__(value, "__dict__")
-        except (AttributeError, TypeError):
-            return False
-        return type(attributes) is dict and not attributes
-    if value_type is np.ndarray:
-        dtype = cast(npt.NDArray[Any], value).dtype
-        return not dtype.hasobject and dtype.kind in "biufc"
-    if not any(value_type is container for container in (dict, list, tuple)):
-        return False  # Includes OrderedDict, Mapping views and all subclasses.
-    identity = id(value)
-    if identity in active:
-        return False
-    active.add(identity)
-    try:
-        if value_type is dict:
-            return all(
-                _archive_clone_stable(key, active) and _archive_clone_stable(item, active)
-                for key, item in cast(dict[object, object], value).items()
-            )
-        return all(_archive_clone_stable(item, active) for item in cast(list[object] | tuple[object, ...], value))
-    finally:
-        active.remove(identity)
 
 
 class ReplayPrefix:
@@ -156,103 +141,10 @@ class ReplayPrefix:
             return value  # Metadata view only; no planned DTO escapes.
         return value.detach().clone()
 
-    def archive(self, record: object, restore: Callable[[], Any]) -> Any:
-        if not self.planning:
-            return restore()
-        from townlet.training.historical_checkpoint import APPROVAL_REFERENCE, REWARD_SEMANTICS
-
-        if not isinstance(record, Mapping):
-            raise _ReplayPrefixStopError
-        keys = {"source_formats", "original_state", "source_digest", "archived_row_count", "reward_semantics", "approval_reference"}
-        self.keys(record, keys)
-        if set(record) != keys:
-            raise _ReplayPrefixStopError
-        clone_inputs = (record["source_formats"], record["original_state"])
-        self.values.extend(clone_inputs)
-        # Either entire clone graph can affect later metadata before validation.
-        # Opaque cloning preserves possible continuation, never runtime refusal.
-        if not all(_archive_clone_stable(value, set()) for value in clone_inputs):
-            self.unknown = True
-            raise _ReplayPrefixStopError
-        for field, expected in (("reward_semantics", REWARD_SEMANTICS), ("approval_reference", APPROVAL_REFERENCE)):
-            value = record[field]
-            self.opaque(value)
-            if value != expected:
-                raise _ReplayPrefixStopError
-        # State validation can succeed after the required copies; no value prediction.
-        count = record["archived_row_count"]
-        if type(count) is not int or count < 0:
-            raise _ReplayPrefixStopError
-        state = clone_inputs[1]
-        if isinstance(state, Mapping):
-            # _clone consumes items, normalizing Mapping inputs while cloning
-            # their keys and values. Only exact string keys preserve this view;
-            # nonplain keys could clone into or overwrite a metadata field.
-            items = tuple(state.items())
-            if all(type(key) is str for key, _ in items):
-                metadata = dict(items)
-                kind = metadata.get("replay_kind")
-                count_fields = {"standard": "size", "prioritized": "size_current", "sequential": "num_transitions"}
-                if type(kind) is str and kind in count_fields:
-                    declared = metadata.get(count_fields[kind])
-                    # Successful _validate_archive_state returns this declared
-                    # exact integer unchanged. Earlier validation may refuse,
-                    # but cannot make a mismatch reach the digest or later rows.
-                    # Subclass metadata may change in _clone: keep it unknown.
-                    if type(declared) is int and declared != count:
-                        raise _ReplayPrefixStopError
-        digest = record["source_digest"]
-        self.opaque(digest)
-        if type(digest) is not str:
-            raise _ReplayPrefixStopError
-
     def finish(self) -> None:
         if self.planning:
             self.complete = True
             raise _ReplayPrefixStopError
-
-
-def _cpu_archive_data(value: object, active: set[int]) -> bool:
-    """Inspect canonical CPU data without invoking payload-defined Python methods."""
-    if value is None or any(type(value) is kind for kind in (str, bytes, bytearray, bool, int, float)):
-        return True
-    if type(value) is Tensor:
-        return not vars(value) and value.device.type == "cpu" and value.layout == torch.strided and not value.is_quantized
-    if type(value) is np.ndarray:
-        return value.dtype.fields is None and value.dtype.metadata is None and not value.dtype.hasobject
-    if any(
-        type(value) is scalar
-        for scalar in (
-            np.int8,
-            np.int16,
-            np.int32,
-            np.int64,
-            np.uint8,
-            np.uint16,
-            np.uint32,
-            np.uint64,
-            np.bool_,
-            np.float16,
-            np.float32,
-            np.float64,
-        )
-    ):
-        return True
-    if not any(type(value) is kind for kind in (tuple, list, dict, OrderedDict)) or id(value) in active:
-        return False
-    if type(value) is OrderedDict and vars(value):
-        return False
-    active.add(id(value))
-    try:
-        if type(value) is dict or type(value) is OrderedDict:
-            # Builtin dict inspection does not dispatch through archive keys.
-            return all(
-                any(type(key) is kind for kind in (str, int, bool, bytes)) and _cpu_archive_data(item, active)
-                for key, item in dict.items(value)
-            )
-        return all(_cpu_archive_data(item, active) for item in cast("tuple[object, ...] | list[object]", value))
-    finally:
-        active.remove(id(value))
 
 
 def _ordinary_serializer_cpu_only(owner: "ReplayCustody") -> bool | None:
@@ -310,19 +202,6 @@ def _ordinary_serializer_cpu_only(owner: "ReplayCustody") -> bool | None:
             cpu_only = False
         elif value.device.type != "cpu":
             return None
-    archives = data["_historical_archives"]
-    if type(archives) is not tuple:
-        return None
-    if archives:
-        if not cpu_only:
-            return None
-        from townlet.training.historical_checkpoint import HistoricalReplayArchive
-
-        for archive in archives:
-            if type(archive) is not HistoricalReplayArchive:
-                return None
-            if not all(_cpu_archive_data(object.__getattribute__(archive, field.name), set()) for field in fields(HistoricalReplayArchive)):
-                return None
     return cpu_only
 
 
@@ -335,8 +214,8 @@ class ReplayCustody:
     actions: Tensor | None
     observations: Tensor | None
     legality_recorded: Tensor | None
+    _flat_wire_version: int | None = None
     _local_cuda_contracts: Mapping[str, str]
-    _historical_archives: tuple[object, ...]
 
     def _init_custody(self, device: torch.device) -> None:
         # Current full-member consumers migrate in their own producer packets.
@@ -440,7 +319,7 @@ class ReplayCustody:
                 for i, name in enumerate(("observations", "actions", "rewards", "next_observations", "dones"))
             ),
         )
-        observations, actions, rewards, _, dones = arguments
+        _, actions, _, _, dones = arguments
         masks = self._replay_argument(args, kwargs, 5, "next_action_masks")
         prefix = ReplayPrefix(planning=True)
         width = self.action_dim
@@ -465,14 +344,13 @@ class ReplayCustody:
             return None, tuple(prefix.values)
         if not batch:
             return None, tuple(prefix.values)
-        values = (*arguments, masks, *(getattr(rewards, name) for name in ("extrinsic", "intrinsic", "shaping")))
-        return self.device, (*prefix.values, *values, *retained)
+        return self.device, (*prefix.values, *arguments, masks, *retained)
 
     def _push_commit_metadata(self, batch: int, *, prefix: ReplayPrefix) -> object:
         return None
 
     def _validate_push(
-        self, observations: Tensor, actions: Tensor, rewards: Any, next_observations: Tensor, dones: Tensor, *, prefix: ReplayPrefix
+        self, observations: Tensor, actions: Tensor, rewards: Tensor, next_observations: Tensor, dones: Tensor, *, prefix: ReplayPrefix
     ) -> int:
         raise NotImplementedError("Producer must supply its ordered transition validation")
 
@@ -492,10 +370,9 @@ class ReplayCustody:
             values = (*values, state)
         if route != "prepare_serialized" or not (prefix.complete or prefix.unknown):
             return None, values
-        values = (*values, self._historical_archives)
         if isinstance(state, Mapping):
-            version, count = state.get("format_version"), state.get(count_field)
-            if (type(version) is not int or version != 4) and (prefix.unknown or (type(count) is int and count > 0)):
+            count = state.get(count_field)
+            if prefix.unknown or (type(count) is int and count > 0):
                 return self.device, values
         return None, values
 
@@ -507,20 +384,20 @@ class ReplayCustody:
         retained: tuple[object, ...],
         *,
         size: int,
-        mode: str,
+        mode: str | None,
         with_replacement: bool,
         strict: bool,
     ) -> tuple[torch.device | None, tuple[object, ...]]:
         count: object
         if route == "sample_batch":
             request = self._replay_argument(args, kwargs, 0, "request")
-            if not isinstance(request, ReplayRequest):
+            if type(request) is not FlatReplayRequest:
                 return None, ()
-            if (request.sequence_mode, request.sequence_objective, request.sequence_length) != (
-                "feedforward",
-                "transition",
-                1,
-            ) or request.sampling_mode != mode:
+            try:
+                matches = request.matches(sampling_mode=mode)
+            except ValueError:
+                return None, ()
+            if not matches:
                 return None, ()
             if self.action_dim is None or self.legality_recorded is None:
                 return None, ()
@@ -565,11 +442,11 @@ class ReplayCustody:
             self._collect_replay_cuda_devices(value, result)
         return tuple(sorted(result))
 
-    def _flat_install_inventory(self, candidate: object, archives: tuple[object, ...]) -> tuple[torch.device | None, tuple[object, ...]]:
+    def _flat_install_inventory(self, candidate: object) -> tuple[torch.device | None, tuple[object, ...]]:
         if type(candidate) is not PreparedReplay or candidate not in self._replay_prepared:
             return None, ()
-        # Installation reads the selected storage and merges retained archives before replacing live rows.
-        return None, (self._prepared_payload(candidate), archives)
+        # Installation reads the selected storage before replacing live rows.
+        return None, (self._prepared_payload(candidate),)
 
     def _device_plan(
         self, route: str, args: tuple[object, ...], kwargs: Mapping[str, object], *, admitted: bool
@@ -668,6 +545,15 @@ class ReplayCustody:
     def _admitted_device_plan(
         self, gate: RNGAdmission, route: str, args: tuple[object, ...], kwargs: Mapping[str, object]
     ) -> tuple[torch.device | None, tuple[int, ...], RNGCurrentToken | None]:
+        if self._flat_wire_version is not None and route in ("prepare_serialized", "stage_native_restore"):
+            # Refuse the wire header before enrolling an RNG operation, which
+            # would invalidate an earlier, still-installable preparation.
+            state = self._replay_argument(args, kwargs, 0, "state")
+            if not isinstance(state, Mapping):
+                raise ValueError("Replay preparation requires a checkpoint mapping")
+            version = state.get("format_version")
+            if type(version) is not int or version != self._flat_wire_version:
+                raise ValueError(f"Replay preparation requires current format_version {self._flat_wire_version}")
         token = None
         if route == "load_prepared":
             candidate = self._replay_argument(args, kwargs, 0, "candidate")
@@ -973,24 +859,112 @@ def validate_successor_masks(masks: Tensor, dones: Tensor, *, action_dim: int) -
     ReplayPrefix(planning=False).masks(masks, dones, action_dim=action_dim)
 
 
+class _ReplayPolicyRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False, strict=True)
+
+
+class UniformReplayPolicy(_ReplayPolicyRecord):
+    type: Literal["uniform"]
+
+
+class PrioritizedReplayPolicy(_ReplayPolicyRecord):
+    type: Literal["prioritized"]
+    sampling_mode: SamplingMode
+
+
+class _SequentialPolicy(_ReplayPolicyRecord):
+    sequence_mode: SequenceMode
+    retention_mode: RetentionMode
+
+
+class SequentialUniformReplayPolicy(_SequentialPolicy):
+    type: Literal["sequential_uniform"]
+    sequence_objective: SequenceObjective
+
+    @property
+    def objective(self) -> SequenceObjective:
+        return self.sequence_objective
+
+
+class WindowMeanPriority(_ReplayPolicyRecord):
+    type: Literal["window_mean"]
+    priority_reduction: PriorityReduction
+
+
+class AnchorTransitionPriority(_ReplayPolicyRecord):
+    type: Literal["anchor_transition"]
+
+
+class SequentialPrioritizedReplayPolicy(_SequentialPolicy):
+    type: Literal["sequential_prioritized"]
+    sampling_mode: SamplingMode
+    sequence_objective: Annotated[WindowMeanPriority | AnchorTransitionPriority, Field(discriminator="type")]
+
+    @property
+    def objective(self) -> SequenceObjective:
+        return self.sequence_objective.type
+
+
+# The authored tags are preserved, while geometry and mutable learner state
+# travel separately from the sampler's immutable policy.
+FlatReplayPolicy = UniformReplayPolicy | PrioritizedReplayPolicy
+SequentialReplayPolicy = Annotated[SequentialUniformReplayPolicy | SequentialPrioritizedReplayPolicy, Field(discriminator="type")]
+ReplayPolicy = FlatReplayPolicy | SequentialReplayPolicy
+_PRIORITY_SAMPLING_MODES = frozenset(get_args(SamplingMode))
+
+
 @dataclass(frozen=True, slots=True)
 class ReplayRequest:
     batch_size: int
-    sequence_length: int
     min_transitions: int
-    sampling_mode: str
-    sequence_mode: str
-    sequence_objective: str
 
     def __post_init__(self) -> None:
         _integer("batch_size", self.batch_size, 1)
-        _integer("sequence_length", self.sequence_length, 1)
         _integer("min_transitions", self.min_transitions, 0)
-        for name in ("sampling_mode", "sequence_mode", "sequence_objective"):
-            _text(name, getattr(self, name))
 
 
-ReadinessReason = Literal["ready", "warmup", "batch_unavailable", "window_unavailable", "capacity_window_impossible"]
+@dataclass(frozen=True, slots=True)
+class FlatReplayRequest(ReplayRequest):
+    policy: FlatReplayPolicy
+
+    def __post_init__(self) -> None:
+        ReplayRequest.__post_init__(self)
+        policy = self.policy
+        if type(policy) is UniformReplayPolicy:
+            tag, fields = "uniform", {"type"}
+        elif type(policy) is PrioritizedReplayPolicy:
+            tag, fields = "prioritized", {"type", "sampling_mode"}
+        else:
+            raise ValueError("flat request requires a flat replay policy")
+        raw = object.__getattribute__(policy, "__dict__")
+        if type(raw) is not dict or any(type(key) is not str or type(value) is not str for key, value in raw.items()):
+            raise ValueError("flat request policy requires plain string fields")
+        if raw.keys() != fields or raw["type"] != tag:
+            raise ValueError("flat request policy fields do not match its variant")
+        if tag == "prioritized" and raw["sampling_mode"] not in _PRIORITY_SAMPLING_MODES:
+            raise ValueError("flat request needs a declared prioritized sampling mode")
+
+    def matches(self, *, sampling_mode: str | None) -> bool:
+        """Match uniform storage (no PER mode) or an explicitly configured PER mode."""
+        FlatReplayRequest.__post_init__(self)
+        if self.policy.type == "prioritized":
+            return self.policy.sampling_mode == sampling_mode
+        return sampling_mode is None
+
+
+@dataclass(frozen=True, slots=True)
+class SequentialReplayRequest(ReplayRequest):
+    sequence_length: int
+    policy: SequentialReplayPolicy
+
+    def __post_init__(self) -> None:
+        ReplayRequest.__post_init__(self)
+        _integer("sequence_length", self.sequence_length, 1)
+        if not any(type(self.policy) is variant for variant in (SequentialUniformReplayPolicy, SequentialPrioritizedReplayPolicy)):
+            raise ValueError("sequence request requires a sequential replay policy")
+
+
+ReadinessReason = Literal["ready", "warmup", "batch_unavailable", "window_unavailable"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1008,7 +982,6 @@ class ReplayReadiness:
             "warmup",
             "batch_unavailable",
             "window_unavailable",
-            "capacity_window_impossible",
         ):
             raise ValueError("ready/reason must describe a recognized readiness result")
         if self.ready != (self.reason == "ready") or (self.ready and self.sampleable_units == 0):
@@ -1027,13 +1000,12 @@ class SamplingReceipt:
     weights: npt.NDArray[np.float64]
     population_size: int
     conditional_draw_probabilities: npt.NDArray[np.float64]
-    mode: str
     objective_unit: str
     weight_rule: str
 
     def __post_init__(self) -> None:
         _integer("population_size", self.population_size, 1)
-        for name in ("mode", "objective_unit", "weight_rule"):
+        for name in ("objective_unit", "weight_rule"):
             _text(name, getattr(self, name))
         size = None
         for name, dtype in (("indices", np.int64), ("weights", np.float64), ("conditional_draw_probabilities", np.float64)):
@@ -1055,10 +1027,21 @@ class SamplingReceipt:
 
 
 @dataclass(frozen=True, slots=True)
+class ModeSamplingReceipt(SamplingReceipt):
+    """Receipt for a draw law with a named mode."""
+
+    mode: str
+
+    def __post_init__(self) -> None:
+        SamplingReceipt.__post_init__(self)
+        _text("mode", self.mode)
+
+
+@dataclass(frozen=True, slots=True)
 class ReplayBatch:
     """Real rows are the prefix defined by lengths; loss_mask may select anchors.
 
-    Optional reward components stay independent and never recompose rewards.
+    Rewards are the totals delivered by the environment.
     Padded rows carry transport only and are not validated as experience.
     """
 
@@ -1066,9 +1049,6 @@ class ReplayBatch:
     observations: Tensor
     actions: Tensor
     rewards: Tensor
-    rewards_extrinsic: Tensor | None
-    rewards_intrinsic: Tensor | None
-    rewards_shaping: Tensor | None
     next_observations: Tensor
     dones: Tensor
     next_action_masks: Tensor
@@ -1101,22 +1081,17 @@ class ReplayBatch:
         for name in (
             "actions",
             "rewards",
-            "rewards_extrinsic",
-            "rewards_intrinsic",
-            "rewards_shaping",
             "dones",
             "legality_recorded",
             "loss_mask",
         ):
             value = getattr(self, name)
-            if value is None and name in ("rewards_extrinsic", "rewards_intrinsic", "rewards_shaping"):
-                continue
             if not isinstance(value, Tensor) or value.shape != shape or value.device != device:
                 raise ValueError(f"{name} shape/device must match transition rows")
             expected = torch.bool
             if name == "actions":
                 expected = torch.int64
-            if name.startswith("rewards"):
+            if name == "rewards":
                 if value.dtype != torch.float32 or not torch.isfinite(value[real]).all():
                     raise ValueError(f"{name} must have finite real float32 values")
             elif value.dtype != expected:
@@ -1133,7 +1108,7 @@ class ReplayBatch:
         if masks.dtype != torch.bool or masks.device != device:
             raise ValueError("next_action_masks must be bool on observations device")
         if not self.legality_recorded[real].all():
-            raise HistoricalLegalityUnavailable("unrecorded real successor legality: preserve in approved historical archive")
+            raise HistoricalLegalityUnavailable("unrecorded real successor legality")
         if (self.loss_mask & ~real).any() or not self.loss_mask.reshape(b, -1).any(dim=1).all():
             raise ValueError("loss_mask must select real rows and at least one row per unit")
         if obs.ndim == 3 and (self.dones[:, :-1] & real[:, 1:]).any():

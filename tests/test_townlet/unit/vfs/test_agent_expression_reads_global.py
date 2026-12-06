@@ -95,10 +95,9 @@ def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp
 def test_global_expression_reading_an_agent_variable_refuses_at_compile(tmp_path: Path):
     """probe2 A `expr_global_reads_agent`: scope widening refuses by name, not as 'not found'."""
     pack = _pack_with(tmp_path, [_declaration("gb", scope="global", expression="public_state * 2.0")])
-    with pytest.raises(
-        CompilationError, match=r"'gb' is global-scope but its expression reads agent-scope variable\(s\) \['public_state'\]"
-    ):
+    with pytest.raises(CompilationError, match="cannot widen to per-agent state") as caught:
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    assert "gb" in str(caught.value) and "'public_state' names the variable 'public_state', declared scope 'agent'" in str(caught.value)
 
 
 def test_agent_expression_over_a_global_expression_reads_the_same_tick_value(tmp_path: Path):
@@ -129,7 +128,16 @@ def test_evaluator_feeds_global_outputs_to_the_agent_profile_in_order():
         ],
     )
     compiler = VFSCompiler()
-    profiles = compiler.compile_profiles(config, {"energy": "float"})
+    from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
+    from townlet.world.expression.checked import Origin, check_expr
+
+    namespace = Namespace(variables=[(v.id, v.scope, v.type) for v in config.declarations], meters=("energy",), item_profiles={})
+    checked = {}
+    for i, v in enumerate(config.declarations):
+        key = f"variables:declarations[{i}].expression"
+        context = GLOBAL_EXPRESSION if v.scope == "global" else AGENT_EXPRESSION
+        checked[key] = check_expr(v.expression, Origin.synthetic("<test>", key), context, namespace)
+    profiles = compiler.compile_profiles(config, {"energy": "float"}, checked)
     marks = compiler.derive_evaluation_marks(config)
     assert marks == {"global": {"clock"}, "agent": {"is_night"}}
     assert profiles.global_profile is not None and profiles.agent_profile is not None

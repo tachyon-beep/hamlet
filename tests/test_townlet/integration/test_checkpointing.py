@@ -15,68 +15,128 @@ from tests.test_townlet.regressions.bac.test_curriculum_events import commit, ou
 from tests.test_townlet.regressions.bac.test_curriculum_events import curriculum as event_curriculum
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     build_authored_parent,
+    build_compiled_parent,
     controlled_action_schedule,
     resumed_scheduled_parents,
+    start_pack_parent,
+    step_named_actions,
 )
 from tests.test_townlet.regressions.fixtures.training_parent import make_configured_parent
-from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.config.world_roster import WorldRosterDeclaration, world_execution_identity
 from townlet.demo.runner import DemoRunner
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
+from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION
 from townlet.training.checkpoint_utils import CHECKPOINT_FORMAT_VERSION, persist_checkpoint_digest
+from townlet.training.load_modes import run_directory, select_latest_checkpoint
+from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION
+from townlet.universe.families import resume_gate_hash
 
 LEVEL_NAME = "L0_test"
 
 
-def test_runner_refuses_population_version_five_before_all_consumer_mutation(completed_demo, monkeypatch):
+def write_unbound_checkpoint(runner, original_path, payload, directory):
+    """Supply a newly checksummed physical candidate without rewriting an admitted publication."""
+    folder = run_directory(directory, runner.training_run.run_id)
+    folder.mkdir(parents=True)
+    path = folder / original_path.name
+    torch.save(payload, path)
+    persist_checkpoint_digest(path)
+    return path
+
+
+def test_runner_refuses_population_version_five_before_all_consumer_mutation(completed_demo, tmp_path, monkeypatch):
+    target, path = completed_demo
+    checkpoint = torch.load(path, weights_only=False)
+    checkpoint["population_state"]["version"] = 5
+    _assert_population_refusal(
+        completed_demo,
+        checkpoint,
+        tmp_path,
+        monkeypatch,
+        rf"population checkpoint version.*5.*expected={POPULATION_CHECKPOINT_FORMAT_VERSION}",
+        fresh_receiver=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("defect", "diagnostic"),
+    [
+        ("key", "Population checkpoint key set mismatch"),
+        ("optimizer", "optimizer parameter-group count mismatch"),
+        ("replay", rf"standard.*format_version 7.*expected {REPLAY_BUFFER_FORMAT_VERSION}"),
+    ],
+)
+def test_runner_refuses_malformed_population_or_optimizer_before_all_consumer_mutation(
+    completed_demo, tmp_path, monkeypatch, defect, diagnostic
+):
+    _, path = completed_demo
+    checkpoint = torch.load(path, weights_only=False)
+    population = checkpoint["population_state"]
+    if defect == "key":
+        population["malformed_checkpoint_extra"] = True
+    elif defect == "replay":
+        population["replay_buffer"]["format_version"] = 7
+    else:
+        population["optimizer"]["param_groups"].clear()
+    _assert_population_refusal(completed_demo, checkpoint, tmp_path, monkeypatch, diagnostic, fresh_receiver=(defect == "optimizer"))
+
+
+def _assert_population_refusal(completed_demo, checkpoint, tmp_path, monkeypatch, diagnostic, *, fresh_receiver):
     from tests.test_townlet.unit.population.test_vectorized_population import _assert_recursive_state_equal
 
     producer, path = completed_demo
-    checkpoint = torch.load(path, weights_only=False)
-    checkpoint["population_state"]["version"] = 5
     first_weight = next(iter(checkpoint["population_state"]["q_network"]))
     checkpoint["population_state"]["q_network"][first_weight] += 1.0
-    torch.save(checkpoint, path)
-    persist_checkpoint_digest(path)
+    directory = tmp_path / "invalid-population"
+    write_unbound_checkpoint(producer, path, checkpoint, directory)
 
-    with _new_checkpoint_receiver(producer) as target:
+    def snapshot(target):
+        return deepcopy(
+            {
+                "weights": target.population.q_network.state_dict(),
+                "optimizer": target.population.optimizer.state_dict(),
+                "curriculum": target.curriculum.checkpoint_state(),
+                "layout": target.env.affordance_positions.clone(),
+                "world_phase": target.env.world_phase,
+                "ids": target.population.agent_ids,
+                "budget": (
+                    target.completed_live_agent_steps,
+                    target.environment_step_budget_shortfall,
+                    target.environment_step_budget_reached,
+                ),
+                "episode": target.current_episode,
+                "observations": target.population.current_obs,
+            }
+        )
 
-        def snapshot():
-            return deepcopy(
-                {
-                    "weights": target.population.q_network.state_dict(),
-                    "optimizer": target.population.optimizer.state_dict(),
-                    "curriculum": target.curriculum.checkpoint_state(),
-                    "layout": target.env.get_affordance_positions(),
-                    "world_phase": target.env.world_phase,
-                    "ids": target.population.agent_ids,
-                    "budget": (
-                        target.completed_live_agent_steps,
-                        target.environment_step_budget_shortfall,
-                        target.environment_step_budget_reached,
-                    ),
-                    "episode": target.current_episode,
-                    "observations": target.population.current_obs,
-                }
-            )
+    if fresh_receiver:
+        with _new_checkpoint_receiver(producer) as target:
+            target.checkpoint_dir = directory
+            load = target.load_checkpoint
+            before = {}
 
-        before = {}
-        load = target.load_checkpoint
+            def observe_load():
+                assert target.env.world_phase == "fresh-bound"
+                before.update(snapshot(target))
+                return load()
 
-        def observe():
-            before.update(snapshot())
-            return load()
-
-        monkeypatch.setattr(target, "load_checkpoint", observe)
-        with pytest.raises(ValueError, match=r"population checkpoint version.*5.*expected=9"):
-            target.run()
-        _assert_recursive_state_equal(before, snapshot())
+            monkeypatch.setattr(target, "load_checkpoint", observe_load)
+            with pytest.raises(ValueError, match=diagnostic):
+                target.run()
+            _assert_recursive_state_equal(before, snapshot(target))
+    else:
+        before = snapshot(producer)
+        monkeypatch.setattr(producer, "checkpoint_dir", directory)
+        with pytest.raises(ValueError, match=diagnostic):
+            producer.load_checkpoint()
+        _assert_recursive_state_equal(before, snapshot(producer))
 
 
 @pytest.mark.parametrize("mode", ["standard", "recurrent"])
 def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(tmp_path: Path, mode: str) -> None:
     from tests.test_townlet.regressions.test_episode_lane_population import make_lane_population
     from tests.test_townlet.unit.population.test_vectorized_population import _assert_recursive_state_equal
-    from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
+    from townlet.training.sequential_replay_buffer import SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION, SequentialReplayBuffer
 
     config = tmp_path / "pack"
     source = make_lane_population(
@@ -99,7 +159,7 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
     checkpoint = source.completed_transport()
     _assert_recursive_state_equal(checkpoint, source.completed_transport())
     learned_state = checkpoint["population_state"]
-    assert learned_state["version"] == 9
+    assert learned_state["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
     assert not {"episode_completed", "episode_completions", "current_obs", "rollout_hidden", "current_episodes"}.intersection(learned_state)
     source_replay = learned_state["replay_buffer"]
     if mode == "recurrent":
@@ -115,18 +175,17 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
             "next_episode_id",
             "next_transition_id",
             "episodes",
-            "historical_archives",
         }
         assert source_replay["replay_kind"] == "sequential"
-        assert type(source_replay["format_version"]) is int and source_replay["format_version"] == 6
+        assert type(source_replay["format_version"]) is int and source_replay["format_version"] == SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
         assert source_replay["num_transitions"] == population.replay_buffer.retained_transitions == 2
         assert source_replay["action_dim"] == population.env.action_dim
         assert source_replay["legality_mode"] == "captured"
         assert source_replay["replay_options"] == population.replay_buffer.replay_options.model_dump()
-        assert len(source_replay["replay_options"]) == 6
+        assert set(source_replay["replay_options"]) == {"type", "sequence_mode", "retention_mode", "sequence_objective"}
+        assert source_replay["replay_options"]["type"] == "sequential_uniform"
         assert all(value is not None for value in source_replay["replay_options"].values())
         assert source_replay["next_episode_id"] == source_replay["next_transition_id"] == 2
-        assert source_replay["historical_archives"] == []
         assert [len(episode["actions"]) for episode in source_replay["episodes"]] == [1, 1]
         assert successor_masks.shape == (2, population.env.action_dim)
         for agent_idx, episode in enumerate(source_replay["episodes"]):
@@ -136,9 +195,6 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
                 "rewards",
                 "dones",
                 "next_observations",
-                "rewards_extrinsic",
-                "rewards_intrinsic",
-                "rewards_shaping",
                 "next_action_masks",
                 "legality_recorded",
                 "transition_ids",
@@ -175,13 +231,29 @@ def test_current_checkpoint_closes_pending_lanes_once_and_resumes_fresh_episode(
 
 
 class TestEnvironmentCheckpointing:
-    def test_environment_checkpoint_preserves_affordance_layout(self, tmp_path):
-        source, target = resumed_scheduled_parents(tmp_path)
-        layout = source.env.get_affordance_positions()
-        assert layout["positions"] and layout["ordering"]
-        assert layout == target.env.get_affordance_positions()
-        for name, position in source.env.affordances.items():
-            assert torch.equal(position, target.env.affordances[name])
+    def test_environment_checkpoint_rederives_affordance_layout(self, tmp_path):
+        def layouts_by_world(env):
+            return {world_id: env.affordance_map_for_world(lane=lane) for lane, world_id in enumerate(env.world_ids)}
+
+        pack = tmp_path / "scheduled"
+        source = start_pack_parent(Path("configs/test/episode_lanes"), pack, LEVEL_NAME, ("north", "south"))
+        step_named_actions(source, ("WAIT", "WAIT"))
+        source.complete()
+        checkpoint = source.completed_transport()
+        assert "affordance_layout" not in checkpoint
+        layouts = layouts_by_world(source.env)
+        assert layouts["north"] != layouts["south"]
+        roster = WorldRosterDeclaration(source.env.world_ids)
+        target = build_compiled_parent(source.env.universe, ("south", "north"), world_roster=roster)
+        target.restore_completed(checkpoint)
+        assert layouts_by_world(target.env) == layouts
+        assert dict(target.env.accepted_episode_seqs) == dict(source.env.accepted_episode_seqs)
+
+        recheckpoint = target.completed_transport()
+        third = build_compiled_parent(source.env.universe, source.env.world_ids, world_roster=roster)
+        third.restore_completed(recheckpoint)
+        assert layouts_by_world(third.env) == layouts
+        assert dict(third.env.accepted_episode_seqs) == dict(source.env.accepted_episode_seqs)
 
     def test_environment_checkpoint_preserves_agent_state(self, tmp_path):
         source, _ = resumed_scheduled_parents(tmp_path)
@@ -203,14 +275,6 @@ class TestEnvironmentCheckpointing:
             for first, second in zip(original, restored, strict=True):
                 assert torch.equal(first, second)
 
-    def test_environment_checkpoint_roundtrip_consistency(self, tmp_path):
-        source, second = resumed_scheduled_parents(tmp_path)
-        layout = source.env.get_affordance_positions()
-        assert second.env.get_affordance_positions() == layout
-        third = build_authored_parent(tmp_path / "scheduled", source.env.world_ids)
-        third.restore_completed(second.completed_transport())
-        assert third.env.get_affordance_positions() == layout
-
 
 class TestPopulationCheckpointing:
     @pytest.fixture
@@ -223,7 +287,7 @@ class TestPopulationCheckpointing:
         source, _ = resumed
         checkpoint = source.completed_transport()["population_state"]
         assert set(checkpoint) == POPULATION_CHECKPOINT_KEYS
-        assert checkpoint["version"] == 9
+        assert checkpoint["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
 
     def test_population_checkpoint_preserves_network_weights(self, resumed):
         source, target = resumed
@@ -246,12 +310,12 @@ class TestPopulationCheckpointing:
 
 
 class TestCurriculumCheckpointing:
-    def test_curriculum_checkpoint_preserves_agent_stages(self):
-        source = event_curriculum(lanes=3, dwell=10)
+    def test_curriculum_checkpoint_preserves_independent_lane_clocks(self):
+        source = event_curriculum(lanes=3)
         commit(source, *(outcome(lane=lane, steps=steps) for lane, steps in enumerate((10, 5, 2))))
         before = [source.get_stage_info(lane) for lane in range(3)]
-        assert len({item["current_stage"] for item in before}) > 1
-        target = event_curriculum(lanes=3, dwell=10)
+        assert [item["steps_at_stage"] for item in before] == [10, 5, 2]
+        target = event_curriculum(lanes=3)
         target.load_state(source.checkpoint_state())
         assert [target.get_stage_info(lane) for lane in range(3)] == before
 
@@ -260,7 +324,9 @@ class TestCurriculumCheckpointing:
         for batch in range(1, 11):
             commit(source, *(outcome(lane=lane, batch=batch, extrinsic=lane + batch) for lane in range(2)))
         state = source.checkpoint_state()
-        assert len(state["completion"]["events"]) == 20
+        assert [row["identity"] for row in state["completion"]["last_commit"]] == [(10, 0), (10, 1)]
+        assert [row["event"]["reward_extrinsic"] for row in state["completion"]["metrics"]] == [10.0, 11.0]
+        assert [lane["episodes_at_stage"] for lane in state["completion"]["lanes"]] == [10, 10]
         target = event_curriculum(lanes=2)
         target.load_state(state)
         from tests.test_townlet.unit.population.test_vectorized_population import _assert_recursive_state_equal
@@ -277,6 +343,7 @@ class TestExplorationCheckpointing:
     def test_adaptive_intrinsic_exploration_checkpoint_completeness(self, cpu_device, basic_env):
         """AdaptiveIntrinsicExploration should save all required state for restoration."""
         exploration = AdaptiveIntrinsicExploration(
+            cardinality=1,
             obs_dim=basic_env.observation_dim,
             embed_dim=128,
             initial_intrinsic_weight=1.0,
@@ -318,6 +385,7 @@ class TestExplorationCheckpointing:
     def test_exploration_checkpoint_preserves_epsilon_decay(self, cpu_device, basic_env):
         """Epsilon decay progression should be preserved across checkpoint cycle."""
         exploration1 = AdaptiveIntrinsicExploration(
+            cardinality=1,
             obs_dim=basic_env.observation_dim,
             embed_dim=128,
             epsilon_start=1.0,
@@ -340,6 +408,7 @@ class TestExplorationCheckpointing:
 
         # Create new exploration and load
         exploration2 = AdaptiveIntrinsicExploration(
+            cardinality=1,
             obs_dim=basic_env.observation_dim,
             embed_dim=128,
             epsilon_start=1.0,  # Fresh start
@@ -380,8 +449,9 @@ def completed_demo(tmp_path):
         max_episodes=7,
     ) as runner:
         runner.run()
-        path = runner.checkpoint_dir / "checkpoint_ep00007.pt"
-        yield runner, path
+        publication = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
+        assert publication is not None and publication.next_episode == 7
+        yield runner, publication.path
 
 
 def _new_checkpoint_receiver(producer):
@@ -389,7 +459,7 @@ def _new_checkpoint_receiver(producer):
         config_dir=producer.config_dir,
         world_roster=producer.world_roster,
         checkpoint_dir=producer.checkpoint_dir,
-        db_path=producer.checkpoint_dir.parent / "receiver.db",
+        db_path=producer.db_path,
         level_name=LEVEL_NAME,
         max_episodes=7,
     )
@@ -403,19 +473,37 @@ class TestRunnerCheckpointing:
         checkpoint = torch.load(path, weights_only=False)
         assert set(checkpoint) == DEMO_CHECKPOINT_KEYS
         assert checkpoint["version"] == CHECKPOINT_FORMAT_VERSION
+        assert "affordance_layout" not in checkpoint
         assert checkpoint["native_boundary"]["kind"] == "COMPLETED"
         assert checkpoint["population_state"]["q_network"]
-        assert checkpoint["curriculum_state"]["completion"]["events"]
+        assert checkpoint["curriculum_state"]["completion"]["last_commit"]
 
-    def test_runner_refuses_resume_on_variables_hash_mismatch(self, completed_demo):
+    def test_runner_refuses_previous_checkpoint_format(self, completed_demo, tmp_path):
+        producer, path = completed_demo
+        checkpoint = torch.load(path, weights_only=False)
+        checkpoint["version"] = 26
+        directory = tmp_path / "old-layout-format"
+        write_unbound_checkpoint(producer, path, checkpoint, directory)
+
+        with _new_checkpoint_receiver(producer) as target:
+            target.checkpoint_dir = directory
+            with pytest.raises(ValueError, match="Unsupported checkpoint version: 26"):
+                target.run()
+
+    def test_runner_refuses_resume_on_variables_hash_mismatch(self, completed_demo, tmp_path):
         producer, path = completed_demo
         checkpoint = torch.load(path, weights_only=False)
         assert checkpoint["variables_hash"] == producer.compiled.variables_hash
         checkpoint["variables_hash"] = "deadbeef" * 8
-        torch.save(checkpoint, path)
-        persist_checkpoint_digest(path)
+        # A coherent but different source must reach the receiving universe's named gate.
+        checkpoint["native_boundary"]["world_state"]["execution_identity"] = world_execution_identity(
+            resume_gate_hash(checkpoint), producer.world_roster, checkpoint["run_identity"]["seed"]
+        )
+        directory = tmp_path / "invalid-variables"
+        write_unbound_checkpoint(producer, path, checkpoint, directory)
 
         with _new_checkpoint_receiver(producer) as target:
+            target.checkpoint_dir = directory
             with pytest.raises(ValueError, match="variables_hash mismatch"):
                 target.run()
             assert target.current_episode == 0
@@ -470,7 +558,7 @@ class TestCheckpointRoundTrip:
         from tests.test_townlet.unit.population.test_vectorized_population import _assert_recursive_state_equal
 
         source, target = resumed_scheduled_parents(tmp_path)
-        assert target.env.get_affordance_positions() == source.env.get_affordance_positions()
+        assert torch.equal(target.env.affordance_positions, source.env.affordance_positions)
         assert dict(target.env.accepted_episode_seqs) == dict(source.env.accepted_episode_seqs)
         _assert_recursive_state_equal(source.population.curriculum.checkpoint_state(), target.population.curriculum.checkpoint_state())
         assert target.population.replay_buffer.retained_transitions == source.population.replay_buffer.retained_transitions == 3
@@ -489,7 +577,7 @@ class TestVariableMeterCheckpoints:
     @pytest.fixture
     def four_meter(self, task001_env_4meter):
         env = task001_env_4meter
-        worlds = tuple(f"meter-{i}" for i in range(env.level.training.population.size))
+        worlds = tuple(f"meter-{i}" for i in range(env.level.run.identity.worlds))
         parent = build_authored_parent(env.config_pack_path, worlds, level_name=env.level_name)
         parent.enter()
         with controlled_action_schedule(parent.runtime, parent.env, [("WAIT",) * len(worlds)]):
@@ -499,7 +587,7 @@ class TestVariableMeterCheckpoints:
 
     def test_checkpoint_includes_meter_metadata(self, four_meter):
         state = four_meter.completed_transport()["population_state"]
-        assert state["version"] == 9
+        assert state["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
         metadata = state["universe_metadata"]
         assert metadata["meter_count"] == 4
         assert metadata["observation_schema_hash"] == four_meter.env.level.observation_schema_hash
@@ -581,23 +669,22 @@ class TestVariableMeterCheckpoints:
         bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
 
         universe = compile_universe(pack, primary_level=primary_level)
-        training = universe.effective_run.training
-        loop = training.training_loop
-        worlds = tuple(f"level-{lane}" for lane in range(training.population.size))
+        worlds = tuple(f"level-{lane}" for lane in range(universe.get_level(primary_level).run.identity.worlds))
 
-        def parent(level):
+        def parent(level_name):
+            level = universe.get_level(level_name)
             return make_configured_parent(
                 universe,
                 worlds,
-                universe.effective_run.exploration,
-                level_name=level,
-                train_frequency=loop.train_frequency,
-                batch_size=training.replay_buffer.batch_size,
-                sequence_length=loop.sequence_length,
-                max_grad_norm=loop.max_grad_norm,
-                max_episodes=loop.max_episodes,
-                horizon=loop.max_steps_per_episode,
-                min_transitions=training.replay_buffer.min_size,
+                universe.exploration_policy_for_level(level_name),
+                level_name=level_name,
+                train_frequency=level.learner.update.train_frequency,
+                batch_size=level.learner.replay.batch_size,
+                sequence_length=1,
+                max_grad_norm=level.learner.update.max_grad_norm,
+                max_episodes=level.run.identity.episodes,
+                horizon=level.curriculum.curriculum.episode.time_limit,
+                min_transitions=level.learner.replay.min_size,
             )
 
         source, target = parent(primary_level), parent(selected_level)
@@ -615,6 +702,8 @@ class TestVariableMeterCheckpoints:
         state["q_network"][first] = torch.full_like(state["q_network"][first], 7)
         before = deepcopy(target.population.q_network.state_dict())
         with pytest.raises(ValueError, match="observation_schema_hash mismatch"):
+            target.population.validate_native_checkpoint_data(state, mode="completed_boundary")
+        with pytest.raises(ValueError, match="checkpoint world identity disagrees with the receiving environment"):
             target.restore_completed(checkpoint)
         assert target.env.world_phase == "fresh-bound"
         assert all(torch.equal(value, before[key]) for key, value in target.population.q_network.state_dict().items())
@@ -631,7 +720,7 @@ class TestVariableMeterCheckpoints:
 class TestDemoRunnerResourceManagement:
     """Test DemoRunner context manager and resource cleanup (QUICK-002)."""
 
-    def test_runner_closes_database_on_context_exit(self, tmp_path, cpu_device, config_pack_factory):
+    def test_runner_closes_database_on_context_exit(self, tmp_path, cpu_device, config_pack_factory, monkeypatch):
         """DemoRunner should close database when exiting context manager."""
         checkpoint_dir = tmp_path / "checkpoints"
         checkpoint_dir.mkdir()
@@ -646,16 +735,21 @@ class TestDemoRunnerResourceManagement:
             world_roster=WorldRosterDeclaration(tuple(f"cleanup-{lane}" for lane in range(8))),
             level_name=LEVEL_NAME,
         ) as runner:
-            # Database should be open
-            assert hasattr(runner, "db")
-            assert runner.db.conn is not None
-            # Store connection reference
-            conn = runner.db.conn
+            assert not runner.db_path.exists()
+            connections = []
+            open_outputs = runner._open_training_outputs
 
-        # After exiting context, connection should be closed
-        # SQLite connection has no is_closed() but we can check it raises
+            def observe_open():
+                open_outputs()
+                assert runner.db.conn.execute("SELECT 1").fetchone()[0] == 1
+                connections.append(runner.db.conn)
+
+            monkeypatch.setattr(runner, "_open_training_outputs", observe_open)
+            runner.run()
+
+        (connection,) = connections
         with pytest.raises(sqlite3.ProgrammingError, match="closed"):
-            conn.execute("SELECT 1")
+            connection.execute("SELECT 1")
 
     def test_runner_cleanup_is_idempotent(self, tmp_path, cpu_device, config_pack_factory):
         """Calling _cleanup() multiple times should be safe."""

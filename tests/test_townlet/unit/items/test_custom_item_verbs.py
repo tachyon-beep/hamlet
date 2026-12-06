@@ -2,7 +2,8 @@
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemCustomCommand,
     ItemInteractionsConfig,
@@ -11,7 +12,6 @@ from townlet.config.items_config import (
     build_item_command_action_name,
 )
 from townlet.items.action_handlers import ItemActionHandler
-from townlet.items.manager import ItemManager
 
 
 class _Action:
@@ -83,7 +83,14 @@ def _catalog_with_custom() -> ItemsCatalogConfig:
 
 def test_custom_item_verbs_masking_and_dispatch():
     catalog = _catalog_with_custom()
-    manager = ItemManager(catalog=catalog, num_worlds=2, substrate=make_grid2d_substrate(), items_per_world=4, device="cpu", symbols=None)
+    manager = make_item_manager(
+        catalog=catalog,
+        world_context=item_world_context(2),
+        substrate=make_grid2d_substrate(),
+        items_per_world=4,
+        device="cpu",
+        symbols=None,
+    )
     inventory = manager.inventory
     executor = _CommandExecutorStub()
     vfs_registry = _VFSRegistryStub()

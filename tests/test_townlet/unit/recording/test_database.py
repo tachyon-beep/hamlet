@@ -8,6 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+
 
 class TestDatabaseRecording:
     """Test database methods for recording metadata."""
@@ -48,10 +50,15 @@ class TestDatabaseRecording:
                 intrinsic_weight=0.3,
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3)},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={"Bed": 15},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             db.insert_recording(
@@ -99,10 +106,15 @@ class TestDatabaseRecording:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             db.insert_recording(
@@ -159,10 +171,15 @@ class TestDatabaseRecording:
                     intrinsic_weight=1.0,
                     timestamp=time.time(),
                     affordance_layout={},
+                    substrate=make_recording_grid([8, 8]),
+                    meter_names=TEST_METER_NAMES,
                     affordance_visits={},
                     custom_action_uses={},
+                    terminal_id="test_terminal",
+                    terminal_outcome="failure",
                     completion_reason="authored_terminal",
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 db.insert_recording(
                     episode_id=i * 100,
@@ -207,10 +224,15 @@ class TestDatabaseRecording:
                         intrinsic_weight=1.0,
                         timestamp=time.time(),
                         affordance_layout={},
+                        substrate=make_recording_grid([8, 8]),
+                        meter_names=TEST_METER_NAMES,
                         affordance_visits={},
                         custom_action_uses={},
+                        terminal_id="test_terminal",
+                        terminal_outcome="failure",
                         completion_reason="authored_terminal",
                         shaping_reward=0.0,
+                        composition_reward=0.0,
                     )
                     db.insert_recording(
                         episode_id=episode_id,
@@ -252,10 +274,15 @@ class TestDatabaseRecording:
                     intrinsic_weight=1.0,
                     timestamp=time.time(),
                     affordance_layout={},
+                    substrate=make_recording_grid([8, 8]),
+                    meter_names=TEST_METER_NAMES,
                     affordance_visits={},
                     custom_action_uses={},
+                    terminal_id="test_terminal",
+                    terminal_outcome="failure",
                     completion_reason="authored_terminal",
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 db.insert_recording(
                     episode_id=i * 100,
@@ -297,10 +324,15 @@ class TestDatabaseRecording:
                     intrinsic_weight=1.0,
                     timestamp=time.time(),
                     affordance_layout={},
+                    substrate=make_recording_grid([8, 8]),
+                    meter_names=TEST_METER_NAMES,
                     affordance_visits={},
                     custom_action_uses={},
+                    terminal_id="test_terminal",
+                    terminal_outcome="failure",
                     completion_reason="authored_terminal",
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 db.insert_recording(
                     episode_id=i,
@@ -344,10 +376,15 @@ class TestDatabaseRecording:
                     intrinsic_weight=1.0,
                     timestamp=time.time(),
                     affordance_layout={},
+                    substrate=make_recording_grid([8, 8]),
+                    meter_names=TEST_METER_NAMES,
                     affordance_visits={},
                     custom_action_uses={},
+                    terminal_id="test_terminal",
+                    terminal_outcome="failure",
                     completion_reason="authored_terminal",
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 db.insert_recording(
                     episode_id=i,

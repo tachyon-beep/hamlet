@@ -26,6 +26,8 @@ import torch
 from townlet.config.exploration_policy import STRATEGIES, ResolvedExplorationPolicy, Strategy
 from townlet.exploration.rng_custody import RNGCurrentToken, RNGOperation, RNGParticipant, process_rng_domain
 
+# v2: the descriptor no longer carries `seed_policy` (one home per fact).
+WORLD_CURIOSITY_RNG_SCHEMA = "world-curiosity-rng-v2"
 WORLD_SEED_COMPONENTS = ("model_init", "target", "predictor", "service")
 
 
@@ -183,34 +185,28 @@ class WorldCuriosityDescriptor:
     legacy stream ownership; it does not pretend to derive private world seeds.
     """
 
-    schema_version: Literal[1]
+    schema_version: Literal[2]
     scope: Literal["shared", "per_world"]
     provider_kind: Strategy
     provider_parameter_hash: str
     observation_dim: int
     action_dim: int
     world_ids: tuple[str, ...]
-    seed_policy: Literal["legacy_shared_v1", "world_id_derived_v1"]
     service_clock_unit: Literal["vector_tick", "world_eligible_admission"]
-    origin: Literal["authored", "bac-options-v1"]
     guarantee: Literal["shared_population_state", "world_id_owned_state"]
     training_seed: int
     seeds: Mapping[str, Mapping[str, int]]
 
     def __post_init__(self) -> None:
-        if type(self.schema_version) is not int or self.schema_version != 1:
+        if type(self.schema_version) is not int or self.schema_version != 2:
             raise ValueError("unsupported world curiosity descriptor schema")
         if self.scope not in ("shared", "per_world") or self.provider_kind not in STRATEGIES:
             raise ValueError("invalid world curiosity scope/provider")
-        expected = ("legacy_shared_v1", "vector_tick", "shared_population_state")
+        expected = ("vector_tick", "shared_population_state")
         if self.scope == "per_world":
-            expected = ("world_id_derived_v1", "world_eligible_admission", "world_id_owned_state")
-        if (self.seed_policy, self.service_clock_unit, self.guarantee) != expected:
-            raise ValueError("world curiosity descriptor ownership/seed/clock guarantee disagrees")
-        if self.origin not in ("authored", "bac-options-v1"):
-            raise ValueError("invalid world curiosity origin")
-        if self.scope == "per_world" and self.origin != "authored":
-            raise ValueError("private curiosity requires an explicit declaration")
+            expected = ("world_eligible_admission", "world_id_owned_state")
+        if (self.service_clock_unit, self.guarantee) != expected:
+            raise ValueError("world curiosity descriptor ownership/clock guarantee disagrees")
         if (
             not isinstance(self.provider_parameter_hash, str)
             or len(self.provider_parameter_hash) != 64
@@ -296,16 +292,14 @@ class WorldCuriosityDescriptor:
                 for world_id in world_ids
             }
         return cls(
-            schema_version=1,
+            schema_version=2,
             scope=policy.curiosity_scope,
             provider_kind=policy.strategy,
             provider_parameter_hash=_hash(dict(policy.provider_parameters)),
             observation_dim=observation_dim,
             action_dim=action_dim,
             world_ids=world_ids,
-            seed_policy=policy.seed_policy,
             service_clock_unit=policy.service_clock_unit,
-            origin=policy.scope_origin,
             guarantee=policy.scope_guarantee,
             training_seed=training_seed,
             seeds=seeds,
@@ -322,9 +316,7 @@ class WorldCuriosityDescriptor:
             "world_ids": list(self.world_ids),
             "canonical_world_ids": list(self.canonical_world_ids),
             "world_binding_hash": self.world_binding_hash,
-            "seed_policy": self.seed_policy,
             "service_clock_unit": self.service_clock_unit,
-            "origin": self.origin,
             "guarantee": self.guarantee,
             "training_seed": self.training_seed,
             "seeds": {world_id: dict(streams) for world_id, streams in self.seeds.items()},
@@ -334,7 +326,7 @@ class WorldCuriosityDescriptor:
     def from_dict(cls, payload: Mapping[str, Any]) -> WorldCuriosityDescriptor:
         required = set(
             "schema_version scope provider_kind provider_parameter_hash observation_dim action_dim world_ids canonical_world_ids "
-            "world_binding_hash seed_policy service_clock_unit origin guarantee training_seed seeds".split()
+            "world_binding_hash service_clock_unit guarantee training_seed seeds".split()
         )
         if set(payload) != required:
             raise ValueError("world curiosity descriptor requires a complete versioned field set")
@@ -425,7 +417,7 @@ def _keys(value: Any, required: set[str], name: str) -> None:
 def _identity(descriptor: WorldCuriosityDescriptor) -> dict[str, Any]:
     return {
         name: getattr(descriptor, name)
-        for name in ("scope", "provider_kind", "provider_parameter_hash", "observation_dim", "action_dim", "seed_policy", "training_seed")
+        for name in ("scope", "provider_kind", "provider_parameter_hash", "observation_dim", "action_dim", "training_seed")
     }
 
 
@@ -676,7 +668,7 @@ class WorldRNGState:
         _keys(state, {"schema", "descriptor", "world_id", "cuda_devices", "components"}, "RNG snapshot")
         if (
             type(state["schema"]) is not str
-            or state["schema"] != "world-curiosity-rng-v1"
+            or state["schema"] != WORLD_CURIOSITY_RNG_SCHEMA
             or not _same(state["descriptor"], _identity(descriptor))
         ):
             raise ValueError("RNG snapshot schema/descriptor identity disagrees")
@@ -736,7 +728,7 @@ class WorldRNGState:
             dict[str, Any],
             _owned(
                 {
-                    "schema": "world-curiosity-rng-v1",
+                    "schema": WORLD_CURIOSITY_RNG_SCHEMA,
                     "descriptor": _identity(self._descriptor),
                     "world_id": self._world_id,
                     "cuda_devices": self._cuda_devices,

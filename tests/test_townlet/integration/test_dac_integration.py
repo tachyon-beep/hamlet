@@ -60,8 +60,8 @@ def test_intrinsic_rewards_integration(rnd_training_parent):
     torch.testing.assert_close(components["provider_intrinsic_raw"], state.intrinsic_rewards)
     torch.testing.assert_close(components["runtime_intrinsic_scale"], torch.ones(4))
     # The model_config drive authors a 0.1 base weight for this level.
-    torch.testing.assert_close(components["intrinsic"], state.intrinsic_rewards * 0.1 * ticks[0].info["intrinsic_weight"])
-    torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
+    torch.testing.assert_close(components["intrinsic"], (state.intrinsic_rewards * 0.1 * ticks[0].info["intrinsic_weight"]).double())
+    torch.testing.assert_close(state.rewards.double(), sum(components[key] for key in ("extrinsic", "intrinsic", "shaping", "composition")))
 
 
 def test_affordance_history_tracking_last_action(compile_universe, test_config_pack_path, cpu_device):
@@ -72,10 +72,10 @@ def test_affordance_history_tracking_last_action(compile_universe, test_config_p
     interact_id = _interact_action_id(env)
     wait_id = _wait_action_id(env)
 
-    sleep_pos = env.affordances.get("SLEEP")
+    sleep_pos = env.affordance_layout.get("SLEEP")
     assert sleep_pos is not None, "SLEEP affordance must exist in L0_test"
     targets = env.positions.clone()
-    targets[0] = sleep_pos
+    targets[0] = sleep_pos[0]
     walk_to_positions(env, step, targets)
 
     actions = torch.tensor([interact_id, wait_id], device=cpu_device)
@@ -92,10 +92,10 @@ def test_affordance_history_tracking_streaks(compile_universe, test_config_pack_
     env, step = start_vector_action_episode(universe, level=LEVEL_NAME, worlds=tuple(f"dac-{i}" for i in range(1)))
 
     interact_id = _interact_action_id(env)
-    sleep_pos = env.affordances.get("SLEEP")
+    sleep_pos = env.affordance_layout.get("SLEEP")
     assert sleep_pos is not None
     targets = env.positions.clone()
-    targets[0] = sleep_pos
+    targets[0] = sleep_pos[0]
     walk_to_positions(env, step, targets)
 
     actions = torch.tensor([interact_id], device=cpu_device)
@@ -127,13 +127,17 @@ def test_affordance_history_tracking_unique_count(compile_universe, test_config_
 def test_affordance_history_tracking_reset(tmp_path, test_config_pack_path):
     parent = start_pack_parent(test_config_pack_path, tmp_path / "history", LEVEL_NAME, ("sleep-history",))
     env = parent.env
-    walk_training_lanes(parent, env.affordances["SLEEP"].reshape(1, 2))
+    walk_training_lanes(parent, env.affordance_layout["SLEEP"].reshape(1, 2))
     step_named_actions(parent, ("INTERACT",))
     assert env._get_unique_affordances_used().tolist() == [1]
     parent.complete()
     parent.enter(batch=1)
     assert all(a is None for a in env._get_last_action_affordances())
-    assert env._get_affordance_streaks() == {}
+    streaks = env._get_affordance_streaks()
+    assert streaks.keys() == env.affordance_slots.keys()
+    for counts in streaks.values():
+        assert counts.shape == (env.num_agents,)
+        assert torch.count_nonzero(counts).item() == 0
     assert torch.all(env._get_unique_affordances_used() == 0)
 
 

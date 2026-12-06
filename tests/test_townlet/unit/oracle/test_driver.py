@@ -49,8 +49,8 @@ def test_driver_writes_a_loadable_trace(tmp_path: Path, monkeypatch: pytest.Monk
     observed = []
     step = ManualPhysicalSession.step
 
-    def observe(session, *, accepted, actions, depletion_multiplier):
-        result = step(session, accepted=accepted, actions=actions, depletion_multiplier=depletion_multiplier)
+    def observe(session, *, accepted, actions):
+        result = step(session, accepted=accepted, actions=actions)
         assert result.accepted is accepted
         assert result.receipt.kind == "manual_physical_step"
         assert result.receipt.accepted is accepted
@@ -91,7 +91,8 @@ def test_driver_writes_a_loadable_trace(tmp_path: Path, monkeypatch: pytest.Monk
     # Provenance hashes: shared universe hashes plus the selected level's hashes.
     assert trace.hashes["vfs_hash"]
     assert trace.hashes["observation_schema_hash"]
-    assert "training_hash" in trace.hashes
+    assert trace.hashes["learner_hash"]
+    assert trace.hashes["run_hash"]
     # FIX 5: the driver records the code root it actually imported townlet
     # from, so the harness can catch a failed PYTHONPATH injection.
     assert trace.code_root
@@ -213,10 +214,15 @@ def test_scripted_action_illegal_in_actual_predecessor_refuses(tmp_path):
 def test_final_terminal_vector_succeeds_and_next_vector_refuses(tmp_path):
     pack = tmp_path / "pack"
     shutil.copytree("configs/test/model_config", pack)
-    training = pack / "levels" / "L0_test" / "training.yaml"
+    training = pack / "levels" / "L0_test" / "curriculum.yaml"
     source = training.read_text()
-    assert "max_steps_per_episode: 1000" in source
-    training.write_text(source.replace("max_steps_per_episode: 1000", "max_steps_per_episode: 2"))
+    assert "time_limit: 1000" in source
+    training.write_text(source.replace("time_limit: 1000", "time_limit: 2"))
+    # A declared terminal ends both worlds on step two: energy is lethal at zero. The step cap ends nothing.
+    bars = pack / "levels" / "L0_test" / "bars.yaml"
+    declared = bars.read_text()
+    assert declared.count("passive: 0.01") == 1
+    bars.write_text(declared.replace("passive: 0.01", "passive: 0.5"))
     universe = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
     wait_id = universe.get_level("L0_test").runtime_action_space.action_ids["WAIT"]
 

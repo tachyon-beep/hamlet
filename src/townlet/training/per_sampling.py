@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 
-from townlet.training.replay_contract import SamplingReceipt
+from townlet.training.replay_contract import ModeSamplingReceipt
 
 SUCCESSIVE = "successive_without_replacement"
 INDEPENDENT = "independent_with_replacement"
@@ -97,7 +97,7 @@ def _prepare(
     return scores, probabilities, beta_value
 
 
-def _receipt(scores: np.ndarray, indices: np.ndarray, beta: float, mode: str) -> SamplingReceipt:
+def _receipt(scores: np.ndarray, indices: np.ndarray, beta: float, mode: str) -> ModeSamplingReceipt:
     population, batch = len(scores), len(indices)
     if mode == INDEPENDENT:
         conditional = _probabilities(scores, np.arange(population, dtype=np.int64))[indices].copy()
@@ -114,7 +114,7 @@ def _receipt(scores: np.ndarray, indices: np.ndarray, beta: float, mode: str) ->
     else:
         tail = np.arange(batch - 1, -1, -1, dtype=np.float64)
         weights = _final_weights(_log_weights(conditional, population, tail, mode), beta, indices)
-    return SamplingReceipt(indices, weights, population, conditional, mode, "transition", WEIGHT_RULES[mode])
+    return ModeSamplingReceipt(indices, weights, population, conditional, "transition", WEIGHT_RULES[mode], mode=mode)
 
 
 def _sample(
@@ -126,7 +126,7 @@ def _sample(
     choice: Callable[..., Any],
     global_legacy: bool,
     weight_dtype: np.dtype,
-) -> SamplingReceipt:
+) -> ModeSamplingReceipt:
     scores, probabilities, beta_value = _prepare(priorities, alpha, beta, batch_size, mode, weight_dtype)
     if mode == INDEPENDENT or global_legacy:
         indices = np.asarray(choice(len(scores), batch_size, p=probabilities, replace=mode == INDEPENDENT), dtype=np.int64)
@@ -146,18 +146,18 @@ def _sample(
 
 def sample_units(
     priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int, mode: str, rng: np.random.Generator
-) -> SamplingReceipt:
+) -> ModeSamplingReceipt:
     """Sample with an explicit caller-owned Generator and owned float64 receipt."""
     if not isinstance(rng, np.random.Generator):
         raise ValueError("PER rng must be an explicit numpy.random.Generator")
     return _sample(priorities, alpha, beta, batch_size, mode, rng.choice, False, np.dtype(np.float64))
 
 
-def sample_legacy_units(priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int) -> SamplingReceipt:
+def sample_legacy_units(priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int) -> ModeSamplingReceipt:
     """Preserve global NumPy successive selection, with the corrected estimator."""
     return _sample(priorities, alpha, beta, batch_size, SUCCESSIVE, np.random.choice, True, np.dtype(np.float64))
 
 
-def sample_legacy_float32_units(priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int) -> SamplingReceipt:
+def sample_legacy_float32_units(priorities: np.ndarray, *, alpha: float, beta: float, batch_size: int) -> ModeSamplingReceipt:
     """Preflight legacy dictionary transport before drawing; keep the receipt64."""
     return _sample(priorities, alpha, beta, batch_size, SUCCESSIVE, np.random.choice, True, np.dtype(np.float32))

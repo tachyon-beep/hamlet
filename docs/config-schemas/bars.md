@@ -25,9 +25,8 @@ status: current as of 2026-08-12 (WS-1(e), PDR-0016)
 > correctly described. The undocumented seventh is the compiled **`clamp_and_validate` bounds
 > program** — `compile_vtc_bounds_clamps_with_phase_graph` (`vfs/vtc.py`), run by `_run_bounds_clamps`
 > (`vfs/transition_schedule.py:186`). It genuinely executes every step: `clamp_and_validate`
-> sits between `apply_threshold_cascades` and `evaluate_terminal_conditions` in the phase graph
-> (`vfs/transition_graph.py:21`), which is exactly the span
-> `vectorized_env.py:1253` runs via `phases_between(...)`.
+> is the last transition phase. The environment runs it after `apply_threshold_cascades`,
+> scheduled effects and `apply_transition_rules`, before profile expressions and terminal checks.
 >
 > This is **honest staleness, not a false claim**: the file self-dates to 2026-08-12, and the
 > seventh site landed 2026-08-22 in `cd3557b6` ("clamp_and_validate carries compiled bounds
@@ -91,9 +90,12 @@ bars:
 | `depletion.passive` | float | Drain per tick, applied **after** interactions within a step |
 | `depletion.move` | float | Drain per movement action |
 | `depletion.interact` | float | Drain per INTERACT action |
-| `recovery.natural` | float | Recovery per tick (usually `0.0`) |
+| `recovery.natural` | float | Recovery per active tick, added to the meter after scaled passive drain and before clamping and cascades |
 | `bounds.min` / `bounds.max` | float | Enforced floor and ceiling — see below. `max` must be `> min` |
-| `bounds.lethal_min` / `lethal_max` | bool | Whether reaching that bound is a terminal condition |
+| `bounds.lethal_min` / `lethal_max` | bool | Lower to `<meter>_lethal_min` / `<meter>_lethal_max`, failure terminals that pay zero and take precedence over same-step authored terminals |
+
+Lethal flags remain part of the meter declaration and its observation token. See
+[terminal ordering and payment](terminals.md#precedence-and-payment).
 
 ### `cascades[]`
 

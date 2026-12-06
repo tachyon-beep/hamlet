@@ -1,8 +1,0 @@
-{
-  "subject": "1216c5ead3773174d643fd5cada73435e96e3ebc1687e33a7f23c56e4db4c2cc",
-  "tree": "8d9d4bfd41169e60bc787aa4b05dd452669f3ea2",
-  "reviewer": "/root/independent_indexed02",
-  "scope": "Replayed genuine B6 observation and 525 field, archive and early-completion controls. Scope covers ordinary flat/PER serialize and mutation of returned observations only. Cold/dynamic probes on the distinct ef600b product tree remain complementary.",
-  "disposition": "Accept bounded source and controls for formal P4.",
-  "limits": "No additional physical execution during this review. Source review and terminal adjudication are separate."
-}

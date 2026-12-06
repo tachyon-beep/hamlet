@@ -1,7 +1,0 @@
-Traceback (most recent call last):
-  File "/home/john/hamlet/runs/pw04-step1/nyx-h10-physical-xWqGPqB6/h10.py", line 118, in <module>
-    data=exercise(*sys.argv[1:4])
-  File "/home/john/hamlet/runs/pw04-step1/nyx-h10-physical-xWqGPqB6/h10.py", line 104, in exercise
-    assert not owner._replay_healthy and owner._replay_revision==original_revision+1 and torch.equal(owner.observations.cpu(),before)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError

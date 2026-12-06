@@ -15,6 +15,10 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.recording_config import recording_config
+from townlet.environment.reward_ledger import derive_composition
+
 
 def _stop_writer_for_queue_inspection(recorder):
     """Give the test sole ownership of queue entries before capture begins."""
@@ -23,6 +27,8 @@ def _stop_writer_for_queue_inspection(recorder):
     assert not recorder.writer_thread.is_alive()
     assert recorder.writer.running is False
     assert recorder.queue.unfinished_tasks == 0
+    # The consumer closed its queue. Capture into a fresh queue owned by the test.
+    recorder.queue = queue.Queue(maxsize=recorder.queue.maxsize)
 
 
 def _take_queue_item(recorder):
@@ -41,7 +47,7 @@ class TestEpisodeRecorder:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             # Mock minimal dependencies
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -64,7 +70,7 @@ class TestEpisodeRecorder:
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -89,6 +95,7 @@ class TestEpisodeRecorder:
                 q_values=None,
                 extrinsic_reward=0.85,
                 shaping_reward=0.0,
+                composition_reward=derive_composition(1.0, 0.85, 0.15, 0.0),
             )
 
             # Verify item added to queue
@@ -117,7 +124,7 @@ class TestEpisodeRecorder:
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -141,6 +148,7 @@ class TestEpisodeRecorder:
                 done=False,
                 extrinsic_reward=0.85,
                 shaping_reward=0.0,
+                composition_reward=derive_composition(1.0, 0.85, 0.15, 0.0),
             )
 
             # Get recorded step
@@ -164,7 +172,7 @@ class TestEpisodeRecorder:
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -191,6 +199,7 @@ class TestEpisodeRecorder:
                 action_masks=action_masks,
                 extrinsic_reward=0.75,
                 shaping_reward=0.0,
+                composition_reward=derive_composition(0.8, 0.75, 0.05, 0.0),
             )
 
             item = _take_queue_item(recorder).frame
@@ -209,7 +218,7 @@ class TestEpisodeRecorder:
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -234,6 +243,7 @@ class TestEpisodeRecorder:
                 interaction_progress=0.33,
                 extrinsic_reward=0.4,
                 shaping_reward=0.0,
+                composition_reward=derive_composition(0.5, 0.4, 0.1, 0.0),
             )
 
             item = _take_queue_item(recorder).frame
@@ -255,7 +265,7 @@ class TestEpisodeRecorder:
         env = parent.env
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -266,12 +276,14 @@ class TestEpisodeRecorder:
 
             _stop_writer_for_queue_inspection(recorder)
 
-            walk_training_lanes(parent, env.affordances["SLEEP"].expand_as(env.positions))
+            walk_training_lanes(parent, env.affordance_layout["SLEEP"])
             expected = []
             for i in range(3):
                 interact_action = env.action_ids["INTERACT"]
                 result = step_named_actions(parent, ("INTERACT",))
-                reward, done, info = result.rewards, result.dones, result.info
+                total = result.rewards[0].item()
+                components = result.info["reward_components"]
+                extrinsic, intrinsic, shaping = (float(components[name][0]) for name in ("extrinsic", "intrinsic", "shaping"))
                 expected.append((env.time_of_day, env.interaction_progress[0].item() / 10.0))
 
                 # Record step with temporal state
@@ -280,13 +292,14 @@ class TestEpisodeRecorder:
                     positions=env.positions[0],
                     meters=env.meters[0],
                     action=interact_action,
-                    reward=reward[0].item(),
-                    intrinsic_reward=float(info["reward_components"]["intrinsic"][0].item()),
-                    done=done[0].item(),
+                    reward=total,
+                    intrinsic_reward=intrinsic,
+                    done=result.dones[0].item(),
                     time_of_day=env.time_of_day,
                     interaction_progress=env.interaction_progress[0].item() / 10.0,  # Normalized
-                    extrinsic_reward=float(info["reward_components"]["extrinsic"][0].item()),
-                    shaping_reward=float(info["reward_components"]["shaping"][0].item()),
+                    extrinsic_reward=extrinsic,
+                    shaping_reward=shaping,
+                    composition_reward=derive_composition(total, extrinsic, intrinsic, shaping),
                 )
 
             # Verify 3 steps recorded with temporal state
@@ -306,7 +319,7 @@ class TestEpisodeRecorder:
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            config = {"max_queue_size": 100}
+            config = recording_config(max_queue_size=100)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -328,10 +341,15 @@ class TestEpisodeRecorder:
                 intrinsic_weight=0.5,
                 timestamp=1699123456.78,
                 affordance_layout={"Bed": (2, 3)},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={"Bed": 5},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             ticket = recorder.finish_episode(metadata)
@@ -356,7 +374,7 @@ class TestEpisodeRecorder:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             # Very small queue
-            config = {"max_queue_size": 2}
+            config = recording_config(max_queue_size=2)
 
             recorder = EpisodeRecorder(
                 config=config,
@@ -381,6 +399,7 @@ class TestEpisodeRecorder:
                 done=False,
                 extrinsic_reward=1.0,
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
             recorder.record_step(
                 step=1,
@@ -392,6 +411,7 @@ class TestEpisodeRecorder:
                 done=False,
                 extrinsic_reward=1.0,
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             # Queue is full (size=2)
@@ -411,6 +431,7 @@ class TestEpisodeRecorder:
                             done=False,
                             extrinsic_reward=1.0,
                             shaping_reward=0.0,
+                            composition_reward=0.0,
                         )
                         is None
                     )
@@ -452,6 +473,7 @@ class TestEpisodeRecorder:
                     done=False,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 is None
             )
@@ -484,6 +506,7 @@ class TestEpisodeRecorder:
                     done=False,
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
             assert not recorder.writer_thread.is_alive()
             assert recorder.writer.running is False
@@ -495,7 +518,7 @@ class TestEpisodeRecorder:
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            recorder = EpisodeRecorder({"max_queue_size": 100}, Path(tmpdir), None, None)
+            recorder = EpisodeRecorder(recording_config(max_queue_size=100), Path(tmpdir), None, None)
             recorder.record_step(
                 step=0,
                 positions=torch.tensor([0, 0]),
@@ -505,6 +528,7 @@ class TestEpisodeRecorder:
                 extrinsic_reward=1.0,
                 intrinsic_reward=0.0,
                 shaping_reward=0.0,
+                composition_reward=0.0,
                 done=False,
             )
 
@@ -530,7 +554,7 @@ class TestRecordingWriter:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_queue = queue.Queue(maxsize=100)
-            config = {"compression": "lz4"}
+            config = recording_config(compression="lz4")
 
             writer = RecordingWriter(
                 queue=test_queue,
@@ -551,7 +575,7 @@ class TestRecordingWriter:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_queue = queue.Queue(maxsize=100)
-            config = {"compression": "lz4"}
+            config = recording_config(compression="lz4")
 
             writer = RecordingWriter(
                 queue=test_queue,
@@ -577,6 +601,7 @@ class TestRecordingWriter:
                 q_values=None,
                 extrinsic_reward=1.0,
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
             test_queue.put(step)
 
@@ -606,7 +631,7 @@ class TestRecordingWriter:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_queue = queue.Queue(maxsize=100)
-            config = {"compression": "lz4", "criteria": {"periodic": {"enabled": True, "interval": 1}}}  # Record everything
+            config = recording_config(1, compression="lz4")  # Record everything
 
             # Mock database
             class MockDatabase:
@@ -643,6 +668,7 @@ class TestRecordingWriter:
                 q_values=None,
                 extrinsic_reward=1.0,
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
             test_queue.put(step)
 
@@ -658,10 +684,15 @@ class TestRecordingWriter:
                 intrinsic_weight=1.0,
                 timestamp=time.time(),
                 affordance_layout={},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={},
                 custom_action_uses={},
+                terminal_id=None,
+                terminal_outcome=None,
                 completion_reason="cap",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
             marker = EpisodeEndMarker(metadata=metadata)
             test_queue.put(marker)
@@ -700,7 +731,7 @@ class TestRecordingWriter:
             assert receipt.path.read_bytes() == canonical_path.read_bytes()
             assert receipt.path.stat().st_ino != canonical_path.stat().st_ino
             assert indexed["generation"] == 1
-            assert indexed["file_path"] == str(receipt.path)
+            assert indexed["file_path"] == str(receipt.path.relative_to(tmpdir))
             assert indexed["legacy_file_path"] == str(canonical_path.relative_to(Path(tmpdir).parent))
             assert indexed["file_sha256"] == hashlib.sha256(receipt.path.read_bytes()).hexdigest()
             assert receipt.index_id == 1
@@ -713,7 +744,7 @@ class TestRecordingWriter:
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_queue = queue.Queue(maxsize=100)
-            config = {"compression": "lz4"}
+            config = recording_config(compression="lz4")
 
             writer = RecordingWriter(
                 queue=test_queue,
@@ -728,9 +759,11 @@ class TestRecordingWriter:
             # Stop writer
             writer.stop()
 
-            # stop() only enqueues the sentinel; the loop must still consume it.
+            # The closed queue wakes its consumer without adding accepted work.
             assert writer.running is True
-            assert test_queue.unfinished_tasks == 1
+            assert test_queue.unfinished_tasks == 0
+            with pytest.raises(queue.ShutDown):
+                test_queue.put_nowait(object())
             writer_thread = threading.Thread(target=writer.writer_loop, daemon=True)
             writer_thread.start()
             writer_thread.join(timeout=1.0)

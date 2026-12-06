@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/effects/test_effect_time_and_position.py::test_in_range_evaluates_in_an_effect",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw1",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw1/test_in_range_evaluates_in_an_0')\n\n    def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:\n        effect = _effect(\n            \"near_food\",\n            scope=\"agent\",\n            on_tick=[{\"modify\": \"bar.health\", \"value\": 'bar.health - (if in_range(\"FOOD\", 2.0) then 0.1 else 0.0)'}],\n        )\n>       env = _env(_pack(tmp_path, effect), num_agents=2)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntests/test_townlet/unit/effects/test_effect_time_and_position.py:148: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npack = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw1/test_in_range_evaluates_in_an_0/pack')\nnum_agents = 2\n\n    def _env(pack: Path, num_agents: int):\n        universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)\n>       env = universe.create_environment(num_agents=num_agents, level_name=LEVEL, device=\"cpu\")\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: CompiledUniverse.create_environment() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/effects/test_effect_time_and_position.py:71: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

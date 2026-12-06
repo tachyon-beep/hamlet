@@ -29,13 +29,11 @@ scan_job_status({"path": ".", "job_id": "<returned job_id>"})
 
 Poll `scan_job_status` until it reports a terminal state; use
 `scan_job_cancel` when the work is no longer wanted. `local_only: true`
-disables sibling emission for a gate-only run. Omit it only when Filigree
-emission is intentional. The job still writes its status and artifacts under
+disables sibling emission for a gate-only run. The job writes its status and artifacts under
 `.weft/wardline/jobs/`.
 
 On synchronous `scan`, `summary_only` and `max_findings` bound the response;
-they do **not** reduce discovery, analysis, cache work, or configured
-Loomweave/Filigree writes. A client-side timeout does not prove the server-side
+they do **not** reduce discovery, analysis, cache work, or artifact writes. A client-side timeout does not prove the server-side
 scan stopped, so do not immediately retry an ambiguous synchronous timeout.
 Use the job surface to obtain progress, a terminal result, and cancellation.
 

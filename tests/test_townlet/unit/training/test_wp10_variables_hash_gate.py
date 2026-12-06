@@ -32,7 +32,7 @@ def compiled_universe() -> CompiledUniverse:
 def test_variables_hash_is_a_pack_hash_and_a_checkpoint_key() -> None:
     assert "variables_hash" in PACK_HASH_KEYS
     assert "variables_hash" in DEMO_CHECKPOINT_KEYS
-    assert len(PACK_HASH_KEYS) == 7  # + effects_hash (compiler re-review N5)
+    assert "experiment_hash" not in PACK_HASH_KEYS
 
 
 def test_variables_hash_is_stamped_and_hard_compared(compiled_universe: CompiledUniverse) -> None:
@@ -40,20 +40,17 @@ def test_variables_hash_is_stamped_and_hard_compared(compiled_universe: Compiled
     attach_universe_metadata(checkpoint, compiled_universe)
     assert checkpoint["variables_hash"] == compiled_universe.variables_hash
     assert isinstance(compiled_universe.variables_hash, str) and len(compiled_universe.variables_hash) == 64
-    assert assert_checkpoint_identity(checkpoint, compiled_universe, force_new_vfs=False) is True
+    assert assert_checkpoint_identity(checkpoint, compiled_universe) is True
 
     mismatched = dict(checkpoint)
     mismatched["variables_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="variables_hash mismatch"):
-        assert_checkpoint_identity(mismatched, compiled_universe, force_new_vfs=False)
-    # No --force-new-vfs escape: a pack hash is a hard refusal, like the other five.
-    with pytest.raises(ValueError, match="variables_hash mismatch"):
-        assert_checkpoint_identity(mismatched, compiled_universe, force_new_vfs=True)
+        assert_checkpoint_identity(mismatched, compiled_universe)
 
     missing = dict(checkpoint)
     del missing["variables_hash"]
     with pytest.raises(ValueError, match="missing variables_hash"):
-        assert_checkpoint_identity(missing, compiled_universe, force_new_vfs=False)
+        assert_checkpoint_identity(missing, compiled_universe)
 
 
 def test_variables_hash_survives_the_artifact_round_trip(compiled_universe: CompiledUniverse) -> None:

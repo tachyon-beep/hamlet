@@ -90,9 +90,9 @@ def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: p
     builder = UniverseCompiler()
     builder.compile(config_dir, primary_level="L0_test", use_cache=True)
 
-    training_path = config_dir / "levels" / "L0_test" / "training.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "run.yaml"
     training_text = training_path.read_text()
-    training_path.write_text(training_text.replace("max_episodes: 500", "max_episodes: 501"))
+    training_path.write_text(training_text.replace("episodes: 500", "episodes: 501"))
 
     original_lowering = RawConfigsV21.from_declarations
     counter = {"calls": 0}
@@ -112,11 +112,11 @@ def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: p
 def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    original_hash = compiler._compute_config_hash(config_dir)
+    original_hash = compiler._compute_config_hash(DeclarationStore.discover(config_dir))
 
     (config_dir / "levels" / "L0_test").rename(config_dir / "levels" / "L1_test")
 
-    assert compiler._compute_config_hash(config_dir) != original_hash
+    assert compiler._compute_config_hash(DeclarationStore.discover(config_dir)) != original_hash
 
 
 def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -166,7 +166,6 @@ def test_compile_recovers_from_corrupted_cache(tmp_path: Path, monkeypatch: pyte
     [
         "compiled_vfs_profiles",
         "compiled_effect_catalog",
-        "vfs_history_spec",
         "vfs_evaluation_marks",
         "all_levels",
     ],
@@ -217,7 +216,7 @@ def test_direct_cache_load_rejects_missing_metadata_collection_fields(tmp_path: 
 
 @pytest.mark.parametrize(
     "missing_field",
-    ["drive_hash", "curriculum_hash", "bars_hash", "affordances_hash", "training_hash"],
+    ["drive_hash", "curriculum_hash", "bars_hash", "affordances_hash", "learner_hash", "run_hash", "evaluation_hash"],
 )
 def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
@@ -244,9 +243,7 @@ def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Pat
         "observation_schema_hash",
         "action_schema_hash",
         "transition_graph_hash",
-        "transition_schedule",
         "vfs_hash",
-        "optimization_data_raw",
         "meter_declarations",
     ],
 )
@@ -275,9 +272,7 @@ def test_direct_cache_load_rejects_missing_required_level_fields(tmp_path: Path,
         "observation_schema_hash",
         "action_schema_hash",
         "transition_graph_hash",
-        "transition_schedule",
         "vfs_hash",
-        "optimization_data_raw",
     ],
 )
 def test_compile_cache_fast_path_recovers_from_missing_required_fields(tmp_path: Path, missing_field: str) -> None:
@@ -295,13 +290,13 @@ def test_compile_cache_fast_path_recovers_from_missing_required_fields(tmp_path:
     assert recompiled.get_level("L0_test").token_spec.total_dims > 0
 
 
-def test_compile_rejects_null_enabled_affordances_at_training_top_level(tmp_path: Path) -> None:
+def test_compile_rejects_null_enabled_affordances_in_curriculum(tmp_path: Path) -> None:
     """Null is not an alias for all affordances; the required field is an exact list."""
     config_dir = _copy_experiment(tmp_path)
 
-    training_path = config_dir / "levels" / "L0_test" / "training.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["training"]["enabled_affordances"] = None
+    training["curriculum"]["enabled_affordances"] = None
     training_path.write_text(yaml.safe_dump(training))
 
     with pytest.raises((CompilationError, ValueError), match="enabled_affordances"):
@@ -312,14 +307,23 @@ def test_cache_preserves_explicit_empty_enabled_affordances(tmp_path: Path) -> N
     """An explicit empty list means deploy no affordances on compile and cache load."""
     config_dir = _copy_experiment(tmp_path)
 
-    training_path = config_dir / "levels" / "L0_test" / "training.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["training"]["enabled_affordances"] = []
+    training["curriculum"]["enabled_affordances"] = []
     training_path.write_text(yaml.safe_dump(training))
+    arena_path = config_dir / "levels" / "L0_test" / "arena.yaml"
+    arena = yaml.safe_load(arena_path.read_text())
+    arena["arena"]["placement"]["affordances"] = {}
+    arena_path.write_text(yaml.safe_dump(arena))
+    # Shaping on an affordance the level does not deploy is refused, so the drive stops naming any.
+    drive_path = config_dir / "levels" / "L0_test" / "drive.yaml"
+    drive = yaml.safe_load(drive_path.read_text())
+    drive["drive"]["shaping"] = []
+    drive_path.write_text(yaml.safe_dump(drive))
 
     compiler = UniverseCompiler()
     compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
     cached = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
 
-    assert compiled.get_level("L0_test").training.enabled_affordances == []
-    assert cached.get_level("L0_test").training.enabled_affordances == []
+    assert compiled.get_level("L0_test").curriculum.curriculum.enabled_affordances == []
+    assert cached.get_level("L0_test").curriculum.curriculum.enabled_affordances == []

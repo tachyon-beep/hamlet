@@ -11,22 +11,21 @@ import pytest
 import torch
 import yaml
 
-from townlet.agent.networks import RecurrentTokenQNetwork
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
+from townlet.agent.networks import QNetwork
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+from townlet.training.dqn_learner import DQNLearner
 
 LEVEL_NAME = "L2_partial_observability"
 MAX_EPISODES = 24
 
-RECURRENT_ARCHITECTURE = {
-    "type": "recurrent",
-    "recurrent": {
-        "token_embed_dim": 32,
-        "aggregator": {"type": "mean"},
-        "lstm": {"hidden_size": 64, "num_layers": 1, "dropout": 0.0},
-        "q_head_hidden_dim": 64,
-    },
+RECURRENT_SLOTS = {
+    "encoder": {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 32, "aggregator": {"type": "mean"}},
+    "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
+    "head": {"type": "q", "hidden": [64]},
 }
 
 
@@ -36,23 +35,21 @@ def _make_pack(tmp_path: Path, name: str, *, sequence_length: int) -> Path:
     shutil.rmtree(target / ".compiled", ignore_errors=True)
 
     brain_path = target / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    brain["architecture"] = RECURRENT_ARCHITECTURE
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    brain = yaml.safe_load(brain_path.read_text())["brain"]
+    brain.update(RECURRENT_SLOTS)
+    brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
 
-    training_path = target / "levels" / LEVEL_NAME / "training.yaml"
-    training = yaml.safe_load(training_path.read_text())
-    block = training["training"]
-    block["population"]["size"] = 8
-    block["q_learning"]["use_double_dqn"] = True
-    block["replay_buffer"]["batch_size"] = 12
-    block["replay_buffer"]["min_size"] = 16
-    loop = block["training_loop"]
-    loop["max_episodes"] = MAX_EPISODES
-    loop["max_steps_per_episode"] = 40
-    loop["train_frequency"] = 4
-    loop["sequence_length"] = sequence_length
-    training_path.write_text(yaml.safe_dump(training, sort_keys=False))
+    author_recurrent_pack(target, length=8, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
+    level_dir = target / "levels" / LEVEL_NAME
+    training = read_level_documents(level_dir)
+    training["run"]["identity"]["worlds"] = 8
+    training["learner"]["algorithm"]["double"] = True
+    training["learner"]["replay"]["batch_size"] = 12
+    training["learner"]["replay"]["min_size"] = 16
+    training["run"]["identity"]["episodes"] = MAX_EPISODES
+    training["curriculum"]["episode"]["time_limit"] = 40
+    training["learner"]["update"].update(train_frequency=4, sequence_length=sequence_length)
+    write_level_documents(level_dir, training)
     return target
 
 
@@ -91,17 +88,18 @@ def _run(pack: Path, output: Path) -> VectorizedPopulation:
 def test_recurrent_brain_yaml_trains_the_recurrent_weight_matrix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Real configured training must backpropagate into LSTM recurrence."""
     gradients: list[float] = []
-    original_initialize = RecurrentTokenQNetwork._initialize
+    original_initialize = QNetwork.__init__
 
     def instrumented_initialize(self, *args, **kwargs):
         original_initialize(self, *args, **kwargs)
+        assert self.lstm is not None
         self.lstm.weight_hh_l0.register_hook(lambda gradient: gradients.append(float(gradient.abs().max())))
 
-    monkeypatch.setattr(RecurrentTokenQNetwork, "_initialize", instrumented_initialize)
+    monkeypatch.setattr(QNetwork, "__init__", instrumented_initialize)
     population = _run(_make_pack(tmp_path, "gradient", sequence_length=8), tmp_path / "gradient-output")
 
     assert population.is_recurrent
-    assert isinstance(population.q_network, RecurrentTokenQNetwork)
+    assert isinstance(population.q_network, QNetwork)
     assert gradients, "no real training backward pass reached the LSTM"
     assert all(gradient > 0.0 for gradient in gradients), "a recurrent training update produced an exactly-zero recurrent gradient"
 
@@ -124,7 +122,7 @@ def test_training_keeps_the_configured_sequence_graph_connected(
         return result
 
     full_horizon_rows = []
-    original_predictions = VectorizedPopulation._recurrent_predictions
+    original_predictions = DQNLearner._recurrent_predictions
 
     def predictions(self, batch):
         assert batch.observations.shape[1] <= sequence_length
@@ -132,7 +130,7 @@ def test_training_keeps_the_configured_sequence_graph_connected(
         sampled_lengths.append(batch.lengths.detach().clone())
         initial_hidden_ids = set()
         first_prefixes = []
-        original_hidden = self.q_network.initial_hidden
+        original_hidden = self.online.initial_hidden
 
         def initial_hidden(*args, **kwargs):
             hidden = original_hidden(*args, **kwargs)
@@ -146,9 +144,9 @@ def test_training_keeps_the_configured_sequence_graph_connected(
                 initial_hidden_ids.remove(id(inputs[1][0]))
                 first_prefixes.append((inputs[0].detach().clone(), output[1][0]))
 
-        hook = self.q_network.register_forward_hook(forward_hook)
+        hook = self.online.register_forward_hook(forward_hook)
         try:
-            with patch.object(self.q_network, "initial_hidden", new=initial_hidden):
+            with patch.object(self.online, "initial_hidden", new=initial_hidden):
                 result = original_predictions(self, batch)
         finally:
             hook.remove()
@@ -164,17 +162,17 @@ def test_training_keeps_the_configured_sequence_graph_connected(
                 connected = [gradient for gradient in derivatives if gradient is not None and bool((gradient != 0).any())]
                 assert len(connected) == 1, "final selected prediction lost its FIRST real prefix across the configured horizon"
                 assert torch.isfinite(connected[0]).all(), "full-horizon derivative is nonfinite"
-                full_horizon_rows.append((self.training_step_counter, row, sequence_length))
+                full_horizon_rows.append((row, sequence_length))
         return result
 
     monkeypatch.setattr(VectorizedPopulation, "_replay_request", request)
-    monkeypatch.setattr(VectorizedPopulation, "_recurrent_predictions", predictions)
+    monkeypatch.setattr(DQNLearner, "_recurrent_predictions", predictions)
     population = _run(
         _make_pack(tmp_path, f"sequence-{sequence_length}", sequence_length=sequence_length),
         tmp_path / f"sequence-{sequence_length}-output",
     )
 
-    assert population.sequence_length == sequence_length
+    assert population.learner_config.update.sequence_length == sequence_length
     assert requests and sampled_lengths, "no real recurrent training batch was observed"
     assert any(bool((lengths == sequence_length).any()) for lengths in sampled_lengths), "authored BPTT length was never sampled"
     assert full_horizon_rows, "no actual full-length update proved its first-to-final recurrent gradient"
@@ -183,7 +181,7 @@ def test_training_keeps_the_configured_sequence_graph_connected(
 def test_training_does_not_clobber_mid_episode_rollout_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Zero-start replay unrolls must not overwrite population-owned rollout state."""
     lstm_calls: list[tuple[int, int, torch.Tensor]] = []
-    original_initialize = RecurrentTokenQNetwork._initialize
+    original_initialize = QNetwork.__init__
 
     def instrumented_initialize(self, *args, **kwargs):
         original_initialize(self, *args, **kwargs)
@@ -195,7 +193,7 @@ def test_training_does_not_clobber_mid_episode_rollout_memory(tmp_path: Path, mo
 
         self.lstm.register_forward_pre_hook(record_hidden)
 
-    monkeypatch.setattr(RecurrentTokenQNetwork, "_initialize", instrumented_initialize)
+    monkeypatch.setattr(QNetwork, "__init__", instrumented_initialize)
 
     observed: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor]] = []
     original_step = VectorizedPopulation.step_population

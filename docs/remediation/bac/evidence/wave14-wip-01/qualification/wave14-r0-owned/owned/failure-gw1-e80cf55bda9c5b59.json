@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_curriculum_factory.py::test_invalid_declared_rosters_refuse[roster0]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw1",
-  "longrepr": "roster = ('duplicate', 'duplicate')\n\n    @pytest.mark.parametrize(\"roster\", [(\"duplicate\", \"duplicate\"), (\"\",), (\"  \",), (7,), [\"mutable-list\"]])\n    def test_invalid_declared_rosters_refuse(roster):\n        with pytest.raises((TypeError, ValueError)):\n>           op.resolve_static_baseline_policy(declared_meter_names=roster)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE           AttributeError: module 'townlet.config.bac_options' has no attribute 'resolve_static_baseline_policy'\n\ntests/test_townlet/regressions/bac/test_curriculum_factory.py:155: AttributeError",
-  "candidate_tree": "987a2ae0ebf692b278a4689a0332c573a4a6e2d9"
-}

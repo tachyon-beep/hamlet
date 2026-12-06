@@ -2,10 +2,10 @@
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.items.action_handlers import ItemActionHandler
-from townlet.items.manager import ItemManager
 
 
 def _catalog(item_types):
@@ -67,7 +67,9 @@ def test_get_action_picks_up_item():
         ]
     )
 
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     inventory = manager.inventory
     handler = ItemActionHandler(
         manager=manager,
@@ -115,7 +117,9 @@ def test_get_action_fails_when_inventory_full():
         ]
     )
 
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     inventory = manager.inventory
     handler = ItemActionHandler(
         manager=manager,
@@ -149,7 +153,9 @@ def test_get_action_fails_when_inventory_full():
 def test_get_action_fails_when_no_item_at_position():
     """GET action: fails when no item at agent position."""
     catalog = _catalog([])
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     inventory = manager.inventory
     handler = ItemActionHandler(
         manager=manager,
@@ -194,7 +200,9 @@ def test_use_slot_action_succeeds_when_slot_occupied():
         ]
     )
 
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     inventory = manager.inventory
     handler = ItemActionHandler(
         manager=manager,
@@ -224,7 +232,9 @@ def test_use_slot_action_succeeds_when_slot_occupied():
 def test_use_slot_action_fails_when_slot_empty():
     """USE_SLOT_N: fails when slot is empty."""
     catalog = _catalog([])
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     handler = ItemActionHandler(
         manager=manager,
         command_executor=MockCommandExecutor(),
@@ -260,7 +270,9 @@ def test_drop_slot_action_removes_from_inventory():
         ]
     )
 
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     inventory = manager.inventory
     handler = ItemActionHandler(
         manager=manager,
@@ -279,6 +291,7 @@ def test_drop_slot_action_removes_from_inventory():
     agent_position = torch.tensor([5, 5], dtype=torch.long)
 
     success = handler.handle_drop_slot_action(
+        meters=torch.zeros(1, 2),
         agent_idx=0,
         slot_idx=0,
         agent_position=agent_position,
@@ -292,7 +305,9 @@ def test_drop_slot_action_removes_from_inventory():
 def test_drop_slot_action_fails_when_slot_empty():
     """DROP_SLOT_N: fails when slot is empty."""
     catalog = _catalog([])
-    manager = ItemManager(catalog=catalog, num_worlds=1, substrate=make_grid2d_substrate(), items_per_world=10, device="cpu")
+    manager = make_item_manager(
+        catalog=catalog, world_context=item_world_context(1), substrate=make_grid2d_substrate(), items_per_world=10, device="cpu"
+    )
     handler = ItemActionHandler(
         manager=manager,
         command_executor=MockCommandExecutor(),
@@ -304,6 +319,7 @@ def test_drop_slot_action_fails_when_slot_empty():
     agent_position = torch.tensor([5, 5], dtype=torch.long)
 
     success = handler.handle_drop_slot_action(
+        meters=torch.zeros(1, 2),
         agent_idx=0,
         slot_idx=0,
         agent_position=agent_position,

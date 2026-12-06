@@ -10,7 +10,12 @@
 > That flat layout was replaced by config *packs* — pack-root shared files plus
 > `levels/<level>/` overrides, e.g. `configs/default_curriculum/levels/L1_full_observability/`.
 > See `CLAUDE.md` §"Configuration System". Translate paths as you read; do not copy the
-> example invocations verbatim.
+> example invocations verbatim. The old `live_inference` CLI flags
+> `--db` and `--recordings` shown below are no longer exposed. Code that
+> enables replay through `LiveInferenceServer` supplies `db_path` and
+> `recordings_dir`. For DemoRunner recordings, `recordings_dir` is the
+> checkpoint run namespace (`checkpoints/run-…/`), regardless of the
+> currently configured recording sink.
 
 
 ## Quick Start
@@ -28,7 +33,7 @@ python -m townlet.demo.live_inference \
   10000 \
   configs/townlet_level_2_5_temporal.yaml \
   --db demo_level2_5.db \
-  --recordings recordings/
+  --recordings "$RECORDINGS_ROOT"
 ```
 
 **Arguments**:
@@ -39,7 +44,7 @@ python -m townlet.demo.live_inference \
 4. `10000` - Total episodes
 5. `configs/townlet_level_2_5_temporal.yaml` - Training config
 6. `--db demo_level2_5.db` - **Database path (enables replay)**
-7. `--recordings recordings/` - **Recordings directory**
+7. `--recordings "$RECORDINGS_ROOT"` - **Checkpoint run namespace**
 
 ### 2. Connect Frontend
 
@@ -77,7 +82,7 @@ npm run dev
       "curriculum_stage": 2,
       "recording_reason": "periodic_100",
       "timestamp": 1699123456.78,
-      "file_path": "recordings/episode_000100.msgpack.lz4",
+      "file_path": "recordings/run-…/lane-0/episode_000100.msgpack.lz4",
       "file_size_bytes": 8192,
       "compressed_size_bytes": 5432
     },
@@ -148,16 +153,44 @@ npm run dev
 
 ### State Updates
 
-During replay, you'll receive `state_update` messages identical to live inference, with additional `replay_metadata`:
+Protocol 2.0.0 uses the same grid payload in live and replay `state_update`
+messages. The `substrate` description is also sent on live `connected` and
+`episode_start` messages. It declares `kind` and `rank` plus the geometry
+and its rules. Grids carry `sizes`, `boundaries`, `distance_metric`,
+`topology`, `diagonals`, and `blocked`. Continuous substrates carry
+`bounds`, `boundary`, `distance_metric`, `movement_delta`, and
+`interaction_radius`. Aspatial substrates have rank zero and no geometry.
+
+Only rank-2 grids send drawable grid frames. Walls are zero-based `[x, y]`
+pairs in `grid.blocked`, with x increasing rightward and y downward. An
+open grid sends an empty array. Other substrates send `grid: null`. The
+aspatial view still receives meters, affordances, and the last action.
+Live and replay share `step_reward` and `temporal`. Replay's step reward is
+the recorded delivered reward. Unrecorded temporal readings and progress
+toward an unknown episode cap are `null`. Replay adds `replay_metadata`.
 
 ```javascript
 {
   "type": "state_update",
-  "mode": "replay",  // Distinguishes from live inference
+  "mode": "replay",
+  "schema_version": "2.0.0",
   "episode_id": 100,
   "step": 25,
   "cumulative_reward": 25.0,
+  "step_reward": 1.0,
+  "last_action": 2,
+  "substrate": {
+    "kind": "grid",
+    "rank": 2,
+    "sizes": [8, 8],
+    "boundaries": ["clamp", "clamp"],
+    "distance_metric": "manhattan",
+    "topology": "square",
+    "diagonals": false,
+    "blocked": [[3, 0], [3, 2]]
+  },
   "grid": {
+    "blocked": [[3, 0], [3, 2]],
     "width": 8,
     "height": 8,
     "agents": [
@@ -183,9 +216,13 @@ During replay, you'll receive `state_update` messages identical to live inferenc
       }
     }
   },
-  "q_values": [0.1, 0.2, 0.3, 0.4, 0.5],  // Optional
-  "time_of_day": 12,  // Optional (temporal mechanics)
-  "interaction_progress": 0.5,  // Optional (temporal mechanics)
+  "q_values": [0.1, 0.2, 0.3, 0.4, 0.5],
+  "temporal": {
+    "time_of_day": 12,
+    "interaction_progress": 0.5,
+    "agent_age": 26,
+    "lifetime_progress": null
+  },
   "replay_metadata": {
     "total_steps": 50,
     "current_step": 25,
@@ -274,8 +311,20 @@ ws.send(JSON.stringify({
 
 ### Storage Format
 
-- **File format**: MessagePack + LZ4 compression
-- **File naming**: `episode_{id:06d}.msgpack.lz4`
+- Recordings contain MessagePack. The default `compression: lz4` writes `episode_{id:06d}.msgpack.lz4`. Set `compression: none` to write raw `episode_{id:06d}.msgpack`.
+- Recording format 5 replaces `metadata.grid_extent` with
+  `metadata.substrate`, the full description of the recorded level. It
+  includes walls and axis order for grids and direction and magnitude bins for
+  continuous 2-D movement. Grid coordinates are integers and continuous
+  coordinates preserve the runtime's float32 values. `metadata.meter_names`
+  follows the compiled meter index. Video export draws rank-2 grid recordings,
+  including walls, and labels their bars with those names.
+- Listing, replay and video export refuse formats 4 and older. The live server
+  replays a recording only when its full substrate description matches the
+  served arena. Rank-2 grids are drawn, aspatial recordings show meters without
+  a grid, and other spatial recordings stay unrendered.
+- Recording readers obtain the codec from the scoped recording index (schema 6)
+  and verify the indexed digest and stored and decoded sizes.
 - **Size**: ~15-30 KB per episode (compressed)
 - **Location**: Recordings directory specified at server startup
 
@@ -321,10 +370,10 @@ ws.send(JSON.stringify({
 
 ### "Failed to load episode"
 
-Recording file is missing or corrupted. Check `recordings/` directory:
+The recording may be missing, corrupted, or stored in an unsupported format. Check the server log for the reason, then verify the path from the recording index relative to the checkpoint run namespace:
 
 ```bash
-ls -lh recordings/episode_*.msgpack.lz4
+find "$RECORDINGS_ROOT" -name "episode_*.msgpack*"
 ```
 
 ### Playback is choppy
@@ -375,7 +424,7 @@ ws.send(JSON.stringify({
 
 The existing Vue frontend automatically handles replay mode:
 
-- Grid visualization shows agent position and affordances
+- Grid visualization shows walls, agent position, and affordances
 - Meters display agent state
 - Q-values shown if recorded
 - Temporal mechanics (day/night cycle, interaction progress) displayed
@@ -404,8 +453,9 @@ Want to export episodes to MP4 for YouTube or offline viewing? See **VIDEO_EXPOR
 ```bash
 # Export single episode
 python -m townlet.recording export 500 \
+  --run-id "$RUN_ID" --lane 0 \
   --database demo.db \
-  --recordings recordings/ \
+  --recordings "$RECORDINGS_ROOT" \
   --output episode_500.mp4 \
   --fps 60 \
   --dpi 150

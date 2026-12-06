@@ -51,8 +51,7 @@ def test_for_each_all_agents():
     # Compile nested modify command
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    for body_cmd in command.body:
-        compiler.compile_command(body_cmd)
+    command = compiler.compile_command(command)
 
     bars = {"energy": torch.tensor([0.2, 0.3, 0.4])}
     context = ExecutionContext(
@@ -119,8 +118,7 @@ def test_for_each_collection_expression_executes():
     # Compile nested modify command
     schema = {"bar.energy": "float"}
     compiler = command_compiler(schema)
-    for body_cmd in command.body:
-        compiler.compile_command(body_cmd)
+    command = compiler.compile_command(command)
 
     bars = {"energy": torch.tensor([0.0, 5.0])}
     context = ExecutionContext(
@@ -147,7 +145,7 @@ def test_for_each_empty_collection_noop():
         iterator="item",
         body=[CommandNode(type=CommandType.MODIFY, path="bar.health", value_expr="0.0")],
     )
-    command_compiler({"bar.health": "float"}).compile_command(command.body[0])
+    command = command_compiler({"bar.health": "float"}).compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.6])}
     context = ExecutionContext(
@@ -208,8 +206,7 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
 
     schema = {"item.durability": "float"}
     compiler = command_compiler(schema, item=True)
-    for body_cmd in command.body:
-        compiler.compile_command(body_cmd)
+    command = compiler.compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.5, 0.5])}
     # Inventory slots: agent 0 has items 2 and -1 (empty)

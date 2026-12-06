@@ -87,7 +87,7 @@ class TestL1TokenEmission:
         assert bound == declared
 
     def test_affordance_slots_bind_metadata_count_not_positions(self, l1_universe):
-        # Ruling 3: capacity = metadata.affordance_count; deployment.positions are
+        # Ruling 3: capacity = metadata.affordance_count; authored coordinates are
         # per-instance payload inputs (L1 lists 2 EAT positions vs count 14).
         affordance_type = _selected(l1_universe).token_spec.get_type("affordance")
         assert affordance_type.capacity == l1_universe.metadata.affordance_count == 14
@@ -451,6 +451,7 @@ class TestVariableElementBindings:
             compiled_effect_catalog=None,
             compiled_vfs_profiles=None,
             vfs_variables=defs,
+            meter_writes={},
         )
         with pytest.raises(TokenSpecRefusalError, match="twin_a.*twin_b.*permutation-invariant") as excinfo:
             check_indistinguishability(identities)
@@ -531,8 +532,8 @@ class TestMeanCensusAdvisoryWiring:
 
         from townlet.config.brain_config import BrainConfig
 
-        payload = yaml.safe_load(Path("configs/test/token_set_smoke/brain.yaml").read_text())
-        assert payload["architecture"]["token_set"]["aggregator"]["type"] == "mean"
+        payload = yaml.safe_load(Path("configs/test/token_set_smoke/brain.yaml").read_text())["brain"]
+        assert payload["encoder"]["aggregator"]["type"] == "mean"
         return BrainConfig.model_validate(payload)
 
     def _build(self, l1_universe, bars, brain):
@@ -561,7 +562,7 @@ class TestMeanCensusAdvisoryWiring:
         source_map = SourceMap()
         meter_declarations = compiler.compile_meter_declarations(environment, bars, level_name="L1", source_map=source_map)
         return compiler.build_token_spec(
-            l1_universe.stratum,
+            l1_universe.get_level(l1_universe.metadata.primary_level).substrate,
             meter_declarations,
             AffordancesV2Config(version="1.0", affordances=[], modulations=[]),
             None,
@@ -572,6 +573,9 @@ class TestMeanCensusAdvisoryWiring:
             enabled_affordances=(),
             level_name="L1",
             source_map=source_map,
+            level_expressions={},
+            effect_expressions={},
+            commands={},
         )
 
     def test_mean_aggregator_over_threshold_advises(self, l1_universe):

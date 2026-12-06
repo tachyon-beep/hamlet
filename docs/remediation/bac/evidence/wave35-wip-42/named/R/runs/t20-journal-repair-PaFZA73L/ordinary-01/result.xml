@@ -1,1 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="11.408" timestamp="2026-11-30T01:40:14.763478+11:00" hostname="nyx"><testcase classname="" name="test_ordinary_runner_boundaries" time="9.950" /></testsuite></testsuites>

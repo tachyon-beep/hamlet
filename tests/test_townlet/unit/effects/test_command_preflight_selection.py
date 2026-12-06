@@ -25,25 +25,25 @@ def _energy_write() -> CommandNode:
 def test_stochastic_loop_selects_once_and_reuses_the_exact_context() -> None:
     command = command_compiler({"bar.energy": "float"}).compile_command(_random_loop([_energy_write()]))
     executor = CommandExecutor()
-    torch.manual_seed(1)
-    selected = int((torch.rand(()) * 2).item())
-    expected_rng = torch.get_rng_state().clone()
+    reference = torch.Generator().manual_seed(1)
+    selected = int((torch.rand((), generator=reference) * 2).item())
+    expected_rng = reference.get_state().clone()
     expected = torch.full((2,), 3.0)
     expected[selected] = 9.0
-    torch.manual_seed(1)
-    context = ExecutionContext(bars={"energy": torch.full((2,), 3.0)})
+    ambient = torch.get_rng_state().clone()
+    stream = torch.Generator().manual_seed(1)
+    context = ExecutionContext(bars={"energy": torch.full((2,), 3.0)}, rng=stream)
     executor.execute(command, context)
     assert torch.equal(context.bars["energy"], expected)
-    assert torch.equal(torch.get_rng_state(), expected_rng)
+    assert torch.equal(stream.get_state(), expected_rng)
 
     # A later invocation resolves again; no plan may persist on the executor.
-    selected_next = int((torch.rand(()) * 2).item())
-    next_rng = torch.get_rng_state().clone()
+    selected_next = int((torch.rand((), generator=reference) * 2).item())
     expected[selected_next] = 9.0
-    torch.set_rng_state(expected_rng)
     executor.execute(command, context)
     assert torch.equal(context.bars["energy"], expected)
-    assert torch.equal(torch.get_rng_state(), next_rng)
+    assert torch.equal(stream.get_state(), reference.get_state())
+    assert torch.equal(torch.get_rng_state(), ambient)  # the world stream only, never the process stream
 
 
 def test_loop_nested_under_compounds_evaluates_collection_once() -> None:
@@ -55,16 +55,15 @@ def test_loop_nested_under_compounds_evaluates_collection_once() -> None:
             ],
         )
     )
-    torch.manual_seed(1)
-    target = int((torch.rand(()) * 2).item())
-    expected_rng = torch.get_rng_state().clone()
+    reference = torch.Generator().manual_seed(1)
+    target = int((torch.rand((), generator=reference) * 2).item())
     expected = torch.full((2,), 3.0)
     expected[target] = 9.0
-    torch.manual_seed(1)
-    context = ExecutionContext(bars={"energy": torch.full((2,), 3.0)})
+    stream = torch.Generator().manual_seed(1)
+    context = ExecutionContext(bars={"energy": torch.full((2,), 3.0)}, rng=stream)
     CommandExecutor().execute(command, context)
     assert torch.equal(context.bars["energy"], expected)
-    assert torch.equal(torch.get_rng_state(), expected_rng)
+    assert torch.equal(stream.get_state(), reference.get_state())
 
 
 @pytest.mark.parametrize("kind", ["if", "switch"])

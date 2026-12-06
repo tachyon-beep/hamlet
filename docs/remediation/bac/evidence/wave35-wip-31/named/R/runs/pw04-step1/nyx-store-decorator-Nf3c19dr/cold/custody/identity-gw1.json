@@ -1,8 +1,0 @@
-{
-  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
-  "candidate_tree": "8d457a189cd27aee5f55960b032ae5f9ccf78ed7",
-  "module": "/home/john/hamlet/runs/pw04-step1/nyx-store-decorator-Nf3c19dr/source/src/townlet/__init__.py",
-  "worker": "gw1",
-  "torch": "2.11.0+cu130",
-  "threads": 1
-}

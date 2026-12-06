@@ -55,7 +55,7 @@ def test_continuousnd_warns_at_10_dimensions():
             distance_metric="euclidean",
         )
 
-    assert substrate.action_space_size == 22  # 2*10 + 2
+    assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
 
 
 def test_continuousnd_exceeds_100_dimensions():
@@ -207,7 +207,7 @@ def test_continuousnd_initialize_positions():
         distance_metric="euclidean",
     )
 
-    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=None)
+    positions = substrate.initialize_positions(num_agents=10, device=torch.device("cpu"), generator=torch.Generator())
 
     assert positions.shape == (10, 4)
     assert positions.dtype == torch.float32
@@ -218,22 +218,6 @@ def test_continuousnd_initialize_positions():
         assert -5.0 <= positions[i, 1] <= 5.0
         assert 100.0 <= positions[i, 2] <= 200.0
         assert -50.0 <= positions[i, 3] <= 50.0
-
-
-def test_continuousnd_get_valid_neighbors_raises():
-    """ContinuousND should raise NotImplementedError for get_valid_neighbors."""
-    substrate = ContinuousNDSubstrate(
-        bounds=[(0.0, 10.0), (0.0, 10.0), (0.0, 10.0), (0.0, 10.0)],
-        boundary="clamp",
-        movement_delta=0.5,
-        interaction_radius=1.0,
-        distance_metric="euclidean",
-    )
-
-    position = torch.tensor([5.0, 5.0, 5.0, 5.0], dtype=torch.float32)
-
-    with pytest.raises(NotImplementedError, match="continuous positions"):
-        substrate.get_valid_neighbors(position)
 
 
 def test_continuousnd_get_all_positions_raises():
@@ -248,16 +232,3 @@ def test_continuousnd_get_all_positions_raises():
 
     with pytest.raises(NotImplementedError, match="infinite positions"):
         substrate.get_all_positions()
-
-
-def test_continuousnd_supports_enumerable_positions():
-    """ContinuousND should return False for supports_enumerable_positions."""
-    substrate = ContinuousNDSubstrate(
-        bounds=[(0.0, 10.0), (0.0, 10.0), (0.0, 10.0), (0.0, 10.0)],
-        boundary="clamp",
-        movement_delta=0.5,
-        interaction_radius=1.0,
-        distance_metric="euclidean",
-    )
-
-    assert not substrate.supports_enumerable_positions()

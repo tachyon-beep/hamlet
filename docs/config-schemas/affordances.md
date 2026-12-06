@@ -5,7 +5,7 @@
 > Verified 2026-08-26. The real DTO is `AffordanceParamConfig`
 > (`src/townlet/config/affordances_v2_config.py`) and its **complete** field set is:
 >
-> `costs` · `costs_per_tick` · `deployment` · `duration_ticks` · `interaction_type` ·
+> `costs` · `costs_per_tick` · `duration_ticks` · `interaction_type` ·
 > `interactions` · `name` · `opening_hours`
 >
 > Because the DTO uses `ConfigDict(extra="forbid")`, **every key this doc documents that is not
@@ -25,12 +25,17 @@
 > is rewritten.
 
 
+## Interaction selection
+
+Each world can use one affordance per INTERACT. If several share a position, the first eligible, affordable entry in the level’s affordance declaration order receives the action. Opening hours apply when temporal mechanics are active. Costs, effects, progress and the reported interaction all refer to that entry.
+
 ## Declaration scope
 
 Each level requires an `affordances:` declaration, conventionally in
 `levels/<level>/affordances.yaml`. Filenames and additional subfolders are transport;
 fragments keep authored list order and duplicate affordance names fail with both actual source
-locations. See [declaration discovery](declarations.md). This changes loading, not the unsupported
+locations. Spatial placement belongs to the level’s [arena declaration](declarations.md#level-arenas).
+See [declaration discovery](declarations.md). This changes loading, not the unsupported
 capability vocabulary described in the dated warning above.
 
 ## Capability Validation Rules

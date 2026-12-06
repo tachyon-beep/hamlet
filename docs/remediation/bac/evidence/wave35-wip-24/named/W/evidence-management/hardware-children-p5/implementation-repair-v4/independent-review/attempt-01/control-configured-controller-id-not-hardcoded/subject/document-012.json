@@ -1,1 +1,0 @@
-{"at":"2026-11-14T00:00:00.000000Z","identity":{"boot_id":"synthetic-boot","host":"synthetic","pid":101,"ppid":100,"start_identity":"101"},"launch":{"bytes":1455,"path":"/synthetic/out/a/replay-poison/launch.json","sha256":"f6e4e1589797ad843e5799b0eec35e38c0e0572f7c8c6a62413714c1fd781a43"},"monotonic_ns":2000000000,"role_id":"replay_poison","schema":"bac-hardware-owner-claim-v1"}

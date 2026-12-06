@@ -22,9 +22,6 @@ affordances:
         schedule:
           - start: 0
             end: 24
-      deployment:
-        type: fixed
-        positions: [[2, 2]]
 
     - name: SLEEP
       interaction_type: multi_tick
@@ -45,9 +42,6 @@ affordances:
         schedule:
           - start: 0
             end: 24
-      deployment:
-        type: fixed
-        positions: [[1, 1]]
 
     - name: WORK
       interaction_type: multi_tick
@@ -70,8 +64,5 @@ affordances:
         schedule:
           - start: 0
             end: 24
-      deployment:
-        type: fixed
-        positions: [[3, 3]]
 
   modulations: []

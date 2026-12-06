@@ -11,12 +11,11 @@ from typing import Any
 import pytest
 import torch
 
+from tests.test_townlet._fixtures.brain_configs import flat_brain, token_brain
 from tests.test_townlet.helpers.token_widths import fixed_width_for
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.agent.network_factory import NetworkFactory
-from townlet.config.brain_config import FeedforwardConfig, SetAggregatorConfig, TokenSetConfig
 from townlet.training.replay_buffer import ReplayBuffer
-from townlet.training.state import RewardTensor
 from townlet.universe.compiler import UniverseCompiler
 
 PACK = Path("configs/default_curriculum")
@@ -107,23 +106,21 @@ def test_vertical_runtime_has_no_whole_fixed_observation_surface_or_allocation(
     replay.push(
         observations,
         wait,
-        RewardTensor(total=rewards),
+        rewards,
         next_observations,
         dones,
     )
     sampled = replay.sample(4, lineage=None)
 
-    flat_network = NetworkFactory.build_feedforward(
-        FeedforwardConfig(hidden_layers=[16], activation="relu", dropout=0.0, layer_norm=False),
+    flat_network = NetworkFactory.build(
+        flat_brain(hidden=[16], activation="relu", dropout=0.0, layer_norm=False),
         obs_dim=env.observation_dim,
         action_dim=env.action_dim,
+        token_spec=None,
     )
-    token_network = NetworkFactory.build_token_set(
-        TokenSetConfig(
-            token_embed_dim=16,
-            aggregator=SetAggregatorConfig(type="mean"),
-            q_head_hidden_dim=16,
-        ),
+    token_network = NetworkFactory.build(
+        token_brain(embed_dim=16, head_width=16, aggregator={"type": "mean"}, row_encoder={"mode": "linear"}),
+        obs_dim=env.token_spec.total_dims,
         action_dim=env.action_dim,
         token_spec=env.token_spec,
     )

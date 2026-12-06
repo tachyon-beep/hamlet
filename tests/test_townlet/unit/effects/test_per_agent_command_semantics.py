@@ -268,21 +268,23 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
     (pack / "effects.yaml").write_text(
         yaml.safe_dump(
             {
-                "version": "1.0",
-                "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
-                "effect_definitions": [
-                    {
-                        "id": "crisis",
-                        "scope": "agent",
-                        "duration": 5,
-                        "reapply_policy": "renew",
-                        "observable": False,
-                        "on_spawn": [],
-                        "on_tick": on_tick,
-                        "on_despawn": [],
-                        "on_interrupt": [],
-                    }
-                ],
+                "effects": {
+                    "version": "1.0",
+                    "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
+                    "effect_definitions": [
+                        {
+                            "id": "crisis",
+                            "scope": "agent",
+                            "duration": 5,
+                            "reapply_policy": "renew",
+                            "observable": False,
+                            "on_spawn": [],
+                            "on_tick": on_tick,
+                            "on_despawn": [],
+                            "on_interrupt": [],
+                        }
+                    ],
+                }
             },
             sort_keys=False,
         )

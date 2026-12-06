@@ -111,7 +111,9 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": rules}, sort_keys=False))
+        (pack / "transition_rules.yaml").write_text(
+            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+        )
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -331,10 +333,10 @@ def test_a_worlds_draws_do_not_depend_on_the_batch_size(random_universe) -> None
 
 def test_a_new_episode_re_derives_every_worlds_stream(tmp_path):
     pack = _pack(tmp_path, RANDOM_DECLARATIONS, rules=RANDOM_RULES, advance_writes=ADVANCE_LUCK)
-    path = pack / "levels" / LEVEL / "training.yaml"
+    path = pack / "levels" / LEVEL / "run.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["seed"] = 11
-    data["training"]["population"]["size"] = N
+    data["run"]["identity"]["seed"] = 11
+    data["run"]["identity"]["worlds"] = N
     path.write_text(yaml.safe_dump(data))
     parent = build_authored_parent(pack, tuple(f"expression-world-{i}" for i in range(N)), level_name=LEVEL)
     parent.enter()

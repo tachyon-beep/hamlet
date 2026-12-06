@@ -1,0 +1,360 @@
+"""Schema-aware learned-parameter transfer from a trusted local training publication."""
+
+from __future__ import annotations
+
+import copy
+import fcntl
+import hashlib
+import io
+import subprocess
+import sys
+from collections import OrderedDict
+from collections.abc import Mapping
+from dataclasses import dataclass
+from itertools import zip_longest
+from pathlib import Path
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Literal
+
+import numpy as np
+import torch
+
+from townlet.config.world_roster import canonical_hash, world_execution_identity
+from townlet.demo.run_identity import read_training_run
+from townlet.training.checkpoint_utils import (
+    TokenRosterReport,
+    _demo_checkpoint_lock,
+    _digest_path,
+    _validate_source,
+    assert_checkpoint_transfer_families,
+    attach_universe_metadata,
+    load_token_network_state_by_type_with_policy,
+)
+from townlet.training.load_modes import checkpoint_path, digest_identity, filename_sequence
+from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.families import Role, checkpoint_fields
+
+if TYPE_CHECKING:
+    from townlet.population.vectorized import VectorizedPopulation
+
+ParameterPolicy = Literal["partial", "strict_complete"]
+StatePolicy = Literal["fresh_target", "retain_compatible"]
+
+
+@dataclass(frozen=True, slots=True)
+class HeadMeaning:
+    index: int
+    action: str
+    action_identity: str
+    reward_identity: str
+
+
+@dataclass(frozen=True, slots=True)
+class TransferIdentity:
+    execution: str
+    universe_identity: str
+    layout_hash: str
+    level: str
+    schema_hash: str
+    schema_versions: tuple[str, str]
+    brain_hash: str
+    heads: tuple[HeadMeaning, ...]
+    roster: tuple[str, ...]
+
+    @classmethod
+    def from_universe(cls, universe: CompiledUniverse) -> TransferIdentity:
+        payload = universe.to_dict()
+        # Run the compiler owner's coherent import on precisely the bytes being described.
+        CompiledUniverse.from_dict(payload)
+        name = universe.metadata.primary_level
+        level = payload["all_levels"][name]
+        brain = universe.get_level(name).brain
+        if brain.encoder.type != "token_set":
+            raise ValueError(f"transfer requires brain.encoder.type='token_set', got {brain.encoder.type!r}")
+        exploration = universe.exploration_policy_for_level(name)
+        reward = canonical_hash(
+            {
+                "drive": level["drive_hash"],
+                "reward_phase": exploration.reward_observation_phase,
+                "adaptive_horizon": exploration.max_episode_length if exploration.strategy == "adaptive_rnd" else None,
+            }
+        )
+        heads = tuple(
+            HeadMeaning(
+                action["id"], action["name"], canonical_hash({k: v for k, v in action.items() if k not in ("description", "icon")}), reward
+            )
+            for action in level["runtime_action_space"]["actions"]
+        )
+        spec = level["token_spec"]
+        metadata: dict[str, Any] = {}
+        attach_universe_metadata(metadata, universe)
+        return cls(
+            universe.resume_hash_for_level(name),
+            canonical_hash(metadata),
+            level["layout_hash"],
+            name,
+            level["token_type_schema_hash"],
+            (spec["transport_version"], spec["encoding_version"]),
+            universe.authored_brain_hash,
+            heads,
+            tuple(t["type_name"] for t in spec["types"] if t["capacity"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TransferProvenance:
+    path: Path
+    run_id: str
+    sequence: int
+    next_episode: int
+    execution_identity: str
+    parameter_digest: str
+    logical_db: Path
+    publication_digest: str
+
+
+def _parameter_digest(state: Mapping[str, torch.Tensor]) -> str:
+    """Bind the loaded parameter snapshot, including omissions, independently of its pathname."""
+    entries = []
+    for name, value in sorted(state.items()):
+        if value.layout != torch.strided or value.is_meta or not value.is_floating_point():
+            raise ValueError(f"unsupported transfer parameter storage for {name!r}")
+        raw = value.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy()
+        entries.append([name, str(value.dtype), list(value.shape), hashlib.sha256(memoryview(raw)).hexdigest()])
+    return canonical_hash(entries)
+
+
+def _validate_native_tree(checkpoint: Any) -> None:
+    """Validate every mapping entry, sequence item and state-dict metadata value."""
+    pending = [checkpoint]
+    seen: set[int] = set()
+    while pending:
+        value = pending.pop()
+        if id(value) in seen:
+            continue
+        seen.add(id(value))
+        kind = type(value)
+        if kind in (dict, OrderedDict):
+            pending.extend(value.keys())
+            pending.extend(value.values())
+            if kind is OrderedDict:
+                attrs = vars(value)
+                if attrs.keys() - {"_metadata"}:
+                    raise ValueError("unsupported native state-dict attributes")
+                pending.extend(attrs.values())
+        elif kind in (tuple, list):
+            pending.extend(value)
+        elif kind in (type(None), str, bytes, bool, int, float, np.float32):
+            continue
+        elif kind is torch.Tensor:
+            if vars(value) or value.layout != torch.strided or value.is_nested or value.is_quantized or value.device.type != "cpu":
+                raise ValueError("unsupported native tensor representation")
+        elif kind is not np.ndarray or value.dtype != np.uint32 or value.dtype.metadata is not None or value.ndim != 1:
+            raise ValueError(f"unsupported native checkpoint value: {kind.__qualname__}")
+
+
+def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
+    """Decode one authenticated input in an isolated interpreter with a private torch registry."""
+    from numpy._core.multiarray import _reconstruct, scalar
+
+    snapshot = io.BytesIO(sys.stdin.buffer.read())
+    if hashlib.sha256(snapshot.getbuffer()).hexdigest() != expected_digest:
+        raise ValueError("worker received different bytes from the selected publication")
+    torch.serialization.clear_safe_globals()
+    native = {f"{x.__module__}.{x.__name__}": x for x in (np.dtype, np.ndarray, scalar, _reconstruct)}
+    needed = set(torch.serialization.get_unsafe_globals_in_checkpoint(snapshot))
+    if needed - native.keys():
+        raise ValueError(f"unsupported native checkpoint globals: {sorted(needed - native.keys())}")
+    allow: list[Any] = [native[name] for name in needed]
+    if scalar in allow:
+        allow.append(type(np.dtype(np.float32)))
+    if _reconstruct in allow:
+        allow.append(type(np.dtype(np.uint32)))
+    snapshot.seek(0)
+    with torch.serialization.safe_globals(allow):
+        checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
+    _validate_native_tree(checkpoint)
+    boundary = _validate_source(checkpoint, run_id=run_id)
+    fields = {"primary_level", "action_dim", "meter_count"}
+    header = {k: v for k, v in checkpoint.items() if k in fields or k.endswith("_hash")}
+    header["execution_identity"] = checkpoint["native_boundary"]["world_state"]["execution_identity"]
+    projection = (header, checkpoint["population_state"]["q_network"], boundary.checkpoint_sequence, boundary.next_episode)
+    torch.save(projection, sys.stdout.buffer)
+
+
+@dataclass(frozen=True, slots=True, init=False, eq=False)
+class TransferArtifact:
+    """An owned parameter snapshot extracted from a verified, selected-run local checkpoint."""
+
+    provenance: TransferProvenance
+    identity: TransferIdentity
+    _parameters: Mapping[str, torch.Tensor]
+    _family_hashes: Mapping[str, str | None]
+
+    def __init__(self, path: Path, *, source_db: Path, source_run_id: str, source_universe: CompiledUniverse) -> None:
+        # The caller identifies a trusted run history independently of the proposed checkpoint.
+        logical_db = source_db.resolve(strict=True)
+        run = read_training_run(logical_db)
+        if run.run_id != source_run_id:
+            raise ValueError("transfer history belongs to another source run")
+        path = path.resolve(strict=True)
+        expected_sequence = filename_sequence(path)
+        if path != checkpoint_path(path.parent.parent, run_id=run.run_id, sequence=expected_sequence):
+            raise ValueError("transfer source is not a canonical publication of this run")
+        with _demo_checkpoint_lock(path.parent, operation=fcntl.LOCK_SH):
+            publication_digest = digest_identity(_digest_path(path).read_text(encoding="utf-8").strip(), "publication digest")
+            snapshot = path.read_bytes()
+            if hashlib.sha256(snapshot).hexdigest() != publication_digest:
+                raise ValueError(f"transfer publication digest disagrees with checkpoint bytes: {path}")
+        package_root = str(Path(__file__).resolve().parents[2])
+        entry = "import runpy,sys\nsys.path.insert(0,sys.argv.pop(1))\nrunpy.run_module('townlet.training.transfer', run_name='__main__')"
+        command = [sys.executable, "-I", "-c", entry, package_root, run.run_id, publication_digest]
+        process = subprocess.run(command, input=snapshot, capture_output=True, check=False)
+        if process.returncode:
+            raise ValueError(f"restricted checkpoint decoding failed: {process.stderr.decode(errors='replace').strip()}")
+        checkpoint, state, sequence, next_episode = torch.load(io.BytesIO(process.stdout), weights_only=True, map_location="cpu")
+        if sequence != expected_sequence:
+            raise ValueError("transfer checkpoint boundary disagrees with filename sequence")
+        identity = TransferIdentity.from_universe(source_universe)
+        expected: dict[str, Any] = {}
+        attach_universe_metadata(expected, source_universe)
+        execution = checkpoint["execution_identity"]
+        seed = source_universe.get_level(identity.level).run.identity.seed
+        world_identity = world_execution_identity(identity.execution, run.world_roster, seed)
+        if any(checkpoint[k] != v for k, v in expected.items()) or execution != world_identity:
+            raise ValueError("transfer checkpoint does not identify the declared source universe and effective brain")
+        if (
+            not isinstance(state, Mapping)
+            or not state
+            or any(not isinstance(k, str) or not isinstance(v, torch.Tensor) for k, v in state.items())
+        ):
+            raise ValueError("transfer source lacks an online network parameter mapping")
+        provenance = TransferProvenance(
+            path=path,
+            run_id=source_run_id,
+            sequence=sequence,
+            next_episode=next_episode,
+            execution_identity=execution,
+            parameter_digest=_parameter_digest(state),
+            logical_db=logical_db,
+            publication_digest=publication_digest,
+        )
+        object.__setattr__(self, "identity", identity)
+        object.__setattr__(self, "provenance", provenance)
+        object.__setattr__(self, "_parameters", MappingProxyType(dict(state)))
+        transfer_hashes = {
+            field.key: checkpoint[field.key]
+            for level in (False, True)
+            for field in checkpoint_fields(level)
+            if field.role is Role.GATES_TRANSFER
+        }
+        object.__setattr__(self, "_family_hashes", MappingProxyType(transfer_hashes))
+
+
+@dataclass(frozen=True, slots=True)
+class HeadDisposition:
+    index: int
+    source: HeadMeaning | None
+    target: HeadMeaning | None
+    disposition: Literal["matched", "action_mismatch", "reward_mismatch", "action_and_reward_mismatch"]
+
+
+class TransferCompatibilityError(ValueError):
+    def __init__(self, message: str, heads: tuple[HeadDisposition, ...]) -> None:
+        super().__init__(message)
+        self.heads = heads
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedTransfer:
+    """Off-side target-shaped online network and the exact parameter decision."""
+
+    online: torch.nn.Module
+    parameters: TokenRosterReport
+    target: TransferIdentity
+    heads: tuple[HeadDisposition, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class StateDisposition:
+    owner: str
+    disposition: Literal["retained", "reset", "recopied"]
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class TransferReport:
+    provenance: TransferProvenance
+    source: TransferIdentity
+    target: TransferIdentity
+    heads: tuple[HeadDisposition, ...]
+    parameters: TokenRosterReport
+    parameter_policy: ParameterPolicy
+    state_policy: StatePolicy
+    state: tuple[StateDisposition, ...]
+
+
+def _heads(source: TransferIdentity, target: TransferIdentity) -> tuple[HeadDisposition, ...]:
+    result = []
+    for index, (left, right) in enumerate(zip_longest(source.heads, target.heads)):
+        if left is None or right is None:
+            result.append(HeadDisposition(index, left, right, "action_mismatch"))
+            continue
+        action = left.action_identity != right.action_identity
+        reward = left.reward_identity != right.reward_identity
+        outcome: Literal["matched", "action_mismatch", "reward_mismatch", "action_and_reward_mismatch"]
+        if action and reward:
+            outcome = "action_and_reward_mismatch"
+        elif action:
+            outcome = "action_mismatch"
+        elif reward:
+            outcome = "reward_mismatch"
+        else:
+            outcome = "matched"
+        result.append(HeadDisposition(index, left, right, outcome))
+    return tuple(result)
+
+
+def prepare_transfer(
+    source: TransferArtifact, universe: CompiledUniverse, online: torch.nn.Module, *, parameter_policy: ParameterPolicy
+) -> PreparedTransfer:
+    """Compare the verified identities, then stage the T28 parameter load on a target-owned copy."""
+    if not isinstance(source, TransferArtifact):
+        raise TypeError("transfer requires a verified TransferArtifact")
+    assert_checkpoint_transfer_families(source._family_hashes, universe)
+    target = TransferIdentity.from_universe(universe)
+    origin = source.identity
+    heads = _heads(origin, target)
+    if (origin.schema_versions, origin.schema_hash) != (target.schema_versions, target.schema_hash):
+        raise TransferCompatibilityError("token type schema or encoding version mismatch", heads)
+    if origin.brain_hash != target.brain_hash:
+        raise TransferCompatibilityError("brain encoder, memory or head mismatch", heads)
+    if any(h.disposition != "matched" for h in heads):
+        differences = ", ".join(f"{h.index}={h.disposition}" for h in heads if h.disposition != "matched")
+        raise TransferCompatibilityError(f"incompatible action/reward head semantics: {differences}", heads)
+    # Clone first so a subsequent change to artifact tensors cannot race the checked copy.
+    weights = {k: v.detach().clone() for k, v in source._parameters.items()}
+    if _parameter_digest(weights) != source.provenance.parameter_digest:
+        raise ValueError("transfer parameter digest disagrees with the source publication")
+    staged = copy.deepcopy(online)
+    parameters = load_token_network_state_by_type_with_policy(staged, weights, parameter_policy=parameter_policy)
+    if any(not torch.isfinite(p).all().item() for p in staged.parameters()):
+        raise ValueError("nonfinite staged transfer parameters")
+    return PreparedTransfer(staged, parameters, target, heads)
+
+
+def transfer_artifact(
+    target: VectorizedPopulation, source: TransferArtifact, *, parameter_policy: ParameterPolicy, state_policy: StatePolicy
+) -> TransferReport:
+    """Apply an explicit transfer using the receiver's settled-boundary authority."""
+    if parameter_policy not in ("partial", "strict_complete"):
+        raise ValueError(f"unknown transfer parameter policy {parameter_policy!r}")
+    if state_policy not in ("fresh_target", "retain_compatible"):
+        raise ValueError(f"unknown transfer state policy {state_policy!r}")
+    if not isinstance(source, TransferArtifact):
+        raise TypeError("transfer requires a verified TransferArtifact")
+    return target.apply_artifact_transfer(source, parameter_policy=parameter_policy, state_policy=state_policy)
+
+
+if __name__ == "__main__":
+    _emit_transfer_projection(sys.argv[1], sys.argv[2])

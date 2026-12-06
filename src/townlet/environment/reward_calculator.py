@@ -48,7 +48,9 @@ class RewardCalculator:
 
         kwargs = {
             "agent_positions": agent_positions,
-            "affordance_positions": env._get_affordance_positions(),
+            "substrate": env.substrate,
+            "affordance_layout": env.affordance_layout,
+            "completed_interactions": env._action_executor.completed_interactions,
             "last_action_affordance": env._get_last_action_affordances(),
             "affordance_streak": env._get_affordance_streaks(),
             "unique_affordances_used": env._get_unique_affordances_used(),
@@ -64,7 +66,9 @@ class RewardCalculator:
             reward_backend=env.dac_engine,
             step_counts=env.step_counts,
             dones=env.dones,
-            meters=env.meters,
+            terminal_reward=env._terminal_reward,
+            terminal_fired=env._terminal_winner >= 0,
+            meters=(env.meters - env.meter_bounds_min) / (env.meter_bounds_max - env.meter_bounds_min),
             intrinsic_raw=intrinsic_raw,
             runtime_intrinsic_scale=runtime_intrinsic_scale,
             reward_context=kwargs,

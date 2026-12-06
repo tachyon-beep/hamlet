@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/vfs/test_phase_graph_truth.py::test_transition_rule_applies_at_every_phase[ingest_actions]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw0",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw0/test_transition_rule_applies_a0')\nphase = 'ingest_actions'\n\n    @pytest.mark.parametrize(\"phase\", DEFAULT_TRANSITION_PHASES)\n    def test_transition_rule_applies_at_every_phase(tmp_path: Path, phase: str) -> None:\n>       env = _env(_compile(_transition_rule_pack(tmp_path, phase)))\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\ntests/test_townlet/unit/vfs/test_phase_graph_truth.py:143: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nuniverse = CompiledUniverse(metadata=UniverseMetadata(universe_name='Static Epistemic Access', schema_version='1.0', primary_leve...l:L0_simple:training', 'drive': 'level:L0_simple:drive.intrinsic', 'capture_origin': 'current authored compilation'})))\n\n    def _env(universe: CompiledUniverse) -> VectorizedHamletEnv:\n>       env = VectorizedHamletEnv.from_universe(universe, level_name=LEVEL, num_agents=2, device=\"cpu\")\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: VectorizedHamletEnv.from_universe() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/vfs/test_phase_graph_truth.py:51: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

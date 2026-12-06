@@ -28,6 +28,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.registry_draws import registry_draws
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -113,7 +114,9 @@ def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
         "condition": None,
         "writes": [{**write, "effect": None}],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"version": "1.0", "transition_rules": [rule]}, sort_keys=False))
+    (pack / "transition_rules.yaml").write_text(
+        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
+    )
 
 
 def _variable(**fields: Any) -> VariableDef:
@@ -253,7 +256,7 @@ def test_variable_schema_hash_moves_with_shape_and_initialization(changed: Varia
     assert compute_variable_schema_hash([baseline], {}) != compute_variable_schema_hash([changed], {})
 
 
-# --- V13: a reset re-runs a random initializer from the seeded stream (probe1 G) ----------
+# --- V13: a reset re-runs a random initializer from the world's identity (probe1 G) ----------
 
 
 def _noise_registry() -> VariableRegistry:
@@ -262,12 +265,13 @@ def _noise_registry() -> VariableRegistry:
 
 
 def _draws(seed: int) -> list[list[list[float]]]:
-    torch.manual_seed(seed)
     registry = _noise_registry()
-    draws = [registry.get("noise", reader="engine").tolist()]
-    for _ in range(2):
+    assert registry.get("noise", reader="engine").tolist() == [[0.0] * 4] * 2  # unseeded until the owner supplies identities
+    draws = []
+    for sequence in range(3):
         registry.set_engine_value("noise", torch.zeros(2, 4))  # [num_worlds, 4]
-        registry.reset_episode_scoped()
+        torch.rand(sequence + 1)  # the ambient stream is not an input
+        registry.reset_episode_scoped(registry_draws(registry, seed=seed, sequence=sequence))
         draws.append(registry.get("noise", reader="engine").tolist())
     return draws
 
@@ -281,6 +285,15 @@ def test_random_initializer_redraws_on_every_reset_reproducibly_per_seed() -> No
     assert _draws(8) != first
 
 
+def test_owner_seeding_draws_every_random_variable_from_world_identity() -> None:
+    registry = _noise_registry()
+    registry.draw_initial_values(registry_draws(registry, seed=7))
+    seeded = registry.get("noise", reader="engine").clone()
+    assert seeded.unique().numel() == 8
+    registry.reset_episode_scoped(registry_draws(registry, seed=7))
+    assert torch.equal(registry.get("noise", reader="engine"), seeded)  # same identity, same instant, same value
+
+
 def test_literal_and_deterministic_initializers_restore_on_reset() -> None:
     literal = _variable(id="score", scope="agent", type="scalar", default=1.5)
     eye = _variable(id="eye", type="tensor2d", shape=[2, 2], initial_value_mode="eye")
@@ -290,7 +303,7 @@ def test_literal_and_deterministic_initializers_restore_on_reset() -> None:
     registry.set_engine_value("eye", torch.zeros(2, 2, 2))  # [num_worlds, 2, 2]
     registry.set_engine_value("keep", torch.tensor([4.0, 5.0]))
 
-    registry.reset_episode_scoped()
+    registry.reset_episode_scoped(registry_draws(registry))
 
     assert registry.get("score", reader="engine").tolist() == [1.5, 1.5]
     assert registry.get("eye", reader="engine").tolist() == [[[1.0, 0.0], [0.0, 1.0]]] * 2

@@ -72,6 +72,11 @@ class WorldRosterDeclaration:
         return hashlib.sha256(canonical_bytes(self.to_dict()) + b"\n").hexdigest()
 
 
+def world_execution_identity(resume_hash: str, roster: WorldRosterDeclaration, seed: int) -> str:
+    """Bind native world state to compiled gates and world membership, not to a lane order."""
+    return canonical_hash({"resume": resume_hash, "membership": roster.semantic_identity, "seed": seed})
+
+
 @dataclass(frozen=True, eq=False)
 class WorldEpisodeReservation:
     world_ids: tuple[str, ...]
@@ -200,6 +205,9 @@ def same_value(left: Any, right: Any) -> bool:
     return type(left) is type(right) and left == right
 
 
+WORLD_LIFECYCLE_SCHEMA = "world-lifecycle-v5"
+
+
 def validate_world_snapshot(
     state: Mapping[str, Any], kind: str, roster: WorldRosterDeclaration, seed: int, semantic_identity: str
 ) -> dict[str, Any]:
@@ -223,7 +231,7 @@ def validate_world_snapshot(
         "accepted_bindings",
         "vfs_random_context",
     }
-    if not isinstance(state, Mapping) or set(state) != keys or state["schema"] != "world-lifecycle-v4":
+    if not isinstance(state, Mapping) or set(state) != keys or state["schema"] != WORLD_LIFECYCLE_SCHEMA:
         raise ValueError("world snapshot requires exact current schema")
     if kind not in ("INITIAL", "COMPLETED") or state["kind"] != kind:
         raise ValueError("world snapshot requires matching explicit kind")
@@ -270,7 +278,8 @@ def validate_world_snapshot(
         raise ValueError("accepted binding history requires a list")
     if kind == "INITIAL":
         if (
-            any(cursors.values())
+            next_batch != 0
+            or any(cursors.values())
             or history
             or state["last_closed_episode"] is not None
             or state["completed_boundary_key"] is not None

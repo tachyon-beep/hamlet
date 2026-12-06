@@ -11,10 +11,16 @@ from __future__ import annotations
 
 import dataclasses
 import shutil
+from dataclasses import replace
 from pathlib import Path
+from textwrap import indent
 
 import pytest
+import yaml
 
+from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from townlet.identity import identity
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.action_metadata import RuntimeAction
 from townlet.universe.error_codes import ErrorCode
@@ -22,9 +28,7 @@ from townlet.universe.errors import CompilationError
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.vfs import compile_vtc_transition_rules
 from townlet.vfs.schema import VariableScope
-from townlet.vfs.schema_hashes import canonical_transition_graph_schema, compute_transition_graph_hash
-from townlet.vfs.transition_graph import TransitionPhaseGraph
-from townlet.vfs.vtc import VTCWriteRefusalError, VTCWriteTarget, compile_vtc_action_writes_with_phase_graph
+from townlet.vfs.vtc import VTCWriteRefusalError, VTCWriteTarget
 
 WITNESS = Path(__file__).resolve().parents[4] / "configs" / "static_epistemic_access"
 LEVEL = "L0_simple"
@@ -98,11 +102,8 @@ def _program(expression: str):
 
 
 def test_hash_is_stable_under_whitespace_and_moves_with_the_expression() -> None:
-    phase_graph = TransitionPhaseGraph.default()
-    actions = compile_vtc_action_writes_with_phase_graph([], {}, phase_graph)
-
     def digest(expression: str) -> str:
-        return compute_transition_graph_hash(phase_graph, actions, transition_rule_program=_program(expression))
+        return identity(_program(expression))
 
     assert digest("state + 1.0") == digest("state   +   1.0") == digest("(state + 1.0)")
     assert digest("state + 1.0") != digest("state + 2.0")
@@ -111,11 +112,23 @@ def test_hash_is_stable_under_whitespace_and_moves_with_the_expression() -> None
 
 def test_hash_payload_carries_no_authored_reads_or_kind() -> None:
     """Derived reads are not identity (the ASTs are); kind no longer exists."""
-    phase_graph = TransitionPhaseGraph.default()
-    actions = compile_vtc_action_writes_with_phase_graph([], {}, phase_graph)
-    (payload,) = canonical_transition_graph_schema(phase_graph, actions, transition_rule_program=_program("state + 1.0"))["rules"]
-    assert "reads" not in payload and "kind" not in payload
-    assert payload["rule_id"] == "r" and payload["telemetry_label"] == "r:state"
+    (rule,) = _program("state + 1.0").rules
+    assert not hasattr(rule, "kind")
+    assert identity(rule) == identity(replace(rule, reads=("other",), telemetry_label="renamed"))
+    assert identity(rule) != identity(replace(rule, rule_id="other"))
+
+
+def test_rule_identity_distinguishes_shared_and_write_local_draws() -> None:
+    predicate = "uniform(0.0, 1.0) > 0.5"
+    shared = _rule("1.0", condition=predicate)
+    per_write = _rule("1.0")
+    per_write["writes"][0]["condition"] = predicate
+    (rule,) = compile_vtc_transition_rules([shared], TARGETS).rules
+    (write,) = compile_vtc_transition_rules([per_write], TARGETS).rules
+    assert (rule.rule_condition_draws, write.rule_condition_draws) == (1, 0)
+    assert identity(rule.authored_condition_ast) == identity(write.authored_condition_ast)
+    assert rule.draw_site == write.draw_site
+    assert identity(rule) != identity(write)
 
 
 # --- parse refusals with file:line ----------------------------------------------------------
@@ -126,6 +139,10 @@ def _pack(tmp_path: Path, name: str, document: str) -> Path:
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
     (pack / "transition_rules.yaml").write_text(document)
     return pack
+
+
+def _rules(document: str) -> str:
+    return "transition_rules:\n" + indent(document, "  ")
 
 
 WRITE = """      - variable_id: public_state
@@ -147,10 +164,12 @@ def test_authored_reads_fails_at_parse_with_location(tmp_path: Path) -> None:
     pack = _pack(
         tmp_path,
         "reads",
-        'version: "1.0"\ntransition_rules:\n  - id: inc\n    phase: '
-        + PHASE
-        + "\n    reads: [no_such_variable]\n    condition: null\n    writes:\n"
-        + WRITE,
+        _rules(
+            'version: "1.0"\ntransition_rules:\n  - id: inc\n    phase: '
+            + PHASE
+            + "\n    reads: [no_such_variable]\n    condition: null\n    writes:\n"
+            + WRITE
+        ),
     )
     (issue,) = _issues(pack)
     assert issue.code == ErrorCode.LOAD_ERROR
@@ -162,10 +181,12 @@ def test_authored_kind_fails_at_parse_with_location(tmp_path: Path) -> None:
     pack = _pack(
         tmp_path,
         "kind",
-        'version: "1.0"\ntransition_rules:\n  - id: inc\n    kind: institutional_rule\n    phase: '
-        + PHASE
-        + "\n    condition: null\n    writes:\n"
-        + WRITE,
+        _rules(
+            'version: "1.0"\ntransition_rules:\n  - id: inc\n    kind: institutional_rule\n    phase: '
+            + PHASE
+            + "\n    condition: null\n    writes:\n"
+            + WRITE
+        ),
     )
     (issue,) = _issues(pack)
     assert issue.code == ErrorCode.LOAD_ERROR
@@ -190,18 +211,129 @@ def test_new_family_compiles_and_runs_with_derived_reads(tmp_path: Path) -> None
     pack = _pack(
         tmp_path,
         "new_family",
-        'version: "1.0"\ntransition_rules:\n  - id: inc\n    phase: '
-        + PHASE
-        + '\n    condition: "immutable_scale > 0.0"\n    writes:\n'
-        + WRITE,
+        _rules(
+            'version: "1.0"\ntransition_rules:\n  - id: inc\n    phase: '
+            + PHASE
+            + '\n    condition: "immutable_scale > 0.0"\n    writes:\n'
+            + WRITE
+        ),
     )
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     (rule,) = universe.get_level(LEVEL).transition_schedule.transition_rule_program.rules
     assert rule.rule_id == "inc" and rule.reads == ("immutable_scale",) and rule.telemetry_label == "inc:public_state"
-    serialized = universe.to_dict()["all_levels"][LEVEL]["transition_schedule"]
-    (source,) = serialized["transition_rules"]
+    artifact = universe.to_dict()
+    (source,) = artifact["transition_rules"]["transition_rules"]
+    assert "transition_schedule" not in artifact["all_levels"][LEVEL]
     assert "reads" not in source and "kind" not in source
-    assert "social_residue_rules" not in serialized
+    restored = CompiledUniverse.from_dict(artifact)
+    assert restored.family_hashes["transition_rules_hash"] == universe.family_hashes["transition_rules_hash"]
+
+
+def test_transition_rules_participate_in_native_world_identity(tmp_path: Path) -> None:
+    document = _rules(
+        'version: "1.0"\ntransition_rules:\n  - id: inc\n    phase: ' + PHASE + "\n    condition: null\n    writes:\n" + WRITE
+    )
+    before, after = (
+        UniverseCompiler().compile(_pack(tmp_path, name, source), primary_level=LEVEL, use_cache=False)
+        for name, source in (("before", document), ("after", document.replace('expression: "1.0"', 'expression: "2.0"')))
+    )
+    assert before.family_hashes["transition_rules_hash"] != after.family_hashes["transition_rules_hash"]
+    assert before.resume_hash_for_level(LEVEL) != after.resume_hash_for_level(LEVEL)
+
+
+def _overwrite(value: float, label: str) -> dict:
+    return {
+        "variable_id": "public_state",
+        "expression": str(value),
+        "composition": "last_write_wins",
+        "condition": None,
+        "clamp": None,
+        "telemetry_label": label,
+    }
+
+
+def _overwrite_rule(rule_id: str, *writes: dict) -> dict:
+    return {
+        "id": rule_id,
+        "phase": PHASE,
+        "condition": None,
+        "writes": [{**write, "effect": None} for write in writes],
+    }
+
+
+def _compile_rules(tmp_path: Path, name: str, rules: list[dict]) -> CompiledUniverse:
+    source = yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
+    return UniverseCompiler().compile(_pack(tmp_path, name, source), primary_level=LEVEL, use_cache=False)
+
+
+def _value_after_step(universe: CompiledUniverse, action: str) -> float:
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("witness",))
+    step(action)
+    return env.vfs_registry.get("public_state", reader="engine").item()
+
+
+def test_implicit_rule_priorities_bind_declaration_order(tmp_path: Path) -> None:
+    rules = [_overwrite_rule("first", _overwrite(1.0, "a")), _overwrite_rule("second", _overwrite(2.0, "b"))]
+    before = _compile_rules(tmp_path, "before", rules)
+    after = _compile_rules(tmp_path, "after", rules[::-1])
+    assert [_value_after_step(u, "WAIT") for u in (before, after)] == [2.0, 1.0]
+    assert before.family_hashes["transition_rules_hash"] != after.family_hashes["transition_rules_hash"]
+    assert before.resume_hash_for_level(LEVEL) != after.resume_hash_for_level(LEVEL)
+
+
+def test_explicit_implicit_rule_priority_and_phase_have_one_identity(tmp_path: Path) -> None:
+    implicit = _overwrite_rule("first", _overwrite(1.0, "a"))
+    baseline = _compile_rules(tmp_path, "implicit", [implicit])
+    explicit_rule = _compile_rules(tmp_path, "rule", [{**implicit, "priority": 0}])
+    explicit_write = _compile_rules(tmp_path, "write", [{**implicit, "writes": [{**implicit["writes"][0], "phase": PHASE, "priority": 0}]}])
+    for other in (explicit_rule, explicit_write):
+        assert baseline.family_hashes["transition_rules_hash"] == other.family_hashes["transition_rules_hash"]
+        assert baseline.resume_hash_for_level(LEVEL) == other.resume_hash_for_level(LEVEL)
+
+
+def _compile_tied_overwrites(tmp_path: Path, name: str, kind: str, writes: list[dict]) -> CompiledUniverse:
+    if kind == "rule_writes":
+        return _compile_rules(tmp_path, name, [_overwrite_rule("both", *writes)])
+    if kind == "rules":
+        return _compile_rules(tmp_path, name, [_overwrite_rule(f"rule_{write['expression'][0]}", write) for write in writes])
+    pack = tmp_path / name
+    shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
+    path = pack / "actions.yaml"
+    payload = yaml.safe_load(path.read_text())
+    action = next(action for action in payload["actions"]["custom_actions"] if action["name"] == "ADVANCE")
+    action["writes"] = [{**write, "phase": "apply_completion_bonuses"} for write in writes]
+    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+
+
+def _gating_hashes(universe: CompiledUniverse) -> dict:
+    level = universe.get_level(LEVEL)
+    return {
+        **universe.resume_family_hashes_for_level(LEVEL),
+        "resume_hash": universe.resume_hash_for_level(LEVEL),
+        "action_schema_hash": level.action_schema_hash,
+        "transition_graph_hash": level.transition_graph_hash,
+        "vfs_hash": level.vfs_hash,
+        "token_type_schema_hash": level.token_type_schema_hash,
+        "layout_hash": level.layout_hash,
+    }
+
+
+@pytest.mark.parametrize("kind", ["action", "rule_writes", "rules"])
+def test_tied_overwrites_ignore_labels_but_follow_declaration_order(tmp_path: Path, kind: str) -> None:
+    writes = [{**_overwrite(1.0, "a"), "priority": 0}, {**_overwrite(2.0, "b"), "priority": 0}]
+    baseline = _compile_tied_overwrites(tmp_path, "baseline", kind, writes)
+    renamed_writes = [{**writes[0], "telemetry_label": "z"}, writes[1]]
+    renamed = _compile_tied_overwrites(tmp_path, "renamed", kind, renamed_writes)
+    swapped = _compile_tied_overwrites(tmp_path, "swapped", kind, writes[::-1])
+    action = "ADVANCE" if kind == "action" else "WAIT"
+    assert _value_after_step(baseline, action) == _value_after_step(renamed, action) == 2.0
+    assert _value_after_step(swapped, action) == 1.0
+    before, after = _gating_hashes(baseline), _gating_hashes(swapped)
+    assert before == _gating_hashes(renamed)
+    expected_movers = {"resume_hash", "transition_graph_hash", "vfs_hash"}
+    expected_movers.update({"actions_hash", "action_schema_hash"} if kind == "action" else {"transition_rules_hash"})
+    assert {key for key in before if before[key] != after[key]} == expected_movers
 
 
 # --- ActionConfig.reads -------------------------------------------------------------------

@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "/home/john/hamlet/runs/pw04-step1/nyx-dual-exclusion-38ed1pev/owner.py", line 112, in <module>
-    assert [c['index'] for c in calls]==([0,1,0,1] if route.startswith('nested') else [0,1]),calls
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: [{'index': 1, 'pending': True, 'complete': True, 'value': [8.0]}]

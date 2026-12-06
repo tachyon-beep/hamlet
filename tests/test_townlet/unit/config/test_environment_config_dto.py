@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from townlet.config.environment_config import EnvironmentConfig
 
 
@@ -16,7 +17,7 @@ class TestEnvironmentConfigLoading:
         env_path = Path("configs/test/model_config/environment.yaml")
         assert env_path.exists(), f"environment.yaml not found at {env_path}"
 
-        config = EnvironmentConfig.from_yaml(env_path)
+        config = EnvironmentConfig.model_validate(yaml_document(env_path))
         root = config.environment
 
         # Basic shape checks
@@ -54,7 +55,7 @@ class TestEnvironmentConfigLoading:
         env_path = Path("configs/default_curriculum/environment.yaml")
         assert env_path.exists(), f"environment.yaml not found at {env_path}"
 
-        config = EnvironmentConfig.from_yaml(env_path)
+        config = EnvironmentConfig.model_validate(yaml_document(env_path))
         root = config.environment
 
         import yaml
@@ -88,7 +89,7 @@ environment:
 """)
 
         with pytest.raises(ValidationError):
-            EnvironmentConfig.from_yaml(env_yaml)
+            EnvironmentConfig.model_validate(yaml_document(env_yaml))
 
 
 def test_meter_range_type_is_exactly_the_bounded_two_lane_vocabulary() -> None:
@@ -147,7 +148,7 @@ def test_environment_rejects_the_removed_variable_authoring_surface(tmp_path: Pa
     path = tmp_path / "environment.yaml"
     path.write_text(yaml.safe_dump(payload))
     with pytest.raises(ValidationError, match="Extra inputs"):
-        EnvironmentConfig.from_yaml(path)
+        EnvironmentConfig.model_validate(yaml_document(path))
 
 
 def _normalizer(spec):

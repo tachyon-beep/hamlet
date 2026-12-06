@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_initial_participation_env.py::test_observation_cleanup_cannot_return_healthy_validation",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "compiled = CompiledUniverse(metadata=UniverseMetadata(universe_name='Model Config (Test)', schema_version='1.0', primary_level='L...level:L0_test:training', 'drive': 'level:L0_test:drive.intrinsic', 'capture_origin': 'current authored compilation'})))\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f790d8784d0>\n\n    def test_observation_cleanup_cannot_return_healthy_validation(compiled: Any, monkeypatch: Any) -> None:\n        \"\"\"Unchanged genuine encoding cannot bless lifecycle custody abandoned in that read.\"\"\"\n        rig = activated(compiled)\n        encode = rig.env._encode_observations\n        abandonments: list[Any] = []\n    \n        def encode_then_abandon() -> Any:\n            observation = encode()\n            abandonments.append(rig.env.abandon_episode(accepted=rig.accepted, reason=\"runtime_failure\"))\n            return observation\n    \n        monkeypatch.setattr(rig.env, \"_encode_observations\", encode_then_abandon)\n        before, revision = witness(rig), rig.env._world_revision\n        with pytest.raises(ValueError):\n            rig.env.validate_initial_participation(accepted=rig.accepted, participation=rig.participation, predecessor=rig.current_obs)\n>       assert len(abandonments) == 1 and abandonments[0].reason == \"runtime_failure\"\nE       assert (0 == 1)\nE        +  where 0 = len([])\n\ntests/test_townlet/regressions/bac/test_initial_participation_env.py:896: AssertionError",
-  "candidate_tree": "cf087351f0ecfb3bb3dca8423bfc9e9790d87335"
-}

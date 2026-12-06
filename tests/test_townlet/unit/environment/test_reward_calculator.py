@@ -15,8 +15,10 @@ def test_reward_calculator_routes_reward_phase_through_vtc_program(tmp_path, mon
     def observe(program, **kwargs):
         assert program is env.vtc_reward_program
         assert kwargs["reward_backend"] is env.dac_engine
-        for key in ("step_counts", "dones", "meters"):
+        for key in ("step_counts", "dones"):
             assert kwargs[key] is getattr(env, key)
+        normalized = (env.meters - env.meter_bounds_min) / (env.meter_bounds_max - env.meter_bounds_min)
+        torch.testing.assert_close(kwargs["meters"], normalized, rtol=0, atol=0)
         assert torch.count_nonzero(kwargs["intrinsic_raw"]) == 0
         if env.enable_temporal_mechanics:
             assert kwargs["reward_context"]["current_hour"].item() == env.time_of_day

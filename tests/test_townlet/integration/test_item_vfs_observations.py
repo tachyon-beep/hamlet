@@ -201,9 +201,9 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
     food = next(v for v in declarations["variables"]["declarations"] if v.get("profile") == "food")
     food["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(declarations, sort_keys=False))
-    training_path = pack / "levels/L0_smoke/training.yaml"
+    training_path = pack / "levels/L0_smoke/run.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["training"]["population"]["size"] = 2
+    training["run"]["identity"]["worlds"] = 2
     training_path.write_text(yaml.safe_dump(training))
     universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
     if cached:

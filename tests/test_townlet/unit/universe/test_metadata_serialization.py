@@ -108,10 +108,6 @@ def test_compiled_universe_msgpack_round_trip(tmp_path: Path) -> None:
     assert reconstructed_level.action_metadata == compiled_level.action_metadata
     assert reconstructed_level.meter_metadata == compiled_level.meter_metadata
     assert reconstructed_level.affordance_metadata == compiled_level.affordance_metadata
-    level_payload = compiled.to_dict()["all_levels"][compiled.metadata.primary_level]
-    assert "base_depletions" not in level_payload["optimization_data_raw"]
-    assert "action_mask_table" not in level_payload["optimization_data_raw"]
-    assert not hasattr(reconstructed_level.optimization_data, "action_mask_table")
     with pytest.raises(FrozenInstanceError):
         reconstructed.metadata = None  # type: ignore[attr-defined]
 

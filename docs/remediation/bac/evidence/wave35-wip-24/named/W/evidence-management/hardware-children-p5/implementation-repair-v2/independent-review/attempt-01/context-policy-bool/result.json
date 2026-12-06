@@ -1,9 +1,0 @@
-{
-  "name": "context-policy-bool",
-  "expected": "refused",
-  "mode": "pure",
-  "observed": "refused",
-  "error": "list cardinality",
-  "matched_expectation": true,
-  "receipt_exists": false
-}

@@ -1,9 +1,0 @@
-{
-  "name": "passing-call-before-child-start",
-  "expected": "refused",
-  "mode": "pure",
-  "observed": "refused",
-  "error": "passing source assertion precedes observed child execution",
-  "matched_expectation": true,
-  "receipt_exists": false
-}

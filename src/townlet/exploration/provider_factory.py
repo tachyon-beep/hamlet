@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import torch
 
-from townlet.config.bac_options import RNDOptions
 from townlet.config.exploration_policy import ResolvedExplorationPolicy
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.base import ExplorationStrategy
@@ -102,25 +101,21 @@ def make_backend(
             learning_rate=parameters["learning_rate"],
             inverse_weight=parameters["inverse_weight"],
             forward_weight=parameters["forward_weight"],
-            training_batch_size=parameters["training_batch_size"],
-            max_pending_transitions=parameters["max_pending_transitions"],
+            training_batch_size=parameters["predictor_batch_size"],
+            max_pending_transitions=policy.max_pending_rows,
             device=selected_device,
             rng=rng,
             service_clock_unit=policy.service_clock_unit,
         )
 
-    options = RNDOptions(
-        service_mode=policy.service_mode,
-        max_updates_per_tick=policy.max_updates_per_tick,
-        max_pending_rows=policy.max_pending_rows,
-        overflow_policy=policy.overflow_policy,
-    )
+    cardinality = policy.predictor_cardinality
+    assert cardinality is not None
     backend: RNDExploration | AdaptiveIntrinsicExploration
     if policy.strategy == "rnd":
         backend = RNDExploration(
             obs_dim=obs_dim,
-            embed_dim=policy.rnd_feature_dim,
-            learning_rate=policy.rnd_learning_rate,
+            embed_dim=parameters["feature_dim"],
+            learning_rate=parameters["learning_rate"],
             training_batch_size=policy.predictor_batch_size,
             epsilon_start=policy.epsilon_start,
             epsilon_min=policy.epsilon_end,
@@ -128,26 +123,27 @@ def make_backend(
             device=selected_device,
             rng=rng,
             service_clock_unit=policy.service_clock_unit,
+            cardinality=cardinality,
         )
     else:
         backend = AdaptiveIntrinsicExploration(
             obs_dim=obs_dim,
-            embed_dim=policy.rnd_feature_dim,
-            rnd_learning_rate=policy.rnd_learning_rate,
+            embed_dim=parameters["feature_dim"],
+            rnd_learning_rate=parameters["learning_rate"],
             rnd_training_batch_size=policy.predictor_batch_size,
             initial_intrinsic_weight=policy.initial_intrinsic_weight,
             min_intrinsic_weight=policy.min_intrinsic_weight,
-            variance_threshold=policy.variance_threshold,
-            min_survival_fraction=policy.min_survival_fraction,
+            variance_threshold=parameters["threshold"],
+            min_survival_fraction=parameters["min_survival_fraction"],
             max_episode_length=policy.max_episode_length,
-            survival_window=policy.survival_window,
-            decay_rate=policy.decay_rate,
+            survival_window=parameters["survival_window"],
+            decay_rate=parameters["decay_rate"],
             epsilon_start=policy.epsilon_start,
             epsilon_min=policy.epsilon_end,
             epsilon_decay=policy.epsilon_decay,
             device=selected_device,
             rng=rng,
             service_clock_unit=policy.service_clock_unit,
+            cardinality=cardinality,
         )
-    backend.configure_service(options)
     return backend

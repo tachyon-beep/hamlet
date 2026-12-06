@@ -6,9 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
 
-from townlet.config.effective_run import EffectiveRunConfig
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
@@ -19,27 +17,15 @@ from townlet.universe.stages import CompilationStage
 
 @dataclass(frozen=True)
 class ResolvedLaunch:
-    """A selected compiled level, its existing effective view and declaration origins."""
+    """A selected compiled level, and declaration origins."""
 
     root: Path
     level_name: str
     compiled: CompiledUniverse
-    effective: EffectiveRunConfig
     declaration_origins: Mapping[str, str]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "declaration_origins", MappingProxyType(dict(self.declaration_origins)))
-
-
-@dataclass(frozen=True)
-class ResolvedConfigSection:
-    """A requested lowered payload and authored origin, without runtime admission."""
-
-    payload: Mapping[str, Any]
-    origin: str
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "payload", MappingProxyType(dict(self.payload)))
 
 
 def _located_error(code: ErrorCode, message: str, path: Path) -> CompilationError:
@@ -49,62 +35,12 @@ def _located_error(code: ErrorCode, message: str, path: Path) -> CompilationErro
     )
 
 
-def resolve_config_section(path: Path, *, family: str) -> ResolvedConfigSection:
-    """Resolve a public training/curriculum section without compiling a universe.
-
-    A local target takes precedence over child levels. Direct-level input selects
-    that scope; a pack without a local target must have exactly one level. Clock
-    references use authored pack variables before the original DTO is constructed.
-    """
-    if family not in {"training", "curriculum"}:
-        raise ValueError(f"Unsupported public config section: {family}")
-    entry = Path(path).resolve()
-    if not entry.is_dir():
-        raise _located_error(ErrorCode.CONFIG_PATH_INVALID, f"Config section input must be a directory: {entry}", entry)
-    scope: str | None
-    if entry.parent.name == "levels":
-        root = entry.parent.parent
-        scope = entry.name
-        declarations = DeclarationStore.discover_sections(root, family=family, scope=scope)
-        if scope not in declarations.level_names:
-            raise _located_error(ErrorCode.PRIMARY_LEVEL_UNKNOWN, f"Direct-level input '{scope}' is not declared.", entry)
-    else:
-        root = entry
-        scope = None
-        declarations = DeclarationStore.discover_sections(root, family=family, scope=scope)
-        if (scope, family) not in declarations.declarations:
-            available = declarations.level_names
-            if len(available) > 1:
-                raise _located_error(
-                    ErrorCode.DECLARATION_SCOPE,
-                    f"Config section '{family}' has multiple level candidates: {list(available)}; use a direct levels/<name> directory.",
-                    root / "levels",
-                )
-            if len(available) == 1:
-                scope = available[0]
-                declarations = DeclarationStore.discover_sections(root, family=family, scope=scope)
-    if (scope, family) not in declarations.declarations:
-        if scope is None:
-            directory = root
-        else:
-            directory = root / "levels" / scope
-        raise _located_error(ErrorCode.DECLARATION_MISSING, f"Missing required {family} declaration", directory)
-    declaration = declarations.declarations[(scope, family)]
-    if family == "curriculum":
-        if "day_length" in declaration.payload and isinstance(declaration.payload["day_length"], dict):
-            declarations.collect_clock_dependencies(required=True)
-        else:
-            declarations.collect_clock_dependencies(required=False)
-        declarations.resolve_clock_references_for((scope,))
-    return ResolvedConfigSection(payload=declaration.payload, origin=declaration.origin)
-
-
 def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
     """Resolve a pack or its direct ``levels/<name>`` directory without filename inference.
 
     A direct-level input selects that level. A pack input requires an explicit
     selection unless it declares exactly one level. Discovery and compilation
-    retain authority over declarations, sidecars, complete brains and overrides.
+    retain authority over declarations and complete level replacements.
     """
     entry = Path(path).resolve()
     if not entry.is_dir():
@@ -154,11 +90,11 @@ def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
             levels_path,
         )
 
-    compiled = UniverseCompiler().compile(root, primary_level=selected, use_cache=True)
+    # Launch validation must not create a compiled artifact in the authored pack.
+    compiled = UniverseCompiler().compile(root, primary_level=selected, write_cache=False)
     return ResolvedLaunch(
         root=root,
         level_name=selected,
         compiled=compiled,
-        effective=compiled.effective_run,
-        declaration_origins={declaration.key: declaration.origin for declaration in declarations.declarations.values()},
+        declaration_origins={declaration.key: declaration.origin.location for declaration in declarations.declarations.values()},
     )

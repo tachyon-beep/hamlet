@@ -7,14 +7,16 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_ARCHITECTURE
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_SLOTS
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
     build_authored_parent,
     copy_authored_config,
     step_named_actions,
 )
-from townlet.training.replay_contract import ReplayRequest
+from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
+from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 
 
 def _parent(tmp_path, *, partial=False):
@@ -25,9 +27,10 @@ def _parent(tmp_path, *, partial=False):
         config["curriculum"].update(active_vision="partial", vision_range=0.5)
         path.write_text(yaml.safe_dump(config))
         brain = pack / "brain.yaml"
-        config = yaml.safe_load(brain.read_text())
-        config["architecture"] = RECURRENT_ARCHITECTURE
-        brain.write_text(yaml.safe_dump(config))
+        config = yaml.safe_load(brain.read_text())["brain"]
+        config.update(RECURRENT_SLOTS)
+        brain.write_text(yaml.safe_dump({"brain": config}))
+        author_recurrent_pack(pack, length=8, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
     parent = build_authored_parent(pack, ("data-left", "data-right"))
     parent.enter()
     return parent
@@ -55,14 +58,18 @@ class TestObservationPipeline:
 def adaptive_reward_parent(tmp_path, test_config_pack_path):
     pack = tmp_path / "pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "levels" / LEVEL_NAME / "training.yaml"
-    document = yaml.safe_load(path.read_text())
-    training = document["training"]
-    training["population"]["size"] = 1
-    training["intrinsic"].update(initial_weight=0.5, survival_window=50)
-    training["intrinsic"]["rnd"]["feature_dim"] = 64
-    training["replay_buffer"].update(capacity=100, batch_size=16, min_size=16)
-    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    level_dir = pack / "levels" / LEVEL_NAME
+    document = read_level_documents(level_dir)
+    document["run"]["identity"]["worlds"] = 1
+    document["learner"]["replay"].update(capacity=100, batch_size=16, min_size=16)
+    write_level_documents(level_dir, document)
+    drive_path = level_dir / "drive.yaml"
+    drive = yaml.safe_load(drive_path.read_text())
+    intrinsic = drive["drive"]["intrinsic"]
+    intrinsic["initial_weight"] = 0.5
+    intrinsic["adaptive_config"]["survival_window"] = 50
+    intrinsic["rnd_config"].update(feature_dim=64, predictor_batch_size=16)
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     rig = build_authored_parent(pack, ("reward-world",))
     assert rig.bank.policy.strategy == "adaptive_rnd"
     rig.enter()
@@ -79,10 +86,8 @@ class TestRewardPipeline:
     def test_environment_extrinsic_reward_to_population(self, adaptive_reward_parent):
         rig = adaptive_reward_parent
         state = step_named_actions(rig, ("WAIT",))
-        components = state.info["reward_components"]
         replay = rig.population.replay_buffer
-        batch = replay.sample_batch(ReplayRequest(1, 1, 1, "uniform_without_replacement", "feedforward", "transition"), lineage=None)
-        torch.testing.assert_close(batch.rewards_extrinsic, components["extrinsic"])
+        batch = replay.sample_batch(FlatReplayRequest(1, 1, UniformReplayPolicy(type="uniform")), lineage=None)
         torch.testing.assert_close(batch.rewards, state.rewards)
 
     def test_exploration_intrinsic_reward_combined(self, adaptive_reward_parent):
@@ -95,7 +100,9 @@ class TestRewardPipeline:
             torch.testing.assert_close(state.intrinsic_rewards, components["provider_intrinsic_raw"])
             torch.testing.assert_close(components["runtime_intrinsic_scale"], torch.full_like(state.rewards, 0.5))
             assert torch.isfinite(state.rewards).all() and (state.intrinsic_rewards >= 0).all()
-            torch.testing.assert_close(state.rewards, components["extrinsic"] + components["intrinsic"] + components["shaping"])
+            torch.testing.assert_close(
+                state.rewards.double(), sum(components[key] for key in ("extrinsic", "intrinsic", "shaping", "composition"))
+            )
             novelty.append(state.intrinsic_rewards.item())
         assert sum(novelty[1:]) > 0
 
@@ -111,11 +118,9 @@ class TestRewardPipeline:
 
         replay = rig.population.replay_buffer
         assert replay.retained_transitions == len(totals) >= 10
-        batch = replay.sample_batch(ReplayRequest(10, 1, 10, "uniform_without_replacement", "feedforward", "transition"), lineage=None)
+        batch = replay.sample_batch(FlatReplayRequest(10, 10, UniformReplayPolicy(type="uniform")), lineage=None)
         assert batch.rewards.shape == (10,) and torch.isfinite(batch.rewards).all()
         torch.testing.assert_close(batch.rewards, torch.tensor(totals)[batch.unit_ids])
-        # Component diagnostics accompany the scalar target without a second intrinsic addition.
-        torch.testing.assert_close(batch.rewards, batch.rewards_extrinsic + batch.rewards_intrinsic + batch.rewards_shaping)
 
 
 class TestActionPipeline:
@@ -123,7 +128,7 @@ class TestActionPipeline:
         parent = _parent(tmp_path)
         with patch.object(parent.runtime, "select_actions", wraps=parent.runtime.select_actions) as select:
             state = parent.population.step_population(parent.env)
-        values = select.call_args.kwargs["q_values"] if select.call_args.kwargs else select.call_args.args[0]
+        values = select.call_args.args[0]
         assert values.shape == (2, parent.env.action_dim) and torch.isfinite(values).all()
         torch.testing.assert_close(values, parent.population.last_selected_q_values)
         assert state.actions.shape == (2,)

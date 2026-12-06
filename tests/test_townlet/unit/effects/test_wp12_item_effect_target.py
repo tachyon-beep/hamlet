@@ -50,7 +50,7 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
         }
     )
     (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
-    effects = yaml.safe_load((pack / "effects.yaml").read_text())
+    effects = yaml.safe_load((pack / "effects.yaml").read_text())["effects"]
     effects["effect_definitions"].append(
         {
             "id": "poke",
@@ -64,7 +64,7 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
             "on_interrupt": [],
         }
     )
-    (pack / "effects.yaml").write_text(yaml.safe_dump(effects, sort_keys=False))
+    (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}, sort_keys=False))
     return pack
 
 

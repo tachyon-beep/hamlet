@@ -14,12 +14,10 @@ Structure:
       modulations: [...]    # How bars affect affordance effectiveness
 """
 
-from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from townlet.config.base import format_validation_error, load_yaml_section
 from townlet.config.effects_config import CommandConfig
 from townlet.config.interaction_type import PROGRESS_INTERACTION_TYPES, InteractionType
 from townlet.numeric import require_float32
@@ -27,11 +25,9 @@ from townlet.numeric import require_float32
 __all__ = [
     "TimeWindowConfig",
     "OpeningHoursConfig",
-    "DeploymentConfig",
     "AffordanceParamConfig",
     "ModulationParamConfig",
     "AffordancesV2Config",
-    "load_affordances_v2_config",
 ]
 
 
@@ -72,25 +68,6 @@ class OpeningHoursConfig(BaseModel):
         return self
 
 
-class DeploymentConfig(BaseModel):
-    """Deployment configuration for spatial placement."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    type: Literal["fixed", "random", "procedural"] = Field(description="Deployment type")
-    positions: list[list[int]] = Field(default_factory=list, description="Grid positions for fixed deployment (e.g., [[2, 2], [5, 5]])")
-
-    @model_validator(mode="after")
-    def validate_positions_for_fixed(self) -> "DeploymentConfig":
-        """If type=fixed, positions must not be empty."""
-        if self.type == "fixed" and not self.positions:
-            raise ValueError(
-                "deployment.positions must not be empty when deployment.type='fixed'. "
-                "Provide at least one position or use type='random' or 'procedural'."
-            )
-        return self
-
-
 class AffordanceParamConfig(BaseModel):
     """Affordance parameter configuration for curriculum level.
 
@@ -103,7 +80,6 @@ class AffordanceParamConfig(BaseModel):
         ...     costs={"energy": 0.05, "money": 5.0},
         ...     effects={"satiation": 0.4, "mood": 0.05},
         ...     opening_hours=OpeningHoursConfig(enabled=True, schedule=[...]),
-        ...     deployment=DeploymentConfig(type="fixed", positions=[[2, 2], [5, 5]]),
         ... )
     """
 
@@ -147,9 +123,8 @@ class AffordanceParamConfig(BaseModel):
         description="Number of ticks required to complete a multi_tick interaction.",
     )
 
-    # Availability + spatial deployment --------------------------------------
+    # Availability                      --------------------------------------
     opening_hours: OpeningHoursConfig = Field(description="Availability schedule")
-    deployment: DeploymentConfig = Field(description="Spatial placement configuration")
 
     @field_validator("costs", "costs_per_tick")
     @classmethod
@@ -269,28 +244,3 @@ class AffordancesV2Config(BaseModel):
         if duplicates:
             raise ValueError(f"Duplicate affordance names found: {list(set(duplicates))}. Each affordance must have a unique name.")
         return affordances
-
-
-def load_affordances_v2_config(config_dir: Path) -> AffordancesV2Config:
-    """Load and validate affordances configuration (v2.1 format).
-
-    Args:
-        config_dir: Directory containing affordances.yaml (curriculum level)
-
-    Returns:
-        Validated AffordancesV2Config
-
-    Raises:
-        FileNotFoundError: If affordances.yaml not found
-        ValueError: If validation fails (with helpful error message)
-
-    Example:
-        >>> config = load_affordances_v2_config(Path("configs/default_curriculum/levels/L1_full_observability"))
-        >>> print(f"Loaded {len(config.affordances)} affordances, {len(config.modulations)} modulations")
-        Loaded 14 affordances, 2 modulations
-    """
-    try:
-        data = load_yaml_section(config_dir, "affordances.yaml", "affordances")
-        return AffordancesV2Config(**data)
-    except ValidationError as e:
-        raise ValueError(format_validation_error(e, "affordances.yaml")) from e

@@ -75,7 +75,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
     _write(drive_path, drive)
 
     if rules is not None:
-        _write(pack / "transition_rules.yaml", {"version": "1.0", "transition_rules": rules})
+        _write(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
     return pack
 
 
@@ -86,10 +86,10 @@ def _env(pack: Path, num_agents: int = 2):
 
 def _place_agent0_on_sleep(env, step) -> None:
     """Agent 0 stands on SLEEP; agent 1 stands on a cell no affordance occupies."""
-    sleep = env.affordances["SLEEP"]
+    sleep = env.affordance_layout["SLEEP"]
     targets = env.positions.clone()
-    targets[0] = sleep[0] if sleep.dim() > 1 else sleep
-    occupied = {tuple((p[0] if p.dim() > 1 else p).tolist()) for p in env.affordances.values()}
+    targets[0] = sleep[0]
+    occupied = {tuple(pos[0].tolist()) for _, pos in env.affordance_layout.items()}
     free = next((x, y) for x in range(7, -1, -1) for y in range(7, -1, -1) if (x, y) not in occupied)
     targets[1] = torch.tensor(free, dtype=env.positions.dtype)
     walk_to_positions(env, step, targets)

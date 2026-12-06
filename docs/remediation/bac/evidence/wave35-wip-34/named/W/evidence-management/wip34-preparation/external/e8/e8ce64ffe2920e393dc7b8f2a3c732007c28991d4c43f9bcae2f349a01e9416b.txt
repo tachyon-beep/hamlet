@@ -1,4 +1,0 @@
-worktree /mnt/recovery/hamlet-bac-nyx-20261128/nyx-formal-async-repair-aW8Kz8nS/source
-HEAD e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d
-detached
-

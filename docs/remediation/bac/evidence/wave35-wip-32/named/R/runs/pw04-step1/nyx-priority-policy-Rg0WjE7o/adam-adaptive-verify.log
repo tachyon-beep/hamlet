@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "/home/john/bac-review-2026-11-01/qualification/verify_bac_run.py", line 16, in <module>
-    assert subprocess.check_output(['git','worktree','list','--porcelain'],cwd=r,text=True)==m['worktree_registry']
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError

@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F  # noqa: N812
 
-from townlet.config.bac_options import RNDOptions
+from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.exploration.action_selection import epsilon_greedy_action_selection
 from townlet.exploration.base import ExplorationStrategy
 from townlet.exploration.world_curiosity_state import ServiceClock, WorldRNGState
@@ -33,6 +33,10 @@ class AdamRestoreRecipe(TypedDict):
     version: Literal[1]
     algorithm: Literal["torch.optim.Adam"]
     groups: list[AdamRestoreGroup]
+
+
+RND_STATE_SCHEMA = "rnd-state-v5"
+RND_SERVICE_VERSION = 4
 
 
 def _named_adam_parameters(modules: tuple[tuple[str, nn.Module], ...]) -> dict[str, nn.Parameter]:
@@ -229,21 +233,27 @@ class _PreparedRND:
 
 
 class RunningMeanStd:
-    """Running mean and standard deviation tracker.
+    """Running mean and variance of every sample seen, merged batch by batch.
 
-    Uses Welford's online algorithm for numerical stability.
-    Adapted from OpenAI's RND implementation and CleanRL.
+    It starts empty (``count == 0``): the first batch's moments become the statistics, with no
+    pseudo-sample to dilute. ``scale`` is the root mean square of the samples, the divisor
+    that brings novelty to unit magnitude.
     """
 
-    def __init__(self, epsilon: float = 1e-4):
-        """Initialize running statistics.
-
-        Args:
-            epsilon: Small constant to avoid division by zero
-        """
+    def __init__(self) -> None:
         self.mean = 0.0
-        self.var = 1.0
-        self.count = epsilon
+        self.var = 0.0
+        self.count = 0.0
+
+    @property
+    def scale(self) -> float:
+        """Root mean square of the samples: ``sqrt(var + mean**2)``.
+
+        Novelty is nonnegative and does not centre on zero, so its standard deviation alone
+        vanishes for a steady stream and a quotient by it grows without bound. The second
+        moment about zero does not: a constant stream normalizes to exactly 1.
+        """
+        return float(np.sqrt(self.var + self.mean**2))
 
     def update(self, x: np.ndarray) -> None:
         """Update running statistics with new batch.
@@ -283,7 +293,6 @@ class RNDNetwork(nn.Module):
     """3-layer MLP for RND embeddings.
 
     Architecture: [obs_dim → 256 → 128 → embed_dim]
-    Matches SimpleQNetwork architecture for consistency.
     """
 
     def __init__(self, obs_dim: int = 70, embed_dim: int = 128):
@@ -333,6 +342,7 @@ class RNDExploration(ExplorationStrategy):
         *,
         rng: WorldRNGState | None,
         service_clock_unit: Literal["vector_tick", "world_eligible_admission"],
+        cardinality: int,
     ):
         """Initialize RND with fixed and predictor networks.
 
@@ -347,6 +357,8 @@ class RNDExploration(ExplorationStrategy):
             device: Device for tensors
         """
         ServiceClock(service_clock_unit, 0)
+        if type(cardinality) is not int or cardinality < 1 or (service_clock_unit == "world_eligible_admission" and cardinality != 1):
+            raise ValueError("RND requires positive cardinality, exactly one in private scope")
         if rng is not None and not isinstance(rng, WorldRNGState):
             raise ValueError("RND rng must be an actual world RNG owner or explicit None")
         for name, value in (("obs_dim", obs_dim), ("embed_dim", embed_dim), ("training_batch_size", training_batch_size)):
@@ -392,7 +404,7 @@ class RNDExploration(ExplorationStrategy):
         # Observation buffer for mini-batch training
         self.obs_buffer: list[torch.Tensor] = []
         self.step_counter = 0
-        self.service_options: RNDOptions | None = None
+        self._pending_capacity = max(2 * cardinality, self.training_batch_size)
         self._admitted_rows = 0
         self._consumed_rows = 0
         self._dropped_rows = 0
@@ -421,6 +433,8 @@ class RNDExploration(ExplorationStrategy):
         q_values: torch.Tensor,
         agent_states: BatchedAgentState,
         action_masks: torch.Tensor | None = None,
+        *,
+        draws: torch.Tensor,
     ) -> torch.Tensor:
         """Select actions using epsilon-greedy with action masking.
 
@@ -436,6 +450,7 @@ class RNDExploration(ExplorationStrategy):
             q_values=q_values,
             epsilons=agent_states.epsilons,
             action_masks=action_masks,
+            draws=draws,
         )
 
     def compute_intrinsic_rewards(
@@ -466,15 +481,18 @@ class RNDExploration(ExplorationStrategy):
             mse_per_sample = ((target_features - predicted_features) ** 2).mean(dim=1)
 
             if not torch.isfinite(mse_per_sample).all().item():
-                raise ValueError("RND produced nonfinite novelty")
+                raise NonFiniteRewardError("RND produced nonfinite novelty")
             # Optionally update running statistics (only during training rollouts)
             if update_stats:
                 mse_numpy = mse_per_sample.cpu().numpy()
                 self.reward_rms.update(mse_numpy)
 
-            # Normalize by running standard deviation
-            # This brings intrinsic rewards to comparable magnitude with extrinsic rewards
-            normalized = mse_per_sample / (np.sqrt(self.reward_rms.var) + 1e-8)
+            # Normalize by the running root mean square of novelty, which brings intrinsic
+            # rewards to unit magnitude. Before any statistics exist (a no-update read of a
+            # fresh provider) novelty is returned as it is.
+            normalized = mse_per_sample
+            if self.reward_rms.count > 0:
+                normalized = mse_per_sample / (self.reward_rms.scale + 1e-8)
 
         return cast(torch.Tensor, normalized)
 
@@ -488,18 +506,11 @@ class RNDExploration(ExplorationStrategy):
         if "observations" not in batch:
             return
         observations = batch["observations"]
-        self._validate_observations(observations)
-        self._validate_buffer()
-        if self.service_options is not None:
-            prospective = self.step_counter
-            if self._service_position is not None:
-                prospective = max(prospective, self._service_position + 1)
-            self.admit_and_service(observations, vector_tick=prospective)
-            self.step_counter = prospective + 1
-            return
-        self.obs_buffer.extend(row.detach().clone() for row in observations)
-        self._admitted_rows += len(observations)
-        self.update_predictor()
+        prospective = self.step_counter
+        if self._service_position is not None:
+            prospective = max(prospective, self._service_position + 1)
+        self.admit_and_service(observations, vector_tick=prospective)
+        self.step_counter = prospective + 1
 
     def _validate_buffer(self) -> None:
         for row in self.obs_buffer:
@@ -520,26 +531,6 @@ class RNDExploration(ExplorationStrategy):
         for chunk in observations.split(self.training_batch_size):
             if not torch.isfinite(chunk).all().item():
                 raise ValueError("RND observations must be finite floating rows with matching width and dtype")
-
-    def _validated_options(self, options: RNDOptions) -> RNDOptions:
-        if not isinstance(options, RNDOptions):
-            raise ValueError("RND service requires resolved RNDOptions")
-        checked = RNDOptions.model_validate(options.model_dump())
-        if any(value is None for value in checked.model_dump().values()):
-            raise ValueError("RND service requires centrally resolved, explicit options")
-        assert checked.max_pending_rows is not None
-        if checked.max_pending_rows < self.training_batch_size:
-            raise ValueError("RND max_pending_rows must accommodate one training minibatch")
-        return checked
-
-    def configure_service(self, options: RNDOptions) -> None:
-        """Bind fully resolved policy before service; never choose consumer defaults."""
-        checked = self._validated_options(options)
-        if self.service_options == checked:
-            return
-        if self.obs_buffer or self._admitted_rows:
-            raise ValueError("configure RND service before admission; live policy changes require explicit transfer")
-        self.service_options = checked
 
     def predictor_service_counters(self) -> PredictorServiceCounters:
         """Observe native recorded counters and occupancy without servicing work.
@@ -567,11 +558,7 @@ class RNDExploration(ExplorationStrategy):
         """Validate the entire call before servicing explicit shared/private clocks."""
         self._validate_observations(observations)
         self._validate_buffer()
-        if self.service_options is None:
-            raise ValueError("Configure resolved RND service options before admission")
-        options = self._validated_options(self.service_options)
-        assert options.max_pending_rows is not None
-        if len(self.obs_buffer) > options.max_pending_rows:
+        if len(self.obs_buffer) > self._pending_capacity:
             raise ValueError("RND existing buffer exceeds bounded service capacity")
         if type(clock) is not ServiceClock:
             raise ValueError("RND service requires ServiceClock")
@@ -600,21 +587,17 @@ class RNDExploration(ExplorationStrategy):
         )
 
     def _admit_service_rows(self, observations: torch.Tensor, position: int) -> PredictorServiceReceipt:
-        options = self.service_options
-        assert options is not None
         if position != self._service_position:
             self._service_position = position
             self._ordinary_updates_at_position = 0
-        capacity = options.max_pending_rows
-        budget = options.max_updates_per_tick
-        assert capacity is not None and budget is not None
+        capacity = self._pending_capacity
         start_consumed, start_dropped = self._consumed_rows, self._dropped_rows
         paced, overflow = 0, 0
         last_loss: float | None = None
         offset = 0
         while True:
             while len(self.obs_buffer) >= self.training_batch_size:
-                if options.service_mode == "paced_fifo" and self._ordinary_updates_at_position >= budget:
+                if self._ordinary_updates_at_position == 1:
                     break
                 last_loss = self._update_predictor()
                 paced += 1
@@ -623,19 +606,9 @@ class RNDExploration(ExplorationStrategy):
                 break
             room = capacity - len(self.obs_buffer)
             if room == 0:
-                if options.overflow_policy == "service_before_admit":
-                    last_loss = self._update_predictor()
-                    overflow += 1
-                    continue
-                count = min(len(observations) - offset, capacity)
-                if options.overflow_policy == "drop_newest":
-                    self._admitted_rows += count
-                    self._dropped_rows += count
-                    offset += count
-                    continue
-                del self.obs_buffer[:count]
-                self._dropped_rows += count
-                room = count
+                last_loss = self._update_predictor()
+                overflow += 1
+                continue
             count = min(room, len(observations) - offset)
             self.obs_buffer.extend(row.detach().to(self.device).clone() for row in observations[offset : offset + count])
             self._admitted_rows += count
@@ -725,23 +698,17 @@ class RNDExploration(ExplorationStrategy):
         if any(parameter.requires_grad or parameter.grad is not None for parameter in self.fixed_network.parameters()):
             raise ValueError("RND target must remain frozen and gradient-free")
         state = self.available_state()
-        state["schema"] = "rnd-state-v4"
+        state["schema"] = RND_STATE_SCHEMA
         state["adam_restore_recipe"] = _capture_adam_recipe(self._named_predictor_parameters(), self.optimizer, state["optimizer"])
         pending = torch.empty((0, self.obs_dim), device=self.device)
         if self.obs_buffer:
             pending = torch.stack(self.obs_buffer).detach().clone()
-        admitted = self._admitted_rows
-        if self.service_options is None:
-            admitted = self._consumed_rows + self._dropped_rows + len(self.obs_buffer)
-        options = None
-        if self.service_options is not None:
-            options = self.service_options.model_dump()
         state["predictor_service"] = {
-            "version": 3,
+            "version": RND_SERVICE_VERSION,
             "training_batch_size": self.training_batch_size,
-            "options": options,
+            "pending_capacity": self._pending_capacity,
             "pending_observations": pending,
-            "admitted_rows": admitted,
+            "admitted_rows": self._admitted_rows,
             "consumed_rows": self._consumed_rows,
             "dropped_rows": self._dropped_rows,
             "optimizer_updates": self._optimizer_updates,
@@ -826,7 +793,7 @@ class RNDExploration(ExplorationStrategy):
             raise ValueError("RND checkpoint epsilon settings outside [0,1]")
         if state["epsilon"] < state["epsilon_min"]:
             raise ValueError("RND checkpoint epsilon is below its floor")
-        if state["reward_rms_var"] < 0 or state["reward_rms_count"] <= 0:
+        if state["reward_rms_var"] < 0 or state["reward_rms_count"] < 0:
             raise ValueError("RND checkpoint normalization variance/count invalid")
         fixed, predictor, optimizer = deepcopy((self.fixed_network, self.predictor_network, self.optimizer))
         _validate_adam_candidate(
@@ -929,8 +896,8 @@ class RNDExploration(ExplorationStrategy):
         """
         try:
             owned = deepcopy(state)
-            if type(owned) is not dict or owned.keys() != self.checkpoint_state().keys() or owned["schema"] != "rnd-state-v4":
-                raise ValueError("RND restore configuration requires complete rnd-state-v4")
+            if type(owned) is not dict or owned.keys() != self.checkpoint_state().keys() or owned["schema"] != RND_STATE_SCHEMA:
+                raise ValueError(f"RND restore configuration requires complete {RND_STATE_SCHEMA}")
             candidate = deepcopy(self)
             candidate.optimizer = _adam_from_recipe(
                 candidate._named_predictor_parameters(), owned["adam_restore_recipe"], owned["optimizer"]
@@ -944,8 +911,8 @@ class RNDExploration(ExplorationStrategy):
             raise ValueError("RND restore configuration is malformed") from error
 
     def _prepare_state(self, state: dict[str, Any]) -> tuple[tuple[Any, Any, Any], list[torch.Tensor], dict[str, Any]]:
-        if not isinstance(state, dict) or state.keys() != self.checkpoint_state().keys() or state["schema"] != "rnd-state-v4":
-            raise ValueError("RND requires complete current rnd-state-v4 checkpoint")
+        if not isinstance(state, dict) or state.keys() != self.checkpoint_state().keys() or state["schema"] != RND_STATE_SCHEMA:
+            raise ValueError(f"RND requires complete current {RND_STATE_SCHEMA} checkpoint")
         recipe = _validate_adam_candidate(
             self._named_predictor_parameters(), self.optimizer, state["adam_restore_recipe"], state["optimizer"], exact_options=False
         )
@@ -956,28 +923,13 @@ class RNDExploration(ExplorationStrategy):
             raise ValueError("RND predictor service checkpoint fields mismatch")
         if (
             type(service["version"]) is not int
-            or service["version"] != 3
+            or service["version"] != RND_SERVICE_VERSION
             or type(service["training_batch_size"]) is not int
             or service["training_batch_size"] != self.training_batch_size
         ):
             raise ValueError("RND predictor service version/minibatch mismatch")
-        options = None
-        if service["options"] is not None:
-            if self.service_options is None:
-                raise ValueError("RND checkpoint service options differ from unconfigured destination")
-            expected_options = self.service_options.model_dump()
-            raw_options = service["options"]
-            if (
-                not isinstance(raw_options, dict)
-                or raw_options.keys() != expected_options.keys()
-                or any(
-                    type(value) is not type(expected_options[key]) or value != expected_options[key] for key, value in raw_options.items()
-                )
-            ):
-                raise ValueError("RND checkpoint requires exact selected service options")
-            options = self._validated_options(RNDOptions.model_validate(raw_options))
-        if options != self.service_options:
-            raise ValueError("RND checkpoint service policy differs from configured destination")
+        if type(service["pending_capacity"]) is not int or service["pending_capacity"] != self._pending_capacity:
+            raise ValueError("RND checkpoint pending capacity differs from receiving predictor")
         pending = service["pending_observations"]
         self._validate_observations(pending)
         for key in ("admitted_rows", "consumed_rows", "dropped_rows", "optimizer_updates", "ordinary_updates_at_position", "step_counter"):
@@ -1002,7 +954,7 @@ class RNDExploration(ExplorationStrategy):
         if service["consumed_rows"] != service["optimizer_updates"] * self.training_batch_size:
             raise ValueError("RND service optimizer accounting mismatch")
         if self.service_clock_unit == "world_eligible_admission":
-            if options is None or tick != service["admitted_rows"] or service["step_counter"] != 0:
+            if tick != service["admitted_rows"] or service["step_counter"] != 0:
                 raise ValueError("RND private native clock/configuration disagrees with admissions")
             if tick == 0 and (service["optimizer_updates"] or service["ordinary_updates_at_position"]):
                 raise ValueError("RND unstarted private service has work")
@@ -1010,14 +962,10 @@ class RNDExploration(ExplorationStrategy):
             raise ValueError("RND service pacing requires a tick")
         if service["ordinary_updates_at_position"] > service["optimizer_updates"]:
             raise ValueError("RND service paced updates exceed total optimizer updates")
-        if options is not None:
-            assert options.max_pending_rows is not None and options.max_updates_per_tick is not None
-            if len(pending) > options.max_pending_rows:
-                raise ValueError("RND pending observations exceed capacity")
-            if options.service_mode == "paced_fifo" and service["ordinary_updates_at_position"] > options.max_updates_per_tick:
-                raise ValueError("RND service paced budget exceeded")
-            # The explicit direct one-minibatch API may leave complete batches;
-            # occupancy admit_and_service drains these on its next invocation.
+        if len(pending) > self._pending_capacity:
+            raise ValueError("RND pending observations exceed capacity")
+        if service["ordinary_updates_at_position"] > 1:
+            raise ValueError("RND service paced budget exceeded")
         pending_rows = [row.detach().to(self.device).clone() for row in pending]
         return prepared, pending_rows, service
 
@@ -1072,7 +1020,7 @@ class RNDExploration(ExplorationStrategy):
             or self.training_batch_size != fresh.training_batch_size
             or self.device != fresh.device
             or self.service_clock_unit != fresh.service_clock_unit
-            or self.service_options != fresh.service_options
+            or self._pending_capacity != fresh._pending_capacity
             or self.epsilon_min != fresh.epsilon_min
             or self.epsilon_decay != fresh.epsilon_decay
             or current["optimizer"]["param_groups"] != fresh_state["optimizer"]["param_groups"]
@@ -1097,7 +1045,7 @@ class RNDExploration(ExplorationStrategy):
             or service["service_position"] != (0 if self.service_clock_unit == "world_eligible_admission" else None)
             or fresh.optimizer.state
             or any(parameter.grad is not None for parameter in fresh.predictor_network.parameters())
-            or (fresh.reward_rms.mean, fresh.reward_rms.var, fresh.reward_rms.count) != (0.0, 1.0, 1e-4)
+            or (fresh.reward_rms.mean, fresh.reward_rms.var, fresh.reward_rms.count) != (0.0, 0.0, 0.0)
         ):
             raise ValueError("RND reset candidate must have genuine fresh learning and no service work")
         for key in (

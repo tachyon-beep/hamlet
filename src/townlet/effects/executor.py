@@ -11,6 +11,7 @@ from townlet.config.effects_config import EffectScope
 from townlet.effects.context import ExecutionContext
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.vfs.schema import VariableScope
+from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
 from townlet.world.expression.evaluator import Evaluator
 
@@ -272,7 +273,7 @@ class CommandExecutor:
                 spawn_depth=context.spawn_depth,  # manager increments for the spawned effect's on_spawn
                 agent_positions=context.agent_positions,
                 item_manager=context.item_manager,
-                affordance_positions=context.affordance_positions,
+                affordance_layout=context.affordance_layout,
                 substrate=context.substrate,
                 world=world,
             )
@@ -379,14 +380,10 @@ class CommandExecutor:
         eval_ctx = self._make_eval_context(context, effect=context.effect)
         evaluator = Evaluator(eval_ctx)
 
-        # A world's own stream (S1); a context bound to no world seeds one per tick.
+        # A world's own stream (S1); a context bound to no world has nothing to sample from.
         generator = self._random_stream(context, eval_ctx.device)
         if generator is None:
-            generator = torch.Generator(device=eval_ctx.device)
-            base_seed = context.seed if context.seed is not None else 0
-            tick_seed = context.current_tick if context.current_tick is not None else 0
-            generator.manual_seed(int(base_seed + tick_seed))
-            context.rng = generator
+            raise RuntimeError("Engine defect: sample command executed in a context bound to no world stream")
 
         def _eval_param(value: Any) -> torch.Tensor:
             if isinstance(value, torch.Tensor):
@@ -713,11 +710,12 @@ class CommandExecutor:
             agent_positions = context.agent_positions.to(dtype=torch.float32, device=device)
             if agent_row is not None:
                 agent_positions = agent_positions[agent_row : agent_row + 1]
-        affordance_positions = (
-            None
-            if context.affordance_positions is None
-            else {name: position.to(dtype=torch.float32, device=device) for name, position in context.affordance_positions.items()}
-        )
+        affordance_layout = None
+        if context.affordance_layout is not None:
+            positions = context.affordance_layout.positions
+            if agent_row is not None:
+                positions = positions[agent_row : agent_row + 1]
+            affordance_layout = AffordanceLayout(positions.to(dtype=torch.float32, device=device), context.affordance_layout.slots)
 
         return ExprExecutionContext(
             bars=bars_dict,
@@ -726,7 +724,7 @@ class CommandExecutor:
             item_state=item_state,
             device=device,
             agent_positions=agent_positions,
-            affordance_positions=affordance_positions,
+            affordance_layout=affordance_layout,
             rng=self._random_stream(context, device),
         )
 

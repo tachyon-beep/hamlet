@@ -6,11 +6,6 @@ affordances:
     costs: {}
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 2
-        - 2
     interactions:
       on_start:
       - modify: bar.energy
@@ -26,11 +21,6 @@ affordances:
     costs: {}
     opening_hours:
       enabled: false
-    deployment:
-      type: fixed
-      positions:
-      - - 3
-        - 3
     interactions:
       on_start:
       - modify: bar.energy

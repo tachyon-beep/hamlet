@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 # Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.world_roster import WorldRosterDeclaration
@@ -44,11 +44,7 @@ Examples:
 
   # Resume from checkpoint
   python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
-      --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766
-
-  # Start a fresh branch when that checkpoint's VFS ABI no longer matches
-  python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
-      --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766 --force-new-vfs
+      --checkpoint-dir "$CHECKPOINT_ROOT" --metrics-db "$METRICS_DB" --inference-port 8766
 
   # Custom inference port
   python run_demo.py --world-roster world-roster.json --config configs/default_curriculum --level L1_full_observability \\
@@ -65,7 +61,7 @@ Note:
         "--world-roster",
         type=Path,
         required=True,
-        help="Authored world-roster-v1 JSON declaration; use the saved run-world-roster.json when resuming",
+        help="Authored world-roster-v1 JSON declaration for the selected training run",
     )
     parser.add_argument(
         "--config",
@@ -101,13 +97,13 @@ Note:
         help="Port for inference WebSocket server",
     )
 
-    parser.add_argument("--debug", action="store_true", help="Enable debug-level logging for troubleshooting")
-
+    parser.add_argument("--metrics-db", type=Path, help="Metrics database selecting the run within the checkpoint root")
     parser.add_argument(
-        "--force-new-vfs",
-        action="store_true",
-        help="Start a fresh run branch instead of resuming when checkpoint vfs_hash differs from the current VFS ABI",
+        "--rewind-to-sequence",
+        type=int,
+        help="Resume from this verified checkpoint sequence and discard later checkpoints and outputs",
     )
+    parser.add_argument("--debug", action="store_true", help="Enable debug-level logging for troubleshooting")
 
     return parser.parse_args()
 
@@ -133,8 +129,8 @@ def main():
 
     config_dir = resolved.root
     level_name = resolved.level_name
-    training_origin = resolved.declaration_origins[f"levels/{level_name}/training"]
-    authored_episodes = resolved.effective.training.training_loop.max_episodes
+    run_origin = resolved.declaration_origins[f"levels/{level_name}/run"]
+    authored_episodes = resolved.compiled.get_level(resolved.level_name).run.identity.episodes
     # Preserve the explicit runtime request without changing the authored DTO.
     total_episodes = args.episodes
     if total_episodes is None:
@@ -146,12 +142,12 @@ def main():
     logger.info("=" * 60)
     logger.info(f"Experiment Root: {config_dir}")
     logger.info(f"Level: {level_name}")
-    logger.info("Training Config: %s", training_origin)
+    logger.info("Run declaration: %s", run_origin)
     logger.info("Authored Episodes: %s", authored_episodes)
     if args.episodes is not None:
         logger.info(f"Episodes: {total_episodes} (from --episodes flag)")
     else:
-        logger.info(f"Episodes: {total_episodes} (from training config)")
+        logger.info(f"Episodes: {total_episodes} (from run.identity.episodes)")
     if args.checkpoint_dir:
         logger.info(f"Checkpoint Dir: {args.checkpoint_dir}")
     else:
@@ -168,8 +164,9 @@ def main():
             checkpoint_dir=args.checkpoint_dir,
             inference_port=args.inference_port,
             level_name=level_name,
-            force_new_vfs=args.force_new_vfs,
             world_roster=world_roster,
+            metrics_db=args.metrics_db,
+            rewind_to_sequence=args.rewind_to_sequence,
         )
     except Exception as e:
         logger.error(f"Failed to create UnifiedServer: {e}")

@@ -187,7 +187,7 @@ class TestInteractMasking:
         masking_env.positions[0] = torch.tensor([4, 4], device=masking_env.device)
 
         # Verify not on any affordance
-        on_affordance = any(torch.equal(masking_env.positions[0], pos) for pos in masking_env.affordances.values())
+        on_affordance = any(torch.equal(masking_env.positions[0], pos[0]) for _, pos in masking_env.affordance_layout.items())
 
         if not on_affordance:
             masks = masking_env.get_action_masks()
@@ -197,7 +197,7 @@ class TestInteractMasking:
         """INTERACT should be available when on Bed (free affordance)."""
         start_manual_episode(masking_env)
 
-        bed_pos = masking_env.affordances["Bed"]
+        bed_pos = masking_env.affordance_layout["Bed"][0]
         masking_env.positions[0] = bed_pos.clone()
 
         masks = masking_env.get_action_masks()
@@ -211,7 +211,7 @@ class TestInteractMasking:
         """
         start_manual_episode(masking_env)
 
-        hospital_pos = masking_env.affordances["Hospital"]
+        hospital_pos = masking_env.affordance_layout["Hospital"][0]
         masking_env.positions[0] = hospital_pos.clone()
         masking_env.meters[0, 4] = 0.0  # Money = 0
 
@@ -223,7 +223,7 @@ class TestInteractMasking:
         """INTERACT should be available on Job (money-generating affordance)."""
         start_manual_episode(masking_env)
 
-        job_pos = masking_env.affordances["Job"]
+        job_pos = masking_env.affordance_layout["Job"][0]
         masking_env.positions[0] = job_pos.clone()
         masking_env.time_of_day = 10  # within operating hours
 
@@ -235,10 +235,10 @@ class TestInteractMasking:
         """INTERACT should be available on any affordance type."""
         start_manual_episode(masking_env)
 
-        affordance_names = list(masking_env.affordances.keys())
+        affordance_names = list(masking_env.affordance_slots.keys())
 
         for affordance_name in affordance_names:
-            affordance_pos = masking_env.affordances[affordance_name]
+            affordance_pos = masking_env.affordance_layout[affordance_name][0]
             masking_env.positions[0] = affordance_pos.clone()
             if affordance_name == "Job":
                 masking_env.time_of_day = 10
@@ -256,14 +256,16 @@ class TestInteractMasking:
         start_manual_episode(multi_agent_masking_env)
 
         # Agent 0: on Bed
-        bed_pos = multi_agent_masking_env.affordances["Bed"]
+        bed_pos = multi_agent_masking_env.affordance_layout["Bed"][0]
         multi_agent_masking_env.positions[0] = bed_pos.clone()
 
         # Agent 1: not on affordance
         multi_agent_masking_env.positions[1] = torch.tensor([4, 4], device=multi_agent_masking_env.device)
 
         # Verify agent 1 is not on affordance
-        on_affordance = any(torch.equal(multi_agent_masking_env.positions[1], pos) for pos in multi_agent_masking_env.affordances.values())
+        on_affordance = any(
+            torch.equal(multi_agent_masking_env.positions[1], pos[1]) for _, pos in multi_agent_masking_env.affordance_layout.items()
+        )
 
         if not on_affordance:
             masks = multi_agent_masking_env.get_action_masks()
@@ -279,7 +281,7 @@ class TestInteractMasking:
         masking_env.positions[0] = torch.tensor([4, 4], device=masking_env.device)
 
         # Test on Bed (on affordance)
-        bed_pos = masking_env.affordances["Bed"]
+        bed_pos = masking_env.affordance_layout["Bed"][0]
         masking_env.positions[0] = bed_pos.clone()
         masks_bed = masking_env.get_action_masks()
 
@@ -305,7 +307,7 @@ class TestTimeBasedMasking:
 
         assert not hasattr(masking_env, "action_mask_table")
 
-        job_pos = masking_env.affordances["Job"]
+        job_pos = masking_env.affordance_layout["Job"][0]
         masking_env.positions[0] = job_pos.clone()
 
         # 10am: Job is open
@@ -322,7 +324,7 @@ class TestTimeBasedMasking:
         """Bar should open at 6pm."""
         start_manual_episode(masking_env)
 
-        bar_pos = masking_env.affordances["Bar"]
+        bar_pos = masking_env.affordance_layout["Bar"][0]
         masking_env.positions[0] = bar_pos.clone()
 
         # Noon: Bar is closed
@@ -339,7 +341,7 @@ class TestTimeBasedMasking:
         """Bar hours should wrap around midnight (6pm-4am)."""
         start_manual_episode(masking_env)
 
-        bar_pos = masking_env.affordances["Bar"]
+        bar_pos = masking_env.affordance_layout["Bar"][0]
         masking_env.positions[0] = bar_pos.clone()
 
         # 2am: Bar is still open (wraps to 4am)
@@ -356,7 +358,7 @@ class TestTimeBasedMasking:
         """Bed should be available 24/7."""
         start_manual_episode(masking_env)
 
-        bed_pos = masking_env.affordances["Bed"]
+        bed_pos = masking_env.affordance_layout["Bed"][0]
         masking_env.positions[0] = bed_pos.clone()
 
         # Test at various times
@@ -559,7 +561,7 @@ class TestActionMaskingIntegration:
         start_manual_episode(masking_env)
 
         # Place on Job at night
-        job_pos = masking_env.affordances["Job"]
+        job_pos = masking_env.affordance_layout["Job"][0]
         masking_env.positions[0] = job_pos.clone()
         masking_env.time_of_day = 20  # 8pm (Job closed)
 
@@ -581,7 +583,7 @@ class TestActionMaskingIntegration:
         start_manual_episode(masking_env)
 
         # Place on Bed (24/7, free)
-        bed_pos = masking_env.affordances["Bed"]
+        bed_pos = masking_env.affordance_layout["Bed"][0]
         masking_env.positions[0] = bed_pos.clone()
         masking_env.time_of_day = 12
 
@@ -642,7 +644,7 @@ class TestActionMaskingIntegration:
         multi_agent_env.dones[1] = True
 
         # Agent 2: alive, center, on affordance
-        bed_pos = multi_agent_env.affordances["Bed"]
+        bed_pos = multi_agent_env.affordance_layout["Bed"][2]
         multi_agent_env.positions[2] = bed_pos.clone()
         multi_agent_env.meters[2, 1] = 1.0  # Alive
 
@@ -675,7 +677,7 @@ class TestActionMaskingIntegration:
         """
         start_manual_episode(basic_env)
 
-        hospital_pos = basic_env.affordances["Hospital"]
+        hospital_pos = basic_env.affordance_layout["Hospital"][0]
         basic_env.positions[0] = hospital_pos.clone()
 
         # Test with money
@@ -749,7 +751,7 @@ class TestActionMaskBuilderDelegation:
             item_inventory=masking_env.item_inventory,
             item_manager=masking_env.item_manager,
             item_handler=masking_env.item_handler,
-            affordances=masking_env.affordances,
+            affordance_layout=masking_env.affordance_layout,
             affordance_open=masking_env._affordance_open_mask,
         )
         assert torch.equal(from_env, from_builder), "Env.get_action_masks must delegate to ActionMaskBuilder without modification."
@@ -763,7 +765,7 @@ class TestActionMaskBuilderDelegation:
             item_inventory=masking_env.item_inventory,
             item_manager=masking_env.item_manager,
             item_handler=masking_env.item_handler,
-            affordances=masking_env.affordances,
+            affordance_layout=masking_env.affordance_layout,
             affordance_open=masking_env._affordance_open_mask,
         )
         second = masking_env.action_mask_builder.build(
@@ -773,7 +775,7 @@ class TestActionMaskBuilderDelegation:
             item_inventory=masking_env.item_inventory,
             item_manager=masking_env.item_manager,
             item_handler=masking_env.item_handler,
-            affordances=masking_env.affordances,
+            affordance_layout=masking_env.affordance_layout,
             affordance_open=masking_env._affordance_open_mask,
         )
         assert torch.equal(first, second)

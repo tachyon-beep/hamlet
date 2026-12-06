@@ -60,9 +60,10 @@ entry remains a valid schema group for item types with no state variables.
   reference initial value is not the same as declaring null. A lifetime reset re-runs
   the declared initializer: a literal and the deterministic modes (`zeros`, `ones`,
   `eye`) restore the same value; `random_normal` and `random_uniform` draw afresh on
-  every reset of the variable's lifetime from torch's global RNG, the stream
-  `seed_all` seeds, so a run is reproducible per seed rather than frozen to its first
-  draw. `shape`, `initial_value`, `initial_value_mode` and `initial_value_params` all
+  every reset of the variable's lifetime. Each world's draw is a function of the run
+  seed, its world ID, its episode sequence, the tick and the variable — never of
+  torch's global stream or of another world — so a run is reproducible per seed
+  rather than frozen to its first draw. `shape`, `initial_value`, `initial_value_mode` and `initial_value_params` all
   enter `variable_schema_hash`.
 - **Expression:** optional for global/agent variables; it must have an explicit initial
   value, which is also the history seed a `lag` of it reads before the episode has history
@@ -172,10 +173,9 @@ absence is the contract, not a gap. A multi-agent world will be a new declared p
 descriptor: scope, semantic type, normalization kind and bounds, dtype, lifetime, declared
 initial value, element count and tensor shape — never its name or slot. Two exposed
 variables equal in every one of those are one token to a permutation-invariant encoder, so
-when the level's effective brain is `token_set` or `recurrent` (both pool through
-`TokenSetEncoder`) the compiler refuses the pair with `[TOKEN-IDENTITY]` at the second
-declaration's `file:line`, naming the first. A flat brain (`feedforward`, `dueling`) reads
-slots by position and compiles the same pack unchanged. The same rule, under the same brain
+when the level declares `brain.encoder.type: token_set`, the compiler refuses the pair
+with `[TOKEN-IDENTITY]` at the second declaration's `file:line`, naming the first. A
+`flat_mlp` encoder reads slots by position and compiles the same pack unchanged. The same rule, under the same brain
 gate, covers deployed affordances on an aspatial substrate (interaction type, duration,
 opening hours, reachable meter writes; with position lanes two affordances differ by where
 they are every episode, and an affordance outside `enabled_affordances` is padding) and
@@ -221,7 +221,7 @@ Supported consumer boundaries are explicit:
 | Item observation | Profile-qualified scalar/bool/reference arena state |
 | Ordinary reward input | Global/agent scalar or boolean state |
 | Command pipelines (effects, interactions) | Global/agent variables by bare id, meters as `bar.<m>`, the bound item's state as `item.<x>` |
-| Item spawn predicates | Global/agent variables by bare id, meters as `bar.<m>` |
+| Item spawn predicates, terminal predicates and terminal rewards | Global/agent variables by bare id, raw meters as `bar.<m>` |
 
 Symbol registration alone does not supply affordance-state reductions or arbitrary tensor
 operations to a consumer. Command expressions must satisfy that consumer's type contract.
@@ -240,7 +240,7 @@ exactly the schedule `step()` executes, in this order:
 2. `apply_passive_depletion`, then `apply_threshold_cascades`; then scheduled effects tick.
 3. `apply_transition_rules`, `clamp_and_validate`.
 4. Global then agent expressions are evaluated (see below).
-5. `evaluate_terminal_conditions`.
+5. [Terminal checks](terminals.md) run on the committed values, outside the phase graph.
 
 An action write is admitted only in group 1, the phases that run with the tick's actions.
 A write scheduled at any later phase is refused at compile with its `actions.yaml`
@@ -291,9 +291,8 @@ the starvation cascades that tick read that bound, not `-4.x`. The writes of one
 first and the committed meter is clamped once, so two `additive_delta` writes of `+0.8` and
 `-0.8` in one phase cancel. An action write to a meter is held to its bounds the same way.
 `clamp_and_validate` then re-asserts every meter's bounds as the end-of-transition invariant.
-A meter write scheduled after `clamp_and_validate` (at `evaluate_terminal_conditions`) is
-refused (`UAC-STATIC-WRITE`), since it would escape that invariant; a rule meant to end the
-episode this tick (a lethal meter to its bound) belongs at `apply_transition_rules`.
+Schedule any write the terminal must see at `clamp_and_validate` or earlier.
+`evaluate_terminal_conditions` is not a phase and refuses as an unknown name.
 
 Expressions are evaluated once per instant, after every transition phase that writes VFS
 state (action writes, scheduled effects, transition rules) and after
@@ -306,15 +305,6 @@ observation all see k+1, as does the hour that gates the next action's opening h
 spawn and the first observation, so no expression ever shows its declared literal or a
 previous episode's value. An expression derived from `tick` is therefore `episode`
 lifetime, like `tick` itself.
-
-**One exception: `evaluate_terminal_conditions`.** It is the one phase after the expression
-evaluation (group 5 above). A transition rule scheduled there writes after expressions have
-been evaluated for the instant, so an expression reading its target sees the write **one
-tick late**: with `g += 1` at `evaluate_terminal_conditions` and `g2: g * 2.0`, the
-committed pairs `(g, g2)` are `(1, 0), (2, 2), (3, 4)`, where at any earlier phase they are
-`(1, 2), (2, 4), (3, 6)`. The observation and the reward also see the rule's write that
-tick, but expressions do not until the next. Schedule a rule whose target an expression
-reads at `clamp_and_validate` or earlier. (A rule on a meter cannot run there; see above.)
 
 **Writes within one phase read the phase-entry snapshot.** All the transition rules (and,
 separately, all the action writes) scheduled at one phase evaluate their expressions and

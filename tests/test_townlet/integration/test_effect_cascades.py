@@ -46,7 +46,7 @@ def test_poison_spawns_nausea_cascade():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor)
+    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
 
     # Spawn poison effect manually
     bars = {"health": torch.tensor([1.0])}

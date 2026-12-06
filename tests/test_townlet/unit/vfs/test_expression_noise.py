@@ -31,7 +31,6 @@ def test_perlin_seed_determinism():
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )
     out2 = evaluator.evaluate_global_profile(
         profile,
@@ -40,7 +39,6 @@ def test_perlin_seed_determinism():
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )
     assert torch.allclose(out1["noise"], out2["noise"])
 
@@ -59,7 +57,6 @@ def test_perlin_smoothness_neighbors_close():
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["noise"]
     n_b = evaluator.evaluate_global_profile(
         profile,
@@ -68,7 +65,6 @@ def test_perlin_smoothness_neighbors_close():
         marks=set(profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["noise"]
     assert torch.abs(n_a - n_b) < 0.5
 
@@ -85,7 +81,6 @@ def test_simplex_aliases_perlin():
         marks=set(perlin_profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["p"]
     s = evaluator.evaluate_global_profile(
         simplex_profile,
@@ -94,6 +89,5 @@ def test_simplex_aliases_perlin():
         marks=set(simplex_profile.dependencies),
         device=torch.device("cpu"),
         agent_positions=None,
-        affordance_positions={},
     )["s"]
     assert torch.allclose(p, s)

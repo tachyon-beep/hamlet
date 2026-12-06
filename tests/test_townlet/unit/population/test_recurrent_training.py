@@ -5,11 +5,12 @@ import torch
 from tests.test_townlet.integration.test_intrinsic_exploration import wait_steps
 from tests.test_townlet.regressions.fixtures.episode_lanes import step_named_actions
 from tests.test_townlet.regressions.test_episode_lane_population import make_lane_population, survival_history
-from townlet.agent.networks import RecurrentTokenQNetwork, TokenSetEncoder
+from townlet.agent.networks import QNetwork, TokenSetEncoder
+from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
 
-def _parent(tmp_path, *, worlds=2, sequence=4, adversarial=False):
+def _parent(tmp_path, *, worlds=2, sequence=4):
     return make_lane_population(
         tmp_path / "pack",
         mode="recurrent",
@@ -19,7 +20,6 @@ def _parent(tmp_path, *, worlds=2, sequence=4, adversarial=False):
         sequence_length=sequence,
         rnd_batch_size=16,
         double_dqn=False,
-        adversarial=adversarial,
     )
 
 
@@ -31,7 +31,7 @@ def _advance(parent, ticks):
 class TestRecurrentNetworkInitialization:
     def test_recurrent_network_creates_sequential_buffer(self, tmp_path):
         pop = _parent(tmp_path, sequence=10).population
-        assert pop.is_recurrent and pop.sequence_length == 10
+        assert pop.is_recurrent and pop.learner_config.update.sequence_length == 10
         assert isinstance(pop.replay_buffer, SequentialReplayBuffer)
         assert len(pop.current_episodes) == 2
 
@@ -133,17 +133,17 @@ class TestSnapshotAndMetrics:
         parent = _parent(tmp_path)
         _advance(parent, 2)
         snapshot = parent.population.build_telemetry_snapshot(episode_index=5)
-        assert snapshot["schema_version"] == "1.0.0" and snapshot["episode_index"] == 5
+        assert snapshot["schema_version"] == TELEMETRY_SCHEMA_VERSION and snapshot["episode_index"] == 5
         assert len(snapshot["agents"]) == 2
         assert all("agent_id" in agent and "survival_time" in agent for agent in snapshot["agents"])
 
-    def test_adversarial_curriculum_records_each_completed_lanes_survival(self, tmp_path):
-        parent = _parent(tmp_path, adversarial=True)
+    def test_curriculum_records_each_completed_lanes_survival(self, tmp_path):
+        parent = _parent(tmp_path)
         curriculum = parent.population.curriculum
         step_named_actions(parent, ("END_LANE", "WAIT"))
         step_named_actions(parent, ("WAIT", "WAIT"))
         assert all(curriculum.get_stage_info(lane)["completion_reason"] is None for lane in range(2))
-        parent.complete()
+        parent.complete(at_horizon=True)
         for lane, survived in enumerate((1, 2)):
             info = curriculum.get_stage_info(lane)
             assert info["episodes_at_stage"] == 1 and info["steps_at_stage"] == survived
@@ -152,7 +152,7 @@ class TestSnapshotAndMetrics:
     def test_recurrent_network_uses_the_compiled_token_schema(self, tmp_path):
         parent = _parent(tmp_path)
         net, spec = parent.population.q_network, parent.env.token_spec
-        assert isinstance(net, RecurrentTokenQNetwork) and isinstance(net.encoder, TokenSetEncoder)
+        assert isinstance(net, QNetwork) and isinstance(net.encoder, TokenSetEncoder)
         assert net.encoder.obs_dim == spec.total_dims
         assert net.token_type_names == tuple(t.type_name for t in spec.types if t.capacity > 0)
 

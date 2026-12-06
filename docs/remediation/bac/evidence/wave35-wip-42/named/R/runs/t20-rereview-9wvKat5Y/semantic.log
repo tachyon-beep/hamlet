@@ -1,8 +1,0 @@
-reachable 1 {'stage': 2, 'dwell': 0, 'episodes_at_stage': 0, 'difficulty': 0.25}
-original dwell witness Single completion at a stage requires exact dwell
-reachable 2 {'stage': 2, 'dwell': 1, 'episodes_at_stage': 1, 'difficulty': 0.25}
-multi-event bound Lane counters contradict completion history
-reachable 3 {'stage': 2, 'dwell': 2, 'episodes_at_stage': 2, 'difficulty': 0.25}
-zero survival Invalid completion survival_time
-genuine {'current_stage': 1, 'steps_at_stage': 16, 'episodes_at_stage': 2, 'commit_mode': 'completion', 'survival_rate': 0.8, 'survival_baseline': 0.8, 'learning_progress': 0.0, 'completion_reason': 'cap', 'likely_transition_soon': False, 'active_meters_status': 'unqualified', 'reward_mode_status': 'unqualified', 'difficulty_calibrated': False, 'reward_total': 10.0, 'reward_extrinsic': 6.0, 'reward_intrinsic': 3.0, 'reward_shaping': 1.0, 'policy_entropy': 0.1, 'world_id': 'town-world-0', 'world_episode_seq': 2, 'difficulty_mode': 'stage_band', 'adaptation_rate': 0.01, 'adaptation_rate_active': False, 'adaptation_rate_units': 'inactive'}
-impossible zero previous {'current_stage': 1, 'steps_at_stage': 16, 'episodes_at_stage': 2, 'commit_mode': 'completion', 'survival_rate': 0.8, 'survival_baseline': 0.8, 'learning_progress': 0.8, 'completion_reason': 'cap', 'likely_transition_soon': False, 'active_meters_status': 'unqualified', 'reward_mode_status': 'unqualified', 'difficulty_calibrated': False, 'reward_total': 10.0, 'reward_extrinsic': 6.0, 'reward_intrinsic': 3.0, 'reward_shaping': 1.0, 'policy_entropy': 0.1, 'world_id': 'town-world-0', 'world_episode_seq': 2, 'difficulty_mode': 'stage_band', 'adaptation_rate': 0.01, 'adaptation_rate_active': False, 'adaptation_rate_units': 'inactive'}

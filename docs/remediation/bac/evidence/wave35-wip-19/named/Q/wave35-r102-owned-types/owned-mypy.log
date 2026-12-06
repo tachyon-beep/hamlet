@@ -1,2 +1,0 @@
-src/townlet/training/replay_contract.py:444: error: "AmbientRNGDomain" has no attribute "device_invocation"; maybe "device_operation"?  [attr-defined]
-Found 1 error in 1 file (checked 3 source files)

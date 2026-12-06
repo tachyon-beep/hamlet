@@ -28,14 +28,18 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
+from townlet.demo.run_identity import admit_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     persist_checkpoint_digest,
 )
+from townlet.training.load_modes import CheckpointRef, checkpoint_path, select_latest_checkpoint
 from townlet.universe.compiler import UniverseCompiler
 
 # Resolved to an absolute path BEFORE any monkeypatch.chdir moves CWD.
@@ -51,18 +55,15 @@ def _copy_pack(tmp_path: Path, name: str) -> Path:
         shutil.rmtree(compiled_dir, ignore_errors=True)
     for artifact in dest.rglob("*.msgpack"):
         artifact.unlink()
-    training_path = dest / "levels" / LEVEL / "training.yaml"
-    document = yaml.safe_load(training_path.read_text())
-    training = document["training"]
-    training["training_loop"].update(max_episodes=7, max_steps_per_episode=2)
-    training["training_loop"]["checkpointing"]["interval"] = 7
-    training["exploration"].update(epsilon_start=0.73, epsilon_end=0.73)
-    training["replay_buffer"].update(capacity=256, min_size=32)
-    training_path.write_text(yaml.safe_dump(document, sort_keys=False))
-    brain_path = dest / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    brain["replay"]["capacity"] = 256
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    level_dir = dest / "levels" / LEVEL
+    document = read_level_documents(level_dir)
+    document["run"]["identity"]["episodes"] = 7
+    document["curriculum"]["episode"]["time_limit"] = 2
+    document["run"]["envelope"]["checkpoint_interval"] = 7
+    document["learner"]["behaviour"].update(start=0.73, end=0.73)
+    document["evaluation"]["epsilon"] = 0.73
+    document["learner"]["replay"].update(capacity=256, min_size=32)
+    write_level_documents(level_dir, document)
     return dest
 
 
@@ -82,8 +83,11 @@ def _mutate_energy_passive(pack: Path) -> None:
 
 
 def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
+    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
+    run = admit_training_run(checkpoint_dir.parent / "training.db", world_roster=roster)
     server = LiveInferenceServer(
-        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+        world_roster=roster,
+        source_run_id=run.run_id,
         checkpoint_dir=checkpoint_dir,
         level_name=LEVEL,
         port=8799,
@@ -95,32 +99,43 @@ def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
     return server
 
 
+def _train_checkpoint(checkpoint_dir: Path, server: LiveInferenceServer, *, episode: int) -> CheckpointRef:
+    """Produce a registered native checkpoint through the training runner."""
+    with DemoRunner(
+        config_dir=server.config_dir,
+        max_episodes=episode,
+        checkpoint_dir=checkpoint_dir,
+        db_path=checkpoint_dir.parent / "training.db",
+        world_roster=server.world_roster,
+        level_name=LEVEL,
+    ) as runner:
+        runner.run()
+        assert runner.training_run.run_id == server.source_run_id
+    publication = select_latest_checkpoint(checkpoint_dir, run_id=server.source_run_id)
+    assert publication is not None and publication.next_episode == episode
+    return publication
+
+
 def _write_checkpoint(
     checkpoint_dir: Path,
     server: LiveInferenceServer,
     *,
     episode: int = 7,
-    filename_episode: int | None = None,
+    filename_sequence: int | None = None,
     version: int = CHECKPOINT_FORMAT_VERSION,
 ) -> Path:
-    """Produce a completed native checkpoint with the identities and weights of a real run."""
-    run = checkpoint_dir.parent / "producer"
-    with DemoRunner(
-        config_dir=server.config_dir,
-        max_episodes=episode,
-        checkpoint_dir=run / "checkpoints",
-        db_path=run / "training.db",
-        world_roster=server.world_roster,
-        level_name=LEVEL,
-    ) as runner:
-        runner.run()
-    source = run / "checkpoints" / f"checkpoint_ep{episode:05d}.pt"
-    checkpoint = torch.load(source, map_location="cpu", weights_only=False)
+    """Copy a native payload into an unbound store to exercise its inner guards."""
+    native_store = checkpoint_dir.with_name(checkpoint_dir.name + "-native")
+    publication = _train_checkpoint(native_store, server, episode=episode)
+    checkpoint = torch.load(publication.path, map_location="cpu", weights_only=False)
     assert checkpoint["native_boundary"]["kind"] == "COMPLETED" and checkpoint["episode"] == episode
     checkpoint["version"] = version
-    checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(run / "run-world-roster.json", checkpoint_dir.parent / "run-world-roster.json")
-    path = checkpoint_dir / f"checkpoint_ep{filename_episode if filename_episode is not None else episode:05d}.pt"
+    sequence = publication.sequence
+    if filename_sequence is not None:
+        assert filename_sequence > sequence
+        sequence = filename_sequence
+    path = checkpoint_path(checkpoint_dir, run_id=server.source_run_id, sequence=sequence)
+    path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(checkpoint, path)
     persist_checkpoint_digest(path)
     return path
@@ -155,6 +170,25 @@ async def test_serving_refuses_population_version_five_before_network_load(tmp_p
 
 
 @pytest.mark.asyncio
+async def test_serving_refuses_invalid_checkpoint_version_even_with_new_sidecar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    pack = _copy_pack(tmp_path, "base")
+    checkpoint_dir = tmp_path / "ckpts"
+    server = _make_server(pack, checkpoint_dir)
+    publication = _train_checkpoint(checkpoint_dir, server, episode=7)
+    checkpoint = torch.load(publication.path, map_location="cpu", weights_only=False)
+    checkpoint["version"] = 2
+    torch.save(checkpoint, publication.path)
+    persist_checkpoint_digest(publication.path)
+
+    before = _q_state_snapshot(server)
+    with pytest.raises(ValueError, match="Unsupported checkpoint version"):
+        await server._check_and_load_checkpoint()
+    assert all(torch.equal(before[key], after) for key, after in _q_state_snapshot(server).items())
+    assert server.current_checkpoint_path is None
+
+
+@pytest.mark.asyncio
 async def test_serving_path_accepts_matching_checkpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A completed training run from the same universe supplies the serving weights."""
     monkeypatch.chdir(tmp_path)
@@ -162,7 +196,7 @@ async def test_serving_path_accepts_matching_checkpoint(tmp_path: Path, monkeypa
     checkpoint_dir = tmp_path / "ckpts"
 
     server = _make_server(pack, checkpoint_dir)
-    checkpoint_path = _write_checkpoint(checkpoint_dir, server)
+    checkpoint_path = _train_checkpoint(checkpoint_dir, server, episode=7).path
 
     before = _q_state_snapshot(server)
     expected = torch.load(checkpoint_path, map_location="cpu", weights_only=False)["population_state"]["q_network"]
@@ -182,10 +216,12 @@ async def test_completed_view_serves_successive_world_episodes(tmp_path: Path, m
     monkeypatch.chdir(tmp_path)
     pack = _copy_pack(tmp_path, "world-view")
     brain_path = pack / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
+    brain = yaml.safe_load(brain_path.read_text())["brain"]
     family = SOURCE_PACK.parent / "bac_remediation" / architecture / "brain.yaml"
-    brain["architecture"] = yaml.safe_load(family.read_text())["architecture"]
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
+    brain.update(yaml.safe_load(family.read_text())["brain"])
+    brain_path.write_text(yaml.safe_dump({"brain": brain}, sort_keys=False))
+    if architecture == "recurrent":
+        author_recurrent_pack(pack, length=2, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
     server = _make_server(pack, tmp_path / "checkpoints")
     path = _write_checkpoint(server.checkpoint_dir, server)
     checkpoint = torch.load(path, map_location="cpu", weights_only=False)
@@ -230,17 +266,17 @@ async def test_serving_path_uses_canonical_top_level_epsilon(tmp_path: Path, mon
 
 
 @pytest.mark.asyncio
-async def test_serving_path_refuses_filename_payload_episode_mismatch_before_mutation(
+async def test_serving_path_refuses_filename_payload_sequence_mismatch_before_mutation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
     pack = _copy_pack(tmp_path, "base")
     checkpoint_dir = tmp_path / "ckpts"
     server = _make_server(pack, checkpoint_dir)
-    _write_checkpoint(checkpoint_dir, server, episode=7, filename_episode=8)
+    _write_checkpoint(checkpoint_dir, server, episode=7, filename_sequence=8)
     before = _q_state_snapshot(server)
 
-    with pytest.raises(ValueError, match="filename episode mismatch"):
+    with pytest.raises(ValueError, match="filename sequence disagrees"):
         await server._check_and_load_checkpoint()
 
     after = _q_state_snapshot(server)
@@ -403,11 +439,11 @@ def preserve_training_process_state():
             signal.signal(number, handler)
 
 
-def _serve_headless_policy(*args, connection):
+def _serve_headless_policy(pipe, args, *, connection):
     """Replace only the HTTP listener in the spawned production viewer."""
     import uvicorn
 
-    from townlet.demo.unified_server import serve_live_viewer
+    from townlet.demo.inference_worker import serve_live_viewer
 
     async def serve(server):
         app = server.config.app
@@ -420,19 +456,20 @@ def _serve_headless_policy(*args, connection):
             before = torch.get_rng_state()
             await viewer._run_single_episode()
             assert viewer.current_step == 2
-            assert not torch.equal(before, torch.get_rng_state())
+            # Reset and selection noise come from world identity; the viewer leaves even its own stream alone.
+            assert torch.equal(before, torch.get_rng_state())
             connection.send("selected")
             assert connection.recv() == "stop"
         server.started = True
 
     with connection, patch.object(uvicorn.Server, "serve", serve):
-        serve_live_viewer(*args)
+        serve_live_viewer(*args, on_ready=lambda port: None)
 
 
 @pytest.mark.usefixtures("preserve_training_process_state")
 def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_path, monkeypatch):
     from tests.test_townlet.regressions.bac.test_pw_local_service import _equal
-    from townlet.demo import unified_server
+    from townlet.demo import inference_worker, unified_server
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
@@ -443,11 +480,12 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
         config_dir=str(pack),
         level_name=LEVEL,
         total_episodes=7,
-        checkpoint_dir=str(tmp_path / "viewer-checkpoints"),
-        inference_port=0,
+        checkpoint_dir=str(tmp_path / "training-alone/checkpoints"),
+        metrics_db=tmp_path / "training-alone/run.db",
+        inference_port=8799,  # never bound: the headless child replaces only the listener
         world_roster=roster,
     )
-    monkeypatch.setattr(unified_server, "serve_live_viewer", partial(_serve_headless_policy, connection=child))
+    monkeypatch.setattr(inference_worker, "_child_main", partial(_serve_headless_policy, connection=child))
 
     def run(name, interleave):
         directory = tmp_path / name
@@ -473,15 +511,13 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
             np.random.seed(383)
             torch.default_generator.manual_seed(149)
             runner.run()
-        return torch.load(directory / "checkpoints/checkpoint_ep00007.pt", weights_only=False)
+        publication = select_latest_checkpoint(directory / "checkpoints", run_id=runner.training_run.run_id)
+        assert publication is not None and publication.next_episode == 7
+        return torch.load(publication.path, weights_only=False)
 
     selections = []
     try:
         expected = run("training-alone", False)
-        viewer.checkpoint_dir.mkdir()
-        checkpoint = tmp_path / "training-alone/checkpoints/checkpoint_ep00007.pt"
-        for artifact in (checkpoint, checkpoint.with_suffix(".pt.sha256")):
-            shutil.copy2(artifact, viewer.checkpoint_dir / artifact.name)
         viewer._start_inference()
         assert parent.poll(60)
         assert parent.recv() == ("ready", viewer.inference_process.pid)
@@ -494,7 +530,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
             "curriculum_state",
             "vfs_random_state",
             "vfs_persistent_state",
-            "affordance_layout",
         ):
             _equal(expected[field], actual[field])
         parent.send("stop")
@@ -516,7 +551,11 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
     pack = _copy_pack(tmp_path, "pack")
     checkpoints = tmp_path / "checkpoints"
     checkpoints.mkdir()
-    broken = checkpoints / "checkpoint_ep00001.pt"
+    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
+    metrics_db = tmp_path / "training.db"
+    run = admit_training_run(metrics_db, world_roster=roster)
+    broken = checkpoint_path(checkpoints, run_id=run.run_id, sequence=1)
+    broken.parent.mkdir()
     broken.write_bytes(b"incomplete")
     # A digest failure occurs after startup constructed the policy and before opening a socket.
     server = UnifiedServer(
@@ -525,7 +564,8 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
         total_episodes=2,
         checkpoint_dir=str(checkpoints),
         inference_port=0,
-        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+        world_roster=roster,
+        metrics_db=metrics_db,
     )
     python_rng = random.Random()
     python_rng.setstate(random.getstate())
@@ -560,7 +600,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
     import uvicorn
 
     from townlet.demo import live_inference
-    from townlet.demo.unified_server import serve_live_viewer
+    from townlet.demo.inference_worker import serve_live_viewer
 
     monkeypatch.chdir(tmp_path)
 
@@ -573,8 +613,11 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
 
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _StubInferenceServer)
 
+    db_path = tmp_path / "training.db"
+    admit_training_run(db_path, world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
+
     def serve():
-        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 0, WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
+        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, on_ready=lambda port: None)
 
     # Control leg: serve() completes normally WITH a successful startup — no shutdown.
     async def _serve_started(self: uvicorn.Server) -> None:

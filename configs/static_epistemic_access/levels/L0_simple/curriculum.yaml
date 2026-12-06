@@ -1,5 +1,4 @@
 curriculum:
-  version: "1.0"
 
   # L0_0: Minimal temporal credit assignment
   # 8×8 grid, 2 bars (energy, health), 2 affordances (SLEEP, DOCTOR)
@@ -9,3 +8,12 @@ curriculum:
   vision_range: 0.5 # 4x4 (1/2) window on 8×8 grid
   active_temporal: false # No time-based dynamics
   day_length: null # Temporal mechanics disabled for this level
+  episode:
+    time_limit: 1200
+  enabled_affordances:
+    - SLEEP
+    - DOCTOR
+    - COOK
+    - WORK
+  enabled_actions:
+    custom: []

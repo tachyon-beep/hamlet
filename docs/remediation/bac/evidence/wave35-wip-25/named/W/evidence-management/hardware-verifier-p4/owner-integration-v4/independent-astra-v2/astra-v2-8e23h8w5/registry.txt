@@ -1,4 +1,0 @@
-worktree /workspace/hamlet/.superpowers/sdd/2026-11-01-bac-remediation-upgrades/evidence-management/hardware-verifier-p4/owner-integration-v4/independent-astra-v2/astra-v2-8e23h8w5/src
-HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-branch refs/heads/inert
-

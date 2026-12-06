@@ -20,12 +20,12 @@ def test_training_with_grid3d_substrate(tmp_path):
 
     # Verify Grid3D substrate properties
     assert substrate.position_dim == 3
-    assert substrate.action_space_size == 11  # cardinal + diagonals defined by Grid3D defaults
+    assert len(substrate.get_default_actions()) == 11  # cardinal + diagonals defined by Grid3D defaults
 
     # Verify substrate can generate random positions
     num_agents = 10
     device = torch.device("cpu")
-    positions = substrate.initialize_positions(num_agents, device, generator=None)
+    positions = substrate.initialize_positions(num_agents, device, generator=torch.Generator())
 
     # Verify 3D positions
     assert positions.shape == (num_agents, 3)

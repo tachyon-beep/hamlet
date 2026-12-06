@@ -17,7 +17,7 @@ class DummyContext:
 
 def _eval(func: str, *consts: float | bool) -> torch.Tensor:
     args = [Constant(value=v) for v in consts]
-    node = FunctionCall(function_name=func, arguments=args)
+    node = FunctionCall(function_name=func, arguments=tuple(args))
     return Evaluator(DummyContext()).evaluate(node)
 
 
@@ -65,7 +65,7 @@ def test_count_where_and_threshold():
 
 def test_typechecker_unknown_function_raises():
     tc = TypeChecker(schema={"x": "float"})
-    bad_call = FunctionCall(function_name="not_a_function", arguments=[Constant(value=1.0)])
+    bad_call = FunctionCall(function_name="not_a_function", arguments=(Constant(value=1.0),))
     try:
         tc.visit_function_call(bad_call)
         assert False, "expected TypeCheckError"
@@ -75,10 +75,10 @@ def test_typechecker_unknown_function_raises():
 
 def test_typechecker_validates_signatures():
     tc = TypeChecker(schema={"x": "float", "y": "bool"})
-    ok_call = FunctionCall(function_name="sigmoid", arguments=[Constant(value=1.0)])
+    ok_call = FunctionCall(function_name="sigmoid", arguments=(Constant(value=1.0),))
     assert tc.visit_function_call(ok_call) == "float"
 
-    bad = FunctionCall(function_name="count_where", arguments=[Constant(value=1.0)])
+    bad = FunctionCall(function_name="count_where", arguments=(Constant(value=1.0),))
     try:
         tc.visit_function_call(bad)
         assert False, "expected TypeCheckError for non-bool arg"

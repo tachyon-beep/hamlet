@@ -100,7 +100,7 @@ All 157 original evidence bindings and 434 configuration bindings remain; 25
 additional final files produce 182 evidence bindings. There are 42 required
 corruption controls, including signed-zero and provenance/inventory controls.
 
-The [complete prospective specification and checker](../evidence/episode-lanes/inherited-terminal-registration.md)
+The complete prospective specification and checker
 were frozen at `2026-10-01T23:34:54.541302Z`, before qualifier execution. Checker
 SHA256 is `05fa08a7d36fdc0222339fc23f867c971d221a0270b41ab0784f21ca86397a27`;
 completed specification SHA256 is

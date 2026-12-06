@@ -31,9 +31,9 @@ def _parent(tmp_path, declarations):
     payload = yaml.safe_load(path.read_text())
     payload["variables"]["declarations"].extend(declarations)
     path.write_text(yaml.safe_dump(payload))
-    path = pack / "levels" / "L0_simple" / "training.yaml"
+    path = pack / "levels" / "L0_simple" / "run.yaml"
     training = yaml.safe_load(path.read_text())
-    training["training"]["population"]["size"] = 2
+    training["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(training))
     return build_authored_parent(pack, ("writer-a", "writer-b"), level_name="L0_simple")
 
@@ -51,7 +51,6 @@ def test_denied_transition_target_prevents_all_bar_vfs_done_mutation(env):
     state = VTCTransitionState(
         vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0])},
         bars_state={"energy": torch.tensor([0.0, 0.0])},
-        dones=torch.tensor([True, True]),
         attempted_vfs_targets=frozenset({"allowed", "literal"}),
     )
     with pytest.raises(PermissionError, match="literal"):
@@ -65,14 +64,13 @@ def test_unused_immutable_snapshot_is_not_written(env):
     state = VTCTransitionState(
         vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0])},
         bars_state={"energy": torch.tensor([0.0, 0.0])},
-        dones=torch.tensor([True, True]),
         attempted_vfs_targets=frozenset({"allowed"}),
     )
     env._commit_vtc_transition_state(state)
     assert torch.equal(env.vfs_registry.get("allowed", reader="engine"), torch.tensor([8.0, 8.0]))
     assert torch.equal(env.vfs_registry.get("literal", reader="engine"), torch.tensor([3.0, 3.0]))
     assert torch.all(env.meters[:, env.meter_name_to_index["energy"]] == 0.0)
-    assert env.dones.all()
+    assert not env.dones.any()  # Transition writes no longer own the terminal decision.
 
 
 def test_immutable_global_agent_literals_survive_wait_and_reset_lifecycle(tmp_path):

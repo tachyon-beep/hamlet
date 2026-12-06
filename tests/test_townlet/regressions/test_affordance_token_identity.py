@@ -9,11 +9,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from townlet.effects.affordance_identity import (
-    extract_affordance_meter_writes,
-)
 from townlet.numeric import require_float32
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.compilers.observation import resolved_affordance_writes
 from townlet.universe.dto.token_spec import (
     AFFORDANCE_DURATION_FEATURES,
     AFFORDANCE_EFFECT_ENTRY_WIDTH,
@@ -26,6 +24,19 @@ from townlet.universe.dto.token_spec import (
     meter_signature,
 )
 from townlet.universe.errors import CompilationError
+
+
+def _meter_writes(universe, level, affordance):
+    return resolved_affordance_writes(
+        level.level_name,
+        level.affordances,
+        universe.compiled_effect_catalog,
+        level.level_expressions,
+        universe.effect_expressions,
+        level.level_commands,
+        universe.effect_commands,
+    )[affordance]
+
 
 REFERENCE_PACK = Path("configs/reference/model_pack")
 LEVEL = "L0_demo"
@@ -132,7 +143,7 @@ def test_compiled_affordance_identity_uses_all_executable_lifecycle_deltas(
     declarations = level.meter_declarations
     meters = {meter.name: meter for meter in declarations}
     affordance = next(affordance for affordance in level.affordances.affordances if affordance.name == affordance_name)
-    writes = extract_affordance_meter_writes(affordance, effect_catalog=reference_universe.compiled_effect_catalog)
+    writes = _meter_writes(reference_universe, level, affordance_name)
 
     assert not hasattr(metadata, "effects")
     assert tuple((write.source, write.stage, write.meter_name, write.delta) for write in writes) == expected_deltas
@@ -209,10 +220,7 @@ def test_mutually_exclusive_meter_writes_are_marked_dynamic_without_cancelling(t
 
     compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     level = compiled.get_level(LEVEL)
-    writes = extract_affordance_meter_writes(
-        next(affordance for affordance in level.affordances.affordances if affordance.name == "EAT"),
-        effect_catalog=compiled.compiled_effect_catalog,
-    )
+    writes = _meter_writes(compiled, level, "EAT")
 
     assert [(write.form, write.delta) for write in writes] == [
         (1, require_float32(-0.05, field="expected delta")),
@@ -255,20 +263,35 @@ def test_spawned_effect_meter_writes_are_included_from_compiled_catalog() -> Non
     assert _contains_subsequence(signature, meter_signature(comfort))
 
 
-@pytest.mark.parametrize("effect_ref", ("missing_effect", "ate_food"), ids=("missing", "cycle"))
-def test_spawned_effect_missing_reference_or_cycle_refuses(tmp_path: Path, effect_ref: str) -> None:
+def test_spawned_effect_missing_reference_names_the_affordance_command(tmp_path: Path) -> None:
     pack = _copy_reference_pack(tmp_path)
     path, payload, eat = _affordance_payload(pack, "EAT")
-    eat["interactions"]["on_start"] = [{"spawn_effect": effect_ref, "target": "target", "intensity": 1.0}]
+    eat["interactions"]["on_start"] = [{"spawn_effect": "missing_effect", "target": "target", "intensity": 1.0}]
+    _write_yaml(path, payload)
+    source_line = next(i for i, line in enumerate(path.read_text().splitlines(), 1) if "spawn_effect: missing_effect" in line)
+
+    with pytest.raises(CompilationError) as refusal:
+        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+
+    (issue,) = refusal.value.issues
+    assert issue.code == "EFFECT-SPAWN-UNKNOWN"
+    assert issue.location == f"{path}:{source_line}"
+    assert "missing_effect" in issue.message
+    assert "Declared effect ids: ['ate_food']" in issue.message
+
+
+def test_spawned_effect_cycle_refuses(tmp_path: Path) -> None:
+    pack = _copy_reference_pack(tmp_path)
+    path, payload, eat = _affordance_payload(pack, "EAT")
+    eat["interactions"]["on_start"] = [{"spawn_effect": "ate_food", "target": "target", "intensity": 1.0}]
     eat["interactions"]["on_completion"] = []
     _write_yaml(path, payload)
-    if effect_ref == "ate_food":
-        effects_path = pack / "effects.yaml"
-        effects_payload = yaml.safe_load(effects_path.read_text())
-        effects_payload["effect_definitions"][0]["on_spawn"] = [{"spawn_effect": "ate_food", "target": "target", "intensity": 1.0}]
-        _write_yaml(effects_path, effects_payload)
+    effects_path = pack / "effects.yaml"
+    effects_payload = yaml.safe_load(effects_path.read_text())["effects"]
+    effects_payload["effect_definitions"][0]["on_spawn"] = [{"spawn_effect": "ate_food", "target": "target", "intensity": 1.0}]
+    _write_yaml(effects_path, {"effects": effects_payload})
 
-    _compile_refuses(pack, "spawn_effect.*(missing|cycle)|cycle.*spawn_effect")
+    _compile_refuses(pack, "spawn_effect cycle")
 
 
 def test_non_finite_affine_literal_refuses_instead_of_becoming_dynamic(tmp_path: Path) -> None:
@@ -384,9 +407,9 @@ def test_spawned_effect_behavior_parameters_change_identity_and_hash(
         _write_yaml(path, payload)
         if field != "spawn_intensity":
             effects_path = pack / "effects.yaml"
-            effects_payload = yaml.safe_load(effects_path.read_text())
+            effects_payload = yaml.safe_load(effects_path.read_text())["effects"]
             effects_payload["effect_definitions"][0][field] = value
-            _write_yaml(effects_path, effects_payload)
+            _write_yaml(effects_path, {"effects": effects_payload})
         signatures.append(_compiled_affordance_signature(pack, "EAT"))
 
     assert signatures[0][0] != signatures[1][0]
@@ -411,7 +434,7 @@ def test_non_cyclic_nested_spawn_effect_refuses_instead_of_flattening_chain(tmp_
     eat["interactions"]["on_start"] = [{"spawn_effect": "ate_food", "target": "target", "intensity": 1.0}]
     _write_yaml(path, payload)
     effects_path = pack / "effects.yaml"
-    effects_payload = yaml.safe_load(effects_path.read_text())
+    effects_payload = yaml.safe_load(effects_path.read_text())["effects"]
     effects_payload["effect_definitions"].append(
         {
             "id": "leaf",
@@ -426,10 +449,48 @@ def test_non_cyclic_nested_spawn_effect_refuses_instead_of_flattening_chain(tmp_
         }
     )
     effects_payload["effect_definitions"][0]["on_spawn"] = [{"spawn_effect": "leaf", "target": "target", "intensity": 1.0}]
-    _write_yaml(effects_path, effects_payload)
+    _write_yaml(effects_path, {"effects": effects_payload})
 
     _compile_refuses(pack, "nested spawn_effect.*fixed|fixed.*nested spawn_effect")
 
 
 def _contains_subsequence(haystack: tuple[float, ...], needle: tuple[float, ...]) -> bool:
     return any(haystack[index : index + len(needle)] == pytest.approx(needle) for index in range(len(haystack) - len(needle) + 1))
+
+
+def test_expression_inlined_by_lowering_does_not_make_token_delta_known(tmp_path: Path) -> None:
+    from townlet.universe.compiled import CompiledUniverse
+    from townlet.world.expression.ast_nodes import BinaryOp, Constant
+
+    pack = _copy_reference_pack(tmp_path)
+    variables = pack / "variables.yaml"
+    payload = yaml.safe_load(variables.read_text())
+    payload["variables"]["declarations"].append(
+        {
+            "id": "authored_delta",
+            "scope": "global",
+            "type": "scalar",
+            "lifetime": "episode",
+            "semantic_type": "custom",
+            "readable_by": ["engine"],
+            "writable_by": ["engine"],
+            "exposed_to": [],
+            "initial_value": 0.0,
+            "expression": "0.125",
+        }
+    )
+    _write_yaml(variables, payload)
+    path, payload, eat = _affordance_payload(pack, "EAT")
+    eat["interactions"]["on_start"] = [{"modify": "bar.energy", "value": "bar.energy + authored_delta"}]
+    _write_yaml(path, payload)
+
+    cold = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    warm = CompiledUniverse.from_dict(cold.to_dict())
+    for universe in (cold, warm):
+        level = universe.get_level(LEVEL)
+        (write,) = [write for write in _meter_writes(universe, level, "EAT") if write.source == "interaction" and write.stage == "on_start"]
+        assert (write.form, write.delta) == (-1, None)
+        (command,) = level.interactions.affordances["EAT"].on_start
+        assert isinstance(command.value_ast, BinaryOp) and command.value_ast.right == Constant(0.125)
+        assert command.value_expr is None
+    assert _affordance_context_signature(cold.get_level(LEVEL), "EAT") == _affordance_context_signature(warm.get_level(LEVEL), "EAT")

@@ -243,7 +243,6 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
         "SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA": ("sequence", "update_priorities", "tensor"),
         "SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA": ("sequence", "store_episode", "mapping"),
         "SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA": ("sequence", "store_captured_episode", "mapping"),
-        "SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA": ("sequence", "historical_archives", "none"),
         "SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA": ("sequence", "serialize", "none"),
         "SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA": ("sequence", "validate_serialized", "mapping"),
         "REPLAY_BUFFER_PUSH_CUDA": ("flat", "push", "tensor"),
@@ -251,17 +250,13 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
         "REPLAY_BUFFER_READINESS_CUDA": ("flat", "readiness", "request"),
         "REPLAY_BUFFER_SERIALIZE_CUDA": ("flat", "serialize", "none"),
         "REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA": ("flat", "validate_serialized", "mapping"),
-        "REPLAY_BUFFER_LOAD_FOR_MODE_VALIDATION_CUDA": ("flat", "load_for_mode", "mapping"),
-        "REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA": ("flat", "historical_archives", "none"),
-        "REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA": ("flat", "install_historical_archive", "archive"),
+        "REPLAY_BUFFER_LOAD_VALIDATION_CUDA": ("flat", "load_from_serialized", "mapping"),
         "PRIORITIZED_REPLAY_BUFFER_PUSH_CUDA": ("per", "push", "tensor"),
         "PRIORITIZED_REPLAY_BUFFER_PUSH_RECORDED_CUDA": ("per", "push_recorded", "tensor"),
         "PRIORITIZED_REPLAY_BUFFER_DECLARE_UNCONSTRAINED_ACTION_DIM_CUDA": ("per", "declare_unconstrained_action_dim", "integer"),
         "PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA": ("per", "readiness", "request"),
         "PRIORITIZED_REPLAY_BUFFER_SERIALIZE_CUDA": ("per", "serialize", "none"),
         "PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA": ("per", "validate_serialized", "mapping"),
-        "PRIORITIZED_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA": ("per", "historical_archives", "none"),
-        "PRIORITIZED_REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA": ("per", "install_historical_archive", "archive"),
         "PRIORITIZED_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA": ("per", "update_priorities", "indices"),
         "PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA": ("per", "update_unit_priorities", "indices"),
     }
@@ -269,18 +264,16 @@ def test_public_required_signatures_and_empty_manifest(domain: Any, monkeypatch:
     assert len({id(contract) for contract in contracts}) == len(policies)
     assert set(custody._LOCAL_CUDA_CONTRACTS) == set(contracts)
     monkeypatch.setattr(custody.torch, "cuda", NoCUDA())
-    from townlet.training.historical_checkpoint import HistoricalReplayArchive
     from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
     from townlet.training.replay_buffer import ReplayBuffer
-    from townlet.training.replay_contract import ReplayRequest
+    from townlet.training.replay_contract import FlatReplayRequest
     from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
     owners = {"flat": ReplayBuffer, "per": PrioritizedReplayBuffer, "sequence": SequentialReplayBuffer}
     inputs = {
         "tensor": torch.Tensor,
-        "request": ReplayRequest,
+        "request": FlatReplayRequest,
         "mapping": Mapping,
-        "archive": HistoricalReplayArchive,
         "none": type(None),
         "integer": int,
         "indices": np.ndarray,
@@ -2649,7 +2642,6 @@ rows = [
     ("SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "sequence", "update_priorities", "tensor"),
     ("SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA", "sequence", "store_episode", "mapping"),
     ("SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA", "sequence", "store_captured_episode", "mapping"),
-    ("SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "sequence", "historical_archives", "none"),
     ("SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA", "sequence", "serialize", "none"),
     ("SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "sequence", "validate_serialized", "mapping"),
     ("REPLAY_BUFFER_PUSH_CUDA", "flat", "push", "tensor"),
@@ -2657,17 +2649,13 @@ rows = [
     ("REPLAY_BUFFER_READINESS_CUDA", "flat", "readiness", "request"),
     ("REPLAY_BUFFER_SERIALIZE_CUDA", "flat", "serialize", "none"),
     ("REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "flat", "validate_serialized", "mapping"),
-    ("REPLAY_BUFFER_LOAD_FOR_MODE_VALIDATION_CUDA", "flat", "load_for_mode", "mapping"),
-    ("REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "flat", "historical_archives", "none"),
-    ("REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA", "flat", "install_historical_archive", "archive"),
+    ("REPLAY_BUFFER_LOAD_VALIDATION_CUDA", "flat", "load_from_serialized", "mapping"),
     ("PRIORITIZED_REPLAY_BUFFER_PUSH_CUDA", "per", "push", "tensor"),
     ("PRIORITIZED_REPLAY_BUFFER_PUSH_RECORDED_CUDA", "per", "push_recorded", "tensor"),
     ("PRIORITIZED_REPLAY_BUFFER_DECLARE_UNCONSTRAINED_ACTION_DIM_CUDA", "per", "declare_unconstrained_action_dim", "integer"),
     ("PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA", "per", "readiness", "request"),
     ("PRIORITIZED_REPLAY_BUFFER_SERIALIZE_CUDA", "per", "serialize", "none"),
     ("PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA", "per", "validate_serialized", "mapping"),
-    ("PRIORITIZED_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA", "per", "historical_archives", "none"),
-    ("PRIORITIZED_REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA", "per", "install_historical_archive", "archive"),
     ("PRIORITIZED_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA", "per", "update_priorities", "indices"),
     ("PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA", "per", "update_unit_priorities", "indices"),
 ]

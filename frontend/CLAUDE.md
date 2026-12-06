@@ -4,8 +4,9 @@
 
 ## Rendering modes (substrate-specific)
 
-- **Spatial** (Grid2D/3D substrates): `Grid.vue`, SVG-based 2D grid — cells, agent
-  positions, affordances, heat map overlay, agent trails, novelty heatmap (RND).
+- **Rank-2 grid**: `Grid.vue` draws floor, walls, agents, affordances, heat maps,
+  and trails from the live or replay frame. Other spatial substrates show an
+  unrendered state.
 - **Aspatial** (aspatial substrates): `AspatialView.vue`, meters-only dashboard — meter
   bars with color coding, affordance list, action log.
 
@@ -16,6 +17,13 @@ pedagogically harmful. Never add a grid view for aspatial substrates.
 
 Server broadcasts on `localhost:8766`; the frontend connects on mount. Start the stack with
 the `live-inference` skill.
+
+Protocol 2.0.0 publishes the substrate's `kind` and `rank` in `substrate`,
+along with its geometry. A rank-2 `state_update.grid` carries
+`{width, height, blocked, agents, affordances}`. Walls are zero-based
+`[x, y]` pairs with y increasing downward. An open grid sends `blocked: []`.
+Aspatial and unrendered spatial frames send `grid: null` and carry their
+affordances separately. See the [viewer protocol](../docs/manual/REPLAY_USAGE.md#state-updates).
 
 ## Customization
 

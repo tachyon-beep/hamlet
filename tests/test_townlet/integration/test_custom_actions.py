@@ -11,9 +11,8 @@ from tests.test_townlet.helpers.manual_episode import start_manual_episode
 
 
 def _enable_rest_and_meditate(data: dict) -> None:
-    """Ensure both REST and MEDITATE are explicitly enabled in training.yaml."""
-    enabled = data["training"].setdefault("enabled_actions", {})
-    enabled["custom"] = ["REST", "MEDITATE"]
+    """Ensure both REST and MEDITATE are explicitly enabled in curriculum.yaml."""
+    data["curriculum"]["enabled_actions"] = {"custom": ["REST", "MEDITATE"]}
 
 
 @pytest.fixture

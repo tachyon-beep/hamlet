@@ -2,8 +2,8 @@
 
 import pytest
 
+from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
 from townlet.config.effects_config import EffectDefinitionConfig, EffectsConfig, EffectScope, ReapplyPolicy
-from townlet.effects.catalog import EffectCatalog
 from townlet.effects.manager import EffectManager
 
 
@@ -49,12 +49,12 @@ def catalog_with_policies():
             ),
         ],
     )
-    return EffectCatalog.from_config(config)
+    return compile_effect_catalog(config)
 
 
 def test_renew_policy_resets_duration(catalog_with_policies):
     """Renew policy resets duration_remaining to full."""
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu")
+    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     # Spawn initial effect
     effect1 = manager.spawn_effect("shield", 2, 1.0, 1000)
@@ -71,7 +71,7 @@ def test_renew_policy_resets_duration(catalog_with_policies):
 
 def test_merge_policy_adds_intensity(catalog_with_policies):
     """Merge policy accumulates intensity."""
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu")
+    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect1 = manager.spawn_effect("poison", 4, 1.0, 500)
     effect2 = manager.spawn_effect("poison", 4, 0.5, 510)
@@ -82,7 +82,7 @@ def test_merge_policy_adds_intensity(catalog_with_policies):
 
 
 def test_merge_policy_rejects_float32_overflow_transactionally(catalog_with_policies):
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu")
+    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     existing = manager.spawn_effect("poison", 4, 2e38, 500)
     original_intensity = existing.intensity
 
@@ -94,7 +94,7 @@ def test_merge_policy_rejects_float32_overflow_transactionally(catalog_with_poli
 
 def test_replace_policy_despawns_old(catalog_with_policies):
     """Replace policy removes old instance and creates new."""
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu")
+    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
     effect1 = manager.spawn_effect("buff", 7, 2.0, 200)
     effect2 = manager.spawn_effect("buff", 7, 3.0, 210)

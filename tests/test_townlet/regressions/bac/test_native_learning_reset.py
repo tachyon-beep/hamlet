@@ -8,15 +8,13 @@ import numpy as np
 import pytest
 import torch
 
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import compiled as compiled
-from tests.test_townlet.regressions.bac.test_pw_scope_conversion import policy
-from townlet.config.bac_options import BaCOptions, RNDOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
-from townlet.config.exploration_policy import IntrinsicTransitionContext, resolve_exploration_policy
+from tests.test_townlet.regressions.fixtures.curiosity import compiled as compiled
+from tests.test_townlet.regressions.fixtures.curiosity import policy
+from townlet.config.exploration_policy import IntrinsicTransitionContext
 from townlet.exploration import provider_factory
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
-from townlet.exploration.icm import ICMExploration
-from townlet.exploration.rnd import RNDExploration
+from townlet.exploration.adaptive_intrinsic import ADAPTIVE_STATE_SCHEMA, AdaptiveIntrinsicExploration
+from townlet.exploration.icm import ICM_STATE_SCHEMA, ICMExploration
+from townlet.exploration.rnd import RND_SERVICE_VERSION, RND_STATE_SCHEMA, RNDExploration
 from townlet.exploration.world_curiosity_state import ServiceClock
 
 FAMILIES = ("rnd", "adaptive_rnd", "icm")
@@ -100,7 +98,7 @@ def adam_steps(backend: Any) -> set[int]:
 
 def construct(compiled: Any, family: str, unit: str, *, overflow: str = "drop_oldest") -> Any:
     scope = "shared" if unit == "vector_tick" else "per_world"
-    selected = policy(compiled, family, scope, "paced_fifo")
+    selected = policy(compiled, family, scope)
     if family == "icm":
         # The public fixture authors drop_oldest; a different policy is never forged.
         assert overflow == "drop_oldest"
@@ -114,14 +112,21 @@ def construct(compiled: Any, family: str, unit: str, *, overflow: str = "drop_ol
             inverse_weight=0.8,
             forward_weight=0.2,
             training_batch_size=2,
-            max_pending_transitions=4,
+            max_pending_transitions=selected.max_pending_rows,
             device="cpu",
             rng=None,
             service_clock_unit=unit,
         )
     common = dict(obs_dim=3, embed_dim=4, epsilon_start=0.8, epsilon_min=0.1, epsilon_decay=0.9, device=torch.device("cpu"))
     if family == "rnd":
-        backend = RNDExploration(**common, learning_rate=0.001, training_batch_size=2, rng=None, service_clock_unit=unit)
+        backend = RNDExploration(
+            **common,
+            learning_rate=0.001,
+            training_batch_size=2,
+            rng=None,
+            service_clock_unit=unit,
+            cardinality=2 if unit == "vector_tick" else 1,
+        )
     else:
         backend = AdaptiveIntrinsicExploration(
             **common,
@@ -136,8 +141,8 @@ def construct(compiled: Any, family: str, unit: str, *, overflow: str = "drop_ol
             decay_rate=0.9,
             rng=None,
             service_clock_unit=unit,
+            cardinality=2 if unit == "vector_tick" else 1,
         )
-    backend.configure_service(RNDOptions(service_mode="paced_fifo", max_updates_per_tick=1, max_pending_rows=4, overflow_policy=overflow))
     return backend
 
 
@@ -170,9 +175,9 @@ def train_with_tail(backend: Any, family: str) -> None:
     inner(backend).decay_epsilon()
     if family != "icm":
         backend.compute_intrinsic_rewards(rows(10, 3), update_stats=True)
-        assert inner(backend).reward_rms.count > 1e-4
+        assert inner(backend).reward_rms.count > 0
     if family == "adaptive_rnd":
-        for _ in range(10):
+        for _ in range(backend.survival_window):
             backend.update_on_episode_end(10.0)
         assert backend.survival_history
         assert backend.current_intrinsic_weight < backend.initial_intrinsic_weight
@@ -190,7 +195,7 @@ def assert_service_preserved(before: dict[str, Any], after: dict[str, Any], fami
         b = native(after, family) if family == "icm" else new
         assert_equal(a[key], b[key])
     if family != "icm":
-        for key in ("options", "training_batch_size", "step_counter"):
+        for key in ("pending_capacity", "training_batch_size", "step_counter"):
             assert_equal(old[key], new[key])
     for key in ("epsilon", "epsilon_min", "epsilon_decay"):
         assert_equal(native(before, family)[key], native(after, family)[key])
@@ -254,8 +259,8 @@ def test_reset_fresh_learning_retains_real_service_and_next_update(compiled: Any
         assert after["last_loss"] == 0.0
     else:
         assert inner(backend).reward_rms.mean == 0.0
-        assert inner(backend).reward_rms.var == 1.0
-        assert inner(backend).reward_rms.count == 1e-4
+        assert inner(backend).reward_rms.var == 0.0
+        assert inner(backend).reward_rms.count == 0
         assert not any(p.requires_grad for p in inner(backend).fixed_network.parameters())
     if family == "adaptive_rnd":
         assert backend.survival_history == []
@@ -295,7 +300,7 @@ def test_shared_full_deferred_batch_keeps_spent_budget(compiled: Any, family: st
 
 
 @pytest.mark.parametrize("family", FAMILIES)
-def test_overflow_adjacent_fifo_preserved_before_real_drop(compiled: Any, family: str) -> None:
+def test_overflow_adjacent_fifo_preserved_before_mandatory_service(compiled: Any, family: str) -> None:
     backend = construct(compiled, family, "vector_tick")
     train_with_tail(backend, family)
     service(backend, start=3, count=3, position=7, tick=7)
@@ -304,14 +309,14 @@ def test_overflow_adjacent_fifo_preserved_before_real_drop(compiled: Any, family
     install_reset(backend, construct(compiled, family, "vector_tick"))
     assert_service_preserved(before, backend.checkpoint_state(), family)
     receipt = service(backend, start=6, count=1, position=7, tick=7)
-    assert receipt.dropped_rows == 1
-    assert receipt.optimizer_updates == 0
+    assert receipt.dropped_rows == 0
+    assert receipt.optimizer_updates == 1
     after = backend.checkpoint_state()
     old_tail = pending(before, family)
     new_tail = pending(after, family)
-    assert_equal(old_tail[1:] if family != "icm" else old_tail[1:], new_tail[:-1])
+    assert_equal(old_tail[2:], new_tail[:-1])
     assert ledger(after, family)["admitted_rows"] == ledger(before, family)["admitted_rows"] + 1
-    assert ledger(after, family)["dropped_rows"] == ledger(before, family)["dropped_rows"] + 1
+    assert ledger(after, family)["dropped_rows"] == ledger(before, family)["dropped_rows"]
     backend.validate_state(after)
 
 
@@ -476,7 +481,7 @@ def test_rnd_manual_adam_displacement_survives_restore_then_reset_clears_it(comp
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_actual_shared_factory_candidates_use_native_reset_contract(compiled: Any, family: str) -> None:
-    selected = policy(compiled, family, "shared", "paced_fifo")
+    selected = policy(compiled, family, "shared")
 
     def factory() -> Any:
         return provider_factory.make_backend(selected, world_id=None, obs_dim=3, action_dim=2, device="cpu", rng=None, descriptor=None)
@@ -497,11 +502,11 @@ def test_ordinary_factory_learning_epoch_zero_current_schema(compiled: Any, fami
     backend = construct(compiled, family, unit)
     saved = backend.checkpoint_state()
     assert origin(saved, family) == 0
-    assert native(saved, family)["schema"] == ("icm-state-v4" if family == "icm" else "rnd-state-v4")
+    assert native(saved, family)["schema"] == (ICM_STATE_SCHEMA if family == "icm" else RND_STATE_SCHEMA)
     if family == "adaptive_rnd":
-        assert saved["schema"] == "adaptive-intrinsic-state-v4"
+        assert saved["schema"] == ADAPTIVE_STATE_SCHEMA
     if family != "icm":
-        assert ledger(saved, family)["version"] == 3
+        assert ledger(saved, family)["version"] == RND_SERVICE_VERSION
     backend.validate_state(saved)
     destination = construct(compiled, family, unit)
     destination.load_state(saved)
@@ -533,20 +538,7 @@ def test_negative_manual_displacement_is_distinct_from_learning_origin(compiled:
 
 
 def test_icm_real_mandatory_updates_survive_reset_and_continue(compiled: Any) -> None:
-    template = policy(compiled, "icm", "shared", "paced_fifo").to_dict()
-    options_data = template["authored_parameters"]["bac_options"]
-    options_data["rnd"]["overflow_policy"] = "service_before_admit"
-    options_data["providers"]["icm"]["training_batch_size"] = 2
-    options_data["providers"]["icm"]["max_pending_transitions"] = 4
-    selected = resolve_exploration_policy(
-        drive_intrinsic=IntrinsicStrategyConfig.model_validate(template["authored_parameters"]["drive_intrinsic"]),
-        training=compiled.get_level(compiled.metadata.primary_level).training,
-        options=BaCOptions.model_validate(options_data),
-    )
-    assert selected.strategy == "icm"
-    assert selected.overflow_policy == "service_before_admit"
-    assert selected.service_mode == "paced_fifo"
-    assert selected.max_updates_per_tick == 1
+    selected = policy(compiled, "icm", "shared")
 
     def factory() -> Any:
         return provider_factory.make_backend(selected, world_id=None, obs_dim=3, action_dim=2, device="cpu", rng=None, descriptor=None)

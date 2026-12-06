@@ -5,14 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-import numpy as np
 import torch
 
-from townlet.config.brain_config import ReplayConfig, apply_training_overrides
 from townlet.config.exploration_policy import build_exploration
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.factory import build_curriculum
-from townlet.demo.runner import restore_native_training_boundary
+from townlet.demo.runner import _restore_training_boundary
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import VectorizedPopulation
@@ -33,6 +31,7 @@ class ParentFixture:
     release: Any = None
     record: Any = None
     reservation: Any = None
+    horizon: int | None = None
 
     def bind(self) -> None:
         pop = self.population
@@ -56,13 +55,13 @@ class ParentFixture:
         pop = self.population
         if self.boundary is None:
             self.bind()
-            self.release = self.boundary.bootstrap(first_batch_episode=batch)
+            self.release = self.boundary.bootstrap()
             self.env.install_boundary_release(self.release)
         reservation = self.env.prepare_episode(batch_episode=batch, release=self.release)
         self.reservation = reservation
         self.env.validate_episode_reservation(reservation)
         pop.bind_episode_worlds(world_ids=self.env.world_ids, world_episode_seqs=reservation.world_episode_seqs)
-        pop.begin_batch_episode(batch, planned_horizon=pop.max_steps_per_episode if planned_horizon is None else planned_horizon)
+        pop.begin_batch_episode(batch, planned_horizon=self.horizon if planned_horizon is None else planned_horizon)
         self.record, activation = pop.reset(reservation=reservation, retired_world_ids=())
         assert activation.owner is pop
         curiosity = self.runtime.begin_episode(accepted=self.record.accepted)
@@ -73,11 +72,17 @@ class ParentFixture:
         )
         assert torch.equal(pop.current_obs, self.record.observation)
 
-    def complete(self) -> tuple[Any, ...]:
-        """Real component effects under a local controller; no HC/T26 native attestation."""
+    def complete(self, *, at_horizon: bool = False) -> tuple[Any, ...]:
+        """Real component effects under a local controller; no HC/T26 native attestation.
+
+        ``at_horizon`` declares that the test's last step is the episode's time limit. A budget cut
+        feeds no learning statistic, so a test that reads one must end its lanes at the horizon.
+        """
         pop, accepted = self.population, self.record.accepted
         for lane in range(len(self.env.world_ids)):
-            pop.flush_episode(lane, reason="budget")
+            # Mirror the runner: a lane that ran its whole horizon ended at the cap, any other was cut short.
+            whole = at_horizon or int(pop.episode_step_counts[lane]) == self.horizon
+            pop.flush_episode(lane, reason="cap" if whole else "budget")
         outcomes = tuple(sorted(pop.completed_outcomes, key=lambda event: event.outcome.agent_idx))
         key = accepted.batch_episode
         participants = tuple(world for world in accepted.world_ids if any(event.world_id == world for event in outcomes))
@@ -126,19 +131,18 @@ class ParentFixture:
             "population_state": source.capture_native_checkpoint_data(mode="completed_boundary"),
             "native_boundary": {"kind": "COMPLETED", "world_state": world, "rng_state": NativeRNGState(cuda_devices=()).capture()},
             "curriculum_state": source.curriculum.checkpoint_state(),
-            "affordance_layout": source.env.get_affordance_positions(),
             "vfs_persistent_state": source.env.vfs_registry.persistent_state(),
         }
 
     def restore_completed(self, transport):
         target = self.population
         self.bind()
-        self.release = restore_native_training_boundary(
+        self.release = _restore_training_boundary(
             transport,
             population=target,
             boundary=self.boundary,
             boundary_owner=self,
-            world_roster=WorldRosterDeclaration(target.env.world_ids),
+            world_roster=target.env._world_roster,
             native_rng=NativeRNGState(cuda_devices=()),
         )
 
@@ -167,35 +171,29 @@ def make_configured_parent(
     min_transitions: int,
     explicit_replay: bool = True,
     current_vector_tick: int = 0,
-    replay_override: ReplayConfig | None = None,
     level_name: str | None = None,
+    world_roster: WorldRosterDeclaration | None = None,
 ) -> ParentFixture:
     device = torch.device("cpu")
     level_name = compiled.metadata.primary_level if level_name is None else level_name
     selected = compiled.get_level(level_name)
-    effective = compiled.effective_run
-    assert effective.training.population.size == len(worlds)
+    assert selected.run.identity.worlds == len(worlds)
     env = compiled.create_environment(
         num_agents=len(worlds),
         level_name=level_name,
         device=device,
-        world_roster=WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(worlds)}),
-        training_seed=selected.training.seed,
+        world_roster=WorldRosterDeclaration(worlds) if world_roster is None else world_roster,
+        training_seed=selected.run.identity.seed,
         lane_world_ids=worlds,
     )
-    curriculum = build_curriculum(
-        effective.training,
-        curriculum_options=effective.options.curriculum,
-        static_policy=effective.static_policy,
-        device=device,
-    )
+    curriculum = build_curriculum()
     curriculum.initialize_population(len(worlds))
     descriptor = WorldCuriosityDescriptor.from_policy(
         selected_policy,
         world_ids=worlds,
         observation_dim=selected.token_spec.total_dims,
         action_dim=selected.action_metadata.total_actions,
-        training_seed=selected.training.seed,
+        training_seed=selected.run.identity.seed,
     )
     owner: dict[str, Any] = {}
     reports: list[Any] = []
@@ -221,39 +219,40 @@ def make_configured_parent(
         validate_committed_batch=validate_committed_batch,
         validate_parent_cadence=validate_parent_cadence,
     )
-    brain = apply_training_overrides(compiled.brain, selected.training)
-    if replay_override is not None:
-        brain = brain.model_copy(update={"replay": replay_override})
+    # Local component tests can exercise controlled geometry without selecting another replay kind.
+    learner = selected.learner
+    replay = learner.replay.model_copy(update={"batch_size": batch_size, "min_size": min_transitions})
+    learner = learner.model_copy(
+        update={
+            "replay": replay,
+            "update": learner.update.model_copy(
+                update={
+                    "sequence_length": sequence_length if replay.type in ("sequential_uniform", "sequential_prioritized") else None,
+                    "train_frequency": train_frequency,
+                    "max_grad_norm": max_grad_norm,
+                }
+            ),
+        },
+    )
     kwargs = dict(
         env=env,
         curriculum=curriculum,
         exploration=runtime,
         agent_ids=list(worlds),
         device=device,
-        brain_config=brain,
+        brain_config=selected.brain,
+        learner_config=learner,
+        run_config=selected.run,
         obs_dim=selected.token_spec.total_dims,
-        train_frequency=train_frequency,
-        batch_size=batch_size,
-        sequence_length=sequence_length,
-        max_grad_norm=max_grad_norm,
         action_dim=selected.action_metadata.total_actions,
         tb_logger=None,
-        max_episodes=max_episodes,
-        max_steps_per_episode=horizon,
     )
     if explicit_replay:
-        assert max_episodes is not None and horizon is not None
         pop = VectorizedPopulation.for_training(
             **kwargs,
-            replay_options=effective.options.replay,
-            min_transitions=min_transitions,
-            replay_rng=np.random.Generator(np.random.PCG64(selected.training.seed)),
-            replay_origin="authored",
-            beta_vector_tick_horizon=max_episodes * horizon,
-            beta_horizon_origin=f"explicit test episodes{max_episodes} * declared test horizon{horizon}; vector ticks",
             current_vector_tick=current_vector_tick,
         )
     else:
         pop = VectorizedPopulation(**kwargs)
     owner["population"] = pop
-    return ParentFixture(env, pop, runtime, owner["bank"], reports)
+    return ParentFixture(env, pop, runtime, owner["bank"], reports, horizon=horizon)

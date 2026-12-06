@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/integration/test_compact_token_acceptance.py::test_batch_256_architecture_matrix[token_attention]",
-  "phase": "setup",
-  "outcome": "failed",
-  "worker": "gw2",
-  "longrepr": "substrate_universes = {'aspatial': CompiledUniverse(metadata=UniverseMetadata(universe_name='Action Space Aspatial', schema_version='1.0', p...ning', 'drive': 'level:L2_partial_observability:drive.intrinsic', 'capture_origin': 'current authored compilation'})))}\n\n    @pytest.fixture(scope=\"module\")\n    def l1_runtime(substrate_universes: dict[str, CompiledUniverse]) -> tuple[TokenSpec, int, torch.Tensor]:\n        universe = substrate_universes[\"grid2d\"]\n>       env = VectorizedHamletEnv(universe=universe, level_name=\"L1_full_observability\", num_agents=4, device=CPU)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: VectorizedHamletEnv.__init__() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/integration/test_compact_token_acceptance.py:261: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

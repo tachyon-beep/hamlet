@@ -59,7 +59,7 @@ def test_continuousnd_10d_initialization_with_warning():
         )
 
     assert substrate.position_dim == 10
-    assert substrate.action_space_size == 22  # 2*10 + 2
+    assert len(substrate.get_default_actions()) == 21  # 2*10 + 1
 
 
 def test_continuousnd_10d_movement():

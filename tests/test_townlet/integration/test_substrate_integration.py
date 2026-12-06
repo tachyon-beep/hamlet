@@ -12,21 +12,21 @@ from tests.test_townlet.regressions.fixtures.training_parent import make_configu
 @pytest.mark.parametrize(("episode_count", "horizon"), [(2, 5), (3, 10)])
 def test_episode_reset_and_observation_dimensions(substrate_fixture, request, episode_count, horizon):
     compiled = request.getfixturevalue(substrate_fixture).universe
-    effective = compiled.effective_run
-    training = effective.training
-    loop = training.training_loop
-    worlds = tuple(f"substrate-{i}" for i in range(training.population.size))
+    level = compiled.get_level(compiled.metadata.primary_level)
+    learner = level.learner
+    loop = learner.update
+    worlds = tuple(f"substrate-{i}" for i in range(level.run.identity.worlds))
     parent = make_configured_parent(
         compiled,
         worlds,
-        effective.exploration,
+        compiled.exploration_policy_for_level(level.level_name),
         train_frequency=loop.train_frequency,
-        batch_size=training.replay_buffer.batch_size,
-        sequence_length=loop.sequence_length,
+        batch_size=learner.replay.batch_size,
+        sequence_length=1,
         max_grad_norm=loop.max_grad_norm,
         max_episodes=episode_count,
         horizon=horizon,
-        min_transitions=training.replay_buffer.min_size,
+        min_transitions=learner.replay.min_size,
     )
     env = parent.env
     shape = (env.num_agents, env.observation_dim)

@@ -45,7 +45,7 @@ vector ticks and once-only eligible replay/RND/completion. Independent Astra
 accepts all eight criteria at `7dc1d02e`; implementation/documentation land locally
 on `fix/episode-lane-accounting@225aad3f`. Execution `hamlet-78ad37dd49` and
 engine bug `hamlet-d6fc84d147` are closed. [PDR-0162](decisions/0162-accept-bounded-truthful-episode-lanes.md)
-and [verification](evidence/episode-lanes/verification.md) retain actual learned
+and verification retain actual learned
 samples, targets and ordinary persisted consumer evidence. This is a completed
 bounded integrity bet; main integration, hosted delivery and convergence remain
 separate states.
@@ -111,6 +111,12 @@ review handoff, with no new implementation or learning campaign dispatched.
   shaped for the intended researcher/prototyping audience rather than an invented user base.
 - Recording/replay: preserve intended capture, playback and export capability before any
   deletion (`hamlet-16ae192d42`, PDR-0007); decide its supported/replacement path explicitly.
+  Periodic episode selection is the supported capture criterion. The unwired selection
+  criteria — `stage_transitions` (episodes around a curriculum stage change), `performance`
+  (top/bottom reward percentile) and `stage_boundaries` (first/last N per stage) — were
+  removed on 2026-12-05 as accepted-but-never-executed config; their last implementation is
+  `src/townlet/recording/criteria.py` at `4b184c321f`. Reviving one needs typed config and
+  writer wiring.
 - Murk as the intended CPU/RAM substrate below Townlet. Qualify state/action/observation,
   reward/reset/identity and PyTorch boundary parity; CPU execution is deliberate. Migration
   is not a prerequisite for proving the current narrow Townlet slice.

@@ -1,5 +1,0 @@
-{
-  "case": "recurrent_plus_PER",
-  "compiled": true,
-  "runner_error": "NotImplementedError: Prioritized replay not yet supported for recurrent networks. Use prioritized=false in brain.yaml for recurrent architectures."
-}

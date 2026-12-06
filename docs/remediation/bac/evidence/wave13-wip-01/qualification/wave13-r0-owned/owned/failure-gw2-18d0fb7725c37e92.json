@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_curriculum_events.py::test_retreat_uses_negative_fraction_progress_and_ignores_entropy_gate",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw2",
-  "longrepr": "def test_retreat_uses_negative_fraction_progress_and_ignores_entropy_gate():\n        manager = curriculum(dwell=10)\n>       commit(manager, outcome())\n\ntests/test_townlet/regressions/bac/test_curriculum_events.py:141: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nmanager = <townlet.curriculum.adversarial.AdversarialCurriculum object at 0x7fefb986d0f0>\nevents = (LaneOutcome(outcome=EpisodeCompletion(agent_idx=0, reason='cap', survival_time=10, final_observation=tensor([0.2500, ...nsic=6.0, reward_intrinsic=3.0, reward_shaping=1.0, policy_entropy=0.1, world_id='town-world-0', world_episode_seq=1),)\nconsumer = None, @py_assert2 = False\n@py_format4 = 'Curriculum must consume owned LaneOutcome completions\\n>assert False\\n{False = callable(None)\\n}'\n\n    def commit(manager, *events):\n        consumer = getattr(manager, \"commit_episode_outcomes\", None)\n>       assert callable(consumer), \"Curriculum must consume owned LaneOutcome completions\"\nE       AssertionError: Curriculum must consume owned LaneOutcome completions\nE       assert False\nE        +  where False = callable(None)\n\ntests/test_townlet/regressions/bac/test_curriculum_events.py:44: AssertionError",
-  "candidate_tree": "e9b0a91ecc800f65169ef082731a8df90ffc9ad3"
-}

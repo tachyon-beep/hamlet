@@ -12,10 +12,10 @@ from pathlib import Path
 
 import yaml
 
+from tests.test_townlet._fixtures.brain_configs import token_brain
 from tests.test_townlet.helpers.manual_episode import create_world_environment
 from tests.test_townlet.unit.population.test_vectorized_population import _make_authored_population
-from townlet.agent.networks import TokenSetQNetwork
-from townlet.config.brain_config import ArchitectureConfig, SetAggregatorConfig, TokenSetConfig
+from townlet.agent.networks import TokenSetEncoder
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.token_hashes import compute_token_layout_hash
@@ -64,14 +64,14 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
     # Enable an extra custom action (MEDITATE) in L1_alt.
-    training_path = dest_level / "training.yaml"
+    training_path = dest_level / "curriculum.yaml"
     training_data = yaml.safe_load(training_path.read_text())
-    enabled_actions = training_data.get("training", {}).get("enabled_actions", {}) or {}
+    enabled_actions = training_data["curriculum"].get("enabled_actions", {}) or {}
     custom_actions = enabled_actions.get("custom", [])
     if "MEDITATE" not in custom_actions:
         custom_actions.append("MEDITATE")
     enabled_actions["custom"] = custom_actions
-    training_data.setdefault("training", {})["enabled_actions"] = enabled_actions
+    training_data["curriculum"]["enabled_actions"] = enabled_actions
     training_path.write_text(yaml.safe_dump(training_data, sort_keys=False))
 
     # Reverse affordance order in L1_alt to force a different mask column layout.
@@ -197,25 +197,14 @@ def test_token_set_population_builds_from_selected_non_primary_level(
     tmp_path,
     config_pack_factory,
     compile_universe,
-    adversarial_curriculum,
+    static_curriculum,
     cpu_device,
 ):
     """The token network must bind the selected level's positional layout."""
 
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
     env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
-    brain = compiled.brain.model_copy(
-        update={
-            "architecture": ArchitectureConfig(
-                type="token_set",
-                token_set=TokenSetConfig(
-                    token_embed_dim=16,
-                    q_head_hidden_dim=32,
-                    aggregator=SetAggregatorConfig(type="mean"),
-                ),
-            )
-        }
-    )
+    brain = token_brain(embed_dim=16, head_width=32, aggregator={"type": "mean"})
 
     assert env.token_spec is env.level.token_spec
     primary_spec = compiled.get_level(compiled.metadata.primary_level).token_spec
@@ -224,17 +213,16 @@ def test_token_set_population_builds_from_selected_non_primary_level(
 
     population = _make_authored_population(
         env=env,
-        curriculum=adversarial_curriculum,
+        curriculum=static_curriculum,
         device=cpu_device,
         brain_config=brain,
         obs_dim=env.observation_dim,
-        train_frequency=1,
-        batch_size=1,
-        sequence_length=1,
-        max_grad_norm=10.0,
+        learner_config=env.level.learner.model_copy(
+            update={"update": env.level.learner.update.model_copy(update={"train_frequency": 1, "max_grad_norm": 10.0})}
+        ),
         action_dim=env.action_dim,
     )
 
     assert population.token_spec is env.token_spec
-    assert isinstance(population.q_network, TokenSetQNetwork)
+    assert isinstance(population.q_network.encoder, TokenSetEncoder)
     assert population.q_network.obs_dim == env.token_spec.total_dims

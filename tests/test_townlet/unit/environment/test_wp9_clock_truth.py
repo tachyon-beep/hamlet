@@ -153,9 +153,9 @@ def expression_env(tmp_path):
         }
     }
     (config_dir / "variables.yaml").write_text(yaml.safe_dump(variables))
-    path = config_dir / "levels" / PRIMARY_LEVEL_NAME / "training.yaml"
+    path = config_dir / "levels" / PRIMARY_LEVEL_NAME / "run.yaml"
     data = yaml.safe_load(path.read_text())
-    data["training"]["population"]["size"] = 2
+    data["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     parent = build_authored_parent(config_dir, ("expression-0", "expression-1"), level_name=PRIMARY_LEVEL_NAME)
     parent.enter()

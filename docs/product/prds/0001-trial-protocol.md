@@ -123,10 +123,10 @@ direction — is a finding and is stated, not smoothed over (`PDR-0047` is the p
 
 ## 8. Gap filing (file, never fix)
 
-Per gap: `filigree create` (or the MCP tool) with a title naming the facet and the
-classification, routed to WS-4 (blocked-by/parent per tracker convention), labeled
-`prd-0001-trial`. Record every filed ID in the trial record. INERT findings are defects;
-ABSENT findings are features; BLOCKED findings cite the loud error verbatim.
+File one issue per gap. Name the facet and classification in the title, link the
+issue to WS-4, and apply the `prd-0001-trial` label. Record every filed ID in
+the trial record. INERT findings are defects; ABSENT findings are features;
+BLOCKED findings cite the loud error verbatim.
 
 ## 9. Pack disposition (criterion 7 — the measurement leaves no litter)
 

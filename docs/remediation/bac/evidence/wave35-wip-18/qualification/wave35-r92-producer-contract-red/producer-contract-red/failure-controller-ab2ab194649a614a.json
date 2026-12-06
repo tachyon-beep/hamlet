@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_replay_cuda_producer.py::test_preflight_retains_exclusion_through_parent_completion[flat]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "family = 'flat'\nsimulated_cuda = <test_replay_cuda_producer._SimCUDA object at 0x7fac2dafd710>\n\n    @pytest.mark.parametrize(\"family\", [\"flat\", \"per\"])\n    def test_preflight_retains_exclusion_through_parent_completion(family: str, simulated_cuda: _SimCUDA) -> None:\n        owner = _owner(family, torch.device(\"cuda:0\"))\n        _push(owner, _rows(), recorded=True)\n        competitor, attempted, finished, errors = _competing_clear(owner)\n        observed: list[tuple[int, bool]] = []\n        try:\n>           with owner.cuda_preflight(anticipated_devices=(torch.device(\"cuda:0\"), torch.device(\"cuda:1\"))):\n                 ^^^^^^^^^^^^^^^^^^^^\nE           AttributeError: 'ReplayBuffer' object has no attribute 'cuda_preflight'\n\ntests/test_townlet/regressions/bac/test_replay_cuda_producer.py:905: AttributeError",
-  "candidate_tree": "f7d81f7fd62fdd837f68e8fe8e324aea1b3bbf34"
-}

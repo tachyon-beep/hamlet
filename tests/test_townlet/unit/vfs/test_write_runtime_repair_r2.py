@@ -104,7 +104,7 @@ def _pack(
         variables["variables"]["declarations"] += declarations
         _dump(pack / "variables.yaml", variables)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"version": "1.0", "transition_rules": rules})
+        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
     if writes is not None:
         actions = _yaml(pack / "actions.yaml")
         advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
@@ -182,18 +182,18 @@ def test_a_rule_zeroing_a_lethal_meter_ends_the_episode_that_tick(tmp_path: Path
     assert dones.tolist() == [False, True]
 
 
-def test_a_meter_rule_after_clamp_and_validate_refuses_at_its_line(tmp_path: Path) -> None:
+def test_a_meter_rule_at_the_deleted_phase_refuses_at_its_line(tmp_path: Path) -> None:
     rules = [_rule("bar.energy", "5.0", composition="overwrite", phase="evaluate_terminal_conditions")]
     pack = _pack(tmp_path, CURRICULUM, rules=rules)
     refusal = _refusal(pack, CURRICULUM_LEVEL)
     (issue,) = refusal.issues
-    assert "after 'clamp_and_validate'" in issue.message
+    assert "unknown phase 'evaluate_terminal_conditions'" in issue.message
+    assert "schedule the write at 'clamp_and_validate' or earlier" in issue.message
     assert issue.location == f"{pack / 'transition_rules.yaml'}:{_line_of(pack / 'transition_rules.yaml', 'id: r')}"
 
 
-def test_a_variable_rule_at_evaluate_terminal_conditions_still_compiles(tmp_path: Path) -> None:
-    """Only meters are bounded at clamp_and_validate; a variable rule may run at any phase."""
-    rules = [_rule("g", "1.0", phase="evaluate_terminal_conditions")]
+def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: Path) -> None:
+    rules = [_rule("g", "1.0", phase="clamp_and_validate")]
     universe = _compile(_pack(tmp_path, WITNESS, declarations=[_decl("g", scope="global")], rules=rules), WITNESS_LEVEL)
     env, step = _env(universe, WITNESS_LEVEL)
     step("WAIT")
@@ -347,9 +347,9 @@ def test_a_persistent_agent_ref_compiles_and_survives_reset(tmp_path: Path) -> N
     """An agent row is its world under S1 and is never repopulated, so a persistent agent_ref stays valid."""
     declarations = [_decl("who", type="agent_ref", lifetime="persistent")]
     pack = _pack(tmp_path, WITNESS, declarations=declarations, writes=[_write("who", "agent_id")])
-    path = pack / "levels" / WITNESS_LEVEL / "training.yaml"
+    path = pack / "levels" / WITNESS_LEVEL / "run.yaml"
     data = _yaml(path)
-    data["training"]["population"]["size"] = 2
+    data["run"]["identity"]["worlds"] = 2
     _dump(path, data)
     parent = build_authored_parent(pack, ("persistent-left", "persistent-right"), level_name=WITNESS_LEVEL)
     parent.enter()

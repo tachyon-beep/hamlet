@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/unit/items/test_wp12_spawn_predicate_reads.py::test_compile_schema_and_runtime_context_cannot_drift",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave34-r10-full/popen-gw1/test_compile_schema_and_runtim0')\n\n    def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):\n        \"\"\"Every spelling the compiler admits resolves in the runtime context, and the context serves nothing else.\"\"\"\n        pack = _pack(tmp_path, \"season > 0.5\", (SEASON,))\n        universe = UniverseCompiler().compile(pack, primary_level=LEVEL)\n>       env = universe.create_environment(num_agents=2, level_name=LEVEL, device=\"cpu\")\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: CompiledUniverse.create_environment() missing 3 required keyword-only arguments: 'world_roster', 'training_seed', and 'lane_world_ids'\n\ntests/test_townlet/unit/items/test_wp12_spawn_predicate_reads.py:150: TypeError",
-  "candidate_tree": "f0e630657a2c70197b7efc3f7b33b58f18e9f8e9"
-}

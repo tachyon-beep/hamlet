@@ -85,51 +85,6 @@ def test_n1b_item_arena_without_item_profile_refuses_at_the_arena_size(tmp_path:
     assert "item_profiles is empty" in str(error)
 
 
-def test_n1c_fixed_position_rank_mismatch_refuses_at_the_positions_line(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, EFFECTS_SMOKE[0])
-    _edit(pack, "levels/L0_effects/affordances.yaml", "      - - 2\n        - 2", "      - - 2\n        - 2\n        - 2")
-    error = _refused(pack, EFFECTS_SMOKE[1], ErrorCode.AFFORDANCE_POSITION_SUBSTRATE, "affordances.yaml")
-    assert "has 3 coordinate(s), but the grid substrate has rank 2" in str(error)
-
-
-def test_n1d_random_deployment_under_randomize_false_refuses_at_the_type_line(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, SEA[0])
-    _edit(pack, "levels/L0_simple/training.yaml", "randomize_affordances: true", "randomize_affordances: false")
-    error = _refused(pack, SEA[1], ErrorCode.AFFORDANCE_POSITION_REQUIRED, "affordances.yaml")
-    assert "randomize_affordances: false" in str(error)
-
-
-def test_n1e_fixed_position_outside_the_grid_refuses(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, EFFECTS_SMOKE[0])
-    _edit(pack, "levels/L0_effects/affordances.yaml", "      - - 2\n        - 2", "      - - 99\n        - 2")
-    error = _refused(pack, EFFECTS_SMOKE[1], ErrorCode.AFFORDANCE_POSITION_SUBSTRATE, "affordances.yaml")
-    assert "[99, 2] lies outside" in str(error)
-
-
-def test_n1_fixed_position_on_aspatial_substrate_refuses(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, ASPATIAL[0])
-    _edit(pack, "levels/L0/affordances.yaml", "      type: random\n      positions: []", "      type: fixed\n      positions: [[0, 0]]")
-    _refused(pack, ASPATIAL[1], ErrorCode.AFFORDANCE_POSITION_SUBSTRATE, "affordances.yaml")
-
-
-def test_n1_continuous_fixed_position_is_checked_against_bounds(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, CONTINUOUS[0])
-    affordances = pack / "levels/L0/affordances.yaml"
-    text = affordances.read_text()
-    assert "positions:" in text
-    # The shipped pack compiles and steps with its in-bounds positions (positive control) ...
-    _step(_compile(pack, CONTINUOUS[1]), CONTINUOUS[1])
-    # ... and a coordinate beyond the declared bound refuses.
-    import yaml
-
-    document = yaml.safe_load(text)
-    first = document["affordances"]["affordances"][0]
-    assert first["deployment"]["type"] == "fixed"
-    first["deployment"]["positions"] = [[10_000]]
-    affordances.write_text(yaml.safe_dump(document, sort_keys=False))
-    _refused(pack, CONTINUOUS[1], ErrorCode.AFFORDANCE_POSITION_SUBSTRATE, "affordances.yaml")
-
-
 def test_n1_positive_control_fixed_positions_inside_the_grid_compile_and_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, EFFECTS_SMOKE[0])
     _step(_compile(pack, EFFECTS_SMOKE[1]), EFFECTS_SMOKE[1])
@@ -138,12 +93,12 @@ def test_n1_positive_control_fixed_positions_inside_the_grid_compile_and_step(tm
 # --- N2: substrate rank rules refuse at parse, located; nothing escapes stage 7 bare -----
 
 
-@pytest.mark.parametrize("sizes", ["[5]", "[5, 5, 5]"])
-def test_n2_gridnd_rank_below_four_refuses_at_the_declaration(tmp_path: Path, sizes: str) -> None:
+@pytest.mark.parametrize("rank", [1, 3])
+def test_n2_gridnd_rank_below_four_refuses_at_the_declaration(tmp_path: Path, rank: int) -> None:
     pack = _pack(tmp_path, GRIDND[0])
-    _edit(pack, "stratum.yaml", "dimension_sizes: [5, 5, 5, 5]", f"dimension_sizes: {sizes}")
+    _edit(pack, "stratum.yaml", "rank: 4", f"rank: {rank}")
     error = _refused(pack, GRIDND[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
-    assert "a gridnd substrate has 4 to 8" in str(error)
+    assert "greater than or equal to 4" in str(error)
 
 
 def test_n2_continuousnd_rank_below_four_refuses_at_the_declaration(tmp_path: Path) -> None:
@@ -156,27 +111,23 @@ def test_n2_continuousnd_rank_below_four_refuses_at_the_declaration(tmp_path: Pa
 def test_n2_continuous_rank_above_three_refuses_at_the_declaration(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "dimensions: 1", "dimensions: 4")
-    _edit(pack, "stratum.yaml", "- [0.0, 10.0]", "- [0.0, 10.0]\n        - [0.0, 10.0]\n        - [0.0, 10.0]\n        - [0.0, 10.0]")
     error = _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
     assert "type='continuous' serves 1 to 3 dimensions" in str(error)
 
 
 def test_n2_stage_seven_wraps_a_bare_value_error_with_the_level_location(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A ValueError raised below the compiler inside the level stage is reported, coded, at the level."""
-    from townlet.universe.compilers import actions as actions_module
+    from townlet.universe.compilers.actions import ActionCompiler
 
-    class ExplodingFactory:
-        @staticmethod
-        def build(*args, **kwargs):
-            raise ValueError("substrate constructor refused")
+    def refuse(*args, **kwargs):
+        raise ValueError("action compiler refused")
 
-    # Only the level stage's own reference: stage 3 keeps the real factory.
-    monkeypatch.setattr(actions_module, "SubstrateFactory", ExplodingFactory)
+    monkeypatch.setattr(ActionCompiler, "build_action_space_metadata", refuse)
     pack = _pack(tmp_path, SEA[0])
     with pytest.raises(CompilationError) as caught:
         _compile(pack, SEA[1])
     (issue,) = [issue for issue in caught.value.issues if issue.code == ErrorCode.LEVEL_COMPILE_REFUSED]
-    assert "ValueError: substrate constructor refused" in issue.message
+    assert "ValueError: action compiler refused" in issue.message
     assert issue.location == f"{pack / 'levels' / SEA[1]}:1"
 
 
@@ -219,14 +170,14 @@ def test_n3_positive_control_a_custom_action_with_writes_keeps_them(tmp_path: Pa
 @pytest.mark.parametrize("bounds", ["[-.inf, .inf]", "[0.0, .inf]", "[.nan, 1.0]"])
 def test_n4_nonfinite_continuous_bounds_refuse_at_the_declaration(tmp_path: Path, bounds: str) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
-    _edit(pack, "stratum.yaml", "- [0.0, 10.0]", f"- {bounds}")
-    _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
+    _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[0.0, 10.0]", bounds)
+    _refused(pack, CONTINUOUS[1], ErrorCode.ARENA_INVALID, "arena.yaml")
 
 
 def test_n4_positive_control_finite_bounds_produce_finite_observations(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     universe = _compile(pack, CONTINUOUS[1])
-    seed = universe.get_level(CONTINUOUS[1]).training.seed
+    seed = universe.get_level(CONTINUOUS[1]).run.identity.seed
     worlds = ("control-a", "control-b")
     env = universe.create_environment(
         num_agents=len(worlds),
@@ -246,14 +197,14 @@ def test_n4_positive_control_finite_bounds_produce_finite_observations(tmp_path:
 def test_green_call_r2_bounds_beyond_float32_refuse_at_the_declaration(tmp_path: Path, bounds: str) -> None:
     """Positions are float32: a bound or span beyond its range compiled and overflowed on step 1."""
     pack = _pack(tmp_path, CONTINUOUS[0])
-    _edit(pack, "stratum.yaml", "- [0.0, 10.0]", f"- {bounds}")
-    error = _refused(pack, CONTINUOUS[1], ErrorCode.LOAD_ERROR, "stratum.yaml")
+    _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[0.0, 10.0]", bounds)
+    error = _refused(pack, CONTINUOUS[1], ErrorCode.ARENA_INVALID, "arena.yaml")
     assert "float32" in str(error)
 
 
 def test_green_call_r2_large_float32_bounds_still_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
-    _edit(pack, "stratum.yaml", "- [0.0, 10.0]", "- [0.0, 1.0e30]")
+    _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[0.0, 10.0]", "[0.0, 1.0e30]")
     universe = _compile(pack, CONTINUOUS[1])
     env, step = start_vector_action_episode(universe, level=CONTINUOUS[1], worlds=("control-a", "control-b"))
     step(torch.zeros(2, dtype=torch.long))
@@ -397,7 +348,7 @@ def test_n10_duplicate_symbol_refusals_carry_a_code() -> None:
 def test_n10_duplicate_custom_action_names_both_origins_at_discovery(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     (pack / "more_actions.yaml").write_text(
-        "actions:\n  version: '1.0'\n  substrate_actions:\n    inherit: true\n  custom_actions:\n"
+        "actions:\n  version: '1.0'\n  custom_actions:\n"
         "  - name: ADVANCE\n    description: again\n    enabled_by_default: true\n  labels:\n    preset: gaming\n"
     )
     error = _refused(pack, SEA[1], ErrorCode.DECLARATION_COLLISION, "more_actions.yaml")

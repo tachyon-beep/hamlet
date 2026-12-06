@@ -9,7 +9,6 @@ from typing import Any, Literal
 
 import torch
 
-from townlet.config.bac_options import RNDOptions
 from townlet.exploration.base import ExplorationStrategy
 from townlet.exploration.rnd import PredictorServiceCounters, PredictorServiceReceipt, RNDExploration
 from townlet.exploration.world_curiosity_state import ServiceClock, WorldRNGState
@@ -21,6 +20,9 @@ class _PreparedAdaptive:
     owner: object
     attributes: dict[str, Any]
     consumed: bool
+
+
+ADAPTIVE_STATE_SCHEMA = "adaptive-intrinsic-state-v5"
 
 
 class AdaptiveIntrinsicExploration(ExplorationStrategy):
@@ -52,6 +54,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         *,
         rng: WorldRNGState | None,
         service_clock_unit: Literal["vector_tick", "world_eligible_admission"],
+        cardinality: int,
     ):
         """Initialize adaptive intrinsic exploration.
 
@@ -95,6 +98,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             device=device,
             rng=rng,
             service_clock_unit=service_clock_unit,
+            cardinality=cardinality,
         )
 
         # Annealing parameters
@@ -118,6 +122,8 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             if name in {"max_episode_length", "survival_window"}:
                 if type(value) is not int or value <= 0:
                     raise ValueError(f"Adaptive {name} must be a positive exact integer")
+                if name == "survival_window" and value < 2:
+                    raise ValueError("Adaptive survival_window must be at least 2: a variance needs two survivals")
             elif isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                 raise ValueError(f"Adaptive {name} must be a finite nonnegative scalar")
         if config["min_intrinsic_weight"] > config["initial_intrinsic_weight"]:
@@ -144,9 +150,6 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
     def service_clock_unit(self) -> Literal["vector_tick", "world_eligible_admission"]:
         return self.rnd.service_clock_unit
 
-    def configure_service(self, options: RNDOptions) -> None:
-        self.rnd.configure_service(options)
-
     def predictor_service_counters(self) -> PredictorServiceCounters:
         return self.rnd.predictor_service_counters()
 
@@ -161,6 +164,8 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         q_values: torch.Tensor,
         agent_states: BatchedAgentState,
         action_masks: torch.Tensor | None = None,
+        *,
+        draws: torch.Tensor,
     ) -> torch.Tensor:
         """Select actions using epsilon-greedy with action masking (delegates to RND).
 
@@ -172,7 +177,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         Returns:
             actions: [batch] selected actions
         """
-        return self.rnd.select_actions(q_values, agent_states, action_masks)
+        return self.rnd.select_actions(q_values, agent_states, action_masks, draws=draws)
 
     def compute_intrinsic_rewards(
         self,
@@ -231,21 +236,12 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
             raise ValueError("Adaptive history cannot be represented for variance computation") from error
         if not torch.isfinite(values).all().item():
             raise ValueError("Adaptive history is not finite in float32")
-        if len(history) < 10:
+        if len(history) < self.survival_window:
             return False
         variance, mean = torch.var(values).item(), torch.mean(values).item()
         if not math.isfinite(variance) or not math.isfinite(mean):
             raise ValueError("Adaptive history variance/mean is nonfinite")
         return variance < self.variance_threshold and mean > self.min_survival_for_annealing
-
-    def should_anneal(self) -> bool:
-        """Preserve the variance estimator, threshold and minimum ten survivals."""
-        return self._history_decision(self.survival_history)
-
-    def anneal_weight(self) -> None:
-        """Reduce intrinsic weight via exponential decay."""
-        new_weight = self.current_intrinsic_weight * self.decay_rate
-        self.current_intrinsic_weight = max(new_weight, self.min_intrinsic_weight)
 
     def get_intrinsic_weight(self) -> float:
         """Get current intrinsic weight (for logging/visualization)."""
@@ -259,7 +255,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         """Current native snapshot with independent nested tensors and history."""
         return deepcopy(
             {
-                "schema": "adaptive-intrinsic-state-v4",
+                "schema": ADAPTIVE_STATE_SCHEMA,
                 "rnd_state": self.rnd.checkpoint_state(),
                 **self._config(),
                 "current_intrinsic_weight": self.current_intrinsic_weight,
@@ -275,11 +271,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         """Configure independently owned nested Adam without installing learning."""
         try:
             owned = deepcopy(state)
-            if (
-                type(owned) is not dict
-                or owned.keys() != self.checkpoint_state().keys()
-                or owned["schema"] != "adaptive-intrinsic-state-v4"
-            ):
+            if type(owned) is not dict or owned.keys() != self.checkpoint_state().keys() or owned["schema"] != ADAPTIVE_STATE_SCHEMA:
                 raise ValueError("Adaptive restore configuration requires complete current native state")
             candidate = deepcopy(self)
             candidate.rnd = self.rnd.with_restore_configuration(owned["rnd_state"])
@@ -292,11 +284,7 @@ class AdaptiveIntrinsicExploration(ExplorationStrategy):
         """Validate all outer semantics before preparing nested learned state."""
         try:
             state = deepcopy(state)
-            if (
-                not isinstance(state, dict)
-                or state.keys() != self.checkpoint_state().keys()
-                or state["schema"] != "adaptive-intrinsic-state-v4"
-            ):
+            if not isinstance(state, dict) or state.keys() != self.checkpoint_state().keys() or state["schema"] != ADAPTIVE_STATE_SCHEMA:
                 raise ValueError("Adaptive requires complete current native state")
             config = {name: state[name] for name in self._config()}
             self._validate_config(config)

@@ -49,7 +49,7 @@ def _record_scale_axes(benchmark, env, *, label: str) -> None:
     benchmark.extra_info["action_dim"] = env.action_dim
     benchmark.extra_info["observation_dim"] = env.observation_dim
     benchmark.extra_info["position_dim"] = env.substrate.position_dim
-    benchmark.extra_info["affordance_count"] = len(env.affordances) if hasattr(env, "affordances") else 0
+    benchmark.extra_info["affordance_count"] = len(env.affordance_slots)
     benchmark.extra_info["grid_cells"] = env.metadata.grid_cells
 
 
@@ -60,7 +60,7 @@ class TestEnvironmentStepBenchmarks:
     @pytest.mark.parametrize(
         ("pack", "level", "label"),
         [
-            ("configs/default_curriculum", "L0_0_minimal", "baseline"),
+            ("configs/default_curriculum", "L1_full_observability", "baseline"),
             ("configs/test/effects_smoke", "L0_effects", "vfs+effects+items"),
         ],
     )
@@ -71,7 +71,7 @@ class TestEnvironmentStepBenchmarks:
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_baseline_step_scales(self, benchmark, _compile_universe, num_agents):
         self._measure_step(
-            benchmark, _compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents, f"baseline_n{num_agents}"
+            benchmark, _compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents, f"baseline_n{num_agents}"
         )
 
     @staticmethod
@@ -92,7 +92,7 @@ class TestActionMaskBenchmarks:
     @pytest.mark.benchmark(group="action-mask")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_action_mask_build(self, benchmark, _compile_universe, num_agents):
-        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"action_mask_n{num_agents}")
 
         def _build_mask():
@@ -114,11 +114,11 @@ class TestVTCTransitionRunnerBenchmarks:
     def test_vtc_passive_depletion(self, benchmark, _compile_universe, num_agents):
         """The passive-depletion phase is per-tick on every agent; it is one
         of the candidates the architecture report flags for vectorisation."""
-        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"vtc_passive_depletion_n{num_agents}")
 
         def _depletion():
-            env._apply_vtc_passive_depletion(1.0, ~env.dones)
+            env._apply_vtc_passive_depletion(~env.dones)
 
         benchmark(_depletion)
 
@@ -126,7 +126,7 @@ class TestVTCTransitionRunnerBenchmarks:
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_vtc_threshold_cascades(self, benchmark, _compile_universe, num_agents):
         """Threshold cascades run on every tick and are a per-agent hot path."""
-        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"vtc_threshold_cascades_n{num_agents}")
 
         def _cascades():
@@ -169,7 +169,7 @@ class TestRewardCalculatorBenchmarks:
     @pytest.mark.benchmark(group="reward")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
     def test_calculate_manual_rewards(self, benchmark, _compile_universe, num_agents):
-        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L0_0_minimal", num_agents=num_agents)
+        env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"reward_n{num_agents}")
 
         def _rewards():

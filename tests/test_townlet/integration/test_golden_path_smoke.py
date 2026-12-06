@@ -5,12 +5,12 @@ Named regression baseline for the rescue plan
 
 Asserts the minimum viable Hamlet pipeline still works:
 `configs/default_curriculum` → `UniverseCompiler.compile(...,
-primary_level="L0_0_minimal", use_cache=False)` →
+primary_level="L1_full_observability", use_cache=False)` →
 `VectorizedHamletEnv.from_universe(num_agents=2, device="cpu")` → `reset()` →
 five deterministic WAIT steps through an ENV-issued manual physical session.
 
 Each test recompiles to avoid sharing universe state between functions and
-to keep the failure isolation clean (see filigree hamlet-c1260e52ab for an
+to keep the failure isolation clean (see issue hamlet-c1260e52ab for an
 example of why shared state across this suite has historically been
 hazardous).
 """
@@ -27,7 +27,7 @@ from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
 CONFIG_DIR = Path("configs/default_curriculum")
-LEVEL_NAME = "L0_0_minimal"
+LEVEL_NAME = "L1_full_observability"
 NUM_AGENTS = 2
 NUM_STEPS = 5
 
@@ -43,7 +43,7 @@ def _compile_rescue_universe():
 def _reset_manual_environment():
     universe = _compile_rescue_universe()
     world_ids = ("smoke-A", "smoke-B")
-    seed = universe.get_level(LEVEL_NAME).training.seed
+    seed = universe.get_level(LEVEL_NAME).run.identity.seed
     env = VectorizedHamletEnv.from_universe(
         universe,
         level_name=LEVEL_NAME,
@@ -91,7 +91,7 @@ def test_env_step_deterministic_sequence():
     actions = torch.full((NUM_AGENTS,), env.action_ids["WAIT"], dtype=torch.long, device="cpu")
 
     for tick in range(1, NUM_STEPS + 1):
-        result = session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+        result = session.step(accepted=accepted, actions=actions)
         obs, rewards, dones, info = result.observations, result.rewards, result.dones, result.info
         assert result.physical_tick == tick
         assert obs.shape == (NUM_AGENTS, env.observation_dim)

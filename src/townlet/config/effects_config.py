@@ -280,7 +280,9 @@ class EffectDefinitionConfig(BaseModel):
 
     # Authoring metadata only — never read at runtime. Same pattern as
     # ItemTypeConfig.description (items_config.py) — a sibling per-definition DTO.
-    description: str | None = Field(default=None, description="Human-readable description (metadata only)")
+    description: str | None = Field(
+        default=None, description="Human-readable description (metadata only)", json_schema_extra={"identity": False}
+    )
 
     # Lifecycle command pipelines
     on_spawn: list[CommandConfig] = Field(..., description="Commands on spawn")
@@ -303,7 +305,9 @@ class EffectsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["1.0"] = Field(..., description="Config schema version")
-    effect_definitions: list[EffectDefinitionConfig] = Field(..., description="Catalog of reusable effect definitions")
+    effect_definitions: list[EffectDefinitionConfig] = Field(
+        ..., json_schema_extra={"identity_unordered": True}, description="Catalog of reusable effect definitions"
+    )
     # Per-scope budget of concurrently active effects (token-obs spec §2 capacity table;
     # hamlet-88578e629e): the instances ONE scope entity (a world's agent, an item row, a
     # world's affordance, the world itself) may carry at once. REQUIRED (No-Defaults)

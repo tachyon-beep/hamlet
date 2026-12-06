@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_owned_native_metadata.py::test_real_native_validator_rejects_order_or_metadata_only_mutation[rnd-candidate_metadata]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "setup_native = ('rnd', <function setup_native.<locals>.rng at 0x7f9e3d8b5120>, <function setup_native.<locals>.factory at 0x7f9e3d8b4c20>)\nmutation = 'candidate_metadata'\n\n    @pytest.mark.parametrize(\"mutation\", (\"transport_order\", \"candidate_metadata\"))\n    def test_real_native_validator_rejects_order_or_metadata_only_mutation(setup_native, mutation):\n        family, _, backend = direct_provider(setup_native)\n        destination = owner(setup_native)\n        _, _, factory = setup_native\n>       payload = destination.snapshot()\n                  ^^^^^^^^^^^^^^^^^^^^^^\nE       TypeError: OwnedWorldBackend.snapshot() missing 1 required keyword-only argument: 'lineage'\n\ntests/test_townlet/regressions/bac/test_owned_native_metadata.py:259: TypeError",
-  "candidate_tree": "70b6d777bbd0a29d1088d9a53d586046a9c2a817"
-}

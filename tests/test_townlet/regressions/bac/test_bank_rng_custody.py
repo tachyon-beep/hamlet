@@ -18,6 +18,7 @@ import torch
 compiled = identity.compiled
 FAMILIES = ("none", "count_based", "rnd", "adaptive_rnd", "icm")
 SCOPES = ("shared", "per_world")
+SCOPED_FAMILIES = [(family, scope) for family in FAMILIES for scope in SCOPES if (family, scope) != ("none", "per_world")]
 TRAINABLE = ("rnd", "adaptive_rnd", "icm")
 
 
@@ -39,10 +40,10 @@ def _cycle(run, batch):
     admitted = int(info["active_on_entry"].sum())
     assert admitted > 0 and run.ledger.eligible_transitions == eligible_before + admitted
     assert run.replay.retained_transitions == min(run.replay_capacity, retained_before + admitted)
-    assert run.ledger.vector_ticks == batch
+    assert run.ledger.vector_ticks == batch + 1
     _, closure, dispositions = run.close(batch, run.env.world_ids)
     run.release_closed(batch, closure, dispositions)
-    assert run.ledger.completed_batch_episodes == batch
+    assert run.ledger.completed_batch_episodes == batch + 1
     return reset
 
 
@@ -97,22 +98,20 @@ def _prepared_cohort_refs(bank):
         owners = [cohort.bank, *cohort.input_rngs, *cohort.owners.values()]
         if cohort.shared is not None:
             owners.append(cohort.shared)
-        if cohort.validation_rng is not None:
-            owners.append(cohort.validation_rng)
         refs.extend(weakref.ref(owner) for owner in owners)
     return refs
 
 
 def _learned_boundary(compiled, family, scope):
     source, inputs = _run(compiled, family, scope)
-    for batch in (1, 2, 3):
+    for batch in (0, 1, 2):
         _cycle(source, batch)
     saved_bank = _bank(source)
     if family in TRAINABLE:
         assert _updates(saved_bank, family, scope) > 0, "real service must have updated Adam"
     else:
         assert _updates(saved_bank, family, scope) == 0
-    state = source.completed((1, 2, 3))
+    state = source.completed((2,))
     runtime_state = source.runtime.checkpoint_state()
     saved_ledger = source.ledger
     saved_component = source.component_state()
@@ -131,22 +130,20 @@ def _restore_saved(compiled, inputs, state, runtime_state, saved_ledger, saved_c
     )
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("scope", SCOPES)
+@pytest.mark.parametrize("family,scope", SCOPED_FAMILIES)
 def test_selected_family_learns_saves_restores_and_continues(compiled, family, scope):
     source, inputs, saved_bank, state, runtime_state, saved_ledger, saved_component = _learned_boundary(compiled, family, scope)
     restored = _restore_saved(compiled, inputs, state, runtime_state, saved_ledger, saved_component)
     identity._same(_bank(restored), saved_bank)
     assert restored.ledger == saved_ledger == source.ledger and state["kind"] == "COMPLETED"
     assert restored.env.world_phase == source.env.world_phase == "released-completed"
-    reset = _cycle(restored, 4)
+    reset = _cycle(restored, 3)
     assert reset.accepted.world_episode_seqs == (4, 4) and restored.env.world_phase == "released-completed"
     if family in TRAINABLE:
         assert _updates(_bank(restored), family, scope) > _updates(saved_bank, family, scope)
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("scope", SCOPES)
+@pytest.mark.parametrize("family,scope", SCOPED_FAMILIES)
 def test_learned_bank_equal_authentic_input_continues_exactly(compiled, family, scope, monkeypatch):
     source, inputs, saved_bank, state, runtime_state, saved_ledger, saved_component = _learned_boundary(compiled, family, scope)
     receiver = _restore_saved(compiled, inputs, state, runtime_state, saved_ledger, saved_component)
@@ -157,8 +154,8 @@ def test_learned_bank_equal_authentic_input_continues_exactly(compiled, family, 
     # Both BANKs enter a genuine locally accepted episode. Their physical reset
     # observations may differ under the supported fresh-episode contract.
     source.control_horizon = receiver.control_horizon = 1
-    source_reset = source.reset(4, retired_world_ids=())[1]
-    receiver_reset = receiver.reset(4, retired_world_ids=())[1]
+    source_reset = source.reset(3, retired_world_ids=())[1]
+    receiver_reset = receiver.reset(3, retired_world_ids=())[1]
     assert source_reset.accepted is source.accepted and receiver_reset.accepted is receiver.accepted
     assert source.accepted is not receiver.accepted
     assert source.accepted.world_ids == receiver.accepted.world_ids == identity.IDS
@@ -248,7 +245,7 @@ def test_final_named_gradients_and_saved_adam_configuration(compiled, family, sc
     from townlet.exploration import curiosity_checkpoint as checkpoint
 
     run, inputs = _run(compiled, family, scope)
-    _cycle(run, 1)
+    _cycle(run, 0)
 
     def configure(provider):
         modules = checkpoint.gradient_modules(provider, family)
@@ -275,7 +272,7 @@ def test_final_named_gradients_and_saved_adam_configuration(compiled, family, sc
     assert isinstance(recipe["groups"][0]["options"]["lr"], torch.Tensor) is tensor_lr
     restored = identity._restore(
         compiled,
-        run.completed((1,)),
+        run.completed((0,)),
         identity.IDS,
         runtime_state=run.runtime.checkpoint_state(),
         component_ledger=run.ledger,
@@ -285,93 +282,8 @@ def test_final_named_gradients_and_saved_adam_configuration(compiled, family, sc
     identity._same(_bank(restored), saved)
     actual = _owner_call(restored, lambda provider: checkpoint.capture_gradients(provider, family))
     identity._same(actual, expected)
-    _cycle(restored, 2)
+    _cycle(restored, 1)
     assert _updates(_bank(restored), family, scope) > _updates(saved, family, scope)
-
-
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("initialization", ("fresh_private", "clone_learned_archive_pending"))
-def test_learned_shared_archive_source_precedes_private_target(compiled, monkeypatch, family, initialization):
-    from townlet.exploration.world_curiosity_state import WorldRNGState
-
-    source, _ = _run(compiled, family, "shared")
-    for batch in (1, 2, 3):
-        _cycle(source, batch)
-    source_bank = _bank(source)
-    if family in TRAINABLE:
-        assert _updates(source_bank, family, "shared") > 0
-    target, target_inputs = _run(compiled, family, "per_world", bootstrap=False)
-    source_state = source.completed((1, 2, 3))
-    assert tuple(item["batch_episode"] for item in source_state["accepted_bindings"]) == (1, 2, 3)
-    parent = target.env.prepare_world_restore(
-        kind="COMPLETED",
-        state=source_state,
-        world_roster=identity._roster(),
-        destination_world_ids=identity.IDS,
-        semantic_execution_identity=target.env.semantic_execution_identity,
-    )
-    boundary = target.boundary.receipt("restored_boundary", kind="COMPLETED", state=deepcopy(source_state), prepared=parent)
-    target.restore_context = {
-        "prepared": parent,
-        "boundary": boundary,
-        "mode": "private_initialized",
-        "runtime": source.runtime.checkpoint_state(),
-        "component": source.component_state(),
-        "ledger": source.ledger,
-    }
-    create, rng_refs = WorldRNGState.create, []
-
-    def retain_rng(*args, **kwargs):
-        rng = create(*args, **kwargs)
-        rng_refs.append(weakref.ref(rng))
-        return rng
-
-    monkeypatch.setattr(WorldRNGState, "create", retain_rng)
-    # Clear prior cases' unreachable owners before a new global membership token.
-    gc.collect()
-    token = target.runtime.prepare_private_initialization(
-        state=target.restore_context["runtime"],
-        initialization=initialization,
-        parent_restore=parent,
-        validate_parent_restore=target.validate_parent_restore,
-    )
-    cohort_refs = _prepared_cohort_refs(target.bank)
-    gc.collect()
-    assert cohort_refs and all(reference() is not None for reference in cohort_refs)
-    assert len(rng_refs) >= len(identity.IDS) + 1 and all(reference() is not None for reference in rng_refs)
-    target.runtime.install_restore(prepared=token)
-    converted = target.bank.checkpoint_state()
-    assert converted["initialization_origin"]["initialization"] == initialization
-    identity._same(converted["initialization_origin"]["source_checkpoint"], source_bank)
-    assert converted["curiosity_epoch"] == source_bank["curiosity_epoch"] + 1
-    assert converted["shared_backend"] is None and all(row["backend"] is not None for row in converted["worlds"])
-    if family in TRAINABLE:
-        expected = _updates(source_bank, family, "shared") if initialization == "clone_learned_archive_pending" else 0
-        assert _updates(converted, family, "per_world") == expected * len(identity.IDS)
-    target.ledger = source.ledger
-    target.component_commitment = target.restore_context["component"]["last_committed"]
-    target.current_epsilons = target.runtime.epsilon_tensor(batch_size=target.env.num_agents, device=target.env.device)
-    release = target.authority.restored(restore=parent, boundary=boundary)
-    target.release = target.env.install_world_restore(prepared=parent, release=release)
-    assert target.env.install_world_restore(prepared=parent, release=release) is target.release
-    reset = _cycle(target, 4)
-    assert reset.accepted.world_episode_seqs == (4, 4)
-    _cycle(target, 5)
-    continued = _bank(target)
-    if family in TRAINABLE:
-        assert _updates(continued, family, "per_world") > _updates(converted, family, "per_world")
-    identity._same(continued["initialization_origin"]["source_checkpoint"], source_bank)
-    continued_parent = target.completed((1, 2, 3, 4, 5))
-    assert tuple(item["batch_episode"] for item in continued_parent["accepted_bindings"]) == (1, 2, 3, 4, 5)
-    resumed = _restore_saved(
-        compiled, target_inputs, continued_parent, target.runtime.checkpoint_state(), target.ledger, target.component_state()
-    )
-    identity._same(_bank(resumed), continued)
-    _cycle(resumed, 6)
-    _cycle(resumed, 7)
-    if family in TRAINABLE:
-        assert _updates(_bank(resumed), family, "per_world") > _updates(continued, family, "per_world")
-    identity._same(_bank(source), source_bank)
 
 
 @pytest.mark.parametrize("scope", SCOPES)
@@ -384,7 +296,7 @@ def test_quarantined_bank_can_recover_from_healthy_saved_payload(compiled, monke
 
     with pytest.raises(ValueError, match="live owner failure"):
         _owner_call(run, fail)
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     run.bank.quarantine_episode(accepted=run.accepted, reason="runtime_failure")
     assert run.bank._failed
     original = [run.bank._shared] if scope == "shared" else list(run.bank._owners.values())
@@ -404,7 +316,7 @@ def test_quarantined_bank_can_recover_from_healthy_saved_payload(compiled, monke
 
 def test_peer_work_stales_prepared_bank_without_changing_its_revision(compiled):
     run, _ = _run(compiled, "rnd", "shared")
-    peer, _ = _run(compiled, "none", "per_world")
+    peer, _ = _run(compiled, "count_based", "per_world")
     saved = _bank(run)
     revision = run.bank.mutation_revision
     token = run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
@@ -477,7 +389,7 @@ def test_empty_adam_group_recipe_survives_learned_restore(compiled, family, scop
         )
 
     _owner_call(run, configure)
-    for batch in (1, 2, 3):
+    for batch in (0, 1, 2):
         _cycle(run, batch)
     saved = _bank(run)
     native = _native(saved, family, scope)[0]
@@ -488,7 +400,7 @@ def test_empty_adam_group_recipe_survives_learned_restore(compiled, family, scop
     assert _updates(saved, family, scope) > 0
     restored = identity._restore(
         compiled,
-        run.completed((1, 2, 3)),
+        run.completed((2,)),
         identity.IDS,
         runtime_state=run.runtime.checkpoint_state(),
         component_ledger=run.ledger,
@@ -496,7 +408,7 @@ def test_empty_adam_group_recipe_survives_learned_restore(compiled, family, scop
         **inputs,
     )
     identity._same(_bank(restored), saved)
-    _cycle(restored, 4)
+    _cycle(restored, 3)
     assert _updates(_bank(restored), family, scope) > _updates(saved, family, scope)
 
 
@@ -541,8 +453,8 @@ def test_bank_reentry_and_peer_callback_refuse_before_nested_native_work(compile
 
 def test_final_accepted_callback_cannot_launder_stale_currency(compiled):
     run, _ = _run(compiled, "count_based", "shared")
-    peer, _ = _run(compiled, "none", "per_world")
-    run.reset(1, retired_world_ids=())
+    peer, _ = _run(compiled, "count_based", "per_world")
+    run.reset(0, retired_world_ids=())
     saved = run.bank.checkpoint_state()
     token = run.bank.prepare_restore(
         state=saved, mode="live_episode", accepted=run.accepted, parent_restore=None, validate_parent_restore=None
@@ -699,8 +611,8 @@ def test_restore_preserves_all_ambient_states_and_next_draws(compiled, scope):
 def test_bank_restore_tokens_authenticate_destination_and_are_single_use(compiled, scope):
     from townlet.exploration.curiosity_checkpoint import PreparedCuriosityRestore
 
-    run, _ = _run(compiled, "none", scope)
-    peer, _ = _run(compiled, "none", scope)
+    run, _ = _run(compiled, "none" if scope == "shared" else "count_based", scope)
+    peer, _ = _run(compiled, "none" if scope == "shared" else "count_based", scope)
     saved = _bank(run)
     token = run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
     with pytest.raises(ValueError, match="foreign or consumed"):
@@ -721,7 +633,7 @@ def test_bank_restore_tokens_authenticate_destination_and_are_single_use(compile
 def test_membership_change_stales_bank_token_without_native_work(compiled, scope):
     from townlet.exploration.rng_custody import process_rng_domain
 
-    run, _ = _run(compiled, "none", scope)
+    run, _ = _run(compiled, "none" if scope == "shared" else "count_based", scope)
     saved = _bank(run)
     token = run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
 
@@ -774,7 +686,7 @@ def test_offside_cohort_stays_alive_through_gc_and_token_install(compiled, monke
 def test_managed_owner_rejects_wrong_and_expired_lineage_before_callback(compiled, scope):
     from townlet.exploration.rng_custody import process_rng_domain
 
-    run, _ = _run(compiled, "none", scope)
+    run, _ = _run(compiled, "none" if scope == "shared" else "count_based", scope)
     owner = run.bank._shared if scope == "shared" else run.bank._owners[identity.IDS[0]]
     calls = []
 
@@ -797,7 +709,7 @@ def test_managed_owner_rejects_wrong_and_expired_lineage_before_callback(compile
 @pytest.mark.parametrize("displacement", ("positive", "negative"))
 def test_saved_signed_manual_adam_offsets_continue(compiled, family, scope, displacement):
     run, inputs = _run(compiled, family, scope)
-    for batch in (1, 2, 3):
+    for batch in (0, 1, 2):
         _cycle(run, batch)
 
     def displace(provider):
@@ -816,7 +728,7 @@ def test_saved_signed_manual_adam_offsets_continue(compiled, family, scope, disp
     saved = _bank(run)
     restored = identity._restore(
         compiled,
-        run.completed((1, 2, 3)),
+        run.completed((2,)),
         identity.IDS,
         runtime_state=run.runtime.checkpoint_state(),
         component_ledger=run.ledger,
@@ -824,7 +736,7 @@ def test_saved_signed_manual_adam_offsets_continue(compiled, family, scope, disp
         **inputs,
     )
     identity._same(_bank(restored), saved)
-    _cycle(restored, 4)
+    _cycle(restored, 3)
     assert _updates(_bank(restored), family, scope) > _updates(saved, family, scope)
 
 
@@ -864,72 +776,13 @@ def test_gradient_profile_refusal_keeps_original_healthy(compiled, family, scope
     identity._same(run.bank.checkpoint_state(), saved)
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-def test_archive_validation_uses_source_policy_and_target_model_init(compiled, monkeypatch, family):
-    from townlet.exploration import curiosity_checkpoint as checkpoint
-    from townlet.exploration import provider_factory
-    from townlet.exploration.rng_custody import process_rng_domain
-    from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor, WorldRNGState
-
-    source, _ = _run(compiled, family, "shared")
-    for batch in (1, 2, 3):
-        _cycle(source, batch)
-    saved = _bank(source)
-    target, _ = _run(compiled, family, "per_world")
-    descriptor = WorldCuriosityDescriptor.from_policy(
-        target.policy,
-        world_ids=tuple(reversed(identity.IDS)),
-        observation_dim=target.bank.descriptor.observation_dim,
-        action_dim=target.bank.descriptor.action_dim,
-        training_seed=target.bank.descriptor.training_seed + 17,
-    )
-    first = sorted(descriptor.world_ids)[0]
-    validation_rng = WorldRNGState.create(descriptor=descriptor, world_id=first, cuda_devices=())
-    reference_rng = WorldRNGState.create(descriptor=descriptor, world_id=first, cuda_devices=())
-    with reference_rng.activate("model_init"):
-        expected_model_init = _ambient()
-    entry = _ambient()
-    actual_factory, attach = provider_factory.make_backend, checkpoint.attach_gradients
-    observed = []
-
-    def factory(policy, **kwargs):
-        assert policy.to_dict() == source.policy.to_dict() and policy.curiosity_scope == "shared"
-        assert kwargs["world_id"] is kwargs["rng"] is kwargs["descriptor"] is None
-        assert kwargs["device"] == torch.device("cpu")
-        _same_ambient(_ambient(), expected_model_init)
-        provider = actual_factory(policy, **kwargs)
-        return provider
-
-    def observe_final(provider, values, selected):
-        attach(provider, values, selected)
-        observed.append(provider)
-
-    monkeypatch.setattr(provider_factory, "make_backend", factory)
-    monkeypatch.setattr(checkpoint, "attach_gradients", observe_final)
-    domain = process_rng_domain()
-    with domain.operation(participant=validation_rng.rng_participant, operation_kind="rng", lineage=None) as lineage:
-        checkpoint.validate_archived_native(
-            saved,
-            descriptor=descriptor,
-            device=torch.device("cpu"),
-            validation_rng=validation_rng,
-            lineage=lineage,
-        )
-    assert len(observed) == 1
-    provider = observed[0]
-    identity._same(provider.checkpoint_state(), saved["shared_backend"]["native"])
-    identity._same(checkpoint.capture_gradients(provider, family), saved["shared_backend"]["gradients"])
-    _same_ambient(_ambient(), entry)
-    identity._same(_bank(source), saved)
-
-
 @pytest.mark.parametrize("scope", SCOPES)
 def test_final_currency_follows_callbacks_and_runtime_allocations(compiled, monkeypatch, scope):
     from townlet.exploration import curiosity_checkpoint as checkpoint
     from townlet.exploration.rng_custody import process_rng_domain
 
     run, _ = _run(compiled, "rnd", scope)
-    run.reset(1, retired_world_ids=())
+    run.reset(0, retired_world_ids=())
     run.step()
     saved = run.bank.checkpoint_state()
     domain = process_rng_domain()
@@ -1005,7 +858,7 @@ def test_domain_admission_precedes_actual_bank_lock(compiled):
 def test_idle_registration_refuses_reentrant_destination_before_capture(compiled, monkeypatch, scope):
     from townlet.exploration.world_curiosity_state import OwnedWorldBackend, SharedWorldBackend
 
-    run, _ = _run(compiled, "none", scope)
+    run, _ = _run(compiled, "none" if scope == "shared" else "count_based", scope)
     saved = _bank(run)
     cls, name = (OwnedWorldBackend, "construct") if scope == "per_world" else (SharedWorldBackend, "reserve")
     original = getattr(cls, name)
@@ -1034,8 +887,8 @@ def test_final_parent_callback_cannot_refresh_currency_after_peer_work(compiled,
     from townlet.exploration.rng_custody import process_rng_domain
 
     source, _ = _run(compiled, "rnd", "shared")
-    _cycle(source, 1)
-    saved, state = _bank(source), source.completed((1,))
+    _cycle(source, 0)
+    saved, state = _bank(source), source.completed((0,))
     target, _ = _run(compiled, "rnd", "shared", bootstrap=False)
     peer, _ = _run(compiled, "none", "shared")
     parent = target.env.prepare_world_restore(
@@ -1232,7 +1085,7 @@ def _bank_restore_poison_child(queue, cut):
     qualified = _bank_child_identity(role)
     child_compiled = identity.compiled.__wrapped__()
     run, _ = _run(child_compiled, "rnd", "shared")
-    peer, _ = _run(child_compiled, "none", "per_world")
+    peer, _ = _run(child_compiled, "count_based", "per_world")
     saved = _bank(run)
     if cut == "install":
         healthy = run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
@@ -1398,8 +1251,7 @@ def _observe_bank_poison_child(cut):
     _same_ambient(_ambient(), entry)
 
 
-@pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("scope", SCOPES)
+@pytest.mark.parametrize("family,scope", SCOPED_FAMILIES)
 def test_initial_selected_bank_roundtrip_then_real_service(compiled, family, scope):
     run, _ = _run(compiled, family, scope)
     saved, entry = _bank(run), _ambient()
@@ -1408,8 +1260,8 @@ def test_initial_selected_bank_roundtrip_then_real_service(compiled, family, sco
     run.bank.install_restore(prepared=token)
     _same_ambient(_ambient(), entry)
     identity._same(_bank(run), saved)
+    _cycle(run, 0)
     _cycle(run, 1)
-    _cycle(run, 2)
     if family in TRAINABLE:
         assert _updates(_bank(run), family, scope) > 0
 

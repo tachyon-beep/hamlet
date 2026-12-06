@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_rng_cuda_admission.py::test_idle_admission_is_not_lineage_and_escaped_gate_refuses",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "domain = <townlet.exploration.rng_custody.AmbientRNGDomain object at 0x7f98f81e0c20>\n\n    def test_idle_admission_is_not_lineage_and_escaped_gate_refuses(domain: Any) -> None:\n>       with domain.admission(lineage=None) as gate:\n             ^^^^^^^^^^^^^^^^\nE       AttributeError: 'AmbientRNGDomain' object has no attribute 'admission'\n\ntests/test_townlet/regressions/bac/test_rng_cuda_admission.py:213: AttributeError",
-  "candidate_tree": "264f35c14a20b9fc2a75e067fa2fdef7a0b61c8c"
-}

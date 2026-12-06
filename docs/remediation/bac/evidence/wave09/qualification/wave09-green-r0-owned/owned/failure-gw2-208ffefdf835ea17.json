@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_learner_legality.py::test_load_before_first_step_adopts_current_replay_and_clocks[attach-owned-empty-current-recurrent-False]",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "gw2",
-  "longrepr": "tmp_path = PosixPath('/workspace/bac-review-2026-11-01/qualification/scratch/wave09-owned-r0/popen-gw2/test_load_before_first_step_ad12')\nfamily = 'recurrent', per = False, empty = True, install = 'attach'\n\n    @pytest.mark.parametrize(\"family,per\", ((\"feedforward\", False), (\"feedforward\", True), (\"recurrent\", False), (\"recurrent\", True)))\n    @pytest.mark.parametrize(\"empty\", (False, True), ids=(\"active-current\", \"owned-empty-current\"))\n    @pytest.mark.parametrize(\"install\", (\"load\", \"attach\"))\n    def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, family, per, empty, install):\n        settings = dict(per=per, minimum=6, beta=0.4, annealing=True, length=1)\n        archive_kind = \"sequence-trained\" if family == \"recurrent\" else (\"per\" if per else \"uniform\")\n        settings[\"template\"] = ROOT / \"tests/test_townlet/fixtures/bac_historical\" / f\"{archive_kind}-pack\"\n        source = _make(tmp_path / \"source\", family, explicit=True, **settings)\n>       source.replay_buffer.install_historical_archive(_archive(\"recurrent\" if family == \"recurrent\" else (\"per\" if per else \"uniform\")))\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       AttributeError: 'SequentialReplayBuffer' object has no attribute 'install_historical_archive'\n\ntests/test_townlet/regressions/bac/test_learner_legality.py:825: AttributeError",
-  "candidate_tree": "f4ae7e65c2f2a1ffc944c19342490b8f48d6c9bf"
-}

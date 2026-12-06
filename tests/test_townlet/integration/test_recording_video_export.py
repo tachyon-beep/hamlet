@@ -4,6 +4,7 @@ Tests for video export functionality.
 Tests rendering frames and exporting to MP4.
 """
 
+import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
@@ -11,27 +12,26 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.recording_index import index_fixture
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
+
 
 class TestVideoRenderer:
     """Test video frame rendering."""
 
     def test_renderer_initialization(self):
-        """Renderer should initialize with grid size and style."""
         from townlet.recording.video_renderer import EpisodeVideoRenderer
 
-        renderer = EpisodeVideoRenderer(grid_size=8, dpi=100, style="dark")
-
-        assert renderer.grid_size == 8
+        renderer = EpisodeVideoRenderer(width=8, height=8, dpi=100, style="dark")
+        assert (renderer.width, renderer.height) == (8, 8)
         assert renderer.dpi == 100
         assert renderer.style == "dark"
 
     def test_render_simple_frame(self):
-        """Renderer should produce numpy array frame."""
         from townlet.recording.video_renderer import EpisodeVideoRenderer
 
-        renderer = EpisodeVideoRenderer(grid_size=8, dpi=100, style="dark")
-
-        # Simple step data
+        renderer = EpisodeVideoRenderer(width=8, height=8, dpi=100, style="dark")
         step_data = {
             "step": 0,
             "position": [3, 4],
@@ -42,33 +42,28 @@ class TestVideoRenderer:
             "done": False,
             "q_values": None,
         }
-
         metadata = {
             "episode_id": 100,
             "survival_steps": 50,
             "total_reward": 50.0,
             "curriculum_stage": 2,
+            "substrate": make_recording_grid([8, 8]),
+            "meter_names": TEST_METER_NAMES,
         }
-
         affordances = {
             "Bed": [2, 3],
             "Job": [5, 6],
         }
-
         frame = renderer.render_frame(step_data, metadata, affordances)
-
-        # Should return numpy array (RGB image)
         assert isinstance(frame, np.ndarray)
         assert frame.ndim == 3
         assert frame.shape[2] == 3  # RGB channels
         assert frame.dtype == np.uint8
 
     def test_render_frame_with_q_values(self):
-        """Renderer should display Q-values if provided."""
         from townlet.recording.video_renderer import EpisodeVideoRenderer
 
-        renderer = EpisodeVideoRenderer(grid_size=8, dpi=100, style="dark")
-
+        renderer = EpisodeVideoRenderer(width=8, height=8, dpi=100, style="dark")
         step_data = {
             "step": 10,
             "position": [4, 4],
@@ -85,11 +80,11 @@ class TestVideoRenderer:
             "survival_steps": 30,
             "total_reward": 30.0,
             "curriculum_stage": 1,
+            "substrate": make_recording_grid([8, 8]),
+            "meter_names": TEST_METER_NAMES,
         }
 
-        affordances = {}
-
-        frame = renderer.render_frame(step_data, metadata, affordances)
+        frame = renderer.render_frame(step_data, metadata, {})
 
         assert isinstance(frame, np.ndarray)
         assert frame.shape[2] == 3
@@ -98,7 +93,7 @@ class TestVideoRenderer:
         """Renderer should display temporal mechanics info."""
         from townlet.recording.video_renderer import EpisodeVideoRenderer
 
-        renderer = EpisodeVideoRenderer(grid_size=8, dpi=100, style="dark")
+        renderer = EpisodeVideoRenderer(width=8, height=8, dpi=100, style="dark")
 
         step_data = {
             "step": 20,
@@ -118,6 +113,8 @@ class TestVideoRenderer:
             "survival_steps": 40,
             "total_reward": 40.0,
             "curriculum_stage": 3,
+            "substrate": make_recording_grid([8, 8]),
+            "meter_names": TEST_METER_NAMES,
         }
 
         affordances = {"CoffeeShop": [1, 1]}
@@ -130,9 +127,8 @@ class TestVideoRenderer:
         """Renderer should produce consistent frame dimensions."""
         from townlet.recording.video_renderer import EpisodeVideoRenderer
 
-        renderer = EpisodeVideoRenderer(grid_size=8, dpi=100, style="dark")
+        renderer = EpisodeVideoRenderer(width=8, height=8, dpi=100, style="dark")
 
-        # Render multiple frames
         frames = []
         for i in range(5):
             step_data = {
@@ -151,12 +147,13 @@ class TestVideoRenderer:
                 "survival_steps": 10,
                 "total_reward": 10.0,
                 "curriculum_stage": 1,
+                "substrate": make_recording_grid([8, 8]),
+                "meter_names": TEST_METER_NAMES,
             }
 
             frame = renderer.render_frame(step_data, metadata, {})
             frames.append(frame)
 
-        # All frames should have same dimensions
         first_shape = frames[0].shape
         for frame in frames[1:]:
             assert frame.shape == first_shape
@@ -212,10 +209,15 @@ class TestVideoExport:
                 intrinsic_weight=0.5,
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3)},
+                substrate=make_recording_grid([8, 8]),
+                meter_names=TEST_METER_NAMES,
                 affordance_visits={"Bed": 2},
                 custom_action_uses={},
+                terminal_id="test_terminal",
+                terminal_outcome="failure",
                 completion_reason="authored_terminal",
                 shaping_reward=0.0,
+                composition_reward=0.0,
             )
 
             steps = [
@@ -230,6 +232,7 @@ class TestVideoExport:
                     q_values=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6),  # 6 actions: UP, DOWN, LEFT, RIGHT, INTERACT, WAIT
                     extrinsic_reward=1.0,
                     shaping_reward=0.0,
+                    composition_reward=0.0,
                 )
                 for i in range(10)
             ]
@@ -242,9 +245,10 @@ class TestVideoExport:
                 extrinsic_reward=sum(step.extrinsic_reward for step in steps),
                 intrinsic_reward=sum(step.intrinsic_reward for step in steps),
                 shaping_reward=sum(step.shaping_reward for step in steps),
+                composition_reward=0.0,
             )
             episode_data = {
-                "version": 2,
+                "version": RECORDING_FORMAT_VERSION,
                 "metadata": asdict(metadata),
                 "steps": [asdict(step) for step in steps],
                 "affordances": metadata.affordance_layout,
@@ -255,14 +259,7 @@ class TestVideoExport:
             file_path = recordings_dir / "episode_000500.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            db.insert_recording(
-                episode_id=500,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="test",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="test")
 
             # Close database to prevent resource warnings
             db.close()
@@ -276,6 +273,8 @@ class TestVideoExport:
                 output_path=output_path,
                 fps=10,
                 dpi=80,
+                run_id="replay-test",
+                lane=0,
             )
 
             # Verify file exists
@@ -296,8 +295,6 @@ class TestBatchExport:
 
 
 def _make_export_database(tmp_path: Path):
-    from types import SimpleNamespace
-
     import lz4.frame
     import msgpack
 
@@ -307,49 +304,60 @@ def _make_export_database(tmp_path: Path):
     path = tmp_path / "demo.db"
     with DemoDatabase(path) as db:
         for episode_id in (1, 2):
-            payload = make_test_recording_payload(episode_id=episode_id, completion_reason="authored_terminal")
+            payload = make_test_recording_payload(
+                episode_id=episode_id, completion_reason="authored_terminal", substrate=make_recording_grid([5, 5], diagonals=False)
+            )
             serialized = msgpack.packb(payload, use_bin_type=True)
             compressed = lz4.frame.compress(serialized)
             recording_path = tmp_path / f"episode_{episode_id:06d}.msgpack.lz4"
             recording_path.write_bytes(compressed)
-            db.insert_recording(
-                episode_id=episode_id,
-                file_path=recording_path.name,
-                metadata=SimpleNamespace(**payload["metadata"]),
-                reason="periodic",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            index_fixture(db, recording_path, root=tmp_path, run_id="replay-test", lane=0, reason="periodic")
     return path
 
 
-def test_real_two_recording_batch_closes_query_and_each_loaded_reader_before_next_open(tmp_path: Path, monkeypatch) -> None:
+def _watch_read_only_queries(monkeypatch):
     from townlet.demo.database import DemoDatabase
+
+    opened = []
+    connect = sqlite3.connect
+
+    def observe(*args, **kwargs):
+        connection = connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    def refuse_writer(*args, **kwargs):
+        pytest.fail("Export opened a writable DemoDatabase")
+
+    def all_closed():
+        assert opened
+        for connection in opened:
+            with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+                connection.execute("SELECT 1")
+
+    monkeypatch.setattr(sqlite3, "connect", observe)
+    monkeypatch.setattr(DemoDatabase, "__init__", refuse_writer)
+    return all_closed
+
+
+def test_real_two_recording_batch_closes_query_and_each_loaded_reader_before_next_open(tmp_path: Path, monkeypatch) -> None:
     from townlet.recording import video_export
     from townlet.recording.replay import ReplayManager
 
     database_path = _make_export_database(tmp_path)
-    owners = []
-    loaded = []
-    rendered = []
+    all_closed = _watch_read_only_queries(monkeypatch)
+    loaded, rendered = [], []
     original_load = ReplayManager.load_episode
 
-    def observe_database(path):
-        assert all(db._closed for db in owners), "Query and prior export owners must close before another original open"
-        assert not any(Path(str(path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
-        db = DemoDatabase(path)
-        owners.append(db)
-        return db
-
     def observe_load(self, episode_id):
-        result = original_load(self, episode_id)
-        assert result, "The real current-format reader must load both recordings"
+        all_closed()
+        assert original_load(self, episode_id)
         loaded.append(episode_id)
-        return result
+        return True
 
     class FastRenderer:
         def __init__(self, **kwargs):
-            assert all(db._closed for db in owners), "Loaded in-memory frames must release DB custody before rendering"
+            all_closed()
 
         def render_frame(self, step, metadata, affordances):
             rendered.append((step, metadata, affordances))
@@ -359,99 +367,80 @@ def test_real_two_recording_batch_closes_query_and_each_loaded_reader_before_nex
         output_path.write_bytes(b"test encoded video")
         return True
 
-    monkeypatch.setattr(video_export, "DemoDatabase", observe_database)
     monkeypatch.setattr(ReplayManager, "load_episode", observe_load)
     monkeypatch.setattr(video_export, "EpisodeVideoRenderer", FastRenderer)
     monkeypatch.setattr(video_export, "_encode_video_ffmpeg", fast_encode)
-    try:
-        assert video_export.batch_export_videos(database_path, tmp_path, tmp_path / "videos", reason="periodic") == 2
-        assert loaded == [2, 1]
-        assert len(owners) == 3
-        assert all(db._closed for db in owners)
-        assert len(rendered) == 4
-        for step, metadata, affordances in rendered:
-            assert metadata["completion_reason"] == "authored_terminal"
-            assert metadata["total_reward"] == 1.0
-            assert metadata["shaping_reward"] == 0.2
-            assert affordances == {"Bed": [2, 3]}
-            assert step["reward"] == (1.0 if step["step"] == 0 else 0.0)
-            assert step["extrinsic_reward"] == (0.5 if step["step"] == 0 else 0.0)
-            assert step["intrinsic_reward"] == (0.3 if step["step"] == 0 else 0.0)
-            assert step["shaping_reward"] == (0.2 if step["step"] == 0 else 0.0)
-        assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
-    finally:
-        for db in owners:
-            db.close()
+    assert (
+        video_export.batch_export_videos(database_path, tmp_path, tmp_path / "videos", reason="periodic", run_id="replay-test", lane=0) == 2
+    )
+    assert loaded == [2, 1]
+    all_closed()
+    assert len(rendered) == 4
+    for step, metadata, affordances in rendered:
+        assert metadata["completion_reason"] == "authored_terminal"
+        assert metadata["total_reward"] == 1.0
+        assert metadata["shaping_reward"] == 0.2
+        assert affordances == {"Bed": [2, 3]}
+        assert step["reward"] == (1.0 if step["step"] == 0 else 0.0)
+        assert step["extrinsic_reward"] == (0.5 if step["step"] == 0 else 0.0)
+        assert step["intrinsic_reward"] == (0.3 if step["step"] == 0 else 0.0)
+        assert step["shaping_reward"] == (0.2 if step["step"] == 0 else 0.0)
+    assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
 
 
 @pytest.mark.parametrize("failure", ["missing_file", "invalid_payload", "load_exception"])
 def test_real_export_releases_reader_custody_on_load_failure(tmp_path: Path, monkeypatch, failure: str) -> None:
-    from townlet.demo.database import DemoDatabase
+    from townlet.demo.database import read_scoped_recordings
     from townlet.recording import video_export
     from townlet.recording.replay import ReplayManager
 
     database_path = _make_export_database(tmp_path)
-    owners = []
+    all_closed = _watch_read_only_queries(monkeypatch)
     recording_path = tmp_path / "episode_000001.msgpack.lz4"
     if failure == "missing_file":
         recording_path.unlink()
     elif failure == "invalid_payload":
         recording_path.write_bytes(b"invalid LZ4")
     else:
+        original_load = ReplayManager.load_episode
 
         def raise_from_load(self, episode_id):
-            assert self.database.get_recording(episode_id) is not None
+            assert original_load(self, episode_id)
             raise RuntimeError("injected reader exception")
 
         monkeypatch.setattr(ReplayManager, "load_episode", raise_from_load)
 
-    def observe_database(path):
-        db = DemoDatabase(path)
-        owners.append(db)
-        return db
-
-    monkeypatch.setattr(video_export, "DemoDatabase", observe_database)
-    try:
-        if failure == "load_exception":
-            with pytest.raises(RuntimeError, match="injected reader"):
-                video_export.export_episode_video(1, database_path, tmp_path, tmp_path / "video.mp4")
-        else:
-            assert video_export.export_episode_video(1, database_path, tmp_path, tmp_path / "video.mp4") is False
-        assert owners and all(db._closed for db in owners), "Every unsuccessful reader must close its real DB in finally"
-        assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
-        with DemoDatabase(database_path) as reopened:
-            assert reopened.get_recording(2) is not None
-    finally:
-        for db in owners:
-            db.close()
+    args = (1, database_path, tmp_path, tmp_path / "video.mp4")
+    if failure == "load_exception":
+        with pytest.raises(RuntimeError, match="injected reader"):
+            video_export.export_episode_video(*args, run_id="replay-test", lane=0)
+    else:
+        assert video_export.export_episode_video(*args, run_id="replay-test", lane=0) is False
+    all_closed()
+    assert not (tmp_path / "video.mp4").exists()
+    assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+    assert any(row["episode_id"] == 2 for row in read_scoped_recordings(database_path, run_id="replay-test", lane=0))
+    all_closed()
 
 
 def test_real_batch_query_exception_closes_query_owner(tmp_path: Path, monkeypatch) -> None:
-    from townlet.demo.database import DemoDatabase
     from townlet.recording import video_export
+    from townlet.recording.replay import ReplayManager
 
     database_path = _make_export_database(tmp_path)
-    owners = []
-
-    def observe_database(path):
-        db = DemoDatabase(path)
-        owners.append(db)
-        return db
+    all_closed = _watch_read_only_queries(monkeypatch)
+    original_list = ReplayManager.list_recordings
 
     def raise_from_query(self, **kwargs):
-        assert self.get_recording(1) is not None
+        assert original_list(self, **kwargs)
         raise RuntimeError("injected query exception")
 
-    monkeypatch.setattr(video_export, "DemoDatabase", observe_database)
-    monkeypatch.setattr(DemoDatabase, "list_recordings", raise_from_query)
-    try:
-        with pytest.raises(RuntimeError, match="injected query"):
-            video_export.batch_export_videos(database_path, tmp_path, tmp_path / "videos")
-        assert owners and all(db._closed for db in owners)
-        assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
-    finally:
-        for db in owners:
-            db.close()
+    monkeypatch.setattr(ReplayManager, "list_recordings", raise_from_query)
+    with pytest.raises(RuntimeError, match="injected query"):
+        video_export.batch_export_videos(database_path, tmp_path, tmp_path / "videos", run_id="replay-test", lane=0)
+    all_closed()
+    assert not (tmp_path / "videos").exists()
+    assert not any(Path(str(database_path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
 
 
 def test_actual_renderer_labels_canonical_frame_total_and_episode_total() -> None:
@@ -461,7 +450,7 @@ def test_actual_renderer_labels_canonical_frame_total_and_episode_total() -> Non
     from townlet.recording.video_renderer import EpisodeVideoRenderer
 
     payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")
-    renderer = EpisodeVideoRenderer(grid_size=8, dpi=20, style="dark")
+    renderer = EpisodeVideoRenderer(width=8, height=8, dpi=20, style="dark")
     for row in payload["steps"]:
         figure = Figure()
         axis = figure.add_subplot(111)
@@ -472,3 +461,91 @@ def test_actual_renderer_labels_canonical_frame_total_and_episode_total() -> Non
         if row["step"] == 0:
             assert "Reward: 1.00" in labels
             assert "Reward: 0.50" not in labels  # Extrinsic is only one contributor.
+
+
+@pytest.mark.parametrize(("action", "with_q"), [(14, False), (14, True), (0, True)])
+def test_renderer_displays_recorded_action_indices_and_full_qvector(action, with_q) -> None:
+    from matplotlib.figure import Figure
+
+    from tests.test_townlet.utils.builders import make_test_recording_payload
+    from townlet.recording.video_renderer import EpisodeVideoRenderer
+
+    payload = make_test_recording_payload(episode_id=7, completion_reason="budget")
+    step = payload["steps"][0]
+    q_values = [index / 10 for index in range(15)] if with_q else None
+    step.update(action=action, q_values=q_values)
+    renderer = EpisodeVideoRenderer(width=8, height=8, dpi=20)
+    assert renderer.render_frame(step, payload["metadata"], payload["affordances"]).shape[-1] == 3
+    grid, info, q_panel = Figure().subplots(1, 3)
+    renderer._render_grid(grid, step, payload["affordances"], payload["metadata"]["substrate"]["blocked"])
+    assert not grid.artists and not any(patch.__class__.__name__ == "FancyArrow" for patch in grid.patches)
+    renderer._render_info(info, step, payload["metadata"])
+    assert f"Action: index {action}" in {text.get_text() for text in info.texts}
+    renderer._render_qvalues(q_panel, step)
+    if with_q:
+        assert [bar.get_height() for bar in q_panel.patches] == q_values
+        assert [tick.get_text() for tick in q_panel.get_xticklabels()] == [str(index) for index in range(15)]
+        assert q_panel.patches[action].get_facecolor() != q_panel.patches[(action + 1) % 15].get_facecolor()
+    else:
+        assert not q_panel.patches
+
+
+@pytest.mark.asyncio
+async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, monkeypatch) -> None:
+    import asyncio
+    import json
+
+    from townlet.config.world_roster import WorldRosterDeclaration
+    from townlet.demo.live_inference import LiveInferenceServer
+
+    pack = Path(__file__).resolve().parents[3] / "configs/test/effects_smoke"
+    database = _make_export_database(tmp_path)
+    selected = tmp_path / "episode_000002.msgpack.lz4"
+    monkeypatch.chdir(tmp_path)
+    server = LiveInferenceServer(
+        tmp_path / "checkpoints",
+        level_name="L0_effects",
+        config_dir=pack,
+        step_delay=4,
+        source_run_id="replay-test",
+        world_roster=WorldRosterDeclaration(("replay-world",)),
+        db_path=database,
+        recordings_dir=tmp_path,
+    )
+    original = selected.read_bytes()
+    incoming, outgoing = asyncio.Queue(), asyncio.Queue()
+
+    def send(**message):
+        incoming.put_nowait({"type": "websocket.receive", "text": json.dumps(message)})
+
+    async def receive():
+        return json.loads((await asyncio.wait_for(outgoing.get(), timeout=10))["text"])
+
+    await server.startup()
+    incoming.put_nowait({"type": "websocket.connect"})
+    scope = {"type": "websocket", "path": "/ws", "root_path": "", "headers": [], "query_string": b""}
+    endpoint = asyncio.create_task(server.app(scope, incoming.get, outgoing.put))
+    try:
+        assert (await asyncio.wait_for(outgoing.get(), timeout=10))["type"] == "websocket.accept"
+        assert (await receive())["type"] == "connected"
+        send(command="load_replay", episode_id=1)
+        assert (await receive())["type"] == "replay_loaded"
+        assert (await receive())["step"] == 0
+        selected.write_bytes(original + b"corrupt")
+        send(command="replay_control", action="play")
+        assert (await receive())["step"] == 0
+        send(command="load_replay", episode_id=2)
+        assert (await receive())["type"] == "error"
+        assert server.mode == "replay" and server.replay_playing and not server.is_running
+        assert server.replay_manager.episode_id == 1
+        frame = await receive()
+        assert (frame["episode_id"], frame["step"]) == (1, 1)
+        selected.write_bytes(original)
+        send(command="load_replay", episode_id=2)
+        assert (await receive())["episode_id"] == 2
+        assert (await receive())["episode_id"] == 2
+        assert not server.replay_playing and server.replay_manager.episode_id == 2
+    finally:
+        incoming.put_nowait({"type": "websocket.disconnect", "code": 1000})
+        await endpoint
+        await server.shutdown()

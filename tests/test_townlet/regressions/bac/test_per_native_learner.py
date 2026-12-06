@@ -21,7 +21,10 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent
+from tests.test_townlet.regressions.fixtures.replay_config import with_priority
+from tests.test_townlet.regressions.fixtures.reward_signal import author_test_extrinsic
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
@@ -42,27 +45,27 @@ def _authored_pack(destination: Path, *, base: float, alpha: float) -> tuple[Pat
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(original.read_text())
     brain_path = destination / "brain.yaml"
-    brain = yaml.safe_load(brain_path.read_text())
-    assert brain["architecture"]["type"] == "feedforward"
-    assert brain["architecture"]["feedforward"]["dropout"] == 0.0
-    brain["optimizer"]["learning_rate"] = 0.0001
-    brain["loss"] = {"type": "huber", "huber_delta": 0.25}
-    brain["q_learning"].update(gamma=0.0, target_update_frequency=1000)
-    brain["replay"].update(capacity=2, prioritized=True, priority_alpha=alpha, priority_beta=1.0, priority_beta_annealing=False)
-    brain_path.write_text(yaml.safe_dump(brain, sort_keys=False))
-    training_path = destination / "levels" / LEVEL / "training.yaml"
-    training_document = yaml.safe_load(training_path.read_text())
-    training = training_document["training"]
-    training["population"]["size"] = 2
-    training["q_learning"].update(gamma=0.0, learning_rate=0.0001, target_update_frequency=1000)
-    training["replay_buffer"].update(capacity=2, batch_size=2, min_size=2)
-    training["training_loop"].update(max_episodes=1, max_steps_per_episode=20, train_frequency=1, sequence_length=1, max_grad_norm=10.0)
-    training_path.write_text(yaml.safe_dump(training_document, sort_keys=False))
+    brain = yaml.safe_load(brain_path.read_text())["brain"]
+    assert brain["encoder"]["type"] == "flat_mlp"
+    assert brain["encoder"]["dropout"] == 0.0
+    level_dir = destination / "levels" / LEVEL
+    training_document = read_level_documents(level_dir)
+    training_document["learner"]["loss"] = {"type": "huber", "huber_delta": 0.25}
+    training_document["run"]["identity"]["worlds"] = 2
+    training_document["learner"]["algorithm"]["gamma"] = 0.0
+    training_document["learner"]["optimizer"]["learning_rate"] = 0.0001
+    training_document["learner"]["algorithm"]["target_sync_updates"] = 1000
+    training_document["learner"]["replay"].update(capacity=2, batch_size=2, min_size=2)
+    training_document["run"]["identity"]["episodes"] = 1
+    training_document["curriculum"]["episode"]["time_limit"] = 20
+    training_document["learner"]["update"]["train_frequency"] = 1
+    training_document["learner"]["update"]["max_grad_norm"] = 10.0
+    with_priority(training_document["learner"], alpha=alpha, beta=1.0, annealing=False, sampling_mode="successive_without_replacement")
+    write_level_documents(level_dir, training_document)
     drive_path = destination / "levels" / LEVEL / "drive.yaml"
     drive_document = yaml.safe_load(drive_path.read_text())
     drive = drive_document["drive"]
-    assert drive["extrinsic"]["type"] == "constant_base_with_shaped_bonus"
-    drive["extrinsic"].update(base_reward=base, bar_bonuses=[], variable_bonuses=[], apply_modifiers=[])
+    drive["extrinsic"] = author_test_extrinsic(destination, base)
     drive["composition"].update(normalize=False, clip=None)
     drive_path.write_text(yaml.safe_dump(drive_document, sort_keys=False))
     digest = hashlib.sha256()
@@ -146,8 +149,6 @@ def _observe_update(
     for name in ("extrinsic", "intrinsic", "shaping"):
         actual = state.info["reward_components"][name]
         assert torch.isfinite(actual).all()
-        assert torch.equal(rows[f"rewards_{name}"], actual)
-        assert rows[f"rewards_{name}_present"].all()
         if name != "extrinsic":
             assert actual.abs().max() <= 1e6, "prerequisite: other ordinary DAC components stay small"
         component_evidence[name] = actual.tolist()
@@ -213,28 +214,28 @@ def test_public_learner_two_finite_priority_updates(
             torch.manual_seed(731)
             compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
             parent = build_compiled_parent(compiled, ("first", "second"))
-            training = compiled.effective_run.training
-            loop = training.training_loop
-            brain = compiled.effective_run.effective_brain
-            assert brain.architecture.type == "feedforward" and brain.replay.prioritized
-            assert brain.replay.capacity == training.replay_buffer.capacity == 2
-            assert training.replay_buffer.batch_size == training.replay_buffer.min_size == 2
-            assert brain.replay.priority_alpha == alpha and brain.replay.priority_beta == 1.0
-            assert brain.replay.priority_beta_annealing is False
-            assert training.q_learning.gamma == brain.q_learning.gamma == 0.0
-            assert brain.loss.type == "huber" and brain.loss.huber_delta == 0.25
-            assert brain.optimizer.learning_rate == 0.0001
-            assert loop.max_grad_norm == 10.0 and loop.train_frequency == loop.sequence_length == 1
-            assert loop.max_steps_per_episode == 20
+            selected = compiled.get_level(LEVEL)
+            learner, brain = selected.learner, selected.brain
+            loop = learner.update
+            assert brain.encoder.type == "flat_mlp" and learner.replay.type == "prioritized"
+            assert learner.replay.capacity == 2
+            assert learner.replay.batch_size == learner.replay.min_size == 2
+            assert learner.replay.priority_alpha == alpha and learner.replay.priority_beta == 1.0
+            assert learner.replay.priority_beta_annealing is False
+            assert learner.algorithm.gamma == 0.0
+            assert learner.loss.type == "huber" and learner.loss.huber_delta == 0.25
+            assert learner.optimizer.learning_rate == 0.0001
+            assert loop.max_grad_norm == 10.0 and loop.train_frequency == 1
+            assert selected.curriculum.curriculum.episode.time_limit == 20
             _report(
                 record_property,
                 "admitted_config",
-                {"brain": brain.model_dump(mode="json"), "training": training.model_dump(mode="json")},
+                {"brain": brain.model_dump(mode="json"), "learner": learner.model_dump(mode="json")},
             )
             env, population = parent.env, parent.population
             assert isinstance(population.replay_buffer, PrioritizedReplayBuffer) and population.use_per and not population.is_recurrent
             assert isinstance(population.optimizer, torch.optim.Adam)
-            assert population.gamma == 0.0 and population.loss_delta == 0.25
+            assert population.learner_config.algorithm.gamma == 0.0 and population.learner_config.loss.huber_delta == 0.25
             assert population.training_step_counter == 0 and not population.optimizer.state_dict()["state"]
             parent.enter()
             for tick in (1, 2):

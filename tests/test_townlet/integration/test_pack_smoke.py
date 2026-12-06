@@ -47,7 +47,7 @@ def _assert_presence_lanes(spec: TokenSpec, obs: torch.Tensor) -> None:
 
 def _start_episode(universe, level: str):
     roster = WorldRosterDeclaration(("pack-smoke-A", "pack-smoke-B"))
-    seed = universe.get_level(level).training.seed
+    seed = universe.get_level(level).run.identity.seed
     env = VectorizedHamletEnv(
         universe=universe,
         level_name=level,
@@ -112,7 +112,7 @@ def test_pack_compiles_constructs_resets_and_steps(pack: Path, level: str) -> No
         # 0 — a movement action that would otherwise run physics for an
         # already-terminated agent.
         actions = masks.shape[1] - 1 - masks.flip(-1).float().argmax(dim=-1)
-        result = session.step(accepted=accepted, actions=actions, depletion_multiplier=1.0)
+        result = session.step(accepted=accepted, actions=actions)
         obs, rewards = result.observations, result.rewards
         assert torch.isfinite(obs).all() and torch.isfinite(rewards).all()
         _assert_presence_lanes(env.token_spec, obs)

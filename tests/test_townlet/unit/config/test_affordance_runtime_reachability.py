@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, DeploymentConfig, OpeningHoursConfig
+from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 
 
 def _affordance(
@@ -29,7 +29,6 @@ def _affordance(
             **({} if interactions is None else interactions),
         },
         opening_hours=OpeningHoursConfig(enabled=False),
-        deployment=DeploymentConfig(type="fixed", positions=[[0, 0]]),
     )
 
 
@@ -99,5 +98,4 @@ def test_multi_tick_duration_must_be_positive_at_authoring_boundary(duration_tic
                 "on_failure": [],
             },
             opening_hours=OpeningHoursConfig(enabled=False),
-            deployment=DeploymentConfig(type="fixed", positions=[[0, 0]]),
         )

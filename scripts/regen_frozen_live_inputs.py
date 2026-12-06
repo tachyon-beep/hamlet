@@ -8,6 +8,7 @@ shipped pack moves those digests; run this, then review the diff.
     uv run python scripts/regen_frozen_live_inputs.py
 """
 
+import argparse
 import hashlib
 import json
 import sys
@@ -22,6 +23,7 @@ INVENTORY = ROOT / "docs/product/evidence/static-epistemic-access/frozen-live-in
 
 
 def main() -> None:
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     inventory = json.loads(INVENTORY.read_text())
     for record in inventory["packs"]:
         record["live_files"] = {name: hashlib.sha256(data).hexdigest() for name, data in drift._pack_files(ROOT / record["pack"]).items()}

@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_replay_rng_custody.py::test_flat_prepared_restore_refuses_intervening_peer_operation",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "def test_flat_prepared_restore_refuses_intervening_peer_operation() -> None:\n        \"\"\"RED: even a released no-draw peer lease invalidates a prior token.\"\"\"\n        owner = _flat()\n        peer, participant = _peer()\n        candidate = owner.prepare_serialized(owner.serialize(), expected_obs_dim=1)\n        with process_rng_domain().operation(participant=participant, operation_kind=\"hold\", lineage=None):\n            pass\n        before = owner.retained_transitions\n>       with pytest.raises(ValueError, match=\"[Pp]repared|[Ss]tale|[Cc]urrency\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntests/test_townlet/regressions/bac/test_replay_rng_custody.py:367: Failed",
-  "candidate_tree": "93e04eee6a305ede45ad2b3acc5181942f8e98cc"
-}

@@ -2,9 +2,10 @@
 
 import torch
 
-from tests.test_townlet.utils.builders import make_grid2d_substrate
+from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemsCatalogConfig
-from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 
@@ -39,10 +40,10 @@ def test_spawn_item_initializes_vfs_state():
     )
 
     # Create ItemManager with VFS registry
-    catalog = ItemsCatalogConfig.from_yaml("configs/test/items_smoke/items.yaml")
-    manager = ItemManager(
+    catalog = ItemsCatalogConfig.model_validate(yaml_document("configs/test/items_smoke/items.yaml")["items"])
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=vfs_registry.num_worlds,
+        world_context=item_world_context(vfs_registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",
@@ -95,10 +96,10 @@ def test_despawn_item_does_not_clear_vfs_state():
         item_profiles={"food": food_profile},
     )
 
-    catalog = ItemsCatalogConfig.from_yaml("configs/test/items_smoke/items.yaml")
-    manager = ItemManager(
+    catalog = ItemsCatalogConfig.model_validate(yaml_document("configs/test/items_smoke/items.yaml")["items"])
+    manager = make_item_manager(
         catalog=catalog,
-        num_worlds=vfs_registry.num_worlds,
+        world_context=item_world_context(vfs_registry.num_worlds),
         substrate=make_grid2d_substrate(),
         items_per_world=10,
         device="cpu",

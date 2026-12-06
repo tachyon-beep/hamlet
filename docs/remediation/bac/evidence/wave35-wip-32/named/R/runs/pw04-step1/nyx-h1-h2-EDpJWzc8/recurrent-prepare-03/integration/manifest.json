@@ -1,8 +1,0 @@
-{
-  "primary_before": "bec7f7bc8ef1f5f4c48fab9c0942f9e236d7aae3ed27f3bb7971461885c22f41",
-  "private_review_source": "1b6150e5d7fcf3a411342d1385aedf392584087d9e6aa205666569550c1613cc",
-  "merged_after": "ae0473f95a408081bda101fe418267c3b574ef191b9fa754fc25786580f35d5a",
-  "test": "06880269055ec6287346099c30bc59d201f79018e78b1a2bb6837ba1d629982b",
-  "patch": "d36c058083a458485a84e2eeab78a37267552ef1f5ca4bbd23be01e924713816",
-  "scope": "Checked application to the current primary. Preserves the explicit three serialize-descriptor flags and sample signature table, and carries the required _require_tensor prefixes and explicit store keys. Pending independent review and fresh merged-tree validation."
-}

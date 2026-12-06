@@ -1,22 +1,16 @@
 """N-dimensional grid substrate (N≥4 dimensions)."""
 
-import math
 import warnings
 from typing import Literal
 
 import torch
 
+from townlet.config.arena_config import Boundary, GridCell
 from townlet.environment.action_config import ActionConfig
-from townlet.substrate.base import (
-    SpatialSubstrate,
-    combine_metric,
-    pairwise_axis_deltas,
-    require_entity_batch,
-    require_position_batch,
-)
+from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 
 
-class GridNDSubstrate(SpatialSubstrate):
+class GridNDSubstrate(DiscreteGridSubstrate):
     """N-dimensional hypercube grid for abstract state spaces.
 
     GridND supports 4D to 100D discrete grid substrates. For 2D/3D grids,
@@ -35,18 +29,22 @@ class GridNDSubstrate(SpatialSubstrate):
     - Transfer learning from low-D to high-D
     """
 
+    enable_diagonals = False  # Hypercube actions move along one axis at a time.
+
     def __init__(
         self,
         dimension_sizes: list[int],
-        boundary: Literal["clamp", "wrap", "bounce", "sticky"],
-        distance_metric: Literal["manhattan", "euclidean", "chebyshev"] = "manhattan",
-        topology: Literal["hypercube"] = "hypercube",  # NEW: GridND uses hypercube topology
+        boundaries: tuple[Boundary, ...],
+        distance_metric: Literal["manhattan", "euclidean", "chebyshev"],
+        topology: Literal["hypercube"],
+        *,
+        blocked: tuple[GridCell, ...],
     ):
         """Initialize N-dimensional grid substrate.
 
         Args:
             dimension_sizes: Size of each dimension [d0_size, d1_size, ..., dN_size]
-            boundary: Boundary mode ("clamp", "wrap", "bounce", "sticky")
+            boundaries: Per-axis boundary mode ("clamp", "wrap", "bounce", "sticky")
             distance_metric: Distance metric ("manhattan", "euclidean", "chebyshev")
             topology: Grid topology ("hypercube" for N-dimensional Cartesian grid)
 
@@ -81,16 +79,13 @@ class GridNDSubstrate(SpatialSubstrate):
                 raise ValueError(f"Dimension sizes must be positive. Dimension {i} has size {size}.")
 
         # Validate parameters
-        if boundary not in ("clamp", "wrap", "bounce", "sticky"):
-            raise ValueError(f"Unknown boundary mode: {boundary}")
 
         if distance_metric not in ("manhattan", "euclidean", "chebyshev"):
             raise ValueError(f"Unknown distance metric: {distance_metric}")
 
         # Store configuration
         self.dimension_sizes = dimension_sizes
-        self.boundary = boundary
-        self.distance_metric = distance_metric
+        super().__init__((*dimension_sizes,), boundaries, distance_metric, blocked)
         self.topology = topology  # NEW: Store topology
 
     @property
@@ -103,24 +98,8 @@ class GridNDSubstrate(SpatialSubstrate):
         """Grid positions are integers (discrete cells)."""
         return torch.long
 
-    @property
-    def action_space_size(self) -> int:
-        """Return number of discrete actions: 2N + 2.
-
-        GridND uses the standard spatial substrate action space:
-        - 2N movement actions (±1 per dimension)
-        - 1 INTERACT action
-        - 1 WAIT action (lower energy cost than movement)
-
-        This matches Grid2D/3D for consistency and environment compatibility.
-
-        Returns:
-            2*N + 2 where N = position_dim
-        """
-        return 2 * self.position_dim + 2
-
     # Implementation methods
-    def initialize_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator | None) -> torch.Tensor:
+    def _uniform_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator) -> torch.Tensor:
         """Initialize random positions uniformly across N-dimensional grid.
 
         Returns:
@@ -134,85 +113,15 @@ class GridNDSubstrate(SpatialSubstrate):
             dim=1,
         )
 
-    def apply_movement(self, positions: torch.Tensor, deltas: torch.Tensor) -> torch.Tensor:
-        """Apply movement deltas with boundary handling.
-
-        Args:
-            positions: [num_agents, N] current positions (long)
-            deltas: [num_agents, N] movement deltas (float32)
-
-        Returns:
-            [num_agents, N] new positions after boundary handling
-        """
-        # Cast deltas to long for grid substrates
-        new_positions = positions + deltas.long()
-
-        # Apply boundary handling per dimension
-        if self.boundary == "clamp":
-            for dim_idx, dim_size in enumerate(self.dimension_sizes):
-                new_positions[:, dim_idx] = torch.clamp(new_positions[:, dim_idx], 0, dim_size - 1)
-
-        elif self.boundary == "wrap":
-            for dim_idx, dim_size in enumerate(self.dimension_sizes):
-                new_positions[:, dim_idx] = new_positions[:, dim_idx] % dim_size
-
-        elif self.boundary == "bounce":
-            for dim_idx, dim_size in enumerate(self.dimension_sizes):
-                # Handle negative positions (reflect across 0)
-                negative_mask = new_positions[:, dim_idx] < 0
-                new_positions[negative_mask, dim_idx] = -new_positions[negative_mask, dim_idx]
-
-                # Handle positions >= dim_size (reflect across upper boundary)
-                exceed_mask = new_positions[:, dim_idx] >= dim_size
-                new_positions[exceed_mask, dim_idx] = 2 * (dim_size - 1) - new_positions[exceed_mask, dim_idx]
-
-                # Safety clamp (in case of large velocities)
-                new_positions[:, dim_idx] = torch.clamp(new_positions[:, dim_idx], 0, dim_size - 1)
-
-        elif self.boundary == "sticky":
-            for dim_idx, dim_size in enumerate(self.dimension_sizes):
-                out_of_bounds = (new_positions[:, dim_idx] < 0) | (new_positions[:, dim_idx] >= dim_size)
-                new_positions[out_of_bounds, dim_idx] = positions[out_of_bounds, dim_idx]
-
-        return new_positions
-
-    def compute_distance(self, pos1: torch.Tensor, pos2: torch.Tensor) -> torch.Tensor:
-        """Compute distance between positions using configured metric.
-
-        Handles broadcasting: pos2 can be [N] or [batch, N].
-
-        Args:
-            pos1: [batch, N] positions
-            pos2: [N] or [batch, N] positions
-
-        Returns:
-            [batch] distances
-        """
-        # Handle broadcasting: pos2 might be single position [N] or batch [batch, N]
-        if pos2.dim() == 1:
-            pos2 = pos2.unsqueeze(0)  # [N] → [1, N]
-
-        if self.distance_metric == "manhattan":
-            # L1 distance: sum of absolute differences
-            return torch.abs(pos1 - pos2).sum(dim=-1)
-
-        elif self.distance_metric == "euclidean":
-            # L2 distance: sqrt(sum of squared differences)
-            return torch.sqrt(((pos1 - pos2) ** 2).sum(dim=-1))
-
-        elif self.distance_metric == "chebyshev":
-            # L∞ distance: max of absolute differences
-            return torch.abs(pos1 - pos2).max(dim=-1)[0]
-
     def get_default_actions(self) -> list[ActionConfig]:
-        """Return GridND's 2N+2 default actions with default costs.
+        """Return GridND's 2N+1 default actions with default costs.
 
         Returns:
-            [DIM0_NEG, DIM0_POS, DIM1_NEG, DIM1_POS, ..., INTERACT, WAIT]
+            [DIM0_NEG, DIM0_POS, DIM1_NEG, DIM1_POS, ..., INTERACT]
 
         Example:
-            4D grid: 8 movement + INTERACT + WAIT = 10 actions
-            7D grid: 14 movement + INTERACT + WAIT = 16 actions
+            4D grid: 8 movement + INTERACT = 9 actions
+            7D grid: 14 movement + INTERACT = 15 actions
         """
         actions = []
         action_id = 0
@@ -229,7 +138,6 @@ class GridNDSubstrate(SpatialSubstrate):
                     name=f"DIM{dim_idx}_NEG",
                     type="movement",
                     delta=delta,
-                    teleport_to=None,
                     costs={},
                     effects={},
                     description=f"Move -1 along dimension {dim_idx}",
@@ -250,7 +158,6 @@ class GridNDSubstrate(SpatialSubstrate):
                     name=f"DIM{dim_idx}_POS",
                     type="movement",
                     delta=delta,
-                    teleport_to=None,
                     costs={},
                     effects={},
                     description=f"Move +1 along dimension {dim_idx}",
@@ -269,7 +176,6 @@ class GridNDSubstrate(SpatialSubstrate):
                 name="INTERACT",
                 type="interaction",
                 delta=None,
-                teleport_to=None,
                 costs={},
                 effects={},
                 description="Interact with affordance at current position",
@@ -280,23 +186,6 @@ class GridNDSubstrate(SpatialSubstrate):
             )
         )
         action_id += 1
-
-        actions.append(
-            ActionConfig(
-                id=action_id,
-                name="WAIT",
-                type="passive",
-                delta=None,
-                teleport_to=None,
-                costs={},
-                effects={},
-                description="Wait and do nothing (lower cost than movement)",
-                icon=None,
-                source="substrate",
-                source_affordance=None,
-                enabled=True,
-            )
-        )
 
         return actions
 
@@ -312,31 +201,6 @@ class GridNDSubstrate(SpatialSubstrate):
 
         return normalized
 
-    def _encode_scaled(self, positions: torch.Tensor, affordances: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Encode positions as normalized coordinates + dimension sizes."""
-        num_agents = positions.shape[0]
-        device = positions.device
-
-        # Get normalized positions
-        relative = self._encode_relative(positions, affordances)
-
-        # Add dimension sizes
-        sizes_tensor = (
-            torch.tensor(
-                [float(size) for size in self.dimension_sizes],
-                dtype=torch.float32,
-                device=device,
-            )
-            .unsqueeze(0)
-            .expand(num_agents, -1)
-        )
-
-        return torch.cat([relative, sizes_tensor], dim=1)
-
-    def _encode_absolute(self, positions: torch.Tensor, affordances: dict[str, torch.Tensor]) -> torch.Tensor:
-        """Encode positions as raw unnormalized coordinates."""
-        return positions.float()
-
     def normalize_positions(self, positions: torch.Tensor) -> torch.Tensor:
         """Normalize positions to the canonical [0, 1] coordinate range.
 
@@ -351,77 +215,6 @@ class GridNDSubstrate(SpatialSubstrate):
     # --- Token visibility / egocentric contract (token-obs unit 3, Task 8) -----
     #
     # GridND uses the same longest-axis visibility radius as Grid2D/Grid3D.
-
-    def _token_axis_sizes(self, device: torch.device) -> torch.Tensor:
-        return torch.tensor([float(size) for size in self.dimension_sizes], dtype=torch.float32, device=device)
-
-    def _token_vision_radius(self, vision_range: float) -> int:
-        span = max(self.dimension_sizes)
-        return max(1, int(math.ceil(vision_range * (span / 2.0))))
-
-    def visible(self, self_pos: torch.Tensor, entity_pos: torch.Tensor, vision_range: float | None) -> torch.Tensor:
-        """Declared-metric visibility; wrap-aware (toroidal shortest path under `wrap`)."""
-        require_position_batch(self_pos, self.position_dim, argument="self_pos")
-        entity_count = require_entity_batch(entity_pos, self_pos, self.position_dim)
-        if vision_range is None:
-            return torch.ones((self_pos.shape[0], entity_count), dtype=torch.bool, device=self_pos.device)
-        radius = float(self._token_vision_radius(vision_range))
-        wrap = self._token_axis_sizes(self_pos.device) if self.boundary == "wrap" else None
-        deltas = pairwise_axis_deltas(self_pos, entity_pos, wrap)
-        return combine_metric(deltas.abs(), self.distance_metric) <= radius
-
-    def egocentric_delta(self, self_pos: torch.Tensor, entity_pos: torch.Tensor) -> torch.Tensor:
-        """Bounded entity − self per axis, using the shortest path under wrap."""
-        require_position_batch(self_pos, self.position_dim, argument="self_pos")
-        require_entity_batch(entity_pos, self_pos, self.position_dim)
-        wrap = self._token_axis_sizes(self_pos.device) if self.boundary == "wrap" else None
-        deltas = pairwise_axis_deltas(self_pos, entity_pos, wrap)
-        denominators = torch.tensor(
-            [float(max(size - 1, 1)) for size in self.dimension_sizes],
-            dtype=torch.float32,
-            device=deltas.device,
-        )
-        return deltas / denominators
-
-    def get_valid_neighbors(self, position: torch.Tensor) -> list[torch.Tensor]:
-        """Get cardinal neighbors in N dimensions (2N neighbors).
-
-        For each dimension, generates ±1 neighbors (positive and negative direction).
-
-        Args:
-            position: [N] position tensor or list
-
-        Returns:
-            List of [N] neighbor positions
-            - For clamp boundary: only in-bounds neighbors
-            - For other boundaries: all 2N neighbors (boundary handling in apply_movement)
-        """
-        if isinstance(position, torch.Tensor):
-            coords = position.tolist()
-        else:
-            coords = list(position)
-
-        neighbors = []
-
-        # For each dimension, generate ±1 neighbors
-        for dim_idx in range(len(self.dimension_sizes)):
-            # Negative direction
-            neighbor_neg = coords.copy()
-            neighbor_neg[dim_idx] -= 1
-            neighbors.append(neighbor_neg)
-
-            # Positive direction
-            neighbor_pos = coords.copy()
-            neighbor_pos[dim_idx] += 1
-            neighbors.append(neighbor_pos)
-
-        if self.boundary == "clamp":
-            # Filter out-of-bounds neighbors
-            neighbors = [
-                n for n in neighbors if all(0 <= n[dim_idx] < self.dimension_sizes[dim_idx] for dim_idx in range(len(self.dimension_sizes)))
-            ]
-
-        return [torch.tensor(n, dtype=torch.long) for n in neighbors]
 
     def is_on_position(self, agent_positions: torch.Tensor, target_position: torch.Tensor) -> torch.Tensor:
         """Check if agents are exactly on target position (exact match in N dimensions).
@@ -493,6 +286,3 @@ class GridNDSubstrate(SpatialSubstrate):
         for dim_size in self.dimension_sizes:
             capacity *= dim_size
         return capacity
-
-    def supports_enumerable_positions(self) -> bool:
-        return True

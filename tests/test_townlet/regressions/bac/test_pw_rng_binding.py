@@ -17,12 +17,10 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
-import yaml
 
-from townlet.config.bac_options import BaCOptions
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
-from townlet.config.training_v2_config import TrainingV2Config
 from townlet.exploration import rng_custody
 from townlet.exploration import world_curiosity_state as world_state
 from townlet.exploration.epsilon_greedy import EpsilonGreedyExploration
@@ -37,12 +35,13 @@ from townlet.exploration.world_curiosity_state import (
 
 def _policy() -> ResolvedExplorationPolicy:
     root = Path(__file__).resolve().parents[4]
-    directory = root / "configs/test/token_set_smoke/levels/L0_test"
-    training = yaml.safe_load((directory / "training.yaml").read_text())["training"]
-    drive = yaml.safe_load((directory / "drive.yaml").read_text())["drive"]["intrinsic"]
-    drive["strategy"] = "none"
-    options = BaCOptions.model_validate({"curiosity_scope": {"scope": "per_world", "seed_policy": "world_id_derived_v1"}})
-    return resolve_exploration_policy(IntrinsicStrategyConfig.model_validate(drive), TrainingV2Config.model_validate(training), options)
+    level = root / "configs/test/token_set_smoke/levels/L0_test"
+    return resolve_exploration_policy(
+        declare_intrinsic("count_based", scope="per_world"),
+        behaviour=learner_dto(level).behaviour,
+        worlds=run_dto(level).identity.worlds,
+        max_episode_length=yaml_document(level / "curriculum.yaml")["curriculum"]["episode"]["time_limit"],
+    )
 
 
 def _descriptor(policy: ResolvedExplorationPolicy, ids: tuple[str, ...]) -> WorldCuriosityDescriptor:
@@ -99,7 +98,7 @@ def binding() -> tuple[ResolvedExplorationPolicy, WorldCuriosityDescriptor, Worl
 def test_binding_fixture_prerequisite(binding: tuple[Any, ...]) -> None:
     """All real fixtures and lifecycle succeed independently of the new method."""
     policy, descriptor, rng = binding
-    assert policy.strategy == "none" and policy.curiosity_scope == "per_world"
+    assert policy.strategy == "count_based" and policy.curiosity_scope == "per_world"
     assert WorldCuriosityDescriptor.from_dict(descriptor.to_dict()) == descriptor
     before = rng.snapshot()
     ambient = _ambient(())
@@ -286,7 +285,6 @@ def test_binding_refuses_mismatch_before_draws(binding: tuple[Any, ...], probe: 
         expected = replace(
             descriptor,
             scope="shared",
-            seed_policy="legacy_shared_v1",
             service_clock_unit="vector_tick",
             guarantee="shared_population_state",
             seeds={},

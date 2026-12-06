@@ -1,8 +1,0 @@
-{
-  "nodeid": "tests/test_townlet/regressions/bac/test_native_aux_state.py::test_real_curriculum_plan_stages_without_publication",
-  "phase": "call",
-  "outcome": "failed",
-  "worker": "controller",
-  "longrepr": "E   RuntimeError: Unrelated same-thread RNG reentry is forbidden",
-  "candidate_tree": "34d6bace9a1ac608da2516cbf7a8475460e7b37f"
-}

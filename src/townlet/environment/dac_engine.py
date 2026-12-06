@@ -15,7 +15,9 @@ Design:
 - Intrinsic weight modulation for crisis suppression
 
 Formula:
-    total_reward = extrinsic + (intrinsic * runtime_intrinsic_scale * effective_intrinsic_weight) + shaping
+    total_reward = compose(extrinsic + (intrinsic * runtime_intrinsic_scale * effective_intrinsic_weight) + shaping)
+
+``compose`` is the drive's ``composition`` block: tanh when ``normalize``, then the ``clip`` interval.
 
 Where:
     effective_intrinsic_weight = base_weight * modifier1 * modifier2 * ...
@@ -26,6 +28,7 @@ from collections.abc import Callable
 import torch
 
 from townlet.config.drive_as_code import DriveAsCodeConfig
+from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.vfs.registry import VariableRegistry
 
 
@@ -44,6 +47,8 @@ class DACEngine:
         ...     vfs_registry=vfs_registry,
         ...     device=torch.device("cpu"),
         ...     num_agents=4,
+        ...     bar_index_map=bar_index_map,
+        ...     level_name=level_name,
         ... )
         >>> total_rewards, intrinsic_weights, components = engine.calculate_rewards(
         ...     step_counts=step_counts,
@@ -61,6 +66,8 @@ class DACEngine:
         device: torch.device,
         num_agents: int,
         bar_index_map: dict[str, int],
+        *,
+        level_name: str,
     ):
         """Initialize DAC engine.
 
@@ -69,6 +76,7 @@ class DACEngine:
             vfs_registry: VFS runtime registry for variable access
             device: PyTorch device (cpu or cuda)
             num_agents: Number of agents in population
+            level_name: Compiled level owning this drive, used in reward diagnostics
             bar_index_map: Mapping from bar ID to meters tensor index (from universe metadata)
         """
         self.dac_config = dac_config
@@ -76,6 +84,7 @@ class DACEngine:
         self.device = device
         self.num_agents = num_agents
         self.bar_index_map = bar_index_map
+        self.level_name = level_name
         self.vfs_reader = "engine"  # DAC reads as engine, not agent
 
         # Compile modifiers into lookup tables
@@ -86,10 +95,6 @@ class DACEngine:
 
         # Compile shaping bonuses
         self.shaping_fns = self._compile_shaping()
-
-        # Logging
-        self.log_components = dac_config.composition.log_components
-        self.log_modifiers = dac_config.composition.log_modifiers
 
     def _compile_modifiers(self) -> dict[str, Callable]:
         """Compile modifiers into efficient lookup functions.
@@ -131,14 +136,12 @@ class DACEngine:
                             "drive.yaml modifiers must declare one or the other."
                         )
 
-                    # Evaluate ranges using torch.where for GPU efficiency
-                    # Start with the final configured range as the base case.
-                    multiplier = torch.full_like(source_value, ranges[-1].multiplier, dtype=torch.float32)
-
-                    # Walk ranges in reverse using nested torch.where.
-                    for r in reversed(ranges[:-1]):
-                        condition = (source_value >= r.min) & (source_value < r.max)
-                        multiplier = torch.where(condition, r.multiplier, multiplier)
+                    # The ranges are contiguous over [0, 1] (ModifierConfig), so each one's lower
+                    # bound decides: a value below the lowest range takes the lowest range's
+                    # multiplier, a value above the top range the top's.
+                    multiplier = torch.full_like(source_value, ranges[0].multiplier, dtype=torch.float32)
+                    for r in ranges[1:]:
+                        multiplier = torch.where(source_value >= r.min, r.multiplier, multiplier)
 
                     return multiplier
 
@@ -151,301 +154,110 @@ class DACEngine:
     def _compile_extrinsic(self) -> Callable:
         """Compile extrinsic strategy into computation function.
 
+        Each strategy contributes its own formula; the listed modifiers and the done mask
+        apply to every strategy the same way.
+
         Returns:
             Function that computes extrinsic rewards [num_agents]
         """
         strategy = self.dac_config.extrinsic
+        formula = self._extrinsic_formula()
+        modifier_fns = [self.modifiers[name] for name in strategy.apply_modifiers]
+
+        def compute_extrinsic(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
+            reward = formula(meters).to(device=self.device, dtype=torch.float32)
+            for modifier_fn in modifier_fns:
+                reward = reward * modifier_fn(meters)
+            # Dead agents get 0.0
+            return torch.where(dones, torch.zeros_like(reward), reward)
+
+        return compute_extrinsic
+
+    def _extrinsic_formula(self) -> Callable[[torch.Tensor], torch.Tensor]:
+        """The strategy's own formula over normalized meters, before modifiers and the done mask."""
+        strategy = self.dac_config.extrinsic
+
+        def constant(value: float) -> torch.Tensor:
+            return torch.full((self.num_agents,), value, device=self.device, dtype=torch.float32)
 
         if strategy.type == "multiplicative":
-            # reward = base * bar1 * bar2 * ...
-            base = getattr(strategy, "base", None) or 1.0
-            bar_ids = getattr(strategy, "bars", [])
 
-            def compute_multiplicative(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Multiplicative: reward = base * product(bars)"""
-                # Start with base
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # Multiply by each bar
-                for bar_id in bar_ids:
-                    bar_idx = self._get_bar_index(bar_id)
-                    reward = reward * meters[:, bar_idx]
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
+            def multiplicative(meters: torch.Tensor) -> torch.Tensor:
+                reward = constant(strategy.base)
+                for bar in strategy.bars:
+                    reward = reward * meters[:, self._get_bar_index(bar)]
                 return reward
 
-            return compute_multiplicative
+            return multiplicative
 
-        elif strategy.type == "constant_base_with_shaped_bonus":
-            base_reward = getattr(strategy, "base_reward", None) or 1.0
-            bar_bonuses = getattr(strategy, "bar_bonuses", [])
-            variable_bonuses = getattr(strategy, "variable_bonuses", [])
+        if strategy.type == "constant_base_with_shaped_bonus":
 
-            def compute_constant_base(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Constant base + shaped bonuses."""
-                reward = torch.full((self.num_agents,), base_reward, device=self.device, dtype=torch.float32)
-
-                # Bar bonuses: bonus = scale * (bar_value - center)
-                for bonus_config in bar_bonuses:
-                    bar_idx = self._get_bar_index(bonus_config.bar)
-                    bar_value = meters[:, bar_idx]
-                    bonus = bonus_config.scale * (bar_value - bonus_config.center)
-                    reward = reward + bonus
-
-                # VFS variable bonuses: bonus = weight * var_value
-                for var_bonus_config in variable_bonuses:
-                    var_value = self.vfs_registry.get(var_bonus_config.variable, reader=self.vfs_reader)
-                    bonus = var_bonus_config.weight * var_value
-                    reward = reward + bonus
-
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
+            def constant_base(meters: torch.Tensor) -> torch.Tensor:
+                reward = constant(strategy.base_reward)
+                for bar_bonus in strategy.bar_bonuses:
+                    reward = reward + bar_bonus.scale * (meters[:, self._get_bar_index(bar_bonus.bar)] - bar_bonus.center)
+                for variable_bonus in strategy.variable_bonuses:
+                    reward = reward + variable_bonus.weight * self.vfs_registry.get(variable_bonus.variable, reader=self.vfs_reader)
                 return reward
 
-            return compute_constant_base
+            return constant_base
 
-        elif strategy.type == "additive_unweighted":
-            # reward = base + sum(bars)
-            base = getattr(strategy, "base", None) or 0.0
-            bar_ids = getattr(strategy, "bars", [])
+        if strategy.type == "additive_unweighted":
 
-            def compute_additive(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Additive unweighted: reward = base + sum(bars)"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # Sum all bars
-                for bar_id in bar_ids:
-                    bar_idx = self._get_bar_index(bar_id)
-                    reward = reward + meters[:, bar_idx]
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
+            def additive(meters: torch.Tensor) -> torch.Tensor:
+                reward = constant(strategy.base)
+                for bar in strategy.bars:
+                    reward = reward + meters[:, self._get_bar_index(bar)]
                 return reward
 
-            return compute_additive
+            return additive
 
-        elif strategy.type == "weighted_sum":
-            # reward = sum(weight_i * bar_i) using bar_bonuses for weights
-            # (center is ignored, scale is the weight)
-            base = getattr(strategy, "base", None) or 0.0
-            bar_bonuses = getattr(strategy, "bar_bonuses", [])
+        if strategy.type == "weighted_sum":
 
-            def compute_weighted_sum(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Weighted sum: reward = sum(weight_i * bar_i)"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # Add weighted bars (using scale as weight, ignoring center)
-                for bonus_config in bar_bonuses:
-                    bar_idx = self._get_bar_index(bonus_config.bar)
-                    bar_value = meters[:, bar_idx]
-                    weighted_value = bonus_config.scale * bar_value
-                    reward = reward + weighted_value
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
+            def weighted_sum(meters: torch.Tensor) -> torch.Tensor:
+                reward = constant(strategy.base)
+                for term in strategy.bar_bonuses:
+                    reward = reward + term.scale * meters[:, self._get_bar_index(term.bar)]
                 return reward
 
-            return compute_weighted_sum
+            return weighted_sum
 
-        elif strategy.type == "polynomial":
-            # reward = sum(weight_i * bar_i^exponent_i)
-            # Using bar_bonuses: scale=weight, center=exponent
-            base = getattr(strategy, "base", None) or 0.0
-            bar_bonuses = getattr(strategy, "bar_bonuses", [])
+        if strategy.type == "polynomial":
 
-            def compute_polynomial(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Polynomial: reward = sum(weight_i * bar_i^exponent_i)"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # Add polynomial terms (scale=weight, center=exponent)
-                for bonus_config in bar_bonuses:
-                    bar_idx = self._get_bar_index(bonus_config.bar)
-                    bar_value = meters[:, bar_idx]
-                    exponent = bonus_config.center
-                    weight = bonus_config.scale
+            def polynomial(meters: torch.Tensor) -> torch.Tensor:
+                reward = constant(strategy.base)
+                for term in strategy.bar_bonuses:
                     # CRIT-01: Clamp to non-negative to prevent NaN from negative^fractional
-                    bar_value_safe = torch.clamp(bar_value, min=0.0)
-                    term = weight * torch.pow(bar_value_safe, exponent)
-                    reward = reward + term
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
+                    bar_value = torch.clamp(meters[:, self._get_bar_index(term.bar)], min=0.0)
+                    reward = reward + term.scale * torch.pow(bar_value, term.center)
                 return reward
 
-            return compute_polynomial
+            return polynomial
 
-        elif strategy.type == "threshold_based":
-            # reward = base + sum(bonuses if bar >= threshold)
-            base = getattr(strategy, "base", None) or 0.0
-            bar_bonuses = getattr(strategy, "bar_bonuses", [])
+        if strategy.type == "threshold_based":
 
-            def compute_threshold(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Threshold-based: bonus when bar crosses threshold"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # Add threshold bonuses (center=threshold, scale=bonus)
-                for bonus_config in bar_bonuses:
-                    bar_idx = self._get_bar_index(bonus_config.bar)
-                    bar_value = meters[:, bar_idx]
-                    threshold = bonus_config.center
-                    bonus = bonus_config.scale
-
-                    # Apply bonus where bar >= threshold
-                    above_threshold = bar_value >= threshold
-                    reward = reward + torch.where(above_threshold, bonus, 0.0)
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
+            def threshold_based(meters: torch.Tensor) -> torch.Tensor:
+                reward = constant(strategy.base)
+                for term in strategy.bar_bonuses:
+                    reward = reward + torch.where(meters[:, self._get_bar_index(term.bar)] >= term.center, term.scale, 0.0)
                 return reward
 
-            return compute_threshold
+            return threshold_based
 
-        elif strategy.type == "aggregation":
-            # reward = base + min(bars)  (simplified - always uses min)
-            # Full implementation would have operation field (min/max/mean/product)
-            base = getattr(strategy, "base", None) or 0.0
-            bar_ids = getattr(strategy, "bars", [])
+        if strategy.type == "aggregation":
 
-            def compute_aggregation(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Aggregation: reward = base + min(bars)"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
+            def aggregation(meters: torch.Tensor) -> torch.Tensor:
+                bar_values = torch.stack([meters[:, self._get_bar_index(bar)] for bar in strategy.bars], dim=1)
+                return constant(strategy.base) + torch.min(bar_values, dim=1).values
 
-                if bar_ids:
-                    # Stack bars for aggregation: [num_agents, num_bars]
-                    bar_values = torch.stack([meters[:, self._get_bar_index(bar_id)] for bar_id in bar_ids], dim=1)
+            return aggregation
 
-                    # Apply min aggregation (could be extended to max/mean/product)
-                    aggregated = torch.min(bar_values, dim=1).values
-                    reward = reward + aggregated
+        if strategy.type == "vfs_variable":
 
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
+            def vfs_variable(meters: torch.Tensor) -> torch.Tensor:
+                return self.vfs_registry.get(strategy.variable, reader=self.vfs_reader)
 
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
-                return reward
-
-            return compute_aggregation
-
-        elif strategy.type == "vfs_variable":
-            # reward = sum(weight_i * vfs[variable_i])
-            base = getattr(strategy, "base", None) or 0.0
-            variable_bonuses = getattr(strategy, "variable_bonuses", [])
-
-            def compute_vfs_variable(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """VFS variable: reward from VFS-computed values (escape hatch)"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # Add weighted VFS variables
-                for bonus_config in variable_bonuses:
-                    var_value = self.vfs_registry.get(bonus_config.variable, reader=self.vfs_reader)
-                    weighted_value = bonus_config.weight * var_value
-                    reward = reward + weighted_value
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
-                return reward
-
-            return compute_vfs_variable
-
-        elif strategy.type == "hybrid":
-            # Simplified hybrid: base + weighted bars with optional centering
-            # Full implementation would compose multiple sub-strategies
-            base = getattr(strategy, "base", None) or 0.0
-            bar_bonuses = getattr(strategy, "bar_bonuses", [])
-
-            def compute_hybrid(meters: torch.Tensor, dones: torch.Tensor) -> torch.Tensor:
-                """Hybrid: combine multiple approaches (simplified version)"""
-                reward = torch.full((self.num_agents,), base, device=self.device, dtype=torch.float32)
-
-                # For each bar bonus, apply weighted calculation
-                # If center is 0.0, treat as linear weight
-                # If center is non-zero, treat as shaped bonus (value - center)
-                for bonus_config in bar_bonuses:
-                    bar_idx = self._get_bar_index(bonus_config.bar)
-                    bar_value = meters[:, bar_idx]
-
-                    if abs(bonus_config.center) < 1e-6:
-                        # Linear weight (center ≈ 0)
-                        term = bonus_config.scale * bar_value
-                    else:
-                        # Shaped bonus (value - center)
-                        term = bonus_config.scale * (bar_value - bonus_config.center)
-
-                    reward = reward + term
-
-                # Apply modifiers
-                for modifier_name in getattr(strategy, "apply_modifiers", []):
-                    if modifier_name in self.modifiers:
-                        modifier_fn = self.modifiers[modifier_name]
-                        multiplier = modifier_fn(meters)
-                        reward = reward * multiplier
-
-                # Dead agents get 0.0
-                reward = torch.where(dones, torch.zeros_like(reward), reward)
-
-                return reward
-
-            return compute_hybrid
+            return vfs_variable
 
         raise ValueError(f"Unsupported extrinsic strategy: {strategy.type!r}")
 
@@ -467,22 +279,12 @@ class DACEngine:
 
                     def compute_approach_reward(**kwargs) -> torch.Tensor:
                         """Compute approach reward bonus for all agents."""
-                        # Extract kwargs
-                        agent_positions = kwargs.get("agent_positions")
-                        affordance_positions = kwargs.get("affordance_positions", {})
+                        # The compiler refuses an approach target the level does not deploy,
+                        # so the target always has a position here.
+                        agent_positions = kwargs["agent_positions"]
+                        target_pos = kwargs["affordance_layout"][target_affordance]
 
-                        # Initialize bonus to zeros
-                        bonus = torch.zeros(self.num_agents, device=self.device)
-
-                        # Check if target affordance exists
-                        if target_affordance not in affordance_positions:
-                            return bonus
-
-                        # Get target position
-                        target_pos = affordance_positions[target_affordance]
-
-                        # Calculate distances using Euclidean norm
-                        distances = torch.norm(agent_positions - target_pos, dim=1)
+                        distances = kwargs["substrate"].compute_distance(agent_positions, target_pos)
 
                         # Compute bonus: weight * (1.0 - distance / max_distance), clamped to [0, weight]
                         bonus = weight * (1.0 - distances / max_distance)
@@ -502,26 +304,12 @@ class DACEngine:
 
                     def compute_completion_bonus(**kwargs) -> torch.Tensor:
                         """Compute completion bonus for all agents."""
-                        # Extract kwargs
-                        last_action_affordance = kwargs.get("last_action_affordance")
-
-                        # Initialize bonus to zeros
-                        bonus = torch.zeros(self.num_agents, device=self.device)
-
-                        # Null check for missing kwarg
-                        if last_action_affordance is None:
-                            return bonus
-
-                        # Vectorize the comparison using list comprehension + tensor creation
-                        # Note: Can't fully vectorize string comparison, but keep it minimal
-                        matches: torch.Tensor = torch.tensor(
-                            [1.0 if aff == target_affordance else 0.0 for aff in last_action_affordance],
+                        completed = kwargs["completed_interactions"]
+                        return torch.tensor(
+                            [weight if completed.get(lane) == target_affordance else 0.0 for lane in range(self.num_agents)],
                             device=self.device,
                             dtype=torch.float32,
                         )
-                        bonus = weight * matches
-
-                        return torch.as_tensor(bonus)
 
                     return compute_completion_bonus
 
@@ -666,13 +454,10 @@ class DACEngine:
 
                     def compute_timing_bonus(**kwargs) -> torch.Tensor:
                         """Compute timing bonus for all agents."""
-                        # Extract kwargs
-                        current_hour = kwargs.get("current_hour")
-                        last_action_affordance = kwargs.get("last_action_affordance")
-
-                        # Null checks - require BOTH kwargs
-                        if current_hour is None or last_action_affordance is None:
-                            return torch.zeros(self.num_agents, device=self.device)
+                        # The compiler refuses a timing bonus on a level without a clock,
+                        # so the hour is always supplied here.
+                        current_hour = kwargs["current_hour"]
+                        last_action_affordance = kwargs["last_action_affordance"]
 
                         # Initialize bonus to zeros
                         bonus = torch.zeros(self.num_agents, device=self.device)
@@ -854,6 +639,8 @@ class DACEngine:
         intrinsic_raw: torch.Tensor,
         *,
         runtime_intrinsic_scale: torch.Tensor,
+        terminal_reward: torch.Tensor,
+        terminal_fired: torch.Tensor,
         **kwargs,
     ) -> tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
         """Calculate total rewards with DAC.
@@ -868,7 +655,7 @@ class DACEngine:
             runtime_intrinsic_scale: [num_agents] finite nonnegative float32 runtime factors on the engine device
             **kwargs: Additional context (positions, affordance states, etc.)
                 - agent_positions: torch.Tensor (num_agents, ndims)
-                - affordance_positions: dict[str, torch.Tensor]
+                - affordance_layout: AffordanceLayout
                 - last_action_affordance: list[str | None]
                 - affordance_streak: dict[str, torch.Tensor]
                 - unique_affordances_used: torch.Tensor
@@ -883,7 +670,7 @@ class DACEngine:
         Raises:
             RuntimeError: If input tensors are on different device than DACEngine
             TypeError: If runtime_intrinsic_scale is not a float32 tensor
-            ValueError: If runtime_intrinsic_scale has invalid shape or values
+            ValueError: If runtime_intrinsic_scale is invalid or the reward ledger contains non-finite values
         """
 
         if not isinstance(runtime_intrinsic_scale, torch.Tensor):
@@ -920,9 +707,6 @@ class DACEngine:
             )
         if not _same_device(runtime_intrinsic_scale.device, self.device):
             raise RuntimeError(f"runtime_intrinsic_scale on {runtime_intrinsic_scale.device} but DACEngine on {self.device}")
-        if not torch.isfinite(runtime_intrinsic_scale).all() or (runtime_intrinsic_scale < 0).any():
-            raise ValueError("runtime_intrinsic_scale must contain only finite nonnegative values")
-
         # 1. Compute extrinsic reward
         extrinsic = self.extrinsic_fn(meters=meters, dones=dones)
 
@@ -931,19 +715,15 @@ class DACEngine:
         runtime_scale = runtime_intrinsic_scale.clone()
 
         # Apply the runtime factor exactly once, independently of the authored drive base.
-        base_weight = self.dac_config.intrinsic.base_weight
-        intrinsic = intrinsic_raw_copy * runtime_scale * base_weight
-
-        # Apply modifiers (only those listed in apply_modifiers)
         intrinsic_weight = torch.ones(self.num_agents, device=self.device)
-        for modifier_name in self.dac_config.intrinsic.apply_modifiers:
-            if modifier_name in self.modifiers:
-                modifier_fn = self.modifiers[modifier_name]
-                multiplier = modifier_fn(meters)
-                intrinsic_weight = intrinsic_weight * multiplier
-
-        # Apply modifiers to intrinsic rewards
-        intrinsic = intrinsic * intrinsic_weight
+        selected = self.dac_config.intrinsic
+        if selected.strategy == "none":
+            intrinsic = torch.zeros_like(intrinsic_raw_copy)
+        else:
+            intrinsic = intrinsic_raw_copy * runtime_scale * selected.base_weight
+            for modifier_name in selected.apply_modifiers:
+                intrinsic_weight = intrinsic_weight * self.modifiers[modifier_name](meters)
+            intrinsic = intrinsic * intrinsic_weight
 
         # Dead agents get 0.0 intrinsic
         intrinsic = torch.where(dones, torch.zeros_like(intrinsic), intrinsic)
@@ -957,21 +737,51 @@ class DACEngine:
         # Dead agents get 0.0 shaping
         shaping_total = torch.where(dones, torch.zeros_like(shaping_total), shaping_total)
 
-        # 4. Compose total reward
-        total_reward = extrinsic + intrinsic + shaping_total
+        # 4. Compose total reward: sum, then the authored composition (normalize, then clip).
+        # The ordinary reward is zero on done lanes. Only the current terminal payment bypasses composition.
+        component_sum = extrinsic + intrinsic + shaping_total
+        total_reward = component_sum
+        composition = self.dac_config.composition
+        if composition.normalize:
+            total_reward = torch.tanh(total_reward)
+        if composition.clip is not None:
+            total_reward = torch.clamp(total_reward, min=composition.clip.min, max=composition.clip.max)
+        total_reward = torch.where(dones, terminal_reward, total_reward)
+        extrinsic = torch.where(terminal_fired, terminal_reward, extrinsic)
 
         # 5. Build components dict for logging
         # intrinsic_raw: before modifier application (base_weight applied, not modifiers)
         # intrinsic: runtime-scaled, drive-weighted and terminal-masked contribution
-        intrinsic_raw_weighted = intrinsic_raw_copy * base_weight
+        intrinsic_raw_weighted = (
+            torch.zeros_like(intrinsic_raw_copy) if selected.strategy == "none" else intrinsic_raw_copy * selected.base_weight
+        )
 
+        # Account from the individual contributors, not the rounded float32 sum
+        # used by the policy. Keep the subtraction and its consumers in float64.
+        extrinsic_ledger, intrinsic_ledger, shaping_ledger = extrinsic.double(), intrinsic.double(), shaping_total.double()
+        rows = torch.stack((total_reward, extrinsic_ledger, intrinsic_ledger, shaping_ledger), dim=1)
+        residual = total_reward.double() - (extrinsic_ledger + intrinsic_ledger + shaping_ledger)
+        finite = torch.isfinite(rows).all(dim=1) & torch.isfinite(residual) & torch.isfinite(intrinsic_raw) & torch.isfinite(runtime_scale)
+        # Reuse the runtime-scale validation's host check. Inspect lane values only on refusal.
+        if bool((~finite | (runtime_scale < 0)).any()):
+            invalid = (~finite).nonzero().flatten()
+            if invalid.numel():
+                lane = int(invalid[0])
+                delivered, e, i, s = rows[lane].tolist()
+                raise NonFiniteRewardError(
+                    f"Level {self.level_name!r} drive {self.dac_config.extrinsic.type!r} lane {lane}: "
+                    f"non-finite reward ledger (delivered={delivered!r}, extrinsic={e!r}, intrinsic={i!r}, shaping={s!r}, "
+                    f"provider_raw={float(intrinsic_raw[lane])!r}, runtime_intrinsic_scale={float(runtime_scale[lane])!r})"
+                )
+            raise ValueError("runtime_intrinsic_scale must contain only finite nonnegative values")
         components = {
-            "extrinsic": extrinsic,
-            "intrinsic": intrinsic,
+            "extrinsic": extrinsic_ledger,
+            "intrinsic": intrinsic_ledger,
             "intrinsic_raw": intrinsic_raw_weighted,  # Before modifiers, after base_weight
             "provider_intrinsic_raw": intrinsic_raw_copy,
             "runtime_intrinsic_scale": runtime_scale,
-            "shaping": shaping_total,
+            "shaping": shaping_ledger,
+            # Includes the rounding of the delivered reward as well as normalize/clip.
+            "composition": residual,
         }
-
         return total_reward, intrinsic_weight, components

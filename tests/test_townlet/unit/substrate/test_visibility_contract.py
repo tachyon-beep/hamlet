@@ -35,15 +35,28 @@ BOUNDARIES = ("clamp", "wrap", "bounce", "sticky")
 
 
 def _grid2d(boundary: str, *, metric: str = "manhattan") -> Grid2DSubstrate:
-    return Grid2DSubstrate(width=8, height=8, boundary=boundary, distance_metric=metric)
+    return Grid2DSubstrate(
+        width=8, height=8, boundaries=(boundary,) * 2, distance_metric=metric, topology="square", enable_diagonals=True, blocked=()
+    )
 
 
 def _grid3d(boundary: str, *, metric: str = "manhattan") -> Grid3DSubstrate:
-    return Grid3DSubstrate(width=8, height=8, depth=3, boundary=boundary, distance_metric=metric)
+    return Grid3DSubstrate(
+        width=8,
+        height=8,
+        depth=3,
+        boundaries=(boundary,) * 3,
+        distance_metric=metric,
+        topology="cubic",
+        enable_diagonals=True,
+        blocked=(),
+    )
 
 
 def _gridnd(boundary: str, *, metric: str = "manhattan") -> GridNDSubstrate:
-    return GridNDSubstrate(dimension_sizes=[5, 5, 5, 5], boundary=boundary, distance_metric=metric)
+    return GridNDSubstrate(
+        dimension_sizes=[5, 5, 5, 5], boundaries=(boundary,) * 4, distance_metric=metric, topology="hypercube", blocked=()
+    )
 
 
 def _continuous(boundary: str, *, metric: str = "euclidean") -> ContinuousSubstrate:
@@ -53,7 +66,6 @@ def _continuous(boundary: str, *, metric: str = "euclidean") -> ContinuousSubstr
         boundary=boundary,
         movement_delta=0.5,
         interaction_radius=1.0,
-        action_discretization={"num_directions": 8, "num_magnitudes": 3},
         distance_metric=metric,
     )
 
@@ -159,7 +171,13 @@ class TestGridNDPartialObservability:
     """GridND visibility is rank-independent and has no raster-window contract."""
 
     def test_six_dimensional_visibility_uses_every_axis(self):
-        substrate = GridNDSubstrate(dimension_sizes=[5] * 6, boundary="clamp", distance_metric="manhattan")
+        substrate = GridNDSubstrate(
+            dimension_sizes=[5] * 6,
+            boundaries=("clamp",) * len([5] * 6),
+            distance_metric="manhattan",
+            topology="hypercube",
+            blocked=(),
+        )
         self_pos = torch.zeros((1, 6), dtype=torch.long)
         entities = torch.tensor([[1, 1, 0, 0, 0, 0], [1, 1, 1, 0, 0, 0]], dtype=torch.long)
         assert substrate.visible(self_pos, entities, 0.5).tolist() == [[True, False]]

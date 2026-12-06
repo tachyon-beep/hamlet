@@ -49,13 +49,11 @@ Input: same as impact_radius plus `group_by?`, `include_federation?`.
 `data.items[]`: `{entity, priority: P1|P2|P3|unknown, reason: changed|downstream|risk_enriched|requirement_enriched,
 depth, why, suggested_verification: [{kind, command}], enrichment: {work, risk, governance, requirements}}`.
 Changed entities are always present (reason `changed`); downstream is added when a
-snapshot exists. `data.next_actions.filigree[]` holds *candidate* work — warpline
-files nothing.
+snapshot exists.
 
 ## `warpline_edge_snapshot_capture` / `capture_snapshot` — `warpline.edge_snapshot.v1`
 
 Input: `{repo, commit?, mode?: full|changed_only, changed_refs?, if_stale_after?, max_entities?, dry_run?, idempotency_key?}`.
-(No `loomweave_command` — that is server/project config.)
 
 `data`: `{snapshot_id, commit_sha, source, source_version, completeness: FULL|DELTA|SKIPPED,
 entities, edges, failed_entities, idempotency: created|already_current|dry_run}`.

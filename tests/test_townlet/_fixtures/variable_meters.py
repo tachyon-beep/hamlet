@@ -368,10 +368,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
     with open(config_4m / "variables.yaml", "w") as f:
         yaml.safe_dump(vfs_config, f, sort_keys=False)
 
-    # NOTE: v2.1 TrainingV2Config forbids extra fields, so we no longer
-    # patch allow_unfeasible_universe into training.yaml here. Feasibility
-    # checks should be satisfied by the constructed packs.
-
     return config_4m
 
 
@@ -595,9 +591,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
 
     with open(config_12m / "variables.yaml", "w") as f:
         yaml.safe_dump(vfs_config, f, sort_keys=False)
-
-    # NOTE: v2.1 TrainingV2Config forbids extra fields, so we no longer
-    # patch allow_unfeasible_universe into training.yaml here.
 
     return config_12m
 

@@ -19,30 +19,16 @@ Teaching Value:
 Status: Ready for integration with vectorized_env.py
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Any, cast
 
 import torch
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig
-from townlet.effects.compiler import CommandCompiler
 from townlet.effects.executor import CommandExecutor, ExecutionContext
-from townlet.effects.parser import CommandParser
-from townlet.effects.schema import CommandNode
+from townlet.effects.programs import CompiledAffordance
 from townlet.environment.action_executor import clamp_rows
 from townlet.environment.null_managers import NullItemManager
-from townlet.vfs.namespace import INTERACTION_PIPELINE, CommandSymbols
-
-
-@dataclass
-class CompiledAffordance:
-    """Pre-compiled Effects commands for affordance lifecycle stages."""
-
-    on_start: list[CommandNode]
-    per_tick: list[CommandNode]
-    on_completion: list[CommandNode]
-    on_early_exit: list[CommandNode]
-    on_failure: list[CommandNode]
 
 
 class AffordanceEngine:
@@ -61,11 +47,11 @@ class AffordanceEngine:
         meter_name_to_idx: dict[str, int],
         modulation_program: Any | None = None,
         vfs_registry: Any | None = None,  # NEW: VFS registry for Effects
-        command_symbols: CommandSymbols | None = None,
         command_executor: CommandExecutor | None = None,  # NEW: Effects executor
         effect_manager: Any | None = None,  # NEW: EffectManager required for Effects commands
         item_manager: Any | None = None,  # NEW: ItemManager required for spawn_item
         *,
+        programs: Mapping[str, CompiledAffordance],
         meter_bounds_min: torch.Tensor,
         meter_bounds_max: torch.Tensor,
     ):
@@ -79,7 +65,7 @@ class AffordanceEngine:
             meter_name_to_idx: Mapping of meter names to indices (from bars_config)
             modulation_program: Compiled VTC modulation program for affordance effectiveness
             vfs_registry: VFS registry for Effects system (optional)
-            command_symbols: The namespace and inlinable expressions interactions compile against (optional)
+            programs: Lowered interaction programs keyed by affordance id
             command_executor: Effects command executor (optional)
             meter_bounds_min: Declared per-meter floors, shape [meter_count]. Required.
             meter_bounds_max: Declared per-meter ceilings, shape [meter_count]. Required.
@@ -106,38 +92,7 @@ class AffordanceEngine:
         # Build lookup maps
         self._build_lookup_maps()
 
-        # Compile affordance Effects commands at startup (CRITICAL: Performance)
-        self.compiled_affordances: dict[str, CompiledAffordance] = {}
-
-        if command_executor is not None and command_symbols is not None:
-            parser = CommandParser()
-            compiler = CommandCompiler(
-                command_symbols.namespace,
-                context=INTERACTION_PIPELINE,
-                time_enabled=command_symbols.time_enabled,
-                expressions=command_symbols.expressions,
-            )
-
-            for affordance in affordance_config:
-                compiled = CompiledAffordance(
-                    on_start=[],
-                    per_tick=[],
-                    on_completion=[],
-                    on_early_exit=[],
-                    on_failure=[],
-                )
-
-                for stage in ["on_start", "per_tick", "on_completion", "on_early_exit", "on_failure"]:
-                    commands = affordance.interactions.get(stage, [])
-                    if commands:
-                        command_nodes = parser.parse_commands(commands)
-                        compiled_commands = compiler.compile_commands(command_nodes)
-                        setattr(compiled, stage, compiled_commands)
-
-                self.compiled_affordances[affordance.name] = compiled
-
-        # Pre-compute tensors for common operations (future optimization)
-        # For now, we compute on-the-fly for clarity
+        self.compiled_affordances = programs
 
     def _build_lookup_maps(self) -> None:
         """

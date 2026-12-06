@@ -1,8 +1,0 @@
-{
-  "sha": "e9ac0ddee6e3364480ff89ab397dd9e6f577ed9d",
-  "candidate_tree": "ff03cf36c2a5ed09431454418374f2b0e3ea068d",
-  "module": "/home/john/hamlet/runs/pw04-step1/nyx-approved-ruff-pHfZMkUj/source/src/townlet/__init__.py",
-  "worker": "gw0",
-  "torch": "2.11.0+cu130",
-  "threads": 1
-}

@@ -1,0 +1,200 @@
+"""Current native checkpoint requests, numeric publication identity and boundary agreement."""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Literal, cast
+
+LoadMode = Literal["learned_fresh_episode", "inference", "cross_universe_transfer"]
+SaveReason = Literal["capture", "periodic", "final", "manual"]
+MODE_GUARANTEES = (
+    ("learned_fresh_episode", "restore_native_completed_or_initial_boundary"),
+    ("inference", "read_current_policy_without_training_restore"),
+    ("cross_universe_transfer", "validate_source_for_explicit_target_policy"),
+)
+
+
+def load_mode(value: object) -> LoadMode:
+    if type(value) is not str or value not in dict(MODE_GUARANTEES):
+        raise ValueError("request exactly one current checkpoint load mode")
+    return cast(LoadMode, value)
+
+
+def check_run_id(value: Any) -> str:
+    if type(value) is not str or not value:
+        raise ValueError("checkpoint run_id must be a nonempty string")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("checkpoint run_id must be valid UTF-8") from exc
+    return value
+
+
+def _number(value: Any, name: str) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError(f"invalid checkpoint {name}")
+    return value
+
+
+def digest_identity(value: Any, name: str) -> str:
+    if type(value) is not str or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+        raise ValueError(f"invalid checkpoint {name}")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class CheckpointBoundary:
+    last_completed_episode: int | None
+    next_episode: int
+    completed_batch_episodes: int
+    checkpoint_sequence: int
+    save_reason: SaveReason
+    mode: LoadMode
+
+    @classmethod
+    def from_native(cls, checkpoint: Mapping[str, Any], *, checkpoint_sequence: int, save_reason: SaveReason) -> CheckpointBoundary:
+        try:
+            boundary = checkpoint["native_boundary"]
+            world = boundary["world_state"]
+            kind = world["kind"]
+            if kind != boundary["kind"] or kind not in ("INITIAL", "COMPLETED"):
+                raise ValueError("invalid checkpoint boundary kind")
+            next_episode = _number(world["next_batch_episode"], "world next episode")
+            completed = _number(checkpoint["population_state"]["clock_ledger"]["completed_batch_episodes"], "completed batches")
+            episode = _number(checkpoint["episode"], "episode")
+            if episode != next_episode or completed != next_episode:
+                raise ValueError("checkpoint boundary disagrees with world or population")
+            last = world["completed_boundary_key"]
+            closed = world["last_closed_episode"]
+            if kind == "INITIAL":
+                if next_episode or last is not None or closed is not None:
+                    raise ValueError("initial checkpoint claims a completed episode")
+            elif (
+                next_episode == 0
+                or _number(last, "completed boundary") != next_episode - 1
+                or _number(closed["batch_episode"], "last closure") != last
+            ):
+                raise ValueError("completed checkpoint disagrees with last world closure")
+            sequence = _number(checkpoint_sequence, "sequence")
+            if type(save_reason) is not str or save_reason not in ("capture", "periodic", "final", "manual"):
+                raise ValueError("invalid checkpoint save reason")
+            if (sequence == 0) != (save_reason == "capture") or (save_reason == "periodic" and kind != "COMPLETED"):
+                raise ValueError("checkpoint save reason disagrees with sequence or boundary")
+            return cls(last, next_episode, completed, sequence, save_reason, "learned_fresh_episode")
+        except (KeyError, TypeError) as exc:
+            raise ValueError("malformed native checkpoint boundary") from exc
+
+    @classmethod
+    def validate(cls, checkpoint: Mapping[str, Any]) -> CheckpointBoundary:
+        try:
+            raw = checkpoint["checkpoint_boundary"]
+            if type(raw) is not dict:
+                raise ValueError("invalid checkpoint boundary mapping")
+            result = cls.from_native(checkpoint, checkpoint_sequence=raw["checkpoint_sequence"], save_reason=raw["save_reason"])
+            expected = asdict(result)
+            if raw.keys() != expected.keys() or any(
+                type(raw[key]) is not type(value) or raw[key] != value for key, value in expected.items()
+            ):
+                raise ValueError("checkpoint boundary fields disagree with native state")
+            return result
+        except (KeyError, TypeError) as exc:
+            raise ValueError("incomplete checkpoint boundary") from exc
+
+
+@dataclass(frozen=True, slots=True)
+class CheckpointRef:
+    path: Path
+    run_id: str
+    sequence: int
+    next_episode: int
+    sha256: str
+
+
+def run_directory(directory: Path, run_id: str) -> Path:
+    name = hashlib.sha256(check_run_id(run_id).encode("utf-8")).hexdigest()
+    return directory / ("run-" + name)
+
+
+def recording_root_locator(value: object, *, context: str) -> Path:
+    """Read a canonical recording subtree locator relative to the run directory."""
+    if type(value) is not str or "\0" in value:
+        raise ValueError(f"Invalid recording root locator in {context}: {value!r}")
+    path = Path(value)
+    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value:
+        raise ValueError(f"Invalid recording root locator in {context}: {value!r}")
+    return path
+
+
+def checkpoint_path(directory: Path, *, run_id: str, sequence: int) -> Path:
+    if _number(sequence, "sequence") == 0:
+        raise ValueError("checkpoint publication sequence must be positive")
+    return run_directory(directory, run_id) / f"checkpoint_ep{sequence:05d}.pt"
+
+
+def filename_sequence(path: Path) -> int:
+    prefix = "checkpoint_ep"
+    name = path.name
+    value = name[len(prefix) : -3]
+    if not name.startswith(prefix) or not name.endswith(".pt") or not value.isascii() or not value.isdecimal() or int(value) < 1:
+        raise ValueError(f"invalid checkpoint filename: {name!r}")
+    return int(value)
+
+
+def publications(folder: Path) -> dict[int, Path]:
+    found: dict[int, Path] = {}
+    for path in folder.glob("checkpoint_ep*.pt"):
+        sequence = filename_sequence(path)
+        if sequence in found:
+            raise ValueError(f"ambiguous checkpoint sequence {sequence}")
+        found[sequence] = path
+    return found
+
+
+def _publication_namespace(directory: Path, run_id: str) -> Path | None:
+    folder = run_directory(directory, run_id)
+    if folder.exists():
+        return folder
+    if next(directory.glob("checkpoint_ep*.pt"), None) is not None:
+        raise ValueError("unscoped checkpoint files require offline inspection")
+    return None
+
+
+def select_latest_checkpoint(directory: Path, *, run_id: str) -> CheckpointRef | None:
+    """Return the highest publication, validated under the shared directory lock."""
+    import fcntl
+
+    from townlet.training.checkpoint_utils import _demo_checkpoint_lock, _latest_in_directory
+
+    folder = _publication_namespace(directory, run_id)
+    if folder is None:
+        return None
+    with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_SH):
+        return _latest_in_directory(folder, run_id)
+
+
+def load_changed_checkpoint(
+    directory: Path, *, run_id: str, current: tuple[Path | None, str | None]
+) -> tuple[CheckpointRef, dict[str, Any]] | None:
+    """Peek at the latest path and digest, then decode only a changed publication.
+
+    Peek and load use the same shared lock, so a rewind cannot swap the file
+    between the digest comparison and the verified load.
+    """
+    import fcntl
+
+    from townlet.training.checkpoint_utils import _demo_checkpoint_lock, _load_publication, read_publication_digest
+
+    folder = _publication_namespace(directory, run_id)
+    if folder is None:
+        return None
+    with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_SH):
+        found = publications(folder)
+        if not found:
+            return None
+        path = found[max(found)]
+        if (path, read_publication_digest(path)) == current:
+            return None
+        return _load_publication(path, source_run_id=run_id)

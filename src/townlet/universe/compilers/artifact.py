@@ -1,0 +1,140 @@
+"""Bind stored lifecycle products to the compiler's declaration resolution."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from math import copysign
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from townlet.config.arena_config import GridArena
+from townlet.effects.schema import CommandNode
+from townlet.substrate.base import SpatialSubstrate
+from townlet.universe.ast_codec import decode_expr, encode_commands, encode_expr
+from townlet.universe.compilers.expressions import CheckedExpressions, resolve_expressions
+from townlet.universe.compilers.vfs import VFSCompiler
+from townlet.universe.errors import CompilationError, CompilationErrorCollector
+from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.validation.limits import validate_v21_limits
+from townlet.universe.validation.semantics import validate_arena_placement, validate_arena_reachability, validate_item_placements
+from townlet.vfs.profiles import CircularDependencyError
+from townlet.world.expression.checked import Expr
+from townlet.world.expression.type_checker import TypeCheckError
+
+if TYPE_CHECKING:
+    from townlet.universe.compiled import CompiledVFSProfiles
+
+
+def recheck_declarations(raw: RawConfigsV21, primary_level: str, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
+    if primary_level not in raw.levels:
+        raise ValueError(f"Compiled universe cache field 'metadata.primary_level' names no declaration for {primary_level!r}")
+    arena_errors = CompilationErrorCollector(stage="Compiled universe arena placement")
+    try:
+        validate_v21_limits(raw, raw.experiment_dir, None)
+    except CompilationError as exc:
+        raise ValueError(str(exc)) from exc
+    # Item cells are checked against the stored arena too, so a stored item never lands on a wall.
+    validate_item_placements(raw, raw.experiment_dir, None, arena_errors)
+    for name, level in raw.levels.items():
+        validate_arena_placement(level, f"all_levels.{name}.arena", arena_errors)
+        appearance = level.items_appearance
+        if appearance is None:
+            continue
+        for index, rule in enumerate(appearance.items):
+            if "when_ast" in rule.model_fields_set:
+                field_name = f"all_levels.{name}.items_appearance:items[{index}].when_ast"
+                raise ValueError(f"Compiled universe cache field '{field_name}' cannot carry a predicate AST inside the declaration")
+    try:
+        arena_errors.check_and_raise()
+        custom_names = {custom.name for custom in raw.actions.actions.custom_actions}
+        for name, level in raw.levels.items():
+            location = f"all_levels.{name}.arena"
+            if level.arena is not None and isinstance(arena := level.arena.arena, GridArena) and arena != arena.lower_zones():
+                raise ValueError(f"Compiled universe cache field '{location}' must carry canonical free-cell zones")
+            validate_arena_reachability(level, substrates[name], custom_names, location, arena_errors)
+        arena_errors.check_and_raise()
+        checked = resolve_expressions(raw, None, primary_level)
+    except CompilationError as exc:
+        raise ValueError(str(exc)) from exc
+    return checked
+
+
+def _same_value(stored: Any, expected: Any) -> bool:
+    """Compare transport values without conflating bool, int and float AST literals."""
+    if type(stored) is not type(expected):
+        return False
+    if isinstance(expected, (list, tuple)):
+        return len(stored) == len(expected) and all(_same_value(a, b) for a, b in zip(stored, expected, strict=True))
+    if isinstance(expected, dict):
+        return stored.keys() == expected.keys() and all(_same_value(stored[key], value) for key, value in expected.items())
+    if isinstance(expected, float) and expected == 0.0:
+        return stored == expected and copysign(1.0, stored) == copysign(1.0, expected)
+    return bool(stored == expected)
+
+
+def _require_sites(stored: Mapping[str, Any], expected: Mapping[str, Any], field_name: str) -> None:
+    for key in stored:
+        if key not in expected:
+            raise ValueError(f"Compiled universe cache field '{field_name}.{key}' has no declared site")
+    for key in expected:
+        if key not in stored:
+            raise ValueError(f"Compiled universe cache field '{field_name}.{key}' is missing for its declared site")
+
+
+def bind_stored_expressions(
+    stored: Mapping[str, Any], expected: Mapping[str, Expr], *, field_name: str, root: Path | None
+) -> dict[str, Expr]:
+    _require_sites(stored, expected, field_name)
+    bound = {}
+    for key, wire in stored.items():
+        field = f"{field_name}.{key}"
+        expr = decode_expr(wire, root=root, field_name=field)
+        # Source marks are provenance, not part of the proof. Decode validates their
+        # transport, but the declaration supplies no marks to compare them with.
+        proof = encode_expr(expected[key], root=root)[:4]
+        for component, actual, want in zip(("AST", "type", "reads", "context"), wire[:4], proof, strict=True):
+            if not _same_value(actual, want):
+                raise ValueError(
+                    f"Compiled universe cache field '{field}' at {expr.origin.location}: {component} disagrees with its checked declaration"
+                )
+        bound[key] = expr
+    return bound
+
+
+def validate_stored_commands(
+    stored: Mapping[str, tuple[CommandNode, ...]], expected: Mapping[str, tuple[CommandNode, ...]], *, field_name: str
+) -> None:
+    _require_sites(stored, expected, field_name)
+    for key, commands in stored.items():
+        if not _same_value(encode_commands(commands), encode_commands(expected[key])):
+            raise ValueError(f"Compiled universe cache command tree '{field_name}.{key}' disagrees with its declaration")
+
+
+def rebuild_profiles(raw: RawConfigsV21, primary_level: str, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
+    try:
+        return VFSCompiler().compile_profiles(
+            raw.variables, {meter.name: "float" for meter in raw.levels[primary_level].bars.meters}, sites
+        )
+    except (CircularDependencyError, TypeCheckError) as exc:
+        raise ValueError(f"Compiled universe cache field 'compiled_vfs_profiles': {exc}") from exc
+
+
+def require_product(stored: Any, expected: Any, *, field_name: str) -> None:
+    """Compare a wire product with fresh lowering, locating the first difference."""
+    if type(stored) is type(expected):
+        if isinstance(expected, dict):
+            for key in expected:
+                if key not in stored:
+                    raise ValueError(f"Compiled universe cache is missing required field '{field_name}.{key}'")
+            for key in stored:
+                if key not in expected:
+                    raise ValueError(f"Compiled universe cache field '{field_name}.{key}' has no declared site")
+            for key, value in expected.items():
+                require_product(stored[key], value, field_name=f"{field_name}.{key}")
+            return
+        if isinstance(expected, list) and len(stored) == len(expected):
+            for index, (actual, want) in enumerate(zip(stored, expected, strict=True)):
+                require_product(actual, want, field_name=f"{field_name}[{index}]")
+            return
+    if not _same_value(stored, expected):
+        raise ValueError(f"Compiled universe cache field '{field_name}' disagrees with its declaration (rebuilt product)")

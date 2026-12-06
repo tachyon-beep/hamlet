@@ -7,28 +7,27 @@ environment with tensor operations [num_agents, ...].
 
 from __future__ import annotations
 
-import math
-import os
-from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from numbers import Number, Real
 from pathlib import Path
-from threading import Thread, current_thread
+from threading import current_thread
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self, cast
-from weakref import ReferenceType, WeakKeyDictionary, WeakSet, WeakValueDictionary, ref
+from weakref import WeakKeyDictionary, WeakSet, WeakValueDictionary
 
 import torch
 
+from townlet.config.arena_config import ArenaPlacement, FixedPlacement, GridArena, RandomPlacement
 from townlet.config.exploration_policy import ExplorationRuntime, IntrinsicStepHandoff, IntrinsicTransitionContext
+from townlet.config.terminals_config import TerminalOutcome
 from townlet.config.world_roster import (
+    WORLD_LIFECYCLE_SCHEMA,
     WorldAcceptedEpisode,
     WorldEpisodeReservation,
     WorldOwnerReceipt,
     WorldRecord,
     WorldRosterDeclaration,
-    canonical_hash,
     exact_integer,
     exact_world_ids,
     frozen_value,
@@ -36,6 +35,7 @@ from townlet.config.world_roster import (
     same_value,
     validate_world_snapshot,
     world_binding,
+    world_execution_identity,
 )
 from townlet.environment import env_factory
 from townlet.environment.action_builder import ComposedActionSpace
@@ -44,6 +44,7 @@ from townlet.environment.action_executor import ActionExecutor
 from townlet.environment.action_labels import ActionLabels
 from townlet.environment.action_mask_builder import ActionMaskBuilder
 from townlet.environment.affordance_engine import AffordanceEngine
+from townlet.environment.arena_placement import draw_continuous_positions, draw_grid_positions
 from townlet.environment.dac_engine import DACEngine
 from townlet.environment.manual_physical import ManualPhysicalSession, ManualPhysicalStepResult
 from townlet.environment.observation_encoder import build_token_observation_encoder
@@ -59,7 +60,6 @@ from townlet.items import InventoryState, ItemActionHandler, ItemManager
 from townlet.universe.dto import RuntimeActionSpace
 from townlet.universe.dto.token_spec import item_capacity
 from townlet.vfs.evaluator import VFSEvaluator
-from townlet.vfs.namespace import CommandSymbols, Namespace, expression_sources
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
@@ -71,9 +71,9 @@ from townlet.vfs.vtc import (
     VTCModulationProgram,
     VTCPassiveDepletionProgram,
     VTCRewardProgram,
-    VTCTerminalConditionProgram,
     VTCThresholdCascadeProgram,
 )
+from townlet.world.affordance_layout import AffordanceLayout
 
 if TYPE_CHECKING:
     from townlet.environment.restore_attempt import WorldRestoreAttempt
@@ -82,6 +82,7 @@ if TYPE_CHECKING:
     from townlet.population.vectorized import VectorizedPopulation
     from townlet.training.checkpoint_utils import TokenRosterReport
     from townlet.training.clock_ledger import PreparedVectorStep
+    from townlet.training.transfer import ParameterPolicy, StatePolicy, TransferArtifact, TransferReport
     from townlet.universe.compiled import CompiledUniverse
     from townlet.vfs.schema import VariableDef
 
@@ -133,34 +134,10 @@ class TokenTransferBoundary:
         env._require_phase("bootstrap-ready", "released-completed")
         env._require_release(self.release)
 
-
-class PreparedNativeLayout:
-    """Opaque ENV-issued data preparation; publication needs the real finalizer."""
-
-    __slots__ = ("__weakref__",)
-
-    def __new__(cls):
-        raise TypeError("native layouts are issued by their receiving ENV")
-
-    def __copy__(self):
-        raise TypeError("native layout handles cannot be copied")
-
-    def __deepcopy__(self, memo):
-        raise TypeError("native layout handles cannot be copied")
-
-    def __reduce__(self):
-        raise TypeError("native layout handles cannot be serialized")
-
-
-@dataclass(frozen=True, slots=True)
-class _NativeLayoutData:
-    parent: ReferenceType[Any]
-    pid: int
-    thread: Thread
-    revision: int
-    next_revision: int
-    positions: dict[str, torch.Tensor]
-    assignments: tuple[tuple[str, torch.Tensor], ...]
+    def begin_population_publication(self, *, owner: VectorizedPopulation) -> None:
+        """Mark publication before the population's first live write."""
+        self.validate(role="population", owner=owner)
+        self.publishing = True
 
 
 class WorldReceiptIssuer:
@@ -169,6 +146,7 @@ class WorldReceiptIssuer:
     def __init__(self, *, owner: object):
         self._owner = owner
         self._issued: WeakValueDictionary[int, WorldOwnerReceipt] = WeakValueDictionary()
+        self._provisional: WeakValueDictionary[int, WorldOwnerReceipt] = WeakValueDictionary()
 
     @property
     def owner(self) -> object:
@@ -180,6 +158,23 @@ class WorldReceiptIssuer:
         receipt = WorldOwnerReceipt(kind, self.owner, 0, frozen_value(payload), self)
         self._issued[id(receipt)] = receipt
         return receipt
+
+    def stage(self, *, kind: str, payload: Mapping[str, Any]) -> WorldOwnerReceipt:
+        receipt = self.issue(kind=kind, payload=payload)
+        self._provisional[id(receipt)] = receipt
+        return receipt
+
+    def publish(self, receipt: WorldOwnerReceipt) -> None:
+        if self._provisional.get(id(receipt)) is not receipt:
+            raise ValueError("cannot publish a foreign or unstaged receipt")
+        del self._provisional[id(receipt)]
+
+    def revoke(self, receipt: WorldOwnerReceipt) -> None:
+        if self._issued.get(id(receipt)) is not receipt:
+            raise ValueError("cannot revoke a foreign or expired receipt")
+        if id(receipt) in self._provisional:
+            del self._provisional[id(receipt)]
+        del self._issued[id(receipt)]
 
     @staticmethod
     def validate(receipt: Any, kind: str, owner: object) -> WorldOwnerReceipt:
@@ -205,15 +200,12 @@ class WorldBoundaryAuthority:
         return self._env
 
     @env_guard
-    def bootstrap(self, *, first_batch_episode: int) -> WorldRecord:
+    def bootstrap(self) -> WorldRecord:
         env = self._bound_env()
-        exact_integer(first_batch_episode, 0, "first batch")
         env._require_phase("fresh-bound", "bootstrap-ready")
         if env._world_bootstrap is not None:
-            if env._world_bootstrap.next_batch_episode != first_batch_episode:
-                raise ValueError("bootstrap batch cannot change")
             return env._world_bootstrap
-        env._world_bootstrap = env._record("release", {"release_kind": "bootstrap", "next_batch_episode": first_batch_episode})
+        env._world_bootstrap = env._record("release", {"release_kind": "bootstrap", "next_batch_episode": 0})
         return env._world_bootstrap
 
     @env_guard
@@ -403,7 +395,7 @@ class VectorizedHamletEnv:
               now flow exclusively from the compiled universe
         """
         self._env_custody = EnvCustody(self)
-        self._initialize_world_identity(world_roster, training_seed, lane_world_ids, num_agents, universe.execution_hash)
+        self._initialize_world_identity(world_roster, training_seed, lane_world_ids, num_agents, universe.resume_hash_for_level(level_name))
         if device is None:
             raise ValueError("VectorizedHamletEnv requires an explicit device; cannot default to CPU/GPU.")
         torch_device = torch.device(device) if isinstance(device, str) else device
@@ -419,21 +411,13 @@ class VectorizedHamletEnv:
         self.device = torch_device
         self._action_executor = ActionExecutor(self)
         self._reward_calculator = RewardCalculator(self)
-        self.optimization_data = level.optimization_data
         self.metadata = self.universe.metadata_for_level(level_name)
 
-        # Training/runtime controls: derive from level.training
-        training_cfg = level.training
-        # population_cfg is currently unused but retained for future runtime wiring
-        population_cfg = training_cfg.population  # noqa: F841
-        # v2.1: runtime environment knobs live on TrainingV2Config
-        self.randomize_affordances = training_cfg.randomize_affordances
-        self.partial_observability = level.curriculum.curriculum.active_vision != "global"
+        curriculum = level.curriculum.curriculum
+        self.partial_observability = curriculum.active_vision != "global"
         # Curriculum vision_range is normalized [0, 1]; radius/window derive from grid size.
-        self.vision_range = level.curriculum.curriculum.vision_range
-        if training_cfg.enabled_affordances is None:
-            raise ValueError("training.enabled_affordances must be an explicit list (empty to deploy none); null is not allowed.")
-        self.enabled_affordances = list(training_cfg.enabled_affordances)
+        self.vision_range = curriculum.vision_range
+        self.enabled_affordances = list(curriculum.enabled_affordances)
         self.temporal_support_enabled = self.universe.stratum.stratum.temporal_support == "enabled"
         self.temporal_active = level.curriculum.curriculum.active_temporal
         # Temporal mechanics (day/night cycle) are only active when support is enabled
@@ -455,11 +439,8 @@ class VectorizedHamletEnv:
                 self.day_length = getattr(self.metadata, "ticks_per_day", 0) or 0
             else:
                 self.day_length = inactive_day_length
-        self.agent_lifespan = training_cfg.training_loop.max_steps_per_episode
 
-        from townlet.substrate.factory import SubstrateFactory
-
-        self.substrate = SubstrateFactory.build(self.universe.stratum.stratum.substrate, device=torch_device)
+        self.substrate = level.substrate
 
         # Action labels are provided by the compiler via ActionSpaceMetadata.
         level_action_metadata = level.action_metadata
@@ -517,6 +498,8 @@ class VectorizedHamletEnv:
         self.effect_manager = (
             EffectManager(
                 catalog=effect_catalog,
+                world_ids=self.world_ids,
+                training_seed=self._world_seed,
                 command_executor=self.command_executor,
                 device=str(self.device),
                 time_enabled=self.temporal_support_enabled,
@@ -563,30 +546,24 @@ class VectorizedHamletEnv:
 
         affordances_list = level.affordances.affordances
 
-        # Extract positions directly from AffordanceParamConfig
-        def _extract_position(aff):
-            """Extract first fixed position from deployment config."""
-            if aff.deployment.type == "fixed" and aff.deployment.positions:
-                return aff.deployment.positions[0]
-            return None
-
-        # Affordance vocabulary and positions from compiled metadata
         self.affordance_name_to_id = {aff.name: aff.name for aff in affordances_list}
-        self.affordance_positions_from_config = {aff.name: _extract_position(aff) for aff in affordances_list}
-        optimization_position_map = getattr(self.optimization_data, "affordance_position_map", {})
-        self.affordance_positions_from_optimization = {
-            name: optimization_position_map.get(aff_id) for name, aff_id in self.affordance_name_to_id.items()
-        }
 
         all_affordance_names = [aff.name for aff in affordances_list]
         affordance_names_to_deploy = env_factory._resolve_deployable_affordances(
             all_affordance_names,
-            training_cfg.enabled_affordances,
+            self.enabled_affordances,
             self.affordance_name_to_id,
         )
 
-        default_position = torch.zeros(self.substrate.position_dim, dtype=self.substrate.position_dtype, device=self.device)
-        self.affordances = {name: default_position.clone() for name in affordance_names_to_deploy}
+        affordance_type = self.token_spec.get_type("affordance")
+        slot_refs = () if affordance_type is None else tuple(binding.filler_ref for binding in affordance_type.slot_bindings)
+        slots = {name: slot for slot, name in enumerate(slot_refs)}
+        # Keep declaration order for ties between eligible co-located affordances.
+        self.affordance_slots = {name: slots[name] for name in affordance_names_to_deploy}
+        self.affordance_positions = torch.zeros(
+            (self.num_agents, len(slot_refs), self.substrate.position_dim), dtype=self.substrate.position_dtype, device=self.device
+        )
+        self.affordance_deployed = torch.tensor([ref in self.affordance_slots for ref in slot_refs], dtype=torch.bool, device=self.device)
         self.affordance_names = all_affordance_names
         self.num_affordance_types = len(all_affordance_names)
 
@@ -600,7 +577,6 @@ class VectorizedHamletEnv:
         self.vtc_action_write_program: VTCActionWriteProgram = self.vtc_transition_schedule.action_write_program
         self.vtc_affordance_gate_program: VTCAffordanceGateProgram = self.vtc_transition_schedule.affordance_gate_program
         self.vtc_interaction_progress_program: VTCInteractionProgressProgram = self.vtc_transition_schedule.interaction_progress_program
-        self.vtc_terminal_condition_program: VTCTerminalConditionProgram = self.vtc_transition_schedule.terminal_condition_program
         self.vtc_passive_depletion_program: VTCPassiveDepletionProgram = self.vtc_transition_schedule.passive_depletion_program
         self.vtc_modulation_program: VTCModulationProgram = self.vtc_transition_schedule.modulation_program
         self.vtc_threshold_cascade_program: VTCThresholdCascadeProgram = self.vtc_transition_schedule.threshold_cascade_program
@@ -631,6 +607,8 @@ class VectorizedHamletEnv:
         )
         self.meters = torch.zeros((self.num_agents, meter_count), dtype=torch.float32, device=self.device)
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
+        self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
+        self._terminal_reward = torch.zeros(self.num_agents, dtype=torch.float32, device=self.device)
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.global_tick: int = 0  # HIGH-01: Track global time independently of agent 0
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Default: 1.0 (full exploration)
@@ -638,7 +616,7 @@ class VectorizedHamletEnv:
 
         # Items + affordance engine wiring (depends on meters, vfs_registry,
         # effect_manager, command_executor — all set above).
-        self._initialize_item_subsystem(num_agents)
+        self._initialize_item_subsystem()
         self._initialize_affordance_engine(num_agents)
 
         # Required current runtime and parent claim are bound before stepping.
@@ -663,48 +641,26 @@ class VectorizedHamletEnv:
             self.interaction_progress.zero_()
 
         # Affordance history tracking (for DAC shaping bonuses)
-        # Track last affordance interacted with per agent
+        # The affordance used on each world's last eligible action, if any.
         self._last_affordances: list[str | None] = [None] * self.num_agents
-        # Track consecutive interactions with each affordance (per-affordance, per-agent)
-        self._affordance_streaks: dict[str, torch.Tensor] = {}
+        # Streak rows exist from reset, independently of when worlds first interact.
+        self._affordance_streaks = {name: torch.zeros_like(self.step_counts) for name in self.affordance_slots}
         # Track count of unique affordances used per agent
         self._unique_affordances_count = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         # Track set of unique affordances seen per agent
         self._affordances_seen: list[set[str]] = [set() for _ in range(self.num_agents)]
 
-        # Initialize affordance positions
-        # v2.1: all affordances from affordances.yaml are deployable; no curriculum-level
-        # enabled_affordances gating via training.yaml.
-        self._affordance_layout_cache: tuple[torch.Tensor, torch.Tensor] | None = None
-        self._native_layout_revision = 0
-        self._native_layout_preparations: WeakKeyDictionary[PreparedNativeLayout, _NativeLayoutData] = WeakKeyDictionary()
-        if self.randomize_affordances:
-            self._randomize_affordance_positions()
-        else:
-            self._apply_configured_affordance_positions()
+        # Initialize positions only for the curriculum's enabled affordances.
+        self._place_episode_layout(self._current_vfs_context())
 
         # Built last: the token encoder reads the substrate, the meter columns, the
         # compiled affordance/effect declarations and the VFS registry, so every phase
         # above must have run.
         self._observation_encoder = build_token_observation_encoder(self)
 
-    def _affordance_layout(self) -> tuple[torch.Tensor, torch.Tensor]:
-        """`([C, D] positions, [C] deployed)` in COMPILED SLOT ORDER, cached.
-
-        Affordance layouts are static between resets; rebuilding this per tick was the
-        per-tick Python loop + `torch.stack` measured by `hamlet-c7084169f7`. The cache
-        is invalidated wherever `self.affordances` is written.
-        """
-        if self._affordance_layout_cache is not None:
-            return self._affordance_layout_cache
-        dim = self.substrate.position_dim
-        affordance_type = self.token_spec.get_type("affordance")
-        slot_refs = [] if affordance_type is None else [binding.filler_ref for binding in affordance_type.slot_bindings]
-        deployed = torch.tensor([ref in self.affordances for ref in slot_refs], dtype=torch.bool, device=self.device)
-        zero = torch.zeros(dim, dtype=self.substrate.position_dtype, device=self.device)
-        positions = torch.stack([self.affordances.get(ref, zero) for ref in slot_refs]) if slot_refs else zero.new_zeros((0, dim))
-        self._affordance_layout_cache = (positions.to(device=self.device), deployed)
-        return self._affordance_layout_cache
+    @property
+    def affordance_layout(self) -> AffordanceLayout:
+        return AffordanceLayout(self.affordance_positions, self.affordance_slots)
 
     def _build_token_publish_context(self) -> TokenPublishContext:
         """One tick's publisher inputs (token-obs spec §3).
@@ -714,13 +670,12 @@ class VectorizedHamletEnv:
         the ONLY thing partial observability changes about the observation — the TokenSpec
         is identical (spec §3; POMDP does not shrink or reshape the tensor).
         """
-        affordance_positions, affordance_deployed = self._affordance_layout()
         return TokenPublishContext(
             positions=self.positions,
             velocities=self._encode_velocity_observation(),
             meters=self.meters,
-            affordance_positions=affordance_positions,
-            affordance_deployed=affordance_deployed,
+            affordance_positions=self.affordance_positions,
+            affordance_deployed=self.affordance_deployed,
             vision_range=self.vision_range if self.partial_observability else None,
             agent_slots=None,
             item_slots=self._item_slot_batch(),
@@ -768,11 +723,15 @@ class VectorizedHamletEnv:
 
     @env_guard
     def _step_manual(
-        self, *, session: ManualPhysicalSession, accepted: WorldAcceptedEpisode, actions: torch.Tensor, depletion_multiplier: float
+        self,
+        *,
+        session: ManualPhysicalSession,
+        accepted: WorldAcceptedEpisode,
+        actions: torch.Tensor,
     ) -> ManualPhysicalStepResult:
         if type(session) is not ManualPhysicalSession or session is not self._manual_session:
             raise ValueError("manual physical entry requires this ENV's issued session")
-        return session._step(accepted, actions, depletion_multiplier)
+        return session._step(accepted, actions)
 
     @env_guard
     def _retire_manual(
@@ -782,63 +741,13 @@ class VectorizedHamletEnv:
             raise ValueError("manual retirement requires this ENV's issued session")
         return session._retire(accepted, world_ids, reason)
 
-    def _apply_configured_affordance_positions(self) -> None:
-        """Load static affordance positions from config/optimization data."""
+    def _apply_configured_affordance_positions(self, placement: ArenaPlacement) -> None:
+        """Install the arena's fixed positions in their compiled affordance slots."""
         self._participation_ingress()
-        self._native_layout_revision += 1
-
-        if self.substrate.position_dim == 0:
-            empty = torch.zeros(0, dtype=self.substrate.position_dtype, device=self.device)
-            for name in self.affordances.keys():
-                self.affordances[name] = empty.clone()
-            self._affordance_layout_cache = None
-            return
-
-        for name in self.affordances.keys():
-            source = self.affordance_positions_from_config.get(name)
-            if source is None:
-                optimization_tensor = self.affordance_positions_from_optimization.get(name)
-                if isinstance(optimization_tensor, torch.Tensor):
-                    source = optimization_tensor.tolist()
-                else:
-                    source = optimization_tensor
-
-            tensor = self._position_to_tensor(source, name)
-            self.affordances[name] = tensor
-        self._affordance_layout_cache = None
-
-    def _position_to_tensor(self, raw_position: Any, affordance_name: str) -> torch.Tensor:
-        """Convert raw config/optimization positions into substrate tensors."""
-
-        if self.substrate.position_dim == 0:
-            return torch.zeros(0, dtype=self.substrate.position_dtype, device=self.device)
-
-        if raw_position is None:
-            raise ValueError(f"Affordance '{affordance_name}' requires explicit position when randomize_affordances is disabled.")
-
-        if isinstance(raw_position, torch.Tensor):
-            tensor = raw_position.to(device=self.device, dtype=self.substrate.position_dtype)
-        elif isinstance(raw_position, dict):
-            if set(raw_position.keys()) == {"q", "r"}:
-                coords = [raw_position["q"], raw_position["r"]]
-            else:
-                raise ValueError(
-                    f"Affordance '{affordance_name}' provided unsupported position mapping keys: {sorted(raw_position.keys())}."
-                )
-            tensor = torch.tensor(coords, dtype=self.substrate.position_dtype, device=self.device)
-        elif isinstance(raw_position, list | tuple):
-            tensor = torch.tensor(list(raw_position), dtype=self.substrate.position_dtype, device=self.device)
-        elif isinstance(raw_position, Number):
-            tensor = torch.tensor([raw_position], dtype=self.substrate.position_dtype, device=self.device)
-        else:
-            raise ValueError(f"Affordance '{affordance_name}' provided unsupported position type: {type(raw_position)!r}.")
-
-        if tensor.numel() != self.substrate.position_dim:
-            raise ValueError(
-                f"Affordance '{affordance_name}' position has {tensor.numel()} dims but substrate requires {self.substrate.position_dim}."
-            )
-
-        return tensor
+        for name, slot in self.affordance_slots.items():
+            entry = placement.affordances[name]
+            if isinstance(entry, FixedPlacement):
+                self.affordance_positions[:, slot] = torch.tensor(entry.at, dtype=self.substrate.position_dtype, device=self.device)
 
     def _affordance_open_mask(self, affordance_name: str) -> torch.Tensor:
         """`[num_worlds]` bool: whether each world's affordance is open now (its declared opening hours)."""
@@ -884,7 +793,6 @@ class VectorizedHamletEnv:
                 costs=dict(action.costs),
                 effects=dict(action.effects),
                 delta=list(action.delta) if action.delta is not None else None,
-                teleport_to=list(action.teleport_to) if action.teleport_to is not None else None,
                 enabled=action.enabled,
                 description=action.description,
                 icon=action.icon,
@@ -942,8 +850,9 @@ class VectorizedHamletEnv:
         )
 
         # VFS has no lifecycle counter: this is the fresh sequence-zero ENV projection.
-        # Its domain is independent of ambient RNG, unlike simulator spawn/layout work.
+        # Its domain is independent of ambient RNG.
         self.vfs_randomness = VFSRandomness(context=self._current_vfs_context())
+        self.vfs_registry.draw_initial_values(self.vfs_randomness.instant(tick=0, device=self.device))
         self.vfs_evaluator: VFSEvaluator | None = None
         if universe.compiled_vfs_profiles is not None:
             self.vfs_evaluator = VFSEvaluator(history_spec=universe.vfs_history_spec)
@@ -953,21 +862,6 @@ class VectorizedHamletEnv:
 
         meter_name_to_index = dict(self.metadata.meter_name_to_index)
         self.meter_name_to_index = meter_name_to_index
-
-        # The one resolver every interaction pipeline compiles against (VFS round-2 S5),
-        # built from the same compiled products, by the same constructor, as the compiler's.
-        expression_profiles = (
-            ()
-            if universe.compiled_vfs_profiles is None
-            else (universe.compiled_vfs_profiles.global_profile, universe.compiled_vfs_profiles.agent_profile)
-        )
-        self.command_symbols = CommandSymbols(
-            namespace=Namespace.of_registry(
-                self.vfs_variables, meters=tuple(meter.name for meter in self.level.bars.meters), item_profiles=item_profiles or {}
-            ),
-            expressions=expression_sources(expression_profiles),
-            time_enabled=self.temporal_support_enabled,
-        )
 
     def _initialize_dac_engine(self) -> None:
         """Construct the DAC reward backend and prepare the runtime-registry slot.
@@ -983,10 +877,11 @@ class VectorizedHamletEnv:
             device=self.device,
             num_agents=self.num_agents,
             bar_index_map=bar_index_map,
+            level_name=self.level_name,
         )
         self.runtime_registry = None
 
-    def _initialize_item_subsystem(self, num_agents: int) -> None:
+    def _initialize_item_subsystem(self) -> None:
         """Build the item manager, inventory, and action handler — or leave
         every slot None when the universe has no items catalog.
 
@@ -999,7 +894,8 @@ class VectorizedHamletEnv:
         self.item_inventory: InventoryState | None = None
         self.item_handler: ItemActionHandler | None = None
 
-        if universe.items_catalog is None:
+        item_program = self.level.interactions.items
+        if item_program is None or not (item_program.item_types or item_program.max_items_in_world or item_program.max_items_per_agent):
             return
 
         if universe.compiled_vfs_profiles is None or not universe.compiled_vfs_profiles.item_profiles:
@@ -1018,12 +914,11 @@ class VectorizedHamletEnv:
                 f"({self.items_per_world} rows); recompile the config pack"
             )
         self.item_manager = ItemManager(
-            catalog=universe.items_catalog,
+            catalog=item_program,
             items_per_world=self.items_per_world,
-            num_worlds=num_agents,
+            world_context=self.vfs_randomness.context,
             substrate=self.substrate,
             device=self.device,
-            symbols=self.command_symbols,
             vfs_registry=self.vfs_registry,
             effect_manager=self.effect_manager,
         )
@@ -1042,7 +937,7 @@ class VectorizedHamletEnv:
 
         Phase method of __init__ (hamlet-2559b98232). Must run after the
         item subsystem; depends on the VTC modulation program, VFS registry,
-        command symbols, command executor, and effect manager.
+        interaction programs, command executor, and effect manager.
         """
         self.affordance_engine = AffordanceEngine(
             tuple(self.level.affordances.affordances),
@@ -1051,7 +946,7 @@ class VectorizedHamletEnv:
             self.meter_name_to_index,
             modulation_program=self.vtc_modulation_program,
             vfs_registry=self.vfs_registry,
-            command_symbols=self.command_symbols,
+            programs=self.level.interactions.affordances,
             command_executor=self.command_executor,
             effect_manager=self.effect_manager,
             meter_bounds_min=self.meter_bounds_min,
@@ -1132,20 +1027,7 @@ class VectorizedHamletEnv:
         6. observation.
         """
         self._participation_ingress()
-        # Refresh affordance layout each episode so randomization/configured layouts stay in sync.
-        # randomize_affordance_positions() returns agent positions clear of every affordance.
-        if self.randomize_affordances:
-            agent_positions = self._randomize_affordance_positions()
-            self.positions = (
-                agent_positions
-                if agent_positions is not None
-                else self.substrate.initialize_positions(self.num_agents, self.device, generator=None)
-            )
-        else:
-            self._apply_configured_affordance_positions()
-            # When using configured positions, agents still spawn randomly (could still collide)
-            # TODO: Consider also handling configured affordance case for complete collision-free guarantee
-            self.positions = self.substrate.initialize_positions(self.num_agents, self.device, generator=None)
+        self.positions = self._place_episode_layout(self._reset_draw_context())
 
         # At episode start, velocity is zero.
         self._velocity = torch.zeros(
@@ -1158,12 +1040,14 @@ class VectorizedHamletEnv:
         self.meters = self.initial_meter_values.unsqueeze(0).expand(self.num_agents, -1).clone()
 
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
+        self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
+        self._terminal_reward = torch.zeros(self.num_agents, dtype=torch.float32, device=self.device)
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Reset to 1.0
 
         # 2. Clock at instant 0.
         self.global_tick = 0
-        self.vfs_registry.reset_episode_scoped()
+        self.vfs_registry.reset_episode_scoped(self._vfs_draws())
         self._publish_engine_tick()
         self.time_of_day = self._clock_hour()
         if self.enable_temporal_mechanics:
@@ -1173,13 +1057,13 @@ class VectorizedHamletEnv:
 
         # 3. Episode-scoped engine state.
         self._last_affordances = [None] * self.num_agents
-        self._affordance_streaks = {}
+        self._affordance_streaks = {name: torch.zeros_like(self.step_counts) for name in self.affordance_slots}
         self._unique_affordances_count.zero_()
         self._affordances_seen = [set() for _ in range(self.num_agents)]
         # Effects are episode-scoped: discard every active effect and all delayed work
         # (no hooks run) before anything in this episode can spawn one.
         if self.effect_manager is not None:
-            self.effect_manager.reset()
+            self.effect_manager.reset(self.vfs_randomness.context)
 
         # Reset temporal history so temporal VFS ops don't leak across episodes
         if self.vfs_evaluator is not None:
@@ -1187,16 +1071,16 @@ class VectorizedHamletEnv:
         # Public reset has already installed the validated reservation's VFS projection.
 
         if self.item_manager is not None:
-            self.item_manager.reset_state()  # and its inventory
+            self.item_manager.reset_state(self.vfs_randomness.context)
 
         # 4. Expressions over the instant-0 state.
         self._evaluate_vfs_profiles()
 
         # 5. Initial item spawn into every world (predicates read the evaluated
         # expressions; placement asks the substrate, so every substrate spawns).
-        if self.item_manager is not None and self.level.items_appearance is not None:
+        if self.item_manager is not None and self.level.spawn_program is not None:
             self.item_manager.spawn_initial_items(
-                appearance_config=self.level.items_appearance,
+                appearance_config=self.level.spawn_program,
                 current_tick=self.global_tick,
                 bars=self.bars,
             )
@@ -1431,7 +1315,7 @@ class VectorizedHamletEnv:
             item_inventory=self.item_inventory,
             item_manager=self.item_manager,
             item_handler=self.item_handler,
-            affordances=self.affordances,
+            affordance_layout=self.affordance_layout,
             affordance_open=self._affordance_open_mask,
         )
 
@@ -1439,7 +1323,6 @@ class VectorizedHamletEnv:
     def step(
         self,
         actions: torch.Tensor,  # [num_agents]
-        depletion_multiplier: float = 1.0,  # Curriculum difficulty
         *,
         vector_step: PreparedVectorStep,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
@@ -1457,7 +1340,6 @@ class VectorizedHamletEnv:
 
         Args:
             actions: [num_agents] tensor of actions (0-4)
-            depletion_multiplier: Curriculum difficulty multiplier (0.2 = 20% difficulty)
 
         Returns:
             observations: [num_agents, observation_dim]
@@ -1501,7 +1383,6 @@ class VectorizedHamletEnv:
             actions=actions,
             active_on_entry=active_on_entry,
             vector_tick=vector_tick,
-            depletion_multiplier=depletion_multiplier,
             manual_decision=None,
         )
 
@@ -1513,7 +1394,6 @@ class VectorizedHamletEnv:
         actions: torch.Tensor,
         active_on_entry: torch.Tensor,
         vector_tick: int,
-        depletion_multiplier: float,
         manual_decision: WorldRecord | None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
         """The shared physical kernel; a manual entry consumes its genuine decision."""
@@ -1521,7 +1401,7 @@ class VectorizedHamletEnv:
             if self._manual_session is None:
                 raise ValueError("manual physical decision has no bound issuer")
             self._manual_session._claim(manual_decision, accepted, predecessor, actions, active_on_entry, vector_tick)
-            return self._advance_physics(actions, active_on_entry, depletion_multiplier, self._physical_reward)
+            return self._advance_physics(actions, active_on_entry, self._physical_reward)
         if self._manual_session is not None:
             raise ValueError("manual physical work requires its issued decision")
 
@@ -1548,7 +1428,7 @@ class VectorizedHamletEnv:
             )
             return rewards, intrinsic_transition
 
-        return self._advance_physics(actions, active_on_entry, depletion_multiplier, training_reward)
+        return self._advance_physics(actions, active_on_entry, training_reward)
 
     def _physical_reward(self) -> tuple[torch.Tensor, None]:
         return self._reward_calculator._calculate_manual_rewards(), None
@@ -1557,11 +1437,10 @@ class VectorizedHamletEnv:
         self,
         actions: torch.Tensor,
         active_on_entry: torch.Tensor,
-        depletion_multiplier: float,
         calculate_reward: Callable[[], tuple[torch.Tensor, IntrinsicStepHandoff | None]],
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
         self._world_revision += 1
-        self.vfs_registry.reset_tick_scoped()
+        self.vfs_registry.reset_tick_scoped(self._vfs_draws())
         refusals_before = 0
         if self.effect_manager is not None:
             refusals_before = len(self.effect_manager.spawn_refusals)
@@ -1573,8 +1452,8 @@ class VectorizedHamletEnv:
             active_mask=active_on_entry,
         )
 
-        # 2. Deplete meters (base passive decay with curriculum difficulty)
-        self._apply_vtc_passive_depletion(depletion_multiplier, active_on_entry)
+        # 2. Apply authored passive meter depletion
+        self._apply_vtc_passive_depletion(active_on_entry)
 
         # 3. Passive threshold cascades via VTC relationship rules.
         self._apply_vtc_threshold_cascades(active_on_entry)
@@ -1592,7 +1471,7 @@ class VectorizedHamletEnv:
                 current_step=self.global_tick,  # HIGH-01: Use global tick instead of agent 0
                 item_manager=self.item_manager,
                 agent_positions=self.positions,
-                affordance_positions=self.affordances,
+                affordance_layout=self.affordance_layout,
                 substrate=self.substrate,
                 # A world whose agent is done is frozen: its effects write nothing,
                 # exactly as VTC rules are masked by activity.
@@ -1604,7 +1483,7 @@ class VectorizedHamletEnv:
             self.meters[:, idx] = bars_dict[bar_name]
 
         self._run_vtc_transition_phases(
-            self.vtc_transition_runner.phases_between("apply_threshold_cascades", "evaluate_terminal_conditions"),
+            self.vtc_transition_runner.phases_after("apply_threshold_cascades"),
             active_mask=active_on_entry,
         )
 
@@ -1618,9 +1497,12 @@ class VectorizedHamletEnv:
         # the clock.
         self._evaluate_vfs_profiles()
 
-        # 4. Evaluate VTC terminal conditions
-        self._apply_vtc_terminal_conditions(active_on_entry)
-        authored_terminal = active_on_entry & self.dones
+        # 4. Terminals see raw meters and the expressions just committed at 3.7.
+        terminal = self.level.terminal_program.apply(bars=self._current_bar_state(), registry=self.vfs_registry, active=active_on_entry)
+        self._terminal_winner = terminal.winner
+        self._terminal_reward = terminal.reward
+        newly_terminal = terminal.winner >= 0
+        self.dones = self.dones | newly_terminal
 
         # 5. Count eligible transitions, including the transition that ends a lane.
         self.step_counts += active_on_entry.to(dtype=self.step_counts.dtype)
@@ -1633,22 +1515,15 @@ class VectorizedHamletEnv:
             # Respawn items whose periodic schedule timer has expired.
             self.item_manager.process_respawns(self.global_tick, bars=self.bars, live=active_on_entry)
 
-        # 5.5. Check for retirement (reached maximum lifespan)
-        # Authored termination wins coincidence with the configured lifespan.
-        newly_retired = active_on_entry & ~authored_terminal & (self.step_counts >= self.agent_lifespan)
-
-        # 6. Calculate rewards (interoception-aware)
+        # 6. Calculate rewards (interoception-aware). The reward is the declared drive and
+        # nothing else, and a world ends only on a declared terminal condition: the episode
+        # step cap is the caller's truncation, which leaves the world live and bootstrappable.
         rewards, intrinsic_transition = calculate_reward()
-        bonus = newly_retired.to(dtype=rewards.dtype)
         components = self._last_reward_components
-        components["extrinsic"] = components["extrinsic"] + bonus
-        rewards = rewards + bonus
         rewards = torch.where(active_on_entry, rewards, torch.zeros_like(rewards))
         for name, component in components.items():
             components[name] = torch.where(active_on_entry, component, torch.zeros_like(component))
         self.intrinsic_weights = torch.where(active_on_entry, self.intrinsic_weights, torch.zeros_like(self.intrinsic_weights))
-        self.dones = torch.logical_or(self.dones, newly_retired)
-        newly_terminal = authored_terminal | newly_retired
 
         # Cancel any pending agent-scoped delayed work for agents that just became done
         self._cancel_terminal_effects(newly_terminal)
@@ -1660,7 +1535,7 @@ class VectorizedHamletEnv:
         self.time_of_day = self._clock_hour()
 
         observations = self._get_observations()
-        # Build only after all successor state, retirement and the next action's hour
+        # Build only after all successor state and the next action's hour
         # have committed. Completed rows may be empty; a live row must be selectable.
         successor_action_masks = self._build_action_masks().clone()
         live_empty = ~self.dones & ~successor_action_masks.any(dim=1)
@@ -1674,8 +1549,9 @@ class VectorizedHamletEnv:
         info = {
             "successor_action_masks": successor_action_masks,
             "active_on_entry": active_on_entry.clone(),
-            "newly_terminal": newly_terminal.clone(),
-            "newly_retired": newly_retired.clone(),
+            "newly_terminal": newly_terminal,
+            "terminal": terminal.winner,
+            "terminals_fired": terminal.fired_all,
             "step_counts": self.step_counts.clone(),
             "positions": self.positions.clone(),
             "successful_interactions": successful_interactions,  # {agent_idx: affordance_name}
@@ -1726,7 +1602,7 @@ class VectorizedHamletEnv:
                     marks=marks,
                     device=self.device,
                     agent_positions=self.positions.to(dtype=torch.float32, device=self.device),
-                    affordance_positions={k: v.to(dtype=torch.float32, device=self.device) for k, v in self.affordances.items()},
+                    affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
                     draws=self._vfs_draws(),
                 )
 
@@ -1754,7 +1630,7 @@ class VectorizedHamletEnv:
                     marks=agent_marks,
                     device=self.device,
                     agent_positions=self.positions.to(dtype=torch.float32, device=self.device),
-                    affordance_positions={k: v.to(dtype=torch.float32, device=self.device) for k, v in self.affordances.items()},
+                    affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
                     draws=self._vfs_draws(),
                 )
                 self._write_back_profile_expressions(
@@ -1811,13 +1687,12 @@ class VectorizedHamletEnv:
         self._participation_ingress()
         return self._action_executor._execute_actions(actions)
 
-    def _apply_vtc_passive_depletion(self, depletion_multiplier: float, active_mask: torch.Tensor) -> None:
+    def _apply_vtc_passive_depletion(self, active_mask: torch.Tensor) -> None:
         """Apply compiled VFS passive-depletion rules (and any transition rule at that phase)
         to the agents active on entry to this step (``step()`` captures the mask once)."""
         self._run_vtc_transition_phases(
             ("apply_passive_depletion",),
             active_mask=active_mask,
-            depletion_multiplier=depletion_multiplier,
         )
 
     def _apply_vtc_threshold_cascades(self, active_mask: torch.Tensor) -> None:
@@ -1828,23 +1703,12 @@ class VectorizedHamletEnv:
             active_mask=active_mask,
         )
 
-    def _apply_vtc_terminal_conditions(self, active_mask: torch.Tensor) -> None:
-        """Evaluate compiled VFS terminal-condition rules over meter bars for the agents
-        active on entry to this step."""
-        self._run_vtc_transition_phases(
-            ("evaluate_terminal_conditions",),
-            dones=self.dones,
-            active_mask=active_mask,
-        )
-
     def _run_vtc_transition_phases(
         self,
         phases: tuple[str, ...],
         *,
         active_mask: torch.Tensor,
         actions: torch.Tensor | None = None,
-        dones: torch.Tensor | None = None,
-        depletion_multiplier: float = 1.0,
     ) -> None:
         """Execute generic compiled VTC transition phases and commit their writes."""
         self._participation_ingress()
@@ -1857,8 +1721,6 @@ class VectorizedHamletEnv:
                 active_mask=active_mask,
                 device=self.device,
                 draws=self._vfs_draws(),
-                dones=dones,
-                depletion_multiplier=depletion_multiplier,
             ),
         )
         self._commit_vtc_transition_state(result)
@@ -1875,8 +1737,6 @@ class VectorizedHamletEnv:
             self._set_vtc_bar_value(bar_name, value)
         for variable_id in sorted(state.attempted_vfs_targets):
             self.vfs_registry.set_engine_value(variable_id, state.vfs_state[variable_id])
-        if state.dones is not None:
-            self.dones = state.dones
 
     def _write_back_profile_expressions(
         self,
@@ -1927,6 +1787,14 @@ class VectorizedHamletEnv:
         """Return the engine-readable VFS registry snapshot."""
         return {var_name: self.vfs_registry.get(var_name, reader="engine") for var_name in self.vfs_registry.variables.keys()}
 
+    def terminal_for_lane(self, lane: int) -> tuple[str | None, TerminalOutcome | None]:
+        """Read the terminal identity for this lane's most recent step."""
+        index = int(self._terminal_winner[lane].item())
+        if index < 0:
+            return None, None
+        entry = self.level.terminal_program.entries[index]
+        return entry.id, entry.outcome
+
     def _current_bar_state(self) -> dict[str, torch.Tensor]:
         """Return meter bars in the VTC expression namespace."""
         return {bar_name: self.meters[:, idx] for bar_name, idx in self.meter_name_to_index.items()}
@@ -1966,69 +1834,25 @@ class VectorizedHamletEnv:
             accepted=accepted,
         )
 
-    def _get_affordance_positions(self) -> dict[str, torch.Tensor]:
-        """Get current affordance positions as dict.
-
-        Returns:
-            Dictionary mapping affordance_id -> position tensor
-
-        Note:
-            Returns empty dict for Aspatial substrate.
-            For spatial substrates, returns positions from substrate.
-        """
-        # For spatial substrates, return affordance positions
-        if hasattr(self, "affordances") and self.affordances:
-            return self.affordances
-        return {}
-
     def _update_affordance_tracking(self, successful_interactions: dict[int, str]) -> None:
-        """Update affordance tracking based on successful interactions.
-
-        Args:
-            successful_interactions: Dictionary mapping agent_idx -> affordance_name
-
-        Updates:
-            - _last_affordances: Last affordance per agent
-            - _affordance_streaks: Consecutive interactions per affordance
-            - _unique_affordances_count: Count of unique affordances per agent
-            - _affordances_seen: Set of unique affordances per agent
-        """
+        """Record successful interactions while the previous action is still known."""
         self._participation_ingress()
-        # Initialize streak tensors for all affordances if not present
-        for affordance_name in self.affordances.keys():
-            if affordance_name not in self._affordance_streaks:
-                self._affordance_streaks[affordance_name] = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
-
-        # Update tracking for each agent
-        for agent_idx in range(self.num_agents):
-            if agent_idx in successful_interactions:
-                # Agent interacted with an affordance
-                affordance_name = successful_interactions[agent_idx]
-
-                # Update last affordance
-                last_affordance = self._last_affordances[agent_idx]
-                self._last_affordances[agent_idx] = affordance_name
-
-                # Update streaks
-                if last_affordance == affordance_name:
-                    # Consecutive interaction with same affordance - increment streak
-                    self._affordance_streaks[affordance_name][agent_idx] += 1
-                else:
-                    # Different affordance or first interaction - reset all streaks and start new one
-                    for aff_name in self._affordance_streaks:
-                        self._affordance_streaks[aff_name][agent_idx] = 0
-                    self._affordance_streaks[affordance_name][agent_idx] = 1
-
-                # Update unique affordance count
-                if affordance_name not in self._affordances_seen[agent_idx]:
-                    self._affordances_seen[agent_idx].add(affordance_name)
-                    self._unique_affordances_count[agent_idx] += 1
+        for lane, affordance in successful_interactions.items():
+            previous = self._last_affordances[lane]
+            self._last_affordances[lane] = affordance
+            if previous == affordance:
+                self._affordance_streaks[affordance][lane] += 1
             else:
-                # Agent did not interact - reset last affordance but keep streaks and unique counts
-                self._last_affordances[agent_idx] = None
+                for streak in self._affordance_streaks.values():
+                    streak[lane] = 0
+                self._affordance_streaks[affordance][lane] = 1
+
+            if affordance not in self._affordances_seen[lane]:
+                self._affordances_seen[lane].add(affordance)
+                self._unique_affordances_count[lane] += 1
 
     def _get_last_action_affordances(self) -> list[str | None]:
-        """Get last affordance used by each agent.
+        """Get the affordance used on each world's last eligible action.
 
         Returns:
             List of affordance IDs or None for each agent
@@ -2058,259 +1882,56 @@ class VectorizedHamletEnv:
         return torch.zeros(self.num_agents, device=self.device)
 
     @env_guard
-    def get_affordance_positions(self) -> dict:
-        """Get current affordance positions (substrate-agnostic checkpointing).
-
-        Returns:
-            Dictionary with 'positions', 'ordering', and 'position_dim' keys:
-            - 'positions': Dict mapping affordance names to position lists
-            - 'ordering': List of affordance names in consistent order
-            - 'position_dim': Dimensionality for validation (0=aspatial, 2=2D, 3=3D)
-        """
+    def affordance_map_for_world(self, *, lane: int) -> dict[str, list[int | float]]:
+        """Project one world's deployed coordinates for the viewer or recorder."""
         self._participation_ingress()
-        positions = {}
-        for name, pos_tensor in self.affordances.items():
-            # Convert tensor to list (handles any dimensionality)
-            pos = pos_tensor.cpu().tolist()
+        coordinates = self.affordance_positions[lane].cpu().tolist()
+        return {name: coordinates[slot] for name, slot in self.affordance_slots.items()}
 
-            # Ensure pos is a list (even for 0-dimensional positions)
-            if isinstance(pos, int | float):
-                pos = [pos]
-            elif self.substrate.position_dim == 0:
-                pos = []
+    def interaction_progress_fraction(self, *, lane: int) -> float:
+        """Project the current interaction's completed fraction for display and recording."""
+        ticks = int(self.interaction_progress[lane].item())
+        affordance = self.last_interaction_affordance[lane]
+        if ticks > 0 and affordance is not None:
+            duration = self.affordance_engine.get_duration_ticks(affordance)
+            if duration > 0:
+                return ticks / duration
+        return 0.0
 
-            positions[name] = list(pos) if pos else []
-
-        return {
-            "positions": positions,
-            "ordering": list(self.affordances),
-            "position_dim": self.substrate.position_dim,  # For validation
-        }
-
-    @env_guard
-    def set_affordance_positions(self, checkpoint_data: dict) -> None:
-        """Set affordance positions from checkpoint.
-
-        Args:
-            checkpoint_data: Dictionary with 'positions', 'ordering', and 'position_dim'
-
-        Raises:
-            ValueError: If the checkpoint layout or any position is invalid.
-        """
+    def _place_episode_layout(self, context: VFSWorldContext) -> torch.Tensor:
+        """Install affordance coordinates in compiled slot order and return spawn positions."""
         self._participation_ingress()
-        validated_positions = self._validate_affordance_positions(checkpoint_data)
-        self._native_layout_revision += 1
-        for name in self.affordances:
-            self.affordances[name] = validated_positions[name]
-        self._affordance_layout_cache = None
-
-    @env_guard
-    def prepare_native_layout(self, state: dict, *, parent_plan: object) -> PreparedNativeLayout:
-        """Materialize owned layout tensors before the native restore starts."""
-        from townlet.population.vectorized import validate_native_population_data
-
-        self._participation_ingress()
-        validate_native_population_data(plan=parent_plan, owner=self)
-        positions = self._validate_affordance_positions(state)
-        prepared = object.__new__(PreparedNativeLayout)
-        self._native_layout_preparations[prepared] = _NativeLayoutData(
-            ref(parent_plan),
-            os.getpid(),
-            current_thread(),
-            self._native_layout_revision,
-            self._native_layout_revision + 1,
-            self.affordances,
-            tuple(positions.items()),
+        if self.level.arena is None:
+            return torch.empty((len(context.world_ids), 0), device=self.device, dtype=self.substrate.position_dtype)
+        arena = self.level.arena.arena
+        entries = arena.placement.affordances
+        random = sorted(
+            (slot, entry.zone) for name, slot in self.affordance_slots.items() if isinstance(entry := entries[name], RandomPlacement)
         )
-        return prepared
-
-    @env_guard
-    def install_native_layout(self, *, prepared: object, parent_plan: object, attempt: object, restored: object) -> None:
-        """Publish preallocated layout only inside this ENV's genuine finalizer."""
-        from townlet.environment.restore_attempt import validate_restore_finalizer
-        from townlet.population.vectorized import validate_native_population_data
-
-        self._participation_ingress()
-        validate_restore_finalizer(attempt=attempt, owner=self, restored=restored)
-        validate_native_population_data(plan=parent_plan, owner=self)
-        if type(prepared) is not PreparedNativeLayout:
-            raise ValueError("native layout handle is foreign or unissued")
-        data = self._native_layout_preparations.get(prepared)
-        if (
-            data is None
-            or data.parent() is not parent_plan
-            or data.pid != os.getpid()
-            or data.thread is not current_thread()
-            or data.revision != self._native_layout_revision
-            or data.positions is not self.affordances
-        ):
-            raise ValueError("native layout preparation is stale, consumed or foreign")
-        del self._native_layout_preparations[prepared]
-        self._native_layout_revision = data.next_revision
-        for name, tensor in data.assignments:
-            self.affordances[name] = tensor
-        self._affordance_layout_cache = None
-
-    @env_guard
-    def validate_affordance_positions(self, checkpoint_data: dict) -> dict[str, torch.Tensor]:
-        return self._validate_affordance_positions(checkpoint_data)
-
-    def _validate_affordance_positions(self, checkpoint_data: dict) -> dict[str, torch.Tensor]:
-        """Validate checkpoint affordance positions without mutating environment state."""
-        self._participation_ingress()
-        expected_keys = {"positions", "ordering", "position_dim"}
-        if type(checkpoint_data) is not dict or set(checkpoint_data) != expected_keys:
-            raise ValueError(f"Affordance checkpoint keys must be exactly {sorted(expected_keys)}")
-
-        checkpoint_position_dim = checkpoint_data["position_dim"]
-        if type(checkpoint_position_dim) is not int:
-            raise ValueError("Affordance checkpoint position_dim must be an integer")
-        if checkpoint_position_dim != self.substrate.position_dim:
-            raise ValueError(
-                f"Checkpoint position_dim mismatch: checkpoint has {checkpoint_position_dim}D, "
-                f"but current substrate requires {self.substrate.position_dim}D."
+        if len(random) < len(entries):
+            self._apply_configured_affordance_positions(arena.placement)
+        slots = [slot for slot, _ in random]
+        # Every reset derives the layout from its key; `resample: never` keys on seed and world ID only, so a
+        # lane rebound to another world gets that world's layout, never the previous occupant's.
+        if isinstance(arena, GridArena):
+            fixed = tuple(tuple(int(c) for c in entry.at) for entry in entries.values() if isinstance(entry, FixedPlacement))
+            positions, spawn = draw_grid_positions(
+                arena, context, zones=[zone for _, zone in random], fixed_cells=fixed, device=self.device
             )
-
-        ordering = checkpoint_data["ordering"]
-        if type(ordering) is not list or not all(type(name) is str for name in ordering):
-            raise ValueError("Affordance checkpoint ordering must be a list of names")
-        if len(ordering) != len(set(ordering)):
-            raise ValueError("Affordance checkpoint ordering contains duplicates")
-        deployed_names = list(self.affordances)
-        if ordering != deployed_names:
-            raise ValueError("Affordance checkpoint ordering must exactly match the current affordance ordering")
-
-        positions = checkpoint_data["positions"]
-        if type(positions) is not dict:
-            raise ValueError("Affordance checkpoint positions must be a dictionary")
-        if set(positions) != set(deployed_names):
-            raise ValueError("Affordance checkpoint position names must exactly match the current affordance names")
-
-        validated_positions: dict[str, torch.Tensor] = {}
-        for name in ordering:
-            position = positions[name]
-            if type(position) is not list or len(position) != checkpoint_position_dim:
-                raise ValueError(f"Affordance {name!r} coordinate sequence must contain exactly {checkpoint_position_dim} values")
-            if any(isinstance(coordinate, bool) or not isinstance(coordinate, Real) for coordinate in position):
-                raise ValueError(f"Affordance {name!r} coordinates must be numeric")
-            if any(not math.isfinite(float(coordinate)) for coordinate in position):
-                raise ValueError(f"Affordance {name!r} coordinates must be finite")
-            if not self.substrate.position_dtype.is_floating_point and any(not float(coordinate).is_integer() for coordinate in position):
-                raise ValueError(f"Affordance {name!r} coordinates must be integer-compatible")
-
-            try:
-                position_tensor = torch.tensor(position, device=self.device, dtype=self.substrate.position_dtype)
-                normalized = self.substrate.normalize_positions(position_tensor.unsqueeze(0))
-            except (OverflowError, RuntimeError, TypeError, ValueError) as exc:
-                raise ValueError(f"Affordance {name!r} coordinates are invalid for the current substrate") from exc
-
-            expected_shape = (1, checkpoint_position_dim)
-            if tuple(normalized.shape) != expected_shape:
-                raise ValueError(
-                    f"Affordance {name!r} substrate position shape mismatch: expected {expected_shape}, got {tuple(normalized.shape)}"
-                )
-            if not bool(torch.isfinite(normalized).all()):
-                raise ValueError(f"Affordance {name!r} coordinates are not finite in the current substrate dtype")
-            if not bool(((normalized >= 0) & (normalized <= 1)).all()):
-                raise ValueError(f"Affordance {name!r} coordinates are outside the current substrate bounds")
-
-            validated_positions[name] = position_tensor
-
-        return validated_positions
-
-    @env_guard
-    def randomize_affordance_positions(self) -> torch.Tensor | None:
-        return self._randomize_affordance_positions()
-
-    def _randomize_affordance_positions(self) -> torch.Tensor | None:
-        """Randomize affordance positions and return agent spawn positions.
-
-        Returns:
-            Agent spawn positions [num_agents, position_dim], or None when the level does
-            not randomize (or deploys no affordance).
-
-        Placement follows owner ruling S1: the batch is N independent single-agent worlds
-        sharing one affordance layout. Affordances take distinct cells; each world's one
-        agent takes a cell no affordance holds. Agents of different worlds never meet, so
-        they may share a cell. The compiler refuses a level whose substrate cannot hold
-        its deployed affordances plus one agent (`GRID_CAPACITY_EXCEEDED`), so this never
-        reads a declared position: under `randomize_affordances: true` none is consulted.
-        """
-
-        self._participation_ingress()
-        if not self.randomize_affordances:
-            return None
-
-        if not self.affordances:
-            return None
-
-        self._native_layout_revision += 1
-        # Aspatial universes have no coordinates; store empty tensors for consistency
-        if self.substrate.position_dim == 0:
-            empty = torch.zeros(0, dtype=self.substrate.position_dtype, device=self.device)
-            for name in self.affordances.keys():
-                self.affordances[name] = empty.clone()
-            self._affordance_layout_cache = None
-            # Return empty agent positions for aspatial
-            return torch.zeros(self.num_agents, 0, dtype=self.substrate.position_dtype, device=self.device)
-
-        affordance_count = len(self.affordances)
-        capacity = self.substrate.get_capacity()
-
-        if capacity is None:
-            # Continuous: sample directly (infinite positions, collisions are measure-zero).
-            sampled = self.substrate.initialize_positions(affordance_count + self.num_agents, self.device, generator=None)
-            affordance_positions = sampled[:affordance_count]
-            agent_positions = sampled[affordance_count:]
         else:
-            if affordance_count + 1 > capacity:
-                # The compiler refuses this per world (GRID_CAPACITY_EXCEEDED); reaching it means
-                # the universe bypassed the compile.
-                raise ValueError(f"Substrate capacity {capacity} cannot hold {affordance_count} affordance(s) plus one agent per world.")
-            affordance_positions = self._sample_distinct_cells(affordance_count)
-            agent_positions = self._sample_free_cells(self.num_agents, affordance_positions)
+            positions, spawn = draw_continuous_positions(arena, context, count=len(slots), device=self.device)
+        if slots:
+            self.affordance_positions[:, slots] = positions
+        return spawn
 
-        for idx, name in enumerate(self.affordances.keys()):
-            self.affordances[name] = affordance_positions[idx].clone()
-        self._affordance_layout_cache = None
-
-        return agent_positions
-
-    def _sample_distinct_cells(self, count: int) -> torch.Tensor:
-        """`count` pairwise-distinct cells of a finite substrate, drawn from torch's RNG only.
-
-        Rejection sampling first; when retries are exhausted (a crowded substrate) the cells
-        are drawn by a permutation of the enumerated positions. Never Python's `random`:
-        placement must be reproducible from `seed_all` alone.
-        """
-        for _ in range(10):
-            sampled = self.substrate.initialize_positions(count, self.device, generator=None)
-            if len({tuple(row) for row in sampled.tolist()}) == count:
-                return sampled
-        all_positions = self.substrate.get_all_positions()
-        perm = torch.randperm(len(all_positions))
-        return torch.tensor(
-            [all_positions[int(perm[idx])] for idx in range(count)], dtype=self.substrate.position_dtype, device=self.device
-        )
-
-    def _sample_free_cells(self, count: int, occupied: torch.Tensor) -> torch.Tensor:
-        """One cell per world that no affordance holds; worlds are independent, so rows may repeat."""
-        taken = {tuple(row) for row in occupied.tolist()}
-        sampled = self.substrate.initialize_positions(count, self.device, generator=None)
-        for _ in range(10):
-            clashes = [index for index, row in enumerate(sampled.tolist()) if tuple(row) in taken]
-            if not clashes:
-                return sampled
-            sampled[clashes] = self.substrate.initialize_positions(len(clashes), self.device, generator=None)
-        clashes = [index for index, row in enumerate(sampled.tolist()) if tuple(row) in taken]
-        if clashes:
-            free = [position for position in self.substrate.get_all_positions() if tuple(position) not in taken]
-            picks = torch.randint(0, len(free), (len(clashes),))
-            sampled[clashes] = torch.tensor([free[int(pick)] for pick in picks], dtype=self.substrate.position_dtype, device=self.device)
-        return sampled
+    def _reset_draw_context(self) -> VFSWorldContext:
+        """The world identities this reset draws under: the reservation in flight, else the accepted episode."""
+        if self._world_phase == "resetting" and self._world_vfs_pending is not None:
+            return self._world_vfs_pending
+        return self._current_vfs_context()
 
     def _initialize_world_identity(
-        self, roster: WorldRosterDeclaration, seed: int, lane_ids: tuple[str, ...], count: int, execution_identity: str
+        self, roster: WorldRosterDeclaration, seed: int, lane_ids: tuple[str, ...], count: int, resume_hash: str
     ) -> None:
         if not isinstance(roster, WorldRosterDeclaration):
             raise ValueError("ENV requires an authored WorldRosterDeclaration")
@@ -2320,13 +1941,14 @@ class VectorizedHamletEnv:
         if len(ids) != count or set(ids) != set(roster.world_ids):
             raise ValueError("lane binding must contain the exact declared roster")
         self._world_roster, self._world_seed, self._world_ids = roster, seed, ids
-        self._world_identity = canonical_hash({"execution": execution_identity, "membership": roster.semantic_identity, "seed": seed})
+        self._world_identity = world_execution_identity(resume_hash, roster, seed)
         self._world_phase, self._world_generation = "fresh-unbound", 0
         self._world_revision = 0
         self._world_role_owners: Mapping[str, object] = {}
         self._world_frozen: WorldRecord | None = None
         self._world_cursors = dict.fromkeys(ids, 0)
         self._world_records: WeakValueDictionary[int, WorldRecord] = WeakValueDictionary()
+        self._close_preflight: list[WorldRecord] | None = None
         # Composition owns revocation/terminal transitions; the pure preparation
         # predicate must never grant currentness after either has been recorded.
         self._world_restore_revoked: WeakSet[WorldRecord] = WeakSet()
@@ -2418,10 +2040,30 @@ class VectorizedHamletEnv:
 
     @env_guard
     def transfer_token_network(self, *, population: VectorizedPopulation, source_state: dict[str, torch.Tensor]) -> TokenRosterReport:
+        with self._token_transfer_boundary(population) as transfer:
+            return population._transfer_at_boundary(transfer, source_state)
+
+    @env_guard
+    def transfer_artifact(
+        self, *, population: VectorizedPopulation, source: TransferArtifact, parameter_policy: ParameterPolicy, state_policy: StatePolicy
+    ) -> TransferReport:
+        """Dispatch an artifact transfer under the installed receiver's release."""
+        with self._token_transfer_boundary(population) as transfer:
+            return population._transfer_artifact_at_boundary(transfer, source, parameter_policy=parameter_policy, state_policy=state_policy)
+
+    @contextmanager
+    def _token_transfer_boundary(self, population: VectorizedPopulation) -> Iterator[TokenTransferBoundary]:
+        from townlet.population.vectorized import VectorizedPopulation
+
         self._require_phase("bootstrap-ready", "released-completed")
         self._check_committed_participation()
         release = self._world_release
-        if release is None or self._world_role_owners["population"] is not population:
+        if (
+            release is None
+            or self._world_role_owners.get("population") is not population
+            or not isinstance(population, VectorizedPopulation)
+            or population.env is not self
+        ):
             raise ValueError("token transfer requires the destination population's installed release")
         self._require_release(release)
         transfer = TokenTransferBoundary(
@@ -2429,7 +2071,8 @@ class VectorizedHamletEnv:
         )
         self._token_transfer = transfer
         try:
-            return population._transfer_at_boundary(transfer, source_state)
+            transfer.validate(role="population", owner=population)
+            yield transfer
         except BaseException:
             if transfer.publishing:
                 self._world_phase = "quarantined"
@@ -2569,7 +2212,8 @@ class VectorizedHamletEnv:
             self._world_generation = generation
             receipt = self._record("reset", {"accepted": accepted, "observation": observation})
             self._world_cursors = dict(zip(accepted.world_ids, accepted.world_episode_seqs, strict=True))
-            self._world_bindings[accepted.batch_episode] = binding
+            # A boundary's provenance is its own accepted binding; earlier ones are spent.
+            self._world_bindings = {accepted.batch_episode: binding}
             self._world_accepted, self._world_reset, self._world_reservation = accepted, receipt, reservation
             self._world_restored = None
             self._world_frozen = None
@@ -2628,8 +2272,8 @@ class VectorizedHamletEnv:
             "tensors": {name: getattr(self, name) for name in names},
             "tick": self.global_tick,
             "hour": self.time_of_day,
-            "affordances": self.affordances,
-            "layout": self._affordance_layout_cache,
+            "affordance_positions": self.affordance_positions,
+            "affordance_deployed": self.affordance_deployed,
             "last_interaction": self.last_interaction_affordance,
             "last_affordances": self._last_affordances,
             "streaks": self._affordance_streaks,
@@ -2987,11 +2631,38 @@ class VectorizedHamletEnv:
         owners = (population_receipt.owner, curiosity_receipt.owner)
         if self._world_consumers is not None and any(a is not b for a, b in zip(owners, self._world_consumers, strict=True)):
             raise ValueError("episode consumers cannot change inside an ENV")
+        # Initial participation has already validated its live rows. Manual sessions
+        # that activate directly must satisfy the same first-decision contract.
+        if self._world_phase == "active-awaiting-activation" and self._participation_committed is None:
+            if bool((~self.dones & ~self._build_action_masks().any(dim=1)).any()):
+                raise ValueError("nonterminal reset has no legal action")
         result = self._equal_record(
             "activation", "activation", {"accepted": accepted, "population": population_receipt, "curiosity": curiosity_receipt}
         )
         self._world_consumers, self._world_phase = owners, "active"
         return result
+
+    @contextmanager
+    def episode_close_preflight(self) -> Iterator[None]:
+        """Retire close capabilities issued by a refused joint preflight."""
+        from townlet.exploration.rng_custody import process_rng_domain
+
+        self._env_custody.check_process()
+        with process_rng_domain().admission(lineage=None), self._env_custody.lock:
+            if self._close_preflight is not None or self._env_custody.active is not None or self._env_custody.scope is not None:
+                raise RuntimeError("nested episode close preflight")
+            prior_manual = self._manual_close_prepared
+            records: list[WorldRecord] = []
+            self._close_preflight = records
+            try:
+                yield
+            except BaseException:
+                for record in records:
+                    del self._world_records[id(record)]
+                self._manual_close_prepared = prior_manual
+                raise
+            finally:
+                self._close_preflight = None
 
     @env_guard
     def prepare_episode_close(
@@ -3038,16 +2709,26 @@ class VectorizedHamletEnv:
             "revision": self._world_revision,
         }
         result = self._record("prepared_close", payload)
+        if self._close_preflight is not None:
+            self._close_preflight.append(result)
         if self._manual_session is not None:
             self._manual_close_prepared = result
         return result
 
     @env_guard
     def freeze_episode_close(self, prepared: WorldRecord) -> WorldRecord:
+        if self._close_preflight is not None:
+            raise ValueError("cannot freeze an uncommitted group preparation")
         self._require_phase("active", "boundary-pending", "closed-awaiting-release", "released-completed")
         self._check_committed_participation()
         self._valid_record(prepared, "prepared_close")
         self._accepted(prepared.accepted)
+        if self._world_consumers is None:
+            raise ValueError("closure requires activated consumers")
+        proof = WorldReceiptIssuer.validate(prepared.dispositions, "prepared_dispositions", self._world_consumers[1])
+        issuer = cast(WorldReceiptIssuer, proof._issuer)
+        if issuer._provisional.get(id(proof)) is proof:
+            raise ValueError("cannot freeze an uncommitted group preparation")
         if prepared.revision != self._world_revision or (self._world_frozen is not None and self._world_frozen is not prepared):
             raise ValueError("closure preparation is stale or another boundary is frozen")
         if self._world_frozen is prepared:
@@ -3152,7 +2833,7 @@ class VectorizedHamletEnv:
         if any(batch not in self._world_bindings for batch in retained_binding_batches):
             raise ValueError("missing retained accepted-binding provenance")
         return {
-            "schema": "world-lifecycle-v4",
+            "schema": WORLD_LIFECYCLE_SCHEMA,
             "kind": kind,
             "next_batch_episode": release.next_batch_episode,
             "world_roster": self._world_roster.to_dict(),
@@ -3238,6 +2919,7 @@ class VectorizedHamletEnv:
             self._world_last_closed = owned_value(state["last_closed_episode"])
             self._world_saved_binding = owned_value(state["saved_lane_binding"])
             self.vfs_randomness = draws
+            self._place_episode_layout(context)
             if state["kind"] == "INITIAL":
                 installed = self._record("release", {"release_kind": "bootstrap", "next_batch_episode": state["next_batch_episode"]})
                 self._world_bootstrap = installed

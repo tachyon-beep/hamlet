@@ -144,7 +144,7 @@ class _LocalCUDARecord:
 class _LocalCUDADescriptor:
     owner_kind: Literal["flat", "per", "sequence"]
     route: str
-    input_kind: Literal["tensor", "request", "mapping", "archive", "none", "integer", "indices"]
+    input_kind: Literal["tensor", "request", "mapping", "none", "integer", "indices"]
     rationale: str
     healthy: bool
     post_poison: bool
@@ -155,7 +155,6 @@ class _LocalCUDADescriptor:
 SEQUENTIAL_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA = object.__new__(LocalCUDAContract)
 SEQUENTIAL_REPLAY_BUFFER_STORE_EPISODE_CUDA = object.__new__(LocalCUDAContract)
 SEQUENTIAL_REPLAY_BUFFER_STORE_CAPTURED_EPISODE_CUDA = object.__new__(LocalCUDAContract)
-SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA = object.__new__(LocalCUDAContract)
 SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA = object.__new__(LocalCUDAContract)
 SEQUENTIAL_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_PUSH_CUDA = object.__new__(LocalCUDAContract)
@@ -163,17 +162,13 @@ REPLAY_BUFFER_PUSH_RECORDED_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_READINESS_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_SERIALIZE_CUDA = object.__new__(LocalCUDAContract)
 REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA = object.__new__(LocalCUDAContract)
-REPLAY_BUFFER_LOAD_FOR_MODE_VALIDATION_CUDA = object.__new__(LocalCUDAContract)
-REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA = object.__new__(LocalCUDAContract)
-REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA = object.__new__(LocalCUDAContract)
+REPLAY_BUFFER_LOAD_VALIDATION_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_PUSH_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_PUSH_RECORDED_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_DECLARE_UNCONSTRAINED_ACTION_DIM_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_READINESS_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_SERIALIZE_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_VALIDATE_SERIALIZED_CUDA = object.__new__(LocalCUDAContract)
-PRIORITIZED_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA = object.__new__(LocalCUDAContract)
-PRIORITIZED_REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_UPDATE_PRIORITIES_CUDA = object.__new__(LocalCUDAContract)
 PRIORITIZED_REPLAY_BUFFER_UPDATE_UNIT_PRIORITIES_CUDA = object.__new__(LocalCUDAContract)
 
@@ -206,19 +201,11 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             True,
             False,
         ),
-        SEQUENTIAL_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA: _LocalCUDADescriptor(
-            "sequence",
-            "historical_archives",
-            "none",
-            "Clone and validate retained historical archives on their concrete source devices.",
-            True,
-            False,
-        ),
         SEQUENTIAL_REPLAY_BUFFER_SERIALIZE_CUDA: _LocalCUDADescriptor(
             "sequence",
             "serialize",
             "none",
-            "Copy owned sequence rows and archives and export the owned priority sampler without drawing.",
+            "Copy owned sequence rows and export the owned priority sampler without drawing.",
             True,
             False,
         ),
@@ -226,7 +213,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "sequence",
             "validate_serialized",
             "mapping",
-            "Validate and own the reached sequence checkpoint rows and historical archive data.",
+            "Validate and own the reached sequence checkpoint rows.",
             True,
             False,
         ),
@@ -234,7 +221,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "flat",
             "push",
             "tensor",
-            "Ordinary tensor/RewardTensor inputs and retained rows: validation, allocation and owned copies.",
+            "Ordinary tensor inputs and retained rows: validation, allocation and owned copies.",
             True,
             False,
         ),
@@ -250,7 +237,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "flat",
             "readiness",
             "request",
-            "ReplayRequest and retained legality tensor: deterministic readiness reduction without draws.",
+            "FlatReplayRequest and retained legality tensor: deterministic readiness reduction without draws.",
             True,
             False,
         ),
@@ -258,7 +245,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "flat",
             "serialize",
             "none",
-            "Retained rows and ordinary canonical archives: chronological CPU copies and archive records.",
+            "Retained rows: physical-slot CPU copies.",
             True,
             True,
         ),
@@ -266,31 +253,15 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "flat",
             "validate_serialized",
             "mapping",
-            "Ordinary transport and expected width: reached tensor/archive validation and ownership copies.",
+            "Ordinary transport and expected width: reached tensor validation and ownership copies.",
             True,
             False,
         ),
-        REPLAY_BUFFER_LOAD_FOR_MODE_VALIDATION_CUDA: _LocalCUDADescriptor(
+        REPLAY_BUFFER_LOAD_VALIDATION_CUDA: _LocalCUDADescriptor(
             "flat",
-            "load_for_mode",
+            "load_from_serialized",
             "mapping",
             "Ordinary transport validation prelude only; materialization and publication require admission.",
-            True,
-            False,
-        ),
-        REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA: _LocalCUDADescriptor(
-            "flat",
-            "historical_archives",
-            "none",
-            "Retained canonical archives with ordinary payloads: owned copies, validation and digest.",
-            True,
-            False,
-        ),
-        REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA: _LocalCUDADescriptor(
-            "flat",
-            "install_historical_archive",
-            "archive",
-            "Incoming and retained ordinary canonical archives: owned validation, digest and merge.",
             True,
             False,
         ),
@@ -298,7 +269,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "per",
             "push",
             "tensor",
-            "Ordinary transition/RewardTensor inputs and rows: copies plus deterministic priority and stable-ID staging.",
+            "Ordinary transition inputs and rows: copies plus deterministic priority and stable-ID staging.",
             True,
             False,
         ),
@@ -322,7 +293,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "per",
             "readiness",
             "request",
-            "ReplayRequest, configured mode and retained legality tensor: readiness reduction without draws.",
+            "FlatReplayRequest, configured mode and retained legality tensor: readiness reduction without draws.",
             True,
             False,
         ),
@@ -330,7 +301,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "per",
             "serialize",
             "none",
-            "Ordinary rows, archives, numeric priorities/IDs and sampler metadata: copies without RNG advancement.",
+            "Ordinary rows, numeric priorities/IDs and sampler metadata: copies without RNG advancement.",
             True,
             True,
         ),
@@ -338,23 +309,7 @@ _LOCAL_CUDA_CONTRACTS: Mapping[LocalCUDAContract, _LocalCUDADescriptor] = Mappin
             "per",
             "validate_serialized",
             "mapping",
-            "Ordinary transport: tensor/archive/priority/ID checks and offside deterministic engine restore.",
-            True,
-            False,
-        ),
-        PRIORITIZED_REPLAY_BUFFER_HISTORICAL_ARCHIVES_CUDA: _LocalCUDADescriptor(
-            "per",
-            "historical_archives",
-            "none",
-            "Ordinary canonical archives: owned copies/digest and detached PER validation without enrollment.",
-            True,
-            False,
-        ),
-        PRIORITIZED_REPLAY_BUFFER_INSTALL_HISTORICAL_ARCHIVE_CUDA: _LocalCUDADescriptor(
-            "per",
-            "install_historical_archive",
-            "archive",
-            "Ordinary incoming/retained archives: owned digest/merge and detached PER validation.",
+            "Ordinary transport: tensor/priority/ID checks and offside deterministic engine restore.",
             True,
             False,
         ),
@@ -685,15 +640,11 @@ class AmbientRNGDomain:
         if descriptor.input_kind == "tensor":
             input_type = torch.Tensor
         elif descriptor.input_kind == "request":
-            from townlet.training.replay_contract import ReplayRequest
+            from townlet.training.replay_contract import FlatReplayRequest
 
-            input_type = ReplayRequest
+            input_type = FlatReplayRequest
         elif descriptor.input_kind == "mapping":
             input_type = Mapping
-        elif descriptor.input_kind == "archive":
-            from townlet.training.historical_checkpoint import HistoricalReplayArchive
-
-            input_type = HistoricalReplayArchive
         elif descriptor.input_kind == "none":
             input_type = type(None)
         elif descriptor.input_kind == "integer":

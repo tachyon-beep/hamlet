@@ -59,7 +59,7 @@ def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
     effects = {"version": "1.0", "effect_definitions": [effect], "max_active_effects": BUDGET}
-    (pack / "effects.yaml").write_text(yaml.safe_dump(effects, sort_keys=False))
+    (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}, sort_keys=False))
     if metric is not None:
         stratum = yaml.safe_load((pack / "stratum.yaml").read_text())
         stratum["stratum"]["substrate"]["grid"]["distance_metric"] = metric

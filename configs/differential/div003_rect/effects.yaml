@@ -1,3 +1,4 @@
-version: "1.0"
+effects:
+  version: "1.0"
 
-effect_definitions: []
+  effect_definitions: []
