@@ -1,0 +1,13 @@
+environment:
+  version: '1.0'
+  meters:
+  - name: energy
+    description: energy
+    range_type: {kind: minmax, clip: true}
+  - name: gold
+    description: gold
+    range_type: {kind: minmax, clip: true}
+  affordances:
+  - {name: MINE}
+  - {name: INVEST}
+  - {name: NAP}

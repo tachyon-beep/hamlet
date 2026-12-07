@@ -1,0 +1,19 @@
+arena:
+  blocked: []
+  axes:
+  - {size: 3, boundary: clamp}
+  - {size: 3, boundary: clamp}
+  zones: {}
+  placement:
+    resample: every_episode
+    affordances:
+      MINE:
+        type: fixed
+        at: [0, 0]
+      INVEST:
+        type: fixed
+        at: [2, 2]
+      NAP:
+        type: fixed
+        at: [0, 2]
+  spawn: {type: random, zone: null, avoid_affordances: false}

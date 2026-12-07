@@ -1,0 +1,6 @@
+experiment:
+  version: '1.0'
+  experiment_name: meters_fixture_modulated_multitick
+  metadata: {name: meters fixture modulated_multitick, description: 'REST is a three-tick interaction with a per-tick cost and
+      per-tick and completion effects, scaled by a mood modulation (threshold 0.5); JOY refills mood and money so REST runs
+      on both sides of the threshold.'}

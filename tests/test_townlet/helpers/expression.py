@@ -1,11 +1,16 @@
 """Construct declared expression reads for small synthetic tensor fixtures."""
 
+import functools
+from collections.abc import Callable
+
 import torch
 
 from townlet.vfs.namespace import GLOBAL_EXPRESSION, Namespace, Symbol, SymbolKind
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
+from townlet.world.expression.parser import ExpressionParser
 
 
 def fixture_kind(value, rank):
@@ -83,3 +88,83 @@ def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
     return evaluator.evaluate_global_profile(
         profile, bars, vfs_state, *args, frame=Frame(worlds, ()), namespace=namespace, read_context=GLOBAL_EXPRESSION, **kwargs
     )
+
+
+# Batch sizes on and off the CPU SIMD widths (4, 8 and 16 lanes): a size off the width
+# leaves a scalar tail, and a kernel whose vectorised body and scalar tail round differently
+# gives a row a value that depends on where the tail falls.
+BATCH_SIZES = (1, 4, 7, 33, 64, 67, 1024)
+ROW_SHIFTS = (0, 1, 3)
+# Each batch is also evaluated as a view at a non-zero offset inside a larger tensor, so the
+# rows start off the allocation's alignment.
+STORAGE_OFFSETS = (0, 5)
+_BIT_VIEWS = {torch.float16: torch.int16, torch.bfloat16: torch.int16, torch.float32: torch.int32, torch.float64: torch.int64}
+
+
+@functools.cache
+def _parse(expression: str):
+    return ExpressionParser().parse(expression)
+
+
+def evaluate_rows(expression: str, columns: dict[str, torch.Tensor], *, device: torch.device) -> torch.Tensor:
+    """Evaluate ``expression`` once over a batch whose row ``i`` reads ``columns[name][i]``."""
+    worlds = next(iter(columns.values())).shape[0]
+    context = expression_context(Frame(worlds, ()), bars={}, vfs={k: v.to(device) for k, v in columns.items()}, temporal={}, device=device)
+    return Evaluator(context.frame, context).settled(_parse(expression))
+
+
+def _bits(value: torch.Tensor) -> torch.Tensor:
+    view = _BIT_VIEWS.get(value.dtype)
+    return value.view(view) if view is not None else value
+
+
+def _at_offset(rows: torch.Tensor, offset: int) -> torch.Tensor:
+    """``rows`` as a view starting ``offset`` rows into a larger tensor (filled with copies of row 0)."""
+    if offset == 0:
+        return rows
+    storage = rows[:1].expand(offset + rows.shape[0], *rows.shape[1:]).clone()
+    storage[offset:] = rows
+    return storage[offset:]
+
+
+def batch_variant_rows(
+    evaluate: str | Callable[[dict[str, torch.Tensor]], torch.Tensor], columns: dict[str, torch.Tensor], *, device: torch.device
+) -> list[str]:
+    """Every row whose result depends on its batch, not only on its own inputs (S1).
+
+    ``evaluate`` is an expression (evaluated by ``evaluate_rows``) or any batched function of
+    the columns returning one result row per input row. Each probe row (row ``i`` of every
+    column) is evaluated alone (batch 1), then inside batches of every larger size in
+    ``BATCH_SIZES``, at several row positions (``ROW_SHIFTS`` rotate which probe lands in
+    which slot) and as views at each of ``STORAGE_OFFSETS``. A row must match its lone
+    evaluation bit for bit: an S1 world's value may not change with how many worlds share
+    its batch or where it sits. Floats compare as bit patterns, so ``-0.0`` against ``0.0``
+    and a NaN payload count. Returns one line per differing row; empty means invariant.
+    """
+    if isinstance(evaluate, str):
+        expression = evaluate
+
+        def run(batch: dict[str, torch.Tensor]) -> torch.Tensor:
+            return evaluate_rows(expression, batch, device=device)
+
+        label = expression
+    else:
+        run, label = evaluate, getattr(evaluate, "__name__", repr(evaluate))
+    columns = {name: column.to(device) for name, column in columns.items()}
+    probes = next(iter(columns.values())).shape[0]
+    alone = torch.cat([run({k: v[i : i + 1] for k, v in columns.items()}) for i in range(probes)])
+    failures: list[str] = []
+    for size in BATCH_SIZES[1:]:
+        for shift in ROW_SHIFTS:
+            for offset in STORAGE_OFFSETS:
+                for start in range(0, probes, size):
+                    index = ((torch.arange(size) + start + shift) % probes).to(device)
+                    batched = run({k: _at_offset(v[index], offset) for k, v in columns.items()})
+                    expected = alone[index]
+                    differ = (_bits(batched) != _bits(expected)).reshape(size, -1).any(dim=1).nonzero().flatten().tolist()
+                    failures.extend(
+                        f"{label}: batch {size}, offset {offset}, row {row}, probe {int(index[row])}: "
+                        f"{batched[row].tolist()!r} alone {expected[row].tolist()!r}"
+                        for row in differ
+                    )
+    return failures

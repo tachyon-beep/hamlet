@@ -1,0 +1,5 @@
+experiment:
+  version: '1.0'
+  experiment_name: meters_fixture_wrapping_hours
+  metadata: {name: meters fixture wrapping_hours, description: 'NIGHT opens 22->6 (start after end), LATE opens 20->28 (end past
+      24), DAY 9->17; a 24-tick clock and episodes longer than a day cross every window edge.'}

@@ -1,0 +1,38 @@
+# Meters fixture: Three identical WORK affordances open 9->17: by opening_hours, by available_when reading the clock, and by available_when reading `work_open`, an exposed variable the agent observes.
+affordances:
+  version: '1.0'
+  affordances:
+  - name: WORK_HOURS
+    interaction_type: instant
+    costs: {}
+    available_when: 'true'
+    opening_hours:
+      enabled: true
+      schedule:
+      - {start: 9, end: 17}
+    interactions:
+      on_start:
+      - {modify: bar.money, value: bar.money + 0.25}
+      per_tick: []
+      on_completion: []
+  - name: WORK_WHEN
+    interaction_type: instant
+    costs: {}
+    available_when: time_in_window(day_phase, 9, 17)
+    opening_hours: {enabled: false}
+    interactions:
+      on_start:
+      - {modify: bar.money, value: bar.money + 0.25}
+      per_tick: []
+      on_completion: []
+  - name: WORK_EXPOSED
+    interaction_type: instant
+    costs: {}
+    available_when: work_open > 0.5
+    opening_hours: {enabled: false}
+    interactions:
+      on_start:
+      - {modify: bar.money, value: bar.money + 0.25}
+      per_tick: []
+      on_completion: []
+  modulations: []

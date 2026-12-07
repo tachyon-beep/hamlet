@@ -1,0 +1,44 @@
+# Meters fixture: NIGHT opens 22->6 (start after end), LATE opens 20->28 (end past 24), DAY 9->17; a 24-tick clock and episodes longer than a day cross every window edge.
+affordances:
+  version: '1.0'
+  affordances:
+  - name: NIGHT
+    interaction_type: instant
+    costs: {}
+    available_when: 'true'
+    opening_hours:
+      enabled: true
+      schedule:
+      - {start: 22, end: 6}
+    interactions:
+      on_start:
+      - {modify: bar.money, value: bar.money + 0.25}
+      per_tick: []
+      on_completion: []
+  - name: LATE
+    interaction_type: instant
+    costs: {}
+    available_when: 'true'
+    opening_hours:
+      enabled: true
+      schedule:
+      - {start: 20, end: 28}
+    interactions:
+      on_start:
+      - {modify: bar.money, value: bar.money + 0.125}
+      per_tick: []
+      on_completion: []
+  - name: DAY
+    interaction_type: instant
+    costs: {}
+    available_when: 'true'
+    opening_hours:
+      enabled: true
+      schedule:
+      - {start: 9, end: 17}
+    interactions:
+      on_start:
+      - {modify: bar.energy, value: bar.energy + 0.25}
+      per_tick: []
+      on_completion: []
+  modulations: []

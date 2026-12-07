@@ -1,0 +1,3 @@
+run:
+  identity: {seed: 42, worlds: 4, episodes: 5}
+  envelope: {checkpoint_interval: 5, recording: null, output_subdir: meters_fixture_interact_cost_when}

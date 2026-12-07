@@ -1,0 +1,9 @@
+curriculum:
+  active_vision: global
+  vision_range: 0.5
+  active_temporal: true
+  day_length: {period_of: day_phase}
+  episode: {time_limit: 100}
+  enabled_affordances: [NIGHT, LATE, DAY]
+  enabled_actions:
+    custom: [WAIT]

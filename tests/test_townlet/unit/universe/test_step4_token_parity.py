@@ -9,7 +9,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 # Removing empty item arenas changes layouts. Disabling unenforced hours changes affordance payloads.
 # Token-transfer pack B adds back its item rows without changing the type schema or affordance payloads.
-EXPECTED_TOKEN_DIGEST = "648dc03617ca9c5b03e84b0025064601d012a6c774e4f194d72baa94bc11ee5c"
+EXPECTED_TOKEN_DIGEST = "3dcbd37ff1d6f9dcbb566e938940cac738f00bcc00decb83f2bc38d4aa91670c"
 
 
 def _identities(universe):
@@ -47,6 +47,9 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
         "test/drive_recipes::L0_recipes",
         "test/drive_recipes::L1_potential",
     ):
+        del results[example]
+    # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the frozen corpus.
+    for example in [example for example in results if example.startswith("test/meters_fixtures/")]:
         del results[example]
     assert len(results) == 54
     assert hashlib.sha256(json.dumps(results, sort_keys=True).encode()).hexdigest() == EXPECTED_TOKEN_DIGEST

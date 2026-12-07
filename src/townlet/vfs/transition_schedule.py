@@ -132,7 +132,7 @@ class VTCTransitionRunner:
             draws=context.draws,
         )
         next_vfs, next_bars = _split_vfs_and_bars(updated.values, vfs_state.keys(), bars_state.keys())
-        next_bars = self._clamp_written_meters(next_bars, updated.attempted_targets)
+        next_bars = self._clamp_written_meters(next_bars, updated.written_meter_rows)
         return next_vfs, next_bars, updated.attempted_targets.intersection(vfs_state)
 
     def _run_passive_depletions(
@@ -185,20 +185,22 @@ class VTCTransitionRunner:
         # A rule on a meter commits through bars_state, as an action write's does, held to
         # the meter's bounds; only VFS targets are authorized against the registry's policy.
         next_vfs, next_bars = _split_vfs_and_bars(result.values, vfs_state.keys(), bars_state.keys())
-        next_bars = self._clamp_written_meters(next_bars, result.attempted_targets)
+        next_bars = self._clamp_written_meters(next_bars, result.written_meter_rows)
         return next_vfs, next_bars, result.attempted_targets.intersection(vfs_state)
 
-    def _clamp_written_meters(self, bars_state: dict[str, torch.Tensor], written: frozenset[str]) -> dict[str, torch.Tensor]:
-        """Hold every meter a phase's writes targeted to its declared bounds, at the phase commit.
+    def _clamp_written_meters(self, bars_state: dict[str, torch.Tensor], written: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        """Hold each meter row a phase's writes fired in to the meter's declared bounds, at the phase commit.
 
         The writes of one phase compose first (each reads the phase-entry snapshot; additive
         deltas commute), then the committed meter is clamped once, so the next reader (a rule
-        in the same phase after the action writes, a cascade, an effect) never sees a value
-        outside the meter's bounds.
+        in the same phase after the action writes, a cascade, an effect) never sees a written
+        value outside the meter's bounds. Only the worlds whose write fired are clamped: a
+        world that did not write keeps its value, whatever another world wrote (S1).
         """
-        for name in written.intersection(bars_state):
+        for name, rows in written.items():
             low, high = self._meter_bounds[name]
-            bars_state[name] = torch.clamp(bars_state[name], min=low, max=high)
+            meter = bars_state[name]
+            bars_state[name] = torch.where(rows, torch.clamp(meter, min=low, max=high), meter)
         return bars_state
 
     def _run_bounds_clamps(

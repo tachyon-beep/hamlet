@@ -1,0 +1,15 @@
+variables:
+  version: '1.0'
+  item_profiles: []
+  declarations:
+  - id: day_phase
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: global
+    type: scalar
+    lifetime: episode
+    semantic_type: temporal
+    exposed_to: [agent]
+    expression: tick
+    normalization: {kind: cyclical_sin_cos, period: 24}
+    initial_value: 0.0

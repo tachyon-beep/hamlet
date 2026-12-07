@@ -160,6 +160,19 @@ a ** b          # Exponentiation (right-associative)
 - `float op float → float`
 - Division always returns `float`
 
+**Float exponentiation.** A float `a ** b` is a float32 that depends only on its own row's
+operands, never on how many worlds share the batch or where the row sits (S1; tested by
+`tests/test_townlet/unit/world/expression/test_batch_invariance.py`). Whole exponents up to 64
+use repeated multiplication in float64, exact while the product fits 53 bits, so `x ** 2.0` is
+the correctly rounded square, ties to even included. Other exponents use `exp(b · log|a|)` in
+float64. Either way the float64 value is rounded once to float32: the correctly rounded power,
+except within about 1e-13 relative of a float32 rounding midpoint. A negative
+base with a whole exponent takes the exponent's parity as its sign. The special values are
+`pow`'s: a negative base with a fractional exponent is NaN; `0 ** b` is `0` for `b > 0`, `1` for
+`b == 0` and `inf` for `b < 0`, signed by an odd exponent on `-0.0`; `a ** 0` and `1 ** b` are
+`1`, even for NaN; infinite operands follow IEEE `pow`; a NaN operand otherwise gives NaN.
+`int ** int` stays an exact integer.
+
 **Examples:**
 ```
 bar.energy + 0.05           # Add to energy
@@ -413,7 +426,7 @@ Element-wise over numeric scalars. `fraction(bar.<meter>)` scales one meter by t
 | `fraction(bar.METER)` | float | The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. The argument must be a meter path. | the declared meter bounds on the context |
 | `max(a, b)` | int when every argument is int, else float | Element-wise maximum of two numbers. | — |
 | `min(a, b)` | int when every argument is int, else float | Element-wise minimum of two numbers. | — |
-| `sigmoid(x)` | float | Logistic sigmoid `1 / (1 + exp(-x))`. | — |
+| `sigmoid(x)` | float | Logistic sigmoid, computed as `1 / (1 + exp(-x))` in float32; a row's result depends only on that row. | — |
 | `smoothstep(edge0, edge1, x)` | float | Hermite interpolation of `x` from 0 at `edge0` to 1 at `edge1`. | — |
 | `tanh(x)` | float | Hyperbolic tangent. | — |
 | `threshold(x, low, high)` | bool | `x > low`, forced true once `x >= high` (a two-level trigger). | — |

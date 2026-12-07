@@ -25,22 +25,31 @@ green on 2026-10-31 (§5).
     minimatch) and `deps/python` (floors raised, `setup-uv` v10.4.2, Python stays 3.14) under one gate. The
     rewards package is complete; the flagship potential approach variant stays deferred. The README (with
     status and gaps) and the owner-approved `docs/vision.md` edits are merged.
-  - **Also merged for the next landing:**
+  - **Landed on `main` 2026-12-08** (PR #81, one commit whose tree equals the release tip; every CI row
+    green). That landing also carried:
     - the live server sends canonical `action_names` beside the display labels, so a pack that relabels
       INTERACT keeps the aspatial log's affordance column;
     - `docs/concepts-index.md` (old named mechanic → how it is written now → proving test);
     - drift fixes in HLD, BAC, UAC, `terminals.md` and `docs/README.md`;
     - `vision.md` names potential shaping;
     - the defaults ratchet is 415.
-  - **Landing:** gate the tip, run the README-verbatim quickstart (full on CUDA, short on CPU), then open the
-    `land/*` PR.
-  - **Next: meters as variables, design v2.**
-    - The first design was discarded on 2026-12-07: it kept survival dynamics in the engine.
-    - v2 is briefed from the owner-confirmed responsibilities in §3.
-    - It also carries a lane of general maths functions (`exp`, `log`, `sqrt`, `sin`, `cos`, `floor`,
-      `ceil`, `round`, `sign`, `lerp`, `step`, boolean `xor`; none existed before).
-    - Owner gates: the one `token_type_schema_hash` move (approved in principle; the exact value goes to the
-      owner) and the wall-token decision.
+  - **Now: meters as variables.** The design is reviewed and the owner approved the token payload and
+    its hash (§3). Done:
+    - two shipped bugs found by the review: the phase-commit clamp touched every world's row (an S1
+      isolation defect, latent on shipped packs), and `sigmoid` and `**` gave results that depended on
+      batch size (`**` now evaluates per row in float64, agreeing bitwise with `torch.pow` on its special
+      values);
+    - locked reference traces (CPU, CUDA, a 72-world leg and the training path) that every later step
+      must equal bitwise, or explain.
+  - In progress:
+    - general maths functions (`exp`, `log`, `sqrt`, `sin`, `cos`, `floor`, `ceil`, `round`, `sign`, `lerp`,
+      `step`, `xor`), and arithmetic overflow raising as a domain error (a shipped bug: `+ - *` could
+      produce an unflagged infinity);
+    - required `encoder.slot_identity`;
+    - two shipped GPU defects: an LSTM brain with dropout did not resume bit-exactly on CUDA, and a
+      checkpoint trained on CUDA could not be evaluated or served on a machine without it.
+    - Then, in order: general VFS; affordance-scope exposure; one store; names; then dynamics, affordances
+      and the hash move as one landing.
   - **Intended, not scheduled:** a learner reward transform (clip or running scale), after meters unless the
     learning check shows reward-scale trouble.
 - After rewards: meters as variables (moves `token_type_schema_hash` once: **owner gate**), then #19 (drop
@@ -244,8 +253,8 @@ working branch itself is never pushed.
     Terminals are then the only fact about how an episode ends, and observations carry no lethality hint.
     This moves `token_type_schema_hash`. From that package on, CLAUDE.md's rule reads "it moves only by
     owner ruling" in place of "must not move".
-  - **A wall/structure token type is deferred.** It is decided together with the lethal lanes, so the schema hash
-    moves once, deliberately, in one package. Until then, action masks carry walls.
+  - **A wall/structure token type** was deferred to be decided with the lethal lanes; decided 2026-12-08: a
+    `structure` token arrives in the same single hash move (below).
   - **No Textual inspector yet.** `python -m townlet.universe check` comes first, in the inert-surface
     package: it steps random legal actions and reports actions that never change state and terminals
     that never fire. Revisit the inspector after #19.
@@ -279,6 +288,25 @@ working branch itself is never pushed.
     variables. Reference packs' needs never justify engine schema.
   - **Designers' needs are ours to name.** A design may call out general, domain-free additions that
     designers need or that add large value (for example waveform and maths functions).
+- **Meters as variables (owner, 2026-12-08).**
+  - The `meter` token type folds into `variable_element` (this reverses "the meter token type stays"); a
+    `structure` token is added; opening hours fold into `available_when`; `encoder.slot_identity` becomes
+    required and lands before the hash move. `learned` binds a static slot's embedding before pooling; it
+    is refused on a linear row encoder under `mean`, which has no point to bind it (that brain cannot tie
+    any value to its entity even under `none`: measured). Dynamic types (effects, items, agents) get no
+    slot embedding, so declared twins among them stay refused under `learned`.
+  - The affordance token's compiler summary of its commands is cut: the token carries declared lanes only.
+    "What might have otherwise been a sensible default actually strips the user of an option." Anything the
+    engine decides on its own about what the agent is told is a hidden default: make it declarable, or delete
+    it. Conveniences may come later as helpers that expand into ordinary declarations, never special tokens.
+  - Affordance-scope variables become exposable in this package, so a designer can tell the agent what each
+    affordance yields. A binding of such a fact that transfers across universes is a recorded gap, not this
+    package; here a `token_set` brain binds it per universe through `slot_identity: learned`.
+  - **Approved payload and hash.** `token_type_schema_hash` moves once, from
+    `de093a6e9f59924ee54c01c150a9c4e7781a06d57f4c603380dcf3ab2062b022` to
+    `1bfd0b775e0034eb1d8ba2b1442118f7fff52d6b53fe5d4e05b33440eb967709` (encoding `token-2.0`; types `self`,
+    `affordance`, `agent`, `item`, `effect`, `variable_element`, `structure`). The hash move passes only on
+    compiled equality with that payload; any other value goes back to the owner.
 - **Approval (owner, 2026-12-07).** Two cases need no approval:
   1. no new meaning and no new risk;
   2. correction of a bug or mistruth, where the risk is limited to the correction itself.
