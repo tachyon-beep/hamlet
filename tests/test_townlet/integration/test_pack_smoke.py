@@ -67,9 +67,7 @@ def _start_episode(universe, level: str):
     )
     obs = reset.observation
     assert obs.shape == (NUM_AGENTS, spec.total_dims)
-    assert (
-        spec.census["agent"] == 0
-    ), "agent tokens have no declaration surface (PDR-0143); a surface that makes them live must add an exercise"
+    assert spec.census["agent"] == 0, "If packs can declare multiple agents per world, add a smoke case that exercises agent tokens."
 
     # Non-vacuity guard: a pack whose compiled artifact has no rows, or whose
     # reset masks leave an agent with zero valid actions, would make every

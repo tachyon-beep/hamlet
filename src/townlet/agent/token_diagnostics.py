@@ -80,9 +80,8 @@ def presence_flip_count(token_spec: TokenSpec, obs_before: torch.Tensor, obs_aft
 def condition_on_presence_flips(values: torch.Tensor, flips: torch.Tensor) -> dict[int, float]:
     """Mean of a per-sample signal conditioned on presence-flip count.
 
-    One shape serves both §3b diagnostics: pass TD errors for the TD-error
-    distribution, intrinsic rewards for the visibility-churn pump check
-    (the PDR-0016 shape, measured once already in this repo).
+    Use TD errors to measure how prediction error varies with visibility churn,
+    or intrinsic rewards to check whether churn amplifies novelty.
     """
     if values.shape != flips.shape:
         raise ValueError(f"values and flips must align per sample: {tuple(values.shape)} vs {tuple(flips.shape)}")

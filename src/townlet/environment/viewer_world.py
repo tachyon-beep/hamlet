@@ -21,20 +21,20 @@ class ViewerWorld(VectorizedHamletEnv):
     zero; a live viewer binds its session-owned ``ServingCuriosity`` before serving.
     """
 
-    _serving_curiosity: "ServingCuriosity | None" = None
+    _serving_curiosity: ServingCuriosity | None = None
 
     def bind_boundary_authority(self, *, owner: object, role_owners: Mapping[str, object]) -> Never:
         raise ValueError("A viewer world cannot issue training boundary authority")
 
     @env_guard
-    def bind_serving_curiosity(self, curiosity: "ServingCuriosity") -> None:
+    def bind_serving_curiosity(self, curiosity: ServingCuriosity) -> None:
         self._require_phase("fresh-unbound", "viewer-ready")
         if curiosity.world_ids != tuple(self.world_ids):
             raise ValueError("Serving curiosity must own exactly this viewer's evaluation worlds")
         self._serving_curiosity = curiosity
 
     def _serving_reward(
-        self, curiosity: "ServingCuriosity", predecessor: torch.Tensor, actions: torch.Tensor, active: torch.Tensor
+        self, curiosity: ServingCuriosity, predecessor: torch.Tensor, actions: torch.Tensor, active: torch.Tensor
     ) -> tuple[torch.Tensor, None]:
         raw, scales = curiosity.reward(predecessor=predecessor, actions=actions, successor=self._get_observations(), active=active)
         return self._reward_calculator._apply_shaped_rewards(intrinsic_raw=raw, runtime_intrinsic_scale=scales), None

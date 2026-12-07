@@ -391,10 +391,8 @@ class VectorizedHamletEnv:
             num_agents: Number of parallel agents to simulate
             device: PyTorch device or device string (must be provided explicitly)
 
-        Note (PDR-002 Compliance):
-            - device retains an infrastructure default (exempted from no-defaults principle)
-            - Behavioral parameters (grid size, observability, energy costs, affordance selection)
-              now flow exclusively from the compiled universe
+        Behavioral parameters such as grid size, observability, energy costs and
+        affordance selection come from the compiled universe.
         """
         self._env_custody = EnvCustody(self)
         self._initialize_world_identity(world_roster, training_seed, lane_world_ids, num_agents, universe.resume_hash_for_level(level_name))

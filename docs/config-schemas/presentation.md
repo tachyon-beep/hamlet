@@ -27,8 +27,6 @@ ignored key.
 
 **Reading Strategy**:
 - **Quick**: "Schema" below is the whole surface — three format kinds, two entry types.
-- **Why it is shaped this way**: `internal/docs/product/decisions/0025-*.md` (declared, not deleted;
-  honest by default) and `0023-*.md` (money units are nominal).
 
 **Related Documents**:
 - `docs/config-schemas/bars.md` — where a meter's bounds and lethality are declared (the honest
@@ -47,8 +45,6 @@ ignored key.
 
 ## Overview
 
-The product's rule for the presentation layer (owner-ruled, `PDR-0025`):
-
 1. **Default: honest.** Every meter renders from its declared range, uniformly. A meter called
    `money` is a normalised variable like every other meter and is shown as one.
 2. **Opt-in: declared.** A pack may declare how a variable is presented. A showcase pack turns
@@ -56,10 +52,8 @@ The product's rule for the presentation layer (owner-ruled, `PDR-0025`):
 3. **Never: inferred.** Neither the server nor the frontend decides a variable is money because
    it is *named* `money`. That would be the presentation layer knowing what the game is.
 
-The `presentation` declaration is the declared surface for rule 2. It is **observer-only by design**: the
-frontend may read a declared format, but the *engine* must stay unaware. If a presentation
-setting ever needed to affect observations, rewards or transitions, it would be in the wrong
-layer (that is `PDR-0025`'s reversal trigger).
+The `presentation` declaration is **observer-only**. Configure observations, rewards and
+transitions through their own declarations, not through `presentation`.
 
 ## Where it lives, who reads it
 
@@ -134,8 +128,8 @@ default.
 - `plain` — the raw value with `decimals` places (`22.5`).
 - `percent` — the value as a percentage of the meter's declared `bounds` range, with `decimals`
   places (`85%`). Note this is *of the declared range*, not `value × 100`.
-- `currency` — `symbol` followed by the raw value with `decimals` places (`$23`). Showcase packs
-  only; the curriculum packs must not use it (`PDR-0025`).
+- `currency` — `symbol` followed by the raw value with `decimals` places (`$23`). Use this format in
+  showcase packs. The curriculum packs demonstrate the standard display.
 
 ## The honest default (what you get without the file)
 

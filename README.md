@@ -22,7 +22,7 @@ editing Python is treated as a gap in the framework.
 
 ## Project status
 
-Townlet is **pre-release alpha** (version 0.1.0). There is no backwards-compatibility contract:
+Townlet is **pre-release alpha** (version 0.2.0). There is no backwards-compatibility contract:
 removed configuration keys and old artifact versions fail loudly rather than being migrated.
 
 What works today:
@@ -52,7 +52,7 @@ See [Vision](docs/vision.md#known-gaps) for the larger gaps.
 
 ## Quick start
 
-Townlet needs Python 3.13 or newer and [uv](https://github.com/astral-sh/uv). The viewer also
+Townlet needs Python 3.14 or newer and [uv](https://github.com/astral-sh/uv). The viewer also
 needs Node.js 20.19 or newer (Vite 7).
 
 ```bash

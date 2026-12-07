@@ -28,7 +28,7 @@ from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
 from townlet.config.run_config import RunConfig
 from townlet.config.world_roster import WorldRosterDeclaration
 
-# Import DemoRunner at module level to avoid Python 3.13 atexit threading issues
+# Import DemoRunner at module level to avoid atexit threading issues on Python 3.13 and later
 # (importing TensorBoard/TensorFlow in background threads triggers atexit registration errors)
 from townlet.demo.inference_worker import InferenceSession
 from townlet.demo.run_identity import read_training_run, training_event_directory
@@ -431,7 +431,7 @@ class UnifiedServer:
             # Check if npm is available
             try:
                 subprocess.run(["npm", "--version"], capture_output=True, check=True)
-            except (subprocess.CalledProcessError, FileNotFoundError):
+            except subprocess.CalledProcessError, FileNotFoundError:
                 logger.warning("[Frontend] npm not found in PATH")
                 logger.warning("[Frontend] Skipping frontend startup")
                 return

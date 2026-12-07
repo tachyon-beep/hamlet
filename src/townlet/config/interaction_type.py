@@ -1,14 +1,7 @@
-"""The ONE closed vocabulary of affordance interaction types (PDR-0047, hamlet-45b35cfee5).
+"""The closed vocabulary of affordance interaction types.
 
-An affordance's `interaction_type` is a behavioural parameter: it selects whether an INTERACT
-completes in one tick or accumulates progress over `duration_ticks`. It is
-REQUIRED in `affordances.yaml` — there is no runtime coalesce to `instant` any more (that
-was a hidden default on a behavioural parameter, and its description said so out loud).
-
-Before this module the field had TWO vocabularies: the authoring DTO permitted
-`instant | multi_tick | dual` and a dead runtime module also admitted `continuous`, which
-the VTC rejects and nothing else implements. `continuous` was never real; the module that
-named it had zero importers and is deleted.
+An affordance must declare `interaction_type` in `affordances.yaml`. It selects whether
+an INTERACT completes in one tick or accumulates progress over `duration_ticks`.
 
 Every place that declares, checks, or stores an interaction type references this module.
 """

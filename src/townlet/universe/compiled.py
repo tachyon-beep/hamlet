@@ -109,23 +109,11 @@ from townlet.world.expression.checked import Expr, Origin
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldRosterDeclaration
 
-# 1.15: the bars block became N per-meter observation fields with per-meter normalization
-# specs, and VFS source widths split from observed widths (PDR-0054 W3/W4). Every cache built
-# before that describes a different observation layout, so the bump converts a silent
-# wrong-shape serve into the "recompile the config pack" error this constant already implements.
-# 1.16: the `obs_vfs` block became one field per exposed global/agent profile variable plus
-# the `obs_item_slots` feature (PDR-0075). A pack whose only profile variables are item-scoped
-# does not touch vfs_profiles.yaml for this cut, so its config fingerprint would NOT change and
-# a pre-cut cache would serve the old field list silently — the bump is what refuses it.
 # 1.17: every compiled `ObservationField` carries a required `feature` (and `feature_ref` for
 # meters) from `townlet.universe.dto.observation_feature`; the runtime dispatches on it instead
 # of on field names (WS-4 unit 4). No pack changes for this cut, so no config fingerprint moves;
 # a pre-cut cache would deserialize into a DTO that now requires `feature` and fail obscurely —
 # the bump makes it the "recompile" error instead.
-# 1.19: `pack_brain_hash` is required (PDR-0027 lineage legibility) and `brain` is the
-# EFFECTIVE base brain for the compiled level (a level's own brain.yaml replaces the pack
-# brain). A pre-cut cache lacks the field and would carry the wrong brain semantics — the
-# bump makes it a clean "recompile" instead.
 # 1.20: UniverseMetadata dropped the never-computed economics fields
 # (max_sustainable_income, total_affordance_costs, economic_balance — hardcoded 0.0 since
 # introduction). A 1.19 cache's metadata payload carries the extra keys and would fail
@@ -174,10 +162,6 @@ if TYPE_CHECKING:
 # 1.33: each level persists its `items_appearance` spawn rules. A 1.32 artifact has no such
 # block, so a cache hit served an item-less world; the cache key does not move for an
 # unchanged pack, so the bump is what refuses it.
-# 1.34: the artifact carries the pack's `presentation` declaration (PDR-0025, observer-only:
-# validated in resolve, never hashed). The runtime reads it from the artifact instead of
-# re-opening a fixed filename, so one vocabulary covers compile and serve. A 1.33 artifact
-# has no such block and is refused rather than served as "no presentation".
 # 1.35: `vfs_hash` gains a fifth term — the canonical global/agent expression programs
 # (`compute_expression_schema_hash`) — and `variable_schema_hash` binds `semantic_type`,
 # `exposed_to` and the complete normalization (VFS round-2 F5: expression text and

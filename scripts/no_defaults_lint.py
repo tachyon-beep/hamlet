@@ -302,7 +302,7 @@ def parse_whitelist_pattern(line: str) -> WhitelistPattern | None:
             filepath_pattern=filepath,
             lineno=lineno,
         )
-    except (ValueError, IndexError):
+    except ValueError, IndexError:
         pass
 
     # Structural pattern

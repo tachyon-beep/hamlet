@@ -231,11 +231,8 @@ class TestNormalizationSpec:
         """Every kind constructs with its required parameters, and the set is
         exactly the nine that exist.
 
-        It was ten until `clipped_log_scaled` was folded into `log_scaled` +
-        `clip=True` (hamlet-fba56feca5): clamping became a parameter, so a
-        separate clamping member would have been two names for one behaviour.
-        Enumerating the closed set here means adding a kind without meaning to
-        fails, which is what PDR-0047 asks a closed vocabulary to guarantee.
+        Clamping is a parameter rather than a normalization kind. The exact match
+        catches any accidental addition to the closed vocabulary.
         """
         from typing import get_args
 

@@ -1,4 +1,4 @@
-"""Milestone-3 RED contract for compact dynamic replay (PDR-0131/PDR-0132).
+"""Compact dynamic replay layout.
 
 The fixed per-type payload remains the network-facing transfer schema.  ``TokenSpec``
 serialization itself is the sole compact env/replay ABI; the fixed dimensions and row
@@ -100,10 +100,9 @@ def _build_token_type(
 
 def _compact_layout(spec: TokenSpec) -> Any:
     assert hasattr(spec, "position_rank"), "TokenSpec.position_rank must be stored in the compiled artifact"
-    assert hasattr(spec, "compact_layout"), (
-        "PDR-0131 requires TokenSpec.compact_layout() so replay has one "
-        "compact dynamic ABI and the old full-payload transition ABI can be deleted"
-    )
+    assert hasattr(
+        spec, "compact_layout"
+    ), "Replay uses TokenSpec.compact_layout() to store dynamic values without repeating static context."
     return spec.compact_layout()
 
 
@@ -181,13 +180,7 @@ def test_immutable_context_is_schema_owned_without_duplicating_non_effect_identi
 
 
 def test_current_l1_dynamic_census_is_exactly_118_and_below_the_120_cap(l1_token_spec: TokenSpec) -> None:
-    """Current L1 exposes ONE variable_element — the authored day_phase clock (PDR-0143) —
-    so its authoritative width is 118 (measured 2026-09-02), still below the 120 cap.
-
-    This is the same shape the PDR's 118-float target described as a hypothetical 115 base
-    plus one rank-0 variable token; day_phase makes that shape the real, current census, not
-    a synthetic addition (see the rank-0 row-width test below).
-    """
+    """L1 uses 118 floats, including one rank-zero token for its authored day_phase clock."""
     layout = _compact_layout(l1_token_spec)
 
     assert not hasattr(layout, "reconstruct")

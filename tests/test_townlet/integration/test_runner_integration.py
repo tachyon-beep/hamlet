@@ -308,12 +308,12 @@ class TestRunnerAffordanceTransitions:
 
 
 class TestRunnerConfigValidation:
-    """Test runner config validation and error messages (PDR-002 compliance)."""
+    """Test runner config validation and error messages."""
 
     def test_missing_required_environment_params_raises_helpful_error(self, tmp_path, config_pack_factory):
         """Missing required environment params should raise ValueError with helpful message.
 
-        Verifies PDR-002 no-defaults enforcement: all UAC parameters must be explicit.
+        Required behavioral parameters must be explicit.
         Error message should show which params are missing and how to fix.
         """
         from townlet.demo.runner import DemoRunner

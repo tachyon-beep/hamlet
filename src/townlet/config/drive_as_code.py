@@ -52,7 +52,7 @@ class RangeConfig(BaseModel):
     multiplier: RewardConstant = Field(description="Multiplier to apply when value in this range")
 
     @model_validator(mode="after")
-    def validate_range_bounds(self) -> "RangeConfig":
+    def validate_range_bounds(self) -> RangeConfig:
         """Ensure min < max."""
         if self.min >= self.max:
             raise ValueError(f"min ({self.min}) must be < max ({self.max})")
@@ -86,7 +86,7 @@ class ModifierConfig(BaseModel):
     ranges: list[RangeConfig] = Field(min_length=1, description="Range definitions with multipliers")
 
     @model_validator(mode="after")
-    def validate_source(self) -> "ModifierConfig":
+    def validate_source(self) -> ModifierConfig:
         """Ensure exactly one source specified."""
         if self.bar is None and self.variable is None:
             raise ValueError("Must specify either 'bar' or 'variable'")
@@ -95,7 +95,7 @@ class ModifierConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def validate_ranges_coverage(self) -> "ModifierConfig":
+    def validate_ranges_coverage(self) -> ModifierConfig:
         """Ensure ranges cover [0.0, 1.0] without gaps or overlaps."""
         sorted_ranges = sorted(self.ranges, key=lambda r: r.min)
 
@@ -651,7 +651,7 @@ class ClipConfig(BaseModel):
     max: RewardConstant = Field(description="Highest total reward")
 
     @model_validator(mode="after")
-    def validate_bounds(self) -> "ClipConfig":
+    def validate_bounds(self) -> ClipConfig:
         if self.min >= self.max:
             raise ValueError(f"clip min ({self.min}) must be < max ({self.max})")
         return self
@@ -718,7 +718,7 @@ class DriveAsCodeConfig(BaseModel):
     terminal_rewards: list[TerminalRewardConfig] | None = None
 
     @model_validator(mode="after")
-    def validate_modifier_references(self) -> "DriveAsCodeConfig":
+    def validate_modifier_references(self) -> DriveAsCodeConfig:
         """Ensure all referenced modifiers exist."""
         defined = set(self.modifiers.keys())
 

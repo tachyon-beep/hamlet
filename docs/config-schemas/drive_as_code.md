@@ -1285,8 +1285,7 @@ is fixed by compiler policy; access-role fields are not part of variable authori
 **Location**: `townlet.environment.dac_engine.DACEngine`
 
 **Checks**:
-1. **VFS access control**: Internal descriptors grant engine reads; authorable access
-   roles remain separate PDR-0120 work.
+1. **VFS access control**: Variables declare read roles explicitly and must include `engine`.
 2. **Bar index mapping**: Bar names map to valid meter indices
 3. **Tensor shapes**: All operations broadcast correctly across agents
 

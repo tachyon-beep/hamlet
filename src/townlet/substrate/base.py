@@ -192,7 +192,7 @@ class SpatialSubstrate(ABC):
     wall_bounds: tuple[tuple[float, float], ...]
 
     @abstractmethod
-    def describe(self) -> "SubstrateDescription":
+    def describe(self) -> SubstrateDescription:
         """Return an owned, JSON-native description of this substrate's shape."""
 
     def _sticky_endpoint(self, positions: torch.Tensor, proposed: torch.Tensor) -> torch.Tensor:
@@ -245,7 +245,7 @@ class SpatialSubstrate(ABC):
         pass
 
     @abstractmethod
-    def get_default_actions(self) -> list["ActionConfig"]:
+    def get_default_actions(self) -> list[ActionConfig]:
         """Return substrate's default action space with default costs.
 
         **CANONICAL ORDERING CONTRACT:**
@@ -413,11 +413,7 @@ class SpatialSubstrate(ABC):
         """
         pass
 
-    # --- Token visibility / egocentric contract (token-obs unit 3, Task 8) -----
-    #
-    # The PDR-0041 shape again: the runtime learns spatial-token visibility by asking
-    # the substrate instance. These two members are the token path's ONLY spatial
-    # gate.
+    # The runtime asks the substrate for spatial-token visibility and egocentric offsets.
 
     @abstractmethod
     def visible(

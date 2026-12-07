@@ -1,6 +1,6 @@
 # Token Observation Representation — Design
 
-> **Binding amendment — 2026-08-31, `PDR-0131`:** replay stores a compact dynamic flat
+> **Replay layout:** replay stores a compact dynamic flat
 > serialization only (presence, live values, actual-rank coordinates). Immutable per-slot
 > descriptors live once in compiled context. Token-native feedforward/recurrent networks attach
 > that context before per-type projection; universe-bound flat/dueling networks consume the compact
@@ -8,26 +8,9 @@
 > transfer schema. Delete the old full-payload transition ABI; do not support both. This amendment
 > supersedes contrary transport and unit-sequencing text below.
 
-**Status:** Design approved in-session by the owner, 2026-08-22, section by section; revised
-same day after a four-lens design review (round 1), and revised again after a four-lens
-VFS-pairing review (round 2) — both synthesized under "Review amendments". **The second
-revision is APPROVED by the owner (2026-08-22), with one binding rider: the no-tech-debt
-policy (`PDR-0012`/`PDR-0013`) applies across the board.** Concretely: every review finding
-— in this design and in the 13 filed VFS tickets — carries a **named discharge vehicle**
-(the migration unit that wires-or-deletes it, or explicit standalone scheduling); nothing
-surfaced here is carried as parked debt. Each unit's implementation plan inherits this: a
-unit that touches a surface with a filed defect discharges it, never codes around it. The
-trial-pack recommendation in unit 5 is adopted (⚖ resolved). Next step: writing-plans for
-unit 1.
-**Unit:** Phase B unit 2 of the token-observation pivot — "the migration proper and the big
-design document" (`PDR-0109`, `PDR-0112`).
-**Tracker:** `hamlet-fa6bb6da4a` (this unit) · `hamlet-c586d520b2` (deferred approach A) ·
-`hamlet-424adcb84f` (dynamic variables, follows) · `hamlet-83a043a9b9` (agent_private —
-referenced boundary, NOT absorbed).
-**Related PDRs:** `PDR-0016` (structure vs scale), `PDR-0017`/`PDR-0044` (direction +
-authority), `PDR-0045` (never branch on a name), `PDR-0076` (feature vocabulary), `PDR-0107`
-(relational exposure waits for tokens), `PDR-0108` (scope), `PDR-0109` (set_encoder proof),
-`PDR-0112` (declared aggregator).
+**Status:** Design notes. The compact replay layout above supersedes the older
+transport details below. Fix reachable defects in the surface being changed rather
+than adding workarounds that preserve them.
 
 ## What this supersedes
 
@@ -40,7 +23,7 @@ vocabulary into every universe's tensor. Tokens invert the deal: **structure bec
 per-universe content; what is fixed is the type system.**
 
 Tokens fix observation *structure*, not magnitude. Scale stays with the declared
-normalization surface (`PDR-0016`). This document must not be read as "the obs problem is
+normalization surface. This document must not be read as "the obs problem is
 solved" in the scale sense.
 
 ## Owner rulings this design is built on (2026-08-22, in-session)
@@ -50,17 +33,14 @@ solved" in the scale sense.
    grid sizes, substrate dimensionalities).
 2. **Token identity: declared payload.** A token's features are its canonically-featurized
    declared, behavior-bearing parameters plus live state. No name, no vocabulary index,
-   anywhere in a payload. `PDR-0045` extended into the network.
+   anywhere in a payload.
 3. **Non-token architectures: flat view derived from tokens.** The TokenSpec is the one
    source of truth; a canonical serialization doubles as the flat vector for vector
    networks, which stay universe-bound. (Refined in Section 4: the recurrent CNN cannot
    ride the flat view — and the recurrent path is driven by zero shipped packs today.)
-4. **Spatial state: per-entity tokens.** The raster dies; the world is entity tokens
-   carrying positions; POMDP is a visibility filter. The grid encoding was a view of entity
-   positions all along — this is the `PDR-0044` trigger-3 adjudication, decided with the
-   owner rather than escalated later. (Section 1 and reversal trigger 2 record the known
-   residual: walls/obstacles/zone boundaries are non-entity spatial structure with no token
-   form yet.)
+4. **Spatial state: per-entity tokens.** Spatial entities carry positions. Partial
+   observability filters those tokens through the substrate's visibility predicate.
+   Non-entity spatial structure, such as zone boundaries, has no dedicated token type.
 5. **Realization: approach C** — token rows serialized into the flat tensor in canonical
    TokenSpec order. Approach A (typed dict-of-streams transport) is captured, not lost:
    `hamlet-c586d520b2`, P4, extractable later *behind* the TokenSpec.
@@ -168,7 +148,7 @@ member plus a new publisher, never a name to match.
 | `item` | one per world/carried item instance | `item_slots` (instance/position half) |
 | `effect` | one per active observable effect | `effects` |
 | `variable_element` | one per element of each exposed variable (incl. item-profile state) | `variable`, `item_slots` (state half), `temporal` (via authored variables) |
-| *reserved names:* `relation`, `message`, `group` | — | `PDR-0107`'s exposure; later units |
+| *reserved names:* `relation`, `message`, `group` | — | Not implemented |
 
 Seven live types plus three reserved names. The reserved names mark intent only — they are
 **not** settled shapes. `relation` is dyadic (two entity references) and will likely not
@@ -185,8 +165,7 @@ possible, for it. Nothing in this unit builds them.
   3-D, 6-D, 7-D). A pack declaring a substrate of rank > 8 is **refused loudly at compile
   time**. This is a real capability contraction for GridND's documented 4–100D range —
   named as the trade it is: the cut *closes* gridnd's POMDP gap (Section 3) and *opens*
-  this narrower one. Raising the constant breaks all checkpoints (the vocab-content hash
-  catches it) and is done by superseding PDR.
+  this narrower one. Raising the constant changes the transfer schema.
 - **Tensor-shaped variables tokenize per element.** Payload = normalized element
   coordinates (padded to `MAX_POSITION_RANK`, rank feature) + the value sub-block +
   the descriptor block (both below). Scalars are the rank-0 case.
@@ -209,10 +188,8 @@ possible, for it. Nothing in this unit builds them.
   `cyclical_sin_cos` lands sin and cos **in one token** (lanes 0–1) — which is also what
   makes authored temporality whole (one `day_phase` variable, one token, phase pairing
   preserved by construction); `one_hot` is **refused at compile time on tokenized
-  variables** (the categorical fact is carried as normalized index + the categories count
-  in the descriptor block; a future widening is a superseding PDR).
-- **Meter values use the same fixed value block, with `range_type` as authority**
-  (`PDR-0134`, superseding the pre-token meter ruling in `PDR-0057`). The meter surface
+  variables** because its output cannot fit the value block.
+- **Meter values use the same fixed value block, with `range_type` as authority.** The meter surface
   admits clipped `minmax`, clipped `log_scaled`, `cyclical_sin_cos`, and `binary`; the
   other five general VFS kinds are rejected at meter parsing because they are unbounded,
   batch-coupled, or require more than two lanes. The selected kind and bounded canonical
@@ -220,9 +197,8 @@ possible, for it. Nothing in this unit builds them.
 - **Boundedness is certified at exposure.** A value feature entering a token must come
   from a bounded normalization kind (or a range kind with `clip: true`). Exposing a
   variable under `none`, `zscore`, unclipped `minmax`, or bare `masked_value` is a
-  compile-time refusal naming the rule. (LayerNorm does not save unbounded values — it
-  saturates them into unreadability while RND treats them as perpetual novelty, the
-  `PDR-0016` odometer shape. Quiet failure twice over; hence loud refusal.)
+  compile-time refusal. Unbounded values can saturate LayerNorm and make RND reward
+  persistent drift as novelty.
 - **Compile-time indistinguishability check.** Two exposed variables whose static payload
   signatures (descriptor block + coordinate space) are identical are a **compile error**
   naming both declarations and demanding a distinguishing declared parameter. This
@@ -235,7 +211,7 @@ possible, for it. Nothing in this unit builds them.
   form, bounded magnitude/sign, and the target meter's complete signature. Costs and
   per-tick costs enter as their executable lifecycle writes. A spawned effect instead
   carries its supported target plus command intensity, resolved duration, declared scope,
-  reapply policy and observability (`PDR-0135`). Identity-by-payload therefore applies to
+  reapply policy and observability. Identity-by-payload therefore applies to
   references as well as referents. Fewer than k entries are absent-marked; more than k is a
   compile-time refusal. Nothing is truncated or selected heuristically.
 - **Two payload-identical entities at the same position are genuinely the same** to the
@@ -246,8 +222,7 @@ possible, for it. Nothing in this unit builds them.
 - **Presence is explicit** — leads every row; mask-source only for token networks
   (stripped before the per-type projection; the flat view sees it). Mask derivation is
   `presence > 0.5`; `key_padding_mask` stays bool.
-- **Scale stays declared** (`PDR-0016`) — with the round-2 correction that the authority
-  is now real: see Section 2, "Normalization authority".
+- **Scale stays declared.** See Section 2, "Normalization authority".
 - **Known non-entity residual, pre-registered for trigger 2:** walls, impassable cells,
   zone boundaries. No shipped pack has them; the moment one does (L4 multi-zone), trigger
   2 fires on spatial structure itself. Note: dense occupancy tensors authored as VFS
@@ -393,10 +368,8 @@ is derived from scope and shape; capacities are compiler-derived per the table;
   verify-item: **not batched, in any sense**), so unit 3 builds either a per-scope arena
   (item_vfs-style) or a compiled index-map with per-variable `.view()` writes — an
   explicit choice in the plan, not an adaptation of `build_vfs_observation`.
-- **Publishers dispatch on type** — the `PDR-0076` discipline. Access control: the
-  registry's guarded reader is *not* what the observation path uses today (the raw
-  accessors check nothing), so the publisher's `agent_private` filter (Section 2 table) is
-  the enforcement point, pinned by test.
+- **Publishers dispatch on compiled type and binding scope**, not on declared entity names.
+  Registry-backed variable publication checks agent read authorization.
 - **Presence ownership:** compile-time-static entities publish presence 1;
   runtime-dynamic entities toggle. Dynamic slot assignment is unique-slot writes only.
 - **Visibility filter:** spatial token types pass through substrate-provided
@@ -416,9 +389,8 @@ is derived from scope and shape; capacities are compiler-derived per the table;
   into every novelty forward. The mask dies; that constructor contract dies with it —
   deleted, not defaulted. RND consumes the flat serialization directly.
 - **The named risk:** presence flips are large discontinuous jumps; RND novelty becomes
-  partly a visibility-churn detector, and pacing the visibility boundary is a predictable
-  intrinsic-reward pump feeding the annealing gate (the `PDR-0016` shape, measured once
-  already in this repo).
+  sensitive to visibility churn. An agent could earn intrinsic reward by repeatedly
+  crossing a visibility boundary.
 - **The decision:** instrument, don't redesign: (a) the cut's adjudication includes a
   **measured** intrinsic-reward distribution comparison on identical states pre/post cut;
   (b) training diagnostics add per-step intrinsic reward vs presence-flip count; (c) if
@@ -436,8 +408,8 @@ is derived from scope and shape; capacities are compiler-derived per the table;
 2. a **learned per-type embedding added post-projection** (type-keyed, transfers; closed
    roster, fixed-size);
 3. all tokens pooled into **one set**;
-4. the `PDR-0112` aggregator block verbatim — `{type: mean}` | `{type: attention,
-   num_heads: N}`, declared, required;
+4. a required aggregator declaration, either `{type: mean}` or
+   `{type: attention, num_heads: N}`;
 5. Q-head.
 
 **Why one mixed set:** the design's own cross-type bindings — effect-summary → meter
@@ -570,10 +542,8 @@ Implementation units, in dependency order — each lands green, each gets its ow
    **Prerequisite: the token-table inspector exists** (dump one step's token set per
    agent, presence and payload labeled) — the raster was also the debugging view.
 
-Follow-ons outside this unit: relational/message tokens (discharges `PDR-0107`), dynamic
-variables (`hamlet-424adcb84f` — note for its brief: `exposed_to` has a second,
-scope-agnostic reader under `dynamic_variable_mode` that disagrees with observation about
-which scopes count), native token intrinsics (Section 3b).
+Relational and message tokens, dynamic variable rosters and native token inputs for
+intrinsic modules are outside this design's scope.
 
 **Test strategy.** TDD throughout.
 
@@ -601,8 +571,7 @@ green while training quietly degrades without these):*
 - TD-error distribution conditioned on presence-flip count between s and s′.
 - Pooled-embedding norm and online-vs-target cosine drift.
 - Intrinsic reward vs presence-flip count (Section 3b).
-- Mean-vs-attention **learning** probe on a navigation task (also services `PDR-0112`'s
-  inert-declaration trigger).
+- Mean-vs-attention **learning** probe on a navigation task.
 - **Flat-vs-token A/B on the same pack** sweeping exposed payload-identical scalars — the
   flat view retains slot identity, so this directly measures any residual identity loss
   and falsifies (or vindicates) the descriptor block. (Round 2's free instrument.)
@@ -622,16 +591,15 @@ permitted later only if the checkpoint format stays per-type; registry publisher
 batched per scope via the arena/index-map (never per-variable Python loops); item-arena
 reads never hold cross-tick views.
 
-## Reversal triggers (into the landing PDR)
+## When to revisit the design
 
 1. **POMDP learnability regression:** token-feedforward and token-recurrent (both
    aggregators) on L2 fail to reach **≥ 80% of the unit-3 frozen baseline's final greedy
    survival within the same env-step budget** (seed-level IQM, non-overlapping CIs).
    Fires → reopen the spatial representation (spatial-structure payload or learned
    position encoding, not a raster revival).
-2. **A surface emerges with no natural token form** — `PDR-0044` trigger 3 stays armed.
-   Pre-registered candidates: walls/obstacle/zone structure (including dense occupancy
-   tensors in authored-variable form), and the dyadic `relation` shape.
+2. **An authored surface has no natural token form.** Examples include walls, obstacles,
+   zones and relations between two entities.
 3. **Capacity/padding cost bites, with numbers:** a shipped pack's serialization exceeds
    **8× its pre-cut allocated width** (evaluated post-disposition, post-explicit-exposure
    — see unit 5), or observation encoding exceeds **25% of `env.step` wall time**
@@ -642,7 +610,7 @@ reads never hold cross-tick views.
 4. **Two entities the agent must distinguish are payload-identical** in a real authored
    pack — with the descriptor block and the indistinguishability check in place this is
    now a genuine edge case, not a scheduled event. Fires → hybrid (payload + learned tag)
-   identity, its own PDR (owner ruling — trigger 2's reserved exit from ruling 2).
+   identity.
 
 ## Verify-at-implementation (not design questions)
 

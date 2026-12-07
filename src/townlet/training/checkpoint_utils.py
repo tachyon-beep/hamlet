@@ -546,7 +546,7 @@ def assert_checkpoint_transfer_families(checkpoint: Mapping[str, Any], universe:
 
 
 def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
-    """State a brain-lineage fork BEFORE the artifact is used (PDR-0027).
+    """Report a brain-lineage fork before the checkpoint is used.
 
     Legibility, not validation: assert_checkpoint_dimensions still enforces effective
     brain_hash equality for resume. This makes the fork visible to a human loading an
@@ -565,7 +565,7 @@ def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
         logger.warning(
             "brain lineage fork: this checkpoint's effective brain (%s...) diverges from its "
             "pack baseline (%s...) at level %s — a per-level brain.yaml override. It is NOT "
-            "interchangeable with unforked artifacts of the same pack (PDR-0027).",
+            "interchangeable with unforked artifacts of the same pack.",
             str(effective_hash)[:16],
             str(pack_hash)[:16],
             checkpoint.get("primary_level"),
@@ -611,9 +611,8 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for identity validation")
 
-    # PDR-0027: state a lineage fork before any hash leg can raise about it. Placed after
-    # the format gate on purpose — a wrong-format checkpoint lacks the stamp entirely, and
-    # "unsupported version" is the honest first error there.
+    # Report a lineage fork before comparing hashes, but only after validating the
+    # format. An unsupported format need not carry the lineage stamp.
     surface_brain_lineage(checkpoint)
 
     assert_checkpoint_vfs_hash(checkpoint, universe)

@@ -460,7 +460,23 @@ def test_parse_raises_on_trailing_operator():
     with pytest.raises(ParseException) as excinfo:
         parser.parse("a +")
 
-    assert excinfo.value.col == 3
+    # The position is where the missing operand belongs: the end of the input.
+    assert excinfo.value.col == 4
+    assert "found end of text" in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "text,found",
+    [("a +", "end of text"), ("a + * b", "'*'"), ("a )", "')'"), ("bar.energy and", "end of text"), ("min(a,", "'('")],
+)
+def test_syntax_errors_name_the_problem_briefly(text, found):
+    """An author sees what was unexpected and where, not a dump of the grammar."""
+    with pytest.raises(ParseException) as excinfo:
+        ExpressionParser().parse(text)
+
+    message = str(excinfo.value)
+    assert message.startswith("Syntax error, found ") and f"found {found}" in message
+    assert len(message) < 120, message
 
 
 def test_parse_raises_on_unclosed_parenthesis():

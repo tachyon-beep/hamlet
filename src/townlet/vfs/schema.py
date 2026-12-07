@@ -26,7 +26,7 @@ from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.semantic_type import SemanticType
 
 
-def variable_element_shape(variable: "VariableDef") -> tuple[int, ...]:
+def variable_element_shape(variable: VariableDef) -> tuple[int, ...]:
     """Declared element axes, excluding storage-scope axes, for every token consumer."""
     if variable.shape:
         return tuple(variable.shape)
@@ -69,15 +69,8 @@ class NormalizationSpec(BaseModel):
 
     Clamping is a PARAMETER (`clip`), not a kind. It is required on the two
     range-based kinds (`minmax`, `log_scaled`) and forbidden on the rest, which
-    have no range to clamp against (hamlet-fba56feca5, PDR-0054 ruling 3).
-
-    `clipped_log_scaled` was DELETED in the same change. It was the only clamping
-    member, so an author who wanted a plain clamp had to accept a log curve with
-    it. Once `clip` exists as a parameter, `log_scaled` + `clip=True` is exactly
-    what `clipped_log_scaled` did, and keeping both would be PDR-0053 taxonomy
-    shape #3 — two members, one behaviour — authored deliberately while cleaning
-    up that very shape. `docs/architecture/vfs.md` §9.2's own example
-    (`kind: clipped_log_scaled ... clip: true`) carried the redundancy already.
+    have no range to clamp against. Use `kind: log_scaled` with `clip: true` for
+    a clamped logarithmic transform.
 
     Examples:
         # Scalar minmax, pure affine rescaling — out-of-range input stays out of range
@@ -159,7 +152,7 @@ class NormalizationSpec(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_normalization_params(self) -> "NormalizationSpec":
+    def validate_normalization_params(self) -> NormalizationSpec:
         """Validate that required parameters are present for each kind."""
         range_based = self.kind in {"minmax", "log_scaled"}
         if range_based and self.clip is None:
@@ -316,7 +309,7 @@ class WriteSpec(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_write_metadata(self) -> "WriteSpec":
+    def validate_write_metadata(self) -> WriteSpec:
         """Validate explicit VFS v1.1 transition metadata."""
         if self.condition is not None and not self.condition.strip():
             raise ValueError("condition must be None or a non-empty expression")
@@ -460,12 +453,12 @@ class VariableDef(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_access_policy(self) -> "VariableDef":
+    def validate_access_policy(self) -> VariableDef:
         validate_static_access(self.id, self.readable_by, self.writable_by, self.exposed_to)
         return self
 
     @model_validator(mode="after")
-    def validate_vector_types(self) -> "VariableDef":
+    def validate_vector_types(self) -> VariableDef:
         """Validate that vecNi/vecNf have dims field, scalar/bool do not."""
         if self.type in ("vecNi", "vecNf"):
             if self.dims is None:

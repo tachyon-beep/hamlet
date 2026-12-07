@@ -1,9 +1,7 @@
-"""Substrate visibility / egocentric contract (token-obs unit 3, Task 8).
+"""Substrate visibility and egocentric offsets.
 
-The two-member contract addition (`visible`, `egocentric_delta`) follows the PDR-0041
-five-member-contract precedent: the compiler and runtime learn spatial-token visibility by
-asking the substrate instance, and each substrate's answer is parity-pinned here per
-boundary mode. Spec: token-observation design §3 (visibility filter, egocentric features).
+Visibility and egocentric offsets come from the substrate's `visible` and
+`egocentric_delta` methods. These tests check their answers for each boundary mode.
 
 Semantics pinned:
 

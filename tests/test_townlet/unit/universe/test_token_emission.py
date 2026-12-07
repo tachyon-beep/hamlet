@@ -1,10 +1,8 @@
 """Compiler emission of the TokenSpec artifact.
 
-Since the unit-3 Task-10 cut the TokenSpec IS the compiler's observation product: the
-ObservationSpec/ObservationActivity/VFS-mirror family it compiled beside is deleted, and
-`observation_schema_hash` is computed over the TokenSpec. `token_type_schema_hash`
-(transfer contract) and `layout_hash` (flat-net contract) carry PDR-0033 narrowness:
-each moves exactly when its declared content moves, both directions pinned below.
+The compiler emits a TokenSpec for each level. The observation, token-type and layout
+hashes each cover a different part of that spec. These tests check what changes each hash
+and what leaves it unchanged.
 """
 
 from pathlib import Path
@@ -53,8 +51,7 @@ def _selected(universe: CompiledUniverse) -> CompiledUniverse.LevelMetadata:
 
 
 class TestL1TokenEmission:
-    """The compiled L1 artifact matches the worked table measured 2026-09-02 after
-    `day_phase` (PDR-0143)."""
+    """Check the compiled L1 token layout, including the authored day_phase clock."""
 
     def test_census_matches_task6_worked_table(self, l1_universe):
         assert _selected(l1_universe).token_spec.census == {
@@ -64,7 +61,7 @@ class TestL1TokenEmission:
             "agent": 0,  # no shared-world declaration exists; never keyed on num_agents
             "item": 2,  # max_items_in_world 1 + max_items_per_agent 1 x 1 agent/world
             "effect": 0,
-            # The authored day_phase clock is now ONE exposed cyclical token (PDR-0143).
+            # The authored day_phase clock is one exposed cyclical token.
             "variable_element": 1,
         }
 
@@ -238,7 +235,7 @@ def _spec_with(meter_refs: tuple[str, ...], *, item_capacity: int = 0) -> TokenS
 
 
 class TestHashNarrowness:
-    """PDR-0033: each hash moves exactly when its declared content moves."""
+    """Each hash changes only when the part of the spec it covers changes."""
 
     def test_equal_specs_hash_equal(self):
         a = _spec_with(("energy", "health"))

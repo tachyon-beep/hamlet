@@ -182,12 +182,7 @@ def test_declared_minmax_clamps_through_the_live_normalizer() -> None:
 
 
 def test_the_deleted_clamping_member_stays_deleted() -> None:
-    """`clipped_log_scaled` clamped AND log-scaled — the only clamping member,
-    so a plain clamp was unreachable. With `clip` a parameter, keeping it would
-    be PDR-0053 shape #3 (two members, one behaviour) authored by hand while
-    cleaning up that very shape. `log_scaled` + `clip=True` is exactly what it
-    did, and the pair below pins that equivalence.
-    """
+    """Clamping is a parameter. Use `log_scaled` with `clip=True`, not a separate kind."""
     import torch
 
     from townlet.vfs.schema import NormalizationSpec

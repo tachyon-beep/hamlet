@@ -138,7 +138,7 @@ class GridArena(_ArenaLayout):
             cells = product(*(range(lo, hi + 1) for lo, hi in zip(low, high, strict=True)))
         return frozenset(cells).difference(self.blocked)
 
-    def lower_zones(self) -> "GridArena":
+    def lower_zones(self) -> GridArena:
         """Erase the authored spelling once limits and geometry are checked."""
         zones = {name: CellZone(cells=tuple(self.zone_cells(name))) for name in self.zones}
         return self.model_copy(update={"zones": zones})

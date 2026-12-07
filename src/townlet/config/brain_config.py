@@ -57,7 +57,7 @@ class TokenSetConfig(_BrainDeclaration):
     aggregator: SetAggregatorConfig
 
     @model_validator(mode="after")
-    def validate_attention_geometry(self) -> "TokenSetConfig":
+    def validate_attention_geometry(self) -> TokenSetConfig:
         if self.aggregator.type == "attention" and self.token_embed_dim % self.aggregator.num_heads != 0:
             raise ValueError(
                 f"token_embed_dim ({self.token_embed_dim}) must be divisible by aggregator.num_heads ({self.aggregator.num_heads})"
@@ -76,7 +76,7 @@ class LSTMConfig(_BrainDeclaration):
     dropout: float = Field(ge=0.0, lt=1.0)
 
     @model_validator(mode="after")
-    def reject_inert_single_layer_dropout(self) -> "LSTMConfig":
+    def reject_inert_single_layer_dropout(self) -> LSTMConfig:
         if self.num_layers == 1 and self.dropout != 0.0:
             raise ValueError("lstm.dropout must be 0.0 when lstm.num_layers is 1")
         return self

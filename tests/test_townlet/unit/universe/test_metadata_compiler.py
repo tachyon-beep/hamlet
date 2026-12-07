@@ -1,9 +1,6 @@
 """Focused tests for the public-metadata compiler boundary.
 
-The metadata DTOs carry only facts the compiler derives from declarations. The deleted
-``AffordanceInfo.cost`` was filled by branching on a meter literally named ``money``
-(PDR-0045); ``category``/``description``/``position``/``enabled`` and
-``MeterInfo.critical``/``observable`` were constants. None had a reader.
+The metadata DTOs carry facts derived from declarations, not inferred from a meter's name.
 """
 
 from __future__ import annotations

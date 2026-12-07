@@ -1,6 +1,6 @@
 # Trial 002 — money B: "a log float that models a GDP multiplied by through sin(time)"
 
-The GDP half of the owner's Trial 002 scope example (`PDR-0047`). This live pack is forked from
+This example declares a log-scaled money meter. This live pack is forked from
 `configs/simple`; its sibling is `configs/trial002_money_int_capped`.
 
 ## Current meter contract

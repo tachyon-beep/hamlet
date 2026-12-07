@@ -1,4 +1,4 @@
-"""A brain fork must be legible at load time, not discovered at runtime (PDR-0027)."""
+"""Report a brain fork at load time, before using the checkpoint."""
 
 from __future__ import annotations
 

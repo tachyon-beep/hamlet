@@ -1,10 +1,4 @@
-"""`interaction_type` has ONE closed vocabulary and no hidden default (PDR-0047, hamlet-45b35cfee5).
-
-Before this: the authoring DTO permitted `instant | multi_tick | dual` with `default=None` and a
-description that said "defaults to 'instant' at runtime" out loud; a dead runtime module also
-admitted `continuous`, which the VTC rejects and nothing implements. Two vocabularies, one field,
-and a behavioural parameter defaulted in code.
-"""
+"""`interaction_type` is required and uses one closed vocabulary."""
 
 from __future__ import annotations
 

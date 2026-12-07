@@ -1,7 +1,7 @@
 # Brain as Code (BAC)
 
 Document date: 2026-08-24
-Status: **Current** (reviewed 2026-08-31) — part of the six-document HLD set (PDR-0118).
+Status: **Current** (reviewed 2026-08-31) — part of the six-document HLD set.
 
 > **Status discipline, stated up front because this document's predecessors failed it.**
 > The archived `BRAIN_AS_CODE.md` and `hld/02-brain-as-code.md` both carry
@@ -276,12 +276,9 @@ selected linear or interaction row encoder, and pools the mixed set with the dec
 `mean` or `attention` aggregator. The encoder's observation contract does not depend on
 memory or head.
 
-The **token-observation migration** that established this representation is specified in:
-`docs/design/2026-08-22-token-observation-representation-design.md` — approved
-(PDR-0114, with a no-tech-debt rider), units 1 and 2 banked (PDR-0115, PDR-0116). It defines a
-token type system, a compiled `TokenSpec` artifact, runtime encoding with an explicit visibility
-filter, network consumption, and the transfer and provenance consequences. Read the spec;
-this document does not restate it.
+The [token observation design](../design/2026-08-22-token-observation-representation-design.md)
+describes the type system, compiled `TokenSpec`, visibility filtering, network input and
+transfer contract.
 
 Two consequences matter for BAC:
 
@@ -294,9 +291,8 @@ Two consequences matter for BAC:
    of a flat MLP and starts being a genuinely different mind — at which point declaring the
    architecture, rather than the layer sizes, earns its authoring surface.
 
-PDR-0117 (files are transport, declarations are the unit) sequences *after* the token migration
-and applies to `brain.yaml` like every other pack file: BAC declarations will be discovered and
-merged by declared id rather than found at a mandated filename. See `UAC.md` §4.
+The compiler discovers `brain:` by its wrapper and scope, not by its filename. A complete
+level declaration replaces the pack brain. See [declaration discovery](../config-schemas/declarations.md).
 
 ---
 

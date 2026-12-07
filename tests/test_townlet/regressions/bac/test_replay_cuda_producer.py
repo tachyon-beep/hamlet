@@ -360,7 +360,7 @@ class _CUDAData(torch.Tensor):
     runtime: _SimCUDA | None = None
 
     @staticmethod
-    def __new__(cls, value: torch.Tensor, index: int) -> "_CUDAData":
+    def __new__(cls, value: torch.Tensor, index: int) -> _CUDAData:
         with torch._C.DisableTorchFunctionSubclass():
             result = torch.Tensor._make_subclass(cls, value, False)
         result.index = index

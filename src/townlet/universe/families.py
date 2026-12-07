@@ -286,7 +286,7 @@ def _label_collisions(declaration: Decl[Mapping[str, Any]], store: DeclarationSt
     for key in custom:
         try:
             identity = int(key)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         origin = declaration.at(f"custom.{key}" if isinstance(key, str) else f"custom[{key}]")
         if identity in seen:

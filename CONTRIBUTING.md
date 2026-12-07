@@ -7,7 +7,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Setting up
 
-You need Python 3.13 or newer and [uv](https://github.com/astral-sh/uv). A CUDA GPU is optional.
+You need Python 3.14 or newer and [uv](https://github.com/astral-sh/uv). A CUDA GPU is optional.
 The viewer in `frontend/` also needs Node.js 20.19 or newer (Vite 7).
 
 ```bash

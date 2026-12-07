@@ -123,9 +123,11 @@ class DQNLearner:
             predictions, targets, real = self._recurrent_predictions(batch)
             selected = batch.loss_mask
             losses = self._loss_values(predictions[selected], targets[selected])
-            unit_losses = torch.zeros(len(batch.lengths), dtype=torch.float64, device=self.device)
-            unit_losses.scatter_add_(0, torch.nonzero(selected, as_tuple=True)[0], losses.double())
-            unit_losses = unit_losses / selected.sum(dim=1)
+            # Each selected step owns one cell, so the per-unit sum is a plain reduction: deterministic on every
+            # device, unlike an atomic scatter-add.
+            step_losses = torch.zeros(selected.shape, dtype=torch.float64, device=self.device)
+            step_losses[selected] = losses.double()
+            unit_losses = step_losses.sum(dim=1) / selected.sum(dim=1)
         else:
             predictions = self.online(batch.observations).gather(1, batch.actions[:, None]).squeeze(-1)
             with torch.no_grad():

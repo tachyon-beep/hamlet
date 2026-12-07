@@ -3,7 +3,7 @@
 `build_meter_metadata` derives everything the frontend needs to render HONESTLY from the compiled
 artifact — bounds, lethality, cascade edges — with no meter singled out by name.
 
-Presentation is one vocabulary (PDR-0025, findings_compiler F7): the compiler discovers the
+The compiler discovers the
 `presentation` declaration by content, resolves its meter and affordance references in stage 5,
 and carries the parsed config on the artifact as `CompiledUniverse.presentation`. The observer
 reads the artifact; nothing re-opens a fixed filename. Absent → None (the honest default).

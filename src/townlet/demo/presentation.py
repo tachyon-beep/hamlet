@@ -1,4 +1,4 @@
-"""The observer's presentation surface (PDR-0025).
+"""The observer's presentation surface.
 
 Two things the live-inference server forwards to a frontend so it can render a universe without
 knowing what the game is:
