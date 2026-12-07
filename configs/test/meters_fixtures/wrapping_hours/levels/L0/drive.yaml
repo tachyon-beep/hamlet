@@ -1,0 +1,6 @@
+# Meters fixture: NIGHT opens 22->6 (start after end), LATE opens 20->28 (end past 24), DAY 9->17; a 24-tick clock and episodes longer than a day cross every window edge.
+drive:
+  extrinsic:
+  - {id: alive, kind: step, when: 'true', value: bar.money}
+  shaping: []
+  intrinsic: {strategy: none}

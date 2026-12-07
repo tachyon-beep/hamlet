@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, fields
 from typing import Any, Protocol, cast
 
@@ -390,10 +391,29 @@ class VTCInteractionProgressResult:
 
 @dataclass(frozen=True)
 class VTCWriteResult:
-    """A snapshot plus selected write targets, before composition or equality."""
+    """A snapshot plus selected write targets, before composition or equality.
+
+    ``attempted_targets`` names every target whose write fired in any world.
+    ``written_meter_rows`` holds, per meter written, the worlds whose write fired: the rows
+    the phase commit holds to the meter's bounds (S1: a world that did not write is never
+    clamped by another world's write).
+    """
 
     values: dict[str, torch.Tensor]
     attempted_targets: frozenset[str]
+    written_meter_rows: dict[str, torch.Tensor]
+
+
+def _record_written_meter_rows(
+    written: dict[str, torch.Tensor], variable_id: str, write_mask: torch.Tensor, bar_names: AbstractSet[str]
+) -> None:
+    """OR one effect's fired rows into its meter's written rows (a meter is one row per world)."""
+    if variable_id not in bar_names:
+        return
+    rows = write_mask.to(dtype=torch.bool)
+    if variable_id in written:
+        rows = rows | written[variable_id]
+    written[variable_id] = rows
 
 
 @dataclass(frozen=True)
@@ -835,6 +855,7 @@ class VTCActionWriteProgram:
         active_mask_on_device = active_mask.to(device=device)
 
         attempted_targets: set[str] = set()
+        written_meter_rows: dict[str, torch.Tensor] = {}
         for phase_writes in self._iter_phase_groups():
             phase_snapshot = dict(updated)
             phase_effects = self._compute_phase_effects(
@@ -847,9 +868,11 @@ class VTCActionWriteProgram:
                 draws=draws,
             )
             attempted_targets.update(effect.write.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
+            for effect in phase_effects:
+                _record_written_meter_rows(written_meter_rows, effect.write.variable_id, effect.write_mask, bar_names)
             updated = self._commit_phase_effects(phase_snapshot, phase_effects)
 
-        return VTCWriteResult(updated, frozenset(attempted_targets))
+        return VTCWriteResult(updated, frozenset(attempted_targets), written_meter_rows)
 
     def _iter_phase_groups(self) -> list[tuple[CompiledVTCActionWrite, ...]]:
         phase_groups: list[tuple[CompiledVTCActionWrite, ...]] = []
@@ -1690,6 +1713,7 @@ class VTCTransitionRuleProgram:
 
         active = active_mask.to(device=device, dtype=torch.bool)
         attempted_targets: set[str] = set()
+        written_meter_rows: dict[str, torch.Tensor] = {}
         for phase_rules in self._iter_phase_groups(self.rules):
             phase_snapshot = dict(updated)
             phase_effects = self._compute_phase_effects(
@@ -1701,9 +1725,11 @@ class VTCTransitionRuleProgram:
                 draws=draws,
             )
             attempted_targets.update(effect.rule.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
+            for effect in phase_effects:
+                _record_written_meter_rows(written_meter_rows, effect.rule.variable_id, effect.write_mask, bar_names)
             updated = self._commit_phase_effects(phase_snapshot, phase_effects)
 
-        return VTCWriteResult(updated, frozenset(attempted_targets))
+        return VTCWriteResult(updated, frozenset(attempted_targets), written_meter_rows)
 
     @staticmethod
     def _iter_phase_groups(rules: Sequence[CompiledVTCTransitionRule]) -> list[tuple[CompiledVTCTransitionRule, ...]]:

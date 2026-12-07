@@ -1,0 +1,8 @@
+# Meters fixture: fuel drains 1.0 a tick from 4.0 (binary-exact, action-independent), so its lowered lethal bound and the authored `deadline` (tick >= 4) fire on the same step; the lowered lethal is first in the terminal order and wins. `goal` (three ADVANCEs) can end the episode first.
+drive:
+  extrinsic:
+  - {id: alive, kind: step, when: 'true', value: (-0.125)}
+  - {id: deadline_reward, kind: terminal, terminal: deadline, when: 'true', value: (-2.0)}
+  - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: 1.0 + 0.25 * bar.fuel}
+  shaping: []
+  intrinsic: {strategy: none}

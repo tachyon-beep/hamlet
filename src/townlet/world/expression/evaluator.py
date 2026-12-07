@@ -19,7 +19,7 @@ from townlet.world.expression.ast_nodes import (
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError, KernelResult, Typed, select_poison, union_poison
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS
+from townlet.world.expression.functions import FUNCTION_SPECS, rowwise_power
 from townlet.world.expression.types import binary_type, branch_rank, element_rank, if_type, unary_type
 
 _BINARY = {
@@ -103,7 +103,11 @@ class Evaluator(ASTVisitor):
                 invalid = right == 0
                 poison = union_poison((poison, invalid))
                 right = torch.where(invalid, 1, right)
-            value = _BINARY[node.op](lhs.value, right)
+            if node.op == OperatorType.POW and kind == "float":
+                # torch.pow's value depends on the batch on CPU; rowwise_power is row-pure (S1).
+                value = rowwise_power(lhs.value, right)
+            else:
+                value = _BINARY[node.op](lhs.value, right)
         return Typed(value, kind, 0, poison)
 
     def visit_unary_op(self, node: UnaryOp) -> Typed:

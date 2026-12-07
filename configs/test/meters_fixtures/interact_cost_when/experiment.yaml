@@ -1,0 +1,6 @@
+experiment:
+  version: '1.0'
+  experiment_name: meters_fixture_interact_cost_when
+  metadata: {name: meters fixture interact_cost_when, description: 'INTERACT costs energy (depletion.interact) on a level whose
+      custom BUY and affordance MINE are gated by predicates; INVEST charges gold then multiplies it, so cost-then-effect
+      order is observable.'}

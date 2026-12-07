@@ -1,0 +1,9 @@
+curriculum:
+  active_vision: global
+  vision_range: 0.5
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 60}
+  enabled_affordances: [PREMIUM, BASIC]
+  enabled_actions:
+    custom: [WAIT]

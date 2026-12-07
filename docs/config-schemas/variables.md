@@ -283,13 +283,16 @@ Two further write rules hold for action writes and transition rules alike, refus
 
 A transition rule may target a meter (`variable_id: bar.<name>`). It commits to the meter as
 an action write does — masked by its world's activity, composed, clamped by the write's
-`clamp` — and when its phase commits, the meter is held to its declared `bounds`, as passive
-depletion and the cascades clamp their own writes. So no later reader — a rule in a later
-phase, a cascade, an effect, a terminal condition — ever sees a meter outside its bounds:
+`clamp` — and when its phase commits, each row the write fired in is held to the meter's
+declared `bounds`, as passive depletion and the cascades clamp their own writes. A world whose
+write did not fire is not clamped, whatever another world wrote: the batch is independent
+worlds. So no later reader — a rule in a later phase, a cascade, an effect, a terminal
+condition — ever sees a written meter row outside its bounds:
 `bar.satiation += -5.0` at `apply_passive_depletion` leaves satiation at its lower bound, and
 the starvation cascades that tick read that bound, not `-4.x`. The writes of one phase compose
-first and the committed meter is clamped once, so two `additive_delta` writes of `+0.8` and
-`-0.8` in one phase cancel. An action write to a meter is held to its bounds the same way.
+first and each written row of the committed meter is clamped once, so two `additive_delta`
+writes of `+0.8` and `-0.8` in one phase cancel. An action write to a meter is held to its
+bounds the same way, in the rows it fired in.
 `clamp_and_validate` then re-asserts every meter's bounds as the end-of-transition invariant.
 Schedule any write the terminal must see at `clamp_and_validate` or earlier.
 `evaluate_terminal_conditions` is not a phase and refuses as an unknown name.

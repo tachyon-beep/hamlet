@@ -1,0 +1,5 @@
+experiment:
+  version: '1.0'
+  experiment_name: meters_fixture_hours_exposed
+  metadata: {name: meters fixture hours_exposed, description: 'Three identical WORK affordances open 9->17: by opening_hours,
+      by available_when reading the clock, and by available_when reading `work_open`, an exposed variable the agent observes.'}

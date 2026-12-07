@@ -59,5 +59,13 @@ Pre-release, version 0.2.0.
 - `docs/concepts-index.md` maps each mechanic that folded into the general language to how it is
   written now and the test that proves it.
 - Training runs on CUDA when a GPU is present, and seeded runs repeat bit for bit on CPU and on CUDA.
+- A world's expression results no longer depend on how many worlds share its batch or where its
+  row sits. On CPU, `sigmoid` and every float `**` used to round differently in torch's
+  vectorised and scalar code paths. `sigmoid` is now `1 / (1 + exp(-x))`, and float `**`
+  multiplies out whole exponents up to 64 in float64 and otherwise uses `exp(b · log|a|)` in
+  float64, rounded once to float32, with `pow`'s special values. Their bits change on CPU and on CUDA.
+- When a phase writes a meter, only the worlds whose write fired are held to its bounds. A world
+  that did not write used to be clamped as well, so its meter could change because another world
+  wrote the same meter.
 
 Development before this release is recorded in git history.

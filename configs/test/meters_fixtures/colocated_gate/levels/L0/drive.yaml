@@ -1,0 +1,6 @@
+# Meters fixture: Aspatial, so PREMIUM and BASIC share the agent's place. PREMIUM is declared first and costs 0.75 money: with less, its gate fails and BASIC (free, pays money) resolves on the same INTERACT.
+drive:
+  extrinsic:
+  - {id: alive, kind: step, when: 'true', value: bar.energy}
+  shaping: []
+  intrinsic: {strategy: none}

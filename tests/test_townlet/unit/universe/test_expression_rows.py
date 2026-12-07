@@ -24,7 +24,7 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
                 # Legality predicates are new operands, outside the pinned row corpus.
                 if (key.startswith("actions:") and key.endswith(":when")) or key.endswith(".available_when"):
                     assert expr.type == "bool"
-                    if raw.experiment_dir.name != "legality_trade":
+                    if raw.experiment_dir.name != "legality_trade" and raw.experiment_dir.parent.name != "meters_fixtures":
                         assert expr.rows == "scalar"
                     continue
                 rows[f"{level}:{key}"] = expr.rows
@@ -41,6 +41,9 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     # The drive recipe pack is a worked example outside the pinned corpus. Rewards R2b moved the
     # drive's terminal reward sites out of this table: they are checked where the drive is lowered.
     del table["test/drive_recipes"]
+    # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the pinned corpus.
+    for name in [name for name in table if name.startswith("test/meters_fixtures/")]:
+        del table[name]
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
         == "3fab137af9c5a8ea73beb060dae7a69ef8f00b620826dc9218f23f5caae006af"

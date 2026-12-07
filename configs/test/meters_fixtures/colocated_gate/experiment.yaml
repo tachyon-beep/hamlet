@@ -1,0 +1,6 @@
+experiment:
+  version: '1.0'
+  experiment_name: meters_fixture_colocated_gate
+  metadata: {name: meters fixture colocated_gate, description: 'Aspatial, so PREMIUM and BASIC share the agent''s place. PREMIUM
+      is declared first and costs 0.75 money: with less, its gate fails and BASIC (free, pays money) resolves on the same
+      INTERACT.'}

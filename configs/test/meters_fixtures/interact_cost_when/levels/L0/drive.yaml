@@ -1,0 +1,6 @@
+# Meters fixture: INTERACT costs energy (depletion.interact) on a level whose custom BUY and affordance MINE are gated by predicates; INVEST charges gold then multiplies it, so cost-then-effect order is observable.
+drive:
+  extrinsic:
+  - {id: alive, kind: step, when: 'true', value: fraction(bar.gold)}
+  shaping: []
+  intrinsic: {strategy: none}

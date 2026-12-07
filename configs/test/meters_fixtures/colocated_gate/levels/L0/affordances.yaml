@@ -1,0 +1,26 @@
+# Meters fixture: Aspatial, so PREMIUM and BASIC share the agent's place. PREMIUM is declared first and costs 0.75 money: with less, its gate fails and BASIC (free, pays money) resolves on the same INTERACT.
+affordances:
+  version: '1.0'
+  affordances:
+  - name: PREMIUM
+    interaction_type: instant
+    costs: {money: 0.75}
+    available_when: 'true'
+    opening_hours: {enabled: false}
+    interactions:
+      on_start:
+      - {modify: bar.energy, value: bar.energy + 0.5}
+      per_tick: []
+      on_completion: []
+  - name: BASIC
+    interaction_type: instant
+    costs: {}
+    available_when: 'true'
+    opening_hours: {enabled: false}
+    interactions:
+      on_start:
+      - {modify: bar.energy, value: bar.energy + 0.125}
+      - {modify: bar.money, value: bar.money + 0.25}
+      per_tick: []
+      on_completion: []
+  modulations: []

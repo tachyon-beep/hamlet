@@ -778,9 +778,58 @@ def _eval_clamp01(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     return torch.clamp(cast(torch.Tensor, args[0]).to(dtype=torch.float32), min=0.0, max=1.0)
 
 
+# Row purity (S1): a world's value is a function of its own row, never of how many worlds
+# share its batch or where it sits. On CPU some torch kernels (``torch.sigmoid``,
+# ``torch.pow``) round differently in their vectorised body and their scalar tail, so the
+# same input gave a different bit pattern at a different batch size or row position.
+# ``torch.exp`` and ``torch.log`` apply one routine to every element, and ``+ - * /`` are
+# exactly rounded, so the kernels below are composed from those
+# (tests/test_townlet/unit/world/expression/test_batch_invariance.py).
+
+
 def _eval_sigmoid(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     args: list[Any] = [operand.value for operand in operands]
-    return torch.sigmoid(cast(torch.Tensor, args[0]).to(dtype=torch.float32))
+    x = cast(torch.Tensor, args[0]).to(dtype=torch.float32)
+    return 1.0 / (1.0 + torch.exp(-x))
+
+
+# Whole exponents up to this magnitude are computed by repeated multiplication (6 bits of
+# exponent, 7 squarings); larger ones through exp and log.
+_MULTIPLIED_EXPONENT = 64
+
+
+def rowwise_power(base: torch.Tensor, exponent: torch.Tensor) -> torch.Tensor:
+    """``base ** exponent`` as a float32, a pure function of each row (the evaluator's float ``**``).
+
+    Every step is an exactly rounded float64 operation or ``exp``/``log``, which apply one
+    routine to every element, then one rounding to float32:
+
+    - A whole exponent with ``|y| <= 64`` multiplies by repeated squaring (the reciprocal
+      for ``y < 0``). The sign follows from the base. ``x ** 2`` is exact in float64 for any
+      float32 ``x``, so it rounds correctly, ties to even included; so is any product that
+      fits 53 bits (small integers to small powers).
+    - Any other ordinary case is ``exp(y * log|x|)``, signed by the parity of a whole
+      exponent: within 1e-13 relative of the exact power, so it rounds correctly except
+      within that distance of a float32 rounding midpoint, the same way on every row.
+    - A zero, infinite or NaN operand, ``y == 0``, ``|x| == 1`` and a negative base with a
+      fractional exponent take ``torch.pow``'s value, exact there on either kernel path.
+      Every NaN result is the one quiet NaN.
+    """
+    x, y = torch.broadcast_tensors(base.to(dtype=torch.float64), exponent.to(dtype=torch.float64))
+    whole = y == torch.floor(y)
+    ordinary = x.isfinite() & y.isfinite() & (x != 0) & (y != 0) & (x.abs() != 1) & ((x > 0) | whole)
+    magnitude = torch.exp(y * torch.log(x.abs()))
+    signed = torch.where((x < 0) & whole & (torch.remainder(y, 2.0) == 1.0), -magnitude, magnitude)
+    multiplied = ordinary & whole & (y.abs() <= _MULTIPLIED_EXPONENT)
+    remaining = torch.where(multiplied, y.abs(), 0.0).to(dtype=torch.int64)
+    product, square = torch.ones_like(x), x
+    for _bit in range(_MULTIPLIED_EXPONENT.bit_length()):
+        product = torch.where((remaining & 1) == 1, product * square, product)
+        square, remaining = square * square, remaining >> 1
+    product = torch.where(y < 0, 1.0 / product, product)
+    value = torch.where(multiplied, product, signed)
+    result = torch.where(ordinary, value, torch.pow(x, y)).to(dtype=torch.float32)
+    return torch.where(result.isnan(), torch.tensor(math.nan, dtype=torch.float32, device=result.device), result)
 
 
 def _eval_tanh(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1329,7 +1378,7 @@ _register(
     _numeric_spec(
         "sigmoid",
         signature="sigmoid(x)",
-        summary="Logistic sigmoid `1 / (1 + exp(-x))`.",
+        summary="Logistic sigmoid, computed as `1 / (1 + exp(-x))` in float32; a row's result depends only on that row.",
         returns="float",
         family=FAMILY_MATH,
         arity=1,

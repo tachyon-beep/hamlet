@@ -16,7 +16,7 @@ bars:
         lethal_max: false
 
     - name: health
-      initial: 1.0
+      initial: 0.9
       depletion:
         passive: 0.0
         move: 0.0
