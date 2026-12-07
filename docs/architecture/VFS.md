@@ -1304,13 +1304,13 @@ The remaining Phase 2 compiler work should complete:
 Input YAML, a custom action in the pack's `actions` declaration
 (`townlet.config.actions_config.CustomActionConfig`; `comfort` is an illustrative agent-scope
 variable the pack would declare). The action reads `comfort`; the compiler derives that from
-the expressions, and the meters are written as `bar.energy` and `bar.mood`:
+the expressions, and the meters are written as `bar.energy` and `bar.mood`.
+Include `REST_IN_BED` in `curriculum.enabled_actions.custom` on each level where it is available.
 
 ```yaml
 custom_actions:
   - name: "REST_IN_BED"
     description: "Recover energy and mood, scaled by comfort"
-    enabled_by_default: true
     writes:
       - variable_id: "bar.energy"
         expression: "0.3 * comfort"
@@ -1623,12 +1623,12 @@ needs `source_affordance`, and the reference target admits only `overwrite` or
 `claim_if_free`. (The design-era version also relocated the agent with a `priority_write` to
 `position`. An agent's position is substrate state, not a registry variable, so a write
 cannot move the agent and that write is gone.)
+Include `CALL_AMBULANCE` in `curriculum.enabled_actions.custom` on each level where it is available.
 
 ```yaml
 custom_actions:
   - name: "CALL_AMBULANCE"
     description: "Pay for emergency care and take the doctor's slot if it is free"
-    enabled_by_default: true
     source_affordance: "DOCTOR"
     writes:
       - variable_id: "occupied_by"

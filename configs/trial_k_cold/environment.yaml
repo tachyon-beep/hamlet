@@ -34,8 +34,6 @@ environment:
         kind: minmax
         clip: true
 
-  cascade_graph: []
-  modulation_graph: []
   affordances:
     # The coat is equipped through the ITEM action verbs (GET / USE_SLOT_0),
     # not through an affordance — F6 wants a runtime verb, and the item surface

@@ -1,0 +1,34 @@
+variables:
+  version: '1.0'
+  item_profiles: []
+  declarations:
+  - id: gold
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    initial_value: 5.0
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
+  - id: stock
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    initial_value: 0.0
+    normalization: {kind: minmax, min: 0.0, max: 10.0, clip: true}
+  - id: price
+    scope: global
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    initial_value: 10.0
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}

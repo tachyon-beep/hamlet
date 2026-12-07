@@ -32,9 +32,6 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
     for meter in env.meters:
         _register(table.register_meter, meter, f"environment:{meter.name}")
 
-    for cascade in env.cascade_graph:
-        _register(table.register_cascade, cascade, f"environment:{cascade.source}->{cascade.target}")
-
     for affordance in env.affordances:
         _register(table.register_affordance, affordance, f"environment:{affordance.name}")
 

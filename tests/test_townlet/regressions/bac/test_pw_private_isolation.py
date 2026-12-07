@@ -195,7 +195,7 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
     spec = yaml.safe_load(training.read_text())
     spec["run"]["identity"]["worlds"] = size
     training.write_text(yaml.safe_dump(spec))
-    include_end_lane_action(root)
+    include_end_lane_action(root, level.name)
     return UniverseCompiler().compile(root, primary_level="L0_test", use_cache=False)
 
 

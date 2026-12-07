@@ -18,8 +18,9 @@ from townlet.config.brain_config import BrainConfig
 from townlet.config.environment_config import (
     EnvironmentConfig as EnvConfigV21,
 )
+from townlet.config.interaction_type import AFFORDANCE_LIFECYCLE_STAGES
 from townlet.config.items_config import ItemsCatalogConfig
-from townlet.effects.affordance_identity import AFFORDANCE_LIFECYCLE_STAGES, AffordanceMeterWrite
+from townlet.effects.affordance_identity import AffordanceMeterWrite
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
 from townlet.substrate.base import SpatialSubstrate
@@ -77,7 +78,7 @@ def resolved_affordance_writes(
                 raise ValueError(f"Expression {expr.origin.pointer!r} was checked in the wrong context")
             return expr
 
-        by_hook = {hook: level_commands.get(prefix + hook, ()) for hook in AFFORDANCE_LIFECYCLE_STAGES}
+        by_hook: dict[str, tuple[CommandNode, ...]] = {hook: level_commands.get(prefix + hook, ()) for hook in AFFORDANCE_LIFECYCLE_STAGES}
         return affordance_meter_writes(affordances.affordances[index], effect_catalog, by_hook, read_effect, read_value)
 
     return {affordance.name: writes(index) for index, affordance in enumerate(affordances.affordances)}

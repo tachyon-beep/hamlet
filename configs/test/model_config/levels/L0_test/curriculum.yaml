@@ -27,4 +27,5 @@ curriculum:
     - DOCTOR
   enabled_actions:
     custom:
+      - WAIT
       - REST

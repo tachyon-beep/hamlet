@@ -3,11 +3,11 @@ actions:
 
   custom_actions:
     - name: WAIT
+      when: "true"
       description: "Do nothing (pass turn)"
-      enabled_by_default: true
     - name: REST
+      when: "true"
       description: "Passive energy recovery (test action)"
-      enabled_by_default: false
 
   labels:
     preset: gaming

@@ -76,6 +76,7 @@ def _affordance(
         costs={} if costs is None else costs,
         costs_per_tick={} if costs_per_tick is None else costs_per_tick,
         interactions={},
+        available_when="true",
         opening_hours=make_opening_hours(opening_hours),
     )
 
@@ -421,9 +422,8 @@ def test_affordance_engine_executes_effects_commands():
             "on_start": [{"modify": "bar.energy", "value": "bar.energy + 0.5"}],
             "per_tick": [],
             "on_completion": [],
-            "on_early_exit": [],
-            "on_failure": [],
         },
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -464,8 +464,6 @@ def test_affordance_engine_executes_effects_commands():
     # Verify other stages are empty
     assert len(compiled.per_tick) == 0
     assert len(compiled.on_completion) == 0
-    assert len(compiled.on_early_exit) == 0
-    assert len(compiled.on_failure) == 0
 
 
 def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_mask():
@@ -482,9 +480,8 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
             "on_start": [],
             "per_tick": [{"modify": "bar.energy", "value": "bar.energy + 0.1"}],
             "on_completion": [{"modify": "bar.health", "value": "bar.health + 0.2"}],
-            "on_early_exit": [],
-            "on_failure": [],
         },
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -536,9 +533,8 @@ def test_affordance_effects_apply_modulation_multiplier():
             "on_start": [{"modify": "bar.energy", "value": "bar.energy + 0.4"}],
             "per_tick": [],
             "on_completion": [],
-            "on_early_exit": [],
-            "on_failure": [],
         },
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -597,9 +593,8 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
             "on_start": [{"modify": "bar.energy", "value": "bar.energy + 0.4"}],
             "per_tick": [],
             "on_completion": [],
-            "on_early_exit": [],
-            "on_failure": [],
         },
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
     modulation_program = vtc.compile_vtc_modulations(

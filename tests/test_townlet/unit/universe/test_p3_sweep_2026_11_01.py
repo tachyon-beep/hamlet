@@ -278,7 +278,7 @@ def test_enabled_actions_custom_is_required() -> None:
 
 
 def test_vfs_variable_shaping_resolves_to_the_one_remaining_class() -> None:
-    drive = yaml.safe_load((CONFIGS / "default_curriculum" / "levels" / "L1_full_observability" / "drive.yaml").read_text())["drive"]
+    drive = yaml.safe_load((CONFIGS / "default_curriculum" / "drive.yaml").read_text())["drive"]
     drive["shaping"] = [{"type": "vfs_variable", "variable": "signal", "weight": 2.0}]
     (bonus,) = DriveAsCodeConfig.model_validate(drive).shaping
     assert isinstance(bonus, VFSVariableBonusConfig)
@@ -367,7 +367,7 @@ def test_respacing_an_interaction_expression_does_not_move_affordances_hash(tmp_
 def test_reordering_a_costs_mapping_does_not_move_affordances_hash(tmp_path: Path) -> None:
     level = "L1_full_observability"
     base_pack = _pack(tmp_path, CONFIGS / "default_curriculum", "base")
-    path = base_pack / "levels" / level / "affordances.yaml"
+    path = base_pack / "affordances.yaml"
     payload = yaml.safe_load(path.read_text())
     affordance = next(entry for entry in payload["affordances"]["affordances"] if len(entry["costs"]) >= 2)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))

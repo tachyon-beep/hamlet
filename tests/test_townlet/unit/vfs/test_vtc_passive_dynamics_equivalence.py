@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.declaration_docs import level_document_path, yaml_document
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.bars_v2_config import BarsV2Config
 from townlet.vfs.vtc import compile_vtc_modulations, compile_vtc_passive_depletions, compile_vtc_threshold_cascades
@@ -94,7 +94,7 @@ def _legacy_affordance_multiplier(
 @pytest.mark.parametrize("level_name", LEVEL_NAMES)
 def test_vtc_passive_dynamics_match_authored_rates_and_bounds(level_name: str) -> None:
     """Compare the compiled program with the per-level recovery, drain and cascade arithmetic."""
-    bars = BarsV2Config.model_validate(yaml_document(_level_dir(level_name) / "bars.yaml")["bars"])
+    bars = BarsV2Config.model_validate(yaml_document(level_document_path(_level_dir(level_name), "bars.yaml"))["bars"])
     initial = _sample_bar_state(bars)
     active_mask = torch.ones(SAMPLE_BAR_VALUES.shape, dtype=torch.bool)
 
@@ -117,8 +117,10 @@ def test_vtc_passive_dynamics_match_authored_rates_and_bounds(level_name: str) -
 @pytest.mark.parametrize("level_name", LEVEL_NAMES)
 def test_vtc_modulations_match_legacy_linear_multiplier_formula(level_name: str) -> None:
     """VTC affordance modulations should match the legacy linear multiplier formula."""
-    bars = BarsV2Config.model_validate(yaml_document(_level_dir(level_name) / "bars.yaml")["bars"])
-    affordances = AffordancesV2Config.model_validate(yaml_document(_level_dir(level_name) / "affordances.yaml")["affordances"])
+    bars = BarsV2Config.model_validate(yaml_document(level_document_path(_level_dir(level_name), "bars.yaml"))["bars"])
+    affordances = AffordancesV2Config.model_validate(
+        yaml_document(level_document_path(_level_dir(level_name), "affordances.yaml"))["affordances"]
+    )
     bars_state = _sample_bar_state(bars)
     active_mask = torch.tensor([True, True, False, True, False, True, True])
     program = compile_vtc_modulations(affordances.modulations)

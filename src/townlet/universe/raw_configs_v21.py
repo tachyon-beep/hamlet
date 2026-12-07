@@ -31,7 +31,7 @@ from townlet.universe.source_map import SourceMap
 
 @dataclass(frozen=True)
 class CurriculumLevel:
-    """The authored declarations at one level, before pack inheritance."""
+    """The effective level declarations, retaining authored brain replacement separately from its pack baseline."""
 
     name: str
     family_values: FamilyValues
@@ -64,7 +64,7 @@ class RawConfigsV21:
     stratum = RequiredConfig("stratum", StratumConfig)
     environment = RequiredConfig("environment", EnvironmentConfig)
     actions = RequiredConfig("actions", ActionsConfig)
-    brain = RequiredConfig("brain", BrainConfig)
+    brain = OptionalConfig("brain", BrainConfig)
     variables = RequiredConfig("variables", VariablesConfig)
     effects = OptionalConfig("effects", EffectsConfig)
     presentation = OptionalConfig("presentation", PresentationConfig)
@@ -86,6 +86,11 @@ class RawConfigsV21:
     @property
     def transition_rules(self) -> tuple[dict[str, object], ...]:
         return self._rules.rule_sources() if self._rules is not None else ()
+
+    def brain_for_level(self, level: CurriculumLevel) -> BrainConfig:
+        brain = self.brain if level.brain is None else level.brain
+        assert brain is not None  # Declaration admission requires an effective brain.
+        return brain
 
     @classmethod
     def from_experiment_dir(cls, experiment_dir: Path) -> RawConfigsV21:

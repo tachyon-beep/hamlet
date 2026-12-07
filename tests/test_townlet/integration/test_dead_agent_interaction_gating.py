@@ -38,7 +38,7 @@ L3_LEVEL = "L3_temporal_mechanics"
 
 def _terminal_pack(target: Path) -> Path:
     shutil.copytree(PACK, target, ignore=shutil.ignore_patterns(".compiled"))
-    include_end_lane_action(target)
+    include_end_lane_action(target, LEVEL, L3_LEVEL)
     return target
 
 

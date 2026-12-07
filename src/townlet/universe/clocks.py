@@ -132,5 +132,5 @@ def lower_curriculum(
         except ValueError as exc:
             store.errors.add(str(exc), code=ErrorCode.CLOCK_REFERENCE, location=declaration.at("day_length.period_of").location)
             continue
-        adjusted[scope, "curriculum"] = Decl(declaration.family, scope, value, declaration.origins)
+        adjusted[scope, "curriculum"] = Decl(declaration.family, declaration.scope, value, declaration.origins)
     return adjusted

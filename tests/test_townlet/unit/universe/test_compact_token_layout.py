@@ -179,8 +179,8 @@ def test_immutable_context_is_schema_owned_without_duplicating_non_effect_identi
             assert len(row.fixed_payload) == len(PAYLOAD_SCHEMAS[type_schema.type_name])
 
 
-def test_current_l1_dynamic_census_is_exactly_118_and_below_the_120_cap(l1_token_spec: TokenSpec) -> None:
-    """L1 uses 118 floats, including one rank-zero token for its authored day_phase clock."""
+def test_current_l1_dynamic_census_is_exactly_102_and_below_the_120_cap(l1_token_spec: TokenSpec) -> None:
+    """L1 uses 102 floats, including one rank-zero token for its authored day_phase clock."""
     layout = _compact_layout(l1_token_spec)
 
     assert not hasattr(layout, "reconstruct")
@@ -193,16 +193,16 @@ def test_current_l1_dynamic_census_is_exactly_118_and_below_the_120_cap(l1_token
         "meter": 8,
         "affordance": 14,
         "agent": 0,
-        "item": 2,
+        "item": 0,
         "effect": 0,
         "variable_element": 1,
     }
-    assert l1_token_spec.total_dims == layout.dynamic_total_dims == 5 + 24 + 70 + 16 + 3 == 118
+    assert l1_token_spec.total_dims == layout.dynamic_total_dims == 5 + 24 + 70 + 3 == 102
     assert l1_token_spec.fixed_total_dims == fixed_width_for(l1_token_spec.census)
     assert l1_token_spec.row_layout()[-1][3] == l1_token_spec.total_dims
     assert l1_token_spec.fixed_row_layout()[-1][3] == l1_token_spec.fixed_total_dims
     assert l1_token_spec.total_dims <= 120
-    assert l1_token_spec.total_dims * 2 * 100_000 * torch.float32.itemsize == 94_400_000
+    assert l1_token_spec.total_dims * 2 * 100_000 * torch.float32.itemsize == 81_600_000
 
 
 def test_a_rank_zero_variable_element_row_is_exactly_three_floats() -> None:

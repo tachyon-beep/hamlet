@@ -103,7 +103,6 @@ class CascadeParamConfig(BaseModel):
     """Cascade parameter configuration for curriculum level.
 
     Defines how a cascade behaves in this curriculum level.
-    Must match cascades from environment.yaml cascade_graph.
 
     Example:
         >>> cascade = CascadeParamConfig(
@@ -116,8 +115,8 @@ class CascadeParamConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    source: str = Field(min_length=1, description="Source meter name (must match cascade_graph)")
-    target: str = Field(min_length=1, description="Target meter name (must match cascade_graph)")
+    source: str = Field(min_length=1, description="Source meter name")
+    target: str = Field(min_length=1, description="Target meter name")
     threshold: float = Field(ge=0.0, le=1.0, description="Trigger when source < threshold")
     strength: float = Field(description="Damage rate (0.0 = explicit disable)")
 
@@ -141,8 +140,7 @@ class BarsV2Config(BaseModel):
 
     Validation:
     - All meters from environment.yaml MUST be present
-    - All cascades from environment.yaml cascade_graph MUST be present
-    - To disable a cascade: Set strength: 0.0 (explicit disable, not omission)
+    - To disable a cascade: omit it or explicitly set strength: 0.0
 
     Example:
         >>> config = BarsV2Config(

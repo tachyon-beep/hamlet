@@ -1,0 +1,6 @@
+items_appearance:
+  version: '1.0'
+  items:
+  - item_type: pebble
+    spawn_count: 1
+    placement: {mode: fixed, fixed_positions: [[0, 0]]}

@@ -26,6 +26,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.universe.compiler import UniverseCompiler
 
@@ -43,7 +44,7 @@ def _pack(tmp_path: Path, name: str, *, sleep_energy_cost: float | None = None) 
         bars = yaml.safe_load(bars_path.read_text())
         next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")["initial"] = 0.5
         bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
-        path = target / "levels" / LEVEL / "affordances.yaml"
+        path = editable_level_document_path(target / "levels" / LEVEL, "affordances.yaml")
         doc = yaml.safe_load(path.read_text())
         entries = doc["affordances"]["affordances"]
         sleep = next(a for a in entries if a["name"] == "SLEEP")
@@ -120,7 +121,7 @@ def test_multi_tick_without_temporal_mechanics_is_rejected_at_compile_time(tmp_p
     Config error, so the compiler refuses it rather than leaving a runtime puzzle.
     """
     pack = _pack(tmp_path, "multitick")
-    path = pack / "levels" / LEVEL / "affordances.yaml"
+    path = editable_level_document_path(pack / "levels" / LEVEL, "affordances.yaml")
     doc = yaml.safe_load(path.read_text())
     sleep = next(a for a in doc["affordances"]["affordances"] if a["name"] == "SLEEP")
     sleep["interaction_type"] = "multi_tick"
@@ -134,7 +135,7 @@ def test_multi_tick_without_temporal_mechanics_is_rejected_at_compile_time(tmp_p
 def test_instant_interaction_type_compiles_without_temporal_mechanics(tmp_path: Path) -> None:
     """Sibling control: only multi-tick interactions require temporal mechanics."""
     pack = _pack(tmp_path, "instant")
-    path = pack / "levels" / LEVEL / "affordances.yaml"
+    path = editable_level_document_path(pack / "levels" / LEVEL, "affordances.yaml")
     doc = yaml.safe_load(path.read_text())
     sleep = next(a for a in doc["affordances"]["affordances"] if a["name"] == "SLEEP")
     sleep["interaction_type"] = "instant"

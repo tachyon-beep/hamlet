@@ -25,6 +25,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -98,7 +99,7 @@ def test_the_docs_carry_the_transition_rule_examples() -> None:
 def _pack(tmp_path: Path, rules: dict[str, Any] | None, name: str, initial: float) -> Path:
     pack = tmp_path / name
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    bars_path = pack / "levels" / LEVEL / "bars.yaml"
+    bars_path = editable_level_document_path(pack / "levels" / LEVEL, "bars.yaml")
     bars = yaml.safe_load(bars_path.read_text())
     for meter in bars["bars"]["meters"]:
         meter["initial"] = initial

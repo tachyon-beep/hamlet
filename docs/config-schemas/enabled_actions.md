@@ -28,15 +28,32 @@ Disabled actions are masked out at runtime but still occupy action IDs.
 The field is **required** (No-Defaults; `AuthoredCurriculumRoot.enabled_actions` has no default, and
 omitting it is a parse error). What it does (`ActionCompiler.build_action_space_metadata`):
 
-- `enabled_actions: null` — the vocabulary's own defaults: substrate and item actions enabled,
-  each custom action enabled iff its `enabled_by_default`.
-- `enabled_actions: {custom: [...]}` naming only custom actions — those are enabled **in
-  addition to** the `enabled_by_default` set; a listed name cannot disable one. `custom` is
-  required inside the block; `custom: []` enables nothing beyond the defaults and is the same
-  level as `null`.
+- `enabled_actions: null` enables no custom actions and leaves substrate and item actions
+  unfiltered.
+- `enabled_actions: {custom: [...]}` naming only custom actions enables exactly those custom
+  actions and leaves substrate and item actions unfiltered. `custom` is required inside the
+  block. `custom: []` behaves the same as `null`.
 - a list naming any action outside the custom vocabulary (`UP`, `INTERACT`, `GET`, ...) — the
   list is then the **complete** enabled set for the level over every action source; everything
   it does not name is disabled.
+
+Every custom action must declare a quoted boolean `when` expression. An enabled
+action is legal in a world only when the expression holds in that world's
+pre-action state. For example, `when: "gold >= price"` can read an agent variable
+and a global variable, or use a meter as `bar.<name>`. Use `when: "true"` if the
+action has no condition. Omitting the field, using a non-boolean expression, or
+reading an unknown name is an error. A masked custom action cannot run its writes.
+
+A `when` may not call a random draw (`uniform`, `normal_dist`): the compiler refuses it and names the
+fix, which is to declare the drawn quantity as a global or agent expression variable and read it by
+name. An affordance's `available_when` may draw, because it reads what that affordance's commands
+read. Either way the mask and the step read the same value: draws are keyed by tick, and legality is
+evaluated before the tick advances.
+
+The compiler refuses a level with no potentially legal action, such as an
+aspatial level whose only enabled actions have `when: "false"`. A live world
+that runs out of legal actions raises `NoLegalActionError`. The compiler's
+`check` command reports reached dead ends as findings.
 
 (Corrected 2026-11-01: this page used to say the field could be omitted, that `null` enabled
 "the entire vocabulary", and that an empty list disabled every action. None of the three
@@ -48,13 +65,22 @@ matched the compiler.)
 
 ```yaml
 custom_actions:
-  - name: "REST"
-  - name: "MEDITATE"
+  - name: "WAIT"
+    description: "Do nothing this tick"
+    when: "true"
+  - name: "BUY"
+    description: "Buy one unit at the current price"
+    when: "gold >= price"
   - name: "TELEPORT_HOME"
+    description: "Return home"
+    when: "true"
   - name: "SPRINT"
+    description: "Sprint when there is enough energy"
+    when: "bar.energy >= 0.5"
 ```
 
-Total actions: 6 substrate (Grid2D) + 4 custom = **10 actions**
+On a Grid2D substrate without diagonals that is four movement actions, INTERACT and
+these four custom actions. Ask the compiled `level.action_metadata` for ids and counts.
 
 ### Occupancy writes (affordance contention)
 
@@ -68,7 +94,7 @@ deterministically in `resolve_affordance_access_and_occupancy` during
 custom_actions:
   - name: "CLAIM_BED"
     description: "Claim the bed if it is free"
-    enabled_by_default: true
+    when: "true"
     source_affordance: "SLEEP"        # must name a declared affordance
     writes:
       - variable_id: "occupied_by"    # affordance-scoped VFS variable
@@ -81,24 +107,19 @@ custom_actions:
         telemetry_label: "claim_bed_occupancy"
 ```
 
+To use this action, include `CLAIM_BED` in the level’s `curriculum.enabled_actions.custom` list.
+
 Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
 compile. See `docs/architecture/VFS.md` §13.2 for the contention semantics.
 
 ### Default curriculum (excerpts)
 
-`L0_0_minimal` adds REST to the pack defaults.
+Every level enables the pack's one custom action, WAIT.
 
 ```yaml
 curriculum:
-  enabled_actions: {custom: [REST]}
-```
-
-`L1_full_observability` also adds MEDITATE.
-
-```yaml
-curriculum:
-  enabled_actions: {custom: [REST, MEDITATE]}
+  enabled_actions: {custom: [WAIT]}
 ```
 
 Action IDs and counts come from compiled metadata. Matching counts alone do

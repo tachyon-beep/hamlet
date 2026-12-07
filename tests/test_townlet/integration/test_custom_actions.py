@@ -12,7 +12,7 @@ from tests.test_townlet.helpers.manual_episode import start_manual_episode
 
 def _enable_rest_and_meditate(data: dict) -> None:
     """Ensure both REST and MEDITATE are explicitly enabled in curriculum.yaml."""
-    data["curriculum"]["enabled_actions"] = {"custom": ["REST", "MEDITATE"]}
+    data["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "REST", "MEDITATE"]}
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def custom_actions_pack(tmp_path):
             {
                 "name": name,
                 "description": f"Test action {name}",
-                "enabled_by_default": False,
+                "when": "true",
             }
         )
 

@@ -26,8 +26,8 @@ def test_l1_compact_vertical_trace() -> None:
     actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long)
     result = step(actions)
     next_observations, rewards, dones = result.observations, result.rewards, result.dones
-    assert observations.shape == next_observations.shape == (env.num_agents, 118)
-    assert env.token_spec.total_dims == env.observation_dim == 118
+    assert observations.shape == next_observations.shape == (env.num_agents, 102)
+    assert env.token_spec.total_dims == env.observation_dim == 102
 
     replay = ReplayBuffer(capacity=4, device=device)
     replay.push(
@@ -38,7 +38,7 @@ def test_l1_compact_vertical_trace() -> None:
         dones,
     )
     batch = replay.sample(batch_size=2, lineage=None)
-    assert batch["observations"].shape == (2, 118)
+    assert batch["observations"].shape == (2, 102)
 
     flat = NetworkFactory.build(
         flat_brain(hidden=[16], activation="relu", dropout=0.0, layer_norm=False),

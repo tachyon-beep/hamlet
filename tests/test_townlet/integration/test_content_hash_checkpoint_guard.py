@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.identity import identity
@@ -49,7 +50,7 @@ def _pack(tmp_path: Path, name: str = "pack") -> Path:
 
 
 def _edit(pack: Path, level: str, filename: str, mutator: Callable[[dict], None]) -> None:
-    path = pack / "levels" / level / filename
+    path = editable_level_document_path(pack / "levels" / level, filename)
     data = yaml.safe_load(path.read_text())
     mutator(data)
     path.write_text(yaml.safe_dump(data, sort_keys=False))
@@ -236,7 +237,7 @@ def test_target_sync_cadence_moves_learner_hash_not_brain_hash(tmp_path: Path) -
     """A learner algorithm edit is caught without changing the network declaration hash."""
     base_pack = _pack(tmp_path, "base")
     mut_pack = _pack(tmp_path, "mutated")
-    path = mut_pack / "levels" / L0 / "learner.yaml"
+    path = editable_level_document_path(mut_pack / "levels" / L0, "learner.yaml")
     data = yaml.safe_load(path.read_text())
     data["learner"]["algorithm"]["target_sync_updates"] += 1
     path.write_text(yaml.safe_dump(data, sort_keys=False))

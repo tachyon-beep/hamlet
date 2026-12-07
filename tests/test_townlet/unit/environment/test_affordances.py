@@ -141,8 +141,6 @@ class TestMultiTickVsInstant:
                     "on_start": [],
                     "per_tick": [{"modify": "bar.energy", "value": "bar.energy + 0.05"}],
                     "on_completion": [{"modify": "bar.energy", "value": "bar.energy + 0.25"}],
-                    "on_early_exit": [],
-                    "on_failure": [],
                 }
         if isinstance(data["affordances"], dict):
             data["affordances"]["affordances"] = aff_list
@@ -177,8 +175,6 @@ class TestMultiTickVsInstant:
                     ],
                     "per_tick": [],
                     "on_completion": [],
-                    "on_early_exit": [],
-                    "on_failure": [],
                 }
         if isinstance(data_inst["affordances"], dict):
             data_inst["affordances"]["affordances"] = aff_list_inst

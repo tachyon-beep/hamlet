@@ -1,0 +1,9 @@
+arena:
+  blocked: []
+  axes: [{size: 3, boundary: clamp}, {size: 3, boundary: clamp}]
+  zones: {}
+  placement:
+    resample: never
+    affordances:
+      SHOP: {type: fixed, at: [1, 1]}
+  spawn: {type: fixed, at: [1, 1]}

@@ -123,34 +123,36 @@ uv run python -m townlet.demo.live_inference \
 A config pack is a directory of YAML declarations. The compiler identifies each declaration by
 its content, not its filename, and searches nested directories, so the layout below is a
 convention rather than a rule. Declarations under `levels/<level>/` apply to that level; the rest
-apply to the whole pack.
+apply to the whole pack. A level family declared at pack scope applies to every level that does
+not declare its own, and a level's own declaration replaces it whole: keys are never merged.
 
 ```text
 configs/default_curriculum/
   experiment.yaml       # declared levels and experiment identity
   stratum.yaml          # kind of space and movement, shared by every level
-  environment.yaml      # meter types, cascade/modulation graphs, affordance vocabulary
+  environment.yaml      # meter types and affordance vocabulary
   actions.yaml          # custom actions, writes and labels
   brain.yaml            # network: encoder, memory and head
   variables.yaml        # typed state, access policies and item profiles
   items.yaml            # optional item catalog
   effects.yaml          # optional effect catalog
   transition_rules.yaml # optional per-tick transition rules
+  arena.yaml            # extent, boundaries, affordance placement and spawn (spatial levels)
+  bars.yaml             # meters, bounds and cascades
+  affordances.yaml      # costs, interactions, opening hours and availability
+  drive.yaml            # reward function
+  learner.yaml          # algorithm, optimizer, loss, replay, update and behaviour
+  evaluation.yaml       # held-out evaluation protocol
   levels/<level>/
-    arena.yaml          # extent, boundaries, affordance placement and spawn (spatial levels)
     curriculum.yaml     # episode time limit, enabled actions/affordances, vision and clock
-    bars.yaml           # meters, bounds and cascades
-    affordances.yaml    # costs, interactions and opening hours
-    drive.yaml          # reward function
-    terminals.yaml      # optional success and failure conditions
-    learner.yaml        # algorithm, optimizer, loss, replay, update and behaviour
     run.yaml            # seed, world count, episode horizon and output settings
-    evaluation.yaml     # held-out evaluation protocol
+    arena.yaml, bars.yaml, drive.yaml, ...   # only where this level differs from the pack
 ```
 
-A pack must declare experiment, stratum, environment, actions, brain and variables; each level
-must declare curriculum, bars, affordances, drive, learner, run and evaluation, and a spatial level
-also needs an arena. A level may replace the pack's brain with a complete one of its own. Every
+A pack must declare experiment, stratum, environment, actions, brain and variables. Every level
+needs curriculum, bars, affordances, drive, learner, run and evaluation, and a spatial level also
+needs an arena, each either declared by the level or inherited whole from pack scope. `run` is
+always the level's own, because it names the level's launch identity and output. Every
 behavioural parameter has to be stated explicitly: there are no hidden defaults, and unknown keys
 are rejected. See [declarations](docs/config-schemas/declarations.md).
 

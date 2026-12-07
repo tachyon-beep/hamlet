@@ -1,0 +1,14 @@
+drive:
+  modifiers: {}
+  extrinsic:
+    type: constant_base_with_shaped_bonus
+    base_reward: -0.01
+    bar_bonuses: []
+    variable_bonuses: []
+    apply_modifiers: []
+  intrinsic:
+    strategy: none
+  shaping: []
+  composition:
+    normalize: false
+    clip: null

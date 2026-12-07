@@ -59,7 +59,7 @@ class TestL1TokenEmission:
             "meter": 8,
             "affordance": 14,
             "agent": 0,  # no shared-world declaration exists; never keyed on num_agents
-            "item": 2,  # max_items_in_world 1 + max_items_per_agent 1 x 1 agent/world
+            "item": 0,  # no item catalog or arena
             "effect": 0,
             # The authored day_phase clock is one exposed cyclical token.
             "variable_element": 1,
@@ -68,11 +68,11 @@ class TestL1TokenEmission:
     def test_total_dims_is_task6_measurement(self, l1_universe):
         # Compact dynamic transport excludes immutable context and rank padding.
         assert _selected(l1_universe).token_spec.census["variable_element"] == 1
-        assert _selected(l1_universe).token_spec.total_dims == 118
+        assert _selected(l1_universe).token_spec.total_dims == 102
         # The fixed width derives from the census pinned above and the per-type payload
         # schemas; this is the ONE literal pin of the shipped width, so vocabulary drift is loud.
         spec = _selected(l1_universe).token_spec
-        assert spec.fixed_total_dims == fixed_width_for(spec.census) == 3993
+        assert spec.fixed_total_dims == fixed_width_for(spec.census) == 3951
 
     def test_all_roster_types_present_in_engine_order(self, l1_universe):
         assert tuple(t.type_name for t in _selected(l1_universe).token_spec.types) == TOKEN_TYPE_ROSTER
@@ -90,8 +90,10 @@ class TestL1TokenEmission:
         assert affordance_type.capacity == l1_universe.metadata.affordance_count == 14
         assert [b.filler_ref for b in affordance_type.slot_bindings] == list(l1_universe.metadata.affordance_ids)
 
-    def test_dynamic_types_carry_dynamic_bindings(self, l1_universe):
-        item_type = _selected(l1_universe).token_spec.get_type("item")
+    def test_dynamic_types_carry_dynamic_bindings(self):
+        items_universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+        item_type = _selected(items_universe).token_spec.get_type("item")
+        assert item_type.slot_bindings
         assert all(b.filler_kind == "dynamic" for b in item_type.slot_bindings)
 
     def test_no_advisories_for_default_curriculum(self, l1_universe):

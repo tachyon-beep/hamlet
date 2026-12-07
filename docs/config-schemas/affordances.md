@@ -5,7 +5,7 @@
 > Verified 2026-08-26. The real DTO is `AffordanceParamConfig`
 > (`src/townlet/config/affordances_v2_config.py`) and its **complete** field set is:
 >
-> `costs` · `costs_per_tick` · `duration_ticks` · `interaction_type` ·
+> `available_when` · `costs` · `costs_per_tick` · `duration_ticks` · `interaction_type` ·
 > `interactions` · `name` · `opening_hours`
 >
 > Because the DTO uses `ConfigDict(extra="forbid")`, **every key this doc documents that is not
@@ -17,8 +17,8 @@
 >   Capability DTOs that nothing imported) was deleted on 2026-10-24; a `capabilities:` key
 >   refuses as an extra field. `hamlet-6b24c0bd83` also notes that `effects.md` Example 8
 >   documents an affordance-scope `on_cooldown` pattern with no runtime gate consulting it.
-> - **The error strings and codes quoted here are invented.** `UAC-VAL-010` / `-011` / `-012`
->   appear 3× in this document and **0×** anywhere in `src/`. Do not search for them.
+> - **The error strings and codes quoted here are invented.** `UAC-VAL-010` and `UAC-VAL-012`
+>   do not exist in `src/`. Do not search for them.
 >
 > Tracked as `hamlet-8c2da322aa`. Use `configs/default_curriculum/levels/*/affordances.yaml` as
 > the working reference until this
@@ -29,6 +29,26 @@
 
 Each world can use one affordance per INTERACT. If several share a position, the first eligible, affordable entry in the level’s affordance declaration order receives the action. Opening hours apply when temporal mechanics are active. Costs, effects, progress and the reported interaction all refer to that entry.
 
+Each affordance requires a quoted boolean `available_when` expression, such as
+`available_when: "stock >= 1"`. It is checked against the same read namespace
+as that affordance's commands, including agent and global variables and
+`bar.<name>` meters, but not affordance-scoped variables or bound item state.
+INTERACT requires standing on a deployed affordance whose schedule and
+predicate both allow it in the pre-action state. Without a clock, only the
+predicate restricts availability at that position. Use `available_when: "true"`
+for no predicate restriction. Unknown names and non-boolean results are
+refused at compile time.
+
+The affordance token still carries only the static opening-hours schedule,
+not an “open now” feature. Agents can infer the predicate's contribution from
+its inputs when those inputs are exposed in the observation.
+
+Opening hours require both `stratum.temporal_support: enabled` and
+`curriculum.active_temporal: true`, with a 24-tick day. Enabling hours without those
+temporal settings is refused at the affordance with `[AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK]`.
+Set `opening_hours.enabled: false` on levels without a clock to make the affordance available
+at all hours, subject to its other eligibility checks.
+
 ## Declaration scope
 
 Each level requires an `affordances:` declaration, conventionally in
@@ -37,6 +57,18 @@ fragments keep authored list order and duplicate affordance names fail with both
 locations. Spatial placement belongs to the level’s [arena declaration](declarations.md#level-arenas).
 See [declaration discovery](declarations.md). This changes loading, not the unsupported
 capability vocabulary described in the dated warning above.
+
+## Interaction stages and modulations
+
+In the live schema, `interactions` is a mapping from stage names to command lists.
+An `instant` affordance executes `on_start`. A `multi_tick` affordance executes
+`per_tick` during progress and `on_completion` on completion. The compiler refuses
+unknown stage keys, even when their lists are empty, and refuses non-empty commands
+for a stage the selected interaction type cannot reach.
+
+The level's `affordances.modulations` list declares how meters change affordance
+effectiveness. Each entry's `bar` must be a meter in the level's `bars` declaration,
+and its `affordances` must be names from this level's affordance catalog.
 
 ## Capability Validation Rules
 
@@ -82,46 +114,6 @@ affordances:
 ```
 
 **Error Message**: `Prerequisite affordance 'NonExistent' does not exist in affordances.yaml`
-
-### Probabilistic Capabilities (UAC-VAL-011)
-
-**Rule**: `ProbabilisticCapability` affordances must define both `on_completion` (success path) and `on_failure` (failure path) in their effect pipeline.
-
-**Example - Valid**:
-```yaml
-affordances:
-  - id: "Casino"
-    name: "Slot Machine"
-    capabilities:
-      - type: probabilistic
-        success_probability: 0.3
-    effect_pipeline:
-      on_completion:  # Success path
-        - meter: money
-          amount: 0.5
-      on_failure:     # Failure path
-        - meter: money
-          amount: -0.1
-```
-
-**Example - Invalid**:
-```yaml
-affordances:
-  - id: "Casino"
-    name: "Slot Machine"
-    capabilities:
-      - type: probabilistic
-        success_probability: 0.3
-    effect_pipeline:
-      on_completion:
-        - meter: money
-          amount: 0.5
-      # ERROR: Missing on_failure - what happens when the 70% failure case occurs?
-```
-
-**Error Message**: `Probabilistic affordance 'Casino' should define both success and failure effects. Missing: on_failure (failure path)`
-
-**Rationale**: Probabilistic affordances have two distinct outcomes. Both must be explicitly defined to avoid ambiguity and ensure reproducible behavior.
 
 ### Skill Scaling Capabilities (UAC-VAL-012)
 

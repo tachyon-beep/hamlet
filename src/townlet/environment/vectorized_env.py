@@ -42,7 +42,7 @@ from townlet.environment.action_builder import ComposedActionSpace
 from townlet.environment.action_config import ActionConfig
 from townlet.environment.action_executor import ActionExecutor
 from townlet.environment.action_labels import ActionLabels
-from townlet.environment.action_mask_builder import ActionMaskBuilder
+from townlet.environment.action_mask_builder import ActionMaskBuilder, NoLegalActionError
 from townlet.environment.affordance_engine import AffordanceEngine
 from townlet.environment.arena_placement import draw_continuous_positions, draw_grid_positions
 from townlet.environment.dac_engine import DACEngine
@@ -57,6 +57,7 @@ from townlet.environment.token_publishers import (
     TokenPublishContext,
 )
 from townlet.items import InventoryState, ItemActionHandler, ItemManager
+from townlet.universe.compilers.legality import Gate
 from townlet.universe.dto import RuntimeActionSpace
 from townlet.universe.dto.token_spec import item_capacity
 from townlet.vfs.evaluator import VFSEvaluator
@@ -581,6 +582,13 @@ class VectorizedHamletEnv:
         self.vtc_modulation_program: VTCModulationProgram = self.vtc_transition_schedule.modulation_program
         self.vtc_threshold_cascade_program: VTCThresholdCascadeProgram = self.vtc_transition_schedule.threshold_cascade_program
         self.vtc_reward_program = VTCRewardProgram()
+        self._action_predicates = dict(level.legality_program.actions)
+        self._availability_predicates = dict(level.legality_program.affordances)
+        self._disabled_custom_writes = tuple(
+            action.id for action in level.runtime_action_space.actions if action.source == "custom" and not action.enabled and action.writes
+        )
+        self._all_worlds_open = torch.ones(num_agents, dtype=torch.bool, device=self.device)
+        self._no_worlds_open = torch.zeros_like(self._all_worlds_open)
 
         # Per-tick action-mask computation extracted from this class. The
         # builder is stateless; per-tick state is passed at call time.
@@ -590,7 +598,6 @@ class VectorizedHamletEnv:
             substrate=self.substrate,
             movement_deltas=self._movement_deltas,
             action_ids=self.action_ids,
-            enable_temporal_mechanics=self.enable_temporal_mechanics,
         )
 
         # State tensors (initialized in reset)
@@ -752,9 +759,46 @@ class VectorizedHamletEnv:
                 self.affordance_positions[:, slot] = torch.tensor(entry.at, dtype=self.substrate.position_dtype, device=self.device)
 
     def _affordance_open_mask(self, affordance_name: str) -> torch.Tensor:
-        """`[num_worlds]` bool: whether each world's affordance is open now (its declared opening hours)."""
-        scheduled = self._is_affordance_open(affordance_name)
-        return torch.full((self.num_agents,), scheduled, dtype=torch.bool, device=self.device)
+        """Return the read-only `[num_worlds]` mask of schedule AND each world's predicate.
+
+        Without a clock the schedule is always open. Position and costs are
+        separate from availability and are checked by the interaction caller.
+        """
+        if not self._is_affordance_open(affordance_name):
+            return self._no_worlds_open
+        gate = self._availability_predicates.get(affordance_name)
+        return self._all_worlds_open if gate is None else self._evaluate_legality(gate)
+
+    def _evaluate_legality(self, gate: Gate) -> torch.Tensor:
+        if gate is False:
+            return self._no_worlds_open
+        return gate.evaluate(
+            live=~self.dones,
+            registry=self.vfs_registry,
+            bars=self._current_bar_state(),
+            positions=self.positions,
+            layout=self.affordance_layout,
+            draws=self._vfs_draws,
+        )
+
+    def _custom_action_open(self, action_id: int) -> torch.Tensor:
+        return self._evaluate_legality(self._action_predicates[action_id])
+
+    def _legal_vtc_actions(self, actions: torch.Tensor) -> torch.Tensor:
+        """Suppress illegal custom writes without suppressing the world's passive work."""
+        for action_id in self._action_predicates:
+            actions = actions.masked_fill((actions == action_id) & ~self._custom_action_open(action_id), -1)
+        for action_id in self._disabled_custom_writes:
+            actions = actions.masked_fill(actions == action_id, -1)
+        return actions
+
+    def _pre_action_availability(self, actions: torch.Tensor) -> dict[str, torch.Tensor] | None:
+        """Snapshot gated affordances before even the generic INTERACT cost can change a read."""
+        # Raw INTERACT intent also dispatches tracking for done lanes. It
+        # must not trigger a later predicate read after tick-scoped resets.
+        if not self._availability_predicates or not (actions == self.action_ids["INTERACT"]).any():
+            return None
+        return {name: self._affordance_open_mask(name) for name in self._availability_predicates}
 
     def _is_affordance_open(self, affordance_name: str, hour: int | None = None) -> bool:
         """Return True if an affordance's declared opening hours admit the specified (or current) hour."""
@@ -1059,6 +1103,8 @@ class VectorizedHamletEnv:
         self._publish_engine_tick()
         self.time_of_day = self._clock_hour()
         if self.enable_temporal_mechanics:
+            if self.affordance_slots:
+                self._is_affordance_open(next(iter(self.affordance_slots)))
             self.interaction_progress.fill_(0)
             self.last_interaction_affordance = [None] * self.num_agents
             self.last_interaction_position.fill_(0)
@@ -1325,6 +1371,8 @@ class VectorizedHamletEnv:
             item_handler=self.item_handler,
             affordance_layout=self.affordance_layout,
             affordance_open=self._affordance_open_mask,
+            gated_actions=self._action_predicates,
+            custom_open=self._custom_action_open,
         )
 
     @env_guard
@@ -1447,16 +1495,23 @@ class VectorizedHamletEnv:
         active_on_entry: torch.Tensor,
         calculate_reward: Callable[[], tuple[torch.Tensor, IntrinsicStepHandoff | None]],
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
+        write_actions = actions
+        if self._action_predicates or self._disabled_custom_writes:
+            write_actions = self._legal_vtc_actions(actions)
+        availability = self._pre_action_availability(actions)
         self._world_revision += 1
         self.vfs_registry.reset_tick_scoped(self._vfs_draws())
         refusals_before = 0
         if self.effect_manager is not None:
             refusals_before = len(self.effect_manager.spawn_refusals)
         # 1. Execute actions and track successful interactions
-        successful_interactions = self._action_executor._execute_actions(actions)
+        if availability is None:
+            successful_interactions = self._action_executor._execute_actions(actions)
+        else:
+            successful_interactions = self._action_executor.execute(actions, availability=availability)
         self._run_vtc_transition_phases(
             self.vtc_transition_schedule.phase_graph.action_phases,
-            actions=actions,
+            actions=write_actions,
             active_mask=active_on_entry,
         )
 
@@ -1549,7 +1604,7 @@ class VectorizedHamletEnv:
         live_empty = ~self.dones & ~successor_action_masks.any(dim=1)
         if live_empty.any():
             agent_ids = torch.nonzero(live_empty, as_tuple=False).flatten().tolist()
-            raise ValueError(
+            raise NoLegalActionError(
                 "nonterminal successor has no legal action: "
                 f"pack={self.config_pack_path}, level={self.level_name}, tick={self.global_tick}, agents={agent_ids}"
             )
@@ -2397,7 +2452,7 @@ class VectorizedHamletEnv:
             candidate_dones = torch.tensor([key in retired for key in self.world_ids], dtype=torch.bool, device=self.device)
             candidate_mask[candidate_dones] = False
             if bool((~candidate_dones & ~candidate_mask.any(dim=1)).any()):
-                raise ValueError("initial participation leaves a live world without a legal action")
+                raise NoLegalActionError("initial participation leaves a live world without a legal action")
             self._check_participation_state(before)
             self._initial_participation_window(accepted)
             candidate_state = owned_value(before)
@@ -2640,7 +2695,7 @@ class VectorizedHamletEnv:
         # that activate directly must satisfy the same first-decision contract.
         if self._world_phase == "active-awaiting-activation" and self._participation_committed is None:
             if bool((~self.dones & ~self._build_action_masks().any(dim=1)).any()):
-                raise ValueError("nonterminal reset has no legal action")
+                raise NoLegalActionError("nonterminal reset has no legal action")
         result = self._equal_record(
             "activation", "activation", {"accepted": accepted, "population": population_receipt, "curiosity": curiosity_receipt}
         )

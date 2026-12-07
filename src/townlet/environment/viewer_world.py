@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Never
 import torch
 
 from townlet.config.world_roster import validate_world_snapshot
+from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.parent_custody import env_guard
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
@@ -95,7 +96,10 @@ class ViewerWorld(VectorizedHamletEnv):
             or ((actions < 0) | (actions >= self.action_dim)).any()
         ):
             raise ValueError("Viewer actions must match the current world lanes")
-        if not active.any() or not self._build_action_masks()[active].gather(1, actions[active, None]).all():
+        masks = self._build_action_masks()
+        if (active & ~masks.any(dim=1)).any():
+            raise NoLegalActionError(f"Viewer world has no legal action: level={self.level_name}, tick={self.global_tick}")
+        if not active.any() or not masks[active].gather(1, actions[active, None]).all():
             raise ValueError("Viewer action is unavailable in the current physical state")
         curiosity = self._serving_curiosity
         reward = self._physical_reward

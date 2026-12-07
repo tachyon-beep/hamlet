@@ -32,6 +32,7 @@ from townlet.config.exploration_policy import ExplorationRuntime, IntrinsicStepH
 from townlet.config.learner_config import LearnerConfig, ReplayBufferConfig
 from townlet.config.run_config import RunConfig
 from townlet.curriculum.base import CurriculumManager
+from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
 from townlet.exploration.rng_custody import process_rng_domain
@@ -1797,7 +1798,7 @@ class VectorizedPopulation(PopulationManager):
         if masks.dtype != torch.bool or masks.shape != values.shape or masks.device != values.device:
             raise ValueError("Action masks must be bool[N,A] on the Q device")
         if bool((eligible & ~masks.any(dim=1)).any()):
-            raise ValueError("eligible rows have no legal actions")
+            raise NoLegalActionError("eligible rows have no legal actions")
 
     def _select_eligible(
         self,

@@ -137,6 +137,7 @@ def test_n2_stage_seven_wraps_a_bare_value_error_with_the_level_location(tmp_pat
 def test_n3_custom_action_named_after_a_substrate_action_refuses_at_its_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: UP")
+    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[WAIT]")
     error = _refused(pack, SEA[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert "Custom action 'UP'" in str(error) and "substrate" in str(error)
     line = int(next(issue.location for issue in error.issues if issue.code == ErrorCode.ACTION_NAME_RESERVED).rpartition(":")[2])
@@ -150,7 +151,7 @@ def test_n3_engine_action_names_refuse_with_a_code_and_a_location(tmp_path: Path
         pack,
         "actions.yaml",
         "  custom_actions:\n",
-        f"  custom_actions:\n    - name: {name}\n      description: shadow\n      enabled_by_default: true\n",
+        f'  custom_actions:\n    - name: {name}\n      when: "true"\n      description: shadow\n',
     )
     error = _refused(pack, ITEMS_SMOKE[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert f"Custom action '{name}'" in str(error)
@@ -223,6 +224,7 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: WAIT", "  - name: IDLE")
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: WAIT")
+    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
     types = {action.name: action.type for action in _compile(pack, SEA[1]).get_level(SEA[1]).action_metadata.actions}
     assert types["IDLE"] == "passive"  # writes nothing, binds no affordance
     assert types["WAIT"] == "interaction"  # the name WAIT, but it declares writes
@@ -308,13 +310,45 @@ def test_a4_positive_control_opening_hours_on_a_24_tick_day_compile_and_step(tmp
     _step(universe, ACTION_MASKING[1])
 
 
-def test_a4_inactive_temporal_level_with_a_null_day_length_is_not_checked(tmp_path: Path) -> None:
-    """The gate only runs with active temporal mechanics; an inactive level declares no period."""
-    pack = _pack(tmp_path, "default_curriculum")
-    universe = _compile(pack, "L1_full_observability")
-    level = universe.get_level("L1_full_observability")
-    assert level.curriculum.curriculum.day_length is None
-    assert any(affordance.opening_hours.enabled for affordance in level.affordances.affordances)
+@pytest.mark.parametrize("disabled_at", ["curriculum", "stratum"])
+def test_opening_hours_without_active_clock_refuse_at_affordance(tmp_path: Path, disabled_at: str) -> None:
+    pack = _pack(tmp_path, ACTION_MASKING[0])
+    if disabled_at == "curriculum":
+        _edit(
+            pack,
+            "levels/L0_masking/curriculum.yaml",
+            "active_temporal: true\n  day_length: 24",
+            "active_temporal: false\n  day_length: null",
+        )
+    else:
+        _edit(pack, "stratum.yaml", "temporal_support: enabled", "temporal_support: disabled")
+    _edit(
+        pack,
+        "levels/L0_masking/affordances.yaml",
+        "    opening_hours:\n      enabled: false",
+        "    opening_hours:\n      enabled: true\n      schedule:\n        - start: 6\n          end: 20",
+    )
+
+    error = _refused(pack, ACTION_MASKING[1], ErrorCode.AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK, "affordances.yaml")
+    issue = next(issue for issue in error.issues if issue.code == ErrorCode.AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK)
+    path, _, line = issue.location.rpartition(":")
+    assert Path(path).read_text().splitlines()[int(line) - 1].strip() == "- name: Bed"
+
+
+@pytest.mark.parametrize("capacity", ["max_items_in_world", "max_items_per_agent"])
+def test_empty_item_catalog_refuses_at_nonzero_capacity(tmp_path: Path, capacity: str) -> None:
+    pack = _pack(tmp_path, "test/terminal_goal")
+    items = pack / "items.yaml"
+    items.write_text(
+        "items:\n  version: '1.0'\n  item_types: []\n  max_items_in_world: 0\n  max_items_per_agent: 0\n".replace(
+            f"{capacity}: 0", f"{capacity}: 1"
+        )
+    )
+
+    error = _refused(pack, "L0_goal", ErrorCode.ITEM_ARENA_CATALOG_EMPTY, "items.yaml")
+    issue = next(issue for issue in error.issues if issue.code == ErrorCode.ITEM_ARENA_CATALOG_EMPTY)
+    path, _, line = issue.location.rpartition(":")
+    assert Path(path).read_text().splitlines()[int(line) - 1].strip() == f"{capacity}: 1"
 
 
 # --- N8: artifact bytes do not follow PYTHONHASHSEED -----------------------------------
@@ -338,7 +372,7 @@ def test_n10_duplicate_symbol_refusals_carry_a_code() -> None:
     from townlet.universe.symbol_table import UniverseSymbolTable
 
     table = UniverseSymbolTable()
-    action = CustomActionConfig(name="REST", description="rest", enabled_by_default=True)
+    action = CustomActionConfig(name="REST", description="rest", when="true")
     table.register_action(action)
     with pytest.raises(CompilationError) as caught:
         table.register_action(action)
@@ -349,7 +383,7 @@ def test_n10_duplicate_custom_action_names_both_origins_at_discovery(tmp_path: P
     pack = _pack(tmp_path, SEA[0])
     (pack / "more_actions.yaml").write_text(
         "actions:\n  version: '1.0'\n  custom_actions:\n"
-        "  - name: ADVANCE\n    description: again\n    enabled_by_default: true\n  labels:\n    preset: gaming\n"
+        '  - name: ADVANCE\n    description: again\n    when: "true"\n  labels:\n    preset: gaming\n'
     )
     error = _refused(pack, SEA[1], ErrorCode.DECLARATION_COLLISION, "more_actions.yaml")
     assert f"{pack / 'actions.yaml'}:" in str(error)

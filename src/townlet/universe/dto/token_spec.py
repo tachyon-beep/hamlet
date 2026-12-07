@@ -37,7 +37,6 @@ from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.config.stratum_config import MAX_POSITION_RANK
 from townlet.effects.affordance_identity import (
-    AFFORDANCE_LIFECYCLE_STAGES,
     AFFORDANCE_WRITE_SOURCES,
     AFFORDANCE_WRITE_TARGETS,
     AffordanceIdentityError,
@@ -376,11 +375,15 @@ def element_coordinate_block(shape: tuple[int, ...], element_index: int) -> tupl
 VALUE_BLOCK_FEATURES: Final[tuple[str, ...]] = tuple(f"value_{i}" for i in range(VALUE_BLOCK_WIDTH)) + ("value_width_used",)
 
 
+# Fixed by the transfer contract until the meters-as-variables package.
+_AFFORDANCE_TOKEN_STAGES: Final = ("on_start", "per_tick", "on_completion", "on_early_exit", "on_failure")
+
+
 def _effect_summary_features() -> tuple[str, ...]:
     out: list[str] = []
     for k in range(EFFECT_SUMMARY_K):
         out.append(f"effect_{k}_form")
-        out.extend(f"effect_{k}_stage_{stage}" for stage in AFFORDANCE_LIFECYCLE_STAGES)
+        out.extend(f"effect_{k}_stage_{stage}" for stage in _AFFORDANCE_TOKEN_STAGES)
         out.extend(f"effect_{k}_source_{source}" for source in AFFORDANCE_WRITE_SOURCES)
         out.extend(f"effect_{k}_write_target_{target}" for target in AFFORDANCE_WRITE_TARGETS)
         out.extend(f"effect_{k}_{feature}" for feature in SPAWN_EFFECT_IDENTITY_FEATURES)
@@ -399,11 +402,7 @@ SPAWN_EFFECT_IDENTITY_FEATURES: Final[tuple[str, ...]] = (
     + ("spawn_observable",)
 )
 AFFORDANCE_EFFECT_MAGNITUDE_OFFSET: Final[int] = (
-    1
-    + len(AFFORDANCE_LIFECYCLE_STAGES)
-    + len(AFFORDANCE_WRITE_SOURCES)
-    + len(AFFORDANCE_WRITE_TARGETS)
-    + len(SPAWN_EFFECT_IDENTITY_FEATURES)
+    1 + len(_AFFORDANCE_TOKEN_STAGES) + len(AFFORDANCE_WRITE_SOURCES) + len(AFFORDANCE_WRITE_TARGETS) + len(SPAWN_EFFECT_IDENTITY_FEATURES)
 )
 AFFORDANCE_EFFECT_METER_OFFSET: Final[int] = AFFORDANCE_EFFECT_MAGNITUDE_OFFSET + 2
 AFFORDANCE_EFFECT_ENTRY_WIDTH: Final[int] = AFFORDANCE_EFFECT_METER_OFFSET + METER_SIGNATURE_WIDTH
@@ -1465,7 +1464,7 @@ def effect_summary(deltas: Sequence[AffordanceMeterWrite], meters: Mapping[str, 
             out.extend(
                 (
                     float(write.form),
-                    *_one_hot(AFFORDANCE_LIFECYCLE_STAGES, write.stage),
+                    *_one_hot(_AFFORDANCE_TOKEN_STAGES, write.stage),
                     *_one_hot(AFFORDANCE_WRITE_SOURCES, write.source),
                     *_one_hot(AFFORDANCE_WRITE_TARGETS, write.target),
                     *spawn_identity,

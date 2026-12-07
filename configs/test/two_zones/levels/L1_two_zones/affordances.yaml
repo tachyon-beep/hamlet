@@ -5,6 +5,7 @@ affordances:
     interaction_type: instant
     costs:
       energy: 0.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -13,11 +14,10 @@ affordances:
         value: bar.energy + 0.5
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: Job
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -28,6 +28,4 @@ affordances:
         value: bar.energy + -0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   modulations: []

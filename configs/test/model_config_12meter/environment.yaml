@@ -74,36 +74,6 @@ environment:
         kind: minmax
         clip: true
 
-  cascade_graph:
-    - source: satiation
-      target: health
-      description: "Low hunger damages health over time"
-
-    - source: satiation
-      target: energy
-      description: "Low hunger drains energy"
-
-    - source: mood
-      target: energy
-      description: "Low mood reduces energy recovery"
-
-    - source: hygiene
-      target: mood
-      description: "Poor hygiene damages mood"
-
-    - source: hygiene
-      target: social
-      description: "Poor hygiene damages social connection"
-
-  modulation_graph:
-    - bar: energy
-      affordances: [WORK]
-      description: "Low energy reduces work effectiveness"
-
-    - bar: mood
-      affordances: [SOCIALIZE, WORK]
-      description: "Low mood reduces social and work quality"
-
   affordances:
     - name: EAT
     - name: SLEEP

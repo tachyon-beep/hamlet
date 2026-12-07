@@ -27,5 +27,6 @@ curriculum:
     - DOCTOR
   enabled_actions:
     custom:
+      - WAIT
       - REST
       - END_LANE

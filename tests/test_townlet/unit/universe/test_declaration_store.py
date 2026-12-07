@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 
 CONFIGS = Path(__file__).parents[4] / "configs"
@@ -33,7 +34,7 @@ def semantic_hashes(universe) -> dict[str, str | None]:
 def test_drive_can_move_to_nested_arbitrary_filename(pack: Path) -> None:
     compiler = UniverseCompiler()
     before = compiler.compile(pack, primary_level=LEVEL, use_cache=False)
-    origin = pack / "levels" / LEVEL / "drive.yaml"
+    origin = pack / "drive.yaml"
     destination = origin.parent / "weather" / "mission.yml"
     destination.parent.mkdir()
     origin.rename(destination)
@@ -46,9 +47,8 @@ def test_multiple_yaml_documents_can_share_one_file(pack: Path) -> None:
     compiler = UniverseCompiler()
     before = compiler.compile(pack, primary_level=LEVEL, use_cache=False)
     directory = pack / "levels" / LEVEL
-    sections = [yaml.safe_load((directory / name).read_text()) for name in ("drive.yaml", "curriculum.yaml")]
+    sections = [yaml.safe_load(path.read_text()) for path in (pack / "drive.yaml", directory / "curriculum.yaml")]
     (directory / "mission.yaml").write_text(yaml.safe_dump_all(sections, sort_keys=False))
-    (directory / "drive.yaml").unlink()
     (directory / "curriculum.yaml").unlink()
     after = compiler.compile(pack, primary_level=LEVEL, use_cache=False)
     assert semantic_hashes(before) == semantic_hashes(after)
@@ -64,7 +64,7 @@ def test_unknown_document_is_refused_with_origin(pack: Path) -> None:
 
 
 def test_duplicate_drive_names_both_origins(pack: Path) -> None:
-    origin = pack / "levels" / LEVEL / "drive.yaml"
+    origin = pack / "levels/L0_0_minimal/drive.yaml"
     duplicate = origin.with_name("duplicate.yaml")
     shutil.copyfile(origin, duplicate)
     with pytest.raises(CompilationError) as caught:
@@ -74,10 +74,15 @@ def test_duplicate_drive_names_both_origins(pack: Path) -> None:
 
 
 def test_missing_drive_names_declaration_instead_of_filename(pack: Path) -> None:
-    (pack / "levels" / LEVEL / "drive.yaml").unlink()
+    (pack / "drive.yaml").unlink()
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    assert "drive declaration" in str(caught.value).lower()
+    assert any(
+        issue.code == ErrorCode.DECLARATION_MISSING
+        and issue.location == f"{pack / 'levels' / LEVEL}:1"
+        and "drive declaration" in issue.message
+        for issue in caught.value.issues
+    )
     assert "drive.yaml" not in str(caught.value)
 
 

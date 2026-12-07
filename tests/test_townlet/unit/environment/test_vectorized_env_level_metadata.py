@@ -43,7 +43,7 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
             {
                 "name": name,
                 "description": description,
-                "enabled_by_default": False,
+                "when": "true",
             }
         )
         existing.add(name)

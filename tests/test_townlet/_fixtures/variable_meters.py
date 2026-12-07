@@ -153,15 +153,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
     meters = env_root.get("meters", []) or []
     env_root["meters"] = [m for m in meters if m.get("name") in keep_meters]
 
-    # Minimal cascade graph consistent with BarsV2 cascades
-    env_root["cascade_graph"] = [
-        {
-            "source": "mood",
-            "target": "energy",
-            "description": "Low mood drains energy",
-        }
-    ]
-
     env_data["environment"] = env_root
     env_yaml.write_text(yaml.safe_dump(env_data, sort_keys=False))
 

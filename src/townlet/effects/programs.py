@@ -12,8 +12,6 @@ class CompiledAffordance:
     on_start: list[CommandNode]
     per_tick: list[CommandNode]
     on_completion: list[CommandNode]
-    on_early_exit: list[CommandNode]
-    on_failure: list[CommandNode]
 
 
 @dataclass

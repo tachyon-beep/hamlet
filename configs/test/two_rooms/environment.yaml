@@ -19,5 +19,3 @@ environment:
   affordances:
     - name: Bed
     - name: Job
-  cascade_graph: []
-  modulation_graph: []

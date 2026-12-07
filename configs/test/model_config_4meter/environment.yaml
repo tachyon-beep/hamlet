@@ -26,20 +26,6 @@ environment:
         kind: minmax
         clip: true
 
-  cascade_graph:
-    - source: mood
-      target: energy
-      description: "Low mood drains energy"
-
-  modulation_graph:
-    - bar: energy
-      affordances: [WORK]
-      description: "Low energy reduces work effectiveness"
-
-    - bar: mood
-      affordances: [SOCIALIZE, WORK]
-      description: "Low mood reduces social and work quality"
-
   affordances:
     - name: EAT
     - name: SLEEP

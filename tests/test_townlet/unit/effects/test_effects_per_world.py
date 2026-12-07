@@ -350,7 +350,7 @@ def test_a_dead_agents_world_is_frozen_and_its_persistent_global_carries_no_post
         spawns=["ticker"],
         budget={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
-    include_end_lane_action(pack)
+    include_end_lane_action(pack, LEVEL)
     training = pack / "levels" / LEVEL / "run.yaml"
     config = _yaml(training)
     config["run"]["identity"]["worlds"] = 2

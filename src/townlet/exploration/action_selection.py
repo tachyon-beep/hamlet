@@ -7,6 +7,7 @@ exploration strategies to avoid duplication.
 
 import torch
 
+from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.vfs.random_draws import VFSWorldContext, counter_uniforms
 
 SELECTION_DRAW_DOMAIN = "townlet.learner.action-selection.world-draw.v1"
@@ -105,7 +106,7 @@ def epsilon_greedy_action_selection_eligible(
         if action_masks.dtype != torch.bool or action_masks.shape != q_values.shape or action_masks.device != q_values.device:
             raise ValueError("action_masks must be bool with q_values shape/device")
         if (eligible & ~action_masks.any(dim=1)).any():
-            raise ValueError("eligible rows have no legal actions")
+            raise NoLegalActionError("eligible rows have no legal actions")
     if not isinstance(draws, torch.Tensor) or draws.shape != (q_values.shape[0], 2):
         raise ValueError("selection draws must cover every row, eligible or not")
     actions = q_values.argmax(dim=1)

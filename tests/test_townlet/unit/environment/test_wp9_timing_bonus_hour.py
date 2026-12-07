@@ -14,6 +14,7 @@ from pathlib import Path
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.universe.compiler import UniverseCompiler
 
@@ -26,7 +27,7 @@ def _env(tmp_path: Path, *, timing_bonus: bool):
     pack = tmp_path / ("bonus" if timing_bonus else "base")
     shutil.copytree(REPO / "configs" / "default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
     if timing_bonus:
-        drive_path = pack / "levels" / LEVEL / "drive.yaml"
+        drive_path = editable_level_document_path(pack / "levels" / LEVEL, "drive.yaml")
         drive = yaml.safe_load(drive_path.read_text())
         drive["drive"]["shaping"].append(
             {

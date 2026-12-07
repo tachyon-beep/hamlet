@@ -44,6 +44,7 @@ from townlet.universe.ast_codec import (
     encode_expr,
 )
 from townlet.universe.clocks import collect_clock_periods
+from townlet.universe.compilers.legality import CompiledLegality, lower_legality
 from townlet.universe.compilers.terminals import CompiledTerminals, lower_terminals
 from townlet.universe.dto import (
     ActionMetadata,
@@ -213,7 +214,10 @@ if TYPE_CHECKING:
 # 1.65 defines level arenas and rebuilds one substrate per level on decode.
 # 1.66 binds structural identities and independently rebuilt runtime products.
 # 1.67 transports the authored clock reference, not its resolved period.
-COMPILED_SCHEMA_VERSION = "1.72"  # Checked expression axes.
+# 1.72 binds checked expression axes.
+# 1.73 drops environment graphs, custom action defaults and inert interaction stages
+# from the serialized declarations. The derived affordance programs shrink, not the token schema.
+COMPILED_SCHEMA_VERSION = "1.74"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -233,6 +237,7 @@ _LEVEL_PRODUCT_FIELDS = (
     "level_expressions",
     "level_commands",
     "terminal_program",
+    "legality_program",
     "token_spec",
     "token_type_schema_hash",
     "layout_hash",
@@ -370,6 +375,7 @@ class CompiledUniverse:
         interactions: LevelInteractions
         spawn_program: ItemsAppearanceConfig | None
         terminal_program: CompiledTerminals
+        legality_program: CompiledLegality
         # Derived from family_values and the variable declarations, never encoded directly.
         curriculum: CurriculumConfig
 
@@ -587,6 +593,7 @@ class CompiledUniverse:
                     "level_expressions": {key: encode_expr(expr, root=self.experiment_dir) for key, expr in meta.level_expressions.items()},
                     "level_commands": {key: encode_commands(nodes) for key, nodes in meta.level_commands.items()},
                     "terminal_program": meta.terminal_program.to_plain(),
+                    "legality_program": meta.legality_program.to_plain(),
                     **encode_families(meta.family_values, meta.family_hashes, meta.replacements, level=True),
                     "token_spec": _serialize_token_spec(meta.token_spec),
                     "token_type_schema_hash": meta.token_type_schema_hash,
@@ -782,6 +789,8 @@ class CompiledUniverse:
             )
             terminal_program = lower_terminals(level, level_expressions)
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
+            legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)
+            require_product(meta["legality_program"], legality_program.to_plain(), field_name=f"{level_field}.legality_program")
             appearance = level.items_appearance
             context = HashContext(checked.sites, checked.levels[name], name, None)
             hashes = level_hashes(values, context)
@@ -792,7 +801,6 @@ class CompiledUniverse:
                     if inherited != baseline:
                         raise ValueError(f"{level_field}: inherited {family.key} disagrees with {family.field(False)}")
             _require_hashes(stored_hashes, hashes, prefix=f"{level_field}.")
-            brain = declarations.brain if level.brain is None else level.brain
             stored_token_spec = _token_spec_from_plain(meta["token_spec"])
             try:
                 token_spec, token_advisories = observation_compiler.build_token_spec(
@@ -803,7 +811,7 @@ class CompiledUniverse:
                     effect_metadata,
                     compiled_vfs_profiles,
                     vfs_variables,
-                    brain,
+                    declarations.brain_for_level(level),
                     enabled_affordances=level.curriculum.curriculum.enabled_affordances,
                     level_name=name,
                     source_map=None,
@@ -841,6 +849,7 @@ class CompiledUniverse:
                     commands=level_commands,
                 ),
                 terminal_program=terminal_program,
+                legality_program=legality_program,
                 spawn_program=(
                     None
                     if appearance is None

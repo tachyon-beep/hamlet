@@ -17,7 +17,8 @@ def _payload(**overrides):
         name="TEST_AFFORDANCE",
         interaction_type="instant",
         costs={},
-        interactions={"on_start": [], "per_tick": [], "on_completion": [], "on_early_exit": [], "on_failure": []},
+        interactions={"on_start": [], "per_tick": [], "on_completion": []},
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
     base.update(overrides)

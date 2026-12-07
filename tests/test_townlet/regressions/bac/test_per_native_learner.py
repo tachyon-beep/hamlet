@@ -21,6 +21,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
@@ -62,7 +63,7 @@ def _authored_pack(destination: Path, *, base: float, alpha: float) -> tuple[Pat
     training_document["learner"]["update"]["max_grad_norm"] = 10.0
     with_priority(training_document["learner"], alpha=alpha, beta=1.0, annealing=False, sampling_mode="successive_without_replacement")
     write_level_documents(level_dir, training_document)
-    drive_path = destination / "levels" / LEVEL / "drive.yaml"
+    drive_path = editable_level_document_path(level_dir, "drive.yaml")
     drive_document = yaml.safe_load(drive_path.read_text())
     drive = drive_document["drive"]
     drive["extrinsic"] = author_test_extrinsic(destination, base)

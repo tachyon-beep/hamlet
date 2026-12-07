@@ -8,15 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator,
 class EnabledActionsConfig(BaseModel):
     """Curriculum-level action control configuration.
 
-    `custom` naming only custom actions enables those on top of the vocabulary's
-    `enabled_by_default` set (it cannot disable one). A list that names any action outside
+    `custom` naming only custom actions enables exactly those custom actions and does not
+    filter substrate or item actions. A list that names any action outside
     the custom vocabulary (a substrate or item action) is instead the complete enabled set
     for the level, over every action source (`universe/compilers/actions.py`).
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    custom: list[str] = Field(description="Custom actions to enable for this level (an empty list enables none beyond the defaults)")
+    custom: list[str] = Field(description="Action names to enable for this level (an empty list enables no custom actions)")
 
     @field_validator("custom")
     @classmethod

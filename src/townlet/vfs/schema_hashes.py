@@ -10,6 +10,7 @@ from townlet.identity import identity, resolve_value
 from townlet.vfs.schema import VariableDef, WriteSpec
 
 if TYPE_CHECKING:
+    from townlet.identity import ResolvedValue
     from townlet.universe.dto import RuntimeAction
     from townlet.vfs.profiles import CompiledGlobalProfile, CompiledItemProfile
     from townlet.world.expression.checked import Expr
@@ -37,8 +38,8 @@ def compute_expression_schema_hash(
 
 
 def compute_action_schema_hash(actions: Iterable[RuntimeAction], checked: Mapping[str, Expr]) -> str:
-    """Bind execution ids, enabled masks and checked writes in action-id order."""
-    bound = []
+    """Bind execution ids, enabled masks, checked writes and custom legality in action-id order."""
+    bound: list[tuple[RuntimeAction, ResolvedValue] | tuple[RuntimeAction, ResolvedValue, Expr]] = []
     for action in sorted(actions, key=lambda entry: entry.id):
         site = f"actions:{action.name}:writes"
         writes = resolve_value(
@@ -46,7 +47,11 @@ def compute_action_schema_hash(actions: Iterable[RuntimeAction], checked: Mappin
             site=site,
             operands={key: expr for key, expr in checked.items() if key.startswith(f"{site}[")},
         )
-        bound.append((action, writes))
+        site = f"actions:{action.name}:when"
+        if action.source == "custom" and site in checked:
+            bound.append((action, writes, checked[site]))
+        else:
+            bound.append((action, writes))
     return identity(tuple(bound))
 
 

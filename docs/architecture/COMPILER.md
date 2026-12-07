@@ -13,7 +13,7 @@ consumes compiled world declarations, including the optional `presentation` fami
 - **Source**: `src/townlet/universe/compiler.py` (+ `loaders/`, `validation/`, `compilers/`,
   `dto/`, `symbol_table.py`, `errors.py`, `source_map.py`)
 - **Artifact**: `src/townlet/universe/compiled.py` — `CompiledUniverse`
-- **CLI**: `python -m townlet.universe {compile,inspect,validate}`
+- **CLI**: `python -m townlet.universe {compile,inspect,validate,check}`
 - **Tests**: `uv run pytest tests/test_townlet/unit/universe/`
   (use `UV_CACHE_DIR=.uv-cache` in sandboxed environments)
 - **Context**: `HLD.md` §5 (what the artifact guarantees), `UAC.md` (what is being compiled),
@@ -145,7 +145,7 @@ Representative, grouped by what they catch:
 | declaration discovery / loading | Required-family, unknown/ambiguous document, duplicate identity, misplaced scope, escaping symlink, YAML syntax and typed-load diagnostics; see `error_codes.py` for the live codes |
 | reference resolution | `UAC-RES-VFS`, `UAC-RES-CASCADE`, `UAC-RES-ITEM`, `DAC-REF-001` … `DAC-REF-021` |
 | vocabulary agreement | `METER_VOCAB_MISMATCH`, `AFFORDANCE_VOCAB_MISMATCH`, `ENABLED_AFFORDANCES_INVALID` |
-| affordances & cascades | `AFFORDANCE_INVALID_METER`, `AFFORDANCE_OPENING_HOURS_MISSING`, `CASCADE_CYCLE`, `CASCADE_MISSING`, `CASCADE_EXTRA`, `CASCADE_INVALID_METER`, `MODULATION_MISSING`, `MODULATION_EXTRA`, `MODULATION_INVALID_REFERENCE` |
+| affordances & cascades | `AFFORDANCE_INVALID_METER`, `AFFORDANCE_OPENING_HOURS_MISSING`, `CASCADE_CYCLE`, `MODULATION_INVALID_REFERENCE` |
 | required declarations | `LEVEL_DRIVE_MISSING`, `LEVEL_DRIVE_EXTRINSIC_MISSING`, `LEVEL_DRIVE_INTRINSIC_MISSING` |
 | arena / substrate / temporal | `EXPRESSION-POSITION-ASPATIAL` (a position function on an aspatial substrate), `ARENA_INVALID`, `ARENA_PLACEMENT_ROSTER`, `ARENA_PLACEMENT_MODE`, `AFFORDANCE-POSITION-SUBSTRATE`, `SUBSTRATE_ACTION_INCOMPATIBLE`, `TEMPORAL_DAY_LENGTH_MISSING`, `MULTI_TICK_REQUIRES_TEMPORAL` |
 | safety limits | `CONFIG_LIMIT_EXCEEDED`, `GRID_SIZE_LIMIT_EXCEEDED`, `GRID_CAPACITY_EXCEEDED`, `ITEM_TYPES_LIMIT_EXCEEDED`, `SPAWN_RULE_LIMIT_EXCEEDED` |
@@ -280,6 +280,10 @@ python -m townlet.universe inspect \
 python -m townlet.universe validate configs/default_curriculum \
     --primary-level L1_full_observability
 # → "Validation succeeded in 1072.7 ms (no cache artifacts written)"
+
+# Sample and compare legal action successors (no cache)
+python -m townlet.universe check configs/default_curriculum \
+    --level L1_full_observability --ticks 32 --seed 7
 ```
 
 Flags: `compile --no-cache` skips cache reads and writes and always rebuilds;
@@ -287,8 +291,18 @@ Flags: `compile --no-cache` skips cache reads and writes and always rebuilds;
 artifact path, `freshness`, metadata hashes, the token census, `token_types` with payload
 features and row widths, and `token_rows`: one entry per slot with its filler kind, `filler_ref`,
 scope, compact `start`/`end` and network-boundary `fixed_start`/`fixed_end`); `validate`
-compiles and discards, so `.compiled/` never appears. Every CLI refusal exits 1 with a
+compiles and discards, so `.compiled/` never appears. Every compiler refusal exits 1 with a
 `[CODE] file:line - message` diagnostic, never a traceback. `scripts/validate_compiler_cli.py` iterates every pack in `configs/`.
+
+`check` is a separate, local authoring probe, not part of validation or CI. It steps one
+CPU world with seeded random legal actions and starts a new episode on termination or
+the declared time limit. Every tick it branches all legal actions by replaying the same
+world and verifying bitwise equality at the branch point. It compares world state,
+physical reward, termination and truncation, without running a learner. It reports
+maximal pairwise-matching groups, with a match requiring at least one co-legal sample
+and equality at every co-legal sample. A group exits 1. Never-legal actions and authored
+terminals that did not fire on any sampled branch are advisories, not proof of
+unreachability.
 
 The CLI is wired into CI via `.github/workflows/config-validation.yml`, which runs on every pull
 request and on pushes to `main` and `release-*` branches.
@@ -312,15 +326,22 @@ observation spec). Runtime integration is covered by
 ### Declaration-store Cut A: discovery, merge and provenance
 
 The front end discovers every `.yaml`/`.yml` document recursively outside `.compiled`, including
-multiple YAML documents per file. Existing wrapped shapes (`experiment:`, `stratum:`,
-`environment:`, `actions:`, and the per-level sections) and distinctive bare brain/profile/
-effect/variable/transition shapes identify content. Unknown, ambiguous, misplaced or malformed
+multiple YAML documents per file. Explicit wrappers (`experiment:`, `stratum:`,
+`environment:`, `actions:`, and the other registered families) identify content.
+Unknown, ambiguous, misplaced or malformed
 declarations refuse; symlinks outside the pack refuse. No legacy filename reader remains.
 
 Pack scope and `levels/<id>` scope remain explicit. Required families are checked after merge,
-not by file existence. Singleton identity is `(scope, family)`; catalog entries use declared
+not by file existence. Apart from `run`, a level family can be supplied by one pack-scope
+declaration. A level declaration replaces it whole. The selected declaration retains its
+authored origins for diagnostics and contributes the same level hash at either scope.
+`brain` also records its pack baseline when declared. Pack-only families cannot be declared
+inside a level.
+
+Singleton identity is `(scope, family)`; catalog entries use declared
 identifiers qualified by family/profile, and cascades use ordered source/target pairs. Equal
-duplicates still fail, naming both `file:line` origins. Repeated structural catalog headers must
+duplicates still fail, naming both `file:line` origins. Pack defaults are always singletons,
+even when the corresponding level family admits catalog fragments. Repeated structural catalog headers must
 agree. Appearance rules remain a singleton because they have no rule identifier.
 
 Fragments merge in sorted pack-relative path/document order; lists retain authored order.

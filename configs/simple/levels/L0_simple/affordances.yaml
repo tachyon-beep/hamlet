@@ -5,6 +5,7 @@ affordances:
       interaction_type: instant
       costs:
         money: 0.05
+      available_when: "true"
       opening_hours:
         enabled: false
       interactions:
@@ -13,12 +14,11 @@ affordances:
             value: bar.energy + 0.8
         per_tick: []
         on_completion: []
-        on_early_exit: []
-        on_failure: []
     - name: WORK
       interaction_type: instant
       costs:
         energy: 0.1
+      available_when: "true"
       opening_hours:
         enabled: false
         schedule:
@@ -30,12 +30,11 @@ affordances:
             value: bar.money + 0.5
         per_tick: []
         on_completion: []
-        on_early_exit: []
-        on_failure: []
     - name: DOCTOR
       interaction_type: instant
       costs:
         money: 0.1
+      available_when: "true"
       opening_hours:
         enabled: false
       interactions:
@@ -44,13 +43,12 @@ affordances:
             value: bar.health + 0.8
         per_tick: []
         on_completion: []
-        on_early_exit: []
-        on_failure: []
     - name: COOK
       interaction_type: instant
       costs:
         energy: 0.15
         money: 0.03
+      available_when: "true"
       opening_hours:
         enabled: false
       interactions:
@@ -59,6 +57,4 @@ affordances:
             value: bar.sustenance + 0.5
         per_tick: []
         on_completion: []
-        on_early_exit: []
-        on_failure: []
   modulations: []

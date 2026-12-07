@@ -173,6 +173,7 @@ def test_primary_level_products_exist_only_on_level_metadata(artifact_payload: d
         "1.62",
         "1.63",
         "1.64",
+        "1.72",
     ],
 )
 def test_level_brain_and_strata_actions_require_current_schema(artifact_payload, previous_version) -> None:

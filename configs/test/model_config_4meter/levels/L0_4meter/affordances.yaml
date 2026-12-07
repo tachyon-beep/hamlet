@@ -6,8 +6,9 @@ affordances:
     costs:
       energy: 0.05
       money: 5.0
+    available_when: "true"
     opening_hours:
-      enabled: true
+      enabled: false
       schedule:
       - start: 6
         end: 22
@@ -19,12 +20,11 @@ affordances:
         value: bar.mood + 0.05
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: SLEEP
     interaction_type: instant
     costs:
       energy: 0.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -35,15 +35,14 @@ affordances:
         value: bar.mood + 0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: WORK
     interaction_type: instant
     costs:
       energy: 0.3
       mood: 0.1
+    available_when: "true"
     opening_hours:
-      enabled: true
+      enabled: false
       schedule:
       - start: 9
         end: 17
@@ -53,13 +52,12 @@ affordances:
         value: bar.money + 22.5
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: SHOWER
     interaction_type: instant
     costs:
       energy: 0.05
       money: 1.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -70,13 +68,12 @@ affordances:
         value: bar.mood + 0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: EXERCISE
     interaction_type: instant
     costs:
       energy: 0.2
       money: 0.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -87,12 +84,11 @@ affordances:
         value: bar.mood + 0.05
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: SOCIALIZE
     interaction_type: instant
     costs:
       energy: 0.1
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -101,12 +97,11 @@ affordances:
         value: bar.mood + 0.3
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: MEDITATE
     interaction_type: instant
     costs:
       energy: 0.05
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -115,12 +110,11 @@ affordances:
         value: bar.mood + 0.2
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: DRINK_WATER
     interaction_type: instant
     costs:
       energy: 0.01
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -129,12 +123,11 @@ affordances:
         value: bar.energy + 0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: BRUSH_TEETH
     interaction_type: instant
     costs:
       energy: 0.02
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -143,13 +136,12 @@ affordances:
         value: bar.health + 0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: LAUNDRY
     interaction_type: instant
     costs:
       energy: 0.1
       money: 2.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -158,13 +150,12 @@ affordances:
         value: bar.mood + 0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: COOK
     interaction_type: instant
     costs:
       energy: 0.15
       money: 3.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -175,12 +166,11 @@ affordances:
         value: bar.mood + 0.1
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: CLEAN_HOUSE
     interaction_type: instant
     costs:
       energy: 0.15
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -189,13 +179,12 @@ affordances:
         value: bar.mood + 0.05
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: ENTERTAINMENT
     interaction_type: instant
     costs:
       energy: 0.05
       money: 5.0
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -204,15 +193,14 @@ affordances:
         value: bar.mood + 0.25
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: DOCTOR
     interaction_type: instant
     costs:
       energy: 0.1
       money: 20.0
+    available_when: "true"
     opening_hours:
-      enabled: true
+      enabled: false
       schedule:
       - start: 8
         end: 18
@@ -222,8 +210,6 @@ affordances:
         value: bar.health + 0.4
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   modulations:
   - bar: energy
     affordances:

@@ -1,0 +1,5 @@
+stratum:
+  substrate:
+    type: aspatial
+    aspatial: {}
+  temporal_support: disabled

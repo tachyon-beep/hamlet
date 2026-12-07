@@ -45,10 +45,15 @@ FamilyHashes = dict[str, str | None]
 class Scope(Enum):
     PACK = auto()
     LEVEL = auto()
+    LEVEL_WITH_PACK_DEFAULT = auto()
+    # Brain also records the authored pack baseline in the compiled artifact.
     PACK_REPLACEABLE_PER_LEVEL = auto()
 
     def admits(self, level: bool) -> bool:
-        return self is Scope.PACK_REPLACEABLE_PER_LEVEL or level == (self is Scope.LEVEL)
+        return self is Scope.LEVEL_WITH_PACK_DEFAULT or self.stored_at(level)
+
+    def stored_at(self, level: bool) -> bool:
+        return self is Scope.PACK_REPLACEABLE_PER_LEVEL or level == (self is not Scope.PACK)
 
 
 class Role(Enum):
@@ -169,10 +174,14 @@ class Family[M: BaseModel]:
         if self.schema.model_config.get("extra") != "forbid":
             raise TypeError(f"Declaration schema for '{self.key}' must forbid extra fields")
 
-    def required_at(self, scope: str | None) -> bool:
-        return (
-            self.required and self.scope.admits(scope is not None) and (self.scope is not Scope.PACK_REPLACEABLE_PER_LEVEL or scope is None)
-        )
+    def required_at(self, level: bool) -> bool:
+        return self.required and (self.scope.stored_at(True) if level else self.scope is Scope.PACK)
+
+    def effective_decl[T](self, declarations: Mapping[tuple[str | None, str], Decl[T]], scope: str | None) -> Decl[T] | None:
+        declaration = declarations.get((scope, self.key))
+        if declaration is None and scope is not None and self.scope.admits(False) and self.scope.admits(True):
+            return declarations.get((None, self.key))
+        return declaration
 
     def field(self, level: bool) -> str:
         if level:
@@ -383,7 +392,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     Family(
         "curriculum",
         AuthoredCurriculumConfig,
-        Scope.LEVEL,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         SINGLETON,
         Role.GATES_RESUME,
@@ -393,7 +402,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     Family(
         "bars",
         BarsV2Config,
-        Scope.LEVEL,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         Catalog({"meters": _field("name"), "cascades": _edge}, frozenset({"version"})),
         Role.GATES_RESUME,
@@ -402,15 +411,17 @@ FAMILIES: tuple[Family[Any], ...] = (
     Family(
         "affordances",
         AffordancesV2Config,
-        Scope.LEVEL,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         Catalog({"affordances": _field("name")}, frozenset({"version"})),
         Role.GATES_RESUME,
     ),
-    Family("terminals", TerminalsConfig, Scope.LEVEL, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
-    Family("drive", DriveAsCodeConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME),
-    Family("arena", ArenaConfig, Scope.LEVEL, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True, verify_on_export=True),
-    Family("learner", LearnerConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
+    Family("terminals", TerminalsConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
+    Family("drive", DriveAsCodeConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),
+    Family(
+        "arena", ArenaConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True, verify_on_export=True
+    ),
+    Family("learner", LearnerConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME, verify_on_export=True),
     Family(
         "run",
         RunConfig,
@@ -421,11 +432,20 @@ FAMILIES: tuple[Family[Any], ...] = (
         project_identity=lambda value, _: value.identity,
         verify_on_export=True,
     ),
-    Family("evaluation", EvaluationConfig, Scope.LEVEL, True, SINGLETON, Role.RECORDED, stamp_checkpoint=False, verify_on_export=True),
+    Family(
+        "evaluation",
+        EvaluationConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        True,
+        SINGLETON,
+        Role.RECORDED,
+        stamp_checkpoint=False,
+        verify_on_export=True,
+    ),
     Family(
         "items_appearance",
         ItemsAppearanceConfig,
-        Scope.LEVEL,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
         False,
         SINGLETON,
         Role.GATES_RESUME,
@@ -434,7 +454,8 @@ FAMILIES: tuple[Family[Any], ...] = (
 
 
 def scoped_families(level: bool) -> Iterable[Family[Any]]:
-    return (family for family in FAMILIES if family.scope.admits(level))
+    """Families carried by the compiled pack or level, independent of authoring scope."""
+    return (family for family in FAMILIES if family.scope.stored_at(level))
 
 
 def scope_values(parsed: Mapping[tuple[str | None, str], Decl[BaseModel]], scope: str | None) -> FamilyValues:
@@ -553,7 +574,7 @@ def decode_families(
         value = None
         if data is not None:
             value = family.schema.model_validate(data)
-        if value is None and family.required:
+        if value is None and family.required_at(level):
             raise ValueError(f"{field_name}.{field}: required declaration cannot be null")
         values[family.key] = value
         if level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
@@ -565,7 +586,8 @@ def decode_families(
                 replacements.add(family.key)
     for key, family in artifact_hash_fields(level):
         digest = payload[key]
-        if not isinstance(digest, str) and (digest is not None or family.required):
+        required = family.required and (level or family.scope is Scope.PACK or key == family.hash_field(True))
+        if not isinstance(digest, str) and (digest is not None or required):
             raise ValueError(f"{field_name}.{key}: expected a declaration hash")
         hashes[key] = digest
     return values, hashes, frozenset(replacements)
@@ -580,7 +602,7 @@ class CheckpointField:
 
     @property
     def nullable(self) -> bool:
-        return not self.family.required
+        return not self.family.required_at(self.stored_at_level)
 
 
 def checkpoint_fields(level: bool) -> Iterable[CheckpointField]:

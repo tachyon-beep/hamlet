@@ -192,8 +192,6 @@ class EffectsCompiler:
                 on_start=affordance_hook(position, "on_start"),
                 per_tick=affordance_hook(position, "per_tick"),
                 on_completion=affordance_hook(position, "on_completion"),
-                on_early_exit=affordance_hook(position, "on_early_exit"),
-                on_failure=affordance_hook(position, "on_failure"),
             )
             for position, affordance in enumerate(affordances)
         }

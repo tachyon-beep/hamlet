@@ -29,11 +29,7 @@ def build_profile(profile, compiled, tmp_path, *, end_lane=False):
         if end_lane:
             target = tmp_path / "items-pack"
             shutil.copytree(source, target, ignore=shutil.ignore_patterns(".compiled"))
-            include_end_lane_action(target)
-            training = target / "levels/L0_demo/curriculum.yaml"
-            authored = yaml.safe_load(training.read_text())
-            authored["curriculum"]["enabled_actions"]["custom"].append("END_LANE")
-            training.write_text(yaml.safe_dump(authored))
+            include_end_lane_action(target, "L0_demo")
             source = target
         return UniverseCompiler().compile(source, primary_level="L0_demo", use_cache=False)
     source = Path("configs/L5_multi_agent")

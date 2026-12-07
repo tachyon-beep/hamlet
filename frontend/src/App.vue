@@ -106,6 +106,7 @@
             :current-step="store.currentStep"
             :last-action="store.lastAction"
             :last-affordance="currentAffordanceType"
+            :action-labels="store.actionLabels"
           />
           <Grid
             v-else

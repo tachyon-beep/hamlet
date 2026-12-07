@@ -127,6 +127,10 @@ arena and is refused at parse — `items declares N item type(s) but max_items_i
 max_items_per_agent × agents_per_world is 0: there is no item arena for them` — never silently
 discarded. An `items` declaration with `item_types: []` and both capacities 0 declares no items
 and compiles exactly as an absent declaration does (`items_catalog` and `items_hash` are `None`).
+An empty `item_types` list with either capacity positive is refused with
+`[ITEM_ARENA_CATALOG_EMPTY]` at the positive capacity field. Set both capacities to zero
+or omit the optional `items` declaration for a world without items. Such a world has no item
+tokens or item actions.
 
 **Items are per world** (owner ruling S1, 2026-10-25: the env batch is N independent
 single-agent worlds). Every world has its own items: its own level-start spawns, ground

@@ -84,8 +84,6 @@ def convert_to_instant_mode(affordances_yaml: Path) -> None:
             "on_start": instant_effects,
             "per_tick": [],
             "on_completion": [],
-            "on_early_exit": [],
-            "on_failure": [],
         }
 
     # If nested schema, write back into same place

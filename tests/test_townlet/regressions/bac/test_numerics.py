@@ -9,7 +9,7 @@ import yaml
 from pydantic import ValidationError
 
 import townlet
-from tests.test_townlet._fixtures.declaration_docs import learner_dto
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path, learner_dto
 from townlet.agent.optimizer_factory import OptimizerFactory
 from townlet.config.learner_config import LearnerConfig
 from townlet.universe.compiler import UniverseCompiler
@@ -39,7 +39,7 @@ def source_and_fixture_preflight(tmp_path_factory):
     torch.set_num_threads(1)
     original = ROOT / "configs/default_curriculum"
     assert _read(original / "brain.yaml")["brain"]["encoder"]["type"] == "flat_mlp"
-    assert "learner" in _read(original / "levels" / LEVEL / "learner.yaml")
+    assert "learner" in _read(original / "learner.yaml")
     pack = tmp_path_factory.mktemp("numerics-preflight") / "pack"
     shutil.copytree(original, pack)
     compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
@@ -93,7 +93,7 @@ def test_invalid_width_is_located(pack, width, width_path, located):
 
 @pytest.mark.parametrize("momentum,nesterov,valid", [(0.0, True, False), (0.9, True, True), (0.0, False, True)])
 def test_nesterov_requires_positive_momentum(pack, momentum, nesterov, valid):
-    path = pack / "levels" / LEVEL / "learner.yaml"
+    path = editable_level_document_path(pack / "levels" / LEVEL, "learner.yaml")
     doc = _read(path)
     data = doc["learner"]
     data["optimizer"] = _optimizer_spec("sgd", sgd_momentum=momentum, sgd_nesterov=nesterov)
@@ -109,12 +109,12 @@ def test_nesterov_requires_positive_momentum(pack, momentum, nesterov, valid):
 @pytest.mark.parametrize("location", ["learner_lr", "inactive_schedule_eta"])
 def test_infinite_override_refused(pack, value, location):
     if location == "learner_lr":
-        path = pack / "levels" / LEVEL / "learner.yaml"
+        path = editable_level_document_path(pack / "levels" / LEVEL, "learner.yaml")
         data = _read(path)
         data["learner"]["optimizer"]["learning_rate"] = value
         field = "learning_rate"
     else:
-        path = pack / "levels" / LEVEL / "learner.yaml"
+        path = editable_level_document_path(pack / "levels" / LEVEL, "learner.yaml")
         data = _read(path)
         data["learner"]["optimizer"]["schedule"]["eta_min"] = value
         field = "eta_min"
@@ -148,7 +148,7 @@ def test_other_unbounded_behavioral_floats_are_finite(pack, section, field_path,
         with pytest.raises(ValidationError, match=field_path[-1]):
             LearnerConfig.model_validate(data)
     elif section == "drive":
-        path = pack / "levels" / LEVEL / "drive.yaml"
+        path = editable_level_document_path(pack / "levels" / LEVEL, "drive.yaml")
         data = _read(path)
         _set(data["drive"], field_path, value)
         _write(path, data)
@@ -185,7 +185,7 @@ def _optimizer_spec(kind, **overrides):
 
 @pytest.mark.parametrize("optimizer_type", ["adam", "adamw", "sgd", "rmsprop"])
 def test_selected_optimizer_performs_a_finite_update(pack, optimizer_type):
-    path = pack / "levels" / LEVEL / "learner.yaml"
+    path = editable_level_document_path(pack / "levels" / LEVEL, "learner.yaml")
     doc = _read(path)
     doc["learner"]["optimizer"] = _optimizer_spec(optimizer_type)
     _write(path, doc)

@@ -32,8 +32,8 @@ def compiled_token_payload() -> dict[str, Any]:
 @pytest.fixture(scope="module")
 def compiled_items_payload() -> dict[str, Any]:
     compiled = UniverseCompiler().compile(
-        Path("configs/default_curriculum"),
-        primary_level="L1_full_observability",
+        Path("configs/test/items_smoke"),
+        primary_level="L0_smoke",
         use_cache=False,
     )
     return compiled.to_dict()

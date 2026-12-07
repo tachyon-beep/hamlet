@@ -23,7 +23,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     pack = tmp_path / "successor_pack"
     shutil.copytree(source, pack)
     actions = yaml.safe_load((pack / "actions.yaml").read_text())
-    actions["actions"]["custom_actions"].append({"name": "DISABLED", "description": "Global disabled control", "enabled_by_default": False})
+    actions["actions"]["custom_actions"].append({"name": "DISABLED", "description": "Global disabled control", "when": "true"})
     _write(pack / "actions.yaml", actions)
     _write(
         pack / "items.yaml",
@@ -80,7 +80,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     documents = read_level_documents(level)
     documents["run"]["identity"]["worlds"] = 2
     documents["curriculum"]["episode"]["time_limit"] = lifespan
-    documents["curriculum"]["enabled_actions"] = {"custom": ["GET"]} if only_get else None
+    documents["curriculum"]["enabled_actions"] = {"custom": ["GET" if only_get else "WAIT"]}
     write_level_documents(level, documents)
     if terminal:
         _write(

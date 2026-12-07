@@ -15,7 +15,7 @@ from pydantic import BaseModel, ValidationError
 from townlet.universe import families
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.families import Family, Identity
+from townlet.universe.families import Family, Identity, Scope
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
@@ -175,7 +175,12 @@ class DeclarationStore:
         cls._discover_documents(store)
         store._require_families()
         for declaration in store.declarations.values():
-            store._index_origins(declaration)
+            store._index_origins(declaration, declaration.key)
+        for scope in store.level_names:
+            for family in families.scoped_families(True):
+                effective = family.effective_decl(store.declarations, scope)
+                if effective is not None and effective.scope is None:
+                    store._index_origins(effective, f"levels/{scope}/{family.key}")
         if store.errors.issues:
             store.load()  # Include DTO errors in the same refusal as transport errors.
         return store
@@ -260,7 +265,7 @@ class DeclarationStore:
         line = 1
         if isinstance(document, MarkedMapping):
             line = document.line
-        keys = ", ".join(f"'{family.key}:'" for family in families.scoped_families(scope is not None))
+        keys = ", ".join(f"'{family.key}:'" for family in families.FAMILIES if family.scope.admits(scope is not None))
         if not isinstance(document, MarkedMapping) or not document or any(not isinstance(key, str) for key in document):
             self.errors.add(
                 f"Expected a nonempty mapping of declaration wrappers. Use a wrapper key: {keys}",
@@ -308,7 +313,7 @@ class DeclarationStore:
         key = (incoming.scope, family.key)
         previous = self.declarations.get(key)
         merge = family.merge
-        if previous is not None and merge is None:
+        if previous is not None and (merge is None or (incoming.scope is None and family.scope is Scope.LEVEL_WITH_PACK_DEFAULT)):
             self.errors.add(
                 f"Duplicate {family.key} declaration; first declared at {previous.origin.location}",
                 code=ErrorCode.DECLARATION_COLLISION,
@@ -389,11 +394,11 @@ class DeclarationStore:
                     origins[pointer] = origin
         return Decl(family, previous.scope, MappingProxyType(values), origins)
 
-    def _index_origins(self, declaration: Decl[Mapping[str, Any]]) -> None:
-        self.source_map.add(declaration.key, declaration.origin)
+    def _index_origins(self, declaration: Decl[Mapping[str, Any]], key: str) -> None:
+        self.source_map.add(key, declaration.origin)
         for pointer, origin in declaration.origins.items():
             if pointer:
-                self.source_map.add(f"{declaration.key}:{pointer}", origin)
+                self.source_map.add(f"{key}:{pointer}", origin)
         family = declaration.family
         for field, identify in family.member_identities.items():
             values = declaration.value.get(field)
@@ -406,7 +411,7 @@ class DeclarationStore:
                     if family.entity_key is not None:
                         self.source_map.add(family.entity_key(identity), origin)
                     elif isinstance(identity, str):
-                        self.source_map.add(f"{declaration.key}:{identity}", origin)
+                        self.source_map.add(f"{key}:{identity}", origin)
 
     def _require_families(self) -> None:
         if not self.level_names:
@@ -415,7 +420,7 @@ class DeclarationStore:
             )
         for scope in (None, *self.level_names):
             for family in families.FAMILIES:
-                if family.required_at(scope) and (scope, family.key) not in self.declarations:
+                if family.required_at(scope is not None) and family.effective_decl(self.declarations, scope) is None:
                     directory = self.experiment_dir
                     if scope is not None:
                         directory = directory / "levels" / scope
@@ -427,13 +432,21 @@ class DeclarationStore:
         return self.declarations.get((scope, family))
 
     def load(self) -> tuple[dict[tuple[str | None, str], Decl[BaseModel]], dict[tuple[str | None, str], Decl[BaseModel]]]:
-        """Keep parsed declarations separate from their cross-family projections."""
+        """Parse authored documents once, then resolve level defaults before cross-family lowering."""
         parsed: dict[tuple[str | None, str], Decl[BaseModel]] = {}
         for family in families.FAMILIES:
             for scope in (None, *self.level_names):
                 key = (scope, family.key)
                 if (decl := self.declarations.get(key)) is not None and (loaded := self._parse(decl, decl.value)) is not None:
                     parsed[key] = loaded
+        for family in families.FAMILIES:
+            if family.scope is Scope.LEVEL_WITH_PACK_DEFAULT and (baseline := parsed.get((None, family.key))) is not None:
+                for scope in self.level_names:
+                    # Invalid authored replacements refuse in _parse, so do not project
+                    # the default into those levels even while collecting other errors.
+                    key = (scope, family.key)
+                    if key not in self.declarations:
+                        parsed[key] = baseline
         lowered: dict[tuple[str | None, str], Decl[BaseModel]] = {}
         for family in families.FAMILIES:
             if family.lower is not None:

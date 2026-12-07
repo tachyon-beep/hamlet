@@ -84,8 +84,8 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
     )
     claim = {
         "name": "CLAIM_SLEEP",
+        "when": "true",
         "description": "Claim this world's bed if it is free",
-        "enabled_by_default": True,
         "source_affordance": "SLEEP",
         "writes": [
             {
@@ -101,7 +101,11 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
         ],
     }
     _edit(pack / "actions.yaml", lambda a: a["actions"]["custom_actions"].append(claim))
-    include_end_lane_action(pack)
+    _edit(
+        pack / "levels" / LEVEL / "curriculum.yaml",
+        lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP"),
+    )
+    include_end_lane_action(pack, LEVEL)
     # Wear grows by its world's pressure (a global read, refused before S1-per-world
     # affordance state) and by one where its world's bed is claimed.
     rule = {

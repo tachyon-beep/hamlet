@@ -1,5 +1,6 @@
 """Read YAML documents in tests that exercise individual DTOs, without pack compilation."""
 
+import shutil
 from pathlib import Path
 
 import yaml
@@ -12,6 +13,20 @@ from townlet.config.run_config import RunConfig
 
 def yaml_document(path: str | Path):
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+
+
+def level_document_path(level: Path, filename: str) -> Path:
+    """Find the conventional file in a shipped test fixture, including pack defaults."""
+    local = level / filename
+    return local if local.exists() else level.parent.parent / filename
+
+
+def editable_level_document_path(level: Path, filename: str) -> Path:
+    """Materialize a whole replacement when a temporary pack inherits this declaration."""
+    local = level / filename
+    if not local.exists():
+        shutil.copyfile(level_document_path(level, filename), local)
+    return local
 
 
 def geometry_only_arena(**geometry) -> ArenaConfig:
@@ -31,7 +46,7 @@ def geometry_only_arena(**geometry) -> ArenaConfig:
 
 
 def learner_dto(level: Path) -> LearnerConfig:
-    return LearnerConfig.model_validate(yaml_document(level / "learner.yaml")["learner"])
+    return LearnerConfig.model_validate(yaml_document(level_document_path(level, "learner.yaml"))["learner"])
 
 
 def run_dto(level: Path) -> RunConfig:
@@ -39,4 +54,4 @@ def run_dto(level: Path) -> RunConfig:
 
 
 def evaluation_dto(level: Path) -> EvaluationConfig:
-    return EvaluationConfig.model_validate(yaml_document(level / "evaluation.yaml")["evaluation"])
+    return EvaluationConfig.model_validate(yaml_document(level_document_path(level, "evaluation.yaml"))["evaluation"])

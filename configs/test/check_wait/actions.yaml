@@ -1,0 +1,11 @@
+actions:
+  version: '1.0'
+  custom_actions:
+  - name: WAIT
+    when: "true"
+    description: Wait
+  - name: PAUSE
+    when: "true"
+    description: Another way to wait
+  labels:
+    preset: gaming

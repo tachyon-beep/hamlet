@@ -9,4 +9,4 @@ curriculum:
   enabled_affordances:
     - FOOD
   enabled_actions:
-    custom: []
+    custom: [WAIT]

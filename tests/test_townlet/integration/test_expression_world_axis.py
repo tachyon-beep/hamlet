@@ -75,8 +75,8 @@ def declare_action(pack, expression, condition):
         lambda body: body["custom_actions"].append(
             {
                 "name": "PROBE",
+                "when": "true",
                 "description": "Test expression writes",
-                "enabled_by_default": True,
                 "writes": [
                     {
                         "variable_id": "sink",
@@ -92,6 +92,8 @@ def declare_action(pack, expression, condition):
             }
         ),
     )
+
+    edit(pack, f"levels/{LEVEL}/curriculum.yaml", "curriculum", lambda body: body["enabled_actions"]["custom"].append("PROBE"))
 
 
 def declare_rule(pack, target, expression, condition):
