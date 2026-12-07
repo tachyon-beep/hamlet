@@ -146,4 +146,4 @@ priced affordances permanently unaffordable.
 ## Related
 
 - `docs/config-schemas/variables.md` — VFS variables and their normalization specs
-- `docs/config-schemas/drive_as_code.md` — reward configuration (`drive.yaml`)
+- `docs/config-schemas/drive.md` — reward terms (`drive.yaml`); `fraction(bar.<m>)` reads a meter by its bounds

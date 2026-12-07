@@ -1,0 +1,90 @@
+variables:
+  version: '1.0'
+  item_profiles: []
+  declarations:
+  # vfs_variable recipes read a declared variable by name.
+  - id: stash
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: 0.5 * fraction(bar.money)
+    initial_value: 0.0
+  - id: rested
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: bool
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: bar.energy >= 0.5
+    initial_value: false
+  # streak: successful SLEEP ticks in a row. Any tick without a successful SLEEP
+  # interaction (a WAIT, a move, another affordance) breaks it.
+  - id: sleep_streak
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: where(interacted("SLEEP"), lag(sleep_streak, 1) + 1, 0)
+    initial_value: 0.0
+  # diversity: one flag per affordance, set by its first successful interaction this episode.
+  - id: used_eat
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: max(lag(used_eat, 1), where(interacted("EAT"), 1.0, 0.0))
+    initial_value: 0.0
+  - id: used_sleep
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: max(lag(used_sleep, 1), where(interacted("SLEEP"), 1.0, 0.0))
+    initial_value: 0.0
+  - id: used_work
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: max(lag(used_work, 1), where(interacted("WORK"), 1.0, 0.0))
+    initial_value: 0.0
+  # timing: the reward reads the successor, whose tick is one past the acting tick,
+  # so the hour the action was taken in is the clock's previous value.
+  - id: hour
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: global
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: tick % 24
+    initial_value: 0.0
+  - id: prev_hour
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: global
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: lag(hour, 1)
+    initial_value: 0.0

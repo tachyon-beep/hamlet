@@ -704,6 +704,9 @@ class CommandExecutor:
             None,
             self._random_stream(context, device),
             None,
+            substrate=context.substrate,
+            meter_bounds=None,
+            interactions=None,
         )
 
     def execute_commands(self, commands: list[CommandNode], context: ExecutionContext) -> None:

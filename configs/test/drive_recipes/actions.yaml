@@ -1,0 +1,10 @@
+actions:
+  version: "1.0"
+
+  custom_actions:
+    - name: WAIT
+      when: "true"
+      description: "Do nothing"
+
+  labels:
+    preset: gaming

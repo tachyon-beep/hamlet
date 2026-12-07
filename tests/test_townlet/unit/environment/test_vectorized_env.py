@@ -30,13 +30,11 @@ from tests.test_townlet._fixtures.declaration_docs import editable_level_documen
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.env_factory import (
-    _build_bar_index_map,
     _resolve_deployable_affordances,
 )
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledVFSProfiles
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto import MeterInfo, MeterMetadata
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
@@ -134,24 +132,6 @@ def _with_runtime_action_surface(
 def _with_runtime_action_write(universe, level_name: str, action_name: str, write: WriteSpec):
     """Return a compiled universe whose named runtime action carries one VFS write."""
     return _with_runtime_action_surface(universe, level_name, action_name, writes=(write,), disable_vfs_profiles=True)
-
-
-def test_build_bar_index_map():
-    """Test bar index map construction from universe metadata."""
-    # Create mock metadata with 3 bars
-    # MeterInfo.name is the bar ID (lowercase)
-    meter_metadata = MeterMetadata(
-        meters=(
-            MeterInfo(name="energy", index=0, initial_value=1.0, description="energy"),
-            MeterInfo(name="health", index=1, initial_value=1.0, description="health"),
-            MeterInfo(name="satiation", index=2, initial_value=0.8, description="satiation"),
-        )
-    )
-
-    bar_map = _build_bar_index_map(meter_metadata)
-
-    assert bar_map == {"energy": 0, "health": 1, "satiation": 2}
-    assert len(bar_map) == 3
 
 
 class TestResolveDeployableAffordances:
@@ -983,7 +963,6 @@ class TestHandleInteractions:
                 self.interaction_progress = torch.tensor([0])
                 self.last_interaction_affordance = [None]
                 self.last_interaction_position = torch.zeros((1, 2), dtype=torch.long)
-                self.tracked_interactions = {}
                 self.vtc_interaction_progress_program = vtc.compile_vtc_interaction_progress(
                     [{"name": "REST", "interaction_type": "multi_tick", "duration_ticks": 2}]
                 )
@@ -991,9 +970,6 @@ class TestHandleInteractions:
             @staticmethod
             def _affordance_open_mask(_affordance_name):
                 return torch.tensor([True])
-
-            def _update_affordance_tracking(self, successful_interactions):
-                self.tracked_interactions = dict(successful_interactions)
 
         env = EnvStub()
         executor = ActionExecutor(env)

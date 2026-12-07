@@ -30,22 +30,24 @@ function (the **Needs** column of the [Function Reference](#function-reference))
 there; a call a consumer cannot serve refuses at compile, naming the consumer and the
 expression-variable route:
 
-| consumer | temporal history (`lag`, `delta`, ...) | positions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) |
-|---|---|---|---|
-| global / agent variable expression | yes | yes (agent-scope variables; a global expression has no agent axis) | yes, counter-based, one draw per element |
-| action write, transition rule | no | no | yes, counter-based, one draw per element of the target's rows |
-| effect or interaction pipeline | no | yes | yes, the world's stream |
-| item spawn predicate | no | no | no |
+| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | meter bounds (`fraction`) |
+|---|---|---|---|---|---|
+| global / agent variable expression | yes | yes (agent-scope variables; a global expression has no agent axis) | yes, counter-based, one draw per element | agent variable expression only | yes |
+| action write, transition rule | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
+| effect or interaction pipeline | no | yes | yes, the world's stream | no | no |
+| item spawn predicate | no | no | no | no | no |
 
 Vector functions that return a scalar or bool (`distance`, `within_radius`, `gather`, ...)
 need nothing from the context and run everywhere a declared vector variable is readable.
 The route around a refusal is always the same: declare the quantity as a global or agent
 expression variable and read it by name (a random or position expression variable is
 stored, so a write reads the value the observation showed, never a fresh draw).
-- **Drive As Code (DAC)**: DAC does not parse expressions; it reads VFS variables, and a VFS
-  variable may be an expression variable. Declare the quantity as a global or agent expression
-  variable and name it in the drive (`extrinsic.type: vfs_variable` with `variable: x`, or
-  `variable_bonuses: [{variable: x, weight: w}]`); see `docs/config-schemas/drive_as_code.md`.
+- **Drive terms**: a drive term's `when` and `value`, and the intrinsic `weight`, are
+  expressions read over the transition's successor. They may read global and agent variables,
+  raw meters, `fraction`, the affordance position functions, `completed`, `interacted` and draws.
+  History operators, `item.x` and affordance-scope variables are refused there: declare the
+  quantity as a global or agent expression variable and read it by name. See
+  `docs/config-schemas/drive.md`.
 
 **Key characteristics:**
 - **GPU-native**: Evaluates on batched tensors for vectorized environments
@@ -389,7 +391,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-48 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+51 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(bar.slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -401,13 +403,14 @@ function joins its arguments' axes.
 
 ### Math
 
-Element-wise over numeric scalars.
+Element-wise over numeric scalars. `fraction(bar.<meter>)` scales one meter by the level's declared bounds; it runs in global and agent variable expressions, and its argument must be a meter path.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `abs(x)` | int when every argument is int, else float | Absolute value. | — |
 | `clamp(x, low, high)` | int when every argument is int, else float | Clamp `x` into `[low, high]`. | — |
 | `clamp01(x)` | float | Clamp `x` into `[0.0, 1.0]`. | — |
+| `fraction(bar.METER)` | float | The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. The argument must be a meter path. | the declared meter bounds on the context |
 | `max(a, b)` | int when every argument is int, else float | Element-wise maximum of two numbers. | — |
 | `min(a, b)` | int when every argument is int, else float | Element-wise minimum of two numbers. | — |
 | `sigmoid(x)` | float | Logistic sigmoid `1 / (1 + exp(-x))`. | — |
@@ -488,13 +491,15 @@ Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); th
 
 ### Affordance
 
-Read the agent and affordance positions the engine threads into the context: one value per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. Served in global and agent variable expressions and in effect pipelines; a transition write or rule and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line; so does any position function on an aspatial substrate, which has no positions.
+The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions and in effect pipelines; a transition write or rule and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. Only an agent variable expression is served them; it is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
-| `direction_to_affordance("NAME"[, "manhattan" \| "euclidean"])` | vecNf of the substrate's position width | Unit vector from each agent towards the named affordance (zero at the affordance). | agent and affordance positions on the context |
-| `distance_to_affordance("NAME"[, "manhattan" \| "euclidean"])` | float | Each agent's distance to the named affordance (default manhattan); the affordance must be deployed (refused at compile otherwise). | agent and affordance positions on the context |
-| `in_range("NAME", radius[, "manhattan" \| "euclidean"])` | bool | True for each agent within `radius` of the named affordance. | agent and affordance positions on the context |
+| `completed("NAME")` | bool | True in a world whose interaction with the named deployed affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset. | this step's interactions on the context |
+| `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. | agent and affordance positions on the context |
+| `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). The affordance must be deployed (refused at compile otherwise). | agent and affordance positions on the context |
+| `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`. | agent and affordance positions on the context |
+| `interacted("NAME")` | bool | True in a world that interacted successfully with the named deployed affordance this step: an instant success or any tick of a multi-tick interaction. False at reset. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
 
 
@@ -743,9 +748,9 @@ value: "bar.health - (0.02 * (if bar.health < 0.2 then 2.0 else 1.0))"
 value: "if bar.energy < 0.5 then bar.energy + 0.1 else bar.energy"
 ```
 
-**Drive As Code** (in production) takes no expression strings: its modifiers and shaping
-bonuses are typed blocks that name a meter (`bar:`) or a variable (`variable:`). To reward a
-derived quantity, declare it as an expression variable and reference it by name:
+**Drive terms** are expressions. A drive term cannot read history, so to reward a quantity built
+from history, or one shared with other consumers, declare it as an expression variable and read
+it by name:
 
 ```yaml
 # variables.yaml (in variables.declarations): the derived quantity
@@ -762,11 +767,12 @@ derived quantity, declare it as an expression variable and reference it by name:
 ```
 
 ```yaml
-# drive.yaml (inside drive:): a vfs_variable shaping bonus reads it
+# drive.yaml (inside drive:): a shaping term reads it
 shaping:
-  - type: vfs_variable
-    weight: -0.1
-    variable: in_crisis
+  - id: crisis_penalty
+    kind: step
+    when: 'in_crisis'
+    value: '-0.1'
 ```
 
 ### Function Call Examples
@@ -1105,6 +1111,6 @@ Not in the registry today (they fail at type check with `Unknown function`):
 
 - **VFS Configuration**: `docs/config-schemas/variables.md` - Variable definitions and computed variables
 - **Effects System**: `docs/config-schemas/effects.md` - Effect value expressions
-- **Drive As Code**: `docs/config-schemas/drive_as_code.md` - Reward modifiers, extrinsic and shaping (in production)
+- **Drive**: `docs/config-schemas/drive.md` - Reward terms, the drive read context and the reward recipes
 - **Implementation**: `src/townlet/world/expression/` - Parser, evaluator, type checker source code
 - **Tests**: `tests/test_townlet/unit/world/expression/` - Expression system test suite

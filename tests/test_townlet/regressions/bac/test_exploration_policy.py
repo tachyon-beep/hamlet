@@ -9,7 +9,7 @@ import torch
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
 from townlet.config import exploration_policy as boundary
-from townlet.config.drive_as_code import INTRINSIC_CONFIG_ADAPTER
+from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 
 LEVEL = Path("configs/test/token_set_smoke/levels/L0_test")

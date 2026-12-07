@@ -45,7 +45,6 @@ from townlet.environment.action_labels import ActionLabels
 from townlet.environment.action_mask_builder import ActionMaskBuilder, NoLegalActionError
 from townlet.environment.affordance_engine import AffordanceEngine
 from townlet.environment.arena_placement import draw_continuous_positions, draw_grid_positions
-from townlet.environment.dac_engine import DACEngine
 from townlet.environment.manual_physical import ManualPhysicalSession, ManualPhysicalStepResult
 from townlet.environment.observation_encoder import build_token_observation_encoder
 from townlet.environment.parent_custody import EnvCustody, EnvParentCustody, env_guard
@@ -72,10 +71,10 @@ from townlet.vfs.vtc import (
     VTCInteractionProgressProgram,
     VTCModulationProgram,
     VTCPassiveDepletionProgram,
-    VTCRewardProgram,
     VTCThresholdCascadeProgram,
 )
 from townlet.world.affordance_layout import AffordanceLayout
+from townlet.world.expression.context import InteractionSlots, MeterBounds
 from townlet.world.expression.frame import Frame
 
 if TYPE_CHECKING:
@@ -366,7 +365,6 @@ class VectorizedHamletEnv:
     interaction_progress: torch.Tensor
     last_interaction_position: torch.Tensor
     time_of_day: int
-    vtc_reward_program: VTCRewardProgram
     action_space: ComposedActionSpace
     action_ids: dict[str, int]
     affordances: dict[str, torch.Tensor]
@@ -449,6 +447,10 @@ class VectorizedHamletEnv:
         if not compiled_labels:
             raise ValueError("Compiled action labels missing; recompile configs to generate ActionSpaceMetadata.labels.")
 
+        # Canonical action names, index -> name. Consumers that key on an engine action (INTERACT) read
+        # these, never the user-facing labels, which a pack may rename.
+        self.action_names: dict[int, str] = {action.id: action.name for action in level_action_metadata.actions}
+
         # Rehydrate into ActionLabels for downstream helpers
         self.action_labels = ActionLabels(
             labels=dict(compiled_labels),
@@ -484,7 +486,7 @@ class VectorizedHamletEnv:
         # (hamlet-2559b98232). __init__ reads as orchestration; each phase is
         # individually grokable.
         self._initialize_vfs_subsystem()
-        self._initialize_dac_engine()
+        self.runtime_registry = None  # the population attaches its registry
 
         # EFFECTS INTEGRATION: Use compiled effect catalog from UniverseCompiler
         from townlet.effects.executor import CommandExecutor
@@ -541,6 +543,11 @@ class VectorizedHamletEnv:
                 f"  Uncovered meters: {uncovered_names}\n"
                 "  Rule: every meter must declare bounds.min/bounds.max in bars.yaml; there is no default."
             )
+        # The same bounds by meter name for `fraction(bar.m)`: float32 scalars of these
+        # tensors, so the expression scales a meter exactly as the reward does.
+        self._meter_bounds_by_name: MeterBounds = {
+            name: (self.meter_bounds_min[idx], self.meter_bounds_max[idx]) for name, idx in self.meter_name_to_index.items()
+        }
 
         # Initialize affordance engine with AffordanceParamConfig directly
         # No RuntimeAffordanceConfig conversion needed - AffordanceEngine uses interactions field
@@ -581,7 +588,6 @@ class VectorizedHamletEnv:
         self.vtc_passive_depletion_program: VTCPassiveDepletionProgram = self.vtc_transition_schedule.passive_depletion_program
         self.vtc_modulation_program: VTCModulationProgram = self.vtc_transition_schedule.modulation_program
         self.vtc_threshold_cascade_program: VTCThresholdCascadeProgram = self.vtc_transition_schedule.threshold_cascade_program
-        self.vtc_reward_program = VTCRewardProgram()
         self._action_predicates = dict(level.legality_program.actions)
         self._availability_predicates = dict(level.legality_program.affordances)
         self._disabled_custom_writes = tuple(
@@ -615,7 +621,6 @@ class VectorizedHamletEnv:
         self.meters = torch.zeros((self.num_agents, meter_count), dtype=torch.float32, device=self.device)
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
-        self._terminal_reward = torch.zeros(self.num_agents, dtype=torch.float32, device=self.device)
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.global_tick: int = 0  # HIGH-01: Track global time independently of agent 0
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Default: 1.0 (full exploration)
@@ -648,16 +653,6 @@ class VectorizedHamletEnv:
         if not self.enable_temporal_mechanics:
             # When temporal mechanics are disabled, interaction progress is unused but kept for typing consistency.
             self.interaction_progress.zero_()
-
-        # Affordance history tracking (for DAC shaping bonuses)
-        # The affordance used on each world's last eligible action, if any.
-        self._last_affordances: list[str | None] = [None] * self.num_agents
-        # Streak rows exist from reset, independently of when worlds first interact.
-        self._affordance_streaks = {name: torch.zeros_like(self.step_counts) for name in self.affordance_slots}
-        # Track count of unique affordances used per agent
-        self._unique_affordances_count = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
-        # Track set of unique affordances seen per agent
-        self._affordances_seen: list[set[str]] = [set() for _ in range(self.num_agents)]
 
         # Initialize positions only for the curriculum's enabled affordances.
         self._place_episode_layout(self._current_vfs_context())
@@ -915,24 +910,6 @@ class VectorizedHamletEnv:
         meter_name_to_index = dict(self.metadata.meter_name_to_index)
         self.meter_name_to_index = meter_name_to_index
 
-    def _initialize_dac_engine(self) -> None:
-        """Construct the DAC reward backend and prepare the runtime-registry slot.
-
-        Phase method of __init__ (hamlet-2559b98232). Writes ``dac_engine``
-        and ``runtime_registry``. Depends on ``vfs_registry`` from the VFS
-        phase.
-        """
-        bar_index_map = env_factory._build_bar_index_map(self.level.meter_metadata)
-        self.dac_engine = DACEngine(
-            dac_config=self.level.drive,
-            vfs_registry=self.vfs_registry,
-            device=self.device,
-            num_agents=self.num_agents,
-            bar_index_map=bar_index_map,
-            level_name=self.level_name,
-        )
-        self.runtime_registry = None
-
     def _initialize_item_subsystem(self) -> None:
         """Build the item manager, inventory, and action handler — or leave
         every slot None when the universe has no items catalog.
@@ -1047,6 +1024,10 @@ class VectorizedHamletEnv:
         """
         return dict(self.action_labels.get_all_labels())
 
+    def get_action_names(self) -> dict[int, str]:
+        """Canonical action names by index, unaffected by any label preset or custom labels."""
+        return dict(self.action_names)
+
     @property
     def bars(self) -> dict[str, torch.Tensor]:
         """Convert meters tensor to dict for effects system.
@@ -1093,7 +1074,6 @@ class VectorizedHamletEnv:
 
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
-        self._terminal_reward = torch.zeros(self.num_agents, dtype=torch.float32, device=self.device)
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Reset to 1.0
 
@@ -1110,10 +1090,6 @@ class VectorizedHamletEnv:
             self.last_interaction_position.fill_(0)
 
         # 3. Episode-scoped engine state.
-        self._last_affordances = [None] * self.num_agents
-        self._affordance_streaks = {name: torch.zeros_like(self.step_counts) for name in self.affordance_slots}
-        self._unique_affordances_count.zero_()
-        self._affordances_seen = [set() for _ in range(self.num_agents)]
         # Effects are episode-scoped: discard every active effect and all delayed work
         # (no hooks run) before anything in this episode can spawn one.
         if self.effect_manager is not None:
@@ -1126,6 +1102,9 @@ class VectorizedHamletEnv:
 
         if self.item_manager is not None:
             self.item_manager.reset_state(self.vfs_randomness.context)
+
+        # No interaction has happened at instant 0.
+        self._action_executor.reset_interactions()
 
         # 4. Expressions over the instant-0 state.
         self._evaluate_vfs_profiles()
@@ -1499,6 +1478,9 @@ class VectorizedHamletEnv:
         if self._action_predicates or self._disabled_custom_writes:
             write_actions = self._legal_vtc_actions(actions)
         availability = self._pre_action_availability(actions)
+        # The reward program's entry point: which worlds are live, and Phi(s) over the
+        # committed entry state when the drive has potential terms.
+        self._reward_calculator.begin_step(active_on_entry)
         self._world_revision += 1
         self.vfs_registry.reset_tick_scoped(self._vfs_draws())
         refusals_before = 0
@@ -1563,7 +1545,6 @@ class VectorizedHamletEnv:
         # 4. Terminals see raw meters and the expressions just committed at 3.7.
         terminal = self.level.terminal_program.apply(bars=self._current_bar_state(), registry=self.vfs_registry, active=active_on_entry)
         self._terminal_winner = terminal.winner
-        self._terminal_reward = terminal.reward
         newly_terminal = terminal.winner >= 0
         self.dones = self.dones | newly_terminal
 
@@ -1618,8 +1599,8 @@ class VectorizedHamletEnv:
             "step_counts": self.step_counts.clone(),
             "positions": self.positions.clone(),
             "successful_interactions": successful_interactions,  # {agent_idx: affordance_name}
-            "reward_components": self._last_reward_components,  # DAC breakdown
-            "intrinsic_weight": self.intrinsic_weights,  # Effective modifier weight
+            "reward_components": self._last_reward_components,  # the drive ledger
+            "intrinsic_weight": self.intrinsic_weights,  # the authored intrinsic weight
             # Effect spawns this step refused at `max_active_effects`, each naming its world.
             "effect_spawn_refusals": (
                 ()
@@ -1673,6 +1654,9 @@ class VectorizedHamletEnv:
                     agent_positions=self.positions.to(dtype=torch.float32, device=self.device),
                     affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
                     draws=self._vfs_draws(),
+                    substrate=self.substrate,
+                    meter_bounds=self._meter_bounds_by_name,
+                    interactions=None,
                 )
 
                 self._write_back_profile_expressions("Global-profile", "global_profile", global_profile, updated_vfs)
@@ -1702,6 +1686,11 @@ class VectorizedHamletEnv:
                     agent_positions=self.positions.to(dtype=torch.float32, device=self.device),
                     affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
                     draws=self._vfs_draws(),
+                    substrate=self.substrate,
+                    meter_bounds=self._meter_bounds_by_name,
+                    interactions=InteractionSlots(
+                        self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots
+                    ),
                 )
                 self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
 
@@ -1893,53 +1882,6 @@ class VectorizedHamletEnv:
             intrinsic_stamp=intrinsic_stamp,
             accepted=accepted,
         )
-
-    def _update_affordance_tracking(self, successful_interactions: dict[int, str]) -> None:
-        """Record successful interactions while the previous action is still known."""
-        self._participation_ingress()
-        for lane, affordance in successful_interactions.items():
-            previous = self._last_affordances[lane]
-            self._last_affordances[lane] = affordance
-            if previous == affordance:
-                self._affordance_streaks[affordance][lane] += 1
-            else:
-                for streak in self._affordance_streaks.values():
-                    streak[lane] = 0
-                self._affordance_streaks[affordance][lane] = 1
-
-            if affordance not in self._affordances_seen[lane]:
-                self._affordances_seen[lane].add(affordance)
-                self._unique_affordances_count[lane] += 1
-
-    def _get_last_action_affordances(self) -> list[str | None]:
-        """Get the affordance used on each world's last eligible action.
-
-        Returns:
-            List of affordance IDs or None for each agent
-        """
-        if hasattr(self, "_last_affordances"):
-            return self._last_affordances
-        return [None] * self.num_agents
-
-    def _get_affordance_streaks(self) -> dict[str, torch.Tensor]:
-        """Get affordance streak counts per agent.
-
-        Returns:
-            Dictionary mapping affordance_id -> streak count tensor[num_agents]
-        """
-        if hasattr(self, "_affordance_streaks"):
-            return self._affordance_streaks
-        return {}
-
-    def _get_unique_affordances_used(self) -> torch.Tensor:
-        """Get count of unique affordances used by each agent.
-
-        Returns:
-            Tensor[num_agents] of unique affordance counts
-        """
-        if hasattr(self, "_unique_affordances_count"):
-            return self._unique_affordances_count
-        return torch.zeros(self.num_agents, device=self.device)
 
     @env_guard
     def affordance_map_for_world(self, *, lane: int) -> dict[str, list[int | float]]:
@@ -2326,7 +2268,6 @@ class VectorizedHamletEnv:
             "intrinsic_weights",
             "interaction_progress",
             "last_interaction_position",
-            "_unique_affordances_count",
         )
         state: dict[str, Any] = {
             "tensors": {name: getattr(self, name) for name in names},
@@ -2335,9 +2276,6 @@ class VectorizedHamletEnv:
             "affordance_positions": self.affordance_positions,
             "affordance_deployed": self.affordance_deployed,
             "last_interaction": self.last_interaction_affordance,
-            "last_affordances": self._last_affordances,
-            "streaks": self._affordance_streaks,
-            "seen": tuple(tuple(sorted(values)) for values in self._affordances_seen),
             "vfs": self._current_vfs_state(),
         }
         return {key: owned_value(value) for key, value in state.items()}

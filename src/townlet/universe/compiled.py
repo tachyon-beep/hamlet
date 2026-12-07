@@ -19,7 +19,7 @@ from townlet.config.arena_config import ArenaConfig
 from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import AuthoredCurriculumConfig, CurriculumConfig
-from townlet.config.drive_as_code import DriveAsCodeConfig
+from townlet.config.drive_config import DriveConfig
 from townlet.config.environment_config import EnvironmentConfig
 from townlet.config.evaluation_config import EvaluationConfig
 from townlet.config.experiment_config import ExperimentConfig
@@ -45,6 +45,7 @@ from townlet.universe.ast_codec import (
 )
 from townlet.universe.clocks import collect_clock_periods
 from townlet.universe.compilers.legality import CompiledLegality, lower_legality
+from townlet.universe.compilers.rewards import CompiledRewards, lower_rewards
 from townlet.universe.compilers.terminals import CompiledTerminals, lower_terminals
 from townlet.universe.dto import (
     ActionMetadata,
@@ -217,7 +218,17 @@ if TYPE_CHECKING:
 # 1.72 binds checked expression axes.
 # 1.73 drops environment graphs, custom action defaults and inert interaction stages
 # from the serialized declarations. The derived affordance programs shrink, not the token schema.
-COMPILED_SCHEMA_VERSION = "1.74"
+# 1.75 drops drive composition and the unused extrinsic strategies and shaping types from the drive declaration.
+# 1.76 adds the expression functions completed, interacted and fraction, measures the
+# affordance geometry functions with the substrate (their metric argument is deleted), and the
+# profile read contexts carry this step's interactions and the meter bounds: variables_hash moves.
+# 1.77 carries each level's compiled reward program (reward_program), lowered from its drive, and
+# drops the authored terminal's reward from the terminal program, which now only decides winners.
+# 1.78 declares the drive as authored extrinsic and shaping terms with an intrinsic weight
+# expression; the drive's terminal_rewards and their checked expression sites are gone.
+# 1.79 admits potential shaping terms (kind: potential); a reward program with one carries the
+# level learner's gamma, which the load-time re-lowering checks against the stored learner.
+COMPILED_SCHEMA_VERSION = "1.79"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -238,6 +249,7 @@ _LEVEL_PRODUCT_FIELDS = (
     "level_commands",
     "terminal_program",
     "legality_program",
+    "reward_program",
     "token_spec",
     "token_type_schema_hash",
     "layout_hash",
@@ -376,6 +388,7 @@ class CompiledUniverse:
         spawn_program: ItemsAppearanceConfig | None
         terminal_program: CompiledTerminals
         legality_program: CompiledLegality
+        reward_program: CompiledRewards
         # Derived from family_values and the variable declarations, never encoded directly.
         curriculum: CurriculumConfig
 
@@ -386,7 +399,7 @@ class CompiledUniverse:
         brain = RequiredConfig("brain", BrainConfig)
         bars = RequiredConfig("bars", BarsV2Config)
         affordances = RequiredConfig("affordances", AffordancesV2Config)
-        drive = RequiredConfig("drive", DriveAsCodeConfig)
+        drive = RequiredConfig("drive", DriveConfig)
         learner = RequiredConfig("learner", LearnerConfig)
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
@@ -594,6 +607,7 @@ class CompiledUniverse:
                     "level_commands": {key: encode_commands(nodes) for key, nodes in meta.level_commands.items()},
                     "terminal_program": meta.terminal_program.to_plain(),
                     "legality_program": meta.legality_program.to_plain(),
+                    "reward_program": meta.reward_program.to_plain(),
                     **encode_families(meta.family_values, meta.family_hashes, meta.replacements, level=True),
                     "token_spec": _serialize_token_spec(meta.token_spec),
                     "token_type_schema_hash": meta.token_type_schema_hash,
@@ -791,6 +805,11 @@ class CompiledUniverse:
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
             legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)
             require_product(meta["legality_program"], legality_program.to_plain(), field_name=f"{level_field}.legality_program")
+            try:
+                reward_program = lower_rewards(declarations, name, terminal_program, source_map=None)
+            except CompilationError as exc:
+                raise ValueError(f"Compiled universe cache field '{level_field}.reward_program' cannot be rebuilt: {exc}") from exc
+            require_product(meta["reward_program"], reward_program.to_plain(), field_name=f"{level_field}.reward_program")
             appearance = level.items_appearance
             context = HashContext(checked.sites, checked.levels[name], name, None)
             hashes = level_hashes(values, context)
@@ -850,6 +869,7 @@ class CompiledUniverse:
                 ),
                 terminal_program=terminal_program,
                 legality_program=legality_program,
+                reward_program=reward_program,
                 spawn_program=(
                     None
                     if appearance is None

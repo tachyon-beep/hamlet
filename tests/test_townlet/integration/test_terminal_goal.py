@@ -21,6 +21,15 @@ def compile_goal(pack=PACK):
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
+def terminal_term(drive, terminal):
+    """The drive's `kind: terminal` term that pays ``terminal``."""
+    return next(term for term in drive["extrinsic"] if term.get("terminal") == terminal)
+
+
+def drop_terminal_term(drive, terminal):
+    drive["extrinsic"] = [term for term in drive["extrinsic"] if term.get("terminal") != terminal]
+
+
 def mutate(pack, family, change):
     path = pack / "levels" / LEVEL / f"{family}.yaml"
     body = yaml.safe_load(path.read_text())
@@ -77,11 +86,10 @@ def test_terminal_world_zero_differential():
 
 
 @pytest.mark.parametrize("lowered", [False, True])
-def test_terminal_precedence_and_composition_bypass(tmp_path, lowered):
+def test_terminal_precedence(tmp_path, lowered):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     mutate(pack, "bars", lambda bars: bars["meters"][0].update(initial=3.0))
     mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=lowered, lethal_max=lowered))
-    mutate(pack, "drive", lambda drive: drive.update(composition={"normalize": True, "clip": {"min": 0.1, "max": 0.2}}))
     universe = compile_goal(pack)
     entries = universe.get_level(LEVEL).terminal_program.entries
     assert [entry.id for entry in entries] == (["fuel_lethal_min", "fuel_lethal_max"] if lowered else []) + ["goal", "out_of_fuel"]
@@ -147,8 +155,8 @@ def test_terminal_expression_site_refusals_are_located(tmp_path, family, express
         mutate(pack, family, lambda doc: doc["conditions"][0].update(when=predicate))
         code, field = "TERMINAL-PREDICATE", "conditions[0].when"
     else:
-        mutate(pack, family, lambda doc: doc["terminal_rewards"][0].update(value=expression))
-        code, field = "TERMINAL-REWARD", "terminal_rewards[0].value"
+        mutate(pack, family, lambda doc: terminal_term(doc, "goal").update(value=expression))
+        code, field = "DRIVE-TERM", "extrinsic[1].value"
     with pytest.raises(CompilationError, match=rf"\[{code}\].*{family}\.yaml:\d+") as caught:
         compile_goal(pack)
     diagnostic = str(caught.value).lower()
@@ -156,11 +164,12 @@ def test_terminal_expression_site_refusals_are_located(tmp_path, family, express
     assert reason in diagnostic
 
 
-def test_terminal_rewards_are_required(tmp_path):
+def test_every_authored_terminal_needs_a_terminal_term(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
-    mutate(pack, "drive", lambda drive: drive.pop("terminal_rewards"))
-    with pytest.raises(CompilationError, match="TERMINAL-REWARD"):
+    mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "goal"))
+    with pytest.raises(CompilationError, match=r"TERMINAL-REWARD.*drive\.yaml:\d+") as caught:
         compile_goal(pack)
+    assert "['goal'] have no `kind: terminal` term" in str(caught.value)
 
 
 @pytest.mark.parametrize("lowered", [False, True])
@@ -183,7 +192,7 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
     if lowered:
         mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=True))
         mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
-        mutate(pack, "drive", lambda drive: drive["terminal_rewards"].pop())
+        mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
     mutate(pack, "curriculum", lambda curriculum: curriculum["episode"].update(time_limit=steps))
     mutate(
         pack,
@@ -328,7 +337,7 @@ def test_pack_scope_terminals_apply_until_replaced_by_level(tmp_path):
     assert step("ADVANCE").info["terminals_fired"].tolist() == [[True, False]]
 
     level_path.write_text("terminals:\n  conditions:\n  - id: goal\n    when: progress >= 1.0\n    outcome: success\n")
-    mutate(pack, "drive", lambda drive: drive["terminal_rewards"].pop())
+    mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
 
     replaced = compile_goal(pack)
     assert [entry.id for entry in replaced.get_level(LEVEL).terminal_program.entries] == ["goal"]
@@ -339,18 +348,18 @@ def test_pack_scope_terminals_apply_until_replaced_by_level(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("malformed", "message"),
+    ("malformed", "code", "field", "message"),
     [
-        ("no_conditions", "present exactly"),
-        ("null", "present exactly"),
-        ("unknown", "Unknown authored terminal"),
-        ("duplicate", "Duplicate terminal reward"),
-        ("missing", "Missing terminal rewards"),
-        ("bool", "not numeric"),
-        ("lowered", "lethal flag ends the episode with reward 0"),
+        ("no_conditions", "TERMINAL-REWARD", "extrinsic[1].terminal", "this level authors no terminals"),
+        ("unknown", "TERMINAL-REWARD", "extrinsic[1].terminal", "names unknown terminal 'not_declared'"),
+        ("duplicate_id", "DRIVE-TERM", "extrinsic[3].id", "duplicate term id 'goal_reward'"),
+        ("missing", "TERMINAL-REWARD", "drive:extrinsic", "['out_of_fuel'] have no `kind: terminal` term"),
+        ("bool", "DRIVE-TERM", "extrinsic[1].value", "is bool, not numeric"),
+        ("false_gate", "DRIVE-TERM", "extrinsic[1].when", "always false, so it can never pay"),
+        ("lowered", "TERMINAL-REWARD", "extrinsic[1].terminal", "lethal flag, which ends the episode with reward 0"),
     ],
 )
-def test_terminal_reward_refusals(tmp_path, malformed, message):
+def test_terminal_term_refusals(tmp_path, malformed, code, field, message):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     location = pack / "levels" / LEVEL / "terminals.yaml"
     if malformed == "no_conditions":
@@ -359,26 +368,37 @@ def test_terminal_reward_refusals(tmp_path, malformed, message):
         mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=True))
 
     def change(drive):
-        entries = drive["terminal_rewards"]
+        goal = terminal_term(drive, "goal")
         match malformed:
-            case "null":
-                drive["terminal_rewards"] = None
             case "unknown":
-                entries[0]["terminal"] = "not_declared"
-            case "duplicate":
-                entries.append(entries[0].copy())
+                goal["terminal"] = "not_declared"
+            case "duplicate_id":
+                drive["extrinsic"].append(goal.copy())
             case "missing":
-                entries.pop()
+                drop_terminal_term(drive, "out_of_fuel")
             case "bool":
-                entries[0]["value"] = "progress > 0"
+                goal["value"] = "progress > 0"
+            case "false_gate":
+                goal["when"] = "1 > 2"
             case "lowered":
-                entries[0]["terminal"] = "fuel_lethal_min"
+                goal["terminal"] = "fuel_lethal_min"
 
     mutate(pack, "drive", change)
-    with pytest.raises(CompilationError, match="TERMINAL-REWARD") as caught:
+    with pytest.raises(CompilationError, match=code) as caught:
         compile_goal(pack)
-    assert "drive.yaml:" in str(caught.value)
-    assert message in str(caught.value)
+    issue = next(issue for issue in caught.value.issues if message in issue.message)
+    assert issue.code == code
+    assert issue.location.startswith(str(pack / "levels" / LEVEL / "drive.yaml") + ":")
+    assert field in issue.message
+
+
+def test_several_terms_may_pay_one_terminal(tmp_path):
+    pack = shutil.copytree(PACK, tmp_path / "pack")
+    mutate(pack, "drive", lambda drive: drive["extrinsic"].append({**terminal_term(drive, "goal"), "id": "bonus", "value": "0.5"}))
+    _, step = start_named_action_episode(compile_goal(pack), level=LEVEL, worlds=("one",))
+    step("ADVANCE")
+    step("ADVANCE")
+    assert step("ADVANCE").rewards.item() == 1.75
 
 
 def test_authored_terminal_cannot_shadow_lowered_id(tmp_path):
@@ -413,7 +433,7 @@ def test_terminal_reads_expression_committed_on_this_tick(tmp_path):
 
 def test_nonfinite_terminal_reward_fails_the_reward_ledger(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
-    mutate(pack, "drive", lambda drive: drive["terminal_rewards"][0].update(value="1.0 / (progress - 3.0)"))
+    mutate(pack, "drive", lambda drive: terminal_term(drive, "goal").update(value="1.0 / (progress - 3.0)"))
     _, step = start_named_action_episode(compile_goal(pack), level=LEVEL, worlds=("one",))
     assert not step("ADVANCE").dones.item()
     assert not step("ADVANCE").dones.item()
@@ -424,7 +444,7 @@ def test_nonfinite_terminal_reward_fails_the_reward_ledger(tmp_path):
 def test_nonfinite_reward_on_nonfiring_lane_never_reaches_the_ledger(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     mutate(pack, "terminals", lambda doc: doc["conditions"][0].update(when="progress > 0.0"))
-    mutate(pack, "drive", lambda doc: doc["terminal_rewards"][0].update(value="1.0 / progress"))
+    mutate(pack, "drive", lambda doc: terminal_term(doc, "goal").update(value="1.0 / progress"))
     universe = compile_goal(pack)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("zero", "one"))
     _, wait = start_named_action_episode(universe, level=LEVEL, worlds=("one",))
@@ -446,7 +466,8 @@ def test_zero_meter_terminal_level_compiles(tmp_path):
     doc["environment"]["meters"] = []
     environment.write_text(yaml.safe_dump(doc))
     mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
-    mutate(pack, "drive", lambda drive: drive.update(terminal_rewards=[{"terminal": "goal", "value": "1.0"}]))
+    mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
+    mutate(pack, "drive", lambda drive: terminal_term(drive, "goal").update(value="1.0"))
     assert len(compile_goal(pack).get_level(LEVEL).terminal_program.entries) == 1
 
 

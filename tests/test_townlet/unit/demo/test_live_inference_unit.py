@@ -417,32 +417,33 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("metric", "base", "multiplier", "delivered", "steps"),
-    [("extrinsic", 5.0, 1.0, 2.0, 1), ("composition", 5.0, 1.0, 2.0, 1), ("composition", 2**24, 2**24, 0.13, 5)],
+    ("metric", "base", "multiplier", "steps"),
+    [("extrinsic", 5.0, 1.0, 1), ("composition", 5.0, 1.0, 1), ("composition", 2**24, 2**24, 5)],
 )
 async def test_live_episode_separates_delivered_reward_from_selected_metric(
-    tmp_path, test_config_pack_path, noop_qvalue_log, metric, base, multiplier, delivered, steps
+    tmp_path, test_config_pack_path, noop_qvalue_log, metric, base, multiplier, steps
 ):
     pack = tmp_path / "viewer-pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "levels/L0_test/drive.yaml"
     document = yaml.safe_load(path.read_text())
+    # The approach bonus is just under 1.0 anywhere on the grid: the delivered float32 total differs from the
+    # extrinsic metric, and on top of 2**48 it rounds away entirely, leaving it in the composition component.
     document["drive"] = {
-        "modifiers": {"test": {"bar": "energy", "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": multiplier}]}},
-        "extrinsic": {
-            "type": "constant_base_with_shaped_bonus",
-            "base_reward": base,
-            "apply_modifiers": ["test"],
-            "bar_bonuses": [],
-            "variable_bonuses": [],
-        },
+        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": f"({float(base)!r}) * ({float(multiplier)!r})"}],
         "intrinsic": {"strategy": "none"},
-        "shaping": [],
-        "composition": {"normalize": False, "clip": {"min": -1.0, "max": delivered}},
+        "shaping": [
+            {
+                "id": "approach",
+                "kind": "step",
+                "when": "true",
+                "value": 'clamp(1.0 * (1.0 - distance_to_affordance("SLEEP") / 16777216.0), 0.0, 1.0)',
+            }
+        ],
     }
     path.write_text(yaml.safe_dump(document))
     server = LiveInferenceServer(
-        source_run_id="clipped-viewer",
+        source_run_id="rounded-viewer",
         checkpoint_dir=tmp_path,
         level_name="L0_test",
         config_dir=pack,
@@ -453,26 +454,47 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
     try:
         await server.startup()
         server._begin_served_episode()
+        updates = []
         for _ in range(steps - 1):
             (update,) = server._advance_served_episode()
+            updates.append(update)
         update, end = server._advance_served_episode()
-        delivered = torch.tensor(delivered).item()
+        updates.append(update)
+        from townlet.environment.reward_ledger import accumulate, derive_composition
+
         extrinsic = base * multiplier
-        composition = delivered - extrinsic
-        expected_score = extrinsic if metric == "extrinsic" else composition
-        expected_total_score = steps * extrinsic if metric == "extrinsic" else steps * delivered - steps * extrinsic
-        assert end["total_reward"] == steps * delivered
+        delivered_steps: list[float] = []
+        shaping_steps: list[float] = []
+        for update in updates:
+            shaping = update["shaping_reward"]
+            assert 0.99 < shaping <= 1.0
+            delivered = torch.tensor(extrinsic + shaping, dtype=torch.float32).item()
+            composition = delivered - (extrinsic + 0.0 + shaping)
+            if base == 2**24:
+                assert delivered == extrinsic and composition < 0.0
+            else:
+                assert delivered != extrinsic
+            score = extrinsic if metric == "extrinsic" else composition
+            delivered_steps.append(delivered)
+            shaping_steps.append(shaping)
+            # Episode totals are exact sums, and their composition is derived from them exactly.
+            delivered_total, shaping_total = accumulate(delivered_steps), accumulate(shaping_steps)
+            extrinsic_total = len(delivered_steps) * extrinsic
+            composition_total = derive_composition(delivered_total, extrinsic_total, 0.0, shaping_total)
+            metric_total = extrinsic_total if metric == "extrinsic" else composition_total
+            assert update["reward"] == delivered
+            assert update["cumulative_total_reward"] == delivered_total
+            assert update["step_reward"] == score
+            assert update["cumulative_reward"] == metric_total
+            for field, value in {"extrinsic": extrinsic, "intrinsic": 0.0, "composition": composition}.items():
+                assert update[f"{field}_reward"] == value
+        assert end["total_reward"] == delivered_total
         assert end["reward_metric"] == metric
-        assert end["reward_metric_total"] == expected_total_score
-        assert update["reward"] == delivered
-        assert update["cumulative_total_reward"] == steps * delivered
-        assert update["step_reward"] == expected_score
-        assert update["cumulative_reward"] == expected_total_score
-        for field, value in {"extrinsic": extrinsic, "intrinsic": 0.0, "shaping": 0.0, "composition": composition}.items():
-            assert update[f"{field}_reward"] == value
+        assert end["reward_metric_total"] == metric_total
         assert end["extrinsic_reward"] == steps * extrinsic
-        assert end["intrinsic_reward"] == end["shaping_reward"] == 0.0
-        assert end["composition_reward"] == steps * delivered - steps * extrinsic
+        assert end["intrinsic_reward"] == 0.0
+        assert end["shaping_reward"] == shaping_total
+        assert end["composition_reward"] == composition_total
     finally:
         await server.shutdown()
 

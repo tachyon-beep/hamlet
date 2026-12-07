@@ -502,7 +502,12 @@ class LiveInferenceServer:
         logger.info(f"Client connected. Total clients: {len(self.clients)}")
 
         # Send connection message with substrate metadata and action labels
-        action_labels = self.env.get_action_label_names() if self.env else {}
+        # Before a world is loaded there is no action space to describe.
+        action_labels: dict[int, str] = {}
+        action_names: dict[int, str] = {}
+        if self.env is not None:
+            action_labels = self.env.get_action_label_names()
+            action_names = self.env.get_action_names()
         await websocket.send_json(
             {
                 "type": "connected",
@@ -515,7 +520,8 @@ class LiveInferenceServer:
                 "epsilon": self.current_epsilon,
                 "auto_checkpoint_mode": self.auto_checkpoint_mode,
                 "substrate": self._build_substrate_metadata(),
-                "action_labels": action_labels,  # Dynamic action space labels
+                "action_labels": action_labels,  # Display labels; a pack may rename them
+                "action_names": action_names,  # Canonical names; the viewer keys engine actions on these
                 **self._build_observer_metadata(),
             }
         )

@@ -46,33 +46,47 @@ class CheckedExpressions:
     commands: Mapping[str, tuple[CommandNode, ...]]
 
 
-def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primary_level: str) -> CheckedExpressions:
-    """Check every authored operand in the namespace that will supply its reads."""
-    errors = CompilationErrorCollector(stage="Expression resolution")
-    roster = raw.variables.declarations
-    registry = [(v.id, v.scope, v.type, tuple(v.shape or ())) for v in roster if v.scope != VariableScope.ITEM]
-    item_profiles = {profile: {v.id: v.type for v in raw.variables.for_item_profile(profile)} for profile in raw.variables.item_profiles}
+def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, tuple[int, ...]]]:
+    return [(v.id, v.scope, v.type, tuple(v.shape or ())) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]
+
+
+def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
     widths = {}
-    for v in roster:
+    for v in raw.variables.declarations:
         if v.profile is not None:
             continue
         if v.dims is not None:
             widths[v.id] = v.dims
         elif v.shape:
             widths[v.id] = v.shape[-1]
-    facts = FunctionFacts(
+    return FunctionFacts(
         aspatial=raw.stratum.stratum.substrate.type == "aspatial",
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
         deployed={name: frozenset(level.curriculum.curriculum.enabled_affordances) for name, level in raw.levels.items()},
         widths=widths,
     )
 
-    def namespace_for(name: str, scope_facts: FunctionFacts) -> Namespace:
-        return Namespace(
-            variables=registry, meters=(m.name for m in raw.levels[name].bars.meters), item_profiles=item_profiles
-        ).with_function_facts(scope_facts)
 
-    pack_namespace = namespace_for(primary_level, facts)
+def _namespace(raw: RawConfigsV21, name: str, facts: FunctionFacts) -> Namespace:
+    item_profiles = {profile: {v.id: v.type for v in raw.variables.for_item_profile(profile)} for profile in raw.variables.item_profiles}
+    return Namespace(
+        variables=_registry_roster(raw), meters=(m.name for m in raw.levels[name].bars.meters), item_profiles=item_profiles
+    ).with_function_facts(facts)
+
+
+def level_namespace(raw: RawConfigsV21, name: str) -> Namespace:
+    """The namespace a level's own expressions resolve in: its meters, and only its deployed affordances."""
+    facts = _function_facts(raw)
+    return _namespace(raw, name, replace(facts, deployed={name: facts.deployed[name]}))
+
+
+def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primary_level: str) -> CheckedExpressions:
+    """Check every authored operand in the namespace that will supply its reads."""
+    errors = CompilationErrorCollector(stage="Expression resolution")
+    roster = raw.variables.declarations
+    registry = _registry_roster(raw)
+    facts = _function_facts(raw)
+    pack_namespace = _namespace(raw, primary_level, facts)
     sites: dict[str, Expr] = {}
     levels: dict[str, Mapping[str, Expr]] = {}
 
@@ -178,11 +192,11 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
 
     for name, level in raw.levels.items():
         level_facts = replace(facts, deployed={name: facts.deployed[name]})
-        level_namespace = namespace_for(name, level_facts)
+        level_ns = _namespace(raw, name, level_facts)
         checked: dict[str, Expr] = {}
         for index, action in enumerate(raw.actions.actions.custom_actions):
             key = f"actions:custom_actions[{index}].when"
-            bind(checked, action.when, key, ACTION_PREDICATE, level_namespace, ErrorCode.LEGALITY_PREDICATE, "bool", None)
+            bind(checked, action.when, key, ACTION_PREDICATE, level_ns, ErrorCode.LEGALITY_PREDICATE, "bool", None)
             if key in checked:
                 checked[f"actions:{action.name}:when"] = checked.pop(key)
             for write_index, write in enumerate(action.writes):
@@ -195,7 +209,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                             text,
                             key,
                             TRANSITION_WRITE,
-                            level_namespace,
+                            level_ns,
                             ErrorCode.VTC_WRITE_TYPE,
                             "bool" if field == "condition" else None,
                             f"Action {action.name!r}",
@@ -209,7 +223,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
             key = f"transition_rules:transition_rules[{index}]"
             condition = cast(str | None, rule.get("condition"))
             if condition is not None:
-                bind(checked, condition, f"{key}.condition", TRANSITION_WRITE, level_namespace, ErrorCode.VTC_WRITE_TYPE, "bool", None)
+                bind(checked, condition, f"{key}.condition", TRANSITION_WRITE, level_ns, ErrorCode.VTC_WRITE_TYPE, "bool", None)
             for write_index, write_dict in enumerate(cast(list[dict[str, str]], rule["writes"])):
                 for field in ("expression", "condition"):
                     text = write_dict.get(field)
@@ -219,7 +233,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                             text,
                             f"{key}.writes[{write_index}].{field}",
                             TRANSITION_WRITE,
-                            level_namespace,
+                            level_ns,
                             ErrorCode.VTC_WRITE_TYPE,
                             "bool" if field == "condition" else None,
                             f"Transition rule {rule['id']!r}",
@@ -228,7 +242,6 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         if level.terminals is not None:
             conditions = level.terminals.terminals.conditions
         lowered = {entry.id: entry.bound for entry in lower_lethal_bounds(level.bars.meters)}
-        authored = {condition.id for condition in conditions}
         prefix = f"levels/{name}/"
         for index, affordance in enumerate(level.affordances.affordances):
             bind(
@@ -236,7 +249,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 affordance.available_when,
                 f"{prefix}affordances:affordances[{index}].available_when",
                 INTERACTION_PIPELINE,
-                level_namespace,
+                level_ns,
                 ErrorCode.LEGALITY_PREDICATE,
                 "bool",
                 None,
@@ -249,34 +262,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                     code=ErrorCode.TERMINAL_PREDICATE,
                     location=locate(source_map, f"{key}.id"),
                 )
-            bind(checked, terminal.when, f"{key}.when", TERMINAL_PREDICATE, level_namespace, ErrorCode.TERMINAL_PREDICATE, "bool", None)
-        reward_key = f"{prefix}drive:terminal_rewards"
-        rewards = level.drive.terminal_rewards
-
-        def refuse_reward(message: str, key: str) -> None:
-            errors.add(message, code=ErrorCode.TERMINAL_REWARD, location=locate(source_map, key))
-
-        present = "terminal_rewards" in level.drive.model_fields_set
-        if present != bool(conditions) or (present and rewards is None):
-            refuse_reward("drive.terminal_rewards must be a list present exactly when the level authors terminals.", reward_key)
-        elif rewards is not None:
-            seen: set[str] = set()
-            for index, reward in enumerate(rewards):
-                key = f"{reward_key}[{index}]"
-                if (bound := lowered.get(reward.terminal)) is not None:
-                    refuse_reward(
-                        f"{reward.terminal!r}: a lethal flag ends the episode with reward 0; to pay at this bound, "
-                        f'author the terminal (when: "bar.{bound.meter} {bound.operator} {bound.threshold}") and clear the flag.',
-                        f"{key}.terminal",
-                    )
-                elif reward.terminal not in authored:
-                    refuse_reward(f"Unknown authored terminal {reward.terminal!r}.", f"{key}.terminal")
-                elif reward.terminal in seen:
-                    refuse_reward(f"Duplicate terminal reward for {reward.terminal!r}.", f"{key}.terminal")
-                seen.add(reward.terminal)
-                bind(checked, reward.value, f"{key}.value", TERMINAL_PREDICATE, level_namespace, ErrorCode.TERMINAL_REWARD, "numeric", None)
-            if missing := sorted(authored - seen):
-                refuse_reward(f"Missing terminal rewards for {missing}.", reward_key)
+            bind(checked, terminal.when, f"{key}.when", TERMINAL_PREDICATE, level_ns, ErrorCode.TERMINAL_PREDICATE, "bool", None)
         placement = level.items_appearance
         if placement is not None:
             # The spawn runtime binds no item and does not serve item-profile state.
@@ -297,9 +283,9 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                         f"Spawn condition for item {spawn.item_type!r}",
                     )
         for interaction in interaction_pipelines(name, level.affordances.affordances, raw.items):
-            ns = level_namespace
+            ns = level_ns
             if not interaction.location.startswith("levels/"):
-                ns = level_namespace.with_function_facts(facts)
+                ns = level_ns.with_function_facts(facts)
             pipeline(checked, interaction.commands, interaction.location, interaction.label, interaction.context, ns)
         levels[name] = MappingProxyType(checked)
 

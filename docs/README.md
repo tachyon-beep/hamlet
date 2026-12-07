@@ -36,7 +36,7 @@ says where everything else is and how far to rely on it.
 - **Never copy an observation width or action count from a document.** Ask the compiled
   artifact: `UniverseCompiler().compile(...).get_level(...).token_spec.total_dims`. Every literal
   written down so far has gone stale.
-- **The reward file is `drive.yaml`**, one per level. `drive_as_code.yaml` does not exist.
+- **The reward is the `drive` declaration**, conventionally `drive.yaml`: one at pack scope, which a level may replace whole with its own. `drive_as_code.yaml` does not exist.
 - **`configs/global_actions.yaml` and `configs/templates/` do not exist.** `actions.yaml` lives at
   pack level.
 - **`substrate.yaml` is called `stratum.yaml`** in real packs.

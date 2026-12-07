@@ -28,7 +28,10 @@ BEGIN_MARKER = "<!-- BEGIN GENERATED: expression-functions (scripts/gen_expressi
 END_MARKER = "<!-- END GENERATED: expression-functions -->"
 
 FAMILY_NOTES: dict[str, str] = {
-    "Math": "Element-wise over numeric scalars.",
+    "Math": (
+        "Element-wise over numeric scalars. `fraction(bar.<meter>)` scales one meter by the level's declared bounds; it "
+        "runs in global and agent variable expressions, and its argument must be a meter path."
+    ),
     "Statistics": "Reduced across the *arguments*, never across agents: `mean(bar.energy, bar.health)` is each agent's own mean.",
     "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",
     "Sampling": (
@@ -63,14 +66,22 @@ FAMILY_NOTES: dict[str, str] = {
         "function (`normalize`, `scatter`, `one_hot`, `direction_to_affordance`) fits no scalar or bool target."
     ),
     "Affordance": (
-        "Read the agent and affordance positions the engine threads into the context: one value per agent, so in a variable "
-        "expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming "
-        "`scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so "
-        '`distance_to_affordance("EAT")` is live in the first observation. Served in global and agent variable expressions '
-        "and in effect pipelines; a transition write or rule and a spawn predicate are handed no positions and refuse, naming "
-        "the expression-variable route (declare the distance as an agent expression variable and read it by name). The name "
-        "is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the "
-        "expression's line; so does any position function on an aspatial substrate, which has no positions."
+        "The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and "
+        "affordance positions and the level substrate the engine threads into the context, and measure with the "
+        "substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a "
+        "continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value "
+        "per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent "
+        "axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 "
+        'evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in '
+        "global and agent variable expressions and in effect pipelines; a transition write or rule and a spawn predicate "
+        "are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent "
+        "expression variable and read it by name). `completed` and `interacted` read this step's interactions, one "
+        "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
+        "false at instant 0. Only an agent variable expression is served them; it is evaluated after the step's "
+        "interactions, so a self-`lag` counts consecutive interaction ticks: "
+        '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. The name is a literal: an affordance the pack does '
+        "not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an "
+        "aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there."
     ),
 }
 

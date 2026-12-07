@@ -156,9 +156,9 @@ scope rules and examples.
 | --- | --- | --- |
 | meters/bars, depletion, "physics are data" | VFS variables + VTC programs (`VTCPassiveDepletionProgram`, `VTCBoundsClampProgram`) | `docs/config-schemas/bars.md`, `VFS.md` §11–13 |
 | `cascades.yaml`, cross-meter dynamics, modulations | VTC (`VTCThresholdCascadeProgram`, `VTCModulationProgram`) | `VFS.md` §14 |
-| terminal conditions, end-of-life | Level `CompiledTerminals` after expression evaluation, lowered lethal bounds first. DAC publishes the winning payment. | [Terminals](../config-schemas/terminals.md), [DAC](../config-schemas/drive_as_code.md) |
+| terminal conditions, end-of-life | Level `CompiledTerminals` after expression evaluation, lowered lethal bounds first. A drive's `kind: terminal` terms pay the winner; its `kind: potential` terms pay `−Φ(s)` on any ending. | [Terminals](../config-schemas/terminals.md), [Drive](../config-schemas/drive.md) |
 | affordances, costs, effects, multi-tick | `affordances.yaml` + VTC action writes, occupancy, interaction progress | `docs/config-schemas/affordances.md`, `docs/config-schemas/effects.md` (both carry staleness banners) |
-| `reward_model`, episodic scoring | **deleted** → DAC (`drive.yaml`, compiled to GPU graphs, `drive_hash`) | `docs/config-schemas/drive_as_code.md` |
+| `reward_model`, episodic scoring | **deleted** → DAC (`drive.yaml`: authored terms lowered to a checked reward program, `drive_hash`) | `docs/config-schemas/drive.md` |
 | observability levels | compiled `TokenSpec`: declared exposure + normalization; `active_vision: partial` zeroes out-of-range spatial tokens without changing the width | `VFS.md` §8, `docs/config-schemas/variables.md` (current Cut B contract) |
 | time of day, action masks | `curriculum.yaml` enables actions and the clock. An enabled custom action also needs its world-local `actions.yaml` `when` to hold. INTERACT combines the affordance's `available_when` with its opening hours when the clock is active. | `docs/config-schemas/enabled_actions.md`, `docs/config-schemas/affordances.md` (both carry staleness banners) |
 | grid, positions | **Strata** (promoted out of UAC) | `STRATA.md`; `archive/substrate-system.md` for history |
@@ -172,19 +172,28 @@ rule against branching on a variable's name enforce both principles.
 
 ### DAC is a UAC surface
 
-Drive as Code is not a fourth subsystem. Reward logic lives in each level's `drive.yaml`, is
-compiled by the Universe Compiler, and is executed by `DACEngine`
-(`src/townlet/environment/dac_engine.py`) as GPU computation graphs. It reads VFS variables like
-everything else in UAC, and carries its own enforced `drive_hash`. The `RewardStrategy` classes
-and `training.yaml: reward_strategy` were deleted outright, not dual-pathed.
+Drive as Code is not a fourth subsystem. A level's reward is authored in its `drive` declaration
+as two ordered lists of terms, `extrinsic` and `shaping`, plus an intrinsic curiosity strategy.
+A term is an expression pair, a bool `when` and a numeric `value`, with a `kind`: `step` pays on
+every live transition that no terminal ended, `terminal` pays on the transition its named
+authored terminal wins. A shaping term may instead be a `potential`, a numeric Φ with no `when`,
+which pays `γ·Φ(s′) − Φ(s)` on every live transition, with `Φ(s′) = 0` on any ending (a lowered
+lethal included) and γ bound at compile from the level learner's `learner.algorithm.gamma`. The Universe Compiler checks each term in the drive read context at its
+authored line and lowers the drive to the level's `reward_program`
+(`src/townlet/universe/compilers/rewards.py`), which is evaluated once at the step's reward point
+over the successor state. It reads VFS variables like everything else in UAC, and carries its own
+enforced `drive_hash`. The `RewardStrategy` classes, `training.yaml: reward_strategy`, and later
+the drive's own menu of strategy and shaping types, modifiers and `terminal_rewards`, were each
+deleted outright, not dual-pathed.
 
 ```
-total_reward = extrinsic + (intrinsic × effective_intrinsic_weight) + shaping
-where effective_intrinsic_weight = base_weight × modifier₁ × modifier₂ × …
+delivered = extrinsic + intrinsic + shaping
+intrinsic = novelty × runtime intrinsic scale × base_weight × weight
 ```
 
-Modifier, extrinsic, intrinsic and shaping vocabularies:
-`docs/config-schemas/drive_as_code.md`.
+`weight` is an authored expression; a crisis suppression is `where(bar.energy >= 0.2, 1.0, 0.0)`.
+Schema, read rules, refusals and the recipes that replace the old types:
+`docs/config-schemas/drive.md`.
 
 ---
 
@@ -244,7 +253,12 @@ natural carrier, so any design here follows the token migration rather than prec
 
 ## 7. Reference index
 
-- **Compiler**: `COMPILER.md`; CLI `python -m townlet.universe {compile,inspect,validate}`
+- **Compiler**: `COMPILER.md`; CLI `python -m townlet.universe {compile,inspect,validate,check}`.
+  `check --level L --ticks N --seed S` steps one seeded world with random legal actions and
+  branches every legal action at each sampled state. It reports groups of actions that always
+  produced identical successors, actions never legal, terminals never fired and states with no
+  legal action; it exits 1 on an identical group or a dead end
+  ([declarations](../config-schemas/declarations.md#checking-pack-behavior)).
 - **VFS (the ABI)**: `VFS.md`; implementation map in
   `archive/vfs-current-implementation.md` (accurate per the 2026-08-24 audit on everything
   checked **except** its access-control and `agent_private` claims — see §6)
@@ -253,7 +267,7 @@ natural carrier, so any design here follows the token migration rather than prec
 - **Schemas** (one per declaration family): `docs/config-schemas/` — the live reference
   tier (restored 2026-08-26; `affordances.md`, `effects.md`, `enabled_actions.md` and
   `items.md` open with staleness banners) — affordances, bars, brain, declarations,
-  drive_as_code, effects, enabled_actions, expressions, items, presentation, training,
+  drive, effects, enabled_actions, expressions, items, presentation, training,
   transition_rules, variables
   (⚠ stale, 2025-11), vfs-profiles
 - **Status**: `README.md` — authoritative over this document where they disagree

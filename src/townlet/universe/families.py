@@ -16,7 +16,7 @@ from townlet.config.arena_config import ArenaConfig
 from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import AuthoredCurriculumConfig
-from townlet.config.drive_as_code import DriveAsCodeConfig
+from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
 from townlet.config.evaluation_config import EvaluationConfig
@@ -417,7 +417,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         Role.GATES_RESUME,
     ),
     Family("terminals", TerminalsConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
-    Family("drive", DriveAsCodeConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),
+    Family("drive", DriveConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),
     Family(
         "arena", ArenaConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True, verify_on_export=True
     ),

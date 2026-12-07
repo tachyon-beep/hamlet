@@ -84,13 +84,7 @@ def test_declared_mutation_and_named_reward_consume_the_same_state(tmp_path: Pat
     actions_path.write_text(yaml.safe_dump(actions, sort_keys=False))
     drive_path = pack / "levels" / LEVEL / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["extrinsic"] = {
-        "type": "constant_base_with_shaped_bonus",
-        "base_reward": 0.0,
-        "bar_bonuses": [],
-        "variable_bonuses": [{"variable": "score", "weight": 0.5}],
-        "apply_modifiers": [],
-    }
+    drive["drive"]["extrinsic"] = [{"id": "score", "kind": "step", "when": "true", "value": "0.0 + 0.5 * score"}]
     drive["drive"]["shaping"] = []
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     universe = _compile(pack)

@@ -1,18 +1,12 @@
 """Regression coverage for pre-release removal of legacy runtime APIs."""
 
-from types import SimpleNamespace
-
 import pytest
-import torch
 from pydantic import ValidationError
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.curriculum.static import StaticCurriculum
 from townlet.environment import action_builder, action_config
-from townlet.environment.dac_engine import DACEngine
 from townlet.universe.errors import CompilationErrorCollector
-from townlet.universe.symbol_table import UniverseSymbolTable
-from townlet.universe.validation.references import validate_dac_references
 
 
 def test_legacy_global_actions_apis_are_deleted() -> None:
@@ -35,53 +29,16 @@ def test_actions_refuse_removed_substrate_inheritance_switch() -> None:
         )
 
 
-def _uninitialized_dac_engine() -> DACEngine:
-    engine = object.__new__(DACEngine)
-    engine.device = torch.device("cpu")
-    engine.num_agents = 1
-    return engine
+def test_drive_strategy_menu_is_deleted() -> None:
+    """The drive is authored terms: the strategy DTO, its reference pass and its codes are gone."""
+    import importlib.util
 
+    from townlet.universe.error_codes import ErrorCode
+    from townlet.universe.validation import references
 
-@pytest.mark.parametrize(
-    "legacy_bonus",
-    [
-        SimpleNamespace(type="approach_reward", target="BED", weight=1.0, max_distance=1.0),
-        SimpleNamespace(type="completion_bonus", affordance="BED", bonus=1.0),
-    ],
-)
-def test_dac_shaping_refuses_removed_reward_field_aliases(legacy_bonus: SimpleNamespace) -> None:
-    engine = _uninitialized_dac_engine()
-    engine.dac_config = SimpleNamespace(shaping=[legacy_bonus])  # type: ignore[assignment]
-
-    with pytest.raises(AttributeError):
-        engine._compile_shaping()
-
-
-def test_dac_reference_validation_refuses_removed_target_alias() -> None:
-    config = SimpleNamespace(
-        modifiers={},
-        extrinsic=SimpleNamespace(type="constant_base_with_shaped_bonus", bars=[], bar_bonuses=[], variable_bonuses=[]),
-        shaping=[SimpleNamespace(type="approach_reward", target="MISSING")],
-    )
-
-    with pytest.raises(AttributeError, match="target_affordance"):
-        validate_dac_references(  # type: ignore[arg-type]
-            config,
-            UniverseSymbolTable(),
-            CompilationErrorCollector(),
-            drive_location="drive.yaml",
-            deployed_affordances=frozenset(),
-            day_length=None,
-            aspatial=False,
-        )
-
-
-def test_unimplemented_extrinsic_strategy_fails_loudly() -> None:
-    engine = _uninitialized_dac_engine()
-    engine.dac_config = SimpleNamespace(extrinsic=SimpleNamespace(type="removed_strategy"))  # type: ignore[assignment]
-
-    with pytest.raises(ValueError, match="Unsupported extrinsic strategy.*removed_strategy"):
-        engine._compile_extrinsic()
+    assert importlib.util.find_spec("townlet.config.drive_as_code") is None
+    assert not hasattr(references, "validate_dac_references")
+    assert not [code for code in ErrorCode if code.name.startswith("DAC_REF")]
 
 
 def test_dead_error_collector_alias_is_deleted() -> None:

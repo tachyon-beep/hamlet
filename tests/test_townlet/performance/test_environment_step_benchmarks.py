@@ -171,6 +171,9 @@ class TestRewardCalculatorBenchmarks:
         env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
         _record_scale_axes(benchmark, env, label=f"reward_n{num_agents}")
 
+        # The reward point runs inside a step that began at its entry state.
+        env._reward_calculator.begin_step(~env.dones)
+
         def _rewards():
             env._reward_calculator._calculate_manual_rewards()
 

@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import expression_context
+from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.vfs.namespace import Symbol, SymbolKind
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableScope
@@ -37,6 +38,8 @@ WORLD_PAYLOADS = {f"world_{kind}": kind for kind in KINDS if kind in VectorTypes
 SCHEMA.update(WORLD_PAYLOADS)
 SCHEMA.update(g="float", a="float", positive_int="int", positive_float="float")
 PARSER = ExpressionParser()
+# Positions here are small non-negative coordinates: a clamp grid measures them as plain manhattan.
+SUBSTRATE = Grid2DSubstrate(64, 64, ("clamp", "clamp"), "manhattan", "square", False, blocked=())
 
 
 def evaluators(n, rows, width):
@@ -96,6 +99,9 @@ def evaluators(n, rows, width):
             history,
             None,
             DrawInstant(world_keys, CPU).stream("parity", frame.shape),
+            substrate=None if rows else SUBSTRATE,
+            meter_bounds=None,
+            interactions=None,
         )
         return Evaluator(frame, context)
 
@@ -409,7 +415,9 @@ def test_in_range_uses_each_worlds_radius():
 )
 def test_absent_affordance_uses_the_frame_with_broadcast_positions(source, expected):
     frame = Frame(3, ())
-    context = ExecutionContext(frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None)
+    context = ExecutionContext(
+        frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None, substrate=SUBSTRATE, meter_bounds=None, interactions=None
+    )
     value = Evaluator(frame, context).evaluate(PARSER.parse(source)).value
     assert value.tolist() == expected
 
@@ -520,6 +528,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
                 target_index=world,
                 agent_positions=positions,
                 affordance_layout=layout,
+                substrate=SUBSTRATE,
                 rng=torch.Generator().manual_seed(seeds[world]),
                 effect_manager=manager,
             ),
@@ -536,7 +545,19 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             continue
         seen.add(key)
         node = pipeline_inputs(expr)
-        context = ExecutionContext(frame, bound, CPU, positions, layout, None, None, PipelineDraws(seeds))
+        context = ExecutionContext(
+            frame,
+            bound,
+            CPU,
+            positions,
+            layout,
+            None,
+            None,
+            PipelineDraws(seeds),
+            substrate=SUBSTRATE,
+            meter_bounds=None,
+            interactions=None,
+        )
         expected = Evaluator(frame, context).settled(node)
         # The runtime receives lowered programs. Exercise each command whose operand
         # type admits this result, not only float writes on the happy path.

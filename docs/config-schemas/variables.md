@@ -219,9 +219,9 @@ Supported consumer boundaries are explicit:
 | --- | --- |
 | Registry observation | Global/agent float32-backed state with bounded normalization |
 | Item observation | Profile-qualified scalar/bool/reference arena state |
-| Ordinary reward input | Global/agent scalar or boolean state |
 | Command pipelines (effects, interactions) | Global/agent variables by bare id, meters as `bar.<m>`, the bound item's state as `item.<x>` |
-| Item spawn predicates, terminal predicates and terminal rewards | Global/agent variables by bare id, raw meters as `bar.<m>` |
+| Item spawn predicates and terminal predicates | Global/agent variables by bare id, raw meters as `bar.<m>` |
+| Drive terms and the intrinsic weight | Global/agent variables by bare id, raw meters as `bar.<m>`, `fraction(bar.<m>)`; see [drive](drive.md) |
 
 Symbol registration alone does not supply affordance-state reductions or arbitrary tensor
 operations to a consumer. Command expressions must satisfy that consumer's type contract.

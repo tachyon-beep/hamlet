@@ -117,14 +117,15 @@ def test_the_cap_tick_pays_the_declared_drive_and_leaves_the_world_live(tmp_path
     parent.enter()
     env = parent.env
     dac_returns = []
-    calculate_rewards = env.dac_engine.calculate_rewards
+    runtime = env._reward_calculator._runtime
+    apply = runtime.apply
 
-    def record_dac(**kwargs):
-        result = calculate_rewards(**kwargs)
-        dac_returns.append(result[0].clone())
+    def record_dac(context, **kwargs):
+        result = apply(context, **kwargs)
+        dac_returns.append(result.delivered.clone())
         return result
 
-    with patch.object(env.dac_engine, "calculate_rewards", side_effect=record_dac):
+    with patch.object(runtime, "apply", side_effect=record_dac):
         ticks, _ = _run(parent, (("WAIT", "WAIT"),) * 5)
     capped = ticks[4]
     components = capped.info["reward_components"]

@@ -12,9 +12,10 @@ terminals:
     - {id: out_of_fuel, when: "bar.fuel <= 0.0", outcome: failure}
 ```
 
-Place the optional singleton declaration under `levels/<level>/`. It is not valid
-at pack scope and cannot be split across files. Its list must be nonempty when
-present. Each entry requires a unique identifier matching
+The declaration is an optional singleton and cannot be split across files. Declare
+it under `levels/<level>/`, or once at pack scope to serve every level that does not
+declare its own; a level's own declaration replaces the pack's whole. Its list must
+be nonempty when present. Each entry requires a unique identifier matching
 `[A-Za-z_][A-Za-z0-9_]*`, a boolean expression that reads state, and either
 `success` or `failure`. Extra fields are refused.
 
@@ -27,11 +28,9 @@ episode on an item fact, write that fact to an agent variable from an item hook.
 Temporal, position and draw functions belong in an expression variable that the
 terminal then reads by name.
 
-Both `when` and `drive.terminal_rewards[].value` may use vector and tensor
-subexpressions, such as `gather(weights, 0)`, as long as the final result is a
-boolean predicate or a numeric reward, respectively. Use the expression language's
-shared literal and element-axis rules. A domain violation in a terminal reward
-raises only in a world where that terminal wins.
+`when` may use vector and tensor subexpressions, such as `gather(weights, 0)`, as
+long as the final result is a boolean predicate. Use the expression language's
+shared literal and element-axis rules.
 
 Terminal checks run after all transition phases and expression evaluation, before
 rewards and observations. They do not run at reset. Checks use the actual float32
@@ -48,12 +47,25 @@ is recorded and paid. An authored condition on a lethal bound is allowed and
 loses the tie. To control precedence yourself, clear the lethal flag and put
 that bound in the authored list.
 
-A lowered terminal pays zero. When the level authors terminals,
-[drive.terminal_rewards](drive_as_code.md#terminal_rewards) must name each
-authored terminal exactly once.
+A lowered terminal pays zero, with one exception: the drive's potential terms
+(`kind: potential`) pay `−Φ(s)` on the transition any terminal ends, a lowered
+lethal included. Potential shaping is policy-invariant only if every ending pays
+it with `Φ(s′) = 0`; zeroing it on a lethal step would leave `+γ^{T−1}·Φ(s_{T−1})`
+in the return, and the shaping would then reward or punish where the agent dies
+([drive](drive.md) §6.6). The drive pays an authored terminal through
+`kind: terminal` terms that name it:
 
-Every authored reward expression is evaluated in every world on every step, even
-when no terminal fires. Write it so it can be evaluated in all states, not just
-winning states. Each world keeps only the winning terminal's value. A non-finite
-value from a losing or non-firing terminal is discarded before the reward ledger.
-A non-finite winning value raises `NonFiniteRewardError`.
+```yaml
+drive:
+  extrinsic:
+  - {id: arrived, kind: terminal, terminal: goal, when: 'true', value: '1.0 + 0.25 * bar.fuel'}
+  - {id: stranded, kind: terminal, terminal: out_of_fuel, when: 'true', value: '-1.0'}
+```
+
+Every authored terminal needs at least one such term; author `value: '0.0'` to pay
+nothing. Several terms may pay one terminal, and they add. A term may not name a
+lowered lethal id, and a level without authored terminals may not have terminal
+terms. On the transition a terminal wins, the level's step terms and its intrinsic
+term pay nothing; its potential terms pay `−Φ(s)`. A terminal term's value is evaluated only where its terminal
+wins: a domain error elsewhere cannot fail the run, and a non-finite winning value
+raises `NonFiniteRewardError`.

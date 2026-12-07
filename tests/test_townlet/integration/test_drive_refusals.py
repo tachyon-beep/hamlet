@@ -1,0 +1,238 @@
+"""Every drive refusal is collected at the authored line of the term that causes it.
+
+Each case edits one shipped drive declaration, compiles the pack, and checks the diagnostic's
+code, that its location is ``drive.yaml:<line>`` with that line holding the offending field, and
+that its message names the term path. The terminal-reference refusals (unknown, lethal, no
+authored terminals, completeness, a false terminal gate, a bool value, duplicate ids within a
+list) are in ``test_terminal_goal.py``.
+"""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+import yaml
+
+from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.errors import CompilationError, CompilationMessage
+
+MODEL = Path("configs/test/model_config")
+MODEL_LEVEL = "L0_test"
+ASPATIAL = Path("configs/test/terminal_goal")
+ASPATIAL_LEVEL = "L0_goal"
+CURRICULUM = Path("configs/default_curriculum")
+
+
+def _refusals(tmp_path: Path, pack: Path, level: str, drive: str, change: Callable[[dict], None]) -> tuple[Path, list[CompilationMessage]]:
+    copy = shutil.copytree(pack, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    path = copy / drive
+    document = yaml.safe_load(path.read_text())
+    change(document["drive"])
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(copy, primary_level=level, use_cache=False, write_cache=False)
+    return path, list(caught.value.issues)
+
+
+def _located_line(path: Path, issue: CompilationMessage) -> str:
+    """The text of the authored line the issue is located at, which must be in ``path``."""
+    assert issue.location is not None
+    file, _, line = issue.location.rpartition(":")
+    assert Path(file) == path, issue.location
+    return path.read_text().splitlines()[int(line) - 1].strip()
+
+
+def _one(issues: list[CompilationMessage], code: str, text: str) -> CompilationMessage:
+    found = [issue for issue in issues if issue.code == code and text in issue.message]
+    assert len(found) == 1, [(issue.code, issue.message) for issue in issues]
+    return found[0]
+
+
+def _shaping(index: int, **fields: str) -> Callable[[dict], None]:
+    return lambda drive: drive["shaping"][index].update(fields)
+
+
+_MODEL_DRIVE = f"levels/{MODEL_LEVEL}/drive.yaml"
+_KEY = f"levels/{MODEL_LEVEL}/drive:"
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "field", "message"),
+    [
+        # 1. a value that is not numeric and a gate that is not bool
+        (_shaping(1, value="one_hot(1, 3)"), "DRIVE-TERM", "shaping[1].value", "is vecNf, not numeric"),
+        (_shaping(1, when="1.0"), "DRIVE-TERM", "shaping[1].when", "is float, not bool"),
+        # 2. a refused reference names the spelling to use
+        (_shaping(1, value="energy"), "DRIVE-TERM", "shaping[1].value", "write 'bar.energy'"),
+        (_shaping(1, value="global.deficit_energy"), "DRIVE-TERM", "shaping[1].value", "write 'deficit_energy'"),
+        # 3. history, item state and affordance state are not readable from a term
+        (_shaping(1, value="delta(bar.energy)"), "DRIVE-TERM", "shaping[1].value", "Declare the quantity as a global or agent"),
+        (_shaping(1, value="item.freshness"), "DRIVE-TERM", "shaping[1].value", "'item.freshness' is not a reference"),
+        # 8. a gate that folds to false can never pay
+        (_shaping(1, when="1 > 2"), "DRIVE-TERM", "shaping[1].when", "always false, so it can never pay"),
+        # 11. fraction() reads a meter's declared bounds, so its argument is a meter
+        (_shaping(1, value="fraction(deficit_energy)"), "EXPRESSION-FRACTION-METER", "shaping[1].value", "other than a meter"),
+        # the intrinsic weight is a numeric term like any other
+        (lambda d: d["intrinsic"].update(weight="bar.energy > 0.2"), "DRIVE-TERM", "intrinsic.weight", "is bool, not numeric"),
+        (lambda d: d["intrinsic"].update(weight="bar.nosuch"), "DRIVE-TERM", "intrinsic.weight", "'bar.nosuch' is not a reference"),
+    ],
+    ids=[
+        "vector-value",
+        "numeric-gate",
+        "bare-meter",
+        "scope-prefix",
+        "history",
+        "item",
+        "false-gate",
+        "fraction",
+        "bool-weight",
+        "weight-ref",
+    ],
+)
+def test_term_refusal_is_located_at_its_field(tmp_path, change, code, field, message):
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, change)
+    issue = _one(issues, code, message)
+    assert f"{_KEY}{field}" in issue.message
+    assert _located_line(path, issue).startswith(f"{field.rpartition('.')[2]}:")
+
+
+def test_affordance_scope_read_is_refused_at_its_term(tmp_path):
+    copy = shutil.copytree(MODEL, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    variables = copy / "variables.yaml"
+    document = yaml.safe_load(variables.read_text())
+    document["variables"]["declarations"].append(
+        {
+            "id": "queue",
+            "scope": "affordance",
+            "type": "scalar",
+            "lifetime": "episode",
+            "semantic_type": "custom",
+            "readable_by": ["engine", "agent"],
+            "writable_by": ["engine"],
+            "exposed_to": [],
+            "initial_value": 0.0,
+        }
+    )
+    variables.write_text(yaml.safe_dump(document, sort_keys=False))
+    path, issues = _refusals(tmp_path / "edited", copy, MODEL_LEVEL, _MODEL_DRIVE, _shaping(0, value="queue"))
+    issue = _one(issues, "DRIVE-TERM", "'queue'")
+    assert f"{_KEY}shaping[0].value" in issue.message
+    assert _located_line(path, issue).startswith("value:")
+
+
+def test_duplicate_id_across_lists_is_refused_at_the_second(tmp_path):
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, _shaping(1, id="alive"))
+    issue = _one(issues, "DRIVE-TERM", "duplicate term id 'alive'")
+    assert f"{_KEY}shaping[1].id" in issue.message and f"first declared at {_KEY}extrinsic[0]" in issue.message
+    assert _located_line(path, issue) == "- id: alive"
+
+
+def test_position_function_on_an_aspatial_level_is_refused(tmp_path):
+    """9. An aspatial substrate has no positions to measure."""
+    term = {"id": "near", "kind": "step", "when": "true", "value": 'distance_to_affordance("X")'}
+    path, issues = _refusals(tmp_path, ASPATIAL, ASPATIAL_LEVEL, f"levels/{ASPATIAL_LEVEL}/drive.yaml", lambda d: d["shaping"].append(term))
+    issue = _one(issues, "EXPRESSION-POSITION-ASPATIAL", "the substrate is aspatial")
+    assert f"levels/{ASPATIAL_LEVEL}/drive:shaping[0].value" in issue.message
+    assert _located_line(path, issue).startswith("value:")
+
+
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [
+        ("value", 'distance_to_affordance("SHOWER")'),
+        ("when", 'in_range("SHOWER", 1.0)'),
+        ("value", 'gather(direction_to_affordance("SHOWER"), 0)'),
+        ("when", 'completed("SHOWER")'),
+        ("when", 'interacted("SHOWER")'),
+    ],
+    ids=["distance", "in_range", "direction", "completed", "interacted"],
+)
+def test_undeployed_affordance_is_refused(tmp_path, field, text):
+    """10. L0_5 declares SHOWER (the pack's affordances) but deploys only SLEEP, EAT, WORK and DOCTOR."""
+    level = "L0_5_dual_resource"
+    term = {"id": "shower", "kind": "step", "when": "true", "value": "0.1", field: text}
+    path, issues = _refusals(tmp_path, CURRICULUM, level, f"levels/{level}/drive.yaml", lambda d: d["shaping"].append(term))
+    issue = _one(issues, "EXPRESSION-AFFORDANCE-UNDEPLOYED", "does not deploy 'SHOWER'")
+    assert f"levels/{level}/drive:shaping[0].{field}" in issue.message
+    assert _located_line(path, issue).startswith(f"{field}:")
+
+
+def test_pack_scope_drive_is_checked_against_every_level_that_inherits_it(tmp_path):
+    """L1, L2 and L3 deploy SHOWER; L0_5, made to inherit the pack drive here, does not."""
+    copy = shutil.copytree(CURRICULUM, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    (copy / "levels" / "L0_5_dual_resource" / "drive.yaml").unlink()
+    term = {"id": "showered", "kind": "step", "when": 'completed("SHOWER")', "value": "0.1"}
+    path, issues = _refusals(tmp_path / "edited", copy, "L1_full_observability", "drive.yaml", lambda d: d["shaping"].append(term))
+    refused = [issue for issue in issues if issue.code == "EXPRESSION-AFFORDANCE-UNDEPLOYED"]
+    assert [issue.message.partition(":")[0] for issue in refused] == ["levels/L0_5_dual_resource/drive"]
+    assert "drive:shaping[2].when" in refused[0].message
+    assert _located_line(path, refused[0]) == 'when: completed("SHOWER")'
+
+
+# -- potential terms ---------------------------------------------------------------------
+# Phi is evaluated over the entry state and over the successor, so it reads neither this step's
+# draws nor its interactions (design amendment 3), and it has no gate.
+
+_POTENTIAL = {"id": "toward_eat", "kind": "potential", "value": '-distance_to_affordance("EAT")'}
+
+
+@pytest.mark.parametrize(
+    ("value", "code", "message"),
+    [
+        ("uniform(0.0, 1.0)", "DRIVE-TERM", "calls 'uniform', which needs a random stream on the context, which a drive potential"),
+        ("normal_dist(0.0, 1.0)", "DRIVE-TERM", "calls 'normal_dist', which needs a random stream on the context, which a drive potential"),
+        (
+            'where(completed("EAT"), 1.0, 0.0)',
+            "DRIVE-TERM",
+            "calls 'completed', which needs this step's interactions on the context, which a drive potential",
+        ),
+        (
+            'where(interacted("SLEEP"), 1.0, 0.0)',
+            "DRIVE-TERM",
+            "calls 'interacted', which needs this step's interactions on the context, which a drive potential",
+        ),
+        ("bar.energy > 0.5", "DRIVE-TERM", "is bool, not numeric"),
+    ],
+    ids=["uniform", "normal_dist", "completed", "interacted", "bool"],
+)
+def test_potential_value_refusal_is_located_at_its_value(tmp_path, value, code, message):
+    term = {**_POTENTIAL, "value": value}
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
+    issue = _one(issues, code, message)
+    assert f"{_KEY}shaping[2].value" in issue.message
+    assert _located_line(path, issue).startswith("value:")
+
+
+def test_potential_with_a_when_is_refused_at_its_term(tmp_path):
+    term = {**_POTENTIAL, "when": "true"}
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
+    issue = _one(issues, "LEVEL_LOAD_ERROR", "a potential term has no `when`")
+    assert "(shaping[2].potential)" in issue.message
+    assert _located_line(path, issue) == "- id: toward_eat"
+
+
+def test_potential_in_extrinsic_is_refused_at_its_term(tmp_path):
+    """The extrinsic union has no potential member: a potential is shaping."""
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["extrinsic"].append(dict(_POTENTIAL)))
+    issue = _one(
+        issues, "LEVEL_LOAD_ERROR", "Input tag 'potential' found using 'kind' does not match any of the expected tags: 'step', 'terminal'"
+    )
+    assert "(extrinsic[1])" in issue.message
+    assert _located_line(path, issue) == "- id: toward_eat"
+
+
+def test_old_shape_drive_is_refused_at_its_origin(tmp_path):
+    """A strategy-menu drive is not accommodated: every old field refuses where it is written."""
+
+    def old_shape(drive: dict) -> None:
+        drive["modifiers"] = {}
+        drive["extrinsic"] = {"type": "multiplicative", "base": 1.0, "bars": ["energy"], "apply_modifiers": []}
+
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, old_shape)
+    extrinsic = _one(issues, "LEVEL_LOAD_ERROR", "(extrinsic): Input should be a valid list")
+    assert _located_line(path, extrinsic) == "extrinsic:"
+    modifiers = _one(issues, "LEVEL_LOAD_ERROR", "(modifiers): Extra inputs are not permitted")
+    assert _located_line(path, modifiers) == "modifiers: {}"

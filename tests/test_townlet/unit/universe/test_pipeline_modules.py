@@ -64,56 +64,6 @@ def test_resolve_references_accepts_valid_pack(tmp_path: Path) -> None:
     resolve_references(raw, symbol_table, config_dir)
 
 
-def test_resolve_references_validates_dac_bar_references(tmp_path: Path) -> None:
-    config_dir = _copy_experiment(tmp_path)
-    drive_path = config_dir / "levels" / "L0_test" / "drive.yaml"
-    drive_doc = yaml.safe_load(drive_path.read_text())
-    drive_doc["drive"]["modifiers"]["energy_crisis"]["bar"] = "missing_energy"
-    drive_path.write_text(yaml.safe_dump(drive_doc))
-    raw = load_v21_configs(config_dir)
-    symbol_table = build_symbol_table(raw)
-
-    with pytest.raises(CompilationError, match="Modifier 'energy_crisis' references undefined bar: missing_energy"):
-        resolve_references(raw, symbol_table, config_dir)
-
-
-def test_resolve_references_allows_profile_vfs_variables_in_dac(tmp_path: Path) -> None:
-    config_dir = _copy_experiment(tmp_path)
-    (config_dir / "variables.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "variables": {
-                    "version": "1.0",
-                    "item_profiles": [],
-                    "declarations": [
-                        {
-                            "readable_by": ["engine", "agent"],
-                            "writable_by": ["engine"],
-                            "id": "hunger_pressure",
-                            "scope": "global",
-                            "type": "scalar",
-                            "lifetime": "persistent",
-                            "semantic_type": "custom",
-                            "exposed_to": [],
-                            "initial_value": 0.0,
-                        }
-                    ],
-                }
-            },
-            sort_keys=False,
-        )
-    )
-    drive_path = config_dir / "levels" / "L0_test" / "drive.yaml"
-    drive_doc = yaml.safe_load(drive_path.read_text())
-    drive_doc["drive"]["extrinsic"]["variable_bonuses"] = [{"variable": "hunger_pressure", "weight": 0.25}]
-    drive_path.write_text(yaml.safe_dump(drive_doc, sort_keys=False))
-
-    raw = load_v21_configs(config_dir)
-    symbol_table = build_symbol_table(raw)
-
-    resolve_references(raw, symbol_table, config_dir)
-
-
 def test_discovery_rejects_level_directory_directly(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
 

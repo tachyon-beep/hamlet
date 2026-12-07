@@ -1,0 +1,16 @@
+brain:
+  description: "Reference Brain Configuration"
+
+  encoder:
+    type: flat_mlp
+    hidden:
+    - 128
+    - 64
+    activation: relu
+    dropout: 0.0
+    layer_norm: false
+  memory:
+    type: none
+  head:
+    type: q
+    hidden: []

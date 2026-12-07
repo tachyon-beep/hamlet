@@ -138,30 +138,31 @@ def test_real_manual_step_uses_actual_roster_and_returns_owned_physical_state(co
     assert rig.env.step_counts.tolist() == [2] * len(ids)
 
 
-def test_manual_physics_keeps_real_dac_without_creating_a_bank_event(compiled, monkeypatch):
-    """Dropping DAC, changing its temporal input, or touching BANK fails."""
+def test_manual_physics_keeps_real_drive_without_creating_a_bank_event(compiled, monkeypatch):
+    """Dropping the compiled drive, changing the hour it sees, or touching BANK fails."""
     rig = Rig(compiled, policy(compiled, "rnd", "per_world"))
     session = bind(rig)
     rig.begin(0)
     applied = []
-    original = rig.env.vtc_reward_program.apply
+    runtime = rig.env._reward_calculator._runtime
+    original = runtime.apply
     original_hour = rig.env.time_of_day
 
-    def observe(program, **kwargs):
-        result = original(**kwargs)
-        applied.append((kwargs, result[0].detach().clone()))
+    def observe(program, context, **kwargs):
+        result = original(context, **kwargs)
+        applied.append((program, kwargs, rig.env.time_of_day, result.delivered.detach().clone()))
         return result
 
     def unexpected(**kwargs):
         pytest.fail("a manual physical vector must not call BANK reward/stamp/service")
 
-    monkeypatch.setattr(type(rig.env.vtc_reward_program), "apply", observe)
+    monkeypatch.setattr(type(runtime), "apply", observe)
     for name in ("prepare_step_stamp", "reward", "admit_and_service"):
         monkeypatch.setattr(rig.bank, name, unexpected)
     result = advance(rig, session)
     assert len(applied) == 1
-    kwargs, shaped = applied[0]
-    assert kwargs["reward_backend"] is rig.env.dac_engine
+    program, kwargs, hour, shaped = applied[0]
+    assert program is runtime and runtime.program is rig.env.level.reward_program
     assert kwargs["intrinsic_raw"].shape == (2,)
     assert kwargs["runtime_intrinsic_scale"].shape == (2,)
     assert kwargs["intrinsic_raw"].dtype == rig.env.meters.dtype
@@ -169,7 +170,7 @@ def test_manual_physics_keeps_real_dac_without_creating_a_bank_event(compiled, m
     assert torch.equal(kwargs["intrinsic_raw"], torch.zeros(2))
     assert torch.equal(kwargs["runtime_intrinsic_scale"], torch.zeros(2))
     if rig.env.enable_temporal_mechanics:
-        assert kwargs["reward_context"]["current_hour"].item() == original_hour
+        assert hour == original_hour
     assert torch.equal(result.rewards, shaped)
     assert torch.equal(result.info["reward_components"]["intrinsic"], torch.zeros(2))
     assert rig.env.global_tick == 1
@@ -197,12 +198,13 @@ def test_between_vector_retirement_leaves_four_b_effects_and_five_a_effects(comp
     for tick in range(1, 5):
         assert advance(rig, session).physical_tick == tick
     before = rig.env.global_tick, rig.env.step_counts.clone(), rig.env.meters.clone()
-    original = rig.env.vtc_reward_program.apply
+    runtime = rig.env._reward_calculator._runtime
+    original = runtime.apply
 
-    def forbidden_reward(program, **kwargs):
+    def forbidden_reward(program, context, **kwargs):
         pytest.fail("between-vector retirement cannot calculate a reward")
 
-    monkeypatch.setattr(type(rig.env.vtc_reward_program), "apply", forbidden_reward)
+    monkeypatch.setattr(type(runtime), "apply", forbidden_reward)
     receipt = session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
     assert receipt.accepted is rig.accepted
     assert receipt.world_ids == ("B",)
@@ -213,7 +215,7 @@ def test_between_vector_retirement_leaves_four_b_effects_and_five_a_effects(comp
     assert rig.env.dones.tolist() == [False, True]
     with pytest.raises(ValueError):
         session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
-    monkeypatch.setattr(type(rig.env.vtc_reward_program), "apply", lambda program, **kwargs: original(**kwargs))
+    monkeypatch.setattr(type(runtime), "apply", lambda program, context, **kwargs: original(context, **kwargs))
     result = advance(rig, session)
     assert result.physical_tick == 5
     assert result.info["active_on_entry"].tolist() == [True, False]
@@ -704,12 +706,14 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     assert manager.catalog is universe.compiled_effect_catalog
     scheduler = manager.scheduler
     assert scheduler is not None and scheduler.time_enabled
-    original_reward, original_cancel = env.vtc_reward_program.apply, manager.cancel_scheduled_for_entity
+    runtime = env._reward_calculator._runtime
+    original_reward, original_cancel = runtime.apply, manager.cancel_scheduled_for_entity
     hours, cancellations = [], []
 
-    def observe_reward(program, **kwargs):
-        hours.append(kwargs["reward_context"]["current_hour"].item())
-        return original_reward(**kwargs)
+    def observe_reward(program, context, **kwargs):
+        # The reward point sees the hour the action was taken at: it flips only after the reward.
+        hours.append(env.time_of_day)
+        return original_reward(context, **kwargs)
 
     def observe_cancel(*, scope, entity_id):
         cancellations.append((scope, entity_id))
@@ -718,7 +722,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     def unexpected(**kwargs):
         pytest.fail("manual temporal/effect work must not create a BANK event")
 
-    monkeypatch.setattr(type(env.vtc_reward_program), "apply", observe_reward)
+    monkeypatch.setattr(type(runtime), "apply", observe_reward)
     monkeypatch.setattr(manager, "cancel_scheduled_for_entity", observe_cancel)
     for name in ("prepare_step_stamp", "reward", "admit_and_service"):
         monkeypatch.setattr(rig.bank, name, unexpected)

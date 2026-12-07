@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import torch
 
 from townlet.vfs.namespace import Namespace, ReadContext, bind_reads
@@ -9,15 +11,18 @@ from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.context import ExecutionContext, InteractionSlots, MeterBounds
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import REQUIRES_HISTORY, REQUIRES_POSITIONS, unserved_requirement
+from townlet.world.expression.functions import EVERY_REQUIREMENT, REQUIRES_RANDOM, unserved_requirement
 from townlet.world.expression.history import TemporalHistory
+
+if TYPE_CHECKING:
+    from townlet.substrate.base import SpatialSubstrate
 
 __all__ = ["VFSEvaluator"]
 
-_SERVED_WITHOUT_STREAMS = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS})
+_SERVED_WITHOUT_STREAMS = EVERY_REQUIREMENT - {REQUIRES_RANDOM}
 
 
 class VFSEvaluator:
@@ -83,6 +88,9 @@ class VFSEvaluator:
         frame: Frame,
         namespace: Namespace,
         read_context: ReadContext,
+        substrate: SpatialSubstrate | None,
+        meter_bounds: MeterBounds | None,
+        interactions: InteractionSlots | None,
     ) -> dict[str, torch.Tensor]:
         """Evaluate global VFS profile expressions.
 
@@ -94,6 +102,11 @@ class VFSEvaluator:
             device: PyTorch device
             agent_positions: ``[worlds, D]`` agent positions, for the position functions
             affordance_layout: compiled affordance layout, likewise
+            substrate: the level substrate, whose declared metric and boundary the affordance
+                geometry functions measure with
+            meter_bounds: each meter's declared bounds, for ``fraction``
+            interactions: this step's interaction slots, for ``completed`` / ``interacted``
+                (None for a profile whose context does not carry them)
             draws: this instant's counter-based draws (``townlet.vfs.random_draws``); each
                 variable draws from its own sites (``var:<id>``), one value per world row.
                 None only when no evaluated expression samples: a draw never falls through
@@ -134,7 +147,19 @@ class VFSEvaluator:
 
         symbols = namespace.entries(read_context)
         reads = bind_reads(frame, symbols, vfs_state | {f"bar.{name}": value for name, value in bars.items()})
-        context = ExecutionContext(frame, reads, device, agent_positions, affordance_layout, self._history, None, None)
+        context = ExecutionContext(
+            frame,
+            reads,
+            device,
+            agent_positions,
+            affordance_layout,
+            self._history,
+            None,
+            None,
+            substrate=substrate,
+            meter_bounds=meter_bounds,
+            interactions=interactions,
+        )
         evaluator = Evaluator(frame, context)
         result = {}
 

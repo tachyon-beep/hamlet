@@ -31,7 +31,18 @@ class ActionExecutor:
 
     def __init__(self, env: VectorizedHamletEnv) -> None:
         self._env = env
-        self.completed_interactions: dict[int, str] = {}
+        # This step's interactions as one deployed-affordance slot per world, or -1 (S1):
+        # `interacted_slot` is every successful interaction (an instant success or any
+        # multi-tick progress tick), `completed_slot` the ones that completed (an instant
+        # success or a multi-tick final tick). The expression functions `interacted()` and
+        # `completed()` read them.
+        self.interacted_slot = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
+        self.completed_slot = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
+
+    def reset_interactions(self) -> None:
+        """No interaction at the episode's first instant."""
+        self.interacted_slot = torch.full_like(self.interacted_slot, -1)
+        self.completed_slot = torch.full_like(self.completed_slot, -1)
 
     def _execute_actions(self, actions: torch.Tensor) -> dict:
         """Execute directly from the current world state."""
@@ -40,7 +51,7 @@ class ActionExecutor:
     def execute(self, actions: torch.Tensor, *, availability: Mapping[str, torch.Tensor] | None) -> dict:
         """Execute with any availability snapshot taken before tick-scoped resets."""
         env = self._env
-        self.completed_interactions.clear()
+        self.reset_interactions()
         custom_action_start_id = env.action_space.substrate_action_count
         # step() calls us before evaluating this transition's terminal conditions.
         # Capture entry eligibility: a live terminal-causing action executes once;
@@ -177,19 +188,6 @@ class ActionExecutor:
         if env.enable_temporal_mechanics and env.vtc_interaction_progress_program.has_multi_tick_affordances() and not progress_advanced:
             self._advance_vtc_interaction_progress({})
 
-        # Each live world's action determines its last affordance for this tick.
-        # Run after tracking so a successful interaction can extend its own streak.
-        # Completed worlds keep the history of their final eligible action.
-        # A tick without a successful interaction breaks the lane's streak.
-        broken = active_on_entry.clone()
-        if successful_interactions:
-            broken[list(successful_interactions)] = False
-        for streak in env._affordance_streaks.values():
-            streak[broken] = 0
-        for lane, active in enumerate(active_on_entry.tolist()):
-            if active and lane not in successful_interactions:
-                env._last_affordances[lane] = None
-
         return successful_interactions
 
     def _open_mask(self, name: str, availability: Mapping[str, torch.Tensor] | None) -> torch.Tensor:
@@ -210,7 +208,8 @@ class ActionExecutor:
         multi_tick_interactions: dict[int, str] = {}
         interaction_agents_by_affordance: dict[str, list[int]] = {}
 
-        for affordance_name, affordance_pos in env.affordance_layout.items():
+        layout = env.affordance_layout
+        for affordance_name, affordance_pos in layout.items():
             at_affordance = (
                 env.substrate.is_on_position(env.positions, affordance_pos) & interact_mask & self._open_mask(affordance_name, availability)
             )
@@ -230,7 +229,10 @@ class ActionExecutor:
 
             # Declaration order breaks ties between eligible co-located affordances.
             interact_mask = interact_mask & ~at_affordance
+            slot = layout.slots[affordance_name]
+            self.interacted_slot.masked_fill_(at_affordance, slot)
             if not is_multi_tick:
+                self.completed_slot.masked_fill_(at_affordance, slot)
                 agent_indices = torch.where(at_affordance)[0]
                 for agent_idx in agent_indices:
                     successful_interactions[int(agent_idx.item())] = affordance_name
@@ -251,6 +253,8 @@ class ActionExecutor:
                 interaction_agents_by_affordance.setdefault(affordance_name, []).append(agent_idx_int)
 
         progress_result = self._advance_vtc_interaction_progress(multi_tick_interactions)
+        # A multi-tick completion is the final tick of this step's own interaction.
+        self.completed_slot = torch.where(progress_result.completion_mask, self.interacted_slot, self.completed_slot)
 
         for affordance_name, grouped_agent_indices in interaction_agents_by_affordance.items():
             agent_mask = torch.zeros(env.num_agents, dtype=torch.bool, device=env.device)
@@ -268,14 +272,6 @@ class ActionExecutor:
                     agent_mask=tick_mask,
                     completion_mask=completion_mask,
                 )
-
-        self.completed_interactions.update(
-            (lane, name) for lane, name in successful_interactions.items() if lane not in multi_tick_interactions
-        )
-        self.completed_interactions.update(
-            (lane, name) for lane, name in enumerate(progress_result.completion_affordances) if name is not None
-        )
-        env._update_affordance_tracking(successful_interactions)
 
         return successful_interactions
 
@@ -304,7 +300,8 @@ class ActionExecutor:
         env = self._env
         successful_interactions = {}
 
-        for affordance_name, affordance_pos in env.affordance_layout.items():
+        layout = env.affordance_layout
+        for affordance_name, affordance_pos in layout.items():
             at_affordance = (
                 env.substrate.is_on_position(env.positions, affordance_pos) & interact_mask & self._open_mask(affordance_name, availability)
             )
@@ -321,6 +318,9 @@ class ActionExecutor:
                 continue
 
             interact_mask = interact_mask & ~at_affordance
+            slot = layout.slots[affordance_name]
+            self.interacted_slot.masked_fill_(at_affordance, slot)
+            self.completed_slot.masked_fill_(at_affordance, slot)
             agent_indices = torch.where(at_affordance)[0]
             for agent_idx in agent_indices:
                 successful_interactions[agent_idx.item()] = affordance_name
@@ -331,8 +331,5 @@ class ActionExecutor:
                 agent_mask=at_affordance,
                 current_tick=env.global_tick,
             )
-
-        self.completed_interactions.update(successful_interactions)
-        env._update_affordance_tracking(successful_interactions)
 
         return successful_interactions

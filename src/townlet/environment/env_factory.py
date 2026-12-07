@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.universe.dto import MeterMetadata
-
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -26,11 +24,6 @@ def _normalize_vfs_type(raw_type: str, var_id: str) -> str:
         return raw_type
 
     raise ValueError(f"Unsupported VFS variable type '{raw_type}' for variable '{var_id}'. " f"Valid types: {sorted(_VALID_VFS_TYPES)}")
-
-
-def _build_bar_index_map(meter_metadata: MeterMetadata) -> dict[str, int]:
-    """Build mapping from bar IDs to meter tensor indices."""
-    return {meter.name: meter.index for meter in meter_metadata.meters}
 
 
 def _resolve_deployable_affordances(

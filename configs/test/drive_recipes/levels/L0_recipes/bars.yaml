@@ -1,0 +1,47 @@
+bars:
+  version: "1.0"
+
+  meters:
+    - name: energy
+      initial: 0.8
+      depletion:
+        passive: 0.02
+        move: 0.0
+        interact: 0.0
+      recovery:
+        natural: 0.0
+      bounds:
+        min: 0.0
+        max: 1.0
+        lethal_min: false
+        lethal_max: false
+
+    - name: health
+      initial: 0.6
+      depletion:
+        passive: 0.01
+        move: 0.0
+        interact: 0.0
+      recovery:
+        natural: 0.0
+      bounds:
+        min: 0.0
+        max: 1.0
+        lethal_min: false
+        lethal_max: false
+
+    - name: money
+      initial: 10.0
+      depletion:
+        passive: 0.0
+        move: 0.0
+        interact: 0.0
+      recovery:
+        natural: 0.0
+      bounds:
+        min: 0.0
+        max: 100.0
+        lethal_min: false
+        lethal_max: false
+
+  cascades: []

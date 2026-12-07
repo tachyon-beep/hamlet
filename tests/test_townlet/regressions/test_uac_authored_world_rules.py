@@ -79,21 +79,12 @@ def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path,
 
 
 @pytest.mark.parametrize("base", [0.25, 0.0])
-@pytest.mark.parametrize("strategy", ["multiplicative", "constant_base_with_shaped_bonus"])
-def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, strategy: str) -> None:
+@pytest.mark.parametrize("formula", ["{base!r} * bar.health", "{base!r}"], ids=["product", "constant"])
+def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, formula: str) -> None:
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         drive = doc["drive"]
         drive["shaping"] = []
-        if strategy == "multiplicative":
-            drive["extrinsic"] = {"type": strategy, "base": base, "bars": ["health"], "apply_modifiers": []}
-        else:
-            drive["extrinsic"] = {
-                "type": strategy,
-                "base_reward": base,
-                "bar_bonuses": [],
-                "variable_bonuses": [],
-                "apply_modifiers": [],
-            }
+        drive["extrinsic"] = [{"id": "alive", "kind": "step", "when": "true", "value": formula.format(base=base)}]
     env, step = episode(pack)
     result = step(action_pair(env, "WAIT", "WAIT"))
     assert not result.dones.any()
@@ -131,20 +122,9 @@ def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceil
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         drive = doc["drive"]
         drive["shaping"] = []
-        drive["extrinsic"] = {
-            "type": "constant_base_with_shaped_bonus",
-            "base_reward": 1,
-            "bar_bonuses": [],
-            "variable_bonuses": [],
-            "apply_modifiers": ["funds"],
-        }
-        drive["modifiers"]["funds"] = {
-            "bar": "money",
-            "ranges": [
-                {"name": "low", "min": 0, "max": 0.25, "multiplier": 0.5},
-                {"name": "normal", "min": 0.25, "max": 1, "multiplier": 1},
-            ],
-        }
+        drive["extrinsic"] = [
+            {"id": "alive", "kind": "step", "when": "true", "value": "1.0 * where(fraction(bar.money) >= 0.25, 1.0, 0.5)"}
+        ]
     env, step = episode(pack)
     reading = step(action_pair(env, "WAIT", "WAIT"))
     assert (env.meters[:, env.meter_name_to_index["money"]] / ceiling).tolist() == [0.125, 0.125]
@@ -154,7 +134,7 @@ def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceil
 @pytest.mark.parametrize("peer_action", ["WAIT", "INTERACT"])
 def test_completion_bonus_is_paid_on_the_completed_step_only(pack: Path, peer_action: str) -> None:
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
-        doc["drive"]["shaping"] = [{"type": "completion_bonus", "weight": 0.5, "affordance": "energy_station"}]
+        doc["drive"]["shaping"] = [{"id": "charged", "kind": "step", "when": 'completed("energy_station")', "value": "0.5"}]
     env, step = episode(pack)
     walk_to_affordances(env, step, ("energy_station", "energy_station"))
     completed = step(action_pair(env, "INTERACT", "WAIT"))
@@ -285,7 +265,14 @@ def test_approach_reward_uses_the_authored_distance_metric(pack: Path, metric: s
     with edit(pack / "stratum.yaml") as doc:
         doc["stratum"]["substrate"]["grid"]["distance_metric"] = metric
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
-        doc["drive"]["shaping"] = [{"type": "approach_reward", "weight": 1.0, "target_affordance": "energy_station", "max_distance": 4.0}]
+        doc["drive"]["shaping"] = [
+            {
+                "id": "approach",
+                "kind": "step",
+                "when": "true",
+                "value": 'clamp(1.0 * (1.0 - distance_to_affordance("energy_station") / 4.0), 0.0, 1.0)',
+            }
+        ]
     env, step = episode(pack)
     walk_to_positions(env, step, torch.tensor([[2, 2], [1, 1]]))
     reading = step(action_pair(env, "WAIT", "WAIT"))

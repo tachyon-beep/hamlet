@@ -29,6 +29,9 @@ def expression_context(
     draws=None,
     device=torch.device("cpu"),
     schema=None,
+    substrate=None,
+    meter_bounds=None,
+    interactions=None,
 ):
     values = vfs | {f"bar.{k}": v for k, v in bars.items()} | {f"temporal.{k}": v for k, v in temporal.items()}
     values |= {f"item.{k}": v for k, v in (item_state or {}).items()}
@@ -39,11 +42,28 @@ def expression_context(
         rank = max(0, value.ndim - frame.lead)
         kind = (schema or {}).get(name, fixture_kind(value, rank))
         reads[name] = Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, rank), value
-    return ExecutionContext(frame, reads, device, agent_positions, affordance_layout, history, rng, draws)
+    return ExecutionContext(
+        frame,
+        reads,
+        device,
+        agent_positions,
+        affordance_layout,
+        history,
+        rng,
+        draws,
+        substrate=substrate,
+        meter_bounds=meter_bounds,
+        interactions=interactions,
+    )
 
 
 def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
-    """Assign fixture inputs the types used by the runtime; keep the profile API explicit."""
+    """Assign fixture inputs the types used by the runtime; keep the profile API explicit.
+
+    A fixture that reads no affordance geometry, meter bounds or interactions passes none.
+    """
+    for served in ("substrate", "meter_bounds", "interactions"):
+        kwargs.setdefault(served, None)
     draws = kwargs.get("draws")
     positions = kwargs.get("agent_positions")
     worlds = next(

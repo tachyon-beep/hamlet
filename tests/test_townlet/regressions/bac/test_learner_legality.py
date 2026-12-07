@@ -134,7 +134,6 @@ def _make(
         d["extrinsic"] = author_test_extrinsic(pack, reward)
         d["intrinsic"] = {"strategy": "none"}
         d["shaping"] = []
-        d["composition"].update(normalize=False, clip=None)
 
     _yaml_edit(pack / "brain.yaml", brain_edit)
     mutate_level_documents(pack / "levels" / LEVEL, training_edit)
@@ -949,7 +948,7 @@ def test_all_providers_select_only_true_eligible_rows(tmp_path, monkeypatch, kin
         drive["intrinsic"] = {
             "strategy": kind,
             "base_weight": 0.0,
-            "apply_modifiers": [],
+            "weight": "1.0",
             "scope": "shared",
             "initial_weight": 1.0,
             **variants[kind],

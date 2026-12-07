@@ -15,7 +15,7 @@ def test_error_code_values_are_unique() -> None:
 
 
 def test_error_codes_format_as_their_value() -> None:
-    assert f"{ErrorCode.DAC_REF_UNDEFINED_MODIFIER_BAR}" == "DAC-REF-001"
+    assert f"{ErrorCode.DRIVE_TERM}" == "DRIVE-TERM"
     assert f"{ErrorCode.YAML_SYNTAX_ERROR}" == "YAML_SYNTAX_ERROR"
 
 

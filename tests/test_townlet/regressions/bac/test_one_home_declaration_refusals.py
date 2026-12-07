@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet._fixtures.declaration_docs import evaluation_dto, learner_dto, run_dto, yaml_document
 from townlet.config.brain_config import BrainConfig
-from townlet.config.drive_as_code import INTRINSIC_CONFIG_ADAPTER, DriveAsCodeConfig
+from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER, DriveConfig
 from townlet.config.evaluation_config import EvaluationConfig
 from townlet.config.exploration_policy import resolve_exploration_policy
 from townlet.config.learner_config import LearnerConfig
@@ -41,11 +41,9 @@ def _intrinsic(strategy: str, **fields) -> dict:
 
 def _drive(intrinsic: dict) -> dict:
     return {
-        "modifiers": {},
-        "extrinsic": {"type": "multiplicative", "base": 1.0, "bars": ["energy"], "apply_modifiers": []},
+        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * bar.energy"}],
         "intrinsic": intrinsic,
         "shaping": [],
-        "composition": {"normalize": False, "clip": None},
     }
 
 
@@ -75,10 +73,10 @@ def _training(**exploration) -> dict:
 )
 def test_drive_refuses_non_finite_provider_parameter(strategy, block, field, value):
     document = _drive(_intrinsic(strategy))
-    DriveAsCodeConfig.model_validate(document)
+    DriveConfig.model_validate(document)
     document["intrinsic"][block][field] = value
     with pytest.raises(ValidationError, match=rf"{block}\.{field}\n\s+Input should be a finite number"):
-        DriveAsCodeConfig.model_validate(document)
+        DriveConfig.model_validate(document)
 
 
 # --- 2. unknown key inside the selected provider block ----------------------------------------
@@ -96,10 +94,10 @@ def test_drive_refuses_non_finite_provider_parameter(strategy, block, field, val
 )
 def test_drive_refuses_unknown_key_in_selected_provider_block(strategy, block):
     document = _drive(_intrinsic(strategy))
-    DriveAsCodeConfig.model_validate(document)
+    DriveConfig.model_validate(document)
     document["intrinsic"][block]["max_pending_rows"] = 32
     with pytest.raises(ValidationError, match=rf"{block}\.max_pending_rows\n\s+Extra inputs are not permitted"):
-        DriveAsCodeConfig.model_validate(document)
+        DriveConfig.model_validate(document)
 
 
 # --- 3. intrinsic DTO -------------------------------------------------------------------------
@@ -124,14 +122,14 @@ def test_unknown_intrinsic_strategy_refused(strategy):
 
 
 @pytest.mark.parametrize("strategy", CURIOSITY)
-def test_curiosity_variant_requires_apply_modifiers(strategy):
+def test_curiosity_variant_requires_weight(strategy):
     document = _intrinsic(strategy)
-    del document["apply_modifiers"]
-    with pytest.raises(ValidationError, match=r"apply_modifiers\n\s+Field required"):
+    del document["weight"]
+    with pytest.raises(ValidationError, match=r"weight\n\s+Field required"):
         INTRINSIC_CONFIG_ADAPTER.validate_python(document)
 
 
-@pytest.mark.parametrize("extra", ["provider_parameter_source", "max_steps_per_episode", "weight"])
+@pytest.mark.parametrize("extra", ["provider_parameter_source", "max_steps_per_episode", "apply_modifiers"])
 @pytest.mark.parametrize("strategy", CURIOSITY)
 def test_curiosity_variant_refuses_extra_top_level_field(strategy, extra):
     document = _intrinsic(strategy)
@@ -169,7 +167,7 @@ def test_epsilon_schedule_moves_identity(strategy, field, value):
 
 @pytest.mark.parametrize(
     "field,value",
-    [("initial_weight", 0.7), ("base_weight", 0.2), ("apply_modifiers", ["energy_crisis"])],
+    [("initial_weight", 0.7), ("base_weight", 0.2), ("weight", "where(bar.energy >= 0.2, 1.0, 0.0)")],
 )
 @pytest.mark.parametrize("strategy", CURIOSITY)
 def test_drive_weights_and_modifiers_move_identity(strategy, field, value):

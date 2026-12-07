@@ -323,7 +323,7 @@ def aspatial_env(
     # An approach reward has no distance to close without positions and is refused there.
     drive_path = level_dir / "drive.yaml"
     drive_data = yaml.safe_load(drive_path.read_text())
-    drive_data["drive"]["shaping"] = [bonus for bonus in drive_data["drive"]["shaping"] if bonus["type"] != "approach_reward"]
+    drive_data["drive"]["shaping"] = [term for term in drive_data["drive"]["shaping"] if "distance_to_affordance" not in term["value"]]
     drive_path.write_text(yaml.safe_dump(drive_data, sort_keys=False))
 
     universe = compile_universe(aspatial_config_path)

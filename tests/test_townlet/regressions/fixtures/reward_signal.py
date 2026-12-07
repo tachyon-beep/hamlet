@@ -5,16 +5,10 @@ from pathlib import Path
 import yaml
 
 
-def author_test_extrinsic(pack: Path, reward: float) -> dict[str, object]:
-    """Keep the ordinary constant strategy, and feed large witnesses through VFS."""
+def author_test_extrinsic(pack: Path, reward: float) -> list[dict[str, object]]:
+    """A constant step term, with large witnesses fed through VFS."""
     if abs(reward) <= 2**24:
-        return {
-            "type": "constant_base_with_shaped_bonus",
-            "base_reward": reward,
-            "bar_bonuses": [],
-            "variable_bonuses": [],
-            "apply_modifiers": [],
-        }
+        return [{"id": "alive", "kind": "step", "when": "true", "value": repr(float(reward))}]
     variable = "learner_reward_signal"
     path = pack / "variables.yaml"
     document = yaml.safe_load(path.read_text())
@@ -33,4 +27,4 @@ def author_test_extrinsic(pack: Path, reward: float) -> dict[str, object]:
         }
     )
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    return {"type": "vfs_variable", "variable": variable, "apply_modifiers": []}
+    return [{"id": variable, "kind": "step", "when": "true", "value": variable}]

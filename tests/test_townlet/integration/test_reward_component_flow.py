@@ -1,4 +1,4 @@
-"""Integration tests for the live DAC component ledger."""
+"""Integration tests for the live reward component ledger."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class TestRewardComponentFlow:
         return before, tick, rig.population.current_obs.clone()
 
     def test_dac_returns_components(self, training_step):
-        """DACEngine.calculate_rewards returns component dict via info."""
+        """The compiled reward program's components reach the info dict."""
         _, tick, _ = training_step
         info = tick.info
 
@@ -45,7 +45,7 @@ class TestRewardComponentFlow:
         assert info["intrinsic_weight"].shape == (2,), "intrinsic_weight should match num_agents"
 
     def test_intrinsic_raw_in_components(self, rnd_training_parent):
-        """The real DAC exposes raw novelty for every live lane."""
+        """The compiled reward program exposes raw novelty for every live lane."""
         rig = rnd_training_parent(num_agents=2, feature_dim=64, batch_size=32)
         with observe_environment_steps(rig.env) as ticks:
             rig.population.step_population(rig.env)

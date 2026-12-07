@@ -1,0 +1,17 @@
+drive:
+  # The potential recipe in docs/config-schemas/drive.md: policy-invariant shaping toward EAT.
+  # It pays gamma * Phi(s') - Phi(s), with gamma this level's learner.algorithm.gamma and
+  # Phi(s') := 0 on the transition a terminal ends. It has its own level so that L0_recipes'
+  # ledgers do not move. tests/test_townlet/integration/test_drive_recipes.py steps it.
+  extrinsic:
+  - id: rich_reward
+    kind: terminal
+    terminal: rich
+    when: 'true'
+    value: '1.0'
+  shaping:
+  - id: toward_eat
+    kind: potential
+    value: '-distance_to_affordance("EAT")'
+  intrinsic:
+    strategy: none

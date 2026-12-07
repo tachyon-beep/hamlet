@@ -1,0 +1,46 @@
+affordances:
+  version: "1.0"
+
+  affordances:
+    - name: EAT
+      interaction_type: instant
+      costs: {}
+      costs_per_tick: {}
+      interactions:
+        on_start:
+          - modify: "bar.energy"
+            value: "bar.energy + 0.05"
+        per_tick: []
+        on_completion: []
+      available_when: "true"
+      opening_hours:
+        enabled: false
+
+    - name: SLEEP
+      interaction_type: multi_tick
+      duration_ticks: 3
+      costs: {}
+      costs_per_tick: {}
+      interactions:
+        on_start: []
+        per_tick: []
+        on_completion: []
+      available_when: "true"
+      opening_hours:
+        enabled: false
+
+    - name: WORK
+      interaction_type: instant
+      costs: {}
+      costs_per_tick: {}
+      interactions:
+        on_start:
+          - modify: "bar.money"
+            value: "bar.money + 1.0"
+        per_tick: []
+        on_completion: []
+      available_when: "true"
+      opening_hours:
+        enabled: false
+
+  modulations: []

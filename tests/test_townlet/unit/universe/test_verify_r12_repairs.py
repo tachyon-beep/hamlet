@@ -444,7 +444,7 @@ _ASPATIAL_VARIABLE = (
     [
         ("scalar", 0.0, 'distance_to_affordance("Bed")'),
         ("bool", "false", 'in_range("Bed", 1.0)'),
-        ("scalar", 0.0, 'bar.energy + distance_to_affordance("Bed", "euclidean")'),
+        ("scalar", 0.0, 'bar.energy + distance_to_affordance("Bed")'),
     ],
 )
 def test_aspatial_position_function_in_a_variable_refuses_at_its_expression(
@@ -484,19 +484,21 @@ def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> No
 # --- P3(b): reference refusals locate the exact child key, not the parent mapping -------
 
 
-def test_p3b_dac_modifier_bar_refusal_points_at_the_bar_line(tmp_path: Path) -> None:
+def test_p3b_drive_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, "drive.yaml", "    energy_crisis:\n      bar: energy", "    energy_crisis:\n      bar: nosuch")
-    error = _refused(pack, L1, ErrorCode.DAC_REF_UNDEFINED_MODIFIER_BAR, "drive.yaml")
-    assert _located_line(pack, error, ErrorCode.DAC_REF_UNDEFINED_MODIFIER_BAR) == "bar: nosuch"
+    _edit(pack, "drive.yaml", "weight: 'where(bar.energy >= 0.2", "weight: 'where(bar.nosuch >= 0.2")
+    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "drive.yaml")
+    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: 'where(bar.nosuch >= 0.2, 1.0, 0.0)'"
 
 
-def test_p3b_dac_shaping_refusal_is_exact_when_the_reference_is_not_the_first_child(tmp_path: Path) -> None:
-    """`target_affordance` is the third key of its shaping entry; the parent lookup was two lines up."""
+def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(tmp_path: Path) -> None:
+    """`value` is the fourth key of its term; a parent lookup would point at the term's `id` line."""
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, "drive.yaml", "target_affordance: EAT", "target_affordance: NOPE")
-    error = _refused(pack, L1, ErrorCode.DAC_REF_UNDEFINED_APPROACH_AFFORDANCE, "drive.yaml")
-    assert _located_line(pack, error, ErrorCode.DAC_REF_UNDEFINED_APPROACH_AFFORDANCE) == "target_affordance: NOPE"
+    _edit(pack, "drive.yaml", 'distance_to_affordance("EAT")', 'distance_to_affordance("NOPE")')
+    error = _refused(pack, L1, ErrorCode.EXPRESSION_AFFORDANCE_UNKNOWN, "drive.yaml")
+    assert _located_line(pack, error, ErrorCode.EXPRESSION_AFFORDANCE_UNKNOWN).startswith(
+        'value: \'clamp(0.01 * (1.0 - distance_to_affordance("NOPE")'
+    )
 
 
 def test_p3b_clock_reference_refusal_points_at_the_period_of_line(tmp_path: Path) -> None:

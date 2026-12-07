@@ -8,13 +8,13 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import expression_context
-from townlet.config.drive_as_code import TerminalRewardConfig
 from townlet.config.terminals_config import TerminalConditionsConfig, TerminalConfig, TerminalsConfig
 from townlet.config.variables_config import VariableDeclaration
-from townlet.universe.compilers.expressions import resolve_expressions
+from townlet.universe.compilers.expressions import level_namespace, resolve_expressions
 from townlet.universe.raw_configs_v21 import RawConfigsV21
-from townlet.vfs.namespace import TERMINAL_PREDICATE
+from townlet.vfs.namespace import REWARD_TERM, TERMINAL_PREDICATE
 from townlet.world.expression.ast_nodes import OperatorType
+from townlet.world.expression.checked import Origin, check_expr
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, VectorTypes
@@ -94,7 +94,6 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             "terminals": TerminalsConfig(
                 terminals=TerminalConditionsConfig(conditions=[TerminalConfig(id="goal", when=predicate, outcome="success")])
             ),
-            "drive": level.drive.model_copy(update={"terminal_rewards": [TerminalRewardConfig(terminal="goal", value=reward)]}),
         },
     )
     new_variables = [
@@ -144,8 +143,9 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
         )
         return Evaluator(frame, context).settled(ast)
 
-    for key in (f"levels/{_LEVEL}/terminals:conditions[0].when", f"levels/{_LEVEL}/drive:terminal_rewards[0].value"):
-        ast = sites[key].ast
+    # The terminal term's value is checked where the drive is lowered, in the drive term context.
+    paid = check_expr(reward, Origin(Path("."), 1, 1, "drive:extrinsic[1].value"), REWARD_TERM, level_namespace(raw, _LEVEL))
+    for ast in (sites[f"levels/{_LEVEL}/terminals:conditions[0].when"].ast, paid.ast):
         alone = torch.cat([evaluate(slice(i, i + 1), ast) for i in range(worlds)])
         batch = evaluate(slice(None), ast)
         assert batch.shape == (worlds,)

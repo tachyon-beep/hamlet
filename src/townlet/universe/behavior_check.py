@@ -47,9 +47,9 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
         vfs_random=env.vfs_random_state(),
         revision=env._world_revision,
         item_vfs=env.vfs_registry.item_vfs,
-        terminal=(env._terminal_winner, env._terminal_reward),
+        terminal=env._terminal_winner,
         reward_components=env._last_reward_components,
-        interactions=env._action_executor.completed_interactions,
+        interactions=env._action_executor.completed_slot,
         affordance_gate=(env._affordance_gate_hour, env._affordance_gate_values),
     )
     if env.vfs_evaluator is not None and (history := env.vfs_evaluator._history) is not None:

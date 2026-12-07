@@ -13,7 +13,8 @@ Pre-release, version 0.2.0.
   `CompiledUniverse`.
 - A vectorized PyTorch runtime: N independent worlds per batch, token observations, grid,
   N-dimensional, continuous and aspatial substrates, and partial observability.
-- Declarative rewards (drive as code) with extrinsic, intrinsic and shaping terms.
+- Declarative rewards: a level's drive is authored as expression terms (extrinsic, shaping and a
+  weighted intrinsic term), compiled to a reward program.
 - DQN-family learners with feedforward, token-set and recurrent brains, checkpointing with
   exact resume, and a live Vue viewer.
 - Requires Python 3.14 or newer; built against PyTorch 2.15.
@@ -32,6 +33,31 @@ Pre-release, version 0.2.0.
 - A level family (curriculum, bars, affordances, terminals, drive, arena, learner, evaluation and
   item appearance) may be declared once at pack scope, as the brain already could. A level that
   declares its own replaces it whole. `run` stays per level.
+- The drive's `composition` block (normalize and clip) is removed; no shipped pack used it. The
+  reward ledger's composition component remains and carries only the float32 rounding of the
+  delivered reward.
+- New expression functions: `completed("NAME")` and `interacted("NAME")` read this step's
+  interactions per world, and `fraction(bar.m)` normalises a meter by its declared bounds.
+  `distance_to_affordance`, `in_range` and `direction_to_affordance` measure with the substrate's
+  declared metric and boundary (shortest path across a `wrap` axis); their metric argument is gone.
+- Each level's drive compiles to a reward program carried in the compiled universe and checked on
+  load; the runtime evaluates it once per step. A non-finite reward names the term that produced it.
+- The drive is authored as reward terms. `extrinsic` and `shaping` are lists of terms, each with an
+  `id`, a `kind` (`step` pays on live non-ending steps, `terminal` on the step its named terminal
+  wins), a boolean `when` and a numeric `value`, all written in the expression language. The
+  intrinsic term declares its curiosity provider, a `base_weight` and a `weight` expression. The
+  extrinsic strategies, shaping types, modifier tables and `terminal_rewards` are removed: each is
+  now a recipe written as terms (see `docs/config-schemas/drive.md`). Old-shape drives are refused
+  where they are declared.
+- Potential-based shaping: a `kind: potential` shaping term declares Φ as an expression and pays
+  γ·Φ(s′) − Φ(s), with Φ(s′) taken as 0 on any terminal (lethal included), so the shaping leaves the
+  optimal policy unchanged. γ is the level learner's `learner.algorithm.gamma`, bound at compile.
+- Dependencies raised to their latest stable releases. Frontend npm overrides take `glob` 15 and
+  `minimatch` 11, clearing two moderate advisories; CI uses `astral-sh/setup-uv` v10.4.2.
+- The live viewer receives canonical action names beside the display labels, so a pack that renames an
+  action (INTERACT included) keeps the aspatial view's affordance column.
+- `docs/concepts-index.md` maps each mechanic that folded into the general language to how it is
+  written now and the test that proves it.
 - Training runs on CUDA when a GPU is present, and seeded runs repeat bit for bit on CPU and on CUDA.
 
 Development before this release is recorded in git history.

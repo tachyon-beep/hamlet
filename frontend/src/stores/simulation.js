@@ -88,6 +88,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   // Q-values and affordance stats (for agent behavior panel)
   const actionLabels = ref({})  // Dynamic action labels (received at connection time)
+  const actionNames = ref({})  // Canonical action names (received at connection time); labels may be renamed
   const qValues = ref([])  // Q-values for all actions (dynamic length based on action space)
   const actionMasks = ref([])  // Which actions are valid (dynamic length)
   const affordanceStats = ref([])  // Affordance interaction counts
@@ -254,6 +255,9 @@ export const useSimulationStore = defineStore('simulation', () => {
       case 'connected':
         availableModels.value = message.available_models || []
         // Capture dynamic action labels (static for session)
+        if (message.action_names) {
+          actionNames.value = message.action_names
+        }
         if (message.action_labels) {
           actionLabels.value = message.action_labels
         }
@@ -615,6 +619,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     rndMetrics,
     transitionData,
     actionLabels,
+    actionNames,
     qValues,
     actionMasks,
     affordanceStats,

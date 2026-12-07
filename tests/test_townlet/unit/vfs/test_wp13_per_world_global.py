@@ -71,7 +71,8 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
 
     drive_path = pack / "levels" / LEVEL / "drive.yaml"
     drive = _yaml(drive_path)
-    drive["drive"]["extrinsic"]["variable_bonuses"] = [{"variable": "visits", "weight": 1.0}]
+    # The witness pays 0.5 * hidden_score; this pack pays the visits alone.
+    drive["drive"]["extrinsic"][0]["value"] = "0.0 + 1.0 * visits"
     _write(drive_path, drive)
 
     if rules is not None:

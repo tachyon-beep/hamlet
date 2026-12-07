@@ -41,7 +41,7 @@ def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_
     env = parent.env
     bindings = env.token_spec.get_type("variable_element").slot_bindings
     assert [binding.filler_ref for binding in bindings] == ["public_state"]
-    assert universe.get_level(LEVEL).drive.extrinsic.variable_bonuses[0].variable == "hidden_score"
+    assert [term.value for term in universe.get_level(LEVEL).drive.extrinsic] == ["0.0 + 0.5 * hidden_score"]
     for episode in range(2):
         parent.enter(batch=episode)
         observations = parent.record.observation

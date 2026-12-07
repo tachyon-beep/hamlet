@@ -1,24 +1,14 @@
 drive:
-  modifiers:
-    neutral:
-      bar: energy
-      ranges:
-      - name: range_0
-        min: 0.0
-        max: 1.0
-        multiplier: 1.0
   extrinsic:
-    # The reward is the declared variable itself: c = (a + 5) * 2 = 30 with a = 10.
-    type: vfs_variable
-    variable: c
-    apply_modifiers: []
+  # The reward is the declared variable itself: c = (a + 5) * 2 = 30 with a = 10.
+  - id: c
+    kind: step
+    when: 'true'
+    value: 'c'
+  shaping:
+  - id: approach_food
+    kind: step
+    when: 'true'
+    value: 'clamp(0.01 * (1.0 - distance_to_affordance("FOOD") / 5.0), 0.0, 0.01)'
   intrinsic:
     strategy: none
-  shaping:
-  - type: approach_reward
-    weight: 0.01
-    target_affordance: FOOD
-    max_distance: 5.0
-  composition:
-    normalize: false
-    clip: null

@@ -38,7 +38,7 @@ def test_malformed_fragmented_item_profile_reports_its_own_origin(tmp_path, file
     assert issue.location == f"{malformed}:3"
 
 
-def test_affordance_reward_reader_refuses_without_an_explicit_reduction(tmp_path):
+def test_affordance_scope_variable_refuses_in_a_drive_term(tmp_path):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack)
     variable_path = pack / "variables.yaml"
@@ -59,12 +59,13 @@ def test_affordance_reward_reader_refuses_without_an_explicit_reduction(tmp_path
     variable_path.write_text(yaml.safe_dump(variables))
     drive_path = pack / "levels" / LEVEL / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["extrinsic"]["variable_bonuses"] = [dict(variable="score", weight=1.0)]
+    drive["drive"]["extrinsic"][0]["value"] = "1.0 * score"
     drive_path.write_text(yaml.safe_dump(drive))
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    issue = next(issue for issue in caught.value.issues if "ordinary reward reduction" in issue.message)
+    issue = next(issue for issue in caught.value.issues if "'score'" in issue.message)
     assert issue.location.startswith(f"{drive_path}:")
+    assert "drive:extrinsic[0].value" in issue.message
 
 
 def test_semantics_of_loaded_declarations_do_not_recheck_transport_files(tmp_path: Path) -> None:
@@ -160,18 +161,23 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
     assert ".yaml" not in issue.message
 
 
-def test_nested_dac_reference_uses_relocated_entry_origin(tmp_path: Path) -> None:
+def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
+    from townlet.universe.compilers.rewards import lower_rewards
+    from townlet.universe.compilers.terminals import CompiledTerminals, lower_lethal_bounds
+
     raw = load_v21_configs(PACK)
-    raw.levels[LEVEL].drive.extrinsic.bar_bonuses[0].bar = "unknown_bar"
+    raw.levels[LEVEL].drive.extrinsic[0].value = "1.0 * bar.unknown_bar"
     origin = tmp_path / "levels" / LEVEL / "rewards" / "objective.yml"
     source_map = SourceMap()
-    source_map.record(f"levels/{LEVEL}/drive:extrinsic.bar_bonuses[0]", origin, 29)
+    source_map.record(f"levels/{LEVEL}/drive:extrinsic[0].value", origin, 29)
+    terminals = CompiledTerminals(tuple(lower_lethal_bounds(raw.levels[LEVEL].bars.meters)))
 
     with pytest.raises(CompilationError) as caught:
-        resolve_references(raw, build_symbol_table(raw), PACK, source_map)
+        lower_rewards(raw, LEVEL, terminals, source_map=source_map)
 
-    issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.DAC_REF_UNDEFINED_BAR_BONUS_BAR)
+    issue = next(issue for issue in caught.value.issues if "unknown_bar" in issue.message)
     assert issue.location == f"{origin}:29"
+    assert f"levels/{LEVEL}/drive:extrinsic[0].value" in issue.message
 
 
 def test_item_appearance_reference_uses_relocated_family_origin(tmp_path: Path) -> None:
@@ -246,7 +252,7 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
     assert [issue.location for issue in caught.value.issues] == origins
 
 
-@pytest.mark.parametrize("failure", ["limit", "vocabulary", "affordance_meter", "dac_reference"])
+@pytest.mark.parametrize("failure", ["limit", "vocabulary", "affordance_meter", "drive_term"])
 def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: Path, monkeypatch, failure: str) -> None:
     config_dir = tmp_path / "relocated_pack"
     shutil.copytree(PACK, config_dir)
@@ -272,10 +278,10 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
         path.write_text(yaml.safe_dump(document, sort_keys=False))
     else:
         family = "drive"
-        code = ErrorCode.DAC_REF_UNDEFINED_BAR_BONUS_BAR
+        code = ErrorCode.DRIVE_TERM
         path = level_dir / "drive.yaml"
         document = yaml.safe_load(path.read_text())
-        document["drive"]["extrinsic"]["bar_bonuses"][0]["bar"] = "unknown_meter"
+        document["drive"]["extrinsic"][0]["value"] = "1.0 * bar.unknown_meter"
         path.write_text(yaml.safe_dump(document, sort_keys=False))
 
     relocated_environment = config_dir / "vocabulary" / "world.yml"

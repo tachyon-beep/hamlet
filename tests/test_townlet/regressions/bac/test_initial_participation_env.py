@@ -314,7 +314,6 @@ def witness(rig: ComponentPopulation) -> dict[str, Any]:
         ),
         "tick_hour": (env.global_tick, env.time_of_day),
         "vfs": owned(env._current_vfs_state()),
-        "history": owned((env._last_affordances, env._affordance_streaks, env._affordances_seen, env._unique_affordances_count)),
         "interactions": owned((env.interaction_progress, env.last_interaction_affordance, env.last_interaction_position)),
         "reward_cache": owned(env._last_reward_components),
         "q": owned(rig.q.state_dict()),

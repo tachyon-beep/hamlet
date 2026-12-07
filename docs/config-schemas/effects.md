@@ -32,8 +32,8 @@
 > - **✅ Position: `distance_to_affordance`, `in_range`, `direction_to_affordance`** evaluate
 >   per agent. The environment hands every effect tick the agent positions, the deployed
 >   affordance positions and the substrate. An undeployed affordance is at distance `inf`.
->   These functions take their own `"manhattan"`/`"euclidean"` argument (default manhattan);
->   they do not read the stratum's `distance_metric`.
+>   They measure with the substrate's declared `distance_metric` and boundary (the shortest
+>   path around a `wrap` axis) and take no metric argument.
 > - Inside an interaction pipeline (`affordances.yaml`, `items.yaml`) position reads still
 >   raise at runtime: the affordance engine passes no positions, and the item handler passes
 >   only agent positions (so `spawn_item position: self` from a carried item is its holder's).

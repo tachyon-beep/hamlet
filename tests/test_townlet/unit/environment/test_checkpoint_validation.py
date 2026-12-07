@@ -44,7 +44,7 @@ class TestActionLabelLoading:
                 1: "STARBOARD",  # Custom name for RIGHT
                 2: "AFT",  # Custom name for DOWN
                 3: "FORE",  # Custom name for UP
-                4: "INTERACT",
+                4: "USE",  # A pack may relabel INTERACT; its canonical name stays
                 5: "WAIT",
             }
         }
@@ -67,6 +67,10 @@ class TestActionLabelLoading:
         assert "STARBOARD" in label_values, "Custom label 'STARBOARD' should be loaded"
         assert "AFT" in label_values, "Custom label 'AFT' should be loaded"
         assert "FORE" in label_values, "Custom label 'FORE' should be loaded"
+        # Canonical names are untouched by labels; the viewer keys INTERACT on them.
+        assert env.get_action_label_names()[4] == "USE"
+        assert env.get_action_names()[4] == "INTERACT"
+        assert env.get_action_names() == {action.id: action.name for action in env.level.action_metadata.actions}
 
     def test_default_action_labels_when_no_config(self, cpu_device, test_config_pack_path):
         """Should use default 'gaming' preset when no action_labels.yaml exists."""

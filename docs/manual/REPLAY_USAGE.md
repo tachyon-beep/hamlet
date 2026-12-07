@@ -148,6 +148,11 @@ Only rank-2 grids send drawable grid frames. Walls are zero-based `[x, y]`
 pairs in `grid.blocked`, with x increasing rightward and y downward. An
 open grid sends an empty array. Other substrates send `grid: null`. The
 aspatial view still receives meters, affordances, and the last action.
+
+Live `connected` also carries two maps keyed by action index:
+`action_labels`, the display labels (a pack may rename any action, INTERACT
+included), and `action_names`, the canonical names. The viewer shows labels
+and keys engine actions such as INTERACT on the canonical names.
 Live and replay share `step_reward` and `temporal`. Replay's step reward is
 the recorded delivered reward. Unrecorded temporal readings and progress
 toward an unknown episode cap are `null`. Replay adds `replay_metadata`.

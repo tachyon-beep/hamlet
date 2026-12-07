@@ -51,7 +51,14 @@ def test_approach_reward_uses_grid_metric_across_seams(tmp_path, rank, metric, b
         add_depth(spec, 4)
     pack = pack_at(tmp_path, spec, rank)
     with edit(pack / f"levels/{LEVEL}/drive.yaml") as doc:
-        doc["drive"]["shaping"] = [{"type": "approach_reward", "weight": 1.0, "target_affordance": "energy_station", "max_distance": 20}]
+        doc["drive"]["shaping"] = [
+            {
+                "id": "approach",
+                "kind": "step",
+                "when": "true",
+                "value": 'clamp(1.0 * (1.0 - distance_to_affordance("energy_station") / 20.0), 0.0, 1.0)',
+            }
+        ]
     env, step = session(pack)
     station = env.affordance_layout["energy_station"][0]
     assert station.tolist() == [0] * rank

@@ -7,15 +7,16 @@
 
 **Deep reinforcement-learning environments written as configuration.**
 
-Townlet lets you describe an RL environment in YAML (its world variables, spatial topology,
-meters, actions, affordances, effects, items and reward function), compile it into a single
-hash-stamped `CompiledUniverse`, and train agents on it with a vectorized PyTorch runtime. It
-runs on CUDA when available and falls back to CPU.
+Townlet turns an idea for a game mechanic into a trainable, reproducible RL environment without
+any Python. You describe the world in YAML: its state, its space, what the agent can do, what
+happens each tick, how an episode ends and what the agent is paid. The compiler checks that
+description and freezes it into one hash-stamped `CompiledUniverse`. A vectorized PyTorch
+runtime then trains agents on it, on CUDA when available and on CPU otherwise.
 
-The aim is authoring. If you have an idea for a game mechanic, you should be able to turn it
-into a running, trainable and reproducible experiment without writing an environment subclass,
-observation-tensor plumbing or reward-function code. Anything that can only be expressed by
-editing Python is treated as a gap in the framework.
+The product is the authoring. If a mechanic can only be expressed by editing Python, that is a
+gap in the framework, and this README lists the known ones. The survival world in
+`configs/default_curriculum` is a demonstration of what can be authored, not the thing being
+built. It is written through the same door as any other pack.
 
 > The repository is called `hamlet`; the Python package it ships is `townlet`. They are the same
 > project.
@@ -25,35 +26,27 @@ editing Python is treated as a gap in the framework.
 Townlet is **pre-release alpha** (version 0.2.0). There is no backwards-compatibility contract:
 removed configuration keys and old artifact versions fail loudly rather than being migrated.
 
-What works today:
+Every capability below carries one of four statuses:
 
-- A compiler that discovers, validates and compiles a config pack into one artifact, with a CLI.
-- Grid (2-D square and 3-D cubic), N-dimensional grid, continuous and aspatial worlds.
-- Declarative meters, affordances, effects, items, typed variables with read/write/exposure
-  policies, and reward functions.
-- Authored episode endings: success and failure terminals with their own terminal rewards.
-- Token-based observations that keep the same type schema across very different worlds, and a
-  brain declared as encoder (`flat_mlp` or `token_set`), optional LSTM memory and a `q` or
-  `dueling_q` head, with a separate learner declaration (DQN or Double DQN, flat or sequential
-  replay).
-- Training with checkpointing and exact resume, a WebSocket inference server and a Vue live viewer.
+| Status | Meaning |
+| --- | --- |
+| **Shipped** | In `src/townlet/`, covered by tests, and usable from a config pack. |
+| **Partial** | In `src/townlet/`, with a stated limit. |
+| **Intended** | Designed or part of the [vision](docs/vision.md), but not in the code. |
+| **Unmeasured** | The mechanism exists, but the claim about its outcome has never been measured. |
 
-What is not finished:
+The short version: the world half is broadly shipped, the brain is declarable as a network and
+a learner, and resume and evaluation work. The live viewer draws 2-D grids and aspatial worlds
+only, and video export 2-D grids only. Several agents sharing one world, action filters for the
+brain and model export are not built. Nobody has yet measured whether training on the shipped
+curriculum beats a constant policy.
 
-- Brain-as-code beyond network selection (cognitive topology, goals, execution graphs) is design
-  only.
-- The live viewer supports fewer spatial modes than the compiler and has known gaps around
-  model readiness, controls and reconnects.
-- A training batch is N independent single-agent worlds. Several agents sharing one world (and
-  the agent, pair and message state that needs) waits on a declarable agents-per-world count.
-- No multi-seed convergence study of the current default scenarios has been published.
-
-See [Vision](docs/vision.md#known-gaps) for the larger gaps.
+The [concept index](docs/concepts-index.md) maps each mechanic that once had its own name to how it is written now.
 
 ## Quick start
 
 Townlet needs Python 3.14 or newer and [uv](https://github.com/astral-sh/uv). The viewer also
-needs Node.js 20.19 or newer (Vite 7).
+needs Node.js 20.19+ or 22.12+.
 
 ```bash
 git clone https://github.com/tachyon-beep/hamlet
@@ -61,50 +54,97 @@ cd hamlet
 uv sync --all-extras --locked
 ```
 
-Validate the demonstration pack without writing a compiled cache:
+### Check and compile a pack
 
 ```bash
+# Compile every level and report errors, without writing a cache
 uv run python -m townlet.universe validate configs/default_curriculum \
     --primary-level L1_full_observability
-```
 
-Compile it and inspect the result:
-
-```bash
+# Compile and cache the artifact, then summarize it (add --format json for the full layout)
 uv run python -m townlet.universe compile configs/default_curriculum \
     --primary-level L1_full_observability
 uv run python -m townlet.universe inspect configs/default_curriculum \
-    --primary-level L1_full_observability --format json
+    --primary-level L1_full_observability
+
+# Step sampled worlds and report actions that are never legal, actions with identical
+# outcomes, terminals that never fire and states with no legal action
+uv run python -m townlet.universe check configs/default_curriculum \
+    --level L0_5_dual_resource --ticks 20 --seed 0
 ```
 
-Train an agent. A run trains several independent worlds in one batch, and you name them in a
-world roster: one ID per world, as many as the level's `run.identity.worlds` (eight for every
-shipped level):
+Compile errors name the file, the line and the field, and give a stable error code. `check`
+reports only what it saw in the sampled ticks; a clean result is not a proof.
+
+### Ask the compiled artifact
+
+Observation width, token counts and the action list differ per level and change as you edit a
+pack. Do not copy them from documentation. Ask the artifact:
+
+```python
+from pathlib import Path
+from townlet.universe.compiler import UniverseCompiler
+
+universe = UniverseCompiler().compile(Path("configs/default_curriculum"),
+                                      primary_level="L1_full_observability")
+level = universe.get_level("L1_full_observability")
+spec = level.token_spec
+print(spec.total_dims)               # width of the flat observation
+print(spec.census)                   # token type -> slot count
+print(level.token_type_schema_hash)  # the transfer contract
+print(level.layout_hash)             # the flat-network contract
+print([a.name for a in level.action_metadata.actions])  # the composed action space
+```
+
+### Train
+
+A run trains several independent worlds in one batch. Name them in a world roster, one ID per
+world, as many as the level's `run.identity.worlds` (eight in every `default_curriculum`
+level):
 
 ```bash
 cat > world-roster.json <<'EOF'
 {"schema": "world-roster-v1", "world_ids": ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"]}
 EOF
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
-    --world-roster world-roster.json --episodes 200 --inference-port 8766
+    --world-roster world-roster.json --episodes 20 --inference-port 8766
 ```
 
-This also starts the WebSocket backend for the viewer on port 8766, the port the viewer connects
-to. `L0_0_minimal` is the smallest level (a 3×3 room with one bed); `L1_full_observability` is the
-full 8×8 survival world. Training runs on CPU when no GPU is present. Without `--episodes`, a run
-uses the level's declared `run.identity.episodes`.
+`L0_0_minimal` is the smallest level: a 3×3 room with one bed, where only energy moves. Twenty
+episodes take about a minute on CPU and run several hundred optimizer updates. The run exits
+when it reaches the episode count. Without `--episodes`, a run uses the level's declared
+`run.identity.episodes` (10,000 for `L0_0_minimal`).
 
-Run outputs (checkpoints with SHA-256 sidecars, a metrics database, TensorBoard logs and a config
-snapshot) go under `runs/<output_subdir>/<timestamp>/`, for example
-`runs/L0_0_minimal/2026-12-07_213045/`. To resume, repeat the command with
-`--checkpoint-dir <run>/checkpoints --metrics-db <run>/metrics.db` and the same roster.
+Outputs go under `runs/<output_subdir>/<timestamp>/`: `checkpoints/` (each checkpoint with a
+SHA-256 sidecar), `metrics.db`, `tensorboard/`, `training.log` and a `config_snapshot/` of the
+pack. Ctrl+C stops gracefully and writes a checkpoint.
 
-To watch, start the viewer in a second terminal and open <http://localhost:5173>:
+### Resume
+
+`--episodes` is the **total** episode count for the run, not the number to add. To continue,
+point at the run and raise the total:
+
+```bash
+uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
+    --world-roster world-roster.json --episodes 40 --inference-port 8766 \
+    --checkpoint-dir runs/L0_0_minimal/<timestamp>/checkpoints \
+    --metrics-db runs/L0_0_minimal/<timestamp>/metrics.db
+```
+
+Repeating the same total loads the checkpoint, trains nothing and exits. Omitting `--episodes`
+on resume continues towards the declared `run.identity.episodes`. Resume refuses if anything
+that defines the world, the reward or the brain has changed; see [Reproducibility](#reproducibility).
+`--rewind-to-sequence N` resumes from an earlier checkpoint and discards everything after it.
+
+### Watch and evaluate
+
+`run_demo.py` also serves the live viewer's WebSocket on `--inference-port`. The viewer
+connects to port 8766. In a second terminal:
 
 ```bash
 cd frontend
 npm ci
-npm run dev
+npm run dev    # then open http://localhost:5173
 ```
 
 To serve a saved run's checkpoints without training:
@@ -116,204 +156,236 @@ uv run python -m townlet.demo.live_inference \
     --config configs/default_curriculum --level L0_0_minimal
 ```
 
-`--port` (default 8766), `--step-delay` and `--episodes` are optional.
+To measure one checkpoint under the level's declared evaluation protocol (in
+`default_curriculum`, a greedy policy on its own seeds) and write per-world survival and reward
+components as JSON:
 
-## Writing a universe
+```bash
+uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0_0_minimal \
+    --checkpoint runs/L0_0_minimal/<timestamp>/checkpoints/run-<id>/checkpoint_ep00002.pt \
+    --episodes 2 --output eval.json
+```
 
-A config pack is a directory of YAML declarations. The compiler identifies each declaration by
-its content, not its filename, and searches nested directories, so the layout below is a
-convention rather than a rule. Declarations under `levels/<level>/` apply to that level; the rest
-apply to the whole pack. A level family declared at pack scope applies to every level that does
-not declare its own, and a level's own declaration replaces it whole: keys are never merged.
+## What you can declare
+
+A config pack is a directory of YAML declarations. The compiler identifies each one by its
+top-level key, not its filename, and searches nested directories. Declarations under
+`levels/<level>/` apply to that level; the rest apply to the whole pack. A level that declares a
+family replaces the pack's version whole; keys are never merged. Every behavioural parameter is
+stated explicitly, and unknown keys are refused. See
+[declarations](docs/config-schemas/declarations.md).
 
 ```text
 configs/default_curriculum/
-  experiment.yaml       # declared levels and experiment identity
-  stratum.yaml          # kind of space and movement, shared by every level
-  environment.yaml      # meter types and affordance vocabulary
-  actions.yaml          # custom actions, writes and labels
-  brain.yaml            # network: encoder, memory and head
-  variables.yaml        # typed state, access policies and item profiles
-  items.yaml            # optional item catalog
-  effects.yaml          # optional effect catalog
-  transition_rules.yaml # optional per-tick transition rules
-  arena.yaml            # extent, boundaries, affordance placement and spawn (spatial levels)
-  bars.yaml             # meters, bounds and cascades
-  affordances.yaml      # costs, interactions, opening hours and availability
-  drive.yaml            # reward function
-  learner.yaml          # algorithm, optimizer, loss, replay, update and behaviour
-  evaluation.yaml       # held-out evaluation protocol
+  experiment.yaml   stratum.yaml   environment.yaml   actions.yaml   variables.yaml
+  brain.yaml        items.yaml     effects.yaml       arena.yaml     bars.yaml
+  affordances.yaml  drive.yaml     learner.yaml       evaluation.yaml
   levels/<level>/
-    curriculum.yaml     # episode time limit, enabled actions/affordances, vision and clock
-    run.yaml            # seed, world count, episode horizon and output settings
-    arena.yaml, bars.yaml, drive.yaml, ...   # only where this level differs from the pack
+    curriculum.yaml   # time limit, enabled actions and affordances, vision, clock
+    run.yaml          # seed, world count, episode horizon, checkpoints, recording
+    ...               # any family this level replaces (arena, bars, drive, terminals, ...)
 ```
 
-A pack must declare experiment, stratum, environment, actions, brain and variables. Every level
-needs curriculum, bars, affordances, drive, learner, run and evaluation, and a spatial level also
-needs an arena, each either declared by the level or inherited whole from pack scope. `run` is
-always the level's own, because it names the level's launch identity and output. Every
-behavioural parameter has to be stated explicitly: there are no hidden defaults, and unknown keys
-are rejected. See [declarations](docs/config-schemas/declarations.md).
+### The compiler
 
-The demonstration pack in `configs/default_curriculum` is a small survival world with eight
-meters and fourteen affordances, in five levels: `L0_0_minimal` (3×3, one bed, only energy
-moves), `L0_5_dual_resource` (7×7, four affordances), `L1_full_observability` (8×8, everything),
-`L2_partial_observability` (the agent sees only nearby cells) and `L3_temporal_mechanics` (a
-24-tick day/night cycle). It is an example of what can be built, not a limit on it.
+| Capability | Status | What it does |
+| --- | --- | --- |
+| `validate`, `compile`, `inspect` | Shipped | Discover, check and compile a pack; cache and summarize the artifact. CI runs `validate` over every shipped pack. |
+| `check` | Shipped | Sample worlds and report never-legal actions, indistinguishable actions, never-fired terminals and dead ends. Sampling only. |
+| One artifact per pack | Intended | Today `compile` needs an explicit `--primary-level` and caches one artifact per level. |
 
 ### Space
 
-The pack's `stratum.yaml` fixes the kind of space and how agents move:
+| Capability | Status | What it does |
+| --- | --- | --- |
+| Substrates | Shipped | `grid` (2-D square, or 3-D with `topology: cubic`), `gridnd` (4 to 8 dimensions), `continuous` (1 to 3), `continuousnd` (4 to 8) and `aspatial`. Manhattan, Euclidean or Chebyshev distance. The pack's `stratum` fixes the kind of space and the movement vocabulary. |
+| Arenas | Shipped | Each spatial level declares its extent, `clamp`/`wrap`/`bounce`/`sticky` boundaries, blocked cells or a character map, zones, affordance placement (random or fixed, resampled per episode or not) and spawn. |
+| Walls in the observation | Intended | Walls are enforced through action masks. There is no wall or structure token, so an agent does not observe them directly. |
+| Mixed discrete and continuous axes | Intended | Every axis of a substrate is the same kind. |
+| Authored position writes | Intended | No action or effect can move an agent to a declared position (a lift, a teleport). |
+
+Changing the kind of space is a config edit: `configs/test/gridnd_4d_pack` runs meters and
+affordances on a four-dimensional grid, and its movement actions (`DIM0_NEG` to `DIM3_POS`)
+follow from the declared dimensionality. See [Strata](docs/architecture/STRATA.md).
+
+### State, expressions and dynamics
+
+| Capability | Status | What it does |
+| --- | --- | --- |
+| Variables | Shipped | Typed state (`scalar`, `bool`, integer and float vectors, references) with a scope (`global`, `agent`, `item`, `affordance`), lifetime, initial value or defining expression, normalization and an access policy: `readable_by`, `writable_by`, `exposed_to`. |
+| Expressions | Shipped | One checked language for every expression in a pack: math, statistics, masks, history (`lag`, `delta`, `ema`, edge detectors), reproducible random draws, spatial and affordance functions. |
+| Transition rules | Shipped | Per-tick writes to variables or meters at a declared phase. No shipped level uses one yet. |
+| Several agents in one world | Intended | A batch is N independent single-agent worlds, so `global` means one value per world. Agents per world is not declarable, and nor is communication. `configs/L5_multi_agent` runs as independent worlds. |
+| Variables created at run time | Intended | Every variable is fixed at compile time. |
+
+Each name has one spelling: a bare `x` is a registry variable, `bar.m` is a meter and `item.x` is
+the bound item's state. Any other spelling is refused at compile time, naming the accepted one.
+A variable reaches the observation only if it declares `exposed_to: [agent]`. This one, from the
+demonstration pack, is a day clock the agent sees as a sine/cosine pair:
 
 ```yaml
-stratum:
-  substrate:
-    type: grid
-    grid:
-      topology: square
-      distance_metric: manhattan
-      diagonals: true
-  temporal_support: enabled
-```
-
-Each spatial level then declares its geometry in `arena.yaml`. An excerpt from
-`L0_5_dual_resource`:
-
-```yaml
-arena:
-  blocked: []
-  axes: [{size: 7, boundary: clamp}, {size: 7, boundary: clamp}]
-  zones: {}
-  placement:
-    resample: every_episode
-    affordances:
-      EAT: {type: random, zone: null}
-      SLEEP: {type: random, zone: null}
-      # …
-  spawn: {type: random, zone: null, avoid_affordances: true}
-```
-
-Other substrate types are `gridnd` (4 to 8 dimensions), `continuous`, `continuousnd` and
-`aspatial`. Boundaries can clamp, wrap, bounce or stick, and distances can be Manhattan,
-Euclidean or Chebyshev. In August 2026 the survival rules were moved onto a six-dimensional
-grid by editing configuration alone; `configs/test/gridnd_4d_pack` is a shipped four-dimensional
-example. See [Strata](docs/architecture/STRATA.md).
-
-### State
-
-Variables are declared with a scope (`global`, `agent`, `item` or `affordance`), type, lifetime,
-initial value and explicit access policy. A training batch is N independent single-agent worlds,
-so `global` means one value per world. This variable is readable and writable only by the engine
-and is never shown to the agent:
-
-```yaml
-- id: hidden_score
-  scope: agent
+- id: day_phase
+  scope: global
   type: scalar
   lifetime: episode
-  semantic_type: custom
-  readable_by: [engine]
+  semantic_type: temporal
+  readable_by: [engine, agent]
   writable_by: [engine]
-  exposed_to: []
-  initial_value: 2.0
+  exposed_to: [agent]
+  expression: tick
+  normalization: {kind: cyclical_sin_cos, period: 24}
+  initial_value: 0.0
 ```
 
-Reading and observing are separate: a variable is only in the observation when it declares
-`exposed_to: [agent]`. These policies control what the agent can read and observe, but they do not
-make hidden state secret. A reward that depends on a hidden value can still leak information about
-it. See [variables](docs/config-schemas/variables.md).
+Access policies decide what the agent reads and observes. They do not make hidden state secret: a
+reward that depends on a hidden value can still leak it. See
+[variables](docs/config-schemas/variables.md), [expressions](docs/config-schemas/expressions.md)
+and [transition rules](docs/config-schemas/transition_rules.md).
 
-### Expressions and transition rules
+### World content
 
-Variable expressions, action writes, transition rules, effects and item spawn rules share one
-expression language with one way to name each thing: a bare `x` is a registry variable, `bar.m`
-is a meter and `item.x` is the state of the bound item. Any other spelling is refused at compile
-time with the accepted one named. Expressions can read history (`lag`, `delta`, `ema`,
-`moving_average`, edge detectors), draw reproducible randomness (`uniform`, `normal_dist`, a pure
-function of seed, episode, tick, site and world) and measure distances to affordances.
-Pack-level `transition_rules` write variables or meters at a declared phase each tick. See
-[expressions](docs/config-schemas/expressions.md) and
-[transition rules](docs/config-schemas/transition_rules.md).
+| Capability | Status | What it does |
+| --- | --- | --- |
+| Meters | Shipped | Bounded quantities with passive, movement and interaction depletion, recovery, cascades between meters, and optional lethal bounds. |
+| Meters as ordinary variables | Intended | Meters are still a separate family with their own token type. Folding them into variables will change the token type schema hash once. |
+| Affordances | Shipped | Things to interact with: costs, per-tick costs, multi-tick interactions, opening hours, an `available_when` gate and the writes each interaction makes. |
+| Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. No shipped level uses one. |
+| Items | Shipped | Item types with their own state, inventory slots, and engine actions to pick up, use and drop. No shipped level uses one. |
+| Actions and legality | Shipped | Custom actions with writes. Every action declares a boolean `when` and every affordance an `available_when`; illegal actions are masked and their writes never run. |
+| Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. No demonstration level declares one: their episodes end at a lethal meter bound or the curriculum time limit. |
+
+The action space is composed: substrate movement, then `INTERACT`, then the pack's custom
+actions in authored order, then item actions when the pack has items. A terminal looks like
+this (from `configs/test/terminal_goal`):
+
+```yaml
+terminals:
+  conditions:
+  - {id: goal, when: "progress >= 3.0", outcome: success}
+  - {id: out_of_fuel, when: "bar.fuel <= 0.0", outcome: failure}
+```
+
+The reference pages for [affordances](docs/config-schemas/affordances.md),
+[effects](docs/config-schemas/effects.md) and [items](docs/config-schemas/items.md) carry banners
+listing where they are out of date; the DTOs in `src/townlet/config/` and the packs under
+`configs/test/` (`effects_smoke`, `items_smoke`) are the working reference. Meters are documented
+in [bars](docs/config-schemas/bars.md) and terminals in [terminals](docs/config-schemas/terminals.md).
 
 ### Rewards
 
-Rewards are declared in `drive.yaml` and combined as
-`extrinsic + intrinsic × effective_intrinsic_weight + shaping`, then passed through the optional
-`composition` (tanh normalization, then clipping). This is `L1_full_observability`'s drive:
+| Capability | Status | What it does |
+| --- | --- | --- |
+| Reward terms | Shipped | Ordered `extrinsic` and `shaping` lists of terms. Each term is a `when` gate and a `value` expression. A `kind: step` term pays on every transition no terminal ended; a `kind: terminal` term pays when its named terminal fires. |
+| Weighted curiosity | Shipped | The intrinsic term is the curiosity provider's novelty scaled by `base_weight` and a `weight` expression, which is where crisis suppression and other modifiers go. |
+| Potential-based shaping | Shipped | A `kind: potential` shaping term declares Φ as a `value` expression and pays γ·Φ(s′) − Φ(s) on every live transition, and −Φ(s) on any terminal, lethal included, so over a terminated episode the discounted shaping sums to −Φ(s₀) whatever the policy did. γ is the level learner's `learner.algorithm.gamma`. A potential has no `when` and may not read draws or this tick's interactions. |
+
+The delivered reward is `extrinsic + intrinsic + shaping`, and each component is logged. Every
+term is type-checked at its authored line, and a non-finite reward fails the run naming the term.
+This is the demonstration pack's drive:
 
 ```yaml
 drive:
-  modifiers:
-    energy_crisis:
-      bar: energy
-      ranges:
-      - name: range_0
-        min: 0.0
-        max: 0.2
-        multiplier: 0.0
-      - name: range_1
-        min: 0.2
-        max: 1.0
-        multiplier: 1.0
   extrinsic:
-    type: constant_base_with_shaped_bonus
-    base_reward: 0.01
-    bar_bonuses:
-    - bar: energy
-      center: 0.0
-      scale: 0.5
-    - bar: health
-      center: 0.0
-      scale: 0.5
-    variable_bonuses: []
-    apply_modifiers: []
+  - {id: alive, kind: step, when: 'true', value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'}
+  shaping:
+  - id: approach_eat
+    kind: step
+    when: 'true'
+    value: 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 5.0), 0.0, 0.01)'
+  - {id: completed_sleep, kind: step, when: 'completed("SLEEP")', value: '0.1'}
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    apply_modifiers:
-    - energy_crisis
+    weight: 'where(bar.energy >= 0.2, 1.0, 0.0)'   # no curiosity below 0.2 energy
     scope: per_world
     initial_weight: 1.0
-    rnd_config:
-      feature_dim: 128
-      learning_rate: 0.0001
-      predictor_batch_size: 256
-    adaptive_config:
-      threshold: 100.0
-      decay_rate: 0.995
-      min_weight: 0.01
-      min_survival_fraction: 0.4
-      survival_window: 100
-  shaping:
-  - type: approach_reward
-    weight: 0.01
-    target_affordance: EAT
-    max_distance: 5.0
-  - type: completion_bonus
-    weight: 0.1
-    affordance: SLEEP
-  composition:
-    normalize: false
-    clip: null
+    rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 256}
+    adaptive_config: {threshold: 100.0, decay_rate: 0.995, min_weight: 0.01,
+                      min_survival_fraction: 0.4, survival_window: 100}
 ```
 
-See [Drive as Code](docs/config-schemas/drive_as_code.md) for the full vocabulary.
+There is no menu of reward types. Multiplicative, weighted-sum, threshold and other classic
+formulas are recipes written as terms; [drive](docs/config-schemas/drive.md) lists them, and
+`configs/test/drive_recipes` authors every one.
+
+### Observation and brain
+
+| Capability | Status | What it does |
+| --- | --- | --- |
+| Token observations | Shipped | The observation is a fixed set of typed tokens (`self`, `meter`, `affordance`, `agent`, `item`, `effect`, `variable_element`), each with a fixed payload schema and a per-level capacity. Absence is a token's own presence flag. |
+| Partial observability | Shipped | `active_vision: partial` hides tokens outside `vision_range` without changing the observation width. Every spatial substrate supports it; aspatial levels refuse it. |
+| Declared observation gates | Intended | Visibility is a fixed range, not an authored per-observer expression. |
+| Brain slots | Shipped | `brain.yaml` declares an encoder (`flat_mlp`, or `token_set` with `mean` or `attention` pooling), memory (`none` or `lstm`) and a head (`q` or `dueling_q`). |
+| Action filters and a decision trace | Intended | The brain is to be a fixed pipeline (perceive, remember, evaluate, filter, act) whose overrides and vetoes are declared filters. None are built. |
+| Learner | Shipped | `learner.yaml` declares DQN or Double DQN, the optimizer and schedule, the loss, uniform, prioritized or sequential replay, the update cadence and epsilon-greedy behaviour. DQN is the only algorithm family. |
+| Curiosity | Shipped | `rnd`, `adaptive_rnd`, `icm`, `count_based` or `none`, with one predictor shared by every world or one per world. |
+| Judging success by declared outcomes | Partial | Curiosity annealing and the curriculum's completion clock still measure survival time, not the authored terminal outcome. |
+| Transfer between levels | Partial | Trained weights can be carried to another level, checked against the token type schema and the encoder. This is a Python API (`townlet.training.transfer`); no command or config drives it. |
+
+The token type schema is the transfer contract: every compilable shipped level, across 2-D and
+3-D grids, N-dimensional grids, continuous and aspatial worlds, has the same
+`token_type_schema_hash`, while the observation width differs per level. See
+[BAC](docs/architecture/BAC.md), [brain](docs/config-schemas/brain.md),
+[learner](docs/config-schemas/learner.md) and the
+[token observation design](docs/design/2026-08-22-token-observation-representation-design.md).
+
+### Runs and tools
+
+| Capability | Status | What it does |
+| --- | --- | --- |
+| Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
+| Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. |
+| Evaluator | Shipped | `scripts/evaluate_policy.py` measures one checkpoint under the level's declared evaluation protocol and writes a JSON report. |
+| Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
+| Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
+| Live viewer | Partial | A Vue app that follows training or a saved run over WebSocket. It draws 2-D grids and aspatial worlds; for 3-D, N-dimensional and continuous worlds it shows no map. |
+| Model export | Intended | No path exports a trained policy to another host. |
+
+## Intended, not built
+
+These are designed, or part of the [vision](docs/vision.md), and are not in the code:
+
+| Capability | The gap |
+| --- | --- |
+| Meters as variables | Meters are a separate family; the change will move the token type schema hash once. |
+| One artifact per pack | `compile` needs an explicit primary level; artifacts are cached per level. |
+| Several agents per world, and communication | Not declarable; a batch is N independent single-agent worlds. |
+| Wall or structure token | Deferred; walls are carried by action masks. |
+| Brain action filters and decision trace | No filter or trace exists; a brain is a network and a learner. |
+| Learner reward transform | Not built: clipping or running reward-scale normalisation, declared on the learner and applied where training targets are built, so the logged reward stays the authored one. The old drive `composition` block did a fixed form of this in the wrong place and is gone. |
+| Model export | No export path. |
+| Mixed discrete/continuous substrates, authored position writes, declared observation gates | Proposals without a design. |
+| Variables created at run time | Every variable is fixed at compile time. |
+| A second demonstration world in a different domain | The only demonstration is the survival world. |
+| Entry paths for learners, gamers and researchers | A direction in the vision; nothing is designed. |
+
+## Unmeasured
+
+| Claim | State |
+| --- | --- |
+| Training beats a constant-policy baseline on the shipped curriculum | Never measured. |
+| The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested; whether trained agents show the predicted contrast is unmeasured. |
+| Economic balance of WORK | WORK pays a fixed amount of money per interaction. Whether that sustains an agent is unmeasured. |
+| Token networks match the earlier baseline | The [vision](docs/vision.md) records a single-seed regression gate from September 2026. It has not been re-run on the current brain and learner declarations, and it is not a convergence study. |
+| How often an idea can be authored without Python | No corpus of mechanic ideas has been attempted and scored. |
+
+The pedagogical stance applies: reward hacking and other emergent failures are documented as
+teaching material rather than patched out. An engine defect is fixed even when the fix changes
+results.
 
 ## Reproducibility
 
-Every compiled universe and checkpoint carries content hashes. Before it loads weights, a
-training resume or a checkpoint server compares the checkpoint format, the selected level, the
-reward function, the effective brain, the variable layout, the observation contract and the
-content hashes of every pack and level declaration, and refuses on any mismatch. Changing an
-arena's `boundary: clamp` to `wrap`, for example, stops a run from resuming.
+Every compiled level and checkpoint carries content hashes. Before it loads weights, a training
+resume or a checkpoint server compares the checkpoint format, the selected level, the run
+identity, the drive, the effective brain and learner, the variable layout, the
+observation contract and the hash of every pack and level declaration that defines the world.
+It refuses on any mismatch: changing an arena's `boundary: clamp` to `wrap` stops a run from
+resuming. The evaluation protocol and the run envelope (checkpoint interval, recording, output
+folder) do not gate resume.
 
-Observations are typed tokens, and the token type schema is the transfer contract. Every
-compilable shipped level, across 2-D and 3-D grids, N-dimensional grids, continuous and aspatial
-worlds, has the same `token_type_schema_hash`, while the observation width differs per world.
-
-Runs are reproducible: the same seed gives bit-identical observation and reward traces, on CPU
-and CUDA (`tests/test_townlet/integration/test_determinism.py`).
+The same seed gives a bit-identical observation and reward trace on the same device
+(`tests/test_townlet/integration/test_determinism.py`; the CUDA case runs only where a GPU is
+present).
 
 ## Development
 
@@ -328,21 +400,29 @@ uv run python scripts/validate_compiler_cli.py
 uv run pytest -n auto
 ```
 
-The ratchet pins the number of whitelisted defaults: removing one means lowering
-`.defaults-ratchet` in the same change. Pytest deselects the wall-clock `perf` tests by default.
+The no-defaults ratchet pins the number of whitelisted defaults: it fails if the count rises or
+falls, so removing a default means lowering `.defaults-ratchet` in the same change. Pytest
+deselects the wall-clock `perf` tests by default.
 
 GitHub Actions runs lint, config validation and the test suite on every pull request, plus a
-nightly full run. The frontend has its own `npm test` and `npm run build`, which CI does not run
-yet. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
+nightly full run. CI has no GPU. The frontend has its own `npm test` and `npm run build`, which
+CI does not run yet. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
 
 ## Documentation
 
-- [Vision](docs/vision.md): what Townlet is for, who it serves, what it refuses to be, and what
-  has been demonstrated so far.
+- [Vision](docs/vision.md): what Townlet is for, who it serves, what it refuses to be, and
+  [known gaps](docs/vision.md#known-gaps).
 - [Architecture overview](docs/architecture/HLD.md), with companion documents on
-  [the compiler](docs/architecture/COMPILER.md), [spatial substrates](docs/architecture/STRATA.md),
-  [variables](docs/architecture/VFS.md) and [agent networks](docs/architecture/BAC.md).
-- [Config reference](docs/config-schemas/), one page per declaration family.
+  [the compiler](docs/architecture/COMPILER.md), [universe as code](docs/architecture/UAC.md),
+  [spatial substrates](docs/architecture/STRATA.md), [variables](docs/architecture/VFS.md) and
+  [agent networks](docs/architecture/BAC.md). These describe intended design as well as the
+  code; where they disagree with this README, the README is right, and the code decides both.
+- [Config reference](docs/config-schemas/), one page per declaration family, starting with
+  [declarations](docs/config-schemas/declarations.md) and [variables](docs/config-schemas/variables.md).
+- [Training and the live viewer](docs/manual/UNIFIED_SERVER_USAGE.md),
+  [TensorBoard](docs/manual/TENSORBOARD_INTEGRATION.md), [replay](docs/manual/REPLAY_USAGE.md),
+  [video export](docs/manual/VIDEO_EXPORT_USAGE.md) and
+  [partial observability by substrate](docs/manual/pomdp_compatibility_matrix.md).
 - [Documentation map](docs/README.md), which says how far each part of `docs/` can be trusted.
 
 ## License

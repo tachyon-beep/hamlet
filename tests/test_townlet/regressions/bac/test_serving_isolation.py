@@ -179,6 +179,10 @@ class _Serving:
             self.socket = connect(f"ws://127.0.0.1:{port}/ws", open_timeout=60)
             connected = json.loads(self.socket.recv(timeout=60))
             assert connected["type"] == "connected" and connected["checkpoint_episode"] == ref.next_episode
+            # Canonical names are sent beside the display labels, keyed by action index.
+            names = {int(index): name for index, name in connected["action_names"].items()}
+            labels = {int(index) for index in connected["action_labels"]}
+            assert set(names) == labels and "INTERACT" in names.values()
             self.socket.send(json.dumps({"command": "step"}))
             episode = _receive_until(self.socket, "episode_end")
             start = next(m for m in episode if m["type"] == "episode_start")

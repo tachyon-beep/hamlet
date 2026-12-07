@@ -440,6 +440,19 @@ class SpatialSubstrate(ABC):
         """
 
     @abstractmethod
+    def displacement(self, origin: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        """Signed per-axis ``target − origin`` in world units, the shortest path under wrap.
+
+        Args:
+            origin: [N, position_dim] positions
+            target: [N, position_dim] or [1, position_dim] positions
+
+        Returns:
+            [N, position_dim] float32, undivided (``compute_distance`` is its declared-metric
+            length). Aspatial returns zeros of width 0.
+        """
+
+    @abstractmethod
     def egocentric_delta(self, self_pos: torch.Tensor, entity_pos: torch.Tensor) -> torch.Tensor:
         """Per-axis ``entity − self`` deltas, shortest-path under wrap.
 

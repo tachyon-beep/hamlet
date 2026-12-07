@@ -1,35 +1,17 @@
 drive:
   # Fix side of "Low Energy Delirium". Differs from L0_0 only in the three
-  # lesson knobs: extrinsic type, energy_crisis suppression, base_weight.
-  modifiers:
-    energy_crisis:
-      bar: energy
-      ranges:
-      - name: range_0
-        min: 0.0
-        max: 0.2
-        multiplier: 0.0
-      - name: range_1
-        min: 0.2
-        max: 1.0
-        multiplier: 1.0
+  # lesson knobs: the extrinsic term, an intrinsic weight that is zero below
+  # 0.2 energy (the energy-crisis suppression), and base_weight.
   extrinsic:
-    type: constant_base_with_shaped_bonus
-    base_reward: 0.01
-    bar_bonuses:
-    - bar: energy
-      center: 0.0
-      scale: 0.5
-    - bar: health
-      center: 0.0
-      scale: 0.5
-    variable_bonuses: []
-    apply_modifiers: []
+  - id: alive
+    kind: step
+    when: 'true'
+    value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'
+  shaping: []
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    apply_modifiers:
-    - energy_crisis
+    weight: 'where(bar.energy >= 0.2, 1.0, 0.0)'
     scope: per_world
     initial_weight: 1.0
     rnd_config:
@@ -42,7 +24,3 @@ drive:
       min_weight: 0.01
       min_survival_fraction: 0.4
       survival_window: 100
-  shaping: []
-  composition:
-    normalize: false
-    clip: null

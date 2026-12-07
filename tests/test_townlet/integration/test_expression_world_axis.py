@@ -131,7 +131,14 @@ def declare_terminal(pack, predicate, reward):
             }
         )
     )
-    edit(pack, f"levels/{LEVEL}/drive.yaml", "drive", lambda body: body.update(terminal_rewards=[{"terminal": "probe", "value": reward}]))
+    edit(
+        pack,
+        f"levels/{LEVEL}/drive.yaml",
+        "drive",
+        lambda body: body["extrinsic"].append(
+            {"id": "probe_reward", "kind": "terminal", "terminal": "probe", "when": "true", "value": reward}
+        ),
+    )
 
 
 @pytest.mark.parametrize(
@@ -430,6 +437,7 @@ def test_python_scalar_argument_is_literal_at_every_site(tmp_path, monkeypatch, 
 @pytest.mark.parametrize("site", ["rule", "terminal_reward"])
 @pytest.mark.parametrize("mode", ["guarded", "masked", "live"])
 def test_domain_errors_follow_the_live_lanes(tmp_path, monkeypatch, site, mode):
+    from townlet.environment.reward_ledger import NonFiniteRewardError
     from townlet.world.expression.domain import ExpressionDomainError
 
     pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
@@ -458,9 +466,13 @@ def test_domain_errors_follow_the_live_lanes(tmp_path, monkeypatch, site, mode):
     inject_world_zero(env, monkeypatch, ("g2",))
     actions = torch.full((3,), env.action_ids["WAIT"])
     if mode == "live":
-        with pytest.raises(ExpressionDomainError) as exc:
+        # A reward term's domain error on a live world fails the run as a named non-finite reward.
+        expected = ExpressionDomainError if site == "rule" else NonFiniteRewardError
+        with pytest.raises(expected) as exc:
             step(actions)
-        assert exc.value.worlds == (1, 2)
+        domain = exc.value if site == "rule" else exc.value.__cause__
+        assert isinstance(domain, ExpressionDomainError)
+        assert domain.worlds == (1, 2)
     else:
         result = step(actions)
         value = env.vfs_registry.get("sink", reader="engine") if site == "rule" else result.rewards

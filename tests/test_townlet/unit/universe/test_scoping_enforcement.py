@@ -85,14 +85,11 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
         (other_level / f"{family}.yaml").unlink()
     drive = other_level / "drive.yml"
     override_drive = yaml.safe_load((defaults / "drive.yml").read_text())
-    override_drive["drive"]["modifiers"]["override_only"] = {
-        "bar": "energy",
-        "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": 1.0}],
-    }
+    override_drive["drive"]["shaping"].append({"id": "override_only", "kind": "step", "when": "true", "value": "0.0"})
     drive.write_text(yaml.safe_dump(override_drive))
     pack_drive = defaults / "drive.yml"
     default_drive = yaml.safe_load(pack_drive.read_text())
-    default_drive["drive"]["modifiers"]["pack_only"] = override_drive["drive"]["modifiers"]["override_only"]
+    default_drive["drive"]["shaping"].append({"id": "pack_only", "kind": "step", "when": "true", "value": "0.0"})
     pack_drive.write_text(yaml.safe_dump(default_drive))
 
     compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
@@ -101,9 +98,11 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     for family in ("bars", "arena", "curriculum"):
         key = f"{family}_hash"
         assert inherited.family_hashes[key] == original.get_level("L0_test").family_hashes[key]
-    assert "pack_only" in inherited.drive.modifiers
-    assert "override_only" in override.drive.modifiers
-    assert "pack_only" not in override.drive.modifiers
+    inherited_ids = {term.id for term in inherited.drive.shaping}
+    override_ids = {term.id for term in override.drive.shaping}
+    assert "pack_only" in inherited_ids and "override_only" not in inherited_ids
+    assert "override_only" in override_ids
+    assert "pack_only" not in override_ids
     encoded = compiled.to_dict()
     assert CompiledUniverse.from_dict(encoded).to_dict() == encoded
 

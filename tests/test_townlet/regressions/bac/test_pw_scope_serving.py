@@ -195,7 +195,7 @@ def test_serving_curiosity_does_not_mutate_training(donor, update_policy, monkey
 
     def step(actions):
         result = original_step(actions)
-        # Before declared drive modifiers: a pack's energy modifier may zero the composed term.
+        # Before the declared intrinsic weight: a pack's energy weight may zero the composed term.
         intrinsic.append(result[3]["reward_components"]["intrinsic_raw"].clone())
         return result
 

@@ -1,6 +1,6 @@
 """Declarations used by provider tests that do not exercise a production pack."""
 
-from townlet.config.drive_as_code import INTRINSIC_CONFIG_ADAPTER, IntrinsicStrategyConfig
+from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER, IntrinsicStrategyConfig
 
 
 def declare_intrinsic(
@@ -8,7 +8,7 @@ def declare_intrinsic(
     *,
     scope: str,
     base_weight: float = 0.1,
-    apply_modifiers: tuple[str, ...] = (),
+    weight: str = "1.0",
     initial_weight: float = 0.4,
     feature_dim: int = 4,
     learning_rate: float = 0.001,
@@ -30,7 +30,7 @@ def declare_intrinsic(
         strategy=strategy,
         scope=scope,
         base_weight=base_weight,
-        apply_modifiers=list(apply_modifiers),
+        weight=weight,
         initial_weight=initial_weight,
     )
     predictor = {
