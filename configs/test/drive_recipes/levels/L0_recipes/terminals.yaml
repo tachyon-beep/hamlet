@@ -1,0 +1,5 @@
+terminals:
+  conditions:
+  - id: rich
+    when: bar.money >= 16.0
+    outcome: success

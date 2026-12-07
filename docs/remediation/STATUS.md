@@ -1,22 +1,49 @@
 # Remediation status and handoff
 
-**Updated:** 2026-12-07.
+**Updated:** 2026-12-08.
 **Branch:** `release-0.2.0` (local, the 0.2.0 target branch; renamed from `project-recovery-bac-2026-11-01` on
 2026-12-07; its history is not pushed, and work reaches `main` as single-commit `land/*` PRs). VFS and the compiler were called
 green on 2026-10-31 (§5).
 
-**Current position (2026-12-07; supersedes the phase table below where they disagree).**
-- BAC, Strata and the compiler packages are done and landed. `main` carries version 0.2.0 (land PR #79:
-  Python 3.14, PyTorch 2.15, deterministic CUDA training).
-- Merged into `release-0.2.0`, gated (full suite + both-GPU CUDA set green on the exact tree) and **not yet
-  landed**: UAC parts 3a/3b (inert surface deleted, `check` command, REST/MEDITATE removed), part 4
-  (`when`/`available_when` legality) and part 5 (pack-scope level families), plus the aspatial-view
-  action-label fix. The next landing needs the quickstart re-run (§3) on that tree.
-- Next: rewards as expressions (absorbs #18 DAC lowering). Design: `hamlet-bac-salvage/DESIGN-uac-rewards.md`
-  (local, outside the repo); its "Review amendments" bind. **The reward-trace probe is built and proven on
-  the base tip before any lane starts; lanes run it and may not edit it.** Lanes R0 → R1 → R2a → R2b, then R3
-  (potential shaping) after the truncation check.
-- After rewards: meters as variables (moves `token_type_schema_hash` once, owner gate), then #19 (drop
+**Current position (2026-12-07, late; supersedes the phase table below where they disagree).**
+- BAC, Strata and the compiler packages are done and landed. `main` carries version 0.2.0 (PR #79) and the
+  UAC packages 3a/3b (inert surface deleted, `check`, REST/MEDITATE removed), 4 (`when`/`available_when`
+  legality) and 5 (pack-scope level families), landed as PR #80 (`20e9c126`). The release branch's tree
+  equalled the landed tree after the merge-back.
+- Rewards as expressions (absorbs #18). Design: `hamlet-bac-salvage/DESIGN-uac-rewards.md` (local, outside
+  the repo); its "Review amendments" bind. Integrator-owned, locked acceptance references live in
+  `hamlet-bac-salvage/parity/` (reward-trace probe and base capture-3, the R2a reward-program structure, the
+  R2a resolved curiosity settings); lanes run them and may not edit them.
+  - **Merged into `release-0.2.0`, gated, not yet landed:** R0 (`composition` and the unused DAC
+    surface deleted), R1 (`completed`/`interacted`/`fraction`; substrate-aware affordance geometry), R2a
+    (each level's drive compiles to a `reward_program`; `DACEngine` deleted) and R2b (the drive is
+    authored as `extrinsic`/`shaping` terms with `kind: step|terminal`, `when` and `value`, plus a
+    weighted intrinsic; the strategy DTO, modifiers and `terminal_rewards` deleted; every drive file
+    rewritten; recipe pack `configs/test/drive_recipes`). Compiled schema 1.78.
+  - **Merged:** R3 (`kind: potential` in `shaping`, γ bound from `learner.algorithm.gamma`, −Φ(s) on any
+    terminal including lethal; compiled schema 1.79), merged with `deps/frontend` (npm overrides for glob and
+    minimatch) and `deps/python` (floors raised, `setup-uv` v10.4.2, Python stays 3.14) under one gate. The
+    rewards package is complete; the flagship potential approach variant stays deferred. The README (with
+    status and gaps) and the owner-approved `docs/vision.md` edits are merged.
+  - **Also merged for the next landing:**
+    - the live server sends canonical `action_names` beside the display labels, so a pack that relabels
+      INTERACT keeps the aspatial log's affordance column;
+    - `docs/concepts-index.md` (old named mechanic → how it is written now → proving test);
+    - drift fixes in HLD, BAC, UAC, `terminals.md` and `docs/README.md`;
+    - `vision.md` names potential shaping;
+    - the defaults ratchet is 415.
+  - **Landing:** gate the tip, run the README-verbatim quickstart (full on CUDA, short on CPU), then open the
+    `land/*` PR.
+  - **Next: meters as variables, design v2.**
+    - The first design was discarded on 2026-12-07: it kept survival dynamics in the engine.
+    - v2 is briefed from the owner-confirmed responsibilities in §3.
+    - It also carries a lane of general maths functions (`exp`, `log`, `sqrt`, `sin`, `cos`, `floor`,
+      `ceil`, `round`, `sign`, `lerp`, `step`, boolean `xor`; none existed before).
+    - Owner gates: the one `token_type_schema_hash` move (approved in principle; the exact value goes to the
+      owner) and the wall-token decision.
+  - **Intended, not scheduled:** a learner reward transform (clip or running scale), after meters unless the
+    learning check shows reward-scale trouble.
+- After rewards: meters as variables (moves `token_type_schema_hash` once: **owner gate**), then #19 (drop
   `primary_level`), then #8 (final gate and learning check). `docs/remediation` and this file are folded into
   normal homes and deleted at the end.
 
@@ -222,8 +249,44 @@ working branch itself is never pushed.
   - **No Textual inspector yet.** `python -m townlet.universe check` comes first, in the inert-surface
     package: it steps random legal actions and reports actions that never change state and terminals
     that never fire. Revisit the inspector after #19.
-  - **`docs/product/vision.md` edits** are drafted by the agent as one diff for the owner to review; the
-    agent does not edit vision.md directly.
+  - **`docs/vision.md` edits:** changes of meaning (commitments, anti-goals, direction, audience) go to the
+    owner as one diff. Wording, naming and stale-fact corrections that keep its meaning go straight in and are
+    reported ("power of the pen", owner, 2026-12-07).
+
+- **Responsibilities and the meters frame (owner, 2026-12-07).**
+  - **Ours (engine and compiler):**
+    - general machinery that turns any well-formed design into a correct, reproducible, trainable RL
+      problem;
+    - every declaration means one thing and runs exactly that way;
+    - observation and action space compiled with no plumbing, through a fixed, transferable token schema;
+    - sound ML;
+    - honest diagnostics: refuse only what mechanically cannot work, and `check` reports what looks wrong;
+    - zero domain knowledge.
+  - **The designer's:** what the world is:
+    - variables, names, bounds and labels (used responsibly);
+    - what changes them and when;
+    - actions, affordances, terminals and rewards;
+    - what the agent sees;
+    - the brain and learner;
+    - presentation.
+  - **The bridge:**
+    - UAC is the designer's world language, which the compiler lowers into one artifact.
+    - VFS is the typed boundary between world and brain: declared state, access and exposure, compiled
+      transitions, and exposed state becoming tokens.
+    - BAC is the designer's brain and learner, compiled against the world's contract.
+  - **No engine dynamics concepts.** "The engine shouldn't have code called `tick_drain`; it should allow the
+    user to define a VFS effect called `tick_drain` that drains x every tick." Meters of all kinds are
+    variables. Reference packs' needs never justify engine schema.
+  - **Designers' needs are ours to name.** A design may call out general, domain-free additions that
+    designers need or that add large value (for example waveform and maths functions).
+- **Approval (owner, 2026-12-07).** Two cases need no approval:
+  1. no new meaning and no new risk;
+  2. correction of a bug or mistruth, where the risk is limited to the correction itself.
+
+  Case 2 overrides case 1, except where issuing corrections before the extent of a problem is known would
+  damage credibility.
+- **Dependencies (owner, 2026-12-07):** Python stays 3.14 unless a 3.15 feature is compelling; everything else
+  tracks latest stable. tui-sdk.dev was evaluated and not adopted.
 
 - **Standing policies (owner, 2026-12-07).** Decide these without asking:
   - **vision.md may state direction, but anything it states as current fact must be true.** Status lives

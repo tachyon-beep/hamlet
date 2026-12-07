@@ -3,33 +3,36 @@
 import torch
 
 from tests.test_townlet.integration.test_intrinsic_exploration import make_intrinsic_parent, wait_steps
-from townlet.vfs.vtc import VTCRewardProgram
+from townlet.universe.compilers.rewards import RewardRuntime
+from townlet.vfs.namespace import SymbolKind
 
 
-def test_reward_calculator_routes_reward_phase_through_vtc_program(tmp_path, monkeypatch):
+def test_reward_calculator_routes_reward_phase_through_the_compiled_program(tmp_path, monkeypatch):
     parent = make_intrinsic_parent(tmp_path, weight=0.5, horizon=10, feature_dim=4, predictor_batch=4, strategy="none")
     env = parent.env
-    apply = VTCRewardProgram.apply
+    apply = RewardRuntime.apply
     calls = []
 
-    def observe(program, **kwargs):
-        assert program is env.vtc_reward_program
-        assert kwargs["reward_backend"] is env.dac_engine
-        for key in ("step_counts", "dones"):
-            assert kwargs[key] is getattr(env, key)
-        normalized = (env.meters - env.meter_bounds_min) / (env.meter_bounds_max - env.meter_bounds_min)
-        torch.testing.assert_close(kwargs["meters"], normalized, rtol=0, atol=0)
+    def observe(runtime, context, **kwargs):
+        assert runtime is env._reward_calculator._runtime
+        assert runtime.program is env.level.reward_program
+        assert kwargs["winner"] is env._terminal_winner
+        # Every world enters the episode's first step live.
+        assert kwargs["active"].tolist() == [True] * env.num_agents
+        # The program reads the env's raw meter columns; normalisation is the program's own.
+        meters = [symbol for symbol in runtime.program.reads if symbol.kind == SymbolKind.METER]
+        assert meters
+        for symbol in meters:
+            assert torch.equal(context.reads[symbol.spelling][1], env.meters[:, env.meter_name_to_index[symbol.name]])
         assert torch.count_nonzero(kwargs["intrinsic_raw"]) == 0
-        if env.enable_temporal_mechanics:
-            assert kwargs["reward_context"]["current_hour"].item() == env.time_of_day
-        result = apply(program, **kwargs)
+        result = apply(runtime, context, **kwargs)
         calls.append(result)
         return result
 
-    monkeypatch.setattr(VTCRewardProgram, "apply", observe)
+    monkeypatch.setattr(RewardRuntime, "apply", observe)
     (state,) = wait_steps(parent, 1)
-    ((rewards, weights, components),) = calls
-    torch.testing.assert_close(state.rewards, rewards)
-    torch.testing.assert_close(env.intrinsic_weights, weights)
+    (step,) = calls
+    torch.testing.assert_close(state.rewards, step.delivered)
+    torch.testing.assert_close(env.intrinsic_weights, step.intrinsic_weight)
     for name in ("extrinsic", "intrinsic", "intrinsic_raw", "shaping"):
-        torch.testing.assert_close(env._last_reward_components[name], components[name])
+        torch.testing.assert_close(env._last_reward_components[name], step.components[name])

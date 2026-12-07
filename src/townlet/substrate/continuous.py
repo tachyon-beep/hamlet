@@ -233,6 +233,10 @@ class ContinuousSubstrate(SpatialSubstrate):
         deltas = continuous_axis_deltas(self_pos.float().unsqueeze(1), entity_pos.float(), self.bounds, self.boundary)
         return combine_metric(deltas.abs(), self.distance_metric) <= radius
 
+    def displacement(self, origin: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        """World-unit ``target − origin`` per axis, the shortest path under wrap."""
+        return continuous_axis_deltas(origin.float(), target.float(), self.bounds, self.boundary).float()
+
     def egocentric_delta(self, self_pos: torch.Tensor, entity_pos: torch.Tensor) -> torch.Tensor:
         """Bounded entity − self per axis, using the shortest path under wrap."""
         require_position_batch(self_pos, self.position_dim, argument="self_pos")

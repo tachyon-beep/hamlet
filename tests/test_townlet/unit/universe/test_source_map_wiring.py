@@ -53,19 +53,21 @@ def test_build_pack_source_map_records_cascade_lines() -> None:
     assert origin.path.read_text().splitlines()[origin.line - 1].strip() == f"target: {cascades[0]['target']}"
 
 
-def test_dac_reference_error_carries_drive_line(tmp_path: Path) -> None:
+def test_drive_term_error_carries_drive_line(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
     drive_path = config_dir / "levels" / "L0_test" / "drive.yaml"
     drive_doc = yaml.safe_load(drive_path.read_text())
-    drive_doc["drive"]["modifiers"]["energy_crisis"]["bar"] = "missing_energy"
+    drive_doc["drive"]["intrinsic"]["weight"] = "where(bar.missing_energy >= 0.2, 1.0, 0.0)"
     drive_path.write_text(yaml.safe_dump(drive_doc))
 
     with pytest.raises(CompilationError) as excinfo:
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
     message = str(excinfo.value)
-    assert "DAC-REF-001" in message
-    assert re.search(r"drive\.yaml:\d+", message), message
+    assert "DRIVE-TERM" in message and "missing_energy" in message
+    line = re.search(r"drive\.yaml:(\d+)", message)
+    assert line, message
+    assert drive_path.read_text().splitlines()[int(line.group(1)) - 1].strip().startswith("weight:")
 
 
 def test_affordance_semantic_error_carries_affordances_line(tmp_path: Path) -> None:

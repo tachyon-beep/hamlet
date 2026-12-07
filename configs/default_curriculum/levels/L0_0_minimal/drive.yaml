@@ -1,16 +1,17 @@
 drive:
   # Bug side of "Low Energy Delirium". Differs from L0_5 only in the three
-  # lesson knobs: extrinsic type, no energy_crisis suppression, base_weight.
-  modifiers: {}
+  # lesson knobs: the extrinsic term, an intrinsic weight with no energy-crisis
+  # suppression, and base_weight.
   extrinsic:
-    type: multiplicative
-    base: 1.0
-    bars: [energy, health]      # health is pinned at 1.0 in this level
-    apply_modifiers: []
+  - id: alive
+    kind: step
+    when: 'true'
+    value: '1.0 * bar.energy * bar.health'  # health is pinned at 1.0 in this level
+  shaping: []
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.5
-    apply_modifiers: []
+    weight: '1.0'
     scope: per_world
     initial_weight: 1.0
     rnd_config:
@@ -23,7 +24,3 @@ drive:
       min_weight: 0.01
       min_survival_fraction: 0.4
       survival_window: 100
-  shaping: []
-  composition:
-    normalize: false
-    clip: null

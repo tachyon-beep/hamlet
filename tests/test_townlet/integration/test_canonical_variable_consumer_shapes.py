@@ -92,7 +92,7 @@ def test_incompatible_function_shapes_refuse_before_execution(tmp_path: Path, sc
 
 @pytest.mark.parametrize("scope", ["global", "agent"])
 @pytest.mark.parametrize("value", [False, True])
-@pytest.mark.parametrize("consumer", ["modifier", "variable_bonus", "shaping"])
+@pytest.mark.parametrize("consumer", ["gate", "weighted"])
 def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, scope: str, value: bool, consumer: str) -> None:
     pack = _pack(tmp_path, _declaration(scope, "bool", value))
     path = pack / "levels" / LEVEL / "drive.yaml"
@@ -100,29 +100,11 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     drive = payload["drive"]
     drive["intrinsic"] = {"strategy": "none"}
     drive["shaping"] = []
-    drive["modifiers"] = {}
-    if consumer == "modifier":
-        drive["extrinsic"] = {"type": "multiplicative", "base": 1.0, "bars": [], "apply_modifiers": ["signal_modifier"]}
-        drive["modifiers"] = {
-            "signal_modifier": {
-                "variable": "signal",
-                "ranges": [
-                    {"name": "false", "min": 0.0, "max": 0.5, "multiplier": 0.25},
-                    {"name": "true", "min": 0.5, "max": 1.0, "multiplier": 2.0},
-                ],
-            }
-        }
+    if consumer == "gate":
+        drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "1.0 * where(signal, 2.0, 0.25)"}]
         expected = 2.0 if value else 0.25
     else:
-        drive["extrinsic"] = {
-            "type": "constant_base_with_shaped_bonus",
-            "base_reward": 0.0,
-            "bar_bonuses": [],
-            "variable_bonuses": [{"variable": "signal", "weight": 0.5}] if consumer == "variable_bonus" else [],
-            "apply_modifiers": [],
-        }
-        if consumer == "shaping":
-            drive["shaping"] = [{"type": "vfs_variable", "variable": "signal", "weight": 0.5}]
+        drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "0.0 + 0.5 * where(signal, 1.0, 0.0)"}]
         expected = 0.5 if value else 0.0
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
@@ -132,5 +114,4 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     assert rewards.shape == (2,)
     assert rewards.dtype == torch.float32
     assert torch.allclose(rewards, torch.full((2,), expected))
-    component = "shaping" if consumer == "shaping" else "extrinsic"
-    assert torch.allclose(result.info["reward_components"][component], rewards.double())
+    assert torch.allclose(result.info["reward_components"]["extrinsic"], rewards.double())

@@ -1,31 +1,16 @@
 drive:
-  modifiers:
-    neutral:
-      bar: energy
-      ranges:
-      - name: range_0
-        min: 0.0
-        max: 1.0
-        multiplier: 1.0
   extrinsic:
-    type: constant_base_with_shaped_bonus
-    base_reward: 0.01
-    # Leg-(c) reward assertion (A.4): comfort is a declared reward component, so
-    # a tick where the winter effect moves comfort must move the reward by a
-    # predictable amount.
-    bar_bonuses:
-    - bar: comfort
-      center: 0.0
-      scale: 0.5
-    variable_bonuses: []
-    apply_modifiers: []
+  # Leg-(c) reward assertion (A.4): comfort is a declared reward component, so
+  # a tick where the winter effect moves comfort must move the reward by a
+  # predictable amount.
+  - id: alive
+    kind: step
+    when: 'true'
+    value: '0.01 + 0.5 * bar.comfort'
+  shaping:
+  - id: approach_hearth
+    kind: step
+    when: 'true'
+    value: 'clamp(0.01 * (1.0 - distance_to_affordance("HEARTH") / 7.0), 0.0, 0.01)'
   intrinsic:
     strategy: none
-  shaping:
-  - type: approach_reward
-    weight: 0.01
-    target_affordance: HEARTH
-    max_distance: 7.0
-  composition:
-    normalize: false
-    clip: null

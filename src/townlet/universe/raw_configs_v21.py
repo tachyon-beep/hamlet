@@ -11,7 +11,7 @@ from townlet.config.arena_config import ArenaConfig
 from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import CurriculumConfig
-from townlet.config.drive_as_code import DriveAsCodeConfig
+from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
 from townlet.config.evaluation_config import EvaluationConfig
@@ -40,7 +40,7 @@ class CurriculumLevel:
     bars = RequiredConfig("bars", BarsV2Config)
     affordances = RequiredConfig("affordances", AffordancesV2Config)
     terminals = OptionalConfig("terminals", TerminalsConfig)
-    drive = RequiredConfig("drive", DriveAsCodeConfig)
+    drive = RequiredConfig("drive", DriveConfig)
     learner = RequiredConfig("learner", LearnerConfig)
     run = RequiredConfig("run", RunConfig)
     evaluation = RequiredConfig("evaluation", EvaluationConfig)

@@ -62,6 +62,9 @@ class Predicate:
             None,
             None,
             draws().stream(self.site, frame.shape) if self.uses_draws else None,
+            substrate=None,
+            meter_bounds=None,
+            interactions=None,
         )
         return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
 
@@ -102,7 +105,9 @@ def lower_legality(
             # Position operators have agent rows, and neither legality
             # context offers history. A read-free scalar here is constant.
             frame = Frame(1, ())
-            context = ExecutionContext(frame, {}, torch.device("cpu"), None, None, None, None, None)
+            context = ExecutionContext(
+                frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+            )
             try:
                 value = Evaluator(frame, context).settled(expr.ast)
             except ExpressionDomainError:

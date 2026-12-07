@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
-from typing import Any, ClassVar, Protocol, cast
+from typing import Any, Protocol, cast
 
 import torch
 
@@ -40,10 +40,8 @@ from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, unserved_requirement
+from townlet.world.expression.functions import EVERY_REQUIREMENT, FUNCTION_SPECS, REQUIRES_RANDOM, unserved_requirement
 from townlet.world.expression.type_checker import TypeCheckError
-
-_EVERY_FUNCTION_REQUIREMENT = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM})
 
 
 class VTCActionWriteSource(Protocol):
@@ -386,7 +384,6 @@ class VTCInteractionProgressResult:
     interaction_progress: torch.Tensor
     ticks_done: torch.Tensor
     completion_mask: torch.Tensor
-    completion_affordances: list[str | None]
     last_affordances: list[str | None]
     last_positions: torch.Tensor
 
@@ -712,7 +709,9 @@ def _constant_value(ast: ASTNode) -> int:
     """The integer a constant expression (``_is_constant``) evaluates to."""
     assert _is_constant(ast), "only a constant folds at compile time"
     frame = Frame(1, ())
-    context = ExecutionContext(frame, {}, torch.device("cpu"), None, None, None, None, None)
+    context = ExecutionContext(
+        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+    )
     return int(Evaluator(frame, context).settled_live(ast, site="constant fold", live=None)[0])
 
 
@@ -788,7 +787,7 @@ def _require_draws(expressions: Iterable[ASTNode], draws: DrawInstant | None, wo
         if draws.worlds != worlds:
             raise RuntimeError(f"Engine defect: {label} ran with draws for {draws.worlds} worlds, not {worlds}")
         return
-    served = frozenset(requirement for requirement in _EVERY_FUNCTION_REQUIREMENT if requirement != REQUIRES_RANDOM)
+    served = EVERY_REQUIREMENT - {REQUIRES_RANDOM}
     for expression in expressions:
         call = unserved_requirement(expression, served)
         if call is not None:
@@ -886,7 +885,19 @@ class VTCActionWriteProgram:
         context_vfs[ENGINE_AGENT_ID] = torch.arange(actions.shape[0], device=device)
         frame = Frame(actions.shape[0], ())
         context_vfs.update({f"bar.{name}": phase_snapshot[name] for name in bar_names})
-        context = ExecutionContext(frame, bind_reads(frame, self.symbols, context_vfs), device, None, None, None, None, None)
+        context = ExecutionContext(
+            frame,
+            bind_reads(frame, self.symbols, context_vfs),
+            device,
+            None,
+            None,
+            None,
+            None,
+            None,
+            substrate=None,
+            meter_bounds=None,
+            interactions=None,
+        )
         evaluator = Evaluator(frame, context)
 
         for write in phase_writes:
@@ -1476,7 +1487,7 @@ class VTCAffordanceGateProgram:
         frame = Frame(1, ())
         symbols = Namespace(variables=(), meters=(), item_profiles={}).entries(ENGINE_TEMPORAL)
         reads = bind_reads(frame, symbols, {"temporal.time_of_day": time_tensor.reshape(1)})
-        context = ExecutionContext(frame, reads, device, None, None, None, None, None)
+        context = ExecutionContext(frame, reads, device, None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None)
         evaluator = Evaluator(frame, context)
         values: dict[str, torch.Tensor] = {}
         for rule in self.rules:
@@ -1532,7 +1543,6 @@ class VTCInteractionProgressProgram:
         next_progress = torch.zeros_like(previous_progress)
         ticks_done = torch.zeros_like(previous_progress)
         completion_mask = torch.zeros(previous_progress.shape, device=device, dtype=torch.bool)
-        completion_affordances: list[str | None] = [None] * previous_progress.shape[0]
         next_last_affordances: list[str | None] = [None] * previous_progress.shape[0]
         next_last_positions = last_positions_on_device.clone()
 
@@ -1565,7 +1575,6 @@ class VTCInteractionProgressProgram:
 
             if int(candidate_ticks.item()) >= rule.duration_ticks:
                 completion_mask[agent_idx] = True
-                completion_affordances[agent_idx] = affordance_name
                 next_last_affordances[agent_idx] = None
             else:
                 next_progress[agent_idx] = candidate_ticks
@@ -1577,7 +1586,6 @@ class VTCInteractionProgressProgram:
             interaction_progress=next_progress,
             ticks_done=ticks_done,
             completion_mask=completion_mask,
-            completion_affordances=completion_affordances,
             last_affordances=next_last_affordances,
             last_positions=next_last_positions,
         )
@@ -1743,7 +1751,9 @@ class VTCTransitionRuleProgram:
             frame = Frame(row_shape[0], row_shape[1:])
             if frame not in evaluators:
                 reads = bind_reads(frame, self.symbols, context_vfs)
-                context = ExecutionContext(frame, reads, device, None, None, None, None, None)
+                context = ExecutionContext(
+                    frame, reads, device, None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+                )
                 evaluators[frame] = Evaluator(frame, context)
             rule_evaluator = evaluators[frame]
             rule_context = rule_evaluator.context
@@ -1958,70 +1968,6 @@ class VTCTransitionRuleProgram:
             f"VTC transition rule '{rule.telemetry_label}' targets {rule.target_scope.value}-scope "
             f"'{rule.variable_id}' with storage shape {tuple(target.shape)}; expected a leading batch axis of {num_agents}"
         )
-
-
-@dataclass(frozen=True)
-class VTCRewardProgram:
-    """Shape contract over the DAC reward backend's outputs.
-
-    Rewards are DAC's: this is not a transition-phase program and carries no compiled
-    rules. It calls the backend and refuses outputs whose tensors or component set
-    disagree with the per-agent batch.
-    """
-
-    expected_components: ClassVar[tuple[str, ...]] = ("extrinsic", "intrinsic", "intrinsic_raw", "shaping", "composition")
-
-    def apply(
-        self,
-        *,
-        reward_backend: Any,
-        step_counts: torch.Tensor,
-        dones: torch.Tensor,
-        terminal_reward: torch.Tensor,
-        terminal_fired: torch.Tensor,
-        meters: torch.Tensor,
-        intrinsic_raw: torch.Tensor,
-        runtime_intrinsic_scale: torch.Tensor,
-        reward_context: Mapping[str, Any],
-    ) -> tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
-        """Run the reward phase through the DAC backend and validate declared component outputs."""
-        total_rewards, intrinsic_weights, components = reward_backend.calculate_rewards(
-            step_counts=step_counts,
-            dones=dones,
-            terminal_reward=terminal_reward,
-            terminal_fired=terminal_fired,
-            meters=meters,
-            intrinsic_raw=intrinsic_raw,
-            runtime_intrinsic_scale=runtime_intrinsic_scale,
-            **dict(reward_context),
-        )
-        self._validate_tensor("total_rewards", total_rewards, dones)
-        self._validate_tensor("intrinsic_weights", intrinsic_weights, dones)
-        self._validate_components(components, dones)
-        return total_rewards, intrinsic_weights, components
-
-    @staticmethod
-    def _validate_tensor(name: str, value: Any, dones: torch.Tensor) -> None:
-        if not isinstance(value, torch.Tensor):
-            raise TypeError(f"VTC reward program expected {name} to be a tensor")
-        if value.shape != dones.shape:
-            raise ValueError(f"VTC reward program expected {name} shape {tuple(dones.shape)}, got {tuple(value.shape)}")
-
-    def _validate_components(self, components: Any, dones: torch.Tensor) -> None:
-        if not isinstance(components, dict):
-            raise TypeError("VTC reward program expected components to be a dict")
-
-        missing = sorted(component for component in self.expected_components if component not in components)
-        if missing:
-            raise KeyError(f"VTC reward program missing declared reward components: {missing}")
-
-        for name, value in components.items():
-            if not isinstance(value, torch.Tensor):
-                raise TypeError(f"VTC reward component '{name}' resolved to non-tensor value")
-            if value.shape != dones.shape:
-                raise ValueError(
-                    f"VTC reward component '{name}' shape {tuple(value.shape)} does not match dones shape {tuple(dones.shape)}"
-                )
 
 
 #: Transition-rule write compositions. The occupancy claims (``claim_if_free``,

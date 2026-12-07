@@ -26,7 +26,7 @@ express this in a config pack?*
 
 BAC does not compile to an artifact of its own. The brain rides **inside** the
 `CompiledUniverse` as a validated `BrainConfig` plus a `brain_hash`. (`CompiledBrain` exists
-only in archived documents — README states this plainly, and README is authoritative here.)
+only in archived documents; no such type is in `src/townlet/`.)
 
 ---
 
@@ -310,4 +310,5 @@ level declaration replaces the pack brain. See [declaration discovery](../config
 - **Design history (status lines false, design content useful)**:
   `archive/BRAIN_AS_CODE-2026-live.md`, `archive/BRAIN_AS_CODE.md`,
   `archive/hld/02-brain-as-code.md`
-- **Status**: `README.md` §"Delivered, and intended" — authoritative over this document
+- **Status**: [README](../../README.md) §[Observation and brain](../../README.md#observation-and-brain)
+  and §[Intended, not built](../../README.md#intended-not-built) — authoritative over this document

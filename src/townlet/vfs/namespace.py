@@ -34,7 +34,15 @@ from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import ASTNode, PathAccess, Variable, read_paths
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, FunctionFacts, unserved_requirement
+from townlet.world.expression.functions import (
+    REQUIRES_HISTORY,
+    REQUIRES_INTERACTIONS,
+    REQUIRES_METER_BOUNDS,
+    REQUIRES_POSITIONS,
+    REQUIRES_RANDOM,
+    FunctionFacts,
+    unserved_requirement,
+)
 from townlet.world.expression.references import (
     EFFECT_LOCALS,
     ENGINE_AGENT_ID,
@@ -186,10 +194,14 @@ class ReadContext:
         return replace(self, item=item)
 
 
-_EVERY_REQUIREMENT = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM})
-"""What the profile evaluator serves: the history rings, the agent and affordance
-positions (the environment sets both before the instant-0 evaluation at reset, so a
-position read is live from the first observation), and one random stream per world."""
+_PROFILE_REQUIREMENTS = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_METER_BOUNDS})
+"""What the profile evaluator serves every profile: the history rings, the agent and
+affordance positions with the substrate (the environment sets them before the instant-0
+evaluation at reset, so a position read is live from the first observation), one random
+stream per world, and the declared meter bounds. The agent profile is also served this
+step's interactions (``REQUIRES_INTERACTIONS``), which are per agent row and read as no
+interaction at reset. Nothing else carries them: a value evaluated from state alone,
+such as a potential, must not read the previous step's interactions."""
 
 ENGINE_TEMPORAL = ReadContext(
     label="an engine temporal gate",
@@ -209,7 +221,7 @@ GLOBAL_EXPRESSION = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=_EVERY_REQUIREMENT,
+    carries=_PROFILE_REQUIREMENTS,
     draw_rows="scalar",
 )
 AGENT_EXPRESSION = ReadContext(
@@ -219,7 +231,7 @@ AGENT_EXPRESSION = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=_EVERY_REQUIREMENT,
+    carries=_PROFILE_REQUIREMENTS | {REQUIRES_INTERACTIONS},
     draw_rows="agent",
 )
 
@@ -267,6 +279,22 @@ TERMINAL_PREDICATE = ReadContext(
     draw_rows="scalar",
 )
 ACTION_PREDICATE = replace(TERMINAL_PREDICATE, label="an action legality predicate")
+REWARD_TERM = ReadContext(
+    label="a drive term",
+    variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
+    meters=True,
+    item=None,
+    engine={},
+    locals={},
+    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS}),
+    draw_rows="scalar",
+)
+"""A drive term or the intrinsic weight, evaluated over the step's successor state. History
+is committed before the reward runs, so a temporal operator belongs in an expression
+variable the term reads by name."""
+REWARD_POTENTIAL = replace(REWARD_TERM, label="a drive potential", carries=REWARD_TERM.carries - {REQUIRES_RANDOM, REQUIRES_INTERACTIONS})
+"""A potential is a function of state alone: it is evaluated over the entry state and over
+the successor, so it may read neither a draw nor this step's interactions."""
 INTERACTION_PIPELINE = ReadContext(
     label="an interaction pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),

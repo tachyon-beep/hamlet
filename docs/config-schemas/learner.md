@@ -23,6 +23,8 @@ learner:
 
 - `algorithm`: DQN is the only member. `double` selects the online network for
   successor action selection. Target synchronization counts optimizer updates, not episodes.
+  `gamma` is also the discount of the level drive's potential shaping terms
+  ([drive](drive.md) §6.6), which the compiler binds from here.
 - `optimizer`: every branch requires `learning_rate`, `weight_decay` and
   `schedule`. `adam` and `adamw` take `adam_beta1`, `adam_beta2`, `adam_eps`.
   `sgd` takes `sgd_momentum`, `sgd_nesterov`. `rmsprop` takes

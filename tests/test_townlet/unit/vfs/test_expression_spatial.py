@@ -1,6 +1,7 @@
 import torch
 
 from tests.test_townlet.helpers.expression import evaluate_profile
+from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.vfs.evaluator import VFSEvaluator
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
 from townlet.world.affordance_layout import AffordanceLayout
@@ -22,6 +23,10 @@ def _profile(expr: str, name: str = "var", var_type: str = "float") -> CompiledG
     return CompiledGlobalProfile(variables=[var], dependencies={name: ()})
 
 
+def _grid(metric: str) -> Grid2DSubstrate:
+    return Grid2DSubstrate(8, 8, ("clamp", "clamp"), metric, "square", False, blocked=())
+
+
 def test_distance_and_in_range_static_affordance():
     profile = _profile('distance_to_affordance("Fridge")', name="dist")
     evaluator = VFSEvaluator(history_spec=None)
@@ -38,6 +43,7 @@ def test_distance_and_in_range_static_affordance():
         device=torch.device("cpu"),
         agent_positions=agent_pos,
         affordance_layout=affordances,
+        substrate=_grid("manhattan"),
     )
 
     assert torch.allclose(res["dist"], torch.tensor([1.0, 1.0]))
@@ -52,11 +58,12 @@ def test_distance_and_in_range_static_affordance():
         device=torch.device("cpu"),
         agent_positions=agent_pos,
         affordance_layout=affordances,
+        substrate=_grid("manhattan"),
     )
     assert torch.equal(res_range["in_range"], torch.tensor([True, True]))
 
 
-def test_direction_and_metric_euclidean_use_the_world_row():
+def test_direction_and_the_substrate_metric_use_the_world_row():
     profile = _profile('direction_to_affordance("Target")', name="dir")
     evaluator = VFSEvaluator(history_spec=None)
 
@@ -72,11 +79,12 @@ def test_direction_and_metric_euclidean_use_the_world_row():
         device=torch.device("cpu"),
         agent_positions=agent_pos,
         affordance_layout=affordances,
+        substrate=_grid("manhattan"),
     )
 
     assert torch.equal(res["dir"], torch.tensor([[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]]))
 
-    profile_euclid = _profile('distance_to_affordance("Target", "euclidean")', name="dist_e")
+    profile_euclid = _profile('distance_to_affordance("Target")', name="dist_e")
     res_e = evaluate_profile(
         evaluator,
         profile_euclid,
@@ -86,6 +94,7 @@ def test_direction_and_metric_euclidean_use_the_world_row():
         device=torch.device("cpu"),
         agent_positions=agent_pos,
         affordance_layout=affordances,
+        substrate=_grid("euclidean"),
     )
     assert torch.equal(res_e["dist_e"], torch.tensor([2.0, 2.0, 0.0]))
 
@@ -117,25 +126,3 @@ def test_empty_affordance_returns_inf_false_zero_dir():
         agent_positions=agent_pos,
     )
     assert torch.allclose(res_dir["dir"], torch.zeros_like(agent_pos))
-
-
-def test_invalid_metric_raises():
-    evaluator = VFSEvaluator(history_spec=None)
-    agent_pos = torch.tensor([[0.0, 0.0]])
-    affordances = AffordanceLayout(torch.tensor([[[0.0, 0.0]]]), {"Fridge": 0})
-
-    profile = _profile('distance_to_affordance("Fridge", "chebyshev")', name="dist")
-    try:
-        evaluate_profile(
-            evaluator,
-            profile,
-            bars={},
-            vfs_state={},
-            marks=set(profile.dependencies),
-            device=torch.device("cpu"),
-            agent_positions=agent_pos,
-            affordance_layout=affordances,
-        )
-    except ValueError:
-        return
-    assert False, "Expected ValueError for invalid metric"

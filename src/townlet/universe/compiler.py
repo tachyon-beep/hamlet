@@ -55,6 +55,7 @@ from .compilers.expressions import CheckedExpressions, resolve_expressions
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler
+from .compilers.rewards import lower_rewards
 from .compilers.terminals import lower_terminals
 from .compilers.vfs import VFSCompiler, compile_item_spawn_conditions
 from .errors import CompilationError, CompilationErrorCollector, CompilationMessage
@@ -577,6 +578,7 @@ class UniverseCompiler:
             checked=level_expressions,
             commands=level_commands,
         )
+        terminal_program = lower_terminals(level, level_expressions)
         spawn_program = (
             None
             if level.items_appearance is None
@@ -596,8 +598,9 @@ class UniverseCompiler:
             level_commands=level_commands,
             interactions=interactions,
             spawn_program=spawn_program,
-            terminal_program=lower_terminals(level, level_expressions),
+            terminal_program=terminal_program,
             legality_program=legality,
+            reward_program=lower_rewards(raw, level_name, terminal_program, source_map=raw.source_map),
             family_hashes=hashes,
             replacements=replacements,
             level_name=level_name,

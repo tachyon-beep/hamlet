@@ -46,10 +46,8 @@ def run_lane_runner(
     if real_dac:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
         drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["modifiers"]["energy_crisis"]["ranges"][1]["multiplier"] = 0.5
-        drive["drive"]["shaping"][0]["max_distance"] = 100.0
-        if recording:
-            drive["drive"]["composition"] = {"normalize": True, "clip": None}
+        drive["drive"]["intrinsic"]["weight"] = "where(bar.energy >= 0.2, 0.5, 0.0)"
+        drive["drive"]["shaping"][0]["value"] = 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 100.0), 0.0, 0.01)'
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     else:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"

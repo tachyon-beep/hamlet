@@ -44,6 +44,8 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
         "test/terminal_goal::L0_goal",
         "test/check_wait::L0_check",
         "test/legality_trade::L0_trade",
+        "test/drive_recipes::L0_recipes",
+        "test/drive_recipes::L1_potential",
     ):
         del results[example]
     assert len(results) == 54

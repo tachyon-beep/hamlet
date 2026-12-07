@@ -136,7 +136,6 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
     assert set(snap.owned["vfs"]) == set(env.vfs_registry.variables)
     assert snap.shared["affordance_slots"] == tuple(env.affordance_slots)
     assert snap.owned["affordances"]["layout"] == {name: reading(pos[row]) for name, pos in env.affordance_layout.items()}
-    assert snap.owned["affordances"]["seen"] == frozenset(env._affordances_seen[row])
     draw = snap.owned["vfs_draw"]
     actual = reference_uniform(
         training_seed=draw["training_seed"],

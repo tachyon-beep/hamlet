@@ -149,7 +149,7 @@ def test_selected_non_primary_level_carries_its_own_meter_runtime_declarations(
     assert env.level.meter_declarations is selected.meter_declarations
 
 
-def test_dac_bar_indices_come_from_selected_non_primary_level(
+def test_reward_program_and_bar_indices_come_from_selected_non_primary_level(
     tmp_path,
     config_pack_factory,
     compile_universe,
@@ -160,7 +160,9 @@ def test_dac_bar_indices_come_from_selected_non_primary_level(
     env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
     expected = {meter.name: meter.index for meter in selected.meter_metadata.meters}
-    assert env.dac_engine.bar_index_map == expected
+    assert env.meter_name_to_index == expected
+    assert env._reward_calculator._runtime.program is selected.reward_program
+    assert selected.reward_program.level == "L1_alt"
 
 
 def test_environment_metadata_matches_selected_non_primary_level(tmp_path, cpu_device):

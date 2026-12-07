@@ -18,7 +18,6 @@ import pytest
 import yaml
 
 from townlet.config.curriculum_config import EnabledActionsConfig
-from townlet.config.drive_as_code import DriveAsCodeConfig, VFSVariableBonusConfig
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.parser import CommandParser
 from townlet.universe.compiled import COMPILED_LEVEL_FIELDS, REQUIRED_COMPILED_UNIVERSE_FIELDS, CompiledUniverse
@@ -275,14 +274,6 @@ def test_enabled_actions_custom_is_required() -> None:
 
 
 # --- 8. One shaping class answers to type: vfs_variable ---------------------------------------
-
-
-def test_vfs_variable_shaping_resolves_to_the_one_remaining_class() -> None:
-    drive = yaml.safe_load((CONFIGS / "default_curriculum" / "drive.yaml").read_text())["drive"]
-    drive["shaping"] = [{"type": "vfs_variable", "variable": "signal", "weight": 2.0}]
-    (bonus,) = DriveAsCodeConfig.model_validate(drive).shaping
-    assert isinstance(bonus, VFSVariableBonusConfig)
-    assert (bonus.variable, bonus.weight) == ("signal", 2.0)
 
 
 # --- 9. Messages that name the fix ------------------------------------------------------------

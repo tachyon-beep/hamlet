@@ -92,8 +92,7 @@ def test_a_dead_agent_does_not_complete_an_instant_interaction(universe):
     assert info["successful_interactions"].get(0) == "WORK", "vacuity: live agent did not interact"
     assert 1 not in info["successful_interactions"], "dead agent completed an interaction"
     assert env.meters[1, money].item() == pytest.approx(before), "dead agent was paid"
-    assert env._last_affordances[1] is None, "dead agent polluted affordance tracking"
-    assert env._affordance_streaks["WORK"][1].item() == 0, "dead agent polluted streaks"
+    assert env._action_executor.completed_slot.tolist() == [env.affordance_slots["WORK"], -1], "dead agent recorded a completion"
 
 
 def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_universe):
@@ -114,28 +113,29 @@ def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_u
     assert env.interaction_progress[1].item() == 0, "dead agent made multi-tick progress"
 
 
-def test_interact_intent_still_triggers_tracking_on_the_action_tick(universe, monkeypatch):
+def test_interact_intent_still_dispatches_interaction_handling_on_the_action_tick(universe, monkeypatch):
     env, step = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
-    track = env._update_affordance_tracking
+    handle = env._handle_interactions
     calls = []
 
-    def record_tracking(successes):
+    def record_handling(interact_mask):
+        successes = handle(interact_mask)
         calls.append((env.global_tick, successes.copy()))
-        track(successes)
+        return successes
 
-    monkeypatch.setattr(env, "_update_affordance_tracking", record_tracking)
+    monkeypatch.setattr(env, "_handle_interactions", record_handling)
     wait = env.action_ids["WAIT"]
     interact = env.action_ids["INTERACT"]
     start_tick = env.global_tick
 
     info = step(torch.tensor([interact, wait], dtype=torch.long)).info
     assert info["successful_interactions"] == {0: "WORK"}
-    assert env._last_affordances[0] == "WORK"
+    assert env._action_executor.completed_slot.tolist() == [env.affordance_slots["WORK"], -1]
     assert calls == [(start_tick, {0: "WORK"})]
 
     info = step(torch.tensor([wait, interact], dtype=torch.long)).info
     assert info["successful_interactions"] == {}
-    assert env._last_affordances[0] is None
+    assert env._action_executor.completed_slot.tolist() == [-1, -1]
     assert calls == [(start_tick, {0: "WORK"}), (start_tick + 1, {})]
 
     step(torch.tensor([wait, wait], dtype=torch.long))

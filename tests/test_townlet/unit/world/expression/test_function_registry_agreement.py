@@ -6,7 +6,8 @@ evaluated dtype, and the result must keep the batch axis: ``[3]`` for a scalar-t
 result, ``[3, D]`` for a vector-typed one. A function without a row here fails the
 coverage test, so a new function cannot ship without proving the contract.
 
-The context is the enriched one (temporal history, positions): what a
+The context is the enriched one (temporal history, positions and the substrate, meter
+bounds, this step's interactions): what a
 function needs from its context is a separate contract (``FunctionSpec.requires``).
 """
 
@@ -16,9 +17,10 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import expression_context
+from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import OperatorType
-from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.context import ExecutionContext, InteractionSlots
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, VectorTypes
@@ -102,6 +104,9 @@ CASES: dict[str, str] = {
     "distance_to_affordance": 'distance_to_affordance("WORK")',
     "in_range": 'in_range("WORK", 2.0)',
     "direction_to_affordance": 'direction_to_affordance("WORK")',
+    "completed": 'completed("WORK")',
+    "interacted": 'interacted("WORK")',
+    "fraction": "fraction(bar.f)",
 }
 
 # A second expression for every function whose declared type depends on its argument
@@ -166,6 +171,9 @@ def make_context() -> ExecutionContext:
         agent_positions=POS.clone(),
         history=history,
         rng=torch.Generator().manual_seed(0),
+        substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", False, blocked=()),
+        meter_bounds={"f": (torch.tensor(0.0), torch.tensor(2.0))},
+        interactions=InteractionSlots(torch.tensor([0, -1, 0]), torch.tensor([0, 0, -1]), {"WORK": 0}),
     )
 
 

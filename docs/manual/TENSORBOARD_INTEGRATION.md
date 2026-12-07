@@ -30,7 +30,7 @@ Point `--logdir` at a parent directory, for example `runs/`, to compare several 
 |---|---|
 | `Episode/Survival_Time` | Steps survived in the episode |
 | `Episode/Total_Reward` | Delivered reward for the episode |
-| `Episode/Extrinsic_Reward`, `Episode/Intrinsic_Reward`, `Episode/Shaping_Reward`, `Episode/Composition_Reward` | The published reward components (see the drive-as-code schema) |
+| `Episode/Extrinsic_Reward`, `Episode/Intrinsic_Reward`, `Episode/Shaping_Reward`, `Episode/Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
 | `Episode/Intrinsic_Ratio` | Share of the reward that came from the intrinsic term |
 | `Curriculum/Stage` | Curriculum stage |
 | `Exploration/Epsilon`, `Exploration/Intrinsic_Weight` | Exploration schedule and the effective intrinsic weight |

@@ -170,7 +170,7 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
         )
         _edit_yaml(
             pack / "levels" / LEVEL / "drive.yaml",
-            lambda payload: payload["drive"]["extrinsic"]["variable_bonuses"].append({"variable": "bonus", "weight": 1.0}),
+            lambda payload: payload["drive"]["extrinsic"][0].update(value=payload["drive"]["extrinsic"][0]["value"] + " + 1.0 * bonus"),
         )
         universe = _compile(pack)
         _, step = start_named_action_episode(universe, level=LEVEL, worlds=("reward-world",))

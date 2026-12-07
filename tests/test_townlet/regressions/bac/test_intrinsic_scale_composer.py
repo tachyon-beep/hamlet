@@ -4,48 +4,44 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from townlet.config.drive_as_code import (
-    CompositionConfig,
-    ConstantBaseExtrinsicConfig,
-    DriveAsCodeConfig,
-    EfficiencyBonusConfig,
-    ModifierConfig,
-    RangeConfig,
-)
-from townlet.environment.dac_engine import DACEngine
-from townlet.vfs.registry import VariableRegistry
-from townlet.vfs.vtc import VTCRewardProgram
+from tests.test_townlet.helpers.drive import authored_drive, step_term, synthetic_context, synthetic_program
+from townlet.universe.compilers.rewards import RewardRuntime
+from townlet.universe.compilers.terminals import CompiledTerminals, LethalBound, LoweredTerminal
+
+# One lowered lethal terminal: a world whose winner is 0 ends on this step and is paid nothing.
+_TERMINALS = CompiledTerminals((LoweredTerminal("energy_lethal_min", LethalBound("energy", "<=", 0.0)),))
 
 
-def _engine(base: float, modifier: float) -> DACEngine:
-    device = torch.device("cpu")
-    config = DriveAsCodeConfig(
-        modifiers={"double": ModifierConfig(bar="energy", ranges=[RangeConfig(name="all", min=0.0, max=1.0, multiplier=modifier)])},
-        extrinsic=ConstantBaseExtrinsicConfig(
-            type="constant_base_with_shaped_bonus",
-            base_reward=1.0,
-            bar_bonuses=[],
-            variable_bonuses=[],
-            apply_modifiers=[],
-        ),
-        intrinsic=declare_intrinsic("rnd", scope="shared", base_weight=base, apply_modifiers=("double",)),
-        shaping=[EfficiencyBonusConfig(type="efficiency_bonus", weight=0.1, bar="energy", threshold=0.7)],
-        composition=CompositionConfig(normalize=False, clip=None),
+def _engine(base: float, modifier: float) -> RewardRuntime:
+    config = authored_drive(
+        extrinsic=[step_term("alive", "1.0")],
+        intrinsic=declare_intrinsic("rnd", scope="shared", base_weight=base, weight=repr(float(modifier))),
+        shaping=[step_term("completed_bed", "0.1", when='completed("Bed")')],
     )
-    registry = VariableRegistry(variables=[], num_agents=2, device=device, items_per_world=0, item_profiles=None, num_affordances=0)
-    return DACEngine(dac_config=config, vfs_registry=registry, device=device, num_agents=2, bar_index_map={"energy": 0}, level_name="test")
+    program = synthetic_program(config, meters=("energy",), affordances=("Bed",), terminals=_TERMINALS, gamma=0.99)
+    return program.bind(worlds=2, device=torch.device("cpu"))
 
 
-def _inputs() -> dict[str, torch.Tensor]:
+def _inputs() -> dict:
     return {
-        "step_counts": torch.tensor([1, 1], dtype=torch.long),
-        "dones": torch.tensor([False, False]),
-        "meters": torch.tensor([[0.8], [0.8]], dtype=torch.float32),
+        # Both worlds complete Bed on the step, so the completion bonus pays its 0.1 on every live lane.
+        "context": None,
+        "winner": torch.tensor([-1, -1]),
+        "active": torch.tensor([True, True]),
         "intrinsic_raw": torch.tensor([2.0, 2.0], dtype=torch.float32),
         "runtime_intrinsic_scale": torch.tensor([0.5, 0.25], dtype=torch.float32),
-        "terminal_reward": torch.zeros(2),
-        "terminal_fired": torch.zeros(2, dtype=torch.bool),
     }
+
+
+def _apply(engine: RewardRuntime, inputs: dict):
+    context = synthetic_context(engine.program, worlds=2, meters={"energy": torch.full((2,), 0.8)}, completed={"Bed": (True, True)})
+    step = engine.apply(context, draws=lambda: None, phi_entry=None, **{name: value for name, value in inputs.items() if name != "context"})
+    return step.delivered, step.intrinsic_weight, step.components
+
+
+def _end(inputs: dict, lane: int) -> None:
+    """``lane`` ends on this step at the lowered lethal terminal."""
+    inputs["winner"][lane] = 0
 
 
 # Breaks caught: ignored/doubled scale, folded drive base, bypassed compiled modifier,
@@ -61,11 +57,11 @@ def _inputs() -> dict[str, torch.Tensor]:
         (1.0, 0.5, 0.25, 2.0, 0.25, 1.35, 0.25),
     ],
 )
-def test_real_vtc_dac_composes_independent_factors(raw, scale, base, modifier, want_intrinsic, want_total, want_raw_base):
+def test_real_program_composes_independent_factors(raw, scale, base, modifier, want_intrinsic, want_total, want_raw_base):
     inputs = _inputs()
     inputs["intrinsic_raw"].fill_(raw)
     inputs["runtime_intrinsic_scale"].fill_(scale)
-    total, weights, components = VTCRewardProgram().apply(reward_backend=_engine(base, modifier), reward_context={}, **inputs)
+    total, weights, components = _apply(_engine(base, modifier), inputs)
 
     torch.testing.assert_close(total, torch.full((2,), want_total))
     torch.testing.assert_close(weights, torch.full((2,), modifier))
@@ -78,13 +74,14 @@ def test_real_vtc_dac_composes_independent_factors(raw, scale, base, modifier, w
 
 
 # Breaks caught: using one scalar/mean scale for the population or masking provenance
-# as though a DAC done flag established ENV retirement/inactive-entry behavior.
+# as though a terminal winner established ENV retirement/inactive-entry behavior.
 @pytest.mark.parametrize("terminal", [False, True])
 def test_full_population_scale_and_terminal_diagnostics(terminal):
     inputs = _inputs()
     inputs["runtime_intrinsic_scale"] = torch.tensor([0.5, 0.0])
-    inputs["dones"][1] = terminal
-    total, weights, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)
+    if terminal:
+        _end(inputs, 1)
+    total, weights, components = _apply(_engine(0.25, 2.0), inputs)
 
     torch.testing.assert_close(total, torch.tensor([1.6, 0.0 if terminal else 1.1]))
     torch.testing.assert_close(components["intrinsic"], torch.tensor([0.5, 0.0]).double())
@@ -98,8 +95,8 @@ def test_full_population_scale_and_terminal_diagnostics(terminal):
 
 def test_done_masks_nonzero_intrinsic_without_erasing_diagnostics():
     inputs = _inputs()
-    inputs["dones"][1] = True
-    total, weights, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)
+    _end(inputs, 1)
+    total, weights, components = _apply(_engine(0.25, 2.0), inputs)
 
     torch.testing.assert_close(total, torch.tensor([1.6, 0.0]))
     torch.testing.assert_close(components["intrinsic"], torch.tensor([0.5, 0.0]).double())
@@ -110,16 +107,11 @@ def test_done_masks_nonzero_intrinsic_without_erasing_diagnostics():
 
 
 # Break caught: restoring an implicit old-caller default instead of requiring scale.
-@pytest.mark.parametrize("entry", ["vtc", "dac"])
-def test_scale_is_required_at_both_composer_entries(entry):
+def test_scale_is_required_at_the_composer_entry():
     inputs = _inputs()
     del inputs["runtime_intrinsic_scale"]
-    engine = _engine(0.25, 2.0)
     with pytest.raises(TypeError, match="runtime_intrinsic_scale"):
-        if entry == "vtc":
-            VTCRewardProgram().apply(reward_backend=engine, reward_context={}, **inputs)
-        else:
-            engine.calculate_rewards(**inputs)
+        _apply(_engine(0.25, 2.0), inputs)
 
 
 # Breaks caught: broadcasting malformed scale, coercion, nonfinite/negative acceptance,
@@ -144,11 +136,11 @@ def test_scale_is_required_at_both_composer_entries(entry):
         pytest.param(torch.empty(2, device="meta"), RuntimeError, id="wrong-device"),
     ],
 )
-def test_dac_rejects_malformed_runtime_scale(scale, error):
+def test_program_rejects_malformed_runtime_scale(scale, error):
     inputs = _inputs()
     inputs["runtime_intrinsic_scale"] = scale
     with pytest.raises(error, match="runtime_intrinsic_scale"):
-        _engine(0.25, 2.0).calculate_rewards(**inputs)
+        _apply(_engine(0.25, 2.0), inputs)
 
 
 # Breaks caught: input mutation, borrowed provenance storage, or aliased diagnostics
@@ -156,12 +148,12 @@ def test_dac_rejects_malformed_runtime_scale(scale, error):
 @pytest.mark.parametrize("provenance", ["provider_intrinsic_raw", "runtime_intrinsic_scale"])
 def test_inputs_and_provenance_components_have_owned_storage(provenance):
     inputs = _inputs()
-    before = {name: value.clone() for name, value in inputs.items()}
-    total, weights, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)
+    before = {name: value.clone() for name, value in inputs.items() if name != "context"}
+    total, weights, components = _apply(_engine(0.25, 2.0), inputs)
     outputs = {"total": total, "weights": weights, **components}
     saved = {name: value.clone() for name, value in outputs.items()}
-    for name, value in inputs.items():
-        torch.testing.assert_close(value, before[name])
+    for name, value in before.items():
+        torch.testing.assert_close(inputs[name], value)
 
     inputs["intrinsic_raw"].fill_(31.0)
     inputs["runtime_intrinsic_scale"].fill_(37.0)
@@ -182,8 +174,8 @@ def test_runtime_scaling_preserves_autograd_and_terminal_mask():
     inputs = _inputs()
     inputs["intrinsic_raw"] = torch.tensor([2.0, 4.0], requires_grad=True)
     inputs["runtime_intrinsic_scale"] = torch.tensor([0.5, 0.25], requires_grad=True)
-    inputs["dones"][1] = True
-    total, _, components = VTCRewardProgram().apply(reward_backend=_engine(0.25, 2.0), reward_context={}, **inputs)
+    _end(inputs, 1)
+    total, _, components = _apply(_engine(0.25, 2.0), inputs)
     total.sum().backward()
 
     torch.testing.assert_close(total, torch.tensor([1.6, 0.0]))

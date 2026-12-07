@@ -71,7 +71,6 @@ def test_vtc_interaction_progress_tracks_continuation_completion_and_disengageme
     assert torch.equal(result.ticks_done, torch.tensor([1, 4, 3]))
     assert torch.equal(result.interaction_progress, torch.tensor([1, 0, 3]))
     assert torch.equal(result.completion_mask, torch.tensor([False, True, False]))
-    assert result.completion_affordances == [None, "Job", None]
     assert result.last_affordances == ["Job", None, "Bed"]
     assert torch.equal(result.last_positions, torch.tensor([[1, 1], [2, 2], [3, 3]]))
 

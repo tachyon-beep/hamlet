@@ -73,6 +73,10 @@ class AspatialSubstrate(SpatialSubstrate):
         """No positions, nothing to hide: every entity is visible to every agent."""
         return torch.ones((self_pos.shape[0], entity_pos.shape[-2]), dtype=torch.bool, device=self_pos.device)
 
+    def displacement(self, origin: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        """No positions: zero-width displacement."""
+        return torch.zeros((origin.shape[0], 0), dtype=torch.float32, device=origin.device)
+
     def egocentric_delta(self, self_pos: torch.Tensor, entity_pos: torch.Tensor) -> torch.Tensor:
         """No positions: zero-width deltas."""
         return torch.zeros((self_pos.shape[0], entity_pos.shape[-2], 0), dtype=torch.float32, device=self_pos.device)

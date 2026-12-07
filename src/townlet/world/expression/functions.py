@@ -41,8 +41,9 @@ from townlet.world.expression.ast_nodes import ASTNode, Constant, OperatorType, 
 from townlet.world.expression.domain import KernelResult, Typed, select_poison, union_poison
 
 if TYPE_CHECKING:  # pragma: no cover
+    from townlet.substrate.base import SpatialSubstrate
     from townlet.vfs.namespace import Symbol
-    from townlet.world.expression.context import ExecutionContext
+    from townlet.world.expression.context import ExecutionContext, InteractionSlots
     from townlet.world.expression.history import TemporalHistory
 
 Numeric = frozenset({"int", "float"})
@@ -68,6 +69,10 @@ FAMILY_ORDER: tuple[str, ...] = (
 REQUIRES_HISTORY = "temporal history on the context"
 REQUIRES_POSITIONS = "agent and affordance positions on the context"
 REQUIRES_RANDOM = "a random stream on the context"
+REQUIRES_INTERACTIONS = "this step's interactions on the context"
+REQUIRES_METER_BOUNDS = "the declared meter bounds on the context"
+EVERY_REQUIREMENT = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS})
+"""Every context requirement a function can declare."""
 
 SHAPE_POINTWISE = "pointwise"
 """The result has the join of its arguments' leading axes: a literal joins with anything,
@@ -217,38 +222,96 @@ def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symb
     return []
 
 
-def _affordance_id(
-    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
-) -> list[tuple[str | None, str]]:
-    if not args or (facts is not None and facts.aspatial):
-        return []
-    target = args[0]
-    if not isinstance(target, Constant) or not isinstance(target.value, str):
-        hint = ""
-        if isinstance(target, Variable):
-            hint = f' Quote it: {name}("{target.name}").'
-        return [("EXPRESSION-AFFORDANCE-UNQUOTED", f"Function '{name}' takes an affordance name as a string literal.{hint}")]
-    if facts is None:
-        return []
-    if target.value not in facts.affordances:
+def _affordance_reference(*, positional: bool, consequence: str) -> LiteralRule:
+    """Declare that a call names a deployed affordance by a string literal.
+
+    A ``positional`` function is refused outright on an aspatial substrate
+    (``EXPRESSION-POSITION-ASPATIAL``), so its deployment is not checked there; an
+    interaction function reads no position and is checked on every substrate.
+    """
+
+    def check(
+        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+    ) -> list[tuple[str | None, str]]:
+        if not args or (positional and facts is not None and facts.aspatial):
+            return []
+        target = args[0]
+        if not isinstance(target, Constant) or not isinstance(target.value, str):
+            hint = ""
+            if isinstance(target, Variable):
+                hint = f' Quote it: {name}("{target.name}").'
+            return [("EXPRESSION-AFFORDANCE-UNQUOTED", f"Function '{name}' takes an affordance name as a string literal.{hint}")]
+        if facts is None:
+            return []
+        if target.value not in facts.affordances:
+            return [
+                (
+                    "EXPRESSION-AFFORDANCE-UNKNOWN",
+                    f"calls {name}({target.value!r}), but no affordance is named '{target.value}'. "
+                    f"Declared affordances: {sorted(facts.affordances)}.",
+                )
+            ]
+        remedy = "Deploy it in every level"
+        if len(facts.deployed) == 1:
+            remedy = "Deploy it in this level"
         return [
             (
-                "EXPRESSION-AFFORDANCE-UNKNOWN",
-                f"calls {name}({target.value!r}), but no affordance is named '{target.value}'. "
-                f"Declared affordances: {sorted(facts.affordances)}.",
+                "EXPRESSION-AFFORDANCE-UNDEPLOYED",
+                f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
+                f"(training.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
             )
+            for level, deployed in sorted(facts.deployed.items())
+            if target.value not in deployed
         ]
-    remedy = "Deploy it in every level"
-    if len(facts.deployed) == 1:
-        remedy = "Deploy it in this level"
+
+    return check
+
+
+_affordance_id = _affordance_reference(
+    positional=True, consequence="so it has no position there and the call would read infinity, false or a zero vector"
+)
+_interacted_affordance = _affordance_reference(
+    positional=False, consequence="so no interaction with it can happen there and the call would read false"
+)
+
+
+def _substrate_metric(index: int) -> LiteralRule:
+    """Refuse a metric argument: the affordance geometry is the substrate's."""
+
+    def check(
+        name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+    ) -> list[tuple[str | None, str]]:
+        if len(args) > index:
+            return [
+                (
+                    None,
+                    f"calls {name}() with a metric argument, but '{name}' measures with the substrate's declared distance "
+                    "metric and boundary (arena.yaml / stratum.yaml), so it takes none. Delete the argument.",
+                )
+            ]
+        return []
+
+    return check
+
+
+def _meter_argument(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    from townlet.vfs.namespace import SymbolKind
+
+    if not args:
+        return []
+    target = args[0]
+    if isinstance(target, PathAccess):
+        symbol = symbols.get(".".join(target.segments))
+        if symbol is None or symbol.kind == SymbolKind.METER:
+            return []  # a refused read is reported as one; a meter is what this takes
     return [
         (
-            "EXPRESSION-AFFORDANCE-UNDEPLOYED",
-            f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' (training.enabled_affordances), "
-            f"so it has no position there and the call would read infinity, false or a zero vector. {remedy}, or read a deployed one.",
+            "EXPRESSION-FRACTION-METER",
+            f"calls {name}() on something other than a meter: '{name}' scales one meter by its declared bounds, "
+            f"so its argument is a meter path such as {name}(bar.energy).",
         )
-        for level, deployed in sorted(facts.deployed.items())
-        if target.value not in deployed
     ]
 
 
@@ -631,11 +694,6 @@ def _distance_between(name: str, left: torch.Tensor, right: torch.Tensor, metric
     """
     _check_vector_widths(name, left, right)
     diff = _as_float_vector(left, left.device) - _as_float_vector(right, left.device)
-    return _reduce_vector(diff, metric)
-
-
-def _distance_to_target(agent_positions: torch.Tensor, target: torch.Tensor, metric: str) -> torch.Tensor:
-    diff = _as_float_vector(agent_positions, agent_positions.device) - _as_float_vector(target, agent_positions.device)
     return _reduce_vector(diff, metric)
 
 
@@ -1052,40 +1110,74 @@ def _eval_nearest(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     return torch.argmin(distances, dim=-1)
 
 
+def _require_substrate(context: ExecutionContext) -> SpatialSubstrate:
+    if context.substrate is None:
+        raise RuntimeError("Affordance geometry requires the substrate on the execution context")
+    return context.substrate
+
+
 def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    args: list[Any] = [operand.value for operand in operands]
     agent_positions = _require_positions(context)
-    target = _affordance_position(context, _string_arg(args[0]))
-    metric = _metric_from_args("distance_to_affordance", args[1:], "manhattan")
+    target = _affordance_position(context, _string_arg(operands[0].value))
     if target is None:
         return torch.full(context.frame.shape, float("inf"), device=agent_positions.device)
-    return _distance_to_target(agent_positions, target, metric)
+    return _require_substrate(context).compute_distance(agent_positions, target)
 
 
 def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
-    args: list[Any] = [operand.value for operand in operands]
     agent_positions = _require_positions(context)
-    target = _affordance_position(context, _string_arg(args[0]))
-    radius = cast(torch.Tensor, args[1])
+    target = _affordance_position(context, _string_arg(operands[0].value))
+    radius = cast(torch.Tensor, operands[1].value)
     invalid = radius < 0
-    metric = _metric_from_args("in_range", args[2:], "manhattan")
     if target is None:
         distance = torch.full(context.frame.shape, float("inf"), device=agent_positions.device)
     else:
-        distance = _distance_to_target(agent_positions, target, metric)
+        distance = _require_substrate(context).compute_distance(agent_positions, target)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
 def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    args: list[Any] = [operand.value for operand in operands]
     agent_positions = _require_positions(context)
-    target = _affordance_position(context, _string_arg(args[0]))
-    metric = _metric_from_args("direction_to_affordance", args[1:], "manhattan")
+    target = _affordance_position(context, _string_arg(operands[0].value))
     if target is None:
         return torch.zeros_like(agent_positions, dtype=torch.float32)
-    vector = _as_float_vector(target, agent_positions.device) - _as_float_vector(agent_positions, agent_positions.device)
-    norm = _distance_to_target(agent_positions, target, metric).unsqueeze(-1)
+    substrate = _require_substrate(context)
+    vector = substrate.displacement(agent_positions, target)
+    norm = substrate.compute_distance(agent_positions, target).unsqueeze(-1)
     return torch.where(norm > 0, vector / norm, torch.zeros_like(vector))
+
+
+def _interactions(context: ExecutionContext) -> InteractionSlots:
+    if context.interactions is None:
+        raise RuntimeError("Interaction functions require this step's interactions on the execution context")
+    return context.interactions
+
+
+def _slot_hits(context: ExecutionContext, slots: torch.Tensor, name: str) -> torch.Tensor:
+    slot = _interactions(context).slots.get(name)
+    if slot is None:
+        return torch.zeros(context.frame.shape, dtype=torch.bool, device=slots.device)
+    return slots == slot
+
+
+def _eval_completed(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _slot_hits(context, _interactions(context).completed, _string_arg(operands[0].value))
+
+
+def _eval_interacted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _slot_hits(context, _interactions(context).interacted, _string_arg(operands[0].value))
+
+
+def _eval_fraction(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    if context.meter_bounds is None:
+        raise RuntimeError("fraction() requires the declared meter bounds on the execution context")
+    target = arg_nodes[0]
+    if not isinstance(target, PathAccess):
+        raise ValueError("Function 'fraction' takes a meter path")
+    low, high = context.meter_bounds[target.segments[-1]]
+    # The reward calculator's normalisation, operation for operation: subtract the
+    # declared floor, then divide by the float32 span.
+    return (cast(torch.Tensor, operands[0].value) - low) / (high - low)
 
 
 # --- Registry -----------------------------------------------------------------------------
@@ -1283,6 +1375,28 @@ _register(
         return_type=_return_bool,
         eval_fn=_eval_threshold,
         literal_rules=(),
+    )
+)
+_register(
+    FunctionSpec(
+        name="fraction",
+        signature="fraction(bar.METER)",
+        summary=(
+            "The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. "
+            "The argument must be a meter path."
+        ),
+        returns="float",
+        family=FAMILY_MATH,
+        requires=(REQUIRES_METER_BOUNDS,),
+        shape=SHAPE_POINTWISE,
+        min_args=1,
+        max_args=1,
+        return_type=_return_float,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("fraction", args, 1, 1), lambda: _ensure_all_numeric("fraction", args)
+        ),
+        eval_fn=_eval_fraction,
+        literal_rules=(_meter_argument,),
     )
 )
 
@@ -1939,72 +2053,119 @@ _register(
     )
 )
 
-# --- Affordance (read the agent and affordance positions the engine threads into the context) ---
+# --- Affordance (read the agent and affordance positions, the substrate, and this step's interactions) ---
 _register(
     FunctionSpec(
         name="distance_to_affordance",
-        signature='distance_to_affordance("NAME"[, "manhattan" | "euclidean"])',
+        signature='distance_to_affordance("NAME")',
         summary=(
-            "Each agent's distance to the named affordance (default manhattan); "
-            "the affordance must be deployed (refused at compile otherwise)."
+            "Each agent's distance to the named affordance, measured with the substrate's declared distance metric "
+            "and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). "
+            "The affordance must be deployed (refused at compile otherwise)."
         ),
         returns="float",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=2,
+        max_args=1,
         return_type=_return_float,
         validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("distance_to_affordance", args, 1, 2),
+            lambda: _ensure_arg_count("distance_to_affordance", args, 1, 1),
             lambda: _ensure_string_arg("distance_to_affordance", args[0], 1),
-            lambda: _ensure_optional_string_arg("distance_to_affordance", args, 1),
         ),
         eval_fn=_eval_distance_to_affordance,
-        literal_rules=(_affordance_id, _metric_at(1)),
+        literal_rules=(_affordance_id, _substrate_metric(1)),
     )
 )
 _register(
     FunctionSpec(
         name="in_range",
-        signature='in_range("NAME", radius[, "manhattan" | "euclidean"])',
-        summary="True for each agent within `radius` of the named affordance.",
+        signature='in_range("NAME", radius)',
+        summary="True for each agent whose `distance_to_affordance(NAME)` is at most `radius`.",
         returns="bool",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=2,
-        max_args=3,
+        max_args=2,
         return_type=_return_bool,
         validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("in_range", args, 2, 3),
+            lambda: _ensure_arg_count("in_range", args, 2, 2),
             lambda: _ensure_string_arg("in_range", args[0], 1),
             lambda: _ensure_all_numeric("in_range", [args[1]]),
-            lambda: _ensure_optional_string_arg("in_range", args, 2),
         ),
         eval_fn=_eval_in_range,
-        literal_rules=(_affordance_id, _metric_at(2)),
+        literal_rules=(_affordance_id, _substrate_metric(2)),
     )
 )
 _register(
     FunctionSpec(
         name="direction_to_affordance",
-        signature='direction_to_affordance("NAME"[, "manhattan" | "euclidean"])',
-        summary="Unit vector from each agent towards the named affordance (zero at the affordance).",
+        signature='direction_to_affordance("NAME")',
+        summary=(
+            "Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by "
+            "`distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance."
+        ),
         returns="vecNf of the substrate's position width",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
         shape=SHAPE_AGENT_ROWS,
         min_args=1,
-        max_args=2,
+        max_args=1,
         return_type=_return_vecnf,
         validate_args=lambda args: _run_validators(
-            lambda: _ensure_arg_count("direction_to_affordance", args, 1, 2),
+            lambda: _ensure_arg_count("direction_to_affordance", args, 1, 1),
             lambda: _ensure_string_arg("direction_to_affordance", args[0], 1),
-            lambda: _ensure_optional_string_arg("direction_to_affordance", args, 1),
         ),
         eval_fn=_eval_direction_to_affordance,
-        literal_rules=(_affordance_id, _metric_at(1)),
+        literal_rules=(_affordance_id, _substrate_metric(1)),
+    )
+)
+_register(
+    FunctionSpec(
+        name="completed",
+        signature='completed("NAME")',
+        summary=(
+            "True in a world whose interaction with the named deployed affordance completed this step: an instant "
+            "success, or the final tick of a multi-tick interaction. False at reset."
+        ),
+        returns="bool",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_INTERACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("completed", args, 1, 1),
+            lambda: _ensure_string_arg("completed", args[0], 1),
+        ),
+        eval_fn=_eval_completed,
+        literal_rules=(_interacted_affordance,),
+    )
+)
+_register(
+    FunctionSpec(
+        name="interacted",
+        signature='interacted("NAME")',
+        summary=(
+            "True in a world that interacted successfully with the named deployed affordance this step: an instant "
+            "success or any tick of a multi-tick interaction. False at reset."
+        ),
+        returns="bool",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_INTERACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("interacted", args, 1, 1),
+            lambda: _ensure_string_arg("interacted", args[0], 1),
+        ),
+        eval_fn=_eval_interacted,
+        literal_rules=(_interacted_affordance,),
     )
 )
 

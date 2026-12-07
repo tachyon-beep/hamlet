@@ -244,7 +244,14 @@ def test_periodic_reach_uses_per_axis_spans_and_declared_metric(dim, metric):
 def test_affordance_reach_and_approach_reward_at_continuous_edge(tmp_path, mode):
     pack = pack_at(tmp_path, continuous(boundary=mode), dim=1)
     with edit(pack / f"levels/{LEVEL}/drive.yaml") as doc:
-        doc["drive"]["shaping"] = [{"type": "approach_reward", "weight": 1.0, "target_affordance": "energy_station", "max_distance": 10}]
+        doc["drive"]["shaping"] = [
+            {
+                "id": "approach",
+                "kind": "step",
+                "when": "true",
+                "value": 'clamp(1.0 * (1.0 - distance_to_affordance("energy_station") / 10.0), 0.0, 1.0)',
+            }
+        ]
     env, step = session(pack)
     wait = env.action_ids["WAIT"]
     for _ in range(22):

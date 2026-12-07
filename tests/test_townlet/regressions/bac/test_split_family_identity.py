@@ -124,7 +124,7 @@ def test_drive_predictor_batch_and_training_replay_batch_have_distinct_homes(pac
                 "strategy": "rnd",
                 "scope": "shared",
                 "base_weight": 0.1,
-                "apply_modifiers": [],
+                "weight": "1.0",
                 "initial_weight": 0.5,
                 "rnd_config": {
                     "feature_dim": 128,
@@ -205,7 +205,7 @@ def test_selected_provider_projection_roundtrips_without_options_envelope(pack):
                 "strategy": "icm",
                 "scope": "per_world",
                 "base_weight": 0.2,
-                "apply_modifiers": [],
+                "weight": "1.0",
                 "initial_weight": 0.5,
                 "icm_config": {
                     "feature_dim": 7,

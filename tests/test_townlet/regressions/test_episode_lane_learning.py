@@ -85,12 +85,12 @@ class AdmissionWitness:
 
     def reconcile_reward(self, state) -> None:
         env = self.population.env
-        drive = env.dac_engine.dac_config
+        drive = env.level.drive
         assert drive.intrinsic.base_weight == 0.1
-        assert drive.intrinsic.apply_modifiers == ["energy_crisis"]
-        assert drive.extrinsic.type == "constant_base_with_shaped_bonus"
-        assert drive.extrinsic.base_reward == 0.01
-        assert not drive.composition.normalize and drive.composition.clip is None
+        assert drive.intrinsic.weight == "where(bar.energy >= 0.2, 1.0, 0.0)"
+        assert [(term.kind, term.when, term.value) for term in drive.extrinsic] == [
+            ("step", "true", "0.01 + 0.5 * bar.energy + 0.5 * bar.health")
+        ]
         components = state.info["reward_components"]
         active_agents = set()
         for coordinate, _ in self.current:

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 import torch
 from torch import Tensor
 
-from townlet.config.drive_as_code import INTRINSIC_CONFIG_ADAPTER, CuriosityScope, IntrinsicStrategyConfig
+from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER, CuriosityScope, IntrinsicStrategyConfig
 from townlet.config.learner_config import EpsilonGreedyConfig
 
 if TYPE_CHECKING:

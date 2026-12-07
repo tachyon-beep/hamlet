@@ -133,7 +133,6 @@ def spatial_universe(tmp_path_factory: pytest.TempPathFactory):
         _decl("food_dist", expression='distance_to_affordance("SLEEP")', exposed_to=["agent"], normalization=DIST),
         _decl("near_food", type_="bool", expression='in_range("SLEEP", 2.0)'),
         _decl("nearest_care", expression='min(distance_to_affordance("SLEEP"), distance_to_affordance("DOCTOR"))'),
-        _decl("euclid", expression='distance_to_affordance("SLEEP", "euclidean")'),
     ]
     return _compile(_pack(tmp_path_factory.mktemp("spatial"), declarations))
 
@@ -152,8 +151,6 @@ def test_the_first_observation_after_reset_carries_the_distance_to_food(spatial_
     assert torch.equal(_reg(env, "food_dist"), expected)
     assert torch.equal(_reg(env, "near_food"), expected <= 2.0)
     assert torch.equal(_reg(env, "nearest_care"), torch.minimum(expected, _manhattan(env, "DOCTOR")))
-    diff = env.positions.to(dtype=torch.float32) - env.affordance_layout["SLEEP"].to(dtype=torch.float32)
-    assert torch.allclose(_reg(env, "euclid"), diff.pow(2).sum(dim=-1).sqrt())
     rows, value_lane, slots = _variable_rows(env, observation)
     slot = slots.index("food_dist")
     assert torch.all(rows[:, slot, 0] == 1)
@@ -277,3 +274,26 @@ def test_a_rule_reads_a_position_expression_variable_by_its_stored_value(tmp_pat
     shown = _reg(env, "food_dist").clone()
     advance(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
     assert torch.equal(_reg(env, "seen"), shown)
+
+
+def test_a_rule_reads_interaction_and_fraction_variables_by_their_stored_values(tmp_path: Path) -> None:
+    """`interacted` and `fraction` need context only the profile evaluator serves, so a rule reads their stored value."""
+    universe = _compile(
+        _pack(
+            tmp_path,
+            [
+                _decl("cooking", type_="bool", expression='interacted("COOK")'),
+                _decl("wealth", expression="fraction(bar.money)"),
+                _decl("saw_cooking", type_="bool"),
+                _decl("saw_wealth"),
+            ],
+            rules=[_rule("copy_cooking", "saw_cooking", "cooking"), _rule("copy_wealth", "saw_wealth", "wealth")],
+        )
+    )
+    seed_all(3)
+    env, observation, advance = _episode(universe)
+    shown = _reg(env, "cooking").clone(), _reg(env, "wealth").clone()
+    advance(torch.full((N,), _action(env, "WAIT"), dtype=torch.long))
+    assert torch.equal(_reg(env, "saw_cooking"), shown[0])
+    assert torch.equal(_reg(env, "saw_wealth"), shown[1])
+    assert not bool(shown[1].eq(0).all()), "the stored fraction should be a real reading"

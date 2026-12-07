@@ -9,6 +9,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.drive import authored_drive, install_drive, step_term
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     FAMILIES,
     IDS,
@@ -19,16 +20,7 @@ from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     compiled as compiled,
 )
-from townlet.config.drive_as_code import (
-    CompositionConfig,
-    ConstantBaseExtrinsicConfig,
-    DriveAsCodeConfig,
-    EfficiencyBonusConfig,
-    ModifierConfig,
-    RangeConfig,
-)
 from townlet.config.exploration_policy import resolve_exploration_policy
-from townlet.environment.dac_engine import DACEngine
 from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 from townlet.universe.compiler import UniverseCompiler
 
@@ -66,23 +58,14 @@ def install_raw_two(runtime: Any, scope: str) -> None:
 
 
 def real_composer(env: Any, base: float) -> None:
-    config = DriveAsCodeConfig(
-        intrinsic=declare_intrinsic("icm", scope="shared", base_weight=base, apply_modifiers=("double",)),
-        extrinsic=ConstantBaseExtrinsicConfig(
-            type="constant_base_with_shaped_bonus", base_reward=1.0, bar_bonuses=[], variable_bonuses=[], apply_modifiers=[]
-        ),
-        modifiers={"double": ModifierConfig(bar="energy", ranges=[RangeConfig(name="all", min=0.0, max=1.0, multiplier=2.0)])},
-        shaping=[EfficiencyBonusConfig(type="efficiency_bonus", weight=0.1, bar="energy", threshold=0.7)],
-        composition=CompositionConfig(normalize=False, clip=None),
+    target = next(iter(env.affordance_slots))
+    config = authored_drive(
+        intrinsic=declare_intrinsic("icm", scope="shared", base_weight=base, weight="2.0"),
+        extrinsic=[step_term("alive", "1.0")],
+        # A reach of 2**24 makes the approach bonus 0.1 to within 1e-7 anywhere on the grid.
+        shaping=[step_term("approach", f'clamp(0.1 * (1.0 - distance_to_affordance("{target}") / 16777216.0), 0.0, 0.1)')],
     )
-    env.dac_engine = DACEngine(
-        dac_config=config,
-        vfs_registry=env.vfs_registry,
-        device=env.device,
-        num_agents=env.num_agents,
-        bar_index_map=env.meter_name_to_index,
-        level_name=env.level_name,
-    )
+    install_drive(env, config)
 
 
 def wait_control(monkeypatch: Any, rig: Any) -> None:

@@ -87,7 +87,7 @@ def test_executor_uses_pre_action_availability_and_existing_closed_path(universe
 
     # Like a scheduled closure, unavailable INTERACT pays the generic attempt
     # depletion but does not run SHOP's +2 or register a successful interaction.
-    assert env._action_executor.completed_interactions == {0: "SHOP"}
+    assert env._action_executor.completed_slot.tolist() == [env.affordance_slots["SHOP"], -1, -1]
     assert env.meters[:, env.meter_name_to_index["fuel"]].tolist() == [5.5, 3.5, 3.5]
 
 
@@ -111,7 +111,7 @@ def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
     assert not env.get_action_masks()[:, interact_id].any()
 
     env._advance_physics(torch.full((3,), interact_id), ~env.dones, env._physical_reward)
-    assert env._action_executor.completed_interactions == {}
+    assert env._action_executor.completed_slot.tolist() == [-1, -1, -1]
     assert env.meters[:, env.meter_name_to_index["fuel"]].tolist() == [3.5, 3.5, 3.5]
 
 
@@ -170,9 +170,9 @@ def test_world_zero_legality_differential(universe):
             rewards[1:],
             dones[1:],
             info["successor_action_masks"][1:],
-            {owner: {name: rows[1:] for name, rows in state[owner].items()} for owner in ("tensors", "streaks", "vfs")},
+            {owner: {name: rows[1:] for name, rows in state[owner].items()} for owner in ("tensors", "vfs")},
             state["affordance_positions"][1:],
-            tuple(state[key][1:] for key in ("last_interaction", "last_affordances", "seen")),
+            state["last_interaction"][1:],
         )
 
     assert _bitwise(step(control, "HOLD")) == _bitwise(step(changed, "BUY"))
@@ -212,9 +212,8 @@ def test_mask_and_step_agree_on_a_drawn_affordance_predicate(tmp_path):
     seen = set()
     for _ in range(24):
         legal = env.get_action_masks()[:, env.action_ids["INTERACT"]].tolist()
-        env._action_executor.completed_interactions.clear()
         env._advance_physics(interact, ~env.dones, env._physical_reward)
-        ran = [world in env._action_executor.completed_interactions for world in range(3)]
+        ran = [slot >= 0 for slot in env._action_executor.completed_slot.tolist()]
         assert ran == legal
         seen.update(legal)
     assert seen == {True, False}

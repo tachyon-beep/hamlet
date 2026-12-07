@@ -110,11 +110,6 @@ src/townlet/vfs/schema.py:*
 #   - Operator must specify fields relevant to chosen strategy type
 # IntrinsicStrategyConfig: apply_modifiers defaults to [] (no modifiers applied)
 # DriveAsCodeConfig: shaping defaults to [] (no shaping bonuses)
-# DACEngine: Runtime defaults for optional strategy fields (base, bar_bonuses, etc.)
-#   - Ternary expressions provide sensible defaults when YAML omits optional fields
-#   - dict.get() for kwargs (shaping bonuses receive context as needed)
-src/townlet/config/drive_as_code.py:*
-src/townlet/environment/dac_engine.py:*
 
 # ============================================================================
 # EXCEPTIONAL LINE-BASED WHITELISTS

@@ -1134,7 +1134,7 @@ Current implementation is partial but real:
 - `VFSProfileCompiler` compiles profile expressions on the read/derived-variable path: AST parsing, dependency graph construction, topological sorting, cycle detection, and expression type checking.
 - `VFSEvaluator` evaluates compiled profile variables by mark-and-sweep — the marked expressions and their in-profile dependencies, in dependency order — once per instant, after the transition phases that write VFS state. There is one evaluation mode: `eager` and the `evaluation_mode` field are deleted.
 - `VTCActionWriteProgram` executes the first write-path slice for `ActionConfig.writes`: parsed expressions, phase ordering, composition modes, clamps, conditions, active-agent masks, and atomic per-phase commit batches.
-- Generated VTC programs own passive depletion, threshold cascades, affordance modulation, operating-hour gates, interaction progress, bounds clamps and terminal checks. Rewards are not a VTC program: `DACEngine` computes them after the transition, and `VTCRewardProgram` only checks the shape of what it returns (§11.4).
+- Generated VTC programs own passive depletion, threshold cascades, affordance modulation, operating-hour gates, interaction progress, bounds clamps and terminal checks. Rewards are not a VTC program: each level's compiled reward program (`universe/compilers/rewards.py`) evaluates them after the transition (§11.4).
 - `vtc_kernels.py` contains TorchScript kernels for generated hot transition paths: masked action-write commits, passive depletion, threshold cascades, linear affordance modulation, and terminal-condition checks. Arbitrary action-write expressions still evaluate through the typed expression AST before entering scripted tensor composition.
 - Generated transition programs have no interpreter fallback helpers. Unsupported generated-rule forms fail loudly instead of silently routing through an old imperative executor.
 
@@ -1237,8 +1237,7 @@ against the recorded runner calls).
 `emit_telemetry` were in the graph but never requested by `step()`: a write or rule
 scheduled there compiled green and never applied (F1). They are gone, and with them the
 compiled reward-component rules (`reward_component_program`), which were hashed but never
-read: rewards are DAC's and run after the transition. `VTCRewardProgram` survives only as
-a rule-less shape check on the DAC backend's outputs. Modulation rules, which the
+read: rewards are the level's compiled reward program and run after the transition. Modulation rules, which the
 affordance engine reads while applying affordance effects, carry `apply_action_effects`.
 
 **Admission is checked at compile.** Action writes are admitted only at
@@ -2148,7 +2147,7 @@ token slots rather than a second observation-field path.
 3. Keep old meter update logic for non-action world physics.
 4. Run equivalence tests.
 
-#### Phase 2.1–2.3: Transition unification — completed (rewards stay in `DACEngine`; the compiled reward-component rules were deleted 2026-10-24, §11.4)
+#### Phase 2.1–2.3: Transition unification — completed (rewards are the level's compiled reward program; the compiled reward-component rules were deleted 2026-10-24, §11.4)
 
 1. Move passive depletion into VTC.
 2. Move cascades and modulations into VTC.

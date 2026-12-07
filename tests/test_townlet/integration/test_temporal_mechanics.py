@@ -215,7 +215,7 @@ def _park(env, step, affordance, *, hour=None):
 def test_dac_bonus_uses_the_completion_tick_of_a_multitick_interaction(temporal_pack_dir, cpu_env_factory):
     drive_path = editable_level_document_path(temporal_pack_dir / "levels" / TEMPORAL_LEVEL, "drive.yaml")
     data = yaml.safe_load(drive_path.read_text())
-    data["drive"]["shaping"] = [{"type": "completion_bonus", "affordance": JOB_AFFORDANCE, "weight": 0.5}]
+    data["drive"]["shaping"] = [{"id": "job_done", "kind": "step", "when": f'completed("{JOB_AFFORDANCE}")', "value": "0.5"}]
     drive_path.write_text(yaml.safe_dump(data, sort_keys=False))
     env = cpu_env_factory(config_dir=temporal_pack_dir, level_name=TEMPORAL_LEVEL, num_agents=1)
     _, step = start_manual_episode(env)

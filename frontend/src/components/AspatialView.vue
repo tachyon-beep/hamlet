@@ -102,6 +102,12 @@ const props = defineProps({
     // Index -> label, sent by the server at connection; the action space is per pack.
     type: Object,
     required: true
+  },
+  actionNames: {
+    // Index -> canonical name, sent by the server at connection. A pack may relabel INTERACT;
+    // the canonical name does not change.
+    type: Object,
+    required: true
   }
 })
 
@@ -116,7 +122,7 @@ watch(() => props.lastAction, (newAction) => {
       id: actionIdCounter++,
       step: props.currentStep,
       actionName: props.actionLabels[newAction] ?? 'Unknown',
-      affordance: props.actionLabels[newAction] === 'INTERACT' ? props.lastAffordance : null
+      affordance: props.actionNames[newAction] === 'INTERACT' ? props.lastAffordance : null
     }
 
     recentActions.value.unshift(action)  // Add to front

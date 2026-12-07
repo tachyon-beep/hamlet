@@ -156,6 +156,9 @@ class DiscreteGridSubstrate(SpatialSubstrate):
             wrap = torch.tensor(self._wrap_sizes, dtype=torch.float32, device=self_pos.device)
         return pairwise_axis_deltas(self_pos, entity_pos, wrap)
 
+    def displacement(self, origin: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        return self._axis_deltas(origin, target.expand_as(origin).unsqueeze(1)).squeeze(1)
+
     def visible(self, self_pos: torch.Tensor, entity_pos: torch.Tensor, vision_range: float | None) -> torch.Tensor:
         require_position_batch(self_pos, self.position_dim, argument="self_pos")
         entity_count = require_entity_batch(entity_pos, self_pos, self.position_dim)

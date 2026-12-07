@@ -6,17 +6,16 @@ full decision history is in git.
 
 ## From playing a game to writing one
 
-Townlet started as a teaching tool: let students learn graduate-level reinforcement learning by
-playing something that felt like The Sims. Its purpose has since moved one level up. **The
+Townlet started as a teaching tool: students would learn graduate-level reinforcement learning
+by playing something that felt like The Sims. Its purpose has since moved one level up. **The
 interesting activity is no longer playing the simulation but authoring it.**
 
-Townlet is a deep-RL substrate expressed as configuration. The whole universe (variables, observations,
-spatial topology, affordances, effects, items, rewards and curriculum) is declared in YAML,
-compiled into a frozen, hash-stamped `CompiledUniverse`, and executed on PyTorch tensors
-(on a GPU when one is available).
-Someone with an idea for a game mechanic should be able to turn it into a running, trainable and
-reproducible environment by writing config: no environment subclass, no observation-tensor
-plumbing, no reward-function code.
+Townlet is a deep-RL substrate expressed as configuration. The whole universe (variables,
+observations, spatial topology, affordances, effects, items, rewards and curriculum) is declared
+in YAML, compiled into a frozen, hash-stamped `CompiledUniverse`, and executed on PyTorch tensors
+(on a GPU when one is available). Someone with an idea for a game mechanic should be able to
+turn it into a running, trainable and reproducible environment by writing config: no environment
+subclass, no observation-tensor plumbing, no reward-function code.
 
 Each major subsystem exists to move one category of "you must write Python for this" into "you
 can declare this":
@@ -26,14 +25,15 @@ can declare this":
 | Universe compiler | Discovery, validation and compilation of a whole config pack |
 | VFS (variable and feature system) | Typed state, scopes, access policies and observation exposure |
 | VTC (transition compiler) | Action writes, passive dynamics, cascades and terminal conditions |
-| DAC (drive as code) | Reward functions: extrinsic, intrinsic, shaping and modifiers |
+| Drive | Reward as authored terms: extrinsic and shaping terms (`kind: step` or `terminal`, each a `when` gate and a `value` expression; shaping may also use `kind: potential`, which pays γ·Φ(s′) − Φ(s)) and a weighted intrinsic term |
 | Strata | The kind of space, from aspatial worlds to eight-dimensional grids, and each level's arena: extent, walls, zones, placement and spawn |
-| BAC (brain as code) | The brain's encoder, memory and value head, and the learner: algorithm, optimizer, loss and replay |
+| BAC (brain as code) | The brain's encoder, memory and value head, and the learner: algorithm, optimizer, loss, replay, update schedule and behaviour policy |
 
-The longer arc has three steps. First the world is config, written in one general language.
-Typed variables, expressions, transition rules, action writes and authored success and failure
-terminals have shipped; the demonstration world still uses an older survival vocabulary (meters,
-cascades and a menu of reward strategies), which is being lowered into that language. Then the
+The longer arc has three steps. First, the world is config, written in one general language.
+Typed variables, expressions, transition rules, action writes, authored success and failure
+terminals and rewards written as terms have shipped; the demonstration world's rewards are
+written in that language, but its state and endings still use an older survival vocabulary
+(meters, cascades and lethal meter bounds), which is being lowered into it. Second, the
 agent's mind is config too. Today a brain declares its encoder, memory and value head, and a
 separate learner declares how it trains. The design is a fixed pipeline (perceive, remember,
 evaluate, filter, act) whose overrides and vetoes are an ordered list of declared action filters,
@@ -49,11 +49,11 @@ substrate, not its limit. It has to make two claims at once:
 1. **Power:** this is an impressive thing you can build.
 2. **Generality:** you could equally build anything else.
 
-Those pull against each other. A demo that impresses because it was special-cased destroys the
-second claim. So the demo is bound by a **dogfooding rule**: it must be authored through the
-same door as any user, in config, through the standard compiler, with no privileged Python path.
-Any place it needs Python that an outside author could not use is an authorability gap, and the
-most telling kind.
+The two claims pull against each other: a demonstration that impresses because it was
+special-cased destroys the second. The demonstration is therefore bound by a **dogfooding rule**:
+it must be authored the same way as any user's pack, in config, through the standard compiler,
+with no privileged Python path. Anywhere it needs Python that an outside author could not use is
+an authorability gap, and the most telling kind.
 
 ## Who it serves
 
@@ -82,12 +82,12 @@ over generality and API stability.
   shim is a defect.
 - **A carrier of technical debt, including in "experimental" RL code.** Failing gates, accepted
   but inert config, computed but unused outputs and known-wrong docs are all debt. Something that
-  simply has not been built yet is not. An accepted option that nothing consumes is deleted, not
+  has not been built yet is not. An accepted option that nothing consumes is deleted, not
   kept for later.
 - **A producer of production-ready agents.** The goal is understanding, not benchmark scores.
 - **A bug-fixer of interesting failures.** Reward hacking and pathological emergent strategies
-  are preserved and documented as teaching material. That covers what
-  agents learn, not engine arithmetic: an engine defect is fixed even when the fix changes results.
+  are preserved and documented as teaching material. This applies to what agents learn, not to
+  engine arithmetic: an engine defect is fixed even when the fix changes results.
 - **Implicitly defaulted.** Every behavioural parameter is meant to be explicit, because hidden
   defaults make universes irreproducible. The defaults that remain in code are counted and being
   removed.
@@ -109,15 +109,15 @@ switched to full vision. That is supported now, and each level's extent has sinc
 This is one hand-run witness of one axis, not a measured authoring success rate.
 
 **The token observation transfers across worlds.** Observations are typed tokens with a fixed
-per-type schema. Measured on 2026-12-07, all 57 compilable shipped levels (2-D and 3-D grids,
+per-type schema. Measured on 2026-12-07, all 60 compilable shipped levels (2-D and 3-D grids,
 N-dimensional grids, continuous and aspatial worlds) share one token type schema hash, while the
-flat observation width ranges from 7 to 474. Transfer is a property of the type schema rather
+flat observation width ranges from 4 to 474. Transfer is a property of the type schema rather
 than of a fixed width.
 
 **Token networks match the earlier raster baseline.** A frozen L2 (partial observability)
 baseline trained on the old raster observation reached a seed-level IQM of 98.99 mean greedy
-survival steps across five seeds. In September 2026 all four token architectures cleared the
-80% acceptance floor (79.19) at the same environment-step budget, seed 45:
+survival steps across five seeds. In September 2026, at the same environment-step budget and on
+seed 45, all four token architectures cleared the 80% acceptance floor (79.19):
 
 | Architecture | Aggregator | Mean greedy survival | Parameters |
 | --- | --- | --- | --- |
@@ -137,8 +137,8 @@ declarations and has not been re-run since.
 - **Model export** for the prototyping modeller.
 - **A second, genuinely different world** authored entirely in config, to test the generality
   claim along the domain axis as well as the spatial one.
-- **The curriculum's lesson, measured.** L0_0 and L0_5 are now authored as the "low energy
-  delirium" pair, but no training run has yet shown whether agents learn the predicted contrast.
+- **The curriculum's lesson, measured.** L0_0 and L0_5 are now authored as the "Low Energy
+  Delirium" pair, but no training run has yet shown whether agents learn the predicted contrast.
 - **Success read from declared outcomes.** Intrinsic-reward annealing and the curriculum's
   completion metric still judge an agent by how long it survives; they should read the author's
   declared terminal outcomes.

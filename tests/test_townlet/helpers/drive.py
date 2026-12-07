@@ -1,0 +1,144 @@
+"""Lower a drive authored in Python into a compiled reward program, exactly as the compiler does.
+
+``lower_level_drive`` lowers it in a compiled level's own namespace (its pack's variables, meters
+and deployed affordances); ``install_drive`` also binds it into a live environment's reward point.
+``synthetic_program`` lowers it in a hand-built namespace, and ``synthetic_context`` serves that
+program its reads, for tests that exercise the program without a pack.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from pathlib import Path
+
+import torch
+
+from townlet.config.drive_config import (
+    INTRINSIC_CONFIG_ADAPTER,
+    DriveConfig,
+    IntrinsicStrategyConfig,
+    PotentialTerm,
+    StepTerm,
+    TerminalTerm,
+)
+from townlet.substrate.base import SpatialSubstrate
+from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compilers.rewards import CompiledRewards, lower_drive, lower_rewards
+from townlet.universe.compilers.terminals import CompiledTerminals
+from townlet.universe.declarations import DeclarationStore
+from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.vfs.namespace import Namespace, SymbolKind
+from townlet.world.affordance_layout import AffordanceLayout
+from townlet.world.expression.context import ExecutionContext, InteractionSlots
+from townlet.world.expression.frame import Frame
+from townlet.world.expression.functions import FunctionFacts
+
+
+def step_term(term_id: str, value: str, when: str = "true") -> StepTerm:
+    return StepTerm(kind="step", id=term_id, when=when, value=value)
+
+
+def terminal_term(term_id: str, terminal: str, value: str, when: str = "true") -> TerminalTerm:
+    return TerminalTerm(kind="terminal", id=term_id, terminal=terminal, when=when, value=value)
+
+
+def potential_term(term_id: str, value: str) -> PotentialTerm:
+    return PotentialTerm(kind="potential", id=term_id, value=value)
+
+
+def authored_drive(
+    *,
+    extrinsic: Sequence[StepTerm | TerminalTerm] = (),
+    shaping: Sequence[StepTerm | TerminalTerm | PotentialTerm] = (),
+    intrinsic: IntrinsicStrategyConfig | None = None,
+) -> DriveConfig:
+    """A drive of the given terms; no curiosity unless ``intrinsic`` says otherwise."""
+    return DriveConfig(
+        extrinsic=list(extrinsic),
+        shaping=list(shaping),
+        intrinsic=INTRINSIC_CONFIG_ADAPTER.validate_python({"strategy": "none"}) if intrinsic is None else intrinsic,
+    )
+
+
+def lower_level_drive(universe: CompiledUniverse, level: str, drive: DriveConfig) -> CompiledRewards:
+    """``drive`` lowered as if ``level`` of the universe's pack declared it."""
+    assert universe.experiment_dir is not None
+    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(Path(universe.experiment_dir)))
+    declared = raw.levels[level]
+    raw.levels[level] = replace(declared, family_values={**declared.family_values, "drive": drive})
+    return lower_rewards(raw, level, universe.get_level(level).terminal_program, source_map=None)
+
+
+def install_drive(env, drive: DriveConfig) -> CompiledRewards:
+    """Serve ``drive`` at ``env``'s reward point in place of the level's compiled program."""
+    program = lower_level_drive(env.universe, env.level_name, drive)
+    env._reward_calculator.install(program)
+    return program
+
+
+def synthetic_program(
+    drive: DriveConfig,
+    *,
+    meters: Sequence[str],
+    affordances: Sequence[str] = (),
+    variables: Sequence[tuple[str, str, str]] = (),
+    terminals: CompiledTerminals = CompiledTerminals(()),
+    gamma: float,
+    level: str = "test",
+) -> CompiledRewards:
+    """``drive`` lowered over the given meters, deployed affordances and ``(id, scope, type)`` registry
+    variables, under a learner discounting by ``gamma``."""
+    facts = FunctionFacts(aspatial=False, affordances=frozenset(affordances), deployed={level: frozenset(affordances)}, widths={})
+    declared_variables = [(name, scope, declared, ()) for name, scope, declared in variables]
+    namespace = Namespace(variables=declared_variables, meters=meters, item_profiles={}).with_function_facts(facts)
+    return lower_drive(
+        drive,
+        level=level,
+        namespace=namespace,
+        terminals=terminals,
+        gamma=gamma,
+        experiment_dir=Path("."),
+        source_map=None,
+    )
+
+
+def synthetic_context(
+    program: CompiledRewards,
+    *,
+    worlds: int,
+    meters: Mapping[str, torch.Tensor] = {},
+    variables: Mapping[str, torch.Tensor] = {},
+    completed: Mapping[str, Sequence[bool]] = {},
+    meter_bounds: Mapping[str, tuple[float, float]] = {},
+    positions: torch.Tensor | None = None,
+    layout: AffordanceLayout | None = None,
+    substrate: SpatialSubstrate | None = None,
+) -> ExecutionContext:
+    """An execution context serving ``program``'s reads; ``completed`` names, per affordance, the worlds that completed it."""
+    frame = Frame(worlds, ())
+    reads = {}
+    for symbol in program.reads:
+        value = meters[symbol.name] if symbol.kind == SymbolKind.METER else variables[symbol.name]
+        reads[symbol.spelling] = (symbol, frame.place(value, "world", symbol.element_rank))
+    slots = {name: index for index, name in enumerate(completed)}
+    hits = torch.full((worlds,), -1, dtype=torch.long)
+    for name, lanes in completed.items():
+        hits = torch.where(torch.tensor(lanes), slots[name], hits)
+    bounds = {
+        name: (torch.tensor(low, dtype=torch.float32), torch.tensor(high, dtype=torch.float32))
+        for name, (low, high) in meter_bounds.items()
+    }
+    return ExecutionContext(
+        frame,
+        reads,
+        torch.device("cpu"),
+        positions,
+        layout,
+        None,
+        None,
+        None,
+        substrate=substrate,
+        meter_bounds=bounds,
+        interactions=InteractionSlots(hits, hits.clone(), slots),
+    )

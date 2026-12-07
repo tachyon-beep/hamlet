@@ -45,7 +45,6 @@ class AuthoredTerminal:
     id: str
     outcome: TerminalOutcome
     predicate: ASTNode
-    reward: ASTNode
 
     origin = "authored"
 
@@ -54,7 +53,6 @@ class AuthoredTerminal:
 class TerminalDecision:
     winner: torch.Tensor
     fired_all: torch.Tensor
-    reward: torch.Tensor
 
 
 @dataclass(frozen=True)
@@ -63,7 +61,6 @@ class CompiledTerminals:
 
     def apply(self, *, bars: dict[str, torch.Tensor], registry: VariableRegistry, active: torch.Tensor) -> TerminalDecision:
         winner = torch.full_like(active, -1, dtype=torch.int64)
-        reward = torch.zeros_like(active, dtype=torch.float32)
         fired_all = torch.zeros((active.shape[0], len(self.entries)), dtype=torch.bool, device=active.device)
         evaluator = None
         empty = torch.zeros_like(active)
@@ -82,16 +79,16 @@ class CompiledTerminals:
                     reads = bind_reads(
                         frame, ns.entries(TERMINAL_PREDICATE), values | {f"bar.{name}": value for name, value in bars.items()}
                     )
-                    evaluator = Evaluator(frame, ExecutionContext(frame, reads, active.device, None, None, None, None, None))
+                    evaluator = Evaluator(
+                        frame,
+                        ExecutionContext(
+                            frame, reads, active.device, None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+                        ),
+                    )
                 fired = active & _row_value(evaluator, entry.predicate, active, site=f"terminal {entry.id} predicate")
             fired_all[:, index] = fired
-            wins = fired & (winner < 0)
-            if isinstance(entry, AuthoredTerminal):
-                assert evaluator is not None
-                value = _row_value(evaluator, entry.reward, wins, site=f"terminal {entry.id} reward").to(dtype=torch.float32)
-                reward = torch.where(wins, value, reward)
-            winner = torch.where(wins, index, winner)
-        return TerminalDecision(winner, fired_all, reward)
+            winner = torch.where(fired & (winner < 0), index, winner)
+        return TerminalDecision(winner, fired_all)
 
     def to_plain(self) -> list[dict[str, object]]:
         entries: list[dict[str, object]] = []
@@ -101,7 +98,7 @@ class CompiledTerminals:
                 bound = entry.bound
                 entries.append({**identity, "bound": [bound.meter, bound.operator, bound.threshold]})
             else:
-                entries.append({**identity, "predicate": encode_ast(entry.predicate), "reward": encode_ast(entry.reward)})
+                entries.append({**identity, "predicate": encode_ast(entry.predicate)})
         return entries
 
 
@@ -123,19 +120,9 @@ def lower_lethal_bounds(meters: Sequence[MeterConfig]) -> Iterator[LoweredTermin
 def lower_terminals(level: CurriculumLevel, checked: Mapping[str, Expr]) -> CompiledTerminals:
     entries: list[LoweredTerminal | AuthoredTerminal] = list(lower_lethal_bounds(level.bars.meters))
     if level.terminals is not None:
-        assert level.drive.terminal_rewards is not None
         prefix = f"levels/{level.name}/"
-        rewards = {
-            reward.terminal: checked[f"{prefix}drive:terminal_rewards[{index}].value"].ast
-            for index, reward in enumerate(level.drive.terminal_rewards)
-        }
         entries.extend(
-            AuthoredTerminal(
-                terminal.id,
-                terminal.outcome,
-                checked[f"{prefix}terminals:conditions[{index}].when"].ast,
-                rewards[terminal.id],
-            )
+            AuthoredTerminal(terminal.id, terminal.outcome, checked[f"{prefix}terminals:conditions[{index}].when"].ast)
             for index, terminal in enumerate(level.terminals.terminals.conditions)
         )
     return CompiledTerminals(tuple(entries))

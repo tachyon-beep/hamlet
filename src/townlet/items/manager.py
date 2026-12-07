@@ -79,7 +79,19 @@ class SpawnPredicateReads:
                     values[variable_id] = registry.get(variable_id, reader="engine")
         ns = cls.namespace(meter_names=bars, variables=() if registry is None else registry.variables.values())
         values.update({f"bar.{name}": value for name, value in bars.items()})
-        return ExprExecutionContext(frame, bind_reads(frame, ns.entries(cls.CONTEXT), values), device, None, None, None, None, None)
+        return ExprExecutionContext(
+            frame,
+            bind_reads(frame, ns.entries(cls.CONTEXT), values),
+            device,
+            None,
+            None,
+            None,
+            None,
+            None,
+            substrate=None,
+            meter_bounds=None,
+            interactions=None,
+        )
 
 
 @dataclass

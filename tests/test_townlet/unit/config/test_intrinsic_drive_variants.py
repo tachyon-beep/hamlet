@@ -1,21 +1,21 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from townlet.config.drive_as_code import IntrinsicStrategyConfig
+from townlet.config.drive_config import IntrinsicStrategyConfig
 
 
-@pytest.mark.parametrize("field", ["base_weight", "apply_modifiers", "scope", "initial_weight"])
+@pytest.mark.parametrize("field", ["base_weight", "weight", "scope", "initial_weight"])
 def test_none_refuses_curiosity_fields(field):
     with pytest.raises(ValidationError, match="Extra inputs"):
         TypeAdapter(IntrinsicStrategyConfig).validate_python({"strategy": "none", field: 0})
 
 
-@pytest.mark.parametrize("field", ["scope", "initial_weight", "rnd_config"])
+@pytest.mark.parametrize("field", ["scope", "initial_weight", "rnd_config", "weight"])
 def test_rnd_requires_each_selected_parameter(field):
     payload = {
         "strategy": "rnd",
         "base_weight": 0.2,
-        "apply_modifiers": [],
+        "weight": "1.0",
         "scope": "shared",
         "initial_weight": 0.3,
         "rnd_config": {"feature_dim": 3, "learning_rate": 0.002, "predictor_batch_size": 2},

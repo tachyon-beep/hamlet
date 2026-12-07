@@ -38,7 +38,10 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     # The checker fixture still exercises the codec above, outside the pinned corpus.
     del table["test/check_wait"]
     del table["test/legality_trade"]
+    # The drive recipe pack is a worked example outside the pinned corpus. Rewards R2b moved the
+    # drive's terminal reward sites out of this table: they are checked where the drive is lowered.
+    del table["test/drive_recipes"]
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
-        == "196f2c2c6d9bdaf2445f0e5dccc0befd61db130e3bc7dd864783f2cb4607d79a"
+        == "3fab137af9c5a8ea73beb060dae7a69ef8f00b620826dc9218f23f5caae006af"
     )

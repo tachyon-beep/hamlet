@@ -34,6 +34,7 @@ from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, 
 from townlet.demo.database import DemoDatabase
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.runner import DemoRunner
+from townlet.environment.reward_ledger import derive_composition
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, EpisodeEndMarker, EpisodeMetadata, RecordedStep
 from townlet.recording.recorder import RecordingWriter, _Boundary, _Capture
 from townlet.recording.replay import ReplayManager
@@ -244,7 +245,13 @@ def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, 
         assert metadata[metadata_key] == expected
     assert data["steps"][0]["reward"] > 0.0
     assert data["steps"][0]["shaping_reward"] > 0.0
-    assert data["steps"][0]["composition_reward"] < 0.0
+    # With no composition step, the column carries only the float32 rounding of the delivered reward. That
+    # rounding is not zero here, so a sink that drops or zeroes the column fails these two checks.
+    first = data["steps"][0]
+    assert first["composition_reward"] == derive_composition(
+        first["reward"], first["extrinsic_reward"], first["intrinsic_reward"], first["shaping_reward"]
+    )
+    assert first["composition_reward"] != 0.0
     assert data["steps"][1]["reward"] == 0.0
 
 

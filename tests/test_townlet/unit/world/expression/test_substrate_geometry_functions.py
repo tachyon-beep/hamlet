@@ -1,0 +1,173 @@
+"""The affordance geometry functions measure with the substrate; the new functions refuse what they cannot read.
+
+`distance_to_affordance`, `in_range` and `direction_to_affordance` take the level
+substrate's declared metric and boundary (toroidal on `wrap`, world units on a continuous
+substrate) and no metric argument. `completed`, `interacted` and `fraction` are checked at
+compile like every other function: an undeployed affordance and a non-meter refuse.
+"""
+
+from __future__ import annotations
+
+import pytest
+import torch
+
+from townlet.substrate.base import combine_metric
+from townlet.substrate.continuous import Continuous2DSubstrate
+from townlet.substrate.grid2d import Grid2DSubstrate
+from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, TERMINAL_PREDICATE, Namespace
+from townlet.world.affordance_layout import AffordanceLayout
+from townlet.world.expression.checked import ExpressionCheckError, Origin, check_expr
+from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
+from townlet.world.expression.functions import REQUIRES_INTERACTIONS, FunctionFacts
+from townlet.world.expression.parser import ExpressionParser
+
+PARSER = ExpressionParser()
+
+
+def _grid(boundary: str, metric: str) -> Grid2DSubstrate:
+    return Grid2DSubstrate(8, 8, (boundary, boundary), metric, "square", False, blocked=())
+
+
+def _continuous(boundary: str) -> Continuous2DSubstrate:
+    return Continuous2DSubstrate(0.0, 10.0, 0.0, 10.0, boundary, 0.5, 0.5, {"num_directions": 8, "num_magnitudes": 1}, "euclidean")
+
+
+def _evaluate(source: str, substrate, agents: list[list[float]], target: list[float]) -> torch.Tensor:
+    positions = torch.tensor(agents, dtype=torch.float32)
+    frame = Frame(positions.shape[0], ())
+    layout = AffordanceLayout(torch.tensor([target], dtype=torch.float32).expand(positions.shape[0], 1, 2).clone(), {"A": 0})
+    context = ExecutionContext(
+        frame,
+        {},
+        torch.device("cpu"),
+        positions,
+        layout,
+        None,
+        None,
+        None,
+        substrate=substrate,
+        meter_bounds=None,
+        interactions=None,
+    )
+    return Evaluator(frame, context).settled(PARSER.parse(source))
+
+
+def test_distance_wraps_across_the_seam() -> None:
+    # (0, 0) and (7, 0) are one cell apart across the seam of an 8-wide wrap axis.
+    assert _evaluate('distance_to_affordance("A")', _grid("wrap", "manhattan"), [[0, 0], [6, 0]], [7, 0]).tolist() == [1.0, 1.0]
+    assert _evaluate('distance_to_affordance("A")', _grid("clamp", "manhattan"), [[0, 0], [6, 0]], [7, 0]).tolist() == [7.0, 1.0]
+
+
+def test_distance_uses_the_declared_metric() -> None:
+    agents, target = [[0, 0], [1, 1]], [3, 4]
+    assert _evaluate('distance_to_affordance("A")', _grid("clamp", "chebyshev"), agents, target).tolist() == [4.0, 3.0]
+    assert _evaluate('distance_to_affordance("A")', _grid("clamp", "manhattan"), agents, target).tolist() == [7.0, 5.0]
+    euclidean = _evaluate('distance_to_affordance("A")', _grid("clamp", "euclidean"), agents, target)
+    assert torch.equal(euclidean, torch.tensor([5.0, 13.0**0.5]))
+
+
+def test_distance_on_a_continuous_substrate_is_in_world_units() -> None:
+    agents, target = [[0.5, 5.0], [4.0, 1.0]], [9.5, 5.0]
+    clamped = _evaluate('distance_to_affordance("A")', _continuous("clamp"), agents, target)
+    assert torch.allclose(clamped, torch.tensor([9.0, (5.5**2 + 4.0**2) ** 0.5]))
+    wrapped = _evaluate('distance_to_affordance("A")', _continuous("wrap"), agents, target)
+    assert torch.allclose(wrapped, torch.tensor([1.0, (4.5**2 + 4.0**2) ** 0.5]))
+
+
+def test_in_range_and_direction_wrap() -> None:
+    wrap, clamp = _grid("wrap", "manhattan"), _grid("clamp", "manhattan")
+    agents, target = [[0, 0], [4, 0]], [7, 0]
+    assert _evaluate('in_range("A", 1.0)', wrap, agents, target).tolist() == [True, False]
+    assert _evaluate('in_range("A", 1.0)', clamp, agents, target).tolist() == [False, False]
+    # From (0, 0) the shortest way to (7, 0) is one step backwards across the seam.
+    assert _evaluate('direction_to_affordance("A")', wrap, agents, target).tolist() == [[-1.0, 0.0], [1.0, 0.0]]
+    assert _evaluate('direction_to_affordance("A")', clamp, agents, target).tolist() == [[1.0, 0.0], [1.0, 0.0]]
+    assert _evaluate('direction_to_affordance("A")', wrap, [[7, 0]], target).tolist() == [[0.0, 0.0]]
+
+
+# --- compile refusals ---------------------------------------------------------------------------
+
+FACTS = FunctionFacts(
+    aspatial=False,
+    affordances=frozenset({"A", "B"}),
+    deployed={"L0": frozenset({"A"})},
+    widths={},
+)
+
+
+def _namespace(facts: FunctionFacts = FACTS) -> Namespace:
+    return Namespace(
+        variables=[("score", "agent", "scalar", ()), ("level", "global", "scalar", ())], meters=["energy"], item_profiles={}
+    ).with_function_facts(facts)
+
+
+def _refusal(source: str, context=AGENT_EXPRESSION, facts: FunctionFacts = FACTS) -> ExpressionCheckError:
+    with pytest.raises(ExpressionCheckError) as exc:
+        check_expr(source, Origin.synthetic("variables.yaml", "declarations[0].expression"), context, _namespace(facts))
+    return exc.value
+
+
+@pytest.mark.parametrize(
+    "source",
+    ['distance_to_affordance("A", "euclidean")', 'in_range("A", 1.0, "manhattan")', 'direction_to_affordance("A", "chebyshev")'],
+)
+def test_a_metric_argument_is_refused_at_its_origin(source: str) -> None:
+    error = _refusal(source)
+    assert all(message.startswith("declarations[0].expression: ") for _, message in error.problems)
+    assert any("measures with the substrate's declared distance metric" in message for _, message in error.problems), error
+
+
+@pytest.mark.parametrize("source", ["fraction(score)", "fraction(0.5)", "fraction(bar.energy + 1.0)"])
+def test_fraction_of_anything_but_a_meter_is_refused(source: str) -> None:
+    error = _refusal(source)
+    assert "EXPRESSION-FRACTION-METER" in {code for code, _ in error.problems}, error
+
+
+def test_fraction_of_a_meter_checks_in_both_profile_contexts() -> None:
+    for context in (GLOBAL_EXPRESSION, AGENT_EXPRESSION):
+        expr = check_expr("fraction(bar.energy)", Origin.synthetic("v", "p"), context, _namespace())
+        assert expr.type == "float"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'distance_to_affordance("B")',
+        'in_range("B", 1.0)',
+        'direction_to_affordance("B")',
+        'completed("B")',
+        'interacted("B")',
+    ],
+)
+def test_each_affordance_function_refuses_an_undeployed_affordance(source: str) -> None:
+    error = _refusal(source)
+    assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in error.problems}, error
+
+
+@pytest.mark.parametrize("source", ['completed("B")', 'interacted("B")'])
+def test_interaction_functions_check_deployment_on_an_aspatial_substrate(source: str) -> None:
+    aspatial = FunctionFacts(aspatial=True, affordances=FACTS.affordances, deployed=FACTS.deployed, widths={})
+    error = _refusal(source, facts=aspatial)
+    assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in error.problems}, error
+    check_expr('completed("A")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial))
+
+
+@pytest.mark.parametrize("context", [GLOBAL_EXPRESSION, TERMINAL_PREDICATE])
+def test_only_an_agent_expression_reads_this_steps_interactions(context) -> None:
+    assert REQUIRES_INTERACTIONS not in context.carries
+    error = _refusal('interacted("A")', context=context)
+    assert any("this step's interactions on the context" in message for _, message in error.problems), error
+
+
+@pytest.mark.parametrize("boundary", ["clamp", "wrap"])
+@pytest.mark.parametrize("make", [lambda b: _grid(b, "chebyshev"), lambda b: _grid(b, "euclidean"), _continuous])
+def test_displacement_measures_to_the_substrate_distance(make, boundary: str) -> None:
+    """The direction's displacement and the distance are one geometry: its declared-metric length is the distance."""
+    substrate = make(boundary)
+    generator = torch.Generator().manual_seed(5)
+    origin = torch.randint(0, 8, (32, 2), generator=generator).float()
+    target = torch.randint(0, 8, (32, 2), generator=generator).float()
+    lengths = combine_metric(substrate.displacement(origin, target).abs(), substrate.distance_metric)
+    assert torch.allclose(lengths, substrate.compute_distance(origin, target))

@@ -22,7 +22,6 @@ PHYSICAL = (
     "intrinsic_weights",
     "interaction_progress",
     "last_interaction_position",
-    "_unique_affordances_count",
 )
 
 
@@ -408,14 +407,6 @@ def capture_world_snapshot(
             "physical": {name: lane(getattr(env, name), name) for name in PHYSICAL},
             "affordances": {
                 "last_interaction": env.last_interaction_affordance[row],
-                "last_action": env._last_affordances[row],
-                "streaks": {
-                    name: (
-                        lane(env._affordance_streaks[name], name) if name in env._affordance_streaks else torch.zeros((), dtype=torch.long)
-                    )
-                    for name in env.affordance_slots.keys() | env._affordance_streaks.keys()
-                },
-                "seen": env._affordances_seen[row],
                 "layout": {name: lane(position, name) for name, position in env.affordance_layout.items()},
             },
             "telemetry": {
@@ -501,7 +492,6 @@ def capture_world_snapshot(
             ),
             "raw_world_items": items,
             "raw_world_effects": effects,
-            "raw_streaks": {name: lane(value, name) for name, value in env._affordance_streaks.items()},
             "item_allocator": None if env.item_manager is None else env.item_manager.next_instance_id,
             "history_commits": (
                 None if env.vfs_evaluator is None or env.vfs_evaluator._history is None else env.vfs_evaluator._history._commits

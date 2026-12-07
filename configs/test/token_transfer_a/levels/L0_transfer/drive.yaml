@@ -1,31 +1,13 @@
 drive:
-  modifiers:
-    neutral:
-      bar: energy
-      ranges:
-      - name: range_0
-        min: 0.0
-        max: 1.0
-        multiplier: 1.0
   extrinsic:
-    type: constant_base_with_shaped_bonus
-    base_reward: 0.01
-    bar_bonuses:
-    - bar: energy
-      center: 0.0
-      scale: 0.5
-    - bar: health
-      center: 0.0
-      scale: 0.5
-    variable_bonuses: []
-    apply_modifiers: []
+  - id: alive
+    kind: step
+    when: 'true'
+    value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'
+  shaping:
+  - id: approach_bed
+    kind: step
+    when: 'true'
+    value: 'clamp(0.01 * (1.0 - distance_to_affordance("BED") / 5.0), 0.0, 0.01)'
   intrinsic:
     strategy: none
-  shaping:
-  - type: approach_reward
-    weight: 0.01
-    target_affordance: BED
-    max_distance: 5.0
-  composition:
-    normalize: false
-    clip: null

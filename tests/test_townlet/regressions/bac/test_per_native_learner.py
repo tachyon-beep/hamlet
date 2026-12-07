@@ -67,7 +67,6 @@ def _authored_pack(destination: Path, *, base: float, alpha: float) -> tuple[Pat
     drive_document = yaml.safe_load(drive_path.read_text())
     drive = drive_document["drive"]
     drive["extrinsic"] = author_test_extrinsic(destination, base)
-    drive["composition"].update(normalize=False, clip=None)
     drive_path.write_text(yaml.safe_dump(drive_document, sort_keys=False))
     digest = hashlib.sha256()
     for path in sorted(destination.rglob("*.yaml")):

@@ -18,7 +18,7 @@ import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack, prioritize_level
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -29,18 +29,26 @@ SOURCE_PACK = Path(__file__).resolve().parents[3] / "configs" / "test" / "model_
 Edit = Callable[[dict[str, Any]], None]
 
 
+def _term(term_id: str, value: str, when: str = "true") -> dict[str, str]:
+    return {"id": term_id, "kind": "step", "when": when, "value": value}
+
+
 def _constant_drive(drive: dict[str, Any], base_reward: float = 1.0) -> None:
     """Reduce the drive to a constant extrinsic reward: no meter terms, curiosity or shaping."""
-    drive["modifiers"] = {}
-    drive["extrinsic"] = {
-        "type": "constant_base_with_shaped_bonus",
-        "base_reward": base_reward,
-        "bar_bonuses": [],
-        "variable_bonuses": [],
-        "apply_modifiers": [],
-    }
+    drive["extrinsic"] = [_term("alive", repr(float(base_reward)))]
     drive["intrinsic"] = {"strategy": "none"}
     drive["shaping"] = []
+
+
+def _count_curiosity() -> dict[str, Any]:
+    return {
+        "strategy": "count_based",
+        "base_weight": 1.0,
+        "weight": "1.0",
+        "initial_weight": 1.0,
+        "scope": "shared",
+        "count_config": {"quantization_width": 0.5, "max_entries": 100_000},
+    }
 
 
 def _pack(tmp_path: Path, *, drive: Edit | None = None, variables: Edit | None = None, curriculum: Edit | None = None) -> Path:
@@ -88,55 +96,26 @@ def _engine_scalar(variable_id: str, initial_value: float) -> dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [(-0.5, 2.0), (0.25, 2.0), (0.5, 7.0), (1.5, 7.0)],
-    ids=["below-lowest", "inside-lowest", "inside-top", "above-top"],
-)
-def test_modifier_value_outside_its_ranges_takes_the_nearest_range(tmp_path: Path, value: float, expected: float) -> None:
-    """Ranges [0, 0.5) -> x2 and [0.5, 1] -> x7 on a base of 1.0: below 0 is the lowest range, above 1 the top."""
+@pytest.mark.parametrize(("value", "expected"), [(-0.5, 2.0), (0.25, 2.0), (0.5, 7.0), (1.5, 7.0)])
+def test_a_variable_scaled_term_pays_its_authored_branch(tmp_path: Path, value: float, expected: float) -> None:
+    """`where(level >= 0.5, 7.0, 2.0)` on a base of 1.0: an authored branch has no range to fall outside of."""
 
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d)
-        d["modifiers"] = {
-            "level": {
-                "variable": "level",
-                "ranges": [
-                    {"name": "low", "min": 0.0, "max": 0.5, "multiplier": 2.0},
-                    {"name": "high", "min": 0.5, "max": 1.0, "multiplier": 7.0},
-                ],
-            }
-        }
-        d["extrinsic"]["apply_modifiers"] = ["level"]
+        d["extrinsic"] = [_term("alive", "1.0 * where(level >= 0.5, 7.0, 2.0)")]
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("level", value)))
     env, step = _start(pack)
     assert _act(env, step, "WAIT").rewards.tolist() == [expected]
 
 
-def test_streak_bonus_stops_on_a_tick_without_the_interaction(tmp_path: Path) -> None:
-    """A SLEEP streak of 1 pays 1.0 on the SLEEP tick and nothing on the WAIT tick that breaks it."""
-
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d, base_reward=0.0)
-        d["shaping"] = [{"type": "streak_bonus", "weight": 1.0, "affordance": "SLEEP", "min_streak": 1}]
-
-    env, step = _start(_pack(tmp_path, drive=drive))
-    walk_to_affordances(env, step, ("SLEEP",))
-    assert _act(env, step, "INTERACT").info["reward_components"]["shaping"].tolist() == [1.0]
-    assert _act(env, step, "WAIT").info["reward_components"]["shaping"].tolist() == [0.0]
-    assert _act(env, step, "INTERACT").info["reward_components"]["shaping"].tolist() == [1.0]
-    assert env._get_affordance_streaks()["SLEEP"].tolist() == [1]
-
-
 @pytest.mark.parametrize(
     "bonus",
     [
-        {"type": "approach_reward", "weight": 1.0, "target_affordance": "SLEEP", "max_distance": 4.0},
-        {"type": "completion_bonus", "weight": 1.0, "affordance": "SLEEP"},
-        {"type": "streak_bonus", "weight": 1.0, "affordance": "SLEEP", "min_streak": 1},
+        _term("approach_sleep", 'clamp(1.0 * (1.0 - distance_to_affordance("SLEEP") / 4.0), 0.0, 1.0)'),
+        _term("completed_sleep", "1.0", when='completed("SLEEP")'),
     ],
-    ids=lambda bonus: bonus["type"],
+    ids=lambda bonus: bonus["id"],
 )
 def test_shaping_on_an_affordance_the_level_does_not_deploy_is_refused(tmp_path: Path, bonus: dict[str, Any]) -> None:
     """SLEEP is in the pack vocabulary but not in this level's enabled_affordances: the bonus could never pay."""
@@ -156,83 +135,29 @@ def test_shaping_on_an_affordance_the_level_does_not_deploy_is_refused(tmp_path:
     arena_path.write_text(yaml.safe_dump(arena, sort_keys=False))
 
     message = _refusal(pack)
-    assert "DAC-REF-017" in message
-    assert "'SLEEP', which this level does not deploy" in message
+    assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in message
+    assert "does not deploy 'SLEEP'" in message
+    assert "drive:shaping[0]" in message
 
 
-def test_timing_bonus_on_a_level_without_a_clock_is_refused(tmp_path: Path) -> None:
-    """L0_test declares active_temporal: false, so no hour ever reaches the timing bonus."""
-
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d)
-        d["shaping"] = [
-            {
-                "type": "timing_bonus",
-                "weight": 1.0,
-                "time_ranges": [{"start_hour": 0, "end_hour": 23, "affordance": "SLEEP", "multiplier": 2.0}],
-            }
-        ]
-
-    message = _refusal(_pack(tmp_path, drive=drive))
-    assert "DAC-REF-018" in message
-    assert "no active temporal mechanics" in message
-
-
-@pytest.mark.parametrize(
-    ("base_reward", "composition", "expected"),
-    [
-        (5.0, {"normalize": False, "clip": {"min": -1.0, "max": 2.0}}, 2.0),
-        (-5.0, {"normalize": False, "clip": {"min": -1.0, "max": 2.0}}, -1.0),
-        (0.5, {"normalize": True, "clip": None}, 0.46211716),  # tanh(0.5)
-        (5.0, {"normalize": True, "clip": {"min": -0.5, "max": 0.5}}, 0.5),  # tanh(5) = 0.9999 then clipped
-        (5.0, {"normalize": False, "clip": None}, 5.0),
-    ],
-    ids=["clip-max", "clip-min", "normalize", "normalize-then-clip", "identity"],
-)
-def test_composition_normalizes_then_clips_the_total(
-    tmp_path: Path, base_reward: float, composition: dict[str, Any], expected: float
-) -> None:
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d, base_reward=base_reward)
-        d["composition"] = composition
-
-    env, step = _start(_pack(tmp_path, drive=drive))
+def test_composition_component_is_zero_when_the_sum_is_exact(tmp_path: Path) -> None:
+    """The delivered total is the sum of the terms; `composition` carries only its float32 rounding."""
+    env, step = _start(_pack(tmp_path, drive=lambda d: _constant_drive(d, base_reward=5.0)))
     result = _act(env, step, "WAIT")
-    assert result.rewards.tolist() == pytest.approx([expected], rel=1e-6)
-    # The authored terms are reported as authored; `composition` carries what the two steps changed,
-    # so the components always sum to the delivered reward.
+    assert result.rewards.tolist() == [5.0]
     components = result.info["reward_components"]
-    assert components["extrinsic"].tolist() == [base_reward]
-    assert components["composition"].tolist() == pytest.approx([expected - base_reward], rel=1e-6, abs=1e-7)
+    assert components["extrinsic"].tolist() == [5.0]
+    assert components["composition"].tolist() == [0.0]
     summed = components["extrinsic"] + components["intrinsic"] + components["shaping"] + components["composition"]
-    assert summed.tolist() == pytest.approx(result.rewards.tolist(), rel=1e-6)
-    if not composition["normalize"] and composition["clip"] is None:
-        assert components["composition"].tolist() == [0.0]
-
-
-@pytest.mark.parametrize(
-    "composition",
-    [
-        {"normalize": False, "clip": None, "log_components": True},
-        {"normalize": False, "clip": None, "log_modifiers": True},
-        {"normalize": False, "clip": {"min": 0.0, "maximum": 1.0}},
-        {"normalize": False, "clip": {"min": 1.0, "max": 1.0}},
-        {"normalize": False},
-        {"normalize": False, "clip": {"min": float("nan"), "max": 1.0}},
-        {"normalize": False, "clip": {"min": 0.0, "max": float("inf")}},
-    ],
-    ids=["log_components", "log_modifiers", "clip-unknown-key", "clip-empty-interval", "clip-omitted", "clip-nan", "clip-inf"],
-)
-def test_composition_refuses_what_it_does_not_implement(tmp_path: Path, composition: dict[str, Any]) -> None:
-    assert "composition" in _refusal(_pack(tmp_path, drive=lambda d: d.update(composition=composition)))
+    assert summed.tolist() == result.rewards.tolist()
 
 
 def test_extrinsic_vfs_variable_pays_the_variable(tmp_path: Path) -> None:
-    """`type: vfs_variable` with `variable: level` pays the variable's value, 0.75, every tick."""
+    """A term whose value is the variable `level` pays its value, 0.75, every tick."""
 
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d)
-        d["extrinsic"] = {"type": "vfs_variable", "variable": "level", "apply_modifiers": []}
+        d["extrinsic"] = [_term("level", "level")]
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("level", 0.75)))
     env, step = _start(pack, worlds=2)
@@ -242,70 +167,33 @@ def test_extrinsic_vfs_variable_pays_the_variable(tmp_path: Path) -> None:
 def test_extrinsic_vfs_variable_refuses_an_undeclared_variable(tmp_path: Path) -> None:
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d)
-        d["extrinsic"] = {"type": "vfs_variable", "variable": "levle", "apply_modifiers": []}
+        d["extrinsic"] = [_term("level", "levle")]
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("level", 0.75)))
     message = _refusal(pack)
-    assert "DAC-REF-016" in message
-    assert "undefined VFS variable: levle" in message
+    assert "'levle' names no variable" in message
+    assert "drive:extrinsic[0].value" in message
 
 
 @pytest.mark.parametrize(
     "extrinsic",
     [
-        # `base_reward` belongs to constant_base_with_shaped_bonus; additive_unweighted reads `base`.
-        {"type": "additive_unweighted", "base_reward": 1.0, "bars": ["energy"], "apply_modifiers": []},
-        {"type": "additive_unweighted", "bars": ["energy"], "apply_modifiers": []},
-        {"type": "multiplicative", "base": 1.0, "bars": ["energy"], "variable": "level", "apply_modifiers": []},
-        {"type": "weighted_sum", "base": 0.0, "bar_bonuses": [{"bar": "energy", "center": 0.0, "scale": 1.0}], "apply_modifiers": []},
-        {"type": "vfs_variable", "variable": "level", "variable_bonuses": [], "apply_modifiers": []},
-        {"type": "hybrid", "base": 0.0, "bar_bonuses": [], "apply_modifiers": []},
+        {"type": "multiplicative", "base": 1.0, "bars": ["energy"], "apply_modifiers": []},
+        {"type": "vfs_variable", "variable": "level", "apply_modifiers": []},
+        [{"type": "constant_base_with_shaped_bonus", "base_reward": 1.0}],
+        [{"id": "alive", "kind": "step", "when": "true", "value": "1.0", "type": "multiplicative"}],
     ],
-    ids=["other-strategy-base", "base-omitted", "stray-variable", "ignored-center", "stray-bonuses", "hybrid"],
+    ids=["strategy-mapping", "vfs-variable-mapping", "strategy-in-a-list", "stray-type"],
 )
-def test_extrinsic_strategy_refuses_fields_it_does_not_read(tmp_path: Path, extrinsic: dict[str, Any]) -> None:
+def test_an_old_shape_extrinsic_is_refused(tmp_path: Path, extrinsic: Any) -> None:
     pack = _pack(
         tmp_path,
         drive=lambda d: d.update(extrinsic=extrinsic),
         variables=lambda v: v["declarations"].append(_engine_scalar("level", 0.75)),
     )
-    assert "extrinsic" in _refusal(pack)
-
-
-def test_polynomial_and_negative_weighted_sum_compile_and_pay_their_formula(tmp_path: Path) -> None:
-    """The two documented forms the flat schema refused: a quadratic term and a negative weight."""
-
-    def energy_fraction(env) -> float:
-        index = env.meter_name_to_index["energy"]
-        fraction = (env.meters - env.meter_bounds_min) / (env.meter_bounds_max - env.meter_bounds_min)
-        return float(fraction[0, index])
-
-    def polynomial(d: dict[str, Any]) -> None:
-        _constant_drive(d)
-        d["extrinsic"] = {
-            "type": "polynomial",
-            "base": 0.25,
-            "bar_bonuses": [{"bar": "energy", "center": 2.0, "scale": 3.0}],
-            "apply_modifiers": [],
-        }
-
-    env, step = _start(_pack(tmp_path / "polynomial", drive=polynomial))
-    reward = _act(env, step, "WAIT").rewards.item()
-    assert 0.0 < energy_fraction(env) < 1.0
-    assert reward == pytest.approx(0.25 + 3.0 * energy_fraction(env) ** 2, rel=1e-6)
-
-    def weighted(d: dict[str, Any]) -> None:
-        _constant_drive(d)
-        d["extrinsic"] = {
-            "type": "weighted_sum",
-            "base": 1.0,
-            "bar_bonuses": [{"bar": "energy", "scale": -2.0}],
-            "apply_modifiers": [],
-        }
-
-    env, step = _start(_pack(tmp_path / "weighted", drive=weighted))
-    reward = _act(env, step, "WAIT").rewards.item()
-    assert reward == pytest.approx(1.0 - 2.0 * energy_fraction(env), rel=1e-6)
+    message = _refusal(pack)
+    assert "extrinsic" in message
+    assert f"levels/{LEVEL}/drive.yaml" in message
 
 
 @pytest.mark.parametrize(
@@ -323,34 +211,9 @@ def test_intrinsic_provider_blocks_refuse_unknown_keys(tmp_path: Path, block: di
     assert "intrinsic" in _refusal(_pack(tmp_path, drive=lambda d: d["intrinsic"].update(block)))
 
 
-@pytest.mark.parametrize(
-    "extrinsic",
-    [
-        {"type": "multiplicative", "base": float("nan"), "bars": ["energy"], "apply_modifiers": []},
-        {"type": "weighted_sum", "base": 0.0, "bar_bonuses": [{"bar": "energy", "scale": float("inf")}], "apply_modifiers": []},
-        {
-            "type": "polynomial",
-            "base": 0.0,
-            "bar_bonuses": [{"bar": "energy", "center": float("inf"), "scale": 1.0}],
-            "apply_modifiers": [],
-        },
-        {
-            "type": "constant_base_with_shaped_bonus",
-            "base_reward": float("-inf"),
-            "bar_bonuses": [],
-            "variable_bonuses": [],
-            "apply_modifiers": [],
-        },
-    ],
-    ids=["base-nan", "scale-inf", "exponent-inf", "base-reward-neg-inf"],
-)
-def test_non_finite_drive_number_is_refused(tmp_path: Path, extrinsic: dict[str, Any]) -> None:
-    assert "finite" in _refusal(_pack(tmp_path, drive=lambda d: d.update(extrinsic=extrinsic)))
-
-
-def test_non_finite_shaping_weight_is_refused(tmp_path: Path) -> None:
+def test_non_finite_intrinsic_base_weight_is_refused(tmp_path: Path) -> None:
     def drive(d: dict[str, Any]) -> None:
-        d["shaping"] = [{"type": "vfs_variable", "variable": "x", "weight": float("nan")}]
+        d["intrinsic"] = {**_count_curiosity(), "base_weight": float("nan")}
 
     assert "finite" in _refusal(_pack(tmp_path, drive=drive))
 
@@ -384,48 +247,20 @@ def _edited_drive(tmp_path: Path, source: Path, level: str, edit: Edit) -> str:
 @pytest.mark.parametrize(
     ("spelling", "hint"),
     [
-        ("bar.energy", "'energy' is a meter"),
-        ("global.level", "write 'level'"),
-        ("nonesuch", "takes a registry variable's bare id (declared: "),
+        ("energy", "'bar.energy'"),
+        ("global.level", "'level'"),
+        ("nonesuch", "'nonesuch' names no variable"),
     ],
-    ids=["meter", "qualified", "unknown"],
+    ids=["bare-meter", "qualified", "unknown"],
 )
-def test_misspelt_extrinsic_variable_refusal_names_the_spelling_to_use(tmp_path: Path, spelling: str, hint: str) -> None:
+def test_misspelt_term_reference_names_the_spelling_to_use(tmp_path: Path, spelling: str, hint: str) -> None:
     def drive(d: dict[str, Any]) -> None:
-        d["extrinsic"] = {"type": "vfs_variable", "variable": spelling, "apply_modifiers": []}
+        d["extrinsic"] = [_term("alive", f"1.0 * {spelling}")]
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("level", 1.0)))
     message = _refusal(pack)
-    assert "DAC-REF-016" in message
     assert hint in message
-
-
-def test_timing_bonus_hour_past_the_levels_day_is_refused(tmp_path: Path) -> None:
-    """L3_temporal_mechanics resolves a 24-tick day: hour 24 never comes, hour 23 does."""
-
-    def drive(d: dict[str, Any]) -> None:
-        d["shaping"] = [
-            {
-                "type": "timing_bonus",
-                "weight": 1.0,
-                "time_ranges": [{"start_hour": 23, "end_hour": 24, "affordance": "SLEEP", "multiplier": 2.0}],
-            }
-        ]
-
-    message = _edited_drive(tmp_path, CONFIGS / "default_curriculum", "L3_temporal_mechanics", drive)
-    assert "DAC-REF-019" in message
-    assert "end_hour: 24" in message and "24 ticks long" in message
-    assert "start_hour: 23" not in message
-
-
-def test_diversity_bonus_above_the_deployed_roster_is_refused(tmp_path: Path) -> None:
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d)
-        d["shaping"] = [{"type": "diversity_bonus", "weight": 1.0, "min_unique_affordances": 99}]
-
-    message = _refusal(_pack(tmp_path, drive=drive))
-    assert "DAC-REF-020" in message
-    assert "needs 99 unique affordances" in message
+    assert "drive:extrinsic[0].value" in message
 
 
 def test_approach_reward_on_an_aspatial_substrate_is_refused(tmp_path: Path) -> None:
@@ -433,28 +268,15 @@ def test_approach_reward_on_an_aspatial_substrate_is_refused(tmp_path: Path) -> 
     target = training["curriculum"]["enabled_affordances"][0]
 
     def drive(d: dict[str, Any]) -> None:
-        d["shaping"] = [{"type": "approach_reward", "weight": 1.0, "target_affordance": target, "max_distance": 4.0}]
+        d["shaping"] = [_term("approach", f'clamp(1.0 * (1.0 - distance_to_affordance("{target}") / 4.0), 0.0, 1.0)')]
 
     message = _edited_drive(tmp_path, CONFIGS / "aspatial_test", "L0", drive)
-    assert "DAC-REF-021" in message
-    assert "substrate is aspatial" in message
+    assert "EXPRESSION-POSITION-ASPATIAL" in message
+    assert "drive:shaping[0].value" in message
 
 
-@pytest.mark.parametrize(
-    ("base", "composition", "removed_per_step", "large_modifier"),
-    [
-        (5.0, {"normalize": False, "clip": {"min": -1.0, "max": 2.0}}, 2.0 - 5.0, False),
-        (5.0, {"normalize": True, "clip": None}, 0.9999092 - 5.0, False),  # tanh(5)
-        (100.0, {"normalize": False, "clip": {"min": -1.0, "max": 0.1}}, 0.1 - 100.0, False),
-        (2**24, {"normalize": True, "clip": {"min": -0.125, "max": 0.125}}, 0.125 - 2**48, True),
-        (2**24, {"normalize": True, "clip": {"min": -0.13, "max": 0.13}}, 0.13 - 2**48, True),
-    ],
-    ids=["clip", "normalize", "large-cancellation", "five-steps-at-arithmetic-cap", "round-once-at-publication"],
-)
-def test_a_composed_run_completes_and_every_sink_sums_to_the_delivered_total(
-    tmp_path: Path, base: float, composition: dict[str, Any], removed_per_step: float, large_modifier: bool
-) -> None:
-    """A real run under a binding composition: the residual is its own component in the database and the recording."""
+def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_path: Path) -> None:
+    """A real run whose float32 delivery rounds the intrinsic term away: the residual is its own component in every sink."""
     import sqlite3
     from contextlib import closing
 
@@ -466,16 +288,15 @@ def test_a_composed_run_completes_and_every_sink_sums_to_the_delivered_total(
     from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
+    from townlet.environment.reward_ledger import reconcile
 
     def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d, base_reward=base)
-        d["composition"] = composition
-        if large_modifier:
-            d["modifiers"] = {"test": {"bar": "energy", "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": 2**24}]}}
-            d["extrinsic"]["apply_modifiers"] = ["test"]
+        # 2**24 + x rounds to 2**24 in float32 for 0 <= x <= 1, so the delivered reward drops the intrinsic term.
+        _constant_drive(d, base_reward=2**24)
+        d["intrinsic"] = _count_curiosity()
 
     pack = _pack(tmp_path, drive=drive)
-    steps = 5 if large_modifier else 3
+    steps = 3
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 1
@@ -498,7 +319,7 @@ def test_a_composed_run_completes_and_every_sink_sums_to_the_delivered_total(
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("composed-world",)),
+        world_roster=WorldRosterDeclaration(("rounded-world",)),
         max_episodes=1,
         level_name=LEVEL,
     ) as runner:
@@ -511,39 +332,25 @@ def test_a_composed_run_completes_and_every_sink_sums_to_the_delivered_total(
         (episode,) = [dict(row) for row in connection.execute("SELECT * FROM episodes")]
     with DemoDatabase(db_path) as reopened:
         (recording,) = reopened.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0)
-    for row in (episode, recording):
-        assert row["composition_reward"] == pytest.approx(removed_per_step * steps, rel=1e-5)
-        if not large_modifier:
-            assert row["total_reward"] == pytest.approx(sum(row[part] for part in parts), rel=1e-5, abs=1e-6)
-        assert row["total_reward"] != pytest.approx(row["extrinsic_reward"])
 
     decoded = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / recording["file_path"]).read_bytes()), raw=False)
     assert len(decoded["steps"]) == steps
     for frame in decoded["steps"]:
-        assert frame["composition_reward"] == pytest.approx(removed_per_step, rel=1e-5)
-        if not large_modifier:
-            assert frame["reward"] == pytest.approx(sum(frame[part] for part in parts), rel=1e-5, abs=1e-6)
-    metadata = decoded["metadata"]
-    assert metadata["composition_reward"] == pytest.approx(removed_per_step * steps, rel=1e-5)
-    if large_modifier:
-        from townlet.environment.reward_ledger import reconcile
-
-        delivered = steps * torch.tensor(composition["clip"]["max"]).item()
-        episode_residual = delivered - steps * 2**48
-        if composition["clip"]["max"] == 0.13:
-            assert math.fsum(frame["composition_reward"] for frame in decoded["steps"]) != episode_residual
-        chart = events_for(runner)
-        chart_row = {
-            f"{name.lower()}_reward": chart_value(chart, f"agent_0/Episode/{name}_Reward", episode=0, dtype=DT_DOUBLE)
-            for name in ("Total", "Extrinsic", "Intrinsic", "Shaping", "Composition")
-        }
-        for row in (episode, recording, metadata, chart_row):
-            assert row["total_reward"] == delivered
-            assert row["extrinsic_reward"] == steps * 2**48
-            assert row["composition_reward"] == episode_residual
-            reconcile(row["total_reward"], *(row[part] for part in parts))
-    else:
-        assert metadata["total_reward"] == pytest.approx(sum(metadata[part] for part in parts), rel=1e-5, abs=1e-6)
+        assert frame["reward"] == frame["extrinsic_reward"] == 2**24
+        assert 0.0 < frame["intrinsic_reward"] <= 1.0
+        assert frame["composition_reward"] == -frame["intrinsic_reward"]
+        assert frame["reward"] == sum(frame[part] for part in parts)
+    intrinsic = math.fsum(frame["intrinsic_reward"] for frame in decoded["steps"])
+    chart = events_for(runner)
+    chart_row = {
+        f"{name.lower()}_reward": chart_value(chart, f"agent_0/Episode/{name}_Reward", episode=0, dtype=DT_DOUBLE)
+        for name in ("Total", "Extrinsic", "Intrinsic", "Shaping", "Composition")
+    }
+    for row in (episode, recording, decoded["metadata"], chart_row):
+        assert row["total_reward"] == row["extrinsic_reward"] == steps * 2**24
+        assert row["intrinsic_reward"] == pytest.approx(intrinsic, rel=1e-12)
+        assert row["composition_reward"] == pytest.approx(-intrinsic, rel=1e-12)
+        reconcile(row["total_reward"], *(row[part] for part in parts))
 
 
 @pytest.mark.parametrize(
@@ -551,7 +358,7 @@ def test_a_composed_run_completes_and_every_sink_sums_to_the_delivered_total(
     [(False, False, 6), (False, True, 7), (True, False, 9), (True, True, 11)],
     ids=["flat", "flat-per", "recurrent", "recurrent-per"],
 )
-def test_replay_checkpoint_stores_only_the_delivered_reward_after_clipping(
+def test_replay_checkpoint_stores_only_the_delivered_reward(
     tmp_path: Path, recurrent: bool, prioritized: bool, previous_version: int
 ) -> None:
     from tests.test_townlet.integration.test_recurrent_bptt_runtime import RECURRENT_SLOTS
@@ -560,8 +367,9 @@ def test_replay_checkpoint_stores_only_the_delivered_reward_after_clipping(
     from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy, SequentialReplayRequest, UniformReplayPolicy
 
     def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d, base_reward=5.0)
-        d["composition"] = {"normalize": False, "clip": {"min": -1.0, "max": 2.0}}
+        # A first-visit count bonus of 1.0 on top of the 2.0 extrinsic: the delivered 3.0 is neither component.
+        _constant_drive(d, base_reward=2.0)
+        d["intrinsic"] = _count_curiosity()
 
     pack = _pack(tmp_path, drive=drive)
     level_dir = pack / "levels" / LEVEL
@@ -581,7 +389,7 @@ def test_replay_checkpoint_stores_only_the_delivered_reward_after_clipping(
         config_dir=pack,
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(("clipped-world",)),
+        world_roster=WorldRosterDeclaration(("replayed-world",)),
         level_name=LEVEL,
         max_episodes=1,
     ) as runner:
@@ -600,24 +408,20 @@ def test_replay_checkpoint_stores_only_the_delivered_reward_after_clipping(
             request = FlatReplayRequest(1, 1, policy)
         sampled = replay.sample_batch(request, lineage=None)
         rows = payload["episodes"][0] if recurrent else payload
-        assert rows["rewards"][0].item() == sampled.rewards.item() == 2.0
+        assert rows["rewards"][0].item() == sampled.rewards.item() == 3.0
         assert not any(key.startswith("rewards_") for key in rows)
         assert not hasattr(sampled, "rewards_extrinsic")
         with pytest.raises(ValueError, match="format_version"):
             replay.load_from_serialized({**payload, "format_version": previous_version}, lineage=None)
 
 
-def test_interrupted_run_publishes_the_clipped_prefix_without_a_native_outcome(tmp_path: Path, monkeypatch) -> None:
+def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path: Path, monkeypatch) -> None:
     from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
     from townlet.population.vectorized import VectorizedPopulation
 
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d, base_reward=5.0)
-        d["composition"] = {"normalize": False, "clip": {"min": -1.0, "max": 0.1}}
-
-    pack = _pack(tmp_path, drive=drive)
+    pack = _pack(tmp_path, drive=lambda d: _constant_drive(d, base_reward=0.1))
     level_dir = pack / "levels" / LEVEL
     # This test needs a live prefix even after the meters are depleted.
     bars_path = level_dir / "bars.yaml"
@@ -669,69 +473,29 @@ def test_interrupted_run_publishes_the_clipped_prefix_without_a_native_outcome(t
     )
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("base_reward", 2**60),
-        ("clip.max", 2**24 + 1),
-        ("clip.min", -(2**24 + 1)),
-        ("shaping.weight", 2**24 + 1),
-        ("modifier.multiplier", -(2**24 + 1)),
-    ],
-)
-def test_drive_compilation_bounds_authored_reward_arithmetic(tmp_path: Path, field: str, value: float) -> None:
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d)
-        d["composition"] = {"normalize": True, "clip": None}
-        if field == "base_reward":
-            d["extrinsic"]["base_reward"] = value
-        elif field.startswith("clip."):
-            d["composition"]["clip"] = {"min": -1.0, "max": 1.0} | {field.split(".")[1]: value}
-        elif field == "shaping.weight":
-            d["shaping"] = [{"type": "efficiency_bonus", "weight": value, "bar": "energy", "threshold": 0.5}]
-        else:
-            d["modifiers"] = {"test": {"bar": "energy", "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": value}]}}
-            d["extrinsic"]["apply_modifiers"] = ["test"]
-
-    message = _refusal(_pack(tmp_path, drive=drive))
-    assert field.rsplit(".", 1)[-1] in message
-    assert "16,777,216" in message
-    assert "limit float32 overflow risk" in message
-
-
-def test_drive_compilation_accepts_exact_reward_constant_bound(tmp_path: Path) -> None:
+def test_a_large_constant_term_is_paid_exactly(tmp_path: Path) -> None:
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d, base_reward=2**24)
-        d["composition"] = {"normalize": True, "clip": None}
 
     env, step = _start(_pack(tmp_path, drive=drive))
     result = _act(env, step, "WAIT")
-    assert result.rewards.tolist() == [1.0]
-    assert result.info["reward_components"]["composition"].tolist() == [1 - 2**24]
+    assert result.rewards.tolist() == [2**24]
+    assert result.info["reward_components"]["composition"].tolist() == [0.0]
 
 
-def test_cancelling_vfs_rewards_with_first_visit_curiosity_publish(tmp_path: Path, monkeypatch) -> None:
+def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_residual(tmp_path: Path, monkeypatch) -> None:
     import lz4.frame
     import msgpack
 
     from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
-    from townlet.environment.dac_engine import DACEngine
+    from townlet.universe.compilers.rewards import RewardRuntime
 
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d)
-        d["extrinsic"] = {"type": "vfs_variable", "variable": "large_signal", "apply_modifiers": []}
-        d["intrinsic"] = {
-            "strategy": "count_based",
-            "base_weight": 1.0,
-            "initial_weight": 1.0,
-            "scope": "shared",
-            "apply_modifiers": [],
-            "count_config": {"quantization_width": 0.5, "max_entries": 100_000},
-        }
-        d["shaping"] = [{"type": "vfs_variable", "variable": "large_signal", "weight": -1.0}]
-        d["composition"] = {"normalize": False, "clip": None}
+        d["extrinsic"] = [_term("large_signal", "large_signal")]
+        d["intrinsic"] = _count_curiosity()
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("large_signal", float(2**60))))
     level_dir = pack / "levels" / LEVEL
@@ -747,17 +511,17 @@ def test_cancelling_vfs_rewards_with_first_visit_curiosity_publish(tmp_path: Pat
     }
     write_level_documents(level_dir, document)
     db_path = tmp_path / "demo.db"
-    calculate = DACEngine.calculate_rewards
+    calculate = RewardRuntime.apply
 
     def assert_device_composition(self, *args, **kwargs):
         result = calculate(self, *args, **kwargs)
-        delivered, _, components = result
+        delivered, components = result.delivered, result.components
         residual = components["composition"]
         assert residual.device == delivered.device and residual.dtype == torch.float64
-        assert residual.tolist() == [0.0]  # The small intrinsic term is lost in the device sum.
+        assert residual.tolist() == [0.0]  # The small intrinsic term is lost in the float64 device sum too.
         return result
 
-    monkeypatch.setattr(DACEngine, "calculate_rewards", assert_device_composition)
+    monkeypatch.setattr(RewardRuntime, "apply", assert_device_composition)
     with DemoRunner(
         config_dir=pack,
         db_path=db_path,
@@ -773,24 +537,22 @@ def test_cancelling_vfs_rewards_with_first_visit_curiosity_publish(tmp_path: Pat
     frame = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / recording["file_path"]).read_bytes()), raw=False)["steps"][0]
     assert frame["composition_reward"] == -1.0  # The stored frame uses the exact scalar ledger.
     assert [row[f"{name}_reward"] for name in ("total", "extrinsic", "intrinsic", "shaping", "composition")] == [
-        0.0,
+        2**60,
         2**60,
         1.0,
-        -(2**60),
+        0.0,
         -1.0,
     ]
 
 
-def test_dac_rejects_nonfinite_component_even_when_clipped(tmp_path: Path) -> None:
+def test_dac_rejects_nonfinite_component(tmp_path: Path) -> None:
     def drive(d: dict[str, Any]) -> None:
         _constant_drive(d)
-        d["extrinsic"] = {"type": "vfs_variable", "variable": "large_signal", "apply_modifiers": ["test"]}
-        d["modifiers"] = {"test": {"bar": "energy", "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": 2**24}]}}
-        d["composition"] = {"normalize": True, "clip": {"min": -0.125, "max": 0.125}}
+        d["extrinsic"] = [_term("large_signal", "(large_signal) * (16777216.0)")]
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("large_signal", float(2**126))))
     env, step = _start(pack)
-    with pytest.raises(ValueError, match=r"L0_test.*vfs_variable.*lane 0.*non-finite.*extrinsic=inf"):
+    with pytest.raises(ValueError, match=r"L0_test.*term 'large_signal'.*lane 0.*non-finite.*extrinsic=inf"):
         _act(env, step, "WAIT")
 
 
@@ -800,22 +562,19 @@ def recorded_vfs_runner(tmp_path: Path):
     from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
 
-    def build(values: list[float], *, clip: bool, rnd: bool = False) -> DemoRunner:
+    def build(values: list[float], *, amplify: bool, rnd: bool = False) -> DemoRunner:
         def drive(d: dict[str, Any]) -> None:
             _constant_drive(d)
             if rnd:
                 d["intrinsic"] = {
                     "strategy": "rnd",
                     "base_weight": 1.0,
+                    "weight": "1.0",
                     "initial_weight": 1.0,
                     "scope": "shared",
-                    "apply_modifiers": [],
                     "rnd_config": {"feature_dim": 128, "learning_rate": 0.0001, "predictor_batch_size": 32},
                 }
-            d["extrinsic"] = {"type": "vfs_variable", "variable": "signal", "apply_modifiers": ["test"] if clip else []}
-            if clip:
-                d["modifiers"] = {"test": {"bar": "energy", "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": 2**24}]}}
-            d["composition"] = {"normalize": False, "clip": {"min": -0.125, "max": 0.125} if clip else None}
+            d["extrinsic"] = [_term("signal", "(signal) * (16777216.0)" if amplify else "signal")]
 
         pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("signal", 0.0)))
         level_dir = pack / "levels" / LEVEL
@@ -872,7 +631,7 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
     from townlet.recording.replay import inclusive_recording_reward_prefix
 
     values = [float(2**60), 1.0, float(-(2**60))]
-    with recorded_vfs_runner(values, clip=False) as runner:
+    with recorded_vfs_runner(values, amplify=False) as runner:
         runner.run()
 
     with DemoDatabase(runner.db_path) as database:
@@ -916,11 +675,11 @@ def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs
 
         monkeypatch.setattr(RNDExploration, "compute_intrinsic_rewards", poison_tick_two)
     expected = {
-        "dac": r"L0_test.*vfs_variable.*lane 0.*non-finite.*extrinsic=inf",
+        "dac": r"L0_test.*term 'signal'.*lane 0.*non-finite.*extrinsic=inf",
         "rnd": "RND produced nonfinite novelty",
         "provider-return": "provider returned nonfinite novelty",
     }
-    with recorded_vfs_runner([1.0, float(2**126), 1.0], clip=True, rnd=source != "dac") as runner:
+    with recorded_vfs_runner([1.0, float(2**126), 1.0], amplify=True, rnd=source != "dac") as runner:
         with pytest.raises(NonFiniteRewardError, match=expected[source]):
             runner.run()
     if source != "dac":
@@ -950,7 +709,7 @@ async def test_served_reward_cancellation_keeps_the_small_contribution(tmp_path:
     from townlet.demo.policy_evaluation import _run_episode
 
     values = [float(2**60), 1.0, float(-(2**60))]
-    with recorded_vfs_runner(values, clip=False):
+    with recorded_vfs_runner(values, amplify=False):
         pass
     server = LiveInferenceServer(
         source_run_id="reward-viewer",

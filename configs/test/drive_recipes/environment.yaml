@@ -1,0 +1,24 @@
+environment:
+  version: "1.0"
+
+  meters:
+    - name: energy
+      description: "Energy, bounded to [0, 1]"
+      range_type:
+        kind: minmax
+        clip: true
+    - name: health
+      description: "Health, bounded to [0, 1]"
+      range_type:
+        kind: minmax
+        clip: true
+    - name: money
+      description: "Money, bounded to [0, 100]: recipes read it through fraction()"
+      range_type:
+        kind: minmax
+        clip: true
+
+  affordances:
+    - name: EAT
+    - name: SLEEP
+    - name: WORK
