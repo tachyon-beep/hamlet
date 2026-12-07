@@ -1,0 +1,20 @@
+actions:
+  version: '1.0'
+  custom_actions:
+  - name: BUY
+    description: Buy one unit at the current price
+    when: "gold >= price"
+    writes:
+    - {variable_id: gold, expression: "gold - price", condition: null, composition: overwrite, phase: apply_action_effects, priority: 0, clamp: null, telemetry_label: buy_gold}
+    - {variable_id: stock, expression: "stock + 1", condition: null, composition: overwrite, phase: apply_action_effects, priority: 0, clamp: null, telemetry_label: buy_stock}
+  - name: SELL
+    description: Sell one unit at the current price
+    when: "stock >= 1"
+    writes:
+    - {variable_id: gold, expression: "gold + price", condition: null, composition: overwrite, phase: apply_action_effects, priority: 0, clamp: null, telemetry_label: sell_gold}
+    - {variable_id: stock, expression: "stock - 1", condition: null, composition: overwrite, phase: apply_action_effects, priority: 0, clamp: null, telemetry_label: sell_stock}
+  - name: HOLD
+    description: Wait without trading
+    when: "true"
+  labels:
+    preset: gaming

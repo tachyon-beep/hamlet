@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import torch
@@ -33,7 +34,11 @@ class ActionExecutor:
         self.completed_interactions: dict[int, str] = {}
 
     def _execute_actions(self, actions: torch.Tensor) -> dict:
-        """Execute movement, interaction, and wait actions."""
+        """Execute directly from the current world state."""
+        return self.execute(actions, availability=self._env._pre_action_availability(actions))
+
+    def execute(self, actions: torch.Tensor, *, availability: Mapping[str, torch.Tensor] | None) -> dict:
+        """Execute with any availability snapshot taken before tick-scoped resets."""
         env = self._env
         self.completed_interactions.clear()
         custom_action_start_id = env.action_space.substrate_action_count
@@ -163,7 +168,10 @@ class ActionExecutor:
                 env.meters[interact_mask] -= interaction_costs.unsqueeze(0)
                 env.meters = clamp_rows(env.meters, interact_mask, env.meter_bounds_min, env.meter_bounds_max)
 
-                successful_interactions = env._handle_interactions(interact_mask)
+                if availability is None:
+                    successful_interactions = env._handle_interactions(interact_mask)
+                else:
+                    successful_interactions = self._resolve_interactions(interact_mask, availability)
                 progress_advanced = env.enable_temporal_mechanics and env.vtc_interaction_progress_program.has_multi_tick_affordances()
 
         if env.enable_temporal_mechanics and env.vtc_interaction_progress_program.has_multi_tick_affordances() and not progress_advanced:
@@ -184,14 +192,19 @@ class ActionExecutor:
 
         return successful_interactions
 
+    def _open_mask(self, name: str, availability: Mapping[str, torch.Tensor] | None) -> torch.Tensor:
+        if availability is not None and name in availability:
+            return availability[name]
+        return self._env._affordance_open_mask(name)
+
     def _handle_interactions(self, interact_mask: torch.Tensor) -> dict:
+        return self._resolve_interactions(interact_mask, None)
+
+    def _resolve_interactions(self, interact_mask: torch.Tensor, availability: Mapping[str, torch.Tensor] | None) -> dict:
         """Handle INTERACT actions with multi-tick accumulation."""
         env = self._env
-        if not env.enable_temporal_mechanics:
-            return env._handle_instant_interactions(interact_mask)
-
-        if not env.vtc_interaction_progress_program.has_multi_tick_affordances():
-            return env._handle_instant_interactions(interact_mask)
+        if not env.enable_temporal_mechanics or not env.vtc_interaction_progress_program.has_multi_tick_affordances():
+            return self._resolve_instant(interact_mask, availability)
 
         successful_interactions: dict[int, str] = {}
         multi_tick_interactions: dict[int, str] = {}
@@ -199,7 +212,7 @@ class ActionExecutor:
 
         for affordance_name, affordance_pos in env.affordance_layout.items():
             at_affordance = (
-                env.substrate.is_on_position(env.positions, affordance_pos) & interact_mask & env._affordance_open_mask(affordance_name)
+                env.substrate.is_on_position(env.positions, affordance_pos) & interact_mask & self._open_mask(affordance_name, availability)
             )
 
             if not at_affordance.any():
@@ -284,14 +297,17 @@ class ActionExecutor:
         return result
 
     def _handle_instant_interactions(self, interact_mask: torch.Tensor) -> dict:
+        return self._resolve_instant(interact_mask, None)
+
+    def _resolve_instant(self, interact_mask: torch.Tensor, availability: Mapping[str, torch.Tensor] | None) -> dict:
         """Handle INTERACT action at affordances in instant mode."""
         env = self._env
         successful_interactions = {}
 
         for affordance_name, affordance_pos in env.affordance_layout.items():
-            at_affordance = env.substrate.is_on_position(env.positions, affordance_pos) & interact_mask
-            if env.enable_temporal_mechanics:
-                at_affordance = at_affordance & env._affordance_open_mask(affordance_name)
+            at_affordance = (
+                env.substrate.is_on_position(env.positions, affordance_pos) & interact_mask & self._open_mask(affordance_name, availability)
+            )
 
             if not at_affordance.any():
                 continue

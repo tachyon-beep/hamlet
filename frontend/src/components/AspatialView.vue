@@ -97,6 +97,11 @@ const props = defineProps({
   lastAffordance: {
     type: String,
     default: null
+  },
+  actionLabels: {
+    // Index -> label, sent by the server at connection; the action space is per pack.
+    type: Object,
+    required: true
   }
 })
 
@@ -104,17 +109,14 @@ const props = defineProps({
 const recentActions = ref([])
 let actionIdCounter = 0
 
-// Action names for display
-const ACTION_NAMES = ['Up', 'Down', 'Left', 'Right', 'Interact', 'Wait']
-
 // Watch for new actions
 watch(() => props.lastAction, (newAction) => {
   if (newAction !== null) {
     const action = {
       id: actionIdCounter++,
       step: props.currentStep,
-      actionName: ACTION_NAMES[newAction] || 'Unknown',
-      affordance: newAction === 4 ? props.lastAffordance : null  // INTERACT action
+      actionName: props.actionLabels[newAction] ?? 'Unknown',
+      affordance: props.actionLabels[newAction] === 'INTERACT' ? props.lastAffordance : null
     }
 
     recentActions.value.unshift(action)  // Add to front

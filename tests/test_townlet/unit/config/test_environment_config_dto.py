@@ -23,8 +23,6 @@ class TestEnvironmentConfigLoading:
         # Basic shape checks
         assert root.version == "1.0"
         assert len(root.meters) == 8
-        assert len(root.cascade_graph) > 0
-        assert len(root.modulation_graph) > 0
         assert len(root.affordances) >= 1
         assert "variables" not in type(root).model_fields
         assert "cues" not in type(root).model_fields
@@ -35,13 +33,6 @@ class TestEnvironmentConfigLoading:
 
         affordance_names = {a.name for a in root.affordances}
         assert {"EAT", "SLEEP", "WORK"}.issubset(affordance_names)
-
-        # At least one cascade and modulation edge references valid meters/affordances
-        cascade = next(c for c in root.cascade_graph if c.source == "satiation" and c.target == "health")
-        assert "hunger" in cascade.description.lower()
-
-        modulation = next(m for m in root.modulation_graph if m.bar == "energy")
-        assert "WORK" in {a.upper() for a in modulation.affordances}
 
     def test_default_curriculum_declares_no_writerless_variables(self):
         """The shipped pack must not declare observation variables nothing writes.
@@ -83,8 +74,6 @@ environment:
         kind: minmax
         clip: true
       extra_field: "not allowed"
-  cascade_graph: []
-  modulation_graph: []
   affordances: []
 """)
 
@@ -140,11 +129,12 @@ def test_meter_range_type_rejects_non_finite_parameters(range_type: dict[str, ob
         MeterConfig(name="m", description="d", range_type=range_type)
 
 
-def test_environment_rejects_the_removed_variable_authoring_surface(tmp_path: Path):
+@pytest.mark.parametrize("key", ["variables", "cascade_graph", "modulation_graph"])
+def test_environment_rejects_removed_authoring_fields(tmp_path: Path, key: str):
     import yaml
 
     payload = yaml.safe_load(Path("configs/simple/environment.yaml").read_text())
-    payload["environment"]["variables"] = []
+    payload["environment"][key] = []
     path = tmp_path / "environment.yaml"
     path.write_text(yaml.safe_dump(payload))
     with pytest.raises(ValidationError, match="Extra inputs"):

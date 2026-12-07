@@ -32,10 +32,8 @@ status: current as of 2026-08-12
 > seventh site landed 2026-08-22 in `cd3557b6` ("clamp_and_validate carries compiled bounds
 > rules — the phase graph stops lying", `hamlet-f46e2b381a`).
 >
-> **Two understatements** (not errors): the normalization note names only `minmax` as drawing
-> from bounds — `config/environment_config.py:127` says `minmax` **and** `log_scaled`. And
-> cascades must additionally match `environment.yaml: cascade_graph`, enforced at
-> `universe/validation/semantics.py:181-205`; this file does not mention that constraint.
+> **Normalization note**: both `minmax` and `log_scaled` draw their bounds from
+> the meter declaration.
 >
 > Tracked as `hamlet-2631703087`.
 >
@@ -106,7 +104,9 @@ Lethal flags remain part of the meter declaration and its observation token. See
 | `threshold` | float, `[0, 1]` | Fires while `source < threshold` |
 | `strength` | float | Damage rate. `0.0` is an explicit disable, not a missing value |
 
-A cascade may not target its own source.
+Cascades are declared independently for each level. Both endpoints must name meters
+declared in that level. Self-edges, cycles, and more than 500 cascades in one level
+are compile errors.
 
 ## Bounds are load-bearing
 

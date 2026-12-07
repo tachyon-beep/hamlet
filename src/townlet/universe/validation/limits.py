@@ -34,13 +34,11 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
 
     env_meter_names = {meter.name for meter in raw.environment.environment.meters}
     env_affordance_names = {aff.name for aff in raw.environment.environment.affordances}
-    env_cascades = raw.environment.environment.cascade_graph
     env_variables = raw.variables.declarations
 
     checks = [
         (len(env_meter_names), MAX_METERS, "environment", "meters"),
         (len(env_affordance_names), MAX_AFFORDANCES, "environment", "affordances"),
-        (len(env_cascades), MAX_CASCADES, "environment", "cascade_graph"),
         (len(raw.actions.actions.custom_actions), MAX_ACTIONS, "actions", "actions"),
         (len(env_variables), MAX_VARIABLES, "variables", "declarations"),
     ]
@@ -76,6 +74,17 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
         )
 
     for level_name, level in raw.levels.items():
+        cascade_count = len(level.bars.cascades)
+        if cascade_count > MAX_CASCADES:
+            errors.add(
+                f"Too many cascades: found {cascade_count} (max {MAX_CASCADES}).",
+                code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
+                location=locate(
+                    source_map,
+                    f"levels/{level_name}/bars:cascades[{MAX_CASCADES}]",
+                    str(experiment_dir / "levels" / level_name / "bars"),
+                ),
+            )
         axes = grid_axis_sizes(level.arena)
         if axes is not None and (grid_capacity := math.prod(axes)) > MAX_GRID_CELLS:
             errors.add(

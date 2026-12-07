@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 from townlet.universe.compiler import UniverseCompiler
 
@@ -52,8 +53,8 @@ actions:
   version: "1.0"
   custom_actions:
     - name: REST
+      when: "true"
       description: "Rest to recover energy"
-      enabled_by_default: true
       costs:
         energy: -0.1
   labels:
@@ -79,8 +80,8 @@ actions:
   version: "1.0"
   custom_actions:
     - name: MEDITATE
+      when: "true"
       description: "Meditate to improve mood"
-      enabled_by_default: true
       effects:
         mood: 0.3
   labels:
@@ -96,8 +97,9 @@ actions:
         assert "effects" in error_msg
         assert "extra" in error_msg.lower() or "not permitted" in error_msg.lower()
 
-    def test_actions_without_legacy_costs_or_effects_compile_successfully(self, temp_config_with_global_actions):
-        """Custom actions without legacy meter-effect fields still compile."""
+    @pytest.mark.parametrize(("selected", "expected"), [(None, set()), ([], set()), (["REST"], {"REST"})])
+    def test_custom_actions_are_enabled_only_by_curriculum(self, temp_config_with_global_actions, selected, expected):
+        """An unselected custom definition compiles but never becomes enabled."""
         config_dir = temp_config_with_global_actions["config_dir"]
         actions_path = temp_config_with_global_actions["actions_path"]
 
@@ -106,16 +108,21 @@ actions:
   version: "1.0"
   custom_actions:
     - name: REST
+      when: "true"
       description: "Do nothing"
-      enabled_by_default: true
   labels:
     preset: gaming
 """)
 
-        compiler = UniverseCompiler()
-        result = compiler.compile(config_dir, primary_level=PRIMARY_LEVEL, use_cache=False)
+        curriculum_path = config_dir / "levels" / PRIMARY_LEVEL / "curriculum.yaml"
+        curriculum = yaml.safe_load(curriculum_path.read_text())
+        curriculum["curriculum"]["enabled_actions"] = None if selected is None else {"custom": selected}
+        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
-        assert result is not None
+        result = UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL, use_cache=False)
+        actions = result.get_level(PRIMARY_LEVEL).action_metadata.actions
+        assert {action.name for action in actions if action.source == "custom" and action.enabled} == expected
+        assert any(action.source == "substrate" and action.enabled for action in actions)
 
 
 if __name__ == "__main__":

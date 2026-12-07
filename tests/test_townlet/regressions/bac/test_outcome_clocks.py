@@ -501,6 +501,10 @@ def _singleton_population(tmp_path):
     data = yaml.safe_load(path.read_text())
     data["actions"]["custom_actions"] = []
     path.write_text(yaml.safe_dump(data, sort_keys=False))
+    curriculum_path = config / "levels/L0/curriculum.yaml"
+    curriculum = yaml.safe_load(curriculum_path.read_text())
+    curriculum["curriculum"]["enabled_actions"] = None
+    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
     parent = build_authored_parent(config, ("world-singleton-orchid",), level_name="L0")
     parent.enter(0)
     pop = parent.population

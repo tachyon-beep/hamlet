@@ -8,6 +8,7 @@ affordances:
   - name: WINTER_ONSET
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -17,8 +18,6 @@ affordances:
         intensity: 1.0
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
 
   # A landmark inside the indoor region (x >= 5). Pure landmark: it grants no
   # buff and is never interacted with for shelter, because cheat #6 rules an
@@ -26,12 +25,11 @@ affordances:
   - name: HEARTH
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
       on_start: []
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   modulations: []

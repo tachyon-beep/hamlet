@@ -12,4 +12,4 @@ curriculum:
     - Job
     - Bar
     - Park
-  enabled_actions: null
+  enabled_actions: {custom: [WAIT]}

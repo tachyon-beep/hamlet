@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path, level_document_path
 from tests.test_townlet.unit.config.fixtures import CONFIGS_DIR
 
 # Experiment/root-level files for the v2.1 test pack skeleton.
@@ -72,7 +73,9 @@ def _copy_level_support_files(level_dir: Path) -> None:
 
 def read_level_documents(level_dir: Path) -> dict:
     """Load each level control under its actual authoring family name."""
-    return {family: yaml.safe_load((level_dir / f"{family}.yaml").read_text())[family] for family in LEVEL_CONTROL_FAMILIES}
+    return {
+        family: yaml.safe_load(level_document_path(level_dir, f"{family}.yaml").read_text())[family] for family in LEVEL_CONTROL_FAMILIES
+    }
 
 
 def write_level_documents(level_dir: Path, documents: dict) -> None:
@@ -141,7 +144,7 @@ def mutate_curriculum_yaml(config_dir: Path, mutator: Callable[[dict], None]) ->
 
 
 def mutate_arena_yaml(level_dir: Path, mutator: Callable[[dict], None]) -> None:
-    path = level_dir / "arena.yaml"
+    path = editable_level_document_path(level_dir, "arena.yaml")
     document = yaml.safe_load(path.read_text())
     mutator(document["arena"])
     path.write_text(yaml.safe_dump(document, sort_keys=False))
@@ -214,7 +217,7 @@ def mutate_affordances_yaml(
     of names.
     """
     level_dir = (config_dir / "levels" / level_name) if level_name else _get_primary_level_dir(config_dir)
-    affordances_yaml = level_dir / "affordances.yaml"
+    affordances_yaml = editable_level_document_path(level_dir, "affordances.yaml")
     if not affordances_yaml.exists():
         raise FileNotFoundError(f"affordances.yaml not found in {level_dir}")
     data = yaml.safe_load(affordances_yaml.read_text())

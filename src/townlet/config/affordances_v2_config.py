@@ -14,12 +14,14 @@ Structure:
       modulations: [...]    # How bars affect affordance effectiveness
 """
 
+from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from townlet.config.effects_config import CommandConfig
-from townlet.config.interaction_type import PROGRESS_INTERACTION_TYPES, InteractionType
+from townlet.config.interaction_type import AFFORDANCE_LIFECYCLE_STAGES, PROGRESS_INTERACTION_TYPES, InteractionType
 from townlet.numeric import require_float32
 
 __all__ = [
@@ -78,7 +80,9 @@ class AffordanceParamConfig(BaseModel):
         >>> affordance = AffordanceParamConfig(
         ...     name="EAT",
         ...     costs={"energy": 0.05, "money": 5.0},
-        ...     effects={"satiation": 0.4, "mood": 0.05},
+        ...     interactions={"on_start": [{"modify": "bar.satiation", "value": "bar.satiation + 0.4"}]},
+        ...     interaction_type="instant",
+        ...     available_when="true",
         ...     opening_hours=OpeningHoursConfig(enabled=True, schedule=[...]),
         ... )
     """
@@ -104,7 +108,7 @@ class AffordanceParamConfig(BaseModel):
         description=(
             "Effects commands for affordance lifecycle stages. "
             "Unified with Items system (declarative Effects). "
-            "Stages: on_start, per_tick, on_completion, on_early_exit, on_failure. "
+            "Stages: on_start, per_tick, on_completion. "
             "NOTE: Use costs/costs_per_tick for affordability gates, interactions for outcomes."
         ),
     )
@@ -124,6 +128,7 @@ class AffordanceParamConfig(BaseModel):
     )
 
     # Availability                      --------------------------------------
+    available_when: str = Field(min_length=1, description="Boolean availability expression, combined with opening hours.")
     opening_hours: OpeningHoursConfig = Field(description="Availability schedule")
 
     @field_validator("costs", "costs_per_tick")
@@ -146,16 +151,20 @@ class AffordanceParamConfig(BaseModel):
 
         return self
 
+    @field_validator("interactions", mode="before")
+    @classmethod
+    def reject_extra_interaction_stages(cls, interactions: object) -> object:
+        if isinstance(interactions, Mapping):
+            extra = interactions.keys() - set(AFFORDANCE_LIFECYCLE_STAGES)
+            if extra:
+                raise PydanticCustomError(
+                    "extra_forbidden", "Extra inputs are not permitted in interactions: {stages}", {"stages": sorted(map(str, extra))}
+                )
+        return interactions
+
     @model_validator(mode="after")
     def validate_interaction_stages(self) -> AffordanceParamConfig:
         """Refuse declarations that no selected runtime path can execute."""
-        valid_stages = {"on_start", "per_tick", "on_completion", "on_early_exit", "on_failure"}
-        provided_stages = set(self.interactions.keys())
-
-        invalid = provided_stages - valid_stages
-        if invalid:
-            raise ValueError(f"Affordance '{self.name}': Invalid interaction stages: {invalid}. Valid stages: {valid_stages}")
-
         reachable_stages = {
             "instant": {"on_start"},
             "multi_tick": {"per_tick", "on_completion"},
@@ -179,7 +188,6 @@ class ModulationParamConfig(BaseModel):
     """Modulation parameter configuration for curriculum level.
 
     Defines how bars affect affordance effectiveness.
-    Must match modulations from environment.yaml modulation_graph.
 
     Example:
         >>> modulation = ModulationParamConfig(
@@ -193,7 +201,7 @@ class ModulationParamConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    bar: str = Field(min_length=1, description="Bar name (must match modulation_graph)")
+    bar: str = Field(min_length=1, description="Bar name")
     affordances: list[str] = Field(min_length=1, description="Affordance names affected by this modulation")
     type: Literal["linear_multiplier"] = Field(description="Modulation type")
     threshold: float = Field(ge=0.0, le=1.0, description="Threshold below which modulation applies")
@@ -219,7 +227,6 @@ class AffordancesV2Config(BaseModel):
 
     Validation:
     - All affordances from environment.yaml MUST be present
-    - All modulations from environment.yaml modulation_graph MUST be present
 
     Example:
         >>> config = AffordancesV2Config(

@@ -6,6 +6,7 @@ affordances:
     costs:
       energy: 0.0
       money: 0.05
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -16,12 +17,11 @@ affordances:
         value: bar.health + 0.02
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: Hospital
     interaction_type: instant
     costs:
       money: 0.15
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -30,11 +30,10 @@ affordances:
         value: bar.health + 0.4
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: Job
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -48,12 +47,11 @@ affordances:
         value: bar.energy + -0.15
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: Bar
     interaction_type: instant
     costs:
       money: 0.15
+    available_when: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -69,11 +67,10 @@ affordances:
         value: bar.health + -0.05
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: Park
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -86,6 +83,4 @@ affordances:
         value: bar.mood + 0.05
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   modulations: []

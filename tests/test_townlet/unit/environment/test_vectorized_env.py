@@ -26,6 +26,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.env_factory import (
@@ -394,6 +395,7 @@ class TestVectorizedHamletEnvStep:
         assert torch.allclose(after, torch.tensor([before[0] + 0.25, before[1]], device=env.device))
 
     def test_vtc_action_effects_apply_all_curriculum_levels(self, compile_universe, cpu_device, env_factory, tmp_path):
+        action_name = "TEST_ENERGY_GAIN"
         write = WriteSpec(
             variable_id="bar.energy",
             expression="0.13",
@@ -402,20 +404,32 @@ class TestVectorizedHamletEnvStep:
             phase="apply_action_effects",
             priority=0,
             clamp=(0.0, 1.0),
-            telemetry_label="rest_energy_gain",
+            telemetry_label="test_energy_gain",
         )
 
-        pack = tmp_path / "rest-energy"
+        pack = tmp_path / "control"
         shutil.copytree("configs/default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
         for level_name in DEFAULT_CURRICULUM_LEVELS:
-            _set_initial_energy(pack / "levels" / level_name, 0.5)
+            level = pack / "levels" / level_name
+            _set_initial_energy(level, 0.5)
+            curriculum_path = level / "curriculum.yaml"
+            curriculum = yaml.safe_load(curriculum_path.read_text())
+            curriculum["curriculum"]["enabled_actions"]["custom"].append(action_name)
+            curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+
+        actions_doc = yaml.safe_load((pack / "actions.yaml").read_text())
+        fixture_action = {"name": action_name, "description": "Test energy write", "when": "true", "writes": []}
+        actions_doc["actions"]["custom_actions"].append(fixture_action)
+        (pack / "actions.yaml").write_text(yaml.safe_dump(actions_doc, sort_keys=False))
+
+        vtc_pack = tmp_path / "with-action-write"
+        shutil.copytree(pack, vtc_pack)
+        fixture_action["writes"] = [write.model_dump(mode="json")]
+        (vtc_pack / "actions.yaml").write_text(yaml.safe_dump(actions_doc, sort_keys=False))
+
+        for level_name in DEFAULT_CURRICULUM_LEVELS:
             universe = compile_universe(pack, primary_level=level_name)
-            vtc_universe = _with_runtime_action_surface(
-                universe,
-                level_name,
-                "REST",
-                writes=(write,),
-            )
+            vtc_universe = compile_universe(vtc_pack, primary_level=level_name)
             control_env = env_factory(universe=universe, level_name=level_name, num_agents=3, device_override=cpu_device)
             vtc_env = env_factory(universe=vtc_universe, level_name=level_name, num_agents=3, device_override=cpu_device)
 
@@ -432,7 +446,9 @@ class TestVectorizedHamletEnvStep:
             energy_idx = control_env.meter_name_to_index["energy"]
             assert (control_env.meters[:, energy_idx] == 0.5).all()
 
-            actions = torch.full((control_env.num_agents,), control_env.action_ids["REST"], dtype=torch.long, device=control_env.device)
+            action_id = control_env.action_ids[action_name]
+            assert vtc_env.action_ids[action_name] == action_id
+            actions = torch.full((control_env.num_agents,), action_id, dtype=torch.long, device=control_env.device)
             assert torch.equal(control_env.get_action_masks(), vtc_env.get_action_masks())
 
             result = control_step(actions)
@@ -646,7 +662,7 @@ def reward_parent(tmp_path, test_config_pack_path):
 
 
 def _set_initial_energy(level: Path, energy: float) -> None:
-    path = level / "bars.yaml"
+    path = editable_level_document_path(level, "bars.yaml")
     bars = yaml.safe_load(path.read_text())
     next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")["initial"] = energy
     path.write_text(yaml.safe_dump(bars, sort_keys=False))
@@ -1035,7 +1051,7 @@ class TestCustomActionExecution:
         universe = _with_runtime_action_surface(
             universe,
             "L1_full_observability",
-            "REST",
+            "WAIT",
             costs={"mood": 0.1},
             effects={"energy": 0.2},
             writes=(),
@@ -1045,7 +1061,7 @@ class TestCustomActionExecution:
         env.meters.fill_(0.5)
 
         before = env.meters.clone()
-        actions = torch.full((env.num_agents,), env.action_ids["REST"], dtype=torch.long, device=env.device)
+        actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long, device=env.device)
         env._execute_actions(actions)
 
         assert torch.allclose(env.meters, before)

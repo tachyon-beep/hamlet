@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.declaration_docs import level_document_path, yaml_document
 from tests.test_townlet.unit.config.fixtures import (
     PRODUCTION_CONFIG_PACKS,
     VALID_EXPLORATION_PARAMS,
@@ -60,7 +60,7 @@ class TestEpsilonGreedyConfigLoading:
         if not config_dir.exists():
             pytest.skip(f"Config pack not found: {config_dir}")
 
-        config = EpsilonGreedyConfig.model_validate(yaml_document(config_dir / "learner.yaml")["learner"]["behaviour"])
+        config = EpsilonGreedyConfig.model_validate(yaml_document(level_document_path(config_dir, "learner.yaml"))["learner"]["behaviour"])
         # Validate it's a valid EpsilonGreedyConfig (fields are required, so if it loads it's valid)
         assert 0.0 <= config.end <= config.start <= 1.0
         assert 0.0 < config.decay < 1.0
@@ -75,7 +75,9 @@ class TestEpsilonGreedyConfigLoading:
                 continue
 
             # Should load without errors
-            config = EpsilonGreedyConfig.model_validate(yaml_document(config_dir / "learner.yaml")["learner"]["behaviour"])
+            config = EpsilonGreedyConfig.model_validate(
+                yaml_document(level_document_path(config_dir, "learner.yaml"))["learner"]["behaviour"]
+            )
             assert 0.0 <= config.end <= config.start <= 1.0, f"{pack_name}: epsilon bounds invalid"
             assert 0.0 < config.decay < 1.0, f"{pack_name}: decay must be in (0,1)"
             validated_packs += 1

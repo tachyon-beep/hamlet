@@ -37,11 +37,6 @@ def universe(tmp_path_factory):
     )
     effects.write_text(yaml.safe_dump({"effects": data}))
 
-    environment = pack / "environment.yaml"
-    data = yaml.safe_load(environment.read_text())
-    data["environment"]["cascade_graph"] = [dict(source="energy", target="health", description="Low energy drains health")]
-    environment.write_text(yaml.safe_dump(data))
-
     bars = pack / "levels/L0_smoke/bars.yaml"
     data = yaml.safe_load(bars.read_text())
     data["bars"]["cascades"] = [dict(source="energy", target="health", threshold=0.5, strength=0.1)]

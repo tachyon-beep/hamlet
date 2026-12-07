@@ -266,6 +266,7 @@ TERMINAL_PREDICATE = ReadContext(
     carries=frozenset(),
     draw_rows="scalar",
 )
+ACTION_PREDICATE = replace(TERMINAL_PREDICATE, label="an action legality predicate")
 INTERACTION_PIPELINE = ReadContext(
     label="an interaction pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),

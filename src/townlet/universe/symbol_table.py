@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from townlet.config.actions_config import CustomActionConfig
-from townlet.config.environment_config import AffordanceDefinition, CascadeConfig, MeterConfig
+from townlet.config.environment_config import AffordanceDefinition, MeterConfig
 from townlet.config.items_config import ItemTypeConfig
 from townlet.config.variables_config import VariableDeclaration
 
@@ -30,7 +30,6 @@ class UniverseSymbolTable:
     """
 
     meters: dict[str, MeterConfig] = field(default_factory=dict)
-    cascades: dict[str, CascadeConfig] = field(default_factory=dict)
     affordances: dict[str, AffordanceDefinition] = field(default_factory=dict)
     variables: dict[str, VariableDeclaration] = field(default_factory=dict)
     item_variables: dict[tuple[str, str], VariableDeclaration] = field(default_factory=dict)
@@ -61,12 +60,6 @@ class UniverseSymbolTable:
         if config.name in self.actions:
             raise CompilationError(CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate action id '{config.name}' detected.")])
         self.actions[config.name] = config
-
-    def register_cascade(self, config: CascadeConfig) -> None:
-        cascade_name = f"{config.source}->{config.target}"
-        if cascade_name in self.cascades:
-            raise CompilationError(CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate cascade '{cascade_name}' detected.")])
-        self.cascades[cascade_name] = config
 
     def register_affordance(self, config: AffordanceDefinition) -> None:
         if config.name in self.affordances:

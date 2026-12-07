@@ -31,7 +31,7 @@ def registered_families() -> dict[str, set[ErrorCode]]:
         family = {0: "preflight", 1: "load-error", 2: "limits"}.get(stage)
         if family is not None:
             families[family].add(code)
-        elif "VOCAB_MISMATCH" in code.name or re.fullmatch(r"(?:CASCADE|MODULATION)_(?:MISSING|EXTRA)", code.name):
+        elif "VOCAB_MISMATCH" in code.name:
             families["vocabulary-lockstep"].add(code)
     return families
 
@@ -43,7 +43,7 @@ WITNESSES = {
     ErrorCode.SCOPING_LEVEL_DIRECTORY: "direct_level",
     ErrorCode.YAML_SYNTAX_ERROR: "malformed_yaml",
     ErrorCode.DECLARATION_UNKNOWN: "unknown_document",
-    ErrorCode.DECLARATION_SCOPE: "misplaced_bars",
+    ErrorCode.DECLARATION_SCOPE: "misplaced_stratum",
     ErrorCode.DECLARATION_COLLISION: "duplicate_drive",
     ErrorCode.DECLARATION_MISSING: "missing_brain",
     ErrorCode.CLOCK_REFERENCE: "unknown_clock",
@@ -57,10 +57,6 @@ WITNESSES = {
     ErrorCode.SPAWN_RULE_LIMIT_EXCEEDED: "spawn_budget",
     ErrorCode.METER_VOCAB_MISMATCH: "meter_vocabulary",
     ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordance_vocabulary",
-    ErrorCode.CASCADE_MISSING: "missing_cascade",
-    ErrorCode.CASCADE_EXTRA: "extra_cascade",
-    ErrorCode.MODULATION_MISSING: "missing_modulation",
-    ErrorCode.MODULATION_EXTRA: "extra_modulation",
 }
 
 
@@ -100,8 +96,8 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         (root / "mistake.yml").write_text("broken: [yaml: syntax")
     elif case == "unknown_document":
         (root / "mistake.yml").write_text("unrecognised_mechanic: true\n")
-    elif case == "misplaced_bars":
-        shutil.copyfile(level / "bars.yaml", root / "misplaced.yml")
+    elif case == "misplaced_stratum":
+        shutil.copyfile(root / "stratum.yaml", level / "misplaced.yml")
     elif case == "duplicate_drive":
         shutil.copyfile(level / "drive.yaml", level / "duplicate.yml")
     elif case == "missing_brain":
@@ -131,20 +127,6 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         change_document(level / "bars.yaml", lambda doc: doc["bars"]["meters"].pop())
     elif case == "affordance_vocabulary":
         change_document(level / "affordances.yaml", lambda doc: doc["affordances"]["affordances"].pop())
-    elif case == "missing_cascade":
-        change_document(level / "bars.yaml", lambda doc: doc["bars"]["cascades"].pop())
-    elif case == "extra_cascade":
-        change_document(
-            level / "bars.yaml",
-            lambda doc: doc["bars"]["cascades"].append({**doc["bars"]["cascades"][0], "source": "energy", "target": "health"}),
-        )
-    elif case == "missing_modulation":
-        change_document(level / "affordances.yaml", lambda doc: doc["affordances"]["modulations"].pop())
-    elif case == "extra_modulation":
-        change_document(
-            level / "affordances.yaml",
-            lambda doc: doc["affordances"]["modulations"].append({**doc["affordances"]["modulations"][0], "bar": "health"}),
-        )
     else:
         pytest.fail(f"No actual negative input for {family}:{code}")
 

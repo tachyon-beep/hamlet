@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet._fixtures.declaration_docs import level_document_path, yaml_document
 from townlet.config.arena_config import ArenaConfig, GridArena, GridAxis
 from townlet.config.stratum_config import StratumConfig, SubstrateConfig
 
@@ -14,7 +14,7 @@ from townlet.config.stratum_config import StratumConfig, SubstrateConfig
 def test_shipped_grid_geometry_is_explicit_per_level(level, size):
     pack = Path("configs/default_curriculum")
     stratum = StratumConfig.model_validate(yaml_document(pack / "stratum.yaml"))
-    arena = ArenaConfig.model_validate(yaml_document(pack / "levels" / level / "arena.yaml")).arena
+    arena = ArenaConfig.model_validate(yaml_document(level_document_path(pack / "levels" / level, "arena.yaml"))).arena
     assert isinstance(arena, GridArena)
     assert stratum.stratum.substrate.rank == 2
     assert arena.sizes == (size, size)

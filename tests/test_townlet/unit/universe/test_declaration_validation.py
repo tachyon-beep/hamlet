@@ -78,10 +78,6 @@ def test_semantics_of_loaded_declarations_do_not_recheck_transport_files(tmp_pat
     [
         ("meters", "bars", ErrorCode.METER_VOCAB_MISMATCH),
         ("affordances", "affordances", ErrorCode.AFFORDANCE_VOCAB_MISMATCH),
-        ("missing_cascade", "bars", ErrorCode.CASCADE_MISSING),
-        ("extra_cascade", "bars", ErrorCode.CASCADE_EXTRA),
-        ("missing_modulation", "affordances", ErrorCode.MODULATION_MISSING),
-        ("extra_modulation", "affordances", ErrorCode.MODULATION_EXTRA),
     ],
 )
 def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, mismatch: str, family: str, code: ErrorCode) -> None:
@@ -91,14 +87,6 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, m
         level.bars.meters.pop()
     elif mismatch == "affordances":
         level.affordances.affordances.pop()
-    elif mismatch == "missing_cascade":
-        level.bars.cascades.pop()
-    elif mismatch == "extra_cascade":
-        level.bars.cascades.append(level.bars.cascades[0].model_copy(update={"source": "energy", "target": "money"}))
-    elif mismatch == "missing_modulation":
-        level.affordances.modulations.pop()
-    else:
-        level.affordances.modulations.append(level.affordances.modulations[0].model_copy(update={"bar": "health", "affordances": ["EAT"]}))
 
     environment_path = tmp_path / "transport" / "vocabulary.yml"
     level_path = tmp_path / "levels" / LEVEL / "rules" / "mechanics.yml"
@@ -120,7 +108,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, m
     [
         ("MAX_METERS", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_AFFORDANCES", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_CASCADES", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
+        ("MAX_CASCADES", f"levels/{LEVEL}/bars", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_VARIABLES", "variables", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_ACTIONS", "actions", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_GRID_CELLS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),

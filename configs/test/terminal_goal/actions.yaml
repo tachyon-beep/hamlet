@@ -2,11 +2,11 @@ actions:
   version: '1.0'
   custom_actions:
   - name: WAIT
+    when: "true"
     description: Wait
-    enabled_by_default: true
   - name: ADVANCE
+    when: "true"
     description: One step toward the goal
-    enabled_by_default: true
     writes:
     - variable_id: progress
       expression: progress + 1.0

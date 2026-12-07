@@ -62,8 +62,14 @@ def test_epsilon_greedy_selection(selection_parent, epsilon):
                 return world_selection_draws(context=context, decision_indices=torch.full_like(decision_indices, decision))
 
             with patch("townlet.population.vectorized.world_selection_draws", new=at_decision):
+                # A recurrent selection advances rollout memory, so the repeat starts from the same memory.
+                memory = None if pop.rollout_hidden is None else tuple(t.clone() for t in pop.rollout_hidden)
                 actions.append(pop.select_epsilon_greedy_actions(env, epsilon=epsilon))
+                advanced = pop.rollout_hidden
+                pop.rollout_hidden = memory
                 assert torch.equal(actions[-1], pop.select_epsilon_greedy_actions(env, epsilon=epsilon))
+                if memory is not None:
+                    assert advanced is not None and all(torch.equal(a, b) for a, b in zip(advanced, pop.rollout_hidden))
             expected.append(pop.last_selected_q_values.masked_fill(~masks, -torch.inf).argmax(dim=1))
         assert torch.equal(ambient, torch.get_rng_state())
     selected = torch.stack(actions)

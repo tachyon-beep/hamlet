@@ -293,15 +293,12 @@ def _add_variable(pack, fields):
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
 
-@pytest.mark.parametrize("malformed", ["duplicate_id", "invalid_id", "outcome", "extra_field", "empty", "pack_scope", "duplicate_family"])
+@pytest.mark.parametrize("malformed", ["duplicate_id", "invalid_id", "outcome", "extra_field", "empty", "duplicate_family"])
 def test_terminals_dto_and_singleton_refusals(tmp_path, malformed):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     path = pack / "levels" / LEVEL / "terminals.yaml"
     code = "LEVEL_LOAD_ERROR"
-    if malformed == "pack_scope":
-        path.rename(pack / "terminals.yaml")
-        code = "DECLARATION_SCOPE"
-    elif malformed == "duplicate_family":
+    if malformed == "duplicate_family":
         shutil.copyfile(path, path.with_name("duplicate.yaml"))
         code = "DECLARATION_COLLISION"
     else:
@@ -316,6 +313,29 @@ def test_terminals_dto_and_singleton_refusals(tmp_path, malformed):
     with pytest.raises(CompilationError, match=code) as caught:
         compile_goal(pack)
     assert "terminals.yaml:" in str(caught.value)
+
+
+def test_pack_scope_terminals_apply_until_replaced_by_level(tmp_path):
+    pack = shutil.copytree(PACK, tmp_path / "pack")
+    level_path = pack / "levels" / LEVEL / "terminals.yaml"
+    level_path.rename(pack / "terminals.yaml")
+
+    inherited = compile_goal(pack)
+    assert [entry.id for entry in inherited.get_level(LEVEL).terminal_program.entries] == ["goal", "out_of_fuel"]
+    _, step = start_named_action_episode(inherited, level=LEVEL, worlds=("one",))
+    for _ in range(2):
+        assert not step("ADVANCE").dones.item()
+    assert step("ADVANCE").info["terminals_fired"].tolist() == [[True, False]]
+
+    level_path.write_text("terminals:\n  conditions:\n  - id: goal\n    when: progress >= 1.0\n    outcome: success\n")
+    mutate(pack, "drive", lambda drive: drive["terminal_rewards"].pop())
+
+    replaced = compile_goal(pack)
+    assert [entry.id for entry in replaced.get_level(LEVEL).terminal_program.entries] == ["goal"]
+    _, step = start_named_action_episode(replaced, level=LEVEL, worlds=("one",))
+    result = step("ADVANCE")
+    assert result.dones.item()
+    assert result.info["terminals_fired"].tolist() == [[True]]
 
 
 @pytest.mark.parametrize(

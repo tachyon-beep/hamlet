@@ -167,8 +167,8 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
         payload["actions"]["custom_actions"].append(
             {
                 "name": "CLAIM",
+                "when": "true",
                 "description": "Claim the bed if it is free",
-                "enabled_by_default": True,
                 "source_affordance": "SLEEP",
                 "writes": [
                     dict(
@@ -181,6 +181,7 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
 
     _edit_yaml(pack / "variables.yaml", edit_variables)
     _edit_yaml(pack / "actions.yaml", edit_actions)
+    _edit_yaml(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("CLAIM"))
 
     level = _compile(pack).get_level(LEVEL)
     (claim,) = (write for write in level.transition_schedule.action_write_program.writes if write.action_name == "CLAIM")
@@ -214,7 +215,7 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
 @pytest.mark.parametrize("phase", ["apply_passive_depletion", "apply_threshold_cascades"])
 def test_transition_rule_skips_done_agents_at_depletion_and_cascade_phases(tmp_path: Path, phase: str) -> None:
     pack = _rule_pack(tmp_path, phase)
-    include_end_lane_action(pack)
+    include_end_lane_action(pack, LEVEL)
     env, step = _env(_compile(pack), num_agents=2)
     assert step(torch.tensor([env.action_ids["WAIT"], env.action_ids["END_LANE"]])).dones.tolist() == [False, True]
     live, dead = _read(env, "public_state")

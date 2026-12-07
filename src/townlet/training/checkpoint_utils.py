@@ -552,16 +552,13 @@ def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
     brain_hash equality for resume. This makes the fork visible to a human loading an
     artifact whose brain diverges from its pack baseline.
 
-    A checkpoint missing pack_brain_hash predates this stamp and RAISES — same rule as
-    every other hash here (see the WS-1 task 4 comment in assert_checkpoint_dimensions:
-    no `is not None` escapes). Pre-release, zero users: old checkpoints are regenerated,
-    not accommodated.
+    The stamp must be present. A null value means every level declares its own brain.
     """
-    pack_hash = checkpoint.get("pack_brain_hash")
-    effective_hash = checkpoint.get("brain_hash")
-    if pack_hash is None:
+    if "pack_brain_hash" not in checkpoint:
         raise ValueError("Checkpoint missing pack_brain_hash; regenerate the checkpoint with the latest compiler.")
-    if pack_hash != effective_hash:
+    pack_hash = checkpoint["pack_brain_hash"]
+    effective_hash = checkpoint.get("brain_hash")
+    if pack_hash is not None and pack_hash != effective_hash:
         logger.warning(
             "brain lineage fork: this checkpoint's effective brain (%s...) diverges from its "
             "pack baseline (%s...) at level %s — a per-level brain.yaml override. It is NOT "

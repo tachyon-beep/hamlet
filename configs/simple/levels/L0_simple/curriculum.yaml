@@ -16,4 +16,4 @@ curriculum:
     - COOK
     - WORK
   enabled_actions:
-    custom: []
+    custom: [WAIT]

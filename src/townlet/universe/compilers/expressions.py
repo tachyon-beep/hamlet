@@ -19,10 +19,12 @@ from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.source_map import SourceMap, locate
 from townlet.vfs.namespace import (
+    ACTION_PREDICATE,
     AGENT_EXPRESSION,
     ANY_ITEM,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
+    INTERACTION_PIPELINE,
     SPAWN_PREDICATE,
     TERMINAL_PREDICATE,
     TRANSITION_WRITE,
@@ -179,6 +181,10 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         level_namespace = namespace_for(name, level_facts)
         checked: dict[str, Expr] = {}
         for index, action in enumerate(raw.actions.actions.custom_actions):
+            key = f"actions:custom_actions[{index}].when"
+            bind(checked, action.when, key, ACTION_PREDICATE, level_namespace, ErrorCode.LEGALITY_PREDICATE, "bool", None)
+            if key in checked:
+                checked[f"actions:{action.name}:when"] = checked.pop(key)
             for write_index, write in enumerate(action.writes):
                 for field in ("expression", "condition"):
                     text = getattr(write, field)
@@ -224,6 +230,17 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         lowered = {entry.id: entry.bound for entry in lower_lethal_bounds(level.bars.meters)}
         authored = {condition.id for condition in conditions}
         prefix = f"levels/{name}/"
+        for index, affordance in enumerate(level.affordances.affordances):
+            bind(
+                checked,
+                affordance.available_when,
+                f"{prefix}affordances:affordances[{index}].available_when",
+                INTERACTION_PIPELINE,
+                level_namespace,
+                ErrorCode.LEGALITY_PREDICATE,
+                "bool",
+                None,
+            )
         for index, terminal in enumerate(conditions):
             key = f"{prefix}terminals:conditions[{index}]"
             if terminal.id in lowered:

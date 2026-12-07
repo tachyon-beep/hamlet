@@ -17,6 +17,7 @@ from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 
 INSPECT_STAGE = "Inspect"
+CHECK_STAGE = "Check"
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -57,6 +58,14 @@ def _build_parser() -> argparse.ArgumentParser:
     validate_parser = subparsers.add_parser("validate", help="Run compilation without touching the cache (lint-style check).")
     validate_parser.add_argument("config_dir", help="Path to config directory to validate")
     validate_parser.add_argument("--primary-level", required=True, help="Curriculum level to validate as the primary level.")
+
+    check_parser = subparsers.add_parser(
+        "check", exit_on_error=False, help="Sample a world and compare the successors of its legal actions."
+    )
+    check_parser.add_argument("config_dir", help="Path to config pack")
+    check_parser.add_argument("--level", required=True, help="Curriculum level to sample.")
+    check_parser.add_argument("--ticks", required=True, type=int, help="Positive number of ticks to sample.")
+    check_parser.add_argument("--seed", required=True, type=int, help="Nonnegative seed for the world and action sampling.")
 
     return parser
 
@@ -319,12 +328,52 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_check(args: argparse.Namespace) -> int:
+    from townlet.universe.behavior_check import check
+
+    config_dir = Path(args.config_dir).resolve()
+    if args.ticks < 1 or args.seed < 0:
+        raise _refusal(CHECK_STAGE, ErrorCode.CLI_CHECK_ARGUMENT, config_dir, "--ticks must be positive and --seed nonnegative.")
+
+    compiled = UniverseCompiler().compile(config_dir, primary_level=args.level, use_cache=False)
+    try:
+        findings = check(compiled, level_name=args.level, ticks=args.ticks, seed=args.seed)
+    except (ValueError, RuntimeError) as exc:
+        raise _refusal(CHECK_STAGE, ErrorCode.CLI_CHECK_REFUSED, config_dir, str(exc)) from exc
+
+    unit = "ticks"
+    if findings.sampled_ticks == 1:
+        unit = "tick"
+    sample = f"in {findings.sampled_ticks} {unit} from seed {args.seed}"
+    for group in findings.indistinguishable:
+        print(f"Indistinguishable actions: {', '.join(group)} {sample}")
+    for name in findings.never_legal:
+        print(f"Never legal: {name} (not observed {sample})")
+    for name in findings.never_fired:
+        print(f"Terminal never fired: {name} (not observed {sample})")
+    for dead_end in findings.dead_ends:
+        reached = "before acting"
+        if dead_end.after_action is not None:
+            reached = f"after {dead_end.after_action}"
+        print(f"No legal action {reached} (tick={dead_end.world_tick}, sample={dead_end.sampled_tick}, seed={args.seed})")
+    if not findings.indistinguishable:
+        print(f"No indistinguishable actions {sample}")
+    return int(bool(findings.indistinguishable or findings.dead_ends))
+
+
 def main(argv: Iterable[str] | None = None) -> int:
-    """Run one CLI command. Every refusal returns 1 with a diagnostic; none ends in a traceback."""
+    """Run one CLI command and render compiler and behavioral refusals as diagnostics."""
     parser = _build_parser()
-    args = parser.parse_args(list(argv) if argv is not None else None)
-    commands = {"compile": _cmd_compile, "inspect": _cmd_inspect, "validate": _cmd_validate}
-    prefix = "" if args.command == "inspect" else "Compilation failed: "
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    if tokens[:1] == ["check"]:
+        parser.exit_on_error = False
+    try:
+        args = parser.parse_args(tokens)
+    except argparse.ArgumentError as exc:
+        print(_refusal(CHECK_STAGE, ErrorCode.CLI_CHECK_ARGUMENT, "<command line>", str(exc)), file=sys.stderr)
+        return 2
+    commands = {"compile": _cmd_compile, "inspect": _cmd_inspect, "validate": _cmd_validate, "check": _cmd_check}
+    prefix = "" if args.command in ("inspect", "check") else "Compilation failed: "
     target = args.artifact if args.command == "inspect" else args.config_dir
 
     try:

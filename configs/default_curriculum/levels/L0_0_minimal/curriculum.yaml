@@ -14,4 +14,4 @@ curriculum:
     - SLEEP
   enabled_actions:
     custom:
-      - REST
+      - WAIT

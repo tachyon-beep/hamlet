@@ -17,16 +17,6 @@ class _StubBar:
 
 
 @dataclass
-class _StubCascade:
-    name: str
-    description: str
-    source: str
-    target: str
-    threshold: float
-    strength: float
-
-
-@dataclass
 class _StubAffordance:
     id: str
     name: str
@@ -85,22 +75,6 @@ def test_duplicate_action_registration_raises():
     table.register_action(action)
     with pytest.raises(CompilationError):
         table.register_action(action)
-
-
-def test_duplicate_cascade_registration_raises():
-    table = UniverseSymbolTable()
-    cascade = _StubCascade(
-        name="energy_to_health",
-        description="starvation",
-        source="energy",
-        target="health",
-        threshold=0.5,
-        strength=0.1,
-    )
-
-    table.register_cascade(cascade)
-    with pytest.raises(CompilationError):
-        table.register_cascade(cascade)
 
 
 def test_duplicate_affordance_registration_raises():

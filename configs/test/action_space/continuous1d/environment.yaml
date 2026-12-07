@@ -18,5 +18,3 @@ environment:
         clip: true
   affordances:
     - name: Bed
-  cascade_graph: []
-  modulation_graph: []

@@ -539,10 +539,15 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
 
 
 def test_only_optional_families_may_leave_a_gate_hash_empty() -> None:
-    """A checkpoint may omit a gate hash only for a family a pack may leave undeclared."""
-    from townlet.universe.families import checkpoint_fields
+    """Only optional declarations may have null hashes, including the recorded pack brain."""
+    from townlet.universe.families import Role, checkpoint_fields
 
-    assert {field.key for field in checkpoint_fields(False) if field.nullable} == {"effects_hash", "items_hash", "transition_rules_hash"}
+    assert {field.key: field.role for field in checkpoint_fields(False) if field.nullable} == {
+        "effects_hash": Role.GATES_RESUME,
+        "items_hash": Role.GATES_RESUME,
+        "transition_rules_hash": Role.GATES_RESUME,
+        "pack_brain_hash": Role.RECORDED,
+    }
     assert {field.key for field in checkpoint_fields(True) if field.nullable} == {"arena_hash", "items_appearance_hash", "terminals_hash"}
 
 

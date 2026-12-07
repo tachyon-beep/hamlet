@@ -10,7 +10,7 @@ space or substrate.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 import torch
@@ -20,6 +20,10 @@ if TYPE_CHECKING:
     from townlet.items import InventoryState, ItemActionHandler, ItemManager
     from townlet.substrate.base import SpatialSubstrate
     from townlet.world.affordance_layout import AffordanceLayout
+
+
+class NoLegalActionError(ValueError):
+    """A live world has no selectable action."""
 
 
 class ActionMaskBuilder:
@@ -38,14 +42,12 @@ class ActionMaskBuilder:
         substrate: SpatialSubstrate,
         movement_deltas: torch.Tensor,
         action_ids: dict[str, int],
-        enable_temporal_mechanics: bool,
     ) -> None:
         self.action_space = action_space
         self.device = device
         self.substrate = substrate
         self.movement_deltas = movement_deltas
         self.action_ids = action_ids
-        self.enable_temporal_mechanics = enable_temporal_mechanics
 
     def build(
         self,
@@ -58,6 +60,8 @@ class ActionMaskBuilder:
         item_handler: ItemActionHandler | None,
         affordance_layout: AffordanceLayout,
         affordance_open: Callable[[str], torch.Tensor],
+        gated_actions: Iterable[int],
+        custom_open: Callable[[int], torch.Tensor],
     ) -> torch.Tensor:
         """Compute action masks for the current tick.
 
@@ -71,9 +75,9 @@ class ActionMaskBuilder:
             item_manager: Item registry, or ``None`` when items are disabled.
             item_handler: Custom action handler, or ``None``.
             affordance_layout: Positions in compiled slot order and deployed name lookup.
-            affordance_open: ``[num_agents]`` bool per affordance: whether each
-                agent's world has it open now (temporal mechanics and per-world
-                availability overrides).
+            affordance_open: Per-world schedule and predicate mask for an affordance.
+            gated_actions: Enabled custom action IDs that have a nontrivial gate.
+            custom_open: Per-world predicate mask for a gated custom action.
 
         Returns:
             ``[num_agents, action_dim]`` bool tensor; ``True`` is valid.
@@ -132,14 +136,16 @@ class ActionMaskBuilder:
 
         self.substrate.mask_blocked_moves(action_masks, positions, self.movement_deltas)
 
+        for action_id in gated_actions:
+            action_masks[:, action_id] &= custom_open(action_id)
+
         # INTERACT — only valid when standing on an open affordance.
         interact_action_idx = self.action_ids.get("INTERACT")
         on_valid_affordance = torch.zeros(num_agents, dtype=torch.bool, device=self.device)
 
         for affordance_name, affordance_pos in affordance_layout.items():
             on_this_affordance = self.substrate.is_on_position(positions, affordance_pos)
-            if self.enable_temporal_mechanics:
-                on_this_affordance = on_this_affordance & affordance_open(affordance_name)
+            on_this_affordance &= affordance_open(affordance_name)
             on_valid_affordance |= on_this_affordance
 
         if interact_action_idx is not None:

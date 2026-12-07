@@ -33,8 +33,8 @@ UNEQUAL_ENDINGS = (
 )
 
 
-def include_end_lane_action(pack: Path) -> None:
-    """Add the authored energy-depletion action to a temporary test pack."""
+def include_end_lane_action(pack: Path, level: str, *other_levels: str) -> None:
+    """Declare the energy-depletion action and enable it on the test's levels."""
     path = pack / "actions.yaml"
     actions = yaml.safe_load(path.read_text())
     source = yaml.safe_load((EPISODE_LANE_CONFIG / "actions.yaml").read_text())
@@ -42,6 +42,11 @@ def include_end_lane_action(pack: Path) -> None:
         next(action for action in source["actions"]["custom_actions"] if action["name"] == "END_LANE")
     )
     path.write_text(yaml.safe_dump(actions, sort_keys=False))
+    for name in (level, *other_levels):
+        curriculum_path = pack / "levels" / name / "curriculum.yaml"
+        curriculum = yaml.safe_load(curriculum_path.read_text())
+        curriculum["curriculum"]["enabled_actions"]["custom"].append("END_LANE")
+        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
 
 def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -> Path:

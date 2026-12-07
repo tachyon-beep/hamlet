@@ -23,6 +23,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
@@ -39,7 +40,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     # the sampled actions recharge a world. Give each lane enough starting energy.
     pack = tmp_path_factory.mktemp("forty-step-trace") / "default_curriculum"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    bars_path = pack / "levels" / L1 / "bars.yaml"
+    bars_path = editable_level_document_path(pack / "levels" / L1, "bars.yaml")
     bars = yaml.safe_load(bars_path.read_text())
     energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
     energy["initial"] = energy["bounds"]["max"] = 4.0
@@ -109,7 +110,7 @@ def crowded_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniver
     """default_curriculum on a 4x4 grid: 14 affordances + one agent fit 16 cells, barely."""
     pack = tmp_path_factory.mktemp("crowded") / "default_curriculum"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    arena = pack / "levels" / L1 / "arena.yaml"
+    arena = editable_level_document_path(pack / "levels" / L1, "arena.yaml")
     arena.write_text(arena.read_text().replace("size: 8", "size: 4"))
     return UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
 

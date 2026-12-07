@@ -133,23 +133,30 @@ def validate_item_placements(
                     )
 
 
-def _validate_item_arena_profiles(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
-    """An item arena needs an item profile to store its rows in.
-
-    The registry refuses `max_items > 0` with no item profiles at environment construction
-    (`vfs/registry.py`); the two declarations are both visible here, so the refusal is
-    located at the arena size instead.
-    """
+def _validate_item_arena(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """An item arena needs catalog entries and a profile to store its rows in."""
     items = raw.items
-    if items is None:
+    if items is None or not items.has_arena:
         return
-    if (items.max_items_in_world > 0 or items.max_items_per_agent > 0) and not raw.variables.item_profiles:
+    if items.max_items_in_world > 0:
+        arena_size = "max_items_in_world"
+    else:
+        arena_size = "max_items_per_agent"
+    location = locate(source_map, f"items:{arena_size}", locate(source_map, "items"))
+    if not items.item_types:
+        errors.add(
+            f"items.{arena_size} is positive but item_types is empty. Declare an item type, set both arena sizes to 0, "
+            "or omit the item catalog.",
+            code=ErrorCode.ITEM_ARENA_CATALOG_EMPTY,
+            location=location,
+        )
+    if not raw.variables.item_profiles:
         errors.add(
             f"The item catalog declares an item arena (max_items_in_world={items.max_items_in_world}, "
             f"max_items_per_agent={items.max_items_per_agent}) but variables.item_profiles is empty; item rows have no "
             "profile to store their state in. Declare at least one item profile, or set both arena sizes to 0.",
             code=ErrorCode.ITEM_ARENA_PROFILE_MISSING,
-            location=locate(source_map, "items:max_items_in_world", locate(source_map, "items")),
+            location=location,
         )
 
 
@@ -459,36 +466,45 @@ def validate_arena_reachability(
             return
 
 
-def _validate_opening_hours_day_period(
+def _validate_opening_hours(
     raw: RawConfigsV21,
     experiment_dir: Path,
     source_map: SourceMap | None,
     errors: CompilationErrorCollector,
 ) -> None:
-    """Opening hours are authored on a 24-hour clock; refuse them on any other active day period.
+    """Opening hours require active temporal mechanics and a 24-tick day.
 
     The affordance gate compiles `time_in_window` over hours 0-23 and the affordance token
     carries one open-hour lane per hour of a 24-tick day (`OPENING_HOURS_FEATURES`), so a
     level whose resolved day clock period is not 24 would read its schedule against the
-    wrong clock. The gate only runs with active temporal mechanics, and an inactive level
-    declares no period, so only active levels are checked.
+    wrong clock. With no active clock, the gate does not enforce the schedule at all.
     """
     temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
     for level_name, level in raw.levels.items():
         curriculum = level.curriculum.curriculum
         day_length = curriculum.day_length
-        if not (temporal_supported and curriculum.active_temporal) or day_length is None or day_length == 24:
-            continue
+        temporal_active = temporal_supported and curriculum.active_temporal
         fallback = str(experiment_dir / "levels" / level_name / "affordances")
         for index, affordance in enumerate(level.affordances.affordances):
             if not affordance.opening_hours.enabled:
+                continue
+            affordance_location = locate(source_map, f"levels/{level_name}/affordances:{affordance.name}", fallback)
+            if not temporal_active:
+                errors.add(
+                    f"Affordance '{affordance.name}' enables opening_hours, but level '{level_name}' has no active clock. "
+                    "Set opening_hours.enabled=false or enable temporal mechanics in both the stratum and curriculum.",
+                    code=ErrorCode.AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK,
+                    location=affordance_location,
+                )
+                continue
+            if day_length is None or day_length == 24:
                 continue
             key = f"levels/{level_name}/affordances:affordances[{index}].opening_hours"
             errors.add(
                 f"Affordance '{affordance.name}' declares opening_hours, but level '{level_name}' has a day clock period of "
                 f"{day_length}; opening hours currently require a 24-tick day period.",
                 code=ErrorCode.AFFORDANCE_OPENING_HOURS_DAY_PERIOD,
-                location=locate(source_map, key, locate(source_map, f"levels/{level_name}/affordances:{affordance.name}", fallback)),
+                location=locate(source_map, key, affordance_location),
             )
 
 
@@ -688,7 +704,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     for level in raw.levels.values():
         _learner_cross_checks(
             level,
-            brain=raw.brain if level.brain is None else level.brain,
+            brain=raw.brain_for_level(level),
             directory=experiment_dir,
             source_map=source_map,
             errors=errors,
@@ -697,45 +713,10 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     environment_location = locate(source_map, "environment", str(experiment_dir / "environment"))
     env_meter_names = {m.name for m in raw.environment.environment.meters}
     env_affordance_names = {a.name for a in raw.environment.environment.affordances}
-    env_mod_pairs = {(m.bar, tuple(sorted(m.affordances))) for m in raw.environment.environment.modulation_graph}
-    env_edges = {(c.source, c.target) for c in raw.environment.environment.cascade_graph}
-
-    for mod in raw.environment.environment.modulation_graph:
-        invalid_affordances = [name for name in mod.affordances if name not in env_affordance_names]
-        if mod.bar not in env_meter_names or invalid_affordances:
-            errors.add(
-                (
-                    "environment modulation_graph references unknown bars or affordances: "
-                    f"bar={mod.bar}, affordances={sorted(mod.affordances)}"
-                ),
-                code=ErrorCode.MODULATION_INVALID_REFERENCE,
-                location=locate(source_map, "environment", str(experiment_dir / "environment")),
-            )
-
-    for edge in env_edges:
-        if edge[0] not in env_meter_names or edge[1] not in env_meter_names:
-            errors.add(
-                f"environment cascade_graph references unknown meters: {edge}",
-                code=ErrorCode.CASCADE_INVALID_METER,
-                location=locate(source_map, "environment", str(experiment_dir / "environment")),
-            )
-
-    cascade_graph: dict[str, list[str]] = {}
-    for edge_source, edge_target in env_edges:
-        if edge_source not in cascade_graph:
-            cascade_graph[edge_source] = []
-        cascade_graph[edge_source].append(edge_target)
-    for cycle in _detect_cycles(cascade_graph):
-        formatted = " -> ".join(cycle + [cycle[0]])
-        errors.add(
-            f"environment cascade_graph contains circular cascade: {formatted}",
-            code=ErrorCode.CASCADE_CYCLE,
-            location=locate(source_map, "environment", str(experiment_dir / "environment")),
-        )
 
     validate_item_placements(raw, experiment_dir, source_map, errors)
-    _validate_item_arena_profiles(raw, source_map, errors)
-    _validate_opening_hours_day_period(raw, experiment_dir, source_map, errors)
+    _validate_item_arena(raw, source_map, errors)
+    _validate_opening_hours(raw, experiment_dir, source_map, errors)
 
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name
@@ -769,49 +750,37 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
             if extra:
                 errors.add_hint(f"Unexpected affordances: {sorted(extra)}")
 
-        level_edges = {(c.source, c.target) for c in level.bars.cascades}
-        missing_edges = env_edges - level_edges
-        if missing_edges:
-            errors.add(
-                f"Missing cascades (must match environment cascade_graph at {environment_location}): {sorted(missing_edges)}",
-                code=ErrorCode.CASCADE_MISSING,
-                location=locate(source_map, f"levels/{level_name}/bars", str(level_dir / "bars")),
-            )
+        cascade_edges: dict[str, list[str]] = {}
+        cascade_indices: dict[tuple[str, str], int] = {}
         for index, cascade in enumerate(level.bars.cascades):
-            edge = (cascade.source, cascade.target)
-            if edge in env_edges:
-                continue
-            key = f"levels/{level_name}/bars:cascades[{index}]"
-            unknown = [(field, meter) for field, meter in zip(("source", "target"), edge, strict=True) if meter not in env_meter_names]
-            if unknown:
-                for field, meter in unknown:
-                    errors.add(
-                        f"Cascade references unknown {field} meter '{meter}' in environment declaration at {environment_location}.",
-                        code=ErrorCode.CASCADE_EXTRA,
-                        location=locate(source_map, f"{key}.{field}", str(level_dir / "bars")),
-                    )
-            else:
-                errors.add(
-                    f"Extra cascade not declared in environment cascade_graph at {environment_location}: {edge}",
-                    code=ErrorCode.CASCADE_EXTRA,
-                    location=locate(source_map, key, str(level_dir / "bars")),
-                )
+            if cascade.source not in cascade_edges:
+                cascade_edges[cascade.source] = []
+            cascade_edges[cascade.source].append(cascade.target)
+            cascade_indices[cascade.source, cascade.target] = index
+        for cycle in _detect_cycles(cascade_edges):
+            formatted = " -> ".join([*cycle, cycle[0]])
+            index = cascade_indices[cycle[-1], cycle[0]]
+            errors.add(
+                f"Level bars contain a circular cascade: {formatted}",
+                code=ErrorCode.CASCADE_CYCLE,
+                location=locate(source_map, f"levels/{level_name}/bars:cascades[{index}]", str(level_dir / "bars")),
+            )
 
-        level_mod_pairs = {(m.bar, tuple(sorted(m.affordances))) for m in level.affordances.modulations}
-        missing_mods = env_mod_pairs - level_mod_pairs
-        extra_mods = level_mod_pairs - env_mod_pairs
-        if missing_mods:
-            errors.add(
-                f"Missing modulations (must match environment modulation_graph at {environment_location}): {sorted(missing_mods)}",
-                code=ErrorCode.MODULATION_MISSING,
-                location=locate(source_map, f"levels/{level_name}/affordances", str(level_dir / "affordances")),
-            )
-        if extra_mods:
-            errors.add(
-                f"Extra modulations not declared in environment modulation_graph at {environment_location}: {sorted(extra_mods)}",
-                code=ErrorCode.MODULATION_EXTRA,
-                location=locate(source_map, f"levels/{level_name}/affordances", str(level_dir / "affordances")),
-            )
+        for index, modulation in enumerate(level.affordances.modulations):
+            key = f"levels/{level_name}/affordances:modulations[{index}]"
+            if modulation.bar not in level_meter_names:
+                errors.add(
+                    f"Modulation references unknown meter '{modulation.bar}'.",
+                    code=ErrorCode.MODULATION_INVALID_REFERENCE,
+                    location=locate(source_map, f"{key}.bar", str(level_dir / "affordances")),
+                )
+            for position, name in enumerate(modulation.affordances):
+                if name not in level_affordance_names:
+                    errors.add(
+                        f"Modulation references unknown affordance '{name}'.",
+                        code=ErrorCode.MODULATION_INVALID_REFERENCE,
+                        location=locate(source_map, f"{key}.affordances[{position}]", str(level_dir / "affordances")),
+                    )
 
         for aff in level.affordances.affordances:
             if getattr(aff, "opening_hours", None) is None:

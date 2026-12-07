@@ -1,0 +1,16 @@
+affordances:
+  version: '1.0'
+  affordances:
+  - name: SHOP
+    interaction_type: instant
+    costs: {}
+    available_when: "stock >= 1 and bar.fuel >= 4"
+    opening_hours:
+      enabled: false
+    interactions:
+      on_start:
+      - modify: bar.fuel
+        value: bar.fuel + 2.0
+      per_tick: []
+      on_completion: []
+  modulations: []

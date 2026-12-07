@@ -7,4 +7,4 @@ curriculum:
     time_limit: 10
   enabled_affordances:
     - Bed
-  enabled_actions: null
+  enabled_actions: {custom: [WAIT]}

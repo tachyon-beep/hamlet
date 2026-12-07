@@ -4,6 +4,7 @@ affordances:
   - name: BED
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -14,11 +15,10 @@ affordances:
         value: bar.health + 0.0
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   - name: FOOD
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -29,6 +29,4 @@ affordances:
         value: bar.health + 0.0
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   modulations: []

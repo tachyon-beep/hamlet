@@ -6,8 +6,11 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
+from townlet.training.checkpoint_utils import attach_universe_metadata, surface_brain_lineage
+from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -50,7 +53,7 @@ def test_item_free_pack_supports_absent_optional_item_catalog(config_dir: Path) 
     assert env.item_manager is None
 
 
-@pytest.mark.parametrize("family", ["variables", "effects", "items"])
+@pytest.mark.parametrize("family", ["variables", "effects", "items", "stratum"])
 def test_level_scoped_shared_declarations_rejected(config_dir: Path, family: str) -> None:
     """Complete shared catalogs remain pack scoped in arbitrarily named documents."""
     level_dir = config_dir / "levels" / "L0_test" / "catalogs"
@@ -66,3 +69,112 @@ def test_level_scoped_shared_declarations_rejected(config_dir: Path, family: str
     assert issue.code == ErrorCode.DECLARATION_SCOPE
     assert f"{family} declaration is not allowed at level scope" in issue.message
     assert issue.location == f"{misplaced_path}:1"
+
+
+def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path) -> None:
+    compiler = UniverseCompiler()
+    original = compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
+    level_dir = config_dir / "levels/L0_test"
+    other_level = config_dir / "levels/L1_override"
+    shutil.copytree(level_dir, other_level)
+    defaults = config_dir / "mechanics"
+    defaults.mkdir()
+    for family in ("bars", "arena", "curriculum", "drive"):
+        (level_dir / f"{family}.yaml").rename(defaults / f"{family}.yml")
+    for family in ("arena", "curriculum", "drive"):
+        (other_level / f"{family}.yaml").unlink()
+    drive = other_level / "drive.yml"
+    override_drive = yaml.safe_load((defaults / "drive.yml").read_text())
+    override_drive["drive"]["modifiers"]["override_only"] = {
+        "bar": "energy",
+        "ranges": [{"name": "all", "min": 0.0, "max": 1.0, "multiplier": 1.0}],
+    }
+    drive.write_text(yaml.safe_dump(override_drive))
+    pack_drive = defaults / "drive.yml"
+    default_drive = yaml.safe_load(pack_drive.read_text())
+    default_drive["drive"]["modifiers"]["pack_only"] = override_drive["drive"]["modifiers"]["override_only"]
+    pack_drive.write_text(yaml.safe_dump(default_drive))
+
+    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
+    inherited = compiled.get_level("L0_test")
+    override = compiled.get_level("L1_override")
+    for family in ("bars", "arena", "curriculum"):
+        key = f"{family}_hash"
+        assert inherited.family_hashes[key] == original.get_level("L0_test").family_hashes[key]
+    assert "pack_only" in inherited.drive.modifiers
+    assert "override_only" in override.drive.modifiers
+    assert "pack_only" not in override.drive.modifiers
+    encoded = compiled.to_dict()
+    assert CompiledUniverse.from_dict(encoded).to_dict() == encoded
+
+
+def test_pack_fields_do_not_complete_a_partial_level_declaration(config_dir: Path) -> None:
+    level_bars = config_dir / "levels/L0_test/bars.yaml"
+    shutil.copyfile(level_bars, config_dir / "bars.yaml")
+    partial = yaml.safe_load(level_bars.read_text())
+    del partial["bars"]["cascades"]
+    level_bars.write_text(yaml.safe_dump(partial))
+
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+
+    (issue,) = caught.value.issues
+    assert issue.location == f"{level_bars}:1"
+    assert "cascades" in issue.message and "Field required" in issue.message
+
+
+def test_pack_default_catalog_duplicates_name_both_wrappers(config_dir: Path) -> None:
+    level = config_dir / "levels/L0_test"
+    first = level.joinpath("bars.yaml").rename(config_dir / "a.yaml")
+    second = config_dir / "b.yml"
+    second.write_text("\n# Even disjoint catalog fragments collide at pack scope.\nbars:\n  cascades: []\n")
+
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+
+    (issue,) = caught.value.issues
+    assert issue.code == ErrorCode.DECLARATION_COLLISION
+    assert issue.location == f"{second}:3"
+    assert f"{first}:1" in issue.message
+
+
+def test_run_is_level_only(config_dir: Path) -> None:
+    pack_run = config_dir / "run.yml"
+    pack_run.write_text("\n" + (config_dir / "levels/L0_test/run.yaml").read_text())
+
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+
+    (issue,) = caught.value.issues
+    assert issue.code == ErrorCode.DECLARATION_SCOPE
+    assert issue.location == f"{pack_run}:2"
+    assert "run declaration is not allowed at pack scope" in issue.message
+
+
+def test_pack_default_semantic_error_points_to_pack_file(config_dir: Path) -> None:
+    pack_bars = (config_dir / "levels/L0_test/bars.yaml").rename(config_dir / "shared.yml")
+    source = pack_bars.read_text().split("  cascades:", 1)[0]
+    source += "  cascades:\n    - source: energy\n      target: unknown_meter\n      threshold: 0.3\n      strength: 0.1\n"
+    pack_bars.write_text(source)
+    line = next(number for number, text in enumerate(source.splitlines(), 1) if "target: unknown_meter" in text)
+
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+
+    assert any(issue.location == f"{pack_bars}:{line}" and "unknown_meter" in issue.message for issue in caught.value.issues)
+
+
+def test_brain_need_not_have_a_pack_baseline(config_dir: Path) -> None:
+    (config_dir / "brain.yaml").rename(config_dir / "levels/L0_test/brain.yml")
+
+    compiled = UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+
+    assert compiled.pack_brain_hash is None
+    assert compiled.brain_hash is not None
+    assert compiled.get_level("L0_test").brain_replaced
+    encoded = compiled.to_dict()
+    assert CompiledUniverse.from_dict(encoded).to_dict() == encoded
+    checkpoint: dict = {}
+    attach_universe_metadata(checkpoint, compiled)
+    assert checkpoint["pack_brain_hash"] is None
+    surface_brain_lineage(checkpoint)

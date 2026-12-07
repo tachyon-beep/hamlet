@@ -8,6 +8,7 @@ from typing import Literal, cast
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
+from townlet.config.interaction_type import AFFORDANCE_LIFECYCLE_STAGES, AffordanceLifecycleStage
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.command_context import loop_body_context
 from townlet.effects.schema import CommandNode, CommandType
@@ -16,7 +17,6 @@ from townlet.vfs.namespace import ANY_ITEM, EFFECT_PIPELINE, INTERACTION_PIPELIN
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, PathAccess
 from townlet.world.expression.checked import Expr
 
-AFFORDANCE_LIFECYCLE_STAGES = ("on_start", "per_tick", "on_completion", "on_early_exit", "on_failure")
 EFFECT_LIFECYCLE_STAGES = ("on_spawn", "on_tick", "on_despawn", "on_interrupt")
 AFFORDANCE_WRITE_SOURCES = (
     "interaction",
@@ -29,7 +29,6 @@ AFFORDANCE_WRITE_SOURCES = (
 )
 AFFORDANCE_WRITE_TARGETS = ("target", "self", "all")
 
-AffordanceLifecycleStage = Literal["on_start", "per_tick", "on_completion", "on_early_exit", "on_failure"]
 AffordanceWriteSource = Literal[
     "interaction",
     "cost",
@@ -138,21 +137,20 @@ def extract_affordance_meter_writes(
     effects are resolved recursively; missing references and cycles fail loudly.
     """
     writes: list[AffordanceMeterWrite] = []
-    for stage_name in AFFORDANCE_LIFECYCLE_STAGES:
-        stage = _lifecycle_stage(stage_name)
+    for stage in AFFORDANCE_LIFECYCLE_STAGES:
         if stage == "on_start":
             writes.extend(_cost_writes(affordance.costs, stage=stage, source="cost"))
         if stage == "per_tick":
             writes.extend(_cost_writes(affordance.costs_per_tick, stage=stage, source="cost_per_tick"))
         writes.extend(
             _meter_writes(
-                commands_by_hook[stage_name],
+                commands_by_hook[stage],
                 read_value,
                 read_effect,
                 effect_catalog,
                 affordance.name,
                 stage,
-                path=stage_name,
+                path=stage,
                 context=INTERACTION_PIPELINE,
                 source="interaction",
                 dynamic=False,
@@ -384,12 +382,6 @@ def _effect_source(stage: str) -> AffordanceWriteSource:
     return cast(AffordanceWriteSource, source)
 
 
-def _lifecycle_stage(stage: str) -> AffordanceLifecycleStage:
-    if stage not in AFFORDANCE_LIFECYCLE_STAGES:
-        raise AssertionError(f"Unhandled affordance lifecycle stage in static identity: {stage}")
-    return cast(AffordanceLifecycleStage, stage)
-
-
 def _meter_target(path: str | None, affordance_name: str, stage: str) -> tuple[str, AffordanceWriteTarget] | None:
     if path is None:
         return None
@@ -451,7 +443,6 @@ def _is_number(value: object) -> bool:
 
 
 __all__ = [
-    "AFFORDANCE_LIFECYCLE_STAGES",
     "AFFORDANCE_WRITE_SOURCES",
     "AFFORDANCE_WRITE_TARGETS",
     "EFFECT_LIFECYCLE_STAGES",

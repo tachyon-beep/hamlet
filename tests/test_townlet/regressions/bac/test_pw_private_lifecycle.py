@@ -38,10 +38,16 @@ def private_pack(pack, root):
     return target_pack
 
 
-def _private(directory: Path) -> Path:
-    """Predictor batch three: the one-step world holds exactly two pending rows after two episodes."""
+def _private(directory: Path, items: bool) -> Path:
+    """Predictor batch three: the one-step world holds exactly two pending rows after two episodes.
+
+    The flagship level has no item arena; the item variant adds one so the trace also covers a real item owner.
+    """
     pack = private_rig._pack(directory, 3)
-    path = pack / "levels/L0_0_minimal/learner.yaml"
+    level = pack / "levels/L0_0_minimal"
+    if items:
+        _add_marker_item(pack, level)
+    path = level / "learner.yaml"
     document = yaml.safe_load(path.read_text())
     document["learner"]["replay"].update(batch_size=3, min_size=3)
     path.write_text(yaml.safe_dump(document, sort_keys=False))
@@ -50,6 +56,33 @@ def _private(directory: Path) -> Path:
     drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 3
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     return pack
+
+
+def _add_marker_item(pack: Path, level: Path) -> None:
+    (pack / "items.yaml").write_text(
+        "items:\n"
+        "  version: '1.0'\n"
+        "  max_items_per_agent: 1\n"
+        "  max_items_in_world: 1\n"
+        "  item_types:\n"
+        "  - id: marker\n"
+        "    name: Marker\n"
+        "    icon: M\n"
+        "    tags: [marker]\n"
+        "    exclusive: true\n"
+        "    vfs_profile: default_item\n"
+        "    duration: null\n"
+        "    cooldown: null\n"
+        "    interactions: {on_pickup: [], on_use: [], on_drop: []}\n"
+    )
+    (level / "items.yaml").write_text(
+        "items_appearance:\n"
+        "  version: '1.0'\n"
+        "  items:\n"
+        "  - item_type: marker\n"
+        "    spawn_count: 1\n"
+        "    placement: {mode: fixed, fixed_positions: [[0, 0]]}\n"
+    )
 
 
 def _published(directory: Path, episode: int) -> dict[str, Any]:
@@ -104,11 +137,11 @@ def _probe_duplicates(monkeypatch: pytest.MonkeyPatch, record: dict[str, Any]) -
     monkeypatch.setattr(ExplorationRuntime, "commit_completion", duplicate_commit)
 
 
-def _trace_third_episode(monkeypatch: pytest.MonkeyPatch, sink: list[Any]) -> None:
+def _trace_third_episode(monkeypatch: pytest.MonkeyPatch, sink: list[Any], items: bool) -> None:
     """Record actions, rewards and the PW12 owned world snapshot of every row on each step of batch episode 2."""
     env_step, population_step = VectorizedHamletEnv.step, VectorizedPopulation.step_population
     readings: dict[int, Any] = {}
-    inventory = snapshots.SnapshotInventory(items=True, effects=True, history=False, curiosity_scope="per_world", ema_keys=frozenset())
+    inventory = snapshots.SnapshotInventory(items=items, effects=True, history=False, curiosity_scope="per_world", ema_keys=frozenset())
 
     def observe_env(env: VectorizedHamletEnv, *args: Any, **kwargs: Any) -> Any:
         produced = env_step(env, *args, **kwargs)
@@ -130,18 +163,18 @@ def _trace_third_episode(monkeypatch: pytest.MonkeyPatch, sink: list[Any]) -> No
     monkeypatch.setattr(VectorizedPopulation, "step_population", observe_population)
 
 
-@pytest.fixture(scope="module")
-def uninterrupted(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+@pytest.fixture(scope="module", params=[False, True], ids=["no-items", "items"])
+def uninterrupted(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     """Three real private episodes, every reset/completion duplicated, checkpoint after each episode."""
     root = tmp_path_factory.mktemp("pw14-private")
     record: dict[str, Any] = {"previous": None, "resets": 0, "completions": 0, "trace": []}
     with pytest.MonkeyPatch.context() as patch:
         private_rig._mixed_survival(patch)
         _probe_duplicates(patch, record)
-        _trace_third_episode(patch, record["trace"])
-        pack = _private(root)
+        _trace_third_episode(patch, record["trace"], request.param)
+        pack = _private(root, request.param)
         private_rig._run(pack, root / "uninterrupted", IDS, 3)
-    record.update(pack=pack, directory=root / "uninterrupted")
+    record.update(pack=pack, directory=root / "uninterrupted", items=request.param)
     return record
 
 
@@ -175,7 +208,7 @@ def test_private_two_episode_and_tail_resume(uninterrupted: dict[str, Any], tmp_
     resumed, trace = tmp_path / "resumed", []
     copy_episode_publication(original, resumed, 2)
     private_rig._mixed_survival(monkeypatch)
-    _trace_third_episode(monkeypatch, trace)
+    _trace_third_episode(monkeypatch, trace, uninterrupted["items"])
     private_rig._run(uninterrupted["pack"], resumed, IDS, 3)
     continued = _published(resumed, 3)
     for key in (*PUBLISHED, "completed_live_agent_steps"):

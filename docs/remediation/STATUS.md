@@ -1,9 +1,24 @@
 # Remediation status and handoff
 
-**Updated:** 2026-12-05.
+**Updated:** 2026-12-07.
 **Branch:** `release-0.2.0` (local, the 0.2.0 target branch; renamed from `project-recovery-bac-2026-11-01` on
 2026-12-07; its history is not pushed, and work reaches `main` as single-commit `land/*` PRs). VFS and the compiler were called
-green on 2026-10-31 (§5). The current work is the training-loop (BAC) remediation, §2.1.
+green on 2026-10-31 (§5).
+
+**Current position (2026-12-07; supersedes the phase table below where they disagree).**
+- BAC, Strata and the compiler packages are done and landed. `main` carries version 0.2.0 (land PR #79:
+  Python 3.14, PyTorch 2.15, deterministic CUDA training).
+- Merged into `release-0.2.0`, gated (full suite + both-GPU CUDA set green on the exact tree) and **not yet
+  landed**: UAC parts 3a/3b (inert surface deleted, `check` command, REST/MEDITATE removed), part 4
+  (`when`/`available_when` legality) and part 5 (pack-scope level families), plus the aspatial-view
+  action-label fix. The next landing needs the quickstart re-run (§3) on that tree.
+- Next: rewards as expressions (absorbs #18 DAC lowering). Design: `hamlet-bac-salvage/DESIGN-uac-rewards.md`
+  (local, outside the repo); its "Review amendments" bind. **The reward-trace probe is built and proven on
+  the base tip before any lane starts; lanes run it and may not edit it.** Lanes R0 → R1 → R2a → R2b, then R3
+  (potential shaping) after the truncation check.
+- After rewards: meters as variables (moves `token_type_schema_hash` once, owner gate), then #19 (drop
+  `primary_level`), then #8 (final gate and learning check). `docs/remediation` and this file are folded into
+  normal homes and deleted at the end.
 
 Read this first when resuming on another machine or in a cloud session. It is self-contained:
 everything that used to live only in a local session scratchpad is in the repo now (see
@@ -224,8 +239,12 @@ working branch itself is never pushed.
     integration tip, opened as a `land/*` PR; the working branch's history is never pushed. `main`'s ruleset
     requires the `lint` and `unit` rows, so a landing always waits for CI.
   - **A full suite passed locally on the exact tree is the Tests gate for merges into integration**; don't
-    wait for CI's Tests row there. Run it in a git worktree, never an archive export. The README quickstart
-    is re-verified on CPU and on CUDA before a landing.
+    wait for CI's Tests row there. Run it in a git worktree, never an archive export. Before a landing the
+    README quickstart is re-run on the landing tree: in full on CUDA, and as a short check on CPU (about 20
+    episodes, then resume and serve). A full QA certification on both devices comes at the end of the
+    remediation (owner, 2026-12-07).
+  - **Implementation and review lanes are Opus subagents** (owner, 2026-12-07: the Codex budget is spent);
+    design and risky review stay on the strongest model.
   - **Python 3.14 is the floor**, with the latest locked dependencies. Fold open Dependabot updates into the
     next landing rather than merging them one by one.
   - Before surfacing a question, check STATUS §3, the approved 2026-12-05 design reports and the rulings above.

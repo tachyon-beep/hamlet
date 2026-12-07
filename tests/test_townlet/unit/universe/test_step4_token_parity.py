@@ -7,8 +7,9 @@ from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
-# L0_0's pinned meter rates change the affordance payloads, not either layout hash.
-EXPECTED_TOKEN_DIGEST = "0c82a23d167795f868fa8029813992b228fa4dde7093aec53b276cc3db284c84"
+# Removing empty item arenas changes layouts. Disabling unenforced hours changes affordance payloads.
+# Token-transfer pack B adds back its item rows without changing the type schema or affordance payloads.
+EXPECTED_TOKEN_DIGEST = "648dc03617ca9c5b03e84b0025064601d012a6c774e4f194d72baa94bc11ee5c"
 
 
 def _identities(universe):
@@ -37,6 +38,13 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
         assert _identities(warm) == identities
         results.update({f"{pack.relative_to(CONFIGS_ROOT)}::{name}": payload for name, payload in identities.items()})
     # Worked examples added since Step 4 round-trip but are outside its frozen corpus.
-    del results["test/two_zones::L1_two_zones"], results["test/two_rooms::L1_two_rooms"], results["test/terminal_goal::L0_goal"]
+    for example in (
+        "test/two_zones::L1_two_zones",
+        "test/two_rooms::L1_two_rooms",
+        "test/terminal_goal::L0_goal",
+        "test/check_wait::L0_check",
+        "test/legality_trade::L0_trade",
+    ):
+        del results[example]
     assert len(results) == 54
     assert hashlib.sha256(json.dumps(results, sort_keys=True).encode()).hexdigest() == EXPECTED_TOKEN_DIGEST

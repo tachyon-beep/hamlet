@@ -4,6 +4,21 @@
 one explicit wrapper key. The contents under that key must satisfy the registered Pydantic
 schema, which rejects unknown fields. The path locates the declaration but never identifies it.
 
+## Checking pack behavior
+
+After a pack compiles, sample one world with random legal actions to check its authored behavior.
+All three options are required.
+
+```bash
+python -m townlet.universe check configs/default_curriculum --level L1_full_observability --ticks 32 --seed 7
+```
+
+`check` branches every legal action at each sampled state. It reports groups whose actions
+are pairwise indistinguishable wherever they were legal together. An indistinguishable group
+makes the command exit 1. Actions not seen legal and declared terminals not seen firing
+are reported as “not observed” for that sample and do not affect the exit code.
+See the [compiler CLI](../architecture/COMPILER.md#cli).
+
 ## Scope and discovery
 
 The compiler reads every `.yaml` and `.yml` document recursively within the pack. A file can
@@ -23,8 +38,14 @@ Files outside `levels/` belong to pack scope. Files under `levels/<id>/` belong 
 extra subfolders within either scope are transport. For example,
 `levels/L0/mechanics/rewards.yml` can carry the same `drive:` declaration as the conventional
 `levels/L0/drive.yaml`. A file directly under `levels/` (`levels/x.yaml`) is in no level's
-scope and is refused. Moving a level declaration out of its scope changes its meaning or makes
-it invalid. There is no filename reader, alias list or compatibility path.
+scope and is refused. There is no filename reader, alias list or compatibility path.
+
+A family marked **Level or pack** can have one pack-scope declaration. Each level uses
+its own declaration if present and the pack declaration otherwise. A level replacement
+must be complete. No fields, catalog entries, or nested keys carry over from the pack
+declaration. A required family missing at both scopes is refused at the level. A second
+pack declaration is refused with both locations, even for catalogs that support fragments
+within a level. Diagnostics for a selected pack declaration point to the pack file and line.
 
 ## Closed declaration families
 
@@ -37,28 +58,29 @@ declarations, not required filenames.
 | `stratum` | Pack | Yes | Singleton | Resume |
 | `environment` | Pack | Yes | Singleton | Resume |
 | `actions` | Pack | Yes | Singleton | Resume |
-| `brain` | Pack, replaceable per level | Pack only | Singleton | Resume, with pack baseline recorded |
+| `brain` | Level or pack | Yes | Singleton | Resume, with pack baseline recorded if declared |
 | `variables` | Pack | Yes | Catalog | Resume |
 | `items` | Pack | No | Catalog | Resume |
 | `effects` | Pack | No | Catalog | Resume |
 | `transition_rules` | Pack | No | Catalog | None directly, represented in the transition graph |
 | `action_labels` | Pack | No | Singleton | None |
 | `presentation` | Pack | No | Singleton | None |
-| `arena` | Level | Spatial levels only (refused on aspatial) | Singleton | Resume |
-| `curriculum` | Level | Yes | Singleton | Resume |
-| `bars` | Level | Yes | Catalog | Resume |
-| `affordances` | Level | Yes | Catalog | Resume |
-| `drive` | Level | Yes | Singleton | Resume |
-| [`terminals`](terminals.md) | Level | No | Singleton | Resume |
-| `learner` | Level | Yes | Singleton | Resume |
+| `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
+| `curriculum` | Level or pack | Yes | Singleton | Resume |
+| `bars` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
+| `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
+| `drive` | Level or pack | Yes | Singleton | Resume |
+| [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |
+| `learner` | Level or pack | Yes | Singleton | Resume |
 | `run` | Level | Yes | Singleton | Resume (identity only) |
-| `evaluation` | Level | Yes | Singleton | Recorded for evaluation, not resume |
-| `items_appearance` | Level | No | Singleton | Resume |
+| `evaluation` | Level or pack | Yes | Singleton | Recorded for evaluation, not resume |
+| `items_appearance` | Level or pack | No | Singleton | Resume |
 
-A complete `brain:` at a level replaces the pack brain. To author a catalog use `items:`
-at pack scope. To author spawn rules use `items_appearance:` at level scope, with its
-`items` list inside that mapping. Recording and output naming live in `run.envelope`.
-Bare shapes and overloaded wrappers are refused.
+`run` is level-only because it declares a level's training launch identity and output
+destination. Arena geometry, placement and spawn rules can be shared, as can curriculum
+settings such as enabled actions, vision and timing. Use `items:` at pack scope for the item
+catalog and `items_appearance:` for spawn rules, with its `items` list inside that mapping.
+Recording and output naming live in `run.envelope`. Bare shapes and overloaded wrappers are refused.
 
 A file combining two wrapped sections can look like this schematic excerpt:
 
@@ -205,8 +227,8 @@ profile namespaces retain their own identities; filename changes do not create n
 
 Catalog fragments merge in sorted pack-relative path order, then document order within each
 file. Each authored array keeps its order. Repeated structural headers must agree; fragments are
-not last-writer-wins patches. Item appearance remains a singleton per level because its ordered
-rules have no declared rule identifier.
+not last-writer-wins patches. Item appearance is a singleton in either scope because its
+ordered rules have no declared rule identifier.
 
 Action-label keys are explicit YAML integers; quoted numeric keys are refused. Two keys
 that would resolve to the same numeric identifier collide before any coercion can overwrite one.
@@ -215,9 +237,10 @@ profile and static-overlay shapes are refused. See [the variable reference](vari
 
 Array ordering is part of the existing semantics and ABI. Do not alphabetize entity arrays to
 make discovery appear deterministic. Moving fragments so their relative order changes can
-change semantics. With equivalent content and ordering, transport relocation may change
-`metadata.config_hash` while preserving compiled semantic hashes. Source locations continue to
-identify the real document after relocation or combination.
+change semantics. Level family hashes use the selected declaration, so moving equivalent content
+to pack scope preserves those hashes. The transport `metadata.config_hash` includes document paths
+and can change when files are moved or consolidated. Source locations continue to identify the
+real document after relocation or combination.
 
 ## Clock period reference
 

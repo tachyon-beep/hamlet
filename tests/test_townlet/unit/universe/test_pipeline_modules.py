@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -136,81 +137,90 @@ def test_select_primary_level_requires_explicit_level() -> None:
         select_primary_level(levels, None)
 
 
-def test_load_v21_configs_rejects_legacy_action_costs(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("key", "value"), [("costs", {"energy": 1.0}), ("enabled_by_default", False)])
+def test_load_v21_configs_rejects_removed_action_fields(tmp_path: Path, key: str, value: object) -> None:
     config_dir = _copy_experiment(tmp_path)
     actions_path = config_dir / "actions.yaml"
     actions_doc = yaml.safe_load(actions_path.read_text())
-    actions_doc["actions"]["custom_actions"][0]["costs"] = {"energy": 1.0}
+    actions_doc["actions"]["custom_actions"][0][key] = value
     actions_path.write_text(yaml.safe_dump(actions_doc, sort_keys=False))
 
     with pytest.raises(CompilationError) as exc_info:
         load_v21_configs(config_dir)
 
     error_msg = str(exc_info.value)
-    assert "costs" in error_msg
+    assert key in error_msg
     assert "extra" in error_msg.lower() or "not permitted" in error_msg.lower()
 
 
-def test_validate_v21_semantics_rejects_cascade_with_unknown_meter(tmp_path: Path) -> None:
+@pytest.mark.parametrize("endpoint", ["source", "target"])
+def test_level_cascade_rejects_unknown_meter(tmp_path: Path, endpoint: str) -> None:
     config_dir = _copy_experiment(tmp_path)
-    environment_path = config_dir / "environment.yaml"
-    environment_doc = yaml.safe_load(environment_path.read_text())
-    environment_doc["environment"]["cascade_graph"][0]["source"] = "missing_meter"
-    environment_path.write_text(yaml.safe_dump(environment_doc, sort_keys=False))
+    bars_path = config_dir / "levels" / "L0_test" / "bars.yaml"
+    bars_doc = yaml.safe_load(bars_path.read_text())
+    bars_doc["bars"]["cascades"][0][endpoint] = "missing_meter"
+    bars_path.write_text(yaml.safe_dump(bars_doc, sort_keys=False))
 
-    raw = load_v21_configs(config_dir)
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
-    with pytest.raises(CompilationError, match="CASCADE_INVALID_METER"):
-        validate_v21_semantics(raw, config_dir, source_map=None)
+    issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.UAC_RES_CASCADE)
+    assert f"unknown {endpoint} meter 'missing_meter'" in issue.message
+    assert issue.location is not None and issue.location.startswith(f"{bars_path}:")
 
 
-def test_validate_v21_semantics_rejects_cascade_cycle(tmp_path: Path) -> None:
+def test_level_cascades_reject_cycle(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    environment_path = config_dir / "environment.yaml"
-    environment_doc = yaml.safe_load(environment_path.read_text())
-    environment_doc["environment"]["cascade_graph"].append(
-        {
-            "source": "health",
-            "target": "satiation",
-            "description": "cycle for semantic validation test",
-        }
-    )
     bars_path = config_dir / "levels" / "L0_test" / "bars.yaml"
     bars_doc = yaml.safe_load(bars_path.read_text())
     bars_doc["bars"]["cascades"].append({"source": "health", "target": "satiation", "threshold": 0.3, "strength": 0.1})
-    environment_path.write_text(yaml.safe_dump(environment_doc, sort_keys=False))
     bars_path.write_text(yaml.safe_dump(bars_doc, sort_keys=False))
 
-    raw = load_v21_configs(config_dir)
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
-    with pytest.raises(CompilationError, match="CASCADE_CYCLE"):
-        validate_v21_semantics(raw, config_dir, source_map=None)
-
-
-def test_validate_v21_semantics_rejects_modulation_with_unknown_bar(tmp_path: Path) -> None:
-    config_dir = _copy_experiment(tmp_path)
-    environment_path = config_dir / "environment.yaml"
-    environment_doc = yaml.safe_load(environment_path.read_text())
-    environment_doc["environment"]["modulation_graph"][0]["bar"] = "missing_bar"
-    environment_path.write_text(yaml.safe_dump(environment_doc, sort_keys=False))
-
-    raw = load_v21_configs(config_dir)
-
-    with pytest.raises(CompilationError, match="MODULATION_INVALID_REFERENCE"):
-        validate_v21_semantics(raw, config_dir, source_map=None)
+    issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.CASCADE_CYCLE)
+    assert "satiation" in issue.message and "health" in issue.message
+    assert issue.location is not None and issue.location.startswith(f"{bars_path}:")
 
 
-def test_validate_v21_semantics_rejects_missing_level_modulation(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("field", "value"), [("bar", "missing_meter"), ("affordances", ["missing_affordance"])])
+def test_level_modulation_rejects_unknown_reference(tmp_path: Path, field: str, value: str | list[str]) -> None:
     config_dir = _copy_experiment(tmp_path)
     affordances_path = config_dir / "levels" / "L0_test" / "affordances.yaml"
     affordances_doc = yaml.safe_load(affordances_path.read_text())
-    affordances_doc["affordances"]["modulations"] = affordances_doc["affordances"]["modulations"][1:]
+    affordances_doc["affordances"]["modulations"][0][field] = value
     affordances_path.write_text(yaml.safe_dump(affordances_doc, sort_keys=False))
 
-    raw = load_v21_configs(config_dir)
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
-    with pytest.raises(CompilationError, match="MODULATION_MISSING"):
-        validate_v21_semantics(raw, config_dir, source_map=None)
+    issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.MODULATION_INVALID_REFERENCE)
+    assert (value if isinstance(value, str) else value[0]) in issue.message
+    assert issue.location is not None and issue.location.startswith(f"{affordances_path}:")
+
+
+def test_level_bars_reject_duplicate_cascade(tmp_path: Path) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    bars_path = config_dir / "levels" / "L0_test" / "bars.yaml"
+    bars_doc = yaml.safe_load(bars_path.read_text())
+    bars_doc["bars"]["cascades"].append(bars_doc["bars"]["cascades"][0].copy())
+    bars_path.write_text(yaml.safe_dump(bars_doc, sort_keys=False))
+
+    with pytest.raises(CompilationError, match="Duplicate.*cascade"):
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+
+
+def test_level_cascades_and_modulations_need_no_pack_declaration(tmp_path: Path) -> None:
+    config_dir = _copy_experiment(tmp_path)
+    level_path = config_dir / "levels" / "L0_test"
+    for family, mechanic in (("bars", "cascades"), ("affordances", "modulations")):
+        path = level_path / f"{family}.yaml"
+        doc = yaml.safe_load(path.read_text())
+        doc[family][mechanic] = []
+        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+    UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
 
 def test_validate_v21_semantics_rejects_level_meter_vocab_mismatch(tmp_path: Path) -> None:

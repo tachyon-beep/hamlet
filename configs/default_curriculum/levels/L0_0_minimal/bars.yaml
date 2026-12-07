@@ -47,8 +47,7 @@ bars:
       recovery: {natural: 0.0}
       bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
 
-  # The pack's cascade_graph requires every edge. Their sources never leave
-  # 1.0 here, so none fires; strengths are left as authored in L1.
+  # Keep L1's cascade definitions here. Their source meters stay at 1.0, so none fires.
   cascades:
     - {source: satiation, target: health, threshold: 0.3, strength: 0.004}
     - {source: satiation, target: energy, threshold: 0.3, strength: 0.006}

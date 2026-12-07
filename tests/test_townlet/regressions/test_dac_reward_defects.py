@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack, prioritize_level
@@ -371,7 +372,7 @@ def _edited_drive(tmp_path: Path, source: Path, level: str, edit: Edit) -> str:
     """Compile a copy of a shipped pack with one drive edit and return the refusal."""
     pack = tmp_path / "pack"
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = pack / "levels" / level / "drive.yaml"
+    path = editable_level_document_path(pack / "levels" / level, "drive.yaml")
     document = yaml.safe_load(path.read_text())
     edit(document["drive"])
     path.write_text(yaml.safe_dump(document, sort_keys=False))

@@ -23,5 +23,4 @@ curriculum:
     - DOCTOR
   enabled_actions:
     custom:
-      - REST
-      - MEDITATE
+      - WAIT

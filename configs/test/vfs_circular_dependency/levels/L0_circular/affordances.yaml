@@ -4,6 +4,7 @@ affordances:
   - name: FOOD
     interaction_type: instant
     costs: {}
+    available_when: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -12,6 +13,4 @@ affordances:
         value: bar.energy + 0.2
       per_tick: []
       on_completion: []
-      on_early_exit: []
-      on_failure: []
   modulations: []

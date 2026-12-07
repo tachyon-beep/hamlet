@@ -1,0 +1,6 @@
+experiment:
+  version: '1.0'
+  experiment_name: check_wait
+  metadata:
+    name: Check duplicate wait
+    description: Duplicate action and unreachable terminal

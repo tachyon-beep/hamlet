@@ -48,6 +48,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_affordances_yaml, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
@@ -172,7 +173,7 @@ def temporal_pack_dir(tmp_path) -> Path:
     """A copy of the shipped pack with multi-tick and wraparound parameters set."""
     pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal_pack")
     mutate_affordances_yaml(pack, _apply_temporal_pack, level_name=TEMPORAL_LEVEL)
-    bars_path = pack / "levels" / TEMPORAL_LEVEL / "bars.yaml"
+    bars_path = editable_level_document_path(pack / "levels" / TEMPORAL_LEVEL, "bars.yaml")
     bars = yaml.safe_load(bars_path.read_text())
     for bar in bars["bars"]["meters"]:
         if bar["name"] == "money":
@@ -212,7 +213,7 @@ def _park(env, step, affordance, *, hour=None):
 
 
 def test_dac_bonus_uses_the_completion_tick_of_a_multitick_interaction(temporal_pack_dir, cpu_env_factory):
-    drive_path = temporal_pack_dir / "levels" / TEMPORAL_LEVEL / "drive.yaml"
+    drive_path = editable_level_document_path(temporal_pack_dir / "levels" / TEMPORAL_LEVEL, "drive.yaml")
     data = yaml.safe_load(drive_path.read_text())
     data["drive"]["shaping"] = [{"type": "completion_bonus", "affordance": JOB_AFFORDANCE, "weight": 0.5}]
     drive_path.write_text(yaml.safe_dump(data, sort_keys=False))

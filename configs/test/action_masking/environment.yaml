@@ -49,6 +49,3 @@ environment:
     - name: Job
     - name: Bar
     - name: Park
-
-  cascade_graph: []
-  modulation_graph: []

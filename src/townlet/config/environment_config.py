@@ -1,8 +1,7 @@
 """Environment-level configuration DTO.
 
 This module defines the Pydantic DTO for environment.yaml files in the v2.1
-configuration system. An environment defines meters, cascades, modulations and
-the affordance name registry.
+configuration system. An environment defines meters and the affordance name registry.
 """
 
 from typing import Annotated, Literal
@@ -108,26 +107,6 @@ class MeterConfig(BaseModel):
         return NormalizationSpec(**parameters)
 
 
-class CascadeConfig(BaseModel):
-    """Cascade edge in the cascade graph."""
-
-    source: str = Field(..., description="Source meter name")
-    target: str = Field(..., description="Target meter name")
-    description: str = Field(..., description="Cascade relationship description", json_schema_extra={"identity": False})
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class ModulationConfig(BaseModel):
-    """Modulation relationship between meter and affordances."""
-
-    bar: str = Field(..., description="Meter name that modulates affordances")
-    affordances: list[str] = Field(..., description="Affordances affected by this meter")
-    description: str = Field(..., description="Modulation effect description", json_schema_extra={"identity": False})
-
-    model_config = ConfigDict(extra="forbid")
-
-
 class AffordanceDefinition(BaseModel):
     """Global affordance registry entry (environment.yaml).
 
@@ -146,8 +125,6 @@ class EnvironmentConfigRoot(BaseModel):
 
     version: str = Field(..., description="Config schema version")
     meters: list[MeterConfig] = Field(..., description="Meter definitions")
-    cascade_graph: list[CascadeConfig] = Field(..., description="Cascade relationships")
-    modulation_graph: list[ModulationConfig] = Field(..., description="Modulation relationships")
     affordances: list[AffordanceDefinition] = Field(..., description="Affordance definitions")
 
     model_config = ConfigDict(extra="forbid")

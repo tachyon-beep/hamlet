@@ -4,6 +4,8 @@ from pathlib import Path
 
 import yaml
 
+from tests.test_townlet._fixtures.declaration_docs import level_document_path
+
 
 def with_priority(learner, *, alpha, beta, annealing, sampling_mode):
     replay = learner["replay"]
@@ -37,8 +39,13 @@ def prioritize_level(path: Path, *, alpha, beta, annealing, sampling_mode):
 
 
 def author_recurrent_pack(pack: Path, *, length, sequence_mode, retention_mode, objective):
-    """Switch every level along with a pack-wide brain override."""
-    for path in sorted((pack / "levels").glob("*/learner.yaml")):
+    """Switch the shared learner and any effective level replacements with the brain."""
+    paths = {
+        level_document_path(level, "learner.yaml")
+        for level in (pack / "levels").iterdir()
+        if level.is_dir() and not level.name.startswith(".")
+    }
+    for path in sorted(paths):
         document = yaml.safe_load(path.read_text())
         with_sequences(document["learner"], length=length, sequence_mode=sequence_mode, retention_mode=retention_mode, objective=objective)
         path.write_text(yaml.safe_dump(document, sort_keys=False))

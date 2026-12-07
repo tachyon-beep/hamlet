@@ -16,6 +16,7 @@ import torch
 import yaml
 from pydantic import ValidationError
 
+from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.environment.action_executor import ActionExecutor
@@ -44,7 +45,7 @@ def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = N
         artifact.unlink()
 
     if mutator is not None:
-        bars_path = dest / "levels" / level / "bars.yaml"
+        bars_path = editable_level_document_path(dest / "levels" / level, "bars.yaml")
         data = yaml.safe_load(bars_path.read_text())
         mutator(data)
         bars_path.write_text(yaml.safe_dump(data, sort_keys=False))

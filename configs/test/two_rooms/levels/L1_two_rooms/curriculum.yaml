@@ -8,4 +8,4 @@ curriculum:
   enabled_affordances:
     - Bed
     - Job
-  enabled_actions: null
+  enabled_actions: {custom: [WAIT]}

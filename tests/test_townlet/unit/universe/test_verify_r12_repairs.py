@@ -314,8 +314,8 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
     actions["actions"]["custom_actions"].append(
         {
             "name": "DRAIN",
+            "when": "true",
             "description": "overshoot satiation",
-            "enabled_by_default": True,
             "writes": [
                 {
                     "variable_id": "bar.satiation",
@@ -331,6 +331,10 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
         }
     )
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
+    curriculum_path = pack / "levels" / L1 / "curriculum.yaml"
+    curriculum = yaml.safe_load(curriculum_path.read_text())
+    curriculum["curriculum"]["enabled_actions"]["custom"].append("DRAIN")
+    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
     universe = _compile(pack, L1)
     env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
@@ -353,7 +357,7 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
         {"id": "down", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "-0.8")]},
     ]
     pack = _rules_pack(tmp_path, cancelling, "cancelling")
-    bars = yaml.safe_load((pack / "levels" / L1 / "bars.yaml").read_text())
+    bars = yaml.safe_load((pack / "bars.yaml").read_text())
     (satiation,) = [meter for meter in bars["bars"]["meters"] if meter["name"] == "satiation"]
     assert satiation["initial"] == satiation["bounds"]["max"] == 1.0  # at the upper bound, or the test is vacuous
     baseline = _meters_after_one_wait(baseline_pack)
@@ -482,7 +486,7 @@ def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> No
 
 def test_p3b_dac_modifier_bar_refusal_points_at_the_bar_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, f"levels/{L1}/drive.yaml", "    energy_crisis:\n      bar: energy", "    energy_crisis:\n      bar: nosuch")
+    _edit(pack, "drive.yaml", "    energy_crisis:\n      bar: energy", "    energy_crisis:\n      bar: nosuch")
     error = _refused(pack, L1, ErrorCode.DAC_REF_UNDEFINED_MODIFIER_BAR, "drive.yaml")
     assert _located_line(pack, error, ErrorCode.DAC_REF_UNDEFINED_MODIFIER_BAR) == "bar: nosuch"
 
@@ -490,7 +494,7 @@ def test_p3b_dac_modifier_bar_refusal_points_at_the_bar_line(tmp_path: Path) -> 
 def test_p3b_dac_shaping_refusal_is_exact_when_the_reference_is_not_the_first_child(tmp_path: Path) -> None:
     """`target_affordance` is the third key of its shaping entry; the parent lookup was two lines up."""
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, f"levels/{L1}/drive.yaml", "target_affordance: EAT", "target_affordance: NOPE")
+    _edit(pack, "drive.yaml", "target_affordance: EAT", "target_affordance: NOPE")
     error = _refused(pack, L1, ErrorCode.DAC_REF_UNDEFINED_APPROACH_AFFORDANCE, "drive.yaml")
     assert _located_line(pack, error, ErrorCode.DAC_REF_UNDEFINED_APPROACH_AFFORDANCE) == "target_affordance: NOPE"
 

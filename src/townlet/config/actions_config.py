@@ -31,7 +31,7 @@ class CustomActionConfig(StrictBaseModel):
     # the authoring DTO enforces the same, so an empty name refuses at parse, not at env build.
     name: str = Field(..., min_length=1, description="Action name (e.g., 'REST', 'MEDITATE')")
     description: str = Field(..., description="Human-readable description", json_schema_extra={"identity": False})
-    enabled_by_default: bool = Field(..., description="Whether this action is enabled by default")
+    when: str = Field(min_length=1, description="Boolean legality expression in the acting agent's world. Use 'true' to always allow.")
     source_affordance: str | None = Field(
         default=None,
         description=(

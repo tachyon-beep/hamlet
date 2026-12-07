@@ -10,4 +10,4 @@ curriculum:
     - BED
     - FOOD
   enabled_actions:
-    custom: []
+    custom: [WAIT]

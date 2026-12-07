@@ -589,7 +589,8 @@ def _affordance(name: str, interaction_type: str, duration_ticks: int | None = N
         duration_ticks=duration_ticks,
         costs={},
         costs_per_tick={},
-        interactions={"on_start": [], "per_tick": [], "on_completion": [], "on_early_exit": [], "on_failure": []},
+        interactions={"on_start": [], "per_tick": [], "on_completion": []},
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 

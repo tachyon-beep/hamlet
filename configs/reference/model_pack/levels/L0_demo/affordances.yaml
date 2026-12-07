@@ -15,8 +15,7 @@ affordances:
             value: "bar.energy + 0.2"
         per_tick: []
         on_completion: []
-        on_early_exit: []
-        on_failure: []
+      available_when: "true"
       opening_hours:
         enabled: true
         schedule:
@@ -35,8 +34,7 @@ affordances:
           - modify: "bar.energy"
             value: "bar.energy + 0.1"
         on_completion: []
-        on_early_exit: []
-        on_failure: []
+      available_when: "true"
       opening_hours:
         enabled: true
         schedule:
@@ -57,8 +55,7 @@ affordances:
           - modify: "bar.mood"
             value: "bar.mood + 0.05"
         on_completion: []
-        on_early_exit: []
-        on_failure: []
+      available_when: "true"
       opening_hours:
         enabled: true
         schedule:

@@ -1,0 +1,6 @@
+experiment:
+  version: '1.0'
+  experiment_name: legality_trade
+  metadata:
+    name: Legality trade
+    description: World-local trading predicates and shop availability

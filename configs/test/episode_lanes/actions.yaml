@@ -2,14 +2,14 @@ actions:
   version: '1.0'
   custom_actions:
   - name: WAIT
+    when: "true"
     description: Do nothing (pass turn)
-    enabled_by_default: true
   - name: REST
+    when: "true"
     description: Passive energy recovery (test action)
-    enabled_by_default: false
   - name: END_LANE
+    when: "true"
     description: Deterministic lifecycle witness
-    enabled_by_default: true
     writes:
     - variable_id: bar.energy
       expression: '0.0'

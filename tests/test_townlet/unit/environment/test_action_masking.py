@@ -753,6 +753,8 @@ class TestActionMaskBuilderDelegation:
             item_handler=masking_env.item_handler,
             affordance_layout=masking_env.affordance_layout,
             affordance_open=masking_env._affordance_open_mask,
+            gated_actions=masking_env._action_predicates,
+            custom_open=masking_env._custom_action_open,
         )
         assert torch.equal(from_env, from_builder), "Env.get_action_masks must delegate to ActionMaskBuilder without modification."
 
@@ -767,6 +769,8 @@ class TestActionMaskBuilderDelegation:
             item_handler=masking_env.item_handler,
             affordance_layout=masking_env.affordance_layout,
             affordance_open=masking_env._affordance_open_mask,
+            gated_actions=masking_env._action_predicates,
+            custom_open=masking_env._custom_action_open,
         )
         second = masking_env.action_mask_builder.build(
             num_agents=masking_env.num_agents,
@@ -777,5 +781,7 @@ class TestActionMaskBuilderDelegation:
             item_handler=masking_env.item_handler,
             affordance_layout=masking_env.affordance_layout,
             affordance_open=masking_env._affordance_open_mask,
+            gated_actions=masking_env._action_predicates,
+            custom_open=masking_env._custom_action_open,
         )
         assert torch.equal(first, second)

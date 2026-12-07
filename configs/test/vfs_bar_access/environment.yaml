@@ -8,7 +8,5 @@ environment:
         kind: minmax
         clip: true
 
-  cascade_graph: []
-  modulation_graph: []
   affordances:
     - name: FOOD

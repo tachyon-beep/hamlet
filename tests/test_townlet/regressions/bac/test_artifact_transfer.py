@@ -59,6 +59,7 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
     pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
     if meaning == "action":
         _change_yaml(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(name="PAUSE"))
+        _change_yaml(pack / "levels" / LEVEL / "curriculum.yaml", lambda d: d["curriculum"]["enabled_actions"].update(custom=["PAUSE"]))
     else:
         _change_yaml(pack / "levels" / LEVEL / "drive.yaml", lambda d: d["drive"]["extrinsic"].update(base_reward=0.02))
     target = _occupied_target(tmp_path / "occupied", pack_source=pack)

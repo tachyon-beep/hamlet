@@ -48,8 +48,8 @@ def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP"
     actions = yaml.safe_load(actions_path.read_text())
     action = {
         "name": "CLAIM_BED",
+        "when": "true",
         "description": "Claim the bed if it is free",
-        "enabled_by_default": True,
         "source_affordance": source_affordance,
         "writes": [
             {
@@ -66,6 +66,10 @@ def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP"
     }
     actions["actions"]["custom_actions"].append(action)
     actions_path.write_text(yaml.safe_dump(actions))
+    curriculum_path = pack / "levels" / PRIMARY_LEVEL / "curriculum.yaml"
+    curriculum = yaml.safe_load(curriculum_path.read_text())
+    curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_BED")
+    curriculum_path.write_text(yaml.safe_dump(curriculum))
 
 
 def test_claim_action_compiles_into_schedule_with_affordance_row(temp_config_pack: Path) -> None:

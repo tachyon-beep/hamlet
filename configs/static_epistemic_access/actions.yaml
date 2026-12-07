@@ -2,11 +2,11 @@ actions:
   version: '1.0'
   custom_actions:
   - name: WAIT
+    when: "true"
     description: Do nothing (pass turn)
-    enabled_by_default: true
   - name: ADVANCE
+    when: "true"
     description: Advance public state and engine-only reward state
-    enabled_by_default: true
     writes:
     - variable_id: public_state
       expression: '1.0'

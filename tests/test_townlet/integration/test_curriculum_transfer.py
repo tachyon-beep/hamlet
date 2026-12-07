@@ -45,13 +45,7 @@ def test_l0_and_l1_share_global_vocabulary():
         device=torch.device("cpu"),
     )
 
-    # Both should have the same custom actions from their canonical actions configs.
-    l0_action_names = {action.name for action in env_l0.action_space.actions}
-    l1_action_names = {action.name for action in env_l1.action_space.actions}
-
-    assert l0_action_names == l1_action_names, f"L0 and L1 must share action vocabulary. L0: {l0_action_names}, L1: {l1_action_names}"
-
-    # Verify custom actions present
-    expected_custom = {"REST", "MEDITATE"}
-    assert expected_custom.issubset(l0_action_names), f"L0 should have custom actions: {expected_custom}"
-    assert expected_custom.issubset(l1_action_names), f"L1 should have custom actions: {expected_custom}"
+    # A transferred action head needs each name at the same index.
+    assert env_l0.action_ids == env_l1.action_ids, "L0 and L1 must share the same action IDs"
+    for env in (env_l0, env_l1):
+        assert env.action_space.get_action_by_name("WAIT").source == "custom"

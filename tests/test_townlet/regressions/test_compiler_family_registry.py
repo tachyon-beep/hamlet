@@ -5,6 +5,7 @@ from enum import Enum
 from pathlib import Path
 
 import pytest
+import yaml
 from pydantic import BaseModel, ConfigDict, StrictInt
 
 from townlet.universe.compiler import UniverseCompiler
@@ -49,10 +50,11 @@ def test_independent_schema_errors_are_collected(pack: Path) -> None:
 
 def test_singleton_member_collision_and_other_family_error_are_collected(pack: Path) -> None:
     actions = pack / "actions.yaml"
-    entry = "  - name: WAIT\n    description: Do nothing (pass turn)\n    enabled_by_default: true\n"
-    source = actions.read_text()
-    assert entry in source
-    source = source.replace(entry, entry * 2, 1)
+    document = yaml.safe_load(actions.read_text())
+    custom = document["actions"]["custom_actions"]
+    wait = next(action for action in custom if action["name"] == "WAIT")
+    custom.append(dict(wait))
+    source = yaml.safe_dump(document, sort_keys=False)
     actions.write_text(source)
     first, second = (line for line, text in enumerate(source.splitlines(), 1) if text == "  - name: WAIT")
     bars = _edit(pack / "levels/L0_test/bars.yaml", "bars:\n", "bars:\n  unknown_bar_field: true\n")

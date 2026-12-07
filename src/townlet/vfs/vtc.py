@@ -665,7 +665,7 @@ def _write_type_refusal(
     return None
 
 
-def _draws(ast: ASTNode) -> bool:
+def expression_uses_draws(ast: ASTNode) -> bool:
     """Whether ``ast`` calls a function that requires randomness (``uniform``, ``normal_dist``)."""
     return _draw_count(ast) > 0
 
@@ -693,7 +693,7 @@ def _draw_count(ast: ASTNode) -> int:
 
 def _draw_site(site: str, expression_ast: ASTNode, condition_ast: ASTNode | None) -> str | None:
     """``site`` when the write's expression or condition draws, else None (it needs no draws)."""
-    if _draws(expression_ast) or (condition_ast is not None and _draws(condition_ast)):
+    if expression_uses_draws(expression_ast) or (condition_ast is not None and expression_uses_draws(condition_ast)):
         return site
     return None
 
@@ -705,7 +705,7 @@ def _is_constant(ast: ASTNode) -> bool:
     and differs per world and per tick, and folding it would draw from torch's global stream
     at compile time.
     """
-    return not read_paths(ast) and not _draws(ast)
+    return not read_paths(ast) and not expression_uses_draws(ast)
 
 
 def _constant_value(ast: ASTNode) -> int:

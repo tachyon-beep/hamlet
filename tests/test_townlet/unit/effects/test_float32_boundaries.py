@@ -41,11 +41,10 @@ def _affordance(*, costs: dict[str, float] | None = None, costs_per_tick: dict[s
             "on_start": [],
             "per_tick": [],
             "on_completion": [],
-            "on_early_exit": [],
-            "on_failure": [],
         },
         interaction_type=interaction_type,
         duration_ticks=2 if interaction_type == "multi_tick" else None,
+        available_when="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 

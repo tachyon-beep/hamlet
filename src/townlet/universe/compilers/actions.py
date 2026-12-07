@@ -110,7 +110,6 @@ class ActionCompiler:
                 for item_cmd in item.interactions.inventory_commands:
                     reserved_names.add(build_item_command_action_name(item.id, item_cmd.name, "inventory"))
 
-        enabled_custom = set(allowed_names) if allowed_names is not None else set()
         for custom in actions.actions.custom_actions:
             if custom.name in reserved_names or custom.name in substrate_names:
                 if custom.name in substrate_names:
@@ -134,10 +133,7 @@ class ActionCompiler:
             # Classify custom actions by their declared writes and affordance binding,
             # never by their name.
             action_type = "passive" if not custom.writes and custom.source_affordance is None else "interaction"
-            if apply_global_filter and allowed_names is not None:
-                enabled = custom.name in allowed_names
-            else:
-                enabled = custom.enabled_by_default or custom.name in enabled_custom
+            enabled = allowed_names is not None and custom.name in allowed_names
             _add(
                 custom.name,
                 action_type,

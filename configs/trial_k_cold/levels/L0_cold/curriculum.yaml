@@ -10,4 +10,4 @@ curriculum:
     - WINTER_ONSET
     - HEARTH
   enabled_actions:
-    custom: []
+    custom: [WAIT]

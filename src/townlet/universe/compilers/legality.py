@@ -1,0 +1,155 @@
+"""Lower checked legality predicates once and serve world-batched boolean masks."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+import torch
+
+from townlet.substrate.base import SpatialSubstrate
+from townlet.substrate.grid_geometry import DiscreteGridSubstrate
+from townlet.universe.ast_codec import encode_ast
+from townlet.universe.dto.action_metadata import RuntimeActionSpace
+from townlet.universe.error_codes import ErrorCode
+from townlet.universe.errors import CompilationError, CompilationMessage
+from townlet.universe.raw_configs_v21 import CurriculumLevel
+from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.stages import CompilationStage
+from townlet.vfs.namespace import SymbolKind
+from townlet.vfs.random_draws import DrawInstant
+from townlet.vfs.registry import VariableRegistry
+from townlet.vfs.vtc import expression_uses_draws
+from townlet.world.affordance_layout import AffordanceLayout
+from townlet.world.expression.ast_nodes import Constant
+from townlet.world.expression.checked import Expr
+from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.domain import ExpressionDomainError
+from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.frame import Frame
+
+
+@dataclass(frozen=True)
+class Predicate:
+    expression: Expr
+    site: str
+    uses_draws: bool
+
+    def evaluate(
+        self,
+        *,
+        live: torch.Tensor,
+        registry: VariableRegistry,
+        bars: Mapping[str, torch.Tensor],
+        positions: torch.Tensor,
+        layout: AffordanceLayout,
+        draws: Callable[[], DrawInstant],
+    ) -> torch.Tensor:
+        expr = self.expression
+        frame = Frame(live.shape[0], ())
+        reads = {
+            read.spelling: (
+                read,
+                bars[read.name] if read.kind == SymbolKind.METER else registry.get(read.name, reader="engine"),
+            )
+            for read in expr.reads
+        }
+        context = ExecutionContext(
+            frame,
+            reads,
+            live.device,
+            positions,
+            layout,
+            None,
+            None,
+            draws().stream(self.site, frame.shape) if self.uses_draws else None,
+        )
+        return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
+
+
+Gate = Predicate | Literal[False]
+
+
+@dataclass(frozen=True)
+class CompiledLegality:
+    """Missing entries are literal true. Literal false needs no evaluator either."""
+
+    actions: tuple[tuple[int, Gate], ...]
+    affordances: tuple[tuple[str, Gate], ...]
+
+    def to_plain(self) -> dict[str, object]:
+        def encode(gate: Gate) -> object:
+            return False if gate is False else encode_ast(gate.expression.ast)
+
+        return {
+            "actions": {str(k): encode(v) for k, v in self.actions},
+            "affordances": {k: encode(v) for k, v in self.affordances},
+        }
+
+
+def lower_legality(
+    level: CurriculumLevel,
+    runtime_actions: RuntimeActionSpace,
+    checked: Mapping[str, Expr],
+    *,
+    source_map: SourceMap | None,
+    substrate: SpatialSubstrate,
+) -> CompiledLegality:
+    def fold(expr: Expr, site: str) -> Gate | None:
+        if isinstance(expr.ast, Constant):
+            return None if expr.ast.value is True else False
+        uses_draws = expression_uses_draws(expr.ast)
+        if not expr.reads and not uses_draws and expr.rows == "scalar":
+            # Position operators have agent rows, and neither legality
+            # context offers history. A read-free scalar here is constant.
+            frame = Frame(1, ())
+            context = ExecutionContext(frame, {}, torch.device("cpu"), None, None, None, None, None)
+            try:
+                value = Evaluator(frame, context).settled(expr.ast)
+            except ExpressionDomainError:
+                pass  # An undefined value is not a proof of either truth value.
+            else:
+                return None if bool(value.item()) else False
+        return Predicate(expr, site, uses_draws)
+
+    actions: dict[int, Gate] = {}
+    for action in runtime_actions.actions:
+        if action.enabled and action.source == "custom":
+            site = f"actions:{action.name}:when"
+            gate = fold(checked[site], site)
+            if gate is not None:
+                actions[action.id] = gate
+
+    affordances: dict[str, Gate] = {}
+    deployed = set(level.curriculum.curriculum.enabled_affordances)
+    for index, affordance in enumerate(level.affordances.affordances):
+        if affordance.name in deployed:
+            gate = fold(
+                checked[f"levels/{level.name}/affordances:affordances[{index}].available_when"],
+                f"affordances:{affordance.name}:available_when",
+            )
+            if gate is not None:
+                affordances[affordance.name] = gate
+
+    def potentially_legal() -> bool:
+        for action in runtime_actions.actions:
+            if not action.enabled or actions.get(action.id) is False:
+                continue
+            if action.name == "INTERACT":
+                if any(affordances.get(name) is not False for name in deployed):
+                    return True
+            elif action.delta is None or not isinstance(substrate, DiscreteGridSubstrate) or substrate.movement_is_possible(action.delta):
+                return True
+        return False
+
+    if not potentially_legal():
+        raise CompilationError(
+            CompilationStage.LEVELS.label,
+            [
+                CompilationMessage(
+                    code=ErrorCode.NO_LEGAL_ACTION,
+                    message="No enabled action can be legal on this level. Enable a usable action or change its predicate.",
+                    location=locate(source_map, f"levels/{level.name}/curriculum:enabled_actions"),
+                )
+            ],
+        )
+    return CompiledLegality(tuple(actions.items()), tuple(affordances.items()))

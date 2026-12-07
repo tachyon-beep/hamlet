@@ -10,4 +10,4 @@ curriculum:
     time_limit: 100
   enabled_affordances:
     - energy_station
-  enabled_actions: null
+  enabled_actions: {custom: [WAIT]}

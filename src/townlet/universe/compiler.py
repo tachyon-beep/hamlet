@@ -52,6 +52,7 @@ from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
 from .compilers.effects import EffectCompileError, EffectsCompiler
 from .compilers.expressions import CheckedExpressions, resolve_expressions
+from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler
 from .compilers.terminals import lower_terminals
@@ -473,6 +474,7 @@ class UniverseCompiler:
             source_map=raw.source_map,
         )
         runtime_action_space = self._action_compiler.build_runtime_action_space(action_metadata)
+        legality = lower_legality(level, runtime_action_space, checked.levels[level_name], source_map=raw.source_map, substrate=substrate)
         action_schema_hash = compute_action_schema_hash(runtime_action_space.actions, checked.levels[level_name])
         meter_metadata = self._metadata_compiler.build_meter_metadata(raw.environment, level.bars)
         affordance_metadata = self._metadata_compiler.build_affordance_metadata(level.affordances)
@@ -480,7 +482,7 @@ class UniverseCompiler:
         level_values, replacements = effective_values(raw.family_values, level.family_values)
         if level.arena is not None and isinstance(level.arena.arena, GridArena):
             level_values["arena"] = ArenaConfig(arena=level.arena.arena.lower_zones())
-        brain = raw.brain if level.brain is None else level.brain
+        brain = raw.brain_for_level(level)
         vfs_variables = self._vfs_compiler.build_runtime_variables(raw.variables)
 
         # The token observation artifact IS the compiler's observation product
@@ -595,6 +597,7 @@ class UniverseCompiler:
             interactions=interactions,
             spawn_program=spawn_program,
             terminal_program=lower_terminals(level, level_expressions),
+            legality_program=legality,
             family_hashes=hashes,
             replacements=replacements,
             level_name=level_name,
