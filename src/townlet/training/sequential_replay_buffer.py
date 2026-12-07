@@ -820,7 +820,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 return None, ()
             try:
                 _, sources = self._priority_update_inputs(*args, **kwargs)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 # The public method reports argument errors under its mutation scope.
                 return None, ()
             return None, sources
@@ -837,7 +837,7 @@ class SequentialReplayBuffer(ReplayCustody):
             wire = cast(Mapping[str, Any], self._replay_argument(args, kwargs, 0, "state"))
             try:
                 self._validate_serialized(wire, expected_obs_dim=cast(int | None, kwargs["expected_obs_dim"]), prefix=prefix)
-            except (ValueError, _ReplayPrefixStopError):
+            except ValueError, _ReplayPrefixStopError:
                 pass
             return None, tuple(prefix.values)
         if route in ("prepare_serialized", "materialize_validated"):
@@ -889,7 +889,7 @@ class SequentialReplayBuffer(ReplayCustody):
             if validated.episodes:
                 # Materialization clones every active row onto the destination.
                 target = self.device
-        except (ValueError, _ReplayPrefixStopError):
+        except ValueError, _ReplayPrefixStopError:
             pass
         return target, tuple(prefix.values)
 
@@ -990,7 +990,7 @@ class SequentialReplayBuffer(ReplayCustody):
             count = len(rows["actions"])
             if self.next_episode_id >= _MAX_ID or self.next_transition_id + count > _MAX_ID:
                 return None, tuple(prefix.values)
-        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        except ValueError, TypeError, KeyError, AttributeError, OverflowError:
             # The real body owns the validation error. Protect only already reached value operations.
             return None, tuple(prefix.values)
         affected: list[object] = [rows]

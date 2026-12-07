@@ -282,7 +282,7 @@ class _SourceOnCUDA(torch.Tensor):
     events: list[object]
 
     @staticmethod
-    def __new__(cls: type, value: torch.Tensor) -> "_SourceOnCUDA":
+    def __new__(cls: type, value: torch.Tensor) -> _SourceOnCUDA:
         return torch.Tensor._make_subclass(cls, value, False)
 
     @property

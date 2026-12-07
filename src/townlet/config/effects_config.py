@@ -357,6 +357,6 @@ class EffectsConfig(BaseModel):
         elif self.max_active_effects is not None:
             raise ValueError(
                 "effects.yaml declares `max_active_effects` but no effects, so the declaration reaches nothing.\n"
-                "  Rule: a declaration that can reach nothing is removed rather than defaulted (PDR-0066)."
+                "  Remove `max_active_effects` when no effects are declared."
             )
         return self

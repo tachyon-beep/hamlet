@@ -10,6 +10,8 @@ from pyparsing import (
     Literal,
     MatchFirst,
     Optional,
+    ParseBaseException,
+    ParseException,
     ParserElement,
     QuotedString,
     Regex,
@@ -212,7 +214,7 @@ class ExpressionParser:
             return result
 
         # Build expression with operator precedence
-        expression_with_ops = infix_notation(
+        expression_with_ops: ParserElement = infix_notation(
             primary,
             [
                 (Literal("-") | kw("not"), 1, opAssoc.RIGHT, make_unaryop),
@@ -249,7 +251,20 @@ class ExpressionParser:
         # Pyparsing shares its packrat cache across parses. Serialize the
         # lookup as well as cache misses so concurrent callers intern one tree.
         with _PARSE_LOCK:
-            return _parse_text(text)
+            try:
+                return _parse_text(text)
+            except ParseBaseException as exc:
+                raise _syntax_error(text, exc.loc) from None
+
+
+def _syntax_error(text: str, loc: int) -> ParseException:
+    """Report where parsing stopped, in place of pyparsing's dump of the expected grammar.
+
+    ParseException's own text adds what it found there ("found '*'" or "found end of text") and the position.
+    """
+    while loc < len(text) and text[loc].isspace():
+        loc += 1
+    return ParseException(text, loc, "Syntax error")
 
 
 _GRAMMAR = ExpressionParser._build_grammar()

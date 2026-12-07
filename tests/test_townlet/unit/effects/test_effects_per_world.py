@@ -394,7 +394,7 @@ def test_nearest_over_vector_candidates_is_refused_at_compile(tmp_path: Path) ->
 
 
 def test_a_variable_named_velocity_x_is_never_written_by_the_engine(tmp_path: Path) -> None:
-    """PDR-0045: the engine used to write movement deltas into any variable NAMED velocity_*."""
+    """A variable name alone must not bind it to an engine movement write."""
     declarations = [_declaration(name, scope="agent") for name in ("velocity_x", "velocity_y", "velocity_magnitude")]
     pack = _epistemic_pack(
         tmp_path, declarations=declarations, effects=[], spawns=[], budget={"global": 0, "agent": 0, "item": 0, "affordance": 0}

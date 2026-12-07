@@ -45,7 +45,7 @@ class CustomActionConfig(StrictBaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_claim_writes_have_source_affordance(self) -> "CustomActionConfig":
+    def validate_claim_writes_have_source_affordance(self) -> CustomActionConfig:
         """claim_if_free/capacity_claim target an affordance row; without a bound
         affordance the write would silently fall back to non-affordance claim
         semantics — reject at parse instead."""

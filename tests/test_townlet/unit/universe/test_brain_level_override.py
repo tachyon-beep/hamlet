@@ -1,4 +1,4 @@
-"""Per-level brain.yaml override (PDR-0027, hamlet-0d0115383e).
+"""Per-level brain.yaml override.
 
 A level directory MAY contain a complete brain.yaml; if present it replaces the
 pack-root brain as the effective base for that level. A level that says nothing

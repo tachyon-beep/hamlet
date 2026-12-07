@@ -81,7 +81,7 @@ class ActionConfig(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_movement_actions(self) -> "ActionConfig":
+    def validate_movement_actions(self) -> ActionConfig:
         """Movement actions must have delta."""
         if self.type == "movement":
             if self.delta is None:

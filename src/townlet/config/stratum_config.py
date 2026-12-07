@@ -98,7 +98,7 @@ class ContinuousConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
-    def validate_movement(self) -> "ContinuousConfig":
+    def validate_movement(self) -> ContinuousConfig:
         validate_float32_movement(self.movement_delta, self.interaction_radius)
         if (self.dimensions == 2) != (self.action_discretization is not None):
             raise ValueError("action_discretization is required for 2D continuous space and must be omitted for axis-based movement")
@@ -127,7 +127,7 @@ class SubstrateConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
-    def validate_substrate(self) -> "SubstrateConfig":
+    def validate_substrate(self) -> SubstrateConfig:
         """Enforce type-specific config presence (no silent defaults)."""
         if self.type == "grid" and self.grid is None:
             raise ValueError("type='grid' requires a grid block.")

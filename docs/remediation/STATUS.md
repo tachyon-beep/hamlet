@@ -1,7 +1,8 @@
 # Remediation status and handoff
 
 **Updated:** 2026-12-05.
-**Branch:** `project-recovery-bac-2026-11-01` (local; not pushed). VFS and the compiler were called
+**Branch:** `release-0.2.0` (local, the 0.2.0 target branch; renamed from `project-recovery-bac-2026-11-01` on
+2026-12-07; its history is not pushed, and work reaches `main` as single-commit `land/*` PRs). VFS and the compiler were called
 green on 2026-10-31 (§5). The current work is the training-loop (BAC) remediation, §2.1.
 
 Read this first when resuming on another machine or in a cloud session. It is self-contained:
@@ -17,7 +18,7 @@ everything that used to live only in a local session scratchpad is in the repo n
 ## 1. Resume checklist
 
 ```bash
-git checkout project-recovery-bac-2026-11-01   # local branch; not pushed
+git checkout release-0.2.0   # local branch; not pushed
 uv sync --extra dev --extra recording
 git log --oneline main..HEAD          # the sprint's commits, newest first
 ```
@@ -168,8 +169,8 @@ At `39825727`:
 - `CHECKPOINT_FORMAT_VERSION` is 8;
 - the no-defaults ratchet is at 618 (653 at the start of the sprint).
 
-**No PR is open yet.** CI workflows trigger on `project-recovery*` branches, so this branch has
-had no CI run. The first one will be the PR's. Do not read the absence of a red row as green.
+CI runs on every `land/*` PR to `main` (the first, #61, merged 2026-12-07 with every row green). The
+working branch itself is never pushed.
 
 ---
 
@@ -219,7 +220,14 @@ had no CI run. The first one will be the PR's. Do not read the absence of a red 
   - **Design authority covers growing VFS** (for example, an integer variable type) when it serves the general
     language.
   - **Merging to `main` is at the agent's discretion**, still behind every CI row green at the tip and the
-    README re-verification (PDR-0101).
+    README re-verification (PDR-0101). A landing is one commit on `origin/main` whose tree equals the
+    integration tip, opened as a `land/*` PR; the working branch's history is never pushed. `main`'s ruleset
+    requires the `lint` and `unit` rows, so a landing always waits for CI.
+  - **A full suite passed locally on the exact tree is the Tests gate for merges into integration**; don't
+    wait for CI's Tests row there. Run it in a git worktree, never an archive export. The README quickstart
+    is re-verified on CPU and on CUDA before a landing.
+  - **Python 3.14 is the floor**, with the latest locked dependencies. Fold open Dependabot updates into the
+    next landing rather than merging them one by one.
   - Before surfacing a question, check STATUS §3, the approved 2026-12-05 design reports and the rulings above.
     Survival-pack content choices are tactical: pick whichever better demonstrates the authoring surface.
 
@@ -284,6 +292,16 @@ uv run mypy src/townlet
 uv run python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt --ratchet .defaults-ratchet
 uv run python scripts/validate_compiler_cli.py
 uv run python scripts/gen_expression_functions_doc.py --check
+```
+
+The full suite hides the GPU, and CI has none, so the CUDA paths run in a separate command once per
+merge on a CUDA machine. It covers every CUDA-gated test, the curiosity suites and real training on CUDA
+(`test_cuda_training`):
+
+```bash
+uv run pytest -q --no-cov -p no:cacheprovider -n 2 tests/test_townlet/integration/test_cuda_training.py \
+  tests/test_townlet/unit/exploration $(grep -rl "cuda.is_available" tests --include='test_*.py') \
+  tests/test_townlet/regressions/bac/test_pw_*.py
 ```
 
 Invariants checked alongside the gate:

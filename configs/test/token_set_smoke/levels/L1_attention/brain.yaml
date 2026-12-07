@@ -1,6 +1,6 @@
 ---
 brain:
-  description: L1_attention level override — the attention aggregator authored in config (PDR-0109 Phase B unit 1)
+  description: L1_attention level override with an attention aggregator
   encoder:
     type: token_set
     row_encoder:

@@ -226,7 +226,7 @@ class LiveInferenceServer:
 
         ``meters``: declared bounds, lethality and cascade edges per meter, in compiled order.
         ``presentation``: the pack's opt-in ``presentation`` declaration as JSON, read from the
-        compiled artifact, or ``None`` — the honest default (PDR-0025). Both are static per
+        compiled artifact, or ``None`` if the pack omits it. Both are static per
         universe and ride on ``connected``.
         """
         if self.compiled_universe is None:

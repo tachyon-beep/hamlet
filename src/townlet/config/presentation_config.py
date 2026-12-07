@@ -1,6 +1,6 @@
 """Presentation configuration — how an observer SHOWS a universe, declared by the pack.
 
-The `presentation` declaration is an **observer-only** surface (PDR-0025). The universe compiler
+The `presentation` declaration is an **observer-only** surface. The universe compiler
 discovers it by content like every other pack-scope family, resolves its meter and affordance
 references against the pack (an entry for something the pack does not declare is a located
 compile refusal), and carries the parsed config on the artifact as
@@ -9,9 +9,8 @@ here enters a compiled hash or a checkpoint gate. Its absence is the honest defa
 renders from its declared bounds, uniformly, and no site may infer presentation from a variable's
 name.
 
-A pack that opts in (a "locked" showcase, PDR-0025) declares presentation per meter and per
-affordance. Everything present is explicit: a declared entry declares all of its fields, and a
-`currency` format is the only one that carries a symbol.
+A pack that opts in declares presentation per meter and per affordance. Each entry must
+specify all its fields. Only the `currency` format carries a symbol.
 """
 
 from __future__ import annotations

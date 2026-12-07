@@ -1,7 +1,7 @@
 # Universe as Code (UAC)
 
 Document date: 2026-08-24
-Status: **Current** (reviewed 2026-08-24) — part of the six-document HLD set (PDR-0118).
+Status: **Current** (reviewed 2026-08-24) — part of the six-document HLD set.
 
 Supersedes the archived UAC v2.5 document (2025-11-03) wholesale — the old text described
 `cascade_engine`, `affordance_engine`, `reward_model`, ageing/retirement and a money convention
@@ -135,46 +135,18 @@ Schemas for each declaration: `docs/config-schemas/`. Do not restate them here.
 
 ---
 
-## 4. Files are transport; declarations are the unit (PDR-0117)
+## 4. Files are transport; declarations are the unit
 
-**Decided — accepted, owner-directed, 2026-08-24. Implemented 2026-10-01** by
-declaration-store Cut A (content discovery, scope, merge and origins) and Cut B (one canonical
-`variables` declaration); see §3 and `docs/config-schemas/declarations.md`. The text below is
-the decision record. Source:
-`internal/docs/product/decisions/0117-files-are-transport-declarations-are-the-unit.md`.
+The compiler discovers declarations recursively by wrapper key. Filenames and subfolders
+are conventions, but pack and level scope determine which declarations are valid.
+For example, each level requires a `drive:` declaration, not a file named `drive.yaml`.
 
-The 16-filename mandate is hardcoded across roughly nine compiler modules (parse/preflight plus
-error strings). The 2026-08-24 VFS audit showed the sharpest cost: **three separate files declared
-variables** — `environment.yaml`, `vfs_profiles.yaml`, `variables_reference.yaml` — with
-divergent hardcoded `lifetime` and access semantics (resolved by Cut B: one `variables`
-declaration, explicit lifetime and access on every variable). That is a defect class created by the split
-itself. Filenames carry no information the content does not already carry: No-Defaults plus
-`extra="forbid"` make every declaration self-identifying.
+The family registry defines which declarations can merge. Catalog fragments merge in
+sorted pack-relative path and document order, keeping each list's authored order.
+Duplicate declarations name both source locations rather than silently shadowing one.
 
-Owner framing, recorded: *"whatever files are available, we'll compile into a single profile."*
-Authors get their own domain model — `ship.yaml`, `weather.yaml`, `economy.yaml`, one file per
-designer-facing concept spanning our subsystem taxonomy — and proper subfolder support makes
-packs compose (mixins, mod-packs).
-
-The five calls:
-
-1. **Discovery replaces the manifest.** The compiler globs the pack (subfolders included), parses
-   every YAML document against the closed typed schemas, and merges into one compiled profile.
-   Filenames become authoring convention, never semantics.
-2. **"Required file" becomes "required declaration"** — e.g. every level must declare exactly one
-   `drive` block. The requirement was always about the declaration.
-3. **Override/merge is by declared id, not by file shadowing**, with **loud collision refusal**:
-   a compile error naming both declaring files. This matches the house fail-loud style.
-4. **Determinism preserved**: canonical merge order (sorted paths) so `config_hash` stays stable;
-   per-declaration file:line provenance must survive into diagnostics.
-5. **Sequencing**: its own unit after the token-observation migration; it pairs naturally with the
-   variable-surface unification the audit demands, since both land in the same compiler front end.
-
-Reversal trigger: if discovery-merge measurably degrades compile-error quality (authors cannot
-tell where a refused declaration came from) and per-declaration provenance cannot fix it,
-reinstate a thin required manifest (`pack.yaml` index) — **not** the 16-filename mandate.
-
-The compiler-side implications are noted in `COMPILER.md` §Forward.
+See [declaration discovery](../config-schemas/declarations.md) for the family table,
+scope rules and examples.
 
 ---
 
@@ -196,7 +168,7 @@ The compiler-side implications are noted in `COMPILER.md` §Forward.
 
 Two v2.5 principles survive unchanged and remain the point: **physics are data; values are
 data.** The no-defaults principle (`extra="forbid"`, no hidden behavioral defaults) and the
-never-branch-on-a-variable's-name rule (PDR-0045) are their modern enforcement.
+rule against branching on a variable's name enforce both principles.
 
 ### DAC is a UAC surface
 
@@ -248,9 +220,8 @@ Summarised only far enough to route:
   claims on a transition-rule write fail at parse, and the rest compile and run. See `VFS.md`
   §14.4 and §16.3.)*
 
-Note that the first three are all instances of the split-variable-surface problem PDR-0117
-names — which is why the audit and PDR-0117 point at the same compiler front end. Declaration-store
-Cuts A and B (2026-10-01) resolved all three.
+The first three gaps came from splitting variables across multiple authoring surfaces. The
+compiler now reads one canonical [variables declaration](../config-schemas/variables.md).
 
 **When extending this guide with recipes, only add recipes that compile *and run* against the
 shipped engine.** A recipe that demonstrates an open gap belongs in the audit doc or the tracker,

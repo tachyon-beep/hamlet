@@ -224,9 +224,9 @@ class CompiledVTCBoundsClamp:
     """A compiled bounds-invariant rule for the `clamp_and_validate` phase.
 
     One rule per declared meter, sourced from `bars.*.bounds`. This is the
-    end-of-transition invariant net, not a per-write clamp: the per-write clamps
-    (VTC rule clamps and the environment-level ceilings retained by PDR-0014 B3 /
-    PDR-0015) stay where they are because their mid-tick timing is semantic.
+    end-of-transition invariant, not a replacement for VTC rule clamps or the
+    environment's per-write ceilings. Mid-tick clamps affect later operations
+    in the same tick, including passive depletion.
     """
 
     rule_id: str

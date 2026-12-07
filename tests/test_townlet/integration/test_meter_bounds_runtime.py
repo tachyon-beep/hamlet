@@ -1,29 +1,7 @@
-"""WS-1(e): declared `bars.*.bounds` drive the runtime AND the observation.
+"""Declared meter bounds constrain runtime values and scale range-based observations.
 
-Config-in/behaviour-out pins for task 3a (`PDR-0014`, `PDR-0015`, `PDR-0016`).
-
-Before this unit, `bars.*.bounds` was declared in every pack and read by no runtime
-site: six hardcoded `[0.0, 1.0]` clamps contradicted it every tick, so L1's
-`money.bounds.max: 999999.0` was crushed to `1.0` and six of seven money affordances
-were permanently unaffordable. The declared VFS observation normalization was inert in
-the same way — `apply_normalization` implemented the whole ABI, was hashed into
-`observation_schema_hash`, and had zero production callers, while the compiled
-`obs_meters` field description read "meter values (normalized)".
-
-The two are one feature: `bounds.max` is exactly the range a `minmax` normalizer needs
-(`PDR-0016`). These tests pin both halves together.
-
-Every literal here was MEASURED, not derived. Note that passive depletion runs AFTER
-the interaction within a step, so a ceiling of 0.5 with `passive: 0.01` reads back
-0.490000, not 0.500000 — see `PDR-0015`/§0.2 of the plan, where three of the four
-originally-specified red baselines were wrong for exactly this reason.
-
-**Only `bounds.max` is pinned, and that is not an omission.** All 108 declared floors
-across all 25 packs are `0.0` — identical to the floor the old hardcoded clamp used —
-so wiring `bounds.min` and hardcoding `0.0` are numerically indistinguishable on every
-shipped pack. The difference is not expressible as behaviour by any config that exists,
-so there is no honest test for it. Do not read the absence of a floor test as the
-wiring being half-done.
+Passive depletion runs after interaction within a step, so an interaction
+ceiling of 0.5 followed by a passive decrement of 0.01 reads back as 0.49.
 """
 
 from __future__ import annotations
@@ -136,8 +114,7 @@ def test_authored_bounds_max_ceilings_the_meter(tmp_path: Path) -> None:
     walk_to_affordances(env, step, ("SLEEP",))
     step(torch.tensor([_action(env, "INTERACT")]))
 
-    # 0.5 ceiling minus one 0.01 passive tick. NOT 0.5 — that is the value at the engine
-    # boundary if you bypass env.step, which is what PDR-0014 originally specified.
+    # The interaction clamps to 0.5. The same step then depletes another 0.01.
     assert env.meters[0, energy_idx].item() == pytest.approx(0.49, abs=1e-6)
 
 
@@ -238,11 +215,7 @@ def test_modulation_multiplier_clamp_is_not_a_meter_bound() -> None:
 
 
 def test_no_hardcoded_meter_bounds_remain() -> None:
-    """The only guard against a partial fix that looks green.
-
-    Four of the six sites could be wired while the two that actually bind are missed —
-    which is what `PDR-0014`'s original site list would have done (`PDR-0015`).
-    """
+    """Check each meter write site for hardcoded bounds, even if runtime tests pass."""
     for func in (
         AffordanceEngine.apply_instant_interaction,
         AffordanceEngine.apply_vtc_multi_tick_effects,
@@ -268,16 +241,12 @@ def test_meter_without_declared_bounds_is_fatal() -> None:
 
 
 # --------------------------------------------------------------------------------------
-# The normalization half (PDR-0016)
+# Observation normalization
 # --------------------------------------------------------------------------------------
 
 
 def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Path) -> None:
-    """Config-in/behavior-out pin for PDR-0134 and hamlet-1e335e0363.
-
-    Before the repair both packs emitted the same bars-derived minmax value and the
-    token carried no declaration identity at all.
-    """
+    """The declared meter type controls its emitted value and compiled token identity."""
 
     def fund(data):
         _meter(data, "money")["initial"] = 1000.0
@@ -320,12 +289,12 @@ def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Pa
 
 
 # --------------------------------------------------------------------------------------
-# Per-meter normalization kinds (hamlet-3d3039f340, PDR-0054)
+# Per-meter normalization kinds
 # --------------------------------------------------------------------------------------
 
 
 def test_an_underspecified_meter_type_is_a_compile_error(tmp_path: Path) -> None:
-    """PDR-0052's ruling, at the meter: 'there is no such thing as unspecified here'.
+    """An underspecified meter type must fail at parse time.
 
     Each member of the range_type vocabulary fully determines its own required parameters,
     and omitting one fails at parse time rather than being defaulted. Pinned for the two

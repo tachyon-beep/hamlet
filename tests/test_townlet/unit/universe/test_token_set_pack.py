@@ -32,8 +32,7 @@ def test_pack_declares_the_mean_aggregator() -> None:
 
 
 def test_attention_level_overrides_the_aggregator_and_forks_the_brain() -> None:
-    """L1_attention declares attention via a level brain.yaml — the override mechanism
-    carrying a genuinely different mind (PDR-0027 + PDR-0109 in one pack)."""
+    """L1_attention replaces the pack brain with one that declares attention pooling."""
     compiler = UniverseCompiler()
     mean_universe = compiler.compile(PACK, primary_level=LEVEL, use_cache=False)
     attention_universe = compiler.compile(PACK, primary_level="L1_attention", use_cache=False)

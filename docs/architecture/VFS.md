@@ -10,7 +10,8 @@
 > provenance. `VariableRegistry` is the sole runtime registry; the unchecked
 > `ScopedVariableRegistry` has been deleted. Read the current schema for explicit actors,
 > immutable literal/reset semantics, qualified item identity and artifact schema 1.29.
-> Owner/spatial/dynamic epistemic propagation remains separate PDR-0120 work.
+> Access policies are static. They do not propagate permissions based on ownership,
+> proximity or changing world state.
 > The dated architecture and audit caveats below are historical where they describe those
 > removed authoring languages; they do not supply alternative supported payloads.
 
@@ -40,8 +41,7 @@ the 2026-08-24 docs recut; 22 August 2026: §14.3, §16.3, §16.4, §17 Phase 3+
 shipped as `transition_rules.yaml` with a no-defaults DTO, examples corrected to the shipped grammar and pinned by
 `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py` (renamed at the 2026-10-31 S8 re-cut: family `transition_rules`, `reads`/`kind` deleted), hamlet-84cf93a1b9; §14.3, §16.3, §16.4: write-level
 `target` removed, hamlet-175bff4ed5; 21 August 2026 source audit against `src/townlet/`: status header, §4.3, §5.1, §6.3, §7.4,
-§8.1, §8.4, §11.1, §11.4, §13.2, §16.3, §17, §19, §21.1, §23, §24.2; 16 August 2026: §4.1, §4.3, §8.4 semantic-type vocabulary,
-`PDR-0047` / `PDR-0066`; body otherwise 15 May 2026)
+§8.1, §8.4, §11.1, §11.4, §13.2, §16.3, §17, §19, §21.1, §23, §24.2; 16 August 2026: §4.1, §4.3, §8.4 semantic-type vocabulary; body otherwise 15 May 2026)
 **Original VFS Guide Date**: 7 November 2025  
 **Audience**: Engineers integrating VFS into Townlet environments; SDA/Brain-as-Code engineers; curriculum designers; researchers building social, temporal, and multi-agent environments
 
@@ -325,8 +325,7 @@ metadata:
 
 Note the distinction, because the names are close: `semantic_class` above is *proposed variable
 metadata* — the variable's causal role, for the research/generalisation side, and it must never
-be read by the compiler or runtime to decide behaviour (`PDR-0045`, name-blindness). The
-**semantic type** (`semantic_type` in code) is a required declaration with a closed
+be used to select compiler or runtime behaviour. The **semantic type** (`semantic_type` in code) is a required declaration with a closed
 vocabulary, `temporal | custom` since VFS WP6 (2026-10-24). It is consumed in two places: as a
 one-hot in an exposed variable's token descriptor, and by the clock detector (a global
 `temporal` variable with `expression: tick`). The group slices this paragraph used to cite,
@@ -1015,14 +1014,9 @@ variable; there is no separate `source_variable` mapping):
     clip: true
 ```
 
-> **Corrected 2026-08-15** (`PDR-0054`, `hamlet-fba56feca5`). This section listed **ten**
-> kinds including `clipped_log_scaled`, and its own money example then passed `clip: true`
-> to it — a parameter the kind's name already implied. That redundancy was the tell:
-> clamping is a *parameter*, not a member. It is now required on the two range-based kinds
-> (`minmax`, `log_scaled`) and forbidden on the rest, `clipped_log_scaled` is deleted, and
-> the example above is the same declaration with the member folded into the parameter.
-> The gain is that a **plain linear clamp** — which no member offered, so it was
-> unauthorable — is `minmax` + `clip: true`.
+> Clamping is a parameter, not a separate normalization kind. Declare `clip` on
+> `minmax` and `log_scaled`. Other kinds do not accept it. For a bounded linear
+> transform, use `minmax` with `clip: true`.
 
 Normalisation must be part of the observation schema hash.
 
@@ -1270,11 +1264,8 @@ phases and evaluation order").
 end-of-transition invariant net — before it, an effect's `bar.*` write could carry a meter
 past its declared bounds into terminal/reward/observation reads. The per-write clamps
 (`action_executor`, `affordance_engine`, and the per-rule VTC clamps) clamp only the rows of
-the agents whose action made the write (2026-10-31, S1: they clamped every row, so one world's
-interaction clamped another world's overshoot before its depletion instead of after) and are retained
-deliberately (PDR-0014 B3 / PDR-0015): a mid-tick ceiling is semantic — a 0.5 ceiling with
-`passive: 0.01` reads back 0.49, not 0.5 — and those sites die only when their write paths
-migrate into VTC action writes, not before.
+the worlds where the write occurred. The per-write clamp takes effect before later
+operations in the same tick. A 0.5 ceiling followed by `passive: 0.01` reads back as 0.49.
 
 ### 11.5 Remaining Phase 2 capabilities
 
@@ -2760,7 +2751,6 @@ This would make VFS teachable and debuggable.
 
 ### Documentation
 
-- `docs/architecture/VFS.md` (this document — formerly `vfs.md`, promoted 2026-08-24 per PDR-0118)
 - `internal/docs/architecture-archive/vfs-current-implementation.md` — implementation overview, accurate
   per the 2026-08-24 audit except its access-control and `agent_private` claims
 - `internal/docs/architecture-archive/REVIEW-2026-08-24-vfs-implementation-vs-spec.md` — the two-auditor

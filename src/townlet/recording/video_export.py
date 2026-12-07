@@ -143,7 +143,7 @@ def _encode_video_ffmpeg(frames_dir: Path, output_path: Path, fps: int = 30, spe
             stderr=subprocess.DEVNULL,
             check=True,
         )
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except subprocess.CalledProcessError, FileNotFoundError:
         logger.error("ffmpeg not found. Please install ffmpeg.")
         return False
 

@@ -169,7 +169,7 @@ def _ffmpeg_available() -> bool:
             check=True,
         )
         return True
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except subprocess.CalledProcessError, FileNotFoundError:
         return False
 
 

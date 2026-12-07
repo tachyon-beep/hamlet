@@ -36,11 +36,9 @@ if TYPE_CHECKING:
 def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservationEncoder:
     """Assemble the live compact token encoder for one environment.
 
-    One publisher per token type with capacity > 0 (PDR-0076: dispatch on the compiled
-    type, never on a name); a type with slots and no publisher is a refusal inside
-    :class:`TokenObservationEncoder`, not a skip. Everything here is derived from the
-    COMPILED artifact — capacities, slot bindings and their order — never from runtime
-    counts.
+    Select publishers by compiled token type, not by the names of individual declarations.
+    Every type with slots needs a publisher. Capacities, slot bindings and their order
+    come from the compiled artifact, not from runtime counts.
     """
     spec = env.token_spec
     compact_layout = spec.compact_layout()
@@ -177,9 +175,8 @@ def _owner_slot_capacity(env: VectorizedHamletEnv) -> int:
 class TokenObservationEncoder:
     """The environment's live compact observation encoder.
 
-    Dispatches one publisher per token type (PDR-0076: dispatch on type, never a name
-    to match) over the compiled TokenSpec's serialization layout. ``variable_element``
-    slots are filled by up to two publishers: the registry half (global/agent-scope
+    Dispatches publishers by token type over the compiled TokenSpec's serialization layout.
+    ``variable_element`` slots are filled by up to two publishers: the registry half (global/agent-scope
     exposed variables) and the item-arena half (item-profile state), split by
     :func:`_split_variable_element_slots`.
 
@@ -202,8 +199,7 @@ class TokenObservationEncoder:
             if token_type.capacity > 0 and token_type.type_name not in self._publishers:
                 raise ValueError(
                     f"Token type {token_type.type_name!r} has capacity {token_type.capacity} but no publisher.\n"
-                    "  Rule: one publisher per token type (PDR-0076) — a type with slots and no filler is a "
-                    "lying observation, not a skip."
+                    "  Every token type with nonzero capacity requires at least one publisher."
                 )
         # Cross-publisher slot disjointness (review Minor-6): where one type carries
         # several publishers (variable_element), their slot sets must be disjoint —

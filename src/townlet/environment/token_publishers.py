@@ -451,7 +451,7 @@ class SelfTokenPublisher:
 class MeterTokenPublisher:
     """`meter` (static, one slot per declared meter): compact live value block.
 
-    `environment.yaml` range_type is the sole value-transform authority (PDR-0134).
+    `environment.yaml` range_type is the sole value-transform authority.
     Its same-kind NormalizationSpec drives the shared compiled normalizer, while the
     compiled positional context carries the kind and parameters attached by the network.
     """

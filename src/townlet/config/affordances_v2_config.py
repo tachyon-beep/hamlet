@@ -40,7 +40,7 @@ class TimeWindowConfig(BaseModel):
     end: int = Field(ge=1, le=28, description="Closing hour (1-28, can exceed 24 for overnight)")
 
     @model_validator(mode="after")
-    def validate_time_order(self) -> "TimeWindowConfig":
+    def validate_time_order(self) -> TimeWindowConfig:
         """Ensure start < end (except for overnight windows)."""
         # Allow overnight windows (e.g., 22-6 becomes 22-30)
         # This is validated at a higher level if needed
@@ -58,7 +58,7 @@ class OpeningHoursConfig(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validate_schedule_required_when_enabled(self) -> "OpeningHoursConfig":
+    def validate_schedule_required_when_enabled(self) -> OpeningHoursConfig:
         """If enabled=true, schedule must not be empty."""
         if self.enabled and not self.schedule:
             raise ValueError(
@@ -114,7 +114,7 @@ class AffordanceParamConfig(BaseModel):
         description=(
             "How an INTERACT resolves: instant (one tick), multi_tick (accumulates over duration_ticks), "
             "one member of the closed vocabulary in townlet.config.interaction_type; "
-            "required, no default — it is a behavioural parameter (PDR-0047)."
+            "required because it determines runtime behaviour."
         ),
     )
     duration_ticks: int | None = Field(
@@ -133,7 +133,7 @@ class AffordanceParamConfig(BaseModel):
         return {meter_name: require_float32(amount, field=f"affordance meter cost {meter_name!r}") for meter_name, amount in costs.items()}
 
     @model_validator(mode="after")
-    def validate_interaction_semantics(self) -> "AffordanceParamConfig":
+    def validate_interaction_semantics(self) -> AffordanceParamConfig:
         """Lightweight validation of interaction_type/duration_ticks compatibility."""
 
         interaction = self.interaction_type
@@ -147,7 +147,7 @@ class AffordanceParamConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def validate_interaction_stages(self) -> "AffordanceParamConfig":
+    def validate_interaction_stages(self) -> AffordanceParamConfig:
         """Refuse declarations that no selected runtime path can execute."""
         valid_stages = {"on_start", "per_tick", "on_completion", "on_early_exit", "on_failure"}
         provided_stages = set(self.interactions.keys())

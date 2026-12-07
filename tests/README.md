@@ -389,7 +389,7 @@ uv run pytest -m gpu
 
 ### There is no `slow` marker
 
-Every collected test runs in the default `uv run pytest`. The suite used to carry a `slow` marker on four integration files, deselected by `-m "not slow"` in the default addopts; the three "slow" files ran their 31 tests in ~35s, and the marker hid 33 failing tests from every gate reading for weeks (`hamlet-a0832f9004`, `hamlet-6f98e38a36`, `PDR-0062`). A deselect count with no disposition attached is an unread part of the gate — do not reintroduce one.
+Default `uv run pytest` does not deselect tests by marker. If you run a filtered suite, report what was deselected.
 
 ### Run with Coverage
 ```bash

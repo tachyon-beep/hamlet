@@ -55,7 +55,7 @@ class RecordingConfig(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_criteria_required_when_enabled(self) -> "RecordingConfig":
+    def validate_criteria_required_when_enabled(self) -> RecordingConfig:
         """An enabled recorder must declare how it selects episodes."""
         if self.enabled and self.criteria is None:
             raise ValueError(

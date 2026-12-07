@@ -1,7 +1,7 @@
 # Townlet — High-Level Design
 
 Document date: 2026-08-24
-Status: **Current** (reviewed 2026-08-24) — part of the six-document HLD set (PDR-0118).
+Status: **Current** (reviewed 2026-08-24) — part of the six-document HLD set.
 
 This is the top of the architecture tree. It is the reset artifact after the 2026 recovery:
 the prior `docs/architecture/` corpus (~16 top-level documents plus an `hld/` tree, most of it
@@ -28,7 +28,7 @@ move a category of "you must write Python for this" into "you can declare this."
 **The design test**: *can a designer express this in a config pack?* If the answer is "only by
 editing Python", that is a product defect, not a shortcut — and it is the defect worth fixing,
 not the symptom that surfaced it. Prefer declarative surface over engine special-casing, even
-when the special case is smaller. Corollary (PDR-0045): **never branch on a variable's name.**
+when the special case is smaller. **Never branch on a variable's name.**
 The engine holds a *role*; the author binds the *referent*. `drive_as_code.py` declaring
 `money_bar: str` as required-with-no-default is the in-tree model of that rule.
 
@@ -174,21 +174,12 @@ their roles. A digest in the artifact is not necessarily a checkpoint gate.
 
 ## 6. Files are transport; declarations are the unit
 
-**Decided, not yet implemented** (PDR-0117). The pack layout today mandates 16 distinct
-filenames, hardcoded across the compiler's parse/preflight front end and its error strings.
-Filenames carry no information the content does not already carry: No-Defaults plus
-`extra="forbid"` make every declaration self-identifying.
+The compiler discovers wrapped YAML declarations throughout the pack without mandating
+specific filenames. Pack and level scope determine where declarations are valid. Required
+declarations and merge rules come from the registered families, and collisions name both
+source locations.
 
-The direction: the compiler globs the pack (subfolders included), parses every YAML document
-against the closed typed schemas, and merges into one compiled profile — "whatever files are
-available, we'll compile into a single profile." Filenames become authoring **convention**,
-never semantics. "Required file" becomes "required declaration". Merge and override are by
-declared id with loud collision refusal naming both declaring files. Determinism is preserved by
-canonical merge order (sorted paths) so `config_hash` stays stable, and per-declaration
-file:line provenance must survive into diagnostics.
-
-Until that lands, `UAC.md` §3 documents the current filename convention as what the shipped
-compiler expects, and `COMPILER.md` marks the front end as the surface slated to change.
+See [declaration discovery](../config-schemas/declarations.md) for the authoring contract.
 
 ---
 
@@ -214,7 +205,7 @@ Supporting, and authoritative in their lanes:
   each file already flags.
 - `README.md` — current, honest status. **Authoritative over any document in this set** on
   what ships.
-- `docs/vision.md`, `internal/docs/product/decisions/` — product framing and decision record.
+- `docs/vision.md` — product framing.
 - `internal/docs/architecture-archive/` — the pre-2026-08-24 corpus. Historical record; internal links
   may dangle. Cite for history, never as evidence that something is implemented.
 
@@ -245,14 +236,14 @@ as one design unit.
 
 **Intent, not built** (from README, stated plainly because older docs blur the line): BAC layers
 1 and 3; one standard compiler for both halves of an experiment (`CompiledBrain` exists only in
-docs); a second demonstrator that varies the domain rather than the substrate; the
-deployment/export path (`hamlet-0cdb8a6d1a`); and PDR-0117 discovery-merge.
+docs); a second demonstrator that varies the domain rather than the substrate; and the
+deployment/export path (`hamlet-0cdb8a6d1a`).
 
 **Authored, learning contrast unmeasured.** The Low Energy Delirium pair ships a multiplicative
 drive in L0_0 and an additive drive with low-energy curiosity suppression in L0_5. Scripted
 checks exercise the mechanism and survival, not learned behaviour. The lean learning check
 (#8) is still pending.
 
-**A note on CI.** The gates that hold on `project-recovery*` branches are run locally, by hand —
-no workflow has ever run on `project-recovery`. `main` carries the
-recovery and its nightly is green; between merges `main` trails the branch by design.
+**A note on CI.** Lint, Tests and Config Validation run on every pull request and on pushes to
+`main` and `release-*` branches; the full suite also runs nightly. CI has no GPU, so the CUDA tests
+run locally before each merge. Work reaches `main` through pull requests.

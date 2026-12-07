@@ -49,7 +49,7 @@ class ReplayManager:
     Loads episode data from disk and provides step-by-step playback control.
     """
 
-    def __init__(self, database: "DemoDatabase | Path", recordings_base_dir: Path, *, run_id: str, lane: int):
+    def __init__(self, database: DemoDatabase | Path, recordings_base_dir: Path, *, run_id: str, lane: int):
         """Initialize replay manager.
 
         Args:

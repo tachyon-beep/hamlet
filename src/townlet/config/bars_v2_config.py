@@ -56,7 +56,7 @@ class MeterBoundsConfig(BaseModel):
     lethal_max: bool = Field(description="Death if reaches max")
 
     @model_validator(mode="after")
-    def validate_bounds_order(self) -> "MeterBoundsConfig":
+    def validate_bounds_order(self) -> MeterBoundsConfig:
         """Ensure min < max."""
         if self.min >= self.max:
             raise ValueError(f"bounds.min ({self.min}) must be < bounds.max ({self.max}). " f"Got reversed or equal bounds.")
@@ -88,7 +88,7 @@ class MeterConfig(BaseModel):
     bounds: MeterBoundsConfig = Field(description="Value bounds and lethality")
 
     @model_validator(mode="after")
-    def validate_initial_in_bounds(self) -> "MeterConfig":
+    def validate_initial_in_bounds(self) -> MeterConfig:
         """Ensure initial value is within [min, max]."""
         if not (self.bounds.min <= self.initial <= self.bounds.max):
             raise ValueError(
@@ -122,7 +122,7 @@ class CascadeParamConfig(BaseModel):
     strength: float = Field(description="Damage rate (0.0 = explicit disable)")
 
     @model_validator(mode="after")
-    def validate_not_self_cascade(self) -> "CascadeParamConfig":
+    def validate_not_self_cascade(self) -> CascadeParamConfig:
         """Source and target must be different meters."""
         if self.source == self.target:
             raise ValueError(

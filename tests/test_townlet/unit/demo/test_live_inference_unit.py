@@ -259,7 +259,7 @@ def test_build_agent_telemetry_payload_uses_episode_index(live_server: LiveInfer
     assert telemetry["episode_index"] == 0
 
 
-# --- Presentation is declared, never inferred (hamlet-0dd4ac24d9, PDR-0025) -------------------
+# --- Presentation is declared, never inferred ---------------------------------------------
 
 
 def _compile_for(server: LiveInferenceServer, level: str = "L0_test") -> None:

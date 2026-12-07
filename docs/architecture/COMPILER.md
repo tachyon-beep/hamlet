@@ -1,7 +1,7 @@
 # The Universe Compiler
 
 Document date: 2026-08-24; authoring front end updated 2026-10-01.
-Status: Part of the six-document HLD set (PDR-0118). The declaration-store Cut A sections below
+Status: Part of the six-document HLD set. The declaration-store Cut A sections below
 supersede the old filename/loading account; Cut B uses the single canonical variables family. Other architectural descriptions retain their
 original date; this update does not certify full compiler or runtime completeness.
 
@@ -227,16 +227,8 @@ schedule from the declarations. A stored product or digest that disagrees is ref
 Transition schedules and history-ring requirements are rebuilt without storing a second copy.
 See `HLD.md` §5.2 for the gate and stamp distinction.
 
-A rough edge README records here is **fixed**: README §Known rough edges (stamped 2026-08-20)
-describes agent-profile packs compiling green while their cache artifact silently fails to
-serialize. That was repaired the next day — commit `03764c6b` (2026-08-21,
-`hamlet-a141ab5db3` / `hamlet-cbb747a51e`): agent profiles now serialize
-(`compiled.py:_serialize_profile`), the field is typed `CompiledGlobalProfile | None`, and a
-failed cache write **fails the compile** instead of downgrading to a hidden log warning.
-Re-verified empirically 2026-08-24 on `configs/trial_o_bidding_blind` (non-null
-`agent_profile`), and again 2026-09-02 on `configs/test/vfs_bar_access` after that trial
-pack was deleted (`PDR-0142`): a non-null `agent_profile` compiles and writes
-`.compiled/universe-<level>.msgpack`.
+Compiled artifacts serialize the agent profile when present. A cache write failure fails
+compilation instead of merely logging a warning.
 
 ---
 
@@ -298,9 +290,8 @@ scope, compact `start`/`end` and network-boundary `fixed_start`/`fixed_end`); `v
 compiles and discards, so `.compiled/` never appears. Every CLI refusal exits 1 with a
 `[CODE] file:line - message` diagnostic, never a traceback. `scripts/validate_compiler_cli.py` iterates every pack in `configs/`.
 
-The CLI is wired into CI via `.github/workflows/config-validation.yml`. **Caveat: no workflow
-has ever run on `project-recovery`** — the gates that actually
-hold on the recovery branches are run locally, by hand.
+The CLI is wired into CI via `.github/workflows/config-validation.yml`, which runs on every pull
+request and on pushes to `main` and `release-*` branches.
 
 ### Testing
 
@@ -343,8 +334,7 @@ DTO. The period must be finite, positive and integral; inactive levels remain ex
 Invalid targets and duplicated coupled clock facts fail with their origins. This is a narrow
 front-end reference, not a redesign of runtime clocks.
 
-See [the full authoring contract](../config-schemas/declarations.md) and
-PDR-0117.
+See [the full authoring contract](../config-schemas/declarations.md).
 
 ### Remaining boundaries
 

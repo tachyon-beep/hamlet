@@ -33,7 +33,7 @@ class TensorReading:
     data: bytes
 
     @classmethod
-    def capture(cls, value: torch.Tensor) -> "TensorReading":
+    def capture(cls, value: torch.Tensor) -> TensorReading:
         value = value.detach().cpu().contiguous()
         return cls(value.dtype, tuple(value.shape), value.reshape(-1).view(torch.uint8).numpy().tobytes())
 
@@ -56,7 +56,7 @@ class StepReading:
     _sealed_rows: tuple[Mapping[str, Any], ...]
 
     @classmethod
-    def capture(cls, env: VectorizedHamletEnv, result: tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]) -> "StepReading":
+    def capture(cls, env: VectorizedHamletEnv, result: tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict[str, Any]]) -> StepReading:
         accepted = env._world_accepted
         if accepted is None:
             raise ValueError("step receipt requires an accepted ENV episode")

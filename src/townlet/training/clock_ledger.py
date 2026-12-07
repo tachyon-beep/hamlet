@@ -42,7 +42,7 @@ class ClockLedger:
         if self.predictor_consumed_minibatches + self.predictor_dropped_rows > self.predictor_admitted_rows:
             raise ValueError("Population predictor consumed or dropped more rows than were admitted")
 
-    def advance(self, **increments: int) -> "ClockLedger":
+    def advance(self, **increments: int) -> ClockLedger:
         """Apply nonnegative deltas without mutating a previously published reading."""
         names = {field.name for field in fields(self)}
         if increments.keys() - names:

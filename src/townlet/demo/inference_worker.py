@@ -69,7 +69,7 @@ def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, P
     def exit_with_parent() -> None:
         try:
             connection.recv()
-        except (EOFError, OSError):
+        except EOFError, OSError:
             pass
         os._exit(0)
 

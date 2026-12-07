@@ -1410,9 +1410,6 @@ class DemoRunner:
         logger.info(f"Database: {self.db_path}")
         logger.info(f"Checkpoints: {self.checkpoint_dir}")
 
-        # PDR-002: No-defaults validation done automatically by config DTOs
-        # All required parameters validated at load time
-
         # Initialize training components
         # v2.1: device is an infrastructure concern (no-defaults exemption).
         if torch.cuda.is_available():

@@ -1,7 +1,7 @@
 # Strata — the space subsystem
 
 Document date: 2026-08-24
-Status: **Current** (reviewed 2026-08-24) — part of the six-document HLD set (PDR-0118).
+Status: **Current** (reviewed 2026-08-24) — part of the six-document HLD set.
 
 Strata declares **space**: what kind of it exists, how it connects, what happens at its edges,
 how far apart two things are, and how position enters the observation tensor. It is the smallest
@@ -288,9 +288,8 @@ Today's taxonomy cannot express that: `SubstrateConfig.type` is a closed enum (`
 the same kind. The generalization the proposal implies is a **per-dimension declaration model**
 — each dimension declares its kind (`discrete` | `continuous`), extent or range, and boundary
 mode — under which the current types become special cases (a grid is all-discrete, a continuous
-space all-continuous, aspatial zero dimensions). That is consistent with the
-declare-don't-hardcode ethos and the spirit of PDR-0117: the *shape* of space becomes a
-declaration, not a menu entry.
+space all-continuous, aspatial zero dimensions). The proposal would let authors describe the
+shape of space directly instead of selecting a predefined substrate family.
 
 An elevator would also require support for authored position writes, which
 the current action and effect schemas do not provide.

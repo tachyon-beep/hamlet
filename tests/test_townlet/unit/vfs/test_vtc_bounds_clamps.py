@@ -9,10 +9,9 @@ its declared bounds with nothing between it and terminal/reward/observation read
 These rules make the phase real: one compiled bounds rule per declared meter, sourced
 from `bars.*.bounds`, executed at the already-scheduled `clamp_and_validate` slot.
 
-The per-write clamps (VTC rule clamps, and the environment-level ceilings retained by
-PDR-0014 B3 / PDR-0015) are NOT replaced by this phase — they are mid-tick write
-contracts with different semantics (a ceiling applied before the passive tick reads
-back 0.49, not 0.5). This phase is the end-of-transition invariant net.
+This phase enforces bounds at the end of a transition. It does not replace VTC rule
+clamps or environment ceilings applied mid-tick. For example, applying a 0.5 ceiling
+before passive depletion of 0.01 yields 0.49.
 """
 
 import pytest
@@ -28,7 +27,7 @@ from townlet.vfs.transition_schedule import (
 )
 
 
-def _empty_schedule_with_bounds(program: "vtc.VTCBoundsClampProgram") -> VTCTransitionSchedule:
+def _empty_schedule_with_bounds(program: vtc.VTCBoundsClampProgram) -> VTCTransitionSchedule:
     return VTCTransitionSchedule(
         phase_graph=TransitionPhaseGraph.default(),
         action_write_program=vtc.VTCActionWriteProgram(writes=(), symbols={}),

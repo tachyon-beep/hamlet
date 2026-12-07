@@ -100,10 +100,10 @@ def _open_existing(path: Path, *, check_same_thread: bool) -> sqlite3.Connection
 
 
 def _locked[Result, **Parameters](
-    method: Callable[Concatenate["DemoDatabase", Parameters], Result],
-) -> Callable[Concatenate["DemoDatabase", Parameters], Result]:
+    method: Callable[Concatenate[DemoDatabase, Parameters], Result],
+) -> Callable[Concatenate[DemoDatabase, Parameters], Result]:
     @wraps(method)
-    def call(self: "DemoDatabase", /, *args: Parameters.args, **kwargs: Parameters.kwargs) -> Result:
+    def call(self: DemoDatabase, /, *args: Parameters.args, **kwargs: Parameters.kwargs) -> Result:
         with self._lock:
             return method(self, *args, **kwargs)
 
@@ -799,7 +799,7 @@ class DemoDatabase:
         self._initialize(db_path, inspection=None)
 
     @classmethod
-    def open_for_training(cls, db_path: Path, *, inspection: TrainingDatabaseInspection) -> "DemoDatabase":
+    def open_for_training(cls, db_path: Path, *, inspection: TrainingDatabaseInspection) -> DemoDatabase:
         """Open the inspected sinks while still holding the run writer locks."""
         db = cls.__new__(cls)
         db._initialize(db_path, inspection=inspection)

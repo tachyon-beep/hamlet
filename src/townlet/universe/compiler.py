@@ -297,7 +297,7 @@ class UniverseCompiler:
     def _resolve_presentation(self, raw: RawConfigsV21, source_map: SourceMap) -> None:
         """Stage 5 – a presentation entry must name a meter or affordance the pack declares.
 
-        Presentation is observer-only (PDR-0025): it rides on the artifact so the observer reads
+        Presentation is observer-only: it rides on the artifact so the observer reads
         one vocabulary, but it enters no semantic hash. Resolving its references here is what
         makes a declaration for something the universe lacks a located compile refusal rather
         than a key the frontend silently ignores.
@@ -503,8 +503,7 @@ class UniverseCompiler:
             effect_metadata,
             compiled_vfs_profiles,
             vfs_variables,
-            # The EFFECTIVE brain for this level (PDR-0027 selection, same as stage 8);
-            # it also decides whether the indistinguishability check applies.
+            # The level's effective brain determines whether the token identity check applies.
             brain,
             enabled_affordances=level.curriculum.curriculum.enabled_affordances,
             level_name=level_name,
@@ -888,5 +887,5 @@ class UniverseCompiler:
                 check=True,
             )
             return result.stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
+        except OSError, subprocess.CalledProcessError:
             return "unknown"

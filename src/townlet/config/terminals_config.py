@@ -22,7 +22,7 @@ class TerminalConditionsConfig(BaseModel):
     conditions: list[TerminalConfig] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def unique_ids(self) -> "TerminalConditionsConfig":
+    def unique_ids(self) -> TerminalConditionsConfig:
         ids = [condition.id for condition in self.conditions]
         if len(set(ids)) != len(ids):
             raise ValueError("Duplicate authored terminal id")

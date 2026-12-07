@@ -10,7 +10,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from townlet.environment.vectorized_env import VectorizedHamletEnv
 
 
-def _expected_observation_dim(env: "VectorizedHamletEnv") -> int:
+def _expected_observation_dim(env: VectorizedHamletEnv) -> int:
     """Helper to use compiled metadata for observation dimension."""
 
     return env.metadata.observation_dim

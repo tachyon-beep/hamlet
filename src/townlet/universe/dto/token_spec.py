@@ -226,7 +226,7 @@ DESCRIPTOR_BLOCK_WIDTH: Final[int] = len(DESCRIPTOR_BLOCK_FEATURES)
 # --------------------------------------------------------------------------- payload schemas
 
 #: The meter surface is deliberately narrower than the general VFS vocabulary: every
-#: member is bounded and fits VALUE_BLOCK_WIDTH (PDR-0134).
+#: member is bounded and fits VALUE_BLOCK_WIDTH.
 METER_NORMALIZATION_KIND_VOCABULARY: Final[tuple[str, ...]] = (
     "minmax",
     "log_scaled",
@@ -1024,8 +1024,8 @@ def require_exposure_normalization(subject: TokenSubject, spec: NormalizationSpe
             f"{' (clip: false)' if kind in _RANGE_KINDS else ''}.\n"
             "  Rule: a value feature entering a token must come from a bounded normalization kind "
             f"({sorted(_BOUNDED_KINDS)}) or a range kind ({sorted(_RANGE_KINDS)}) with clip: true "
-            "(spec §1, boundedness is certified at exposure). Unbounded values saturate LayerNorm "
-            "and read as perpetual novelty to RND (PDR-0016).",
+            "(boundedness is checked at exposure). Unbounded values can saturate LayerNorm "
+            "and make RND reward persistent drift as novelty.",
             related=None,
         )
     _require_normalization_float32(subject, spec)
@@ -1046,9 +1046,7 @@ def require_position_rank(rank: int, *, substrate_type: str) -> int:
             ErrorCode.TOKEN_SPEC,
             _STRATUM_SUBJECT,
             f"Substrate '{substrate_type}' has position rank {rank} > MAX_POSITION_RANK = {MAX_POSITION_RANK}.\n"
-            "  Rule: position payloads pad to the engine constant MAX_POSITION_RANK (spec §1). This is a "
-            "deliberate capability contraction for GridND's 4–100D range; raising the constant breaks "
-            "every checkpoint and is a superseding PDR, not a config change.",
+            "  Token positions use a fixed-width payload. Declare a substrate with rank at most MAX_POSITION_RANK.",
             related=None,
         )
     return rank

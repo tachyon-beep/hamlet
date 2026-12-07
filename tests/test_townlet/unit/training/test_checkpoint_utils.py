@@ -137,12 +137,7 @@ def test_attach_universe_metadata(compiled_universe) -> None:
 
 
 def test_assert_checkpoint_identity_composes_all_legs(compiled_universe) -> None:
-    """WS-1 task 5: the single identity gate both checkpoint consumers route through.
-
-    `config_hash_warning` is deliberately gone (PDR-0022): a warning is the silent
-    acceptance the Provenance-integrity guardrail forbids. The composed chain is
-    format version → vfs_hash → dimensions/content hashes → pack hashes → primary_level.
-    """
+    """The shared checkpoint identity gate rejects mismatches instead of only warning."""
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
     attach_universe_metadata(checkpoint, compiled_universe)
 

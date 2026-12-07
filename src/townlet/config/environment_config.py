@@ -65,20 +65,17 @@ MeterRangeType = Annotated[
     MeterRangeMinMax | MeterRangeLogScaled | MeterRangeCyclicalSinCos | MeterRangeBinary,
     Discriminator("kind"),
 ]
-"""A meter token's complete bounded two-lane observation type (PDR-0134).
+"""A meter token's complete bounded two-lane observation type.
 
 Four members, tagged by the normalization kind's own name. Each member carries its own
-required parameters and omitting one is a compile error (`PDR-0052`).
+required parameters. Omitting one is a compile error.
 
 The `minmax` and `log_scaled` members take their `min`/`max` from the meter's declared
-`bars.yaml` bounds rather than restating them — `PDR-0016` made bounds and normalization one
-feature, so the declaration that ceilings the runtime also scales the observation. Every
-other member's parameters are declared inline, because no other member's parameters are
-implied by anything already written down.
+`bars.yaml` bounds rather than restating them. The same bounds constrain runtime values
+and scale the observation. Other members declare their parameters inline.
 
 `cyclical_sin_cos` uses both fixed value lanes; the other members use lane 0. Kinds that
-are unbounded, batch-coupled, or require more than two lanes are deleted from the meter
-surface rather than accepted and translated (`PDR-0134`).
+are unbounded, batch-coupled, or require more than two lanes are not valid meter types.
 """
 
 

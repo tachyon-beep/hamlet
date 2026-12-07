@@ -1,8 +1,7 @@
 """Presentation is declared, not inferred: the `presentation.yaml` DTO.
 
-Observer-only surface (PDR-0025): a pack MAY declare how a meter or affordance is shown. The
-compiler never reads it and it enters no compiled hash. Everything present is explicit — an
-entry that is declared declares all of its fields.
+A pack may declare how a meter or affordance is shown. The compiler validates the
+optional declaration, but it enters no semantic hash. Each entry must specify all its fields.
 """
 
 from __future__ import annotations

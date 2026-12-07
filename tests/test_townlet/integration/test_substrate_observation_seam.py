@@ -52,10 +52,7 @@ def test_rect_boundary_masks_use_each_axis_own_extent() -> None:
 
 
 def test_grid3d_type_literal_is_gone() -> None:
-    """`type: grid3d` never had a factory branch; the working 3-D path is
-    `type: grid` + `topology: cubic`. Zero-BC disposition: the dead literal
-    fails schema validation loudly instead of compiling toward a factory
-    crash (assessment §3; the fourth crash PDR-0035 carries)."""
+    """Use `type: grid` with `topology: cubic`. The schema rejects `type: grid3d`."""
     from pydantic import ValidationError
 
     from townlet.config.stratum_config import SubstrateConfig

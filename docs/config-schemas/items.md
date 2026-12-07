@@ -12,8 +12,8 @@
 > 2. The `item_profiles` examples show `{id, scope, type, initial_value, normalization}` at
 >    *profile* level. The real `ItemVFSProfileConfig` is `{profile_name, variables: [...]}` with
 >    per-variable `{name, type, initial_value, exposed_to}`.
-> 3. "Migration from Legacy" says items have no observations — **false since PDR-0075**:
->    exposed item variables are encoded in the `obs_item_slots` block.
+> 3. Contrary to "Migration from Legacy", exposed item state appears in `variable_element`
+>    tokens. Read the [variables schema](variables.md) for the current authoring contract.
 >
 > An author following this document hits a parse error that looks like a blocked capability
 > rather than a doc bug.
@@ -498,7 +498,7 @@ Items support all Effects commands:
 
 **spawn_effect**: Spawn persistent effect on agent
 ```yaml
-# Sibling-key grammar (PDR-0143): `spawn_effect: <effect_id>` with `target` and
+# Sibling-key grammar: `spawn_effect: <effect_id>` with `target` and
 # `intensity` as sibling keys, not a nested mapping. `CommandConfig` has no `duration`
 # key at all — an effect's own duration is declared on the effect, not the spawn command.
 - spawn_effect: "food_poisoning"
@@ -508,7 +508,7 @@ Items support all Effects commands:
 
 **spawn_item**: Spawn new item instance (e.g., broken tool drops scrap)
 ```yaml
-- spawn_item: scrap_metal        # item type id; sibling keys, never a nested mapping (PDR-0143)
+- spawn_item: scrap_metal        # Item type ID, not a nested mapping.
   position: "target.position"
 ```
 
@@ -520,7 +520,7 @@ Items support all Effects commands:
       - modify: "bar.health"
         value: "bar.health + 0.5"
     else:
-      - spawn_effect: "broken_item"  # sibling-key grammar (PDR-0143)
+      - spawn_effect: "broken_item"
         target: "self"
         intensity: 1.0
 ```
@@ -793,7 +793,7 @@ declarations:
       - if:
           condition: "item.durability <= 0"
           then:
-            # sibling-key grammar (PDR-0143): no `duration` key on CommandConfig
+            # sibling-key grammar: no `duration` key on CommandConfig
             - spawn_effect: "darkness"
               target: "self"
               intensity: 1.0
@@ -881,7 +881,7 @@ item_profiles:
             - modify: "item.charges"
               value: "item.charges - 1"
           else:
-            # sibling-key grammar (PDR-0143): no `duration` key on CommandConfig
+            # sibling-key grammar: no `duration` key on CommandConfig
             - spawn_effect: "empty_medkit"
               target: "self"
               intensity: 1.0
@@ -1042,7 +1042,7 @@ item_profiles:
       - if:
           condition: "item.charges > 0"
           then:
-            # sibling-key grammar (PDR-0143): no `duration` key on CommandConfig;
+            # The effect declaration sets the duration.
             # `target` and `intensity` are both required by `spawn_effect`.
             - spawn_effect: "powered"
               target: "self"

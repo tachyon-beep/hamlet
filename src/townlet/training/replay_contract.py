@@ -147,7 +147,7 @@ class ReplayPrefix:
             raise _ReplayPrefixStopError
 
 
-def _ordinary_serializer_cpu_only(owner: "ReplayCustody") -> bool | None:
+def _ordinary_serializer_cpu_only(owner: ReplayCustody) -> bool | None:
     """Return the location profile of the audited ordinary serializer, or decline it."""
     # An active Torch dispatch or function mode can intercept even exact native tensors.
     if torch._C._len_torch_dispatch_stack() or torch._C._len_torch_function_stack():
@@ -338,7 +338,7 @@ class ReplayCustody:
             self._push_action_dim(actions, width, size=size, prefix=prefix)
             if batch:
                 self._push_commit_metadata(batch, prefix=prefix)
-        except (_ReplayPrefixStopError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
+        except _ReplayPrefixStopError, ValueError, TypeError, AttributeError, KeyError, OverflowError:
             if prefix.unknown:
                 return self.device, (*prefix.values, *arguments, *retained)
             return None, tuple(prefix.values)
@@ -363,7 +363,7 @@ class ReplayCustody:
         prefix = ReplayPrefix(planning=True)
         try:
             self._serialized_validation(cast(Any, state), expected_obs_dim=cast(Any, expected_obs_dim), prefix=prefix)
-        except (_ReplayPrefixStopError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
+        except _ReplayPrefixStopError, ValueError, TypeError, AttributeError, KeyError, OverflowError:
             pass
         values: tuple[object, ...] = tuple(prefix.values)
         if prefix.unknown:

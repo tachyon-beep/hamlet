@@ -219,7 +219,7 @@ def test_green_call_r1_empty_experiment_name_refuses_at_the_declaration(tmp_path
 
 
 def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(tmp_path: Path) -> None:
-    """PDR-0045: WAIT was labelled passive because of its name; now the label follows what it declares."""
+    """Custom actions are classified by what they declare, regardless of their name."""
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: WAIT", "  - name: IDLE")
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: WAIT")

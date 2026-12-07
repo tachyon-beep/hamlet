@@ -6,7 +6,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-First public pre-release, version 0.1.0.
+Pre-release, version 0.2.0.
 
 - A universe compiler that turns a YAML config pack (variables, meters, affordances, effects,
   items, actions, arena, drive, terminals, brain and learner) into one frozen, hash-carrying
@@ -16,5 +16,7 @@ First public pre-release, version 0.1.0.
 - Declarative rewards (drive as code) with extrinsic, intrinsic and shaping terms.
 - DQN-family learners with feedforward, token-set and recurrent brains, checkpointing with
   exact resume, and a live Vue viewer.
+- Requires Python 3.14 or newer; built against PyTorch 2.15.
+- Training runs on CUDA when a GPU is present, and seeded runs repeat bit for bit on CPU and on CUDA.
 
 Development before this release is recorded in git history.

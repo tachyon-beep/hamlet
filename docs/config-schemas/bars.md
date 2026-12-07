@@ -10,7 +10,7 @@ ai_summary: |
 reading_strategy: |
   Read "Bounds are load-bearing" first if you are changing a ceiling — it is the
   section with runtime consequences. The field tables are reference.
-status: current as of 2026-08-12 (WS-1(e), PDR-0016)
+status: current as of 2026-08-12
 ---
 
 # `bars.yaml`
@@ -147,4 +147,3 @@ priced affordances permanently unaffordable.
 
 - `docs/config-schemas/variables.md` — VFS variables and their normalization specs
 - `docs/config-schemas/drive_as_code.md` — reward configuration (`drive.yaml`)
-- `PDR-0014`, `PDR-0015`, `PDR-0016` in `internal/docs/product/decisions/`
