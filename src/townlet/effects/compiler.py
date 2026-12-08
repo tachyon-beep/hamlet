@@ -56,8 +56,8 @@ class CommandCompiler:
 
         Args:
             namespace: The symbol table (``Namespace.of_registry`` over the compiled roster)
-            context: What the pipeline's runtime serves: ``INTERACTION_PIPELINE`` for an
-                affordance interaction, ``.with_item(ItemBinding.of_profile(p))`` for an item
+            context: What the pipeline's runtime serves: ``AFFORDANCE_PIPELINE`` for an
+                affordance interaction (an affordance-scope read is its own row), ``.with_item(ItemBinding.of_profile(p))`` for an item
                 interaction, ``EFFECT_PIPELINE`` (``.with_item(ANY_ITEM)`` when item-scoped) for an effect.
                 A bare variable is read and written in the pipeline's world by its declared
                 scope (S1: a world has one agent, so an agent variable is that agent's row

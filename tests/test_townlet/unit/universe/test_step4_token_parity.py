@@ -46,6 +46,8 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
         "test/legality_trade::L0_trade",
         "test/drive_recipes::L0_recipes",
         "test/drive_recipes::L1_potential",
+        "test/affordance_yield::L0_global",
+        "test/affordance_yield::L1_partial",
     ):
         del results[example]
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the frozen corpus.

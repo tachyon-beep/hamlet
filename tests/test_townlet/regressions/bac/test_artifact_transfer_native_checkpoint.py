@@ -98,7 +98,10 @@ def test_trained_native_rnd_checkpoint_transfers_only_learned_parameters(selecte
     assert artifact.provenance.next_episode == 2
     expected = dict(runner.population.q_network.named_parameters())
     assert artifact._parameters.keys() == expected.keys()
-    assert all(torch.equal(value, expected[key]) for key, value in artifact._parameters.items())
+    # A transfer artifact is CPU-resident by contract (transfer.py refuses non-CPU tensors);
+    # the trained network lives on the run's device. Bitwise equality is unchanged.
+    assert all(value.device.type == "cpu" for value in artifact._parameters.values())
+    assert all(torch.equal(value, expected[key].detach().cpu()) for key, value in artifact._parameters.items())
 
 
 def test_concurrent_native_loads_preserve_process_registrations(selected, monkeypatch):

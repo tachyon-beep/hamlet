@@ -1,0 +1,9 @@
+drive:
+  extrinsic:
+  - id: alive
+    kind: step
+    when: 'true'
+    value: bar.energy
+  shaping: []
+  intrinsic:
+    strategy: none

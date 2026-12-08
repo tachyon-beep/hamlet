@@ -292,7 +292,7 @@ class TestLoadByTypeKey:
         assert earlier_key < key
         assert not torch.equal(source[earlier_key], before[earlier_key])
         with pytest.raises(ValueError, match=rf"strict_complete.*{disposition}.*{re.escape(key)}"):
-            load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete")
+            load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete", same_slot_bindings=False)
         for key, tensor in target.state_dict().items():
             assert torch.equal(tensor, before[key]), key
 

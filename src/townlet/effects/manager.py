@@ -718,6 +718,7 @@ class EffectManager:
             spawn_depth = overrides.pop("spawn_depth", 0)
             effect_override = overrides.pop("effect", None)
             write_mask = overrides.pop("write_mask", None)
+            affordance_row = overrides.pop("affordance_row", None)
             if live is not None and write_mask is None:
                 write_mask = live
             elif live is not None:
@@ -749,6 +750,7 @@ class EffectManager:
                 substrate=spatial.substrate,
                 current_tick=self.current_step,
                 scheduler=self.scheduler,
+                affordance_row=affordance_row,
             )
 
             for cmd in item.commands:

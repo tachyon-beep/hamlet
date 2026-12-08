@@ -66,6 +66,7 @@ brain:
     token_embed_dim: 64
     aggregator:
       type: mean
+    slot_identity: none
   memory:
     type: lstm
     hidden_size: 256
@@ -93,7 +94,7 @@ def flat_brain(*, hidden, activation, dropout, layer_norm, head=None):
     )
 
 
-def token_brain(*, embed_dim, head_width, aggregator, memory=None, row_encoder=None):
+def token_brain(*, embed_dim, head_width, aggregator, memory=None, row_encoder=None, slot_identity="none"):
     return BrainConfig.model_validate(
         {
             "description": "Token Q-network fixture",
@@ -102,6 +103,7 @@ def token_brain(*, embed_dim, head_width, aggregator, memory=None, row_encoder=N
                 "row_encoder": {"mode": "linear"} if row_encoder is None else row_encoder,
                 "token_embed_dim": embed_dim,
                 "aggregator": aggregator,
+                "slot_identity": slot_identity,
             },
             "memory": {"type": "none"} if memory is None else memory,
             "head": {"type": "q", "hidden": [head_width]},

@@ -240,3 +240,32 @@ def test_runtime_definition_supports_same_closed_policy():
     assert declaration.writable_by == []
     with pytest.raises(ValidationError, match="engine read"):
         VariableDef(id="literal", scope="global", type="scalar", lifetime="persistent", readable_by=["agent"], writable_by=[], default=3.0)
+
+
+def test_affordance_scope_takes_one_initial_value_per_affordance():
+    declared = VariableDeclaration.model_validate(variable(scope="affordance", initial_value={"SLEEP": 1.0, "WORK": 22.5}))
+    assert declared.initial_value == {"SLEEP": 1.0, "WORK": 22.5}
+
+
+@pytest.mark.parametrize(
+    "changes,reason",
+    [
+        ({"scope": "agent"}, "only an affordance-scope scalar"),
+        ({"scope": "global"}, "only an affordance-scope scalar"),
+        ({"scope": "affordance", "type": "vec2f"}, "only an affordance-scope scalar"),
+        ({"scope": "affordance", "initial_value": {}}, "at least one affordance"),
+        ({"scope": "affordance", "initial_value": {"SLEEP": float("nan")}}, "affordance 'SLEEP' must be a finite number"),
+        ({"scope": "affordance", "initial_value": {"SLEEP": True}}, "affordance 'SLEEP' must be a finite number"),
+    ],
+)
+def test_per_affordance_initial_values_refuse_outside_their_contract(changes, reason):
+    payload = variable(**{"initial_value": {"SLEEP": 1.0}, **changes})
+    with pytest.raises(ValidationError, match=reason):
+        VariableDeclaration.model_validate(payload)
+
+
+def test_affordance_scope_exposes_only_a_scalar():
+    exposed = {"exposed_to": ["agent"], "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True}}
+    assert VariableDeclaration.model_validate(variable(scope="affordance", **exposed)).exposed_to == ["agent"]
+    with pytest.raises(ValidationError, match="only type scalar can be exposed"):
+        VariableDeclaration.model_validate(variable(scope="affordance", type="vec2f", initial_value=[0.0, 0.0], **exposed))

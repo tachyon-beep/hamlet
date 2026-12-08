@@ -118,8 +118,11 @@ class VariableDeclaration(BaseModel):
             )
         if bool(self.exposed_to) != (self.normalization is not None):
             raise ValueError(f"Variable '{self.id}' normalization is required exactly when exposed_to is nonempty")
-        if self.exposed_to and self.scope not in {VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.ITEM}:
-            raise ValueError(f"Variable '{self.id}' scope has no supported observation publisher")
+        if self.exposed_to and self.scope == VariableScope.AFFORDANCE and self.type != "scalar":
+            raise ValueError(
+                f"Variable '{self.id}' is an exposed affordance-scope {self.type}; an affordance-scope variable publishes "
+                "one scalar row per affordance, so only type scalar can be exposed"
+            )
         if self.exposed_to and self.scope != VariableScope.ITEM and self.type in {"bool", "vec2i", "vec3i", "vecNi", *_REFERENCE_TYPES}:
             raise ValueError(
                 f"Variable '{self.id}' registry observation publisher requires float32 storage; type '{self.type}' is unsupported"
@@ -172,6 +175,9 @@ class VariableDeclaration(BaseModel):
 
     def _validate_literal(self) -> None:
         value = self.initial_value
+        if isinstance(value, dict):
+            self._validate_per_affordance_literal(value)
+            return
         if value is None:
             if self.type not in _REFERENCE_TYPES:
                 raise ValueError(f"Variable '{self.id}' null initial_value is only valid for an unbound reference")
@@ -217,6 +223,24 @@ class VariableDeclaration(BaseModel):
 
         assert expected is not None
         check_shape(value, expected)
+
+    def _validate_per_affordance_literal(self, value: dict[Any, Any]) -> None:
+        """A mapping initial value: one declared starting value per affordance, keyed by affordance name.
+
+        Which keys a level needs is a cross-family fact (the level's affordances and its
+        deployment); the compiler checks it. Here only the shape of the mapping is checked."""
+        if self.scope != VariableScope.AFFORDANCE or self.type != "scalar":
+            raise ValueError(
+                f"Variable '{self.id}' initial_value is a mapping, which declares one value per affordance; only an "
+                f"affordance-scope scalar takes one (this is a {self.scope.value}-scope {self.type})"
+            )
+        if not value:
+            raise ValueError(f"Variable '{self.id}' per-affordance initial_value must name at least one affordance")
+        for key, entry in value.items():
+            if not isinstance(key, str) or not key:
+                raise ValueError(f"Variable '{self.id}' per-affordance initial_value keys must be affordance names; got {key!r}")
+            if isinstance(entry, bool) or not isinstance(entry, int | float) or not math.isfinite(entry):
+                raise ValueError(f"Variable '{self.id}' initial_value for affordance '{key}' must be a finite number; got {entry!r}")
 
 
 class VariablesConfig(BaseModel):

@@ -41,6 +41,8 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     # The drive recipe pack is a worked example outside the pinned corpus. Rewards R2b moved the
     # drive's terminal reward sites out of this table: they are checked where the drive is lowered.
     del table["test/drive_recipes"]
+    # The affordance-row fixture is a worked example outside the pinned corpus.
+    del table["test/affordance_yield"]
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the pinned corpus.
     for name in [name for name in table if name.startswith("test/meters_fixtures/")]:
         del table[name]

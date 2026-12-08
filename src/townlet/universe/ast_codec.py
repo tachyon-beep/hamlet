@@ -94,6 +94,7 @@ def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
             None if symbol.scope is None else symbol.scope.value,
             symbol.stored,
             symbol.element_rank,
+            symbol.own_row,
         ]
         for symbol in sorted(expr.reads, key=lambda symbol: symbol.spelling)
     ]
@@ -111,6 +112,7 @@ def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
             dict(context.locals),
             sorted(context.carries),
             context.draw_rows,
+            context.affordance_row,
         ],
         [origin, expr.origin.line, expr.origin.column, expr.origin.pointer],
     ]
@@ -141,7 +143,7 @@ def decode_expr(payload: Any, *, root: Path | None, field_name: str) -> Expr:
 
 def _decode_expr(payload: Any, root: Path | None) -> Expr:
     ast, kind, rows, reads, context, origin = _record(payload, 6, "checked expression")
-    label, scopes, meters, item, engine, locals_, carries, draw_rows = _record(context, 8, "read context")
+    label, scopes, meters, item, engine, locals_, carries, draw_rows, affordance_row = _record(context, 9, "read context")
     path, line, column, pointer = _record(origin, 4, "origin")
     origin_path = _stored_origin(path)
     item_profiles = None
@@ -152,8 +154,8 @@ def _decode_expr(payload: Any, root: Path | None) -> Expr:
         type=kind,
         rows=rows,
         reads=frozenset(
-            Symbol(SymbolKind(symbol_kind), name, type_, None if scope is None else VariableScope(scope), stored, rank)
-            for symbol_kind, name, type_, scope, stored, rank in (_record(read, 6, "read symbol") for read in reads)
+            Symbol(SymbolKind(symbol_kind), name, type_, None if scope is None else VariableScope(scope), stored, rank, own_row)
+            for symbol_kind, name, type_, scope, stored, rank, own_row in (_record(read, 7, "read symbol") for read in reads)
         ),
         context=ReadContext(
             label=label,
@@ -164,6 +166,7 @@ def _decode_expr(payload: Any, root: Path | None) -> Expr:
             locals=locals_,
             carries=frozenset(carries),
             draw_rows=draw_rows,
+            affordance_row=affordance_row,
         ),
         origin=Origin(origin_path if root is None else root / origin_path, line, column, pointer),
     )

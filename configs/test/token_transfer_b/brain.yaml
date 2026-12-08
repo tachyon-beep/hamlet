@@ -2,6 +2,7 @@ brain:
   description: token transfer fixture — drives encoder.type token_set (token-obs unit 3 Task 9, hamlet-fa6bb6da4a)
   encoder:
     type: token_set
+    slot_identity: none
     row_encoder:
       mode: linear
     token_embed_dim: 16

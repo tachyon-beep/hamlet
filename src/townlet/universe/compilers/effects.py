@@ -18,7 +18,15 @@ from townlet.effects.schema import CommandNode
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, locate
-from townlet.vfs.namespace import INTERACTION_PIPELINE, CommandSymbols, ExpressionSource, ItemBinding, Namespace, ReadContext
+from townlet.vfs.namespace import (
+    AFFORDANCE_PIPELINE,
+    INTERACTION_PIPELINE,
+    CommandSymbols,
+    ExpressionSource,
+    ItemBinding,
+    Namespace,
+    ReadContext,
+)
 from townlet.vfs.profiles import CompiledItemProfile
 from townlet.vfs.schema import VariableDef
 from townlet.world.expression.checked import Expr
@@ -251,7 +259,7 @@ def interaction_pipelines(
                 InteractionPipeline(
                     label=f"levels/{level_name}/affordances:{affordance.name}:{stage}",
                     location=affordance_key(level_name, position, stage),
-                    context=INTERACTION_PIPELINE,
+                    context=AFFORDANCE_PIPELINE,
                     commands=list(commands),
                 )
             )

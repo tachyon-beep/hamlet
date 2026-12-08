@@ -144,7 +144,7 @@ Representative, grouped by what they catch:
 | --- | --- |
 | declaration discovery / loading | Required-family, unknown/ambiguous document, duplicate identity, misplaced scope, escaping symlink, YAML syntax and typed-load diagnostics; see `error_codes.py` for the live codes |
 | reference resolution | `UAC-RES-VFS`, `UAC-RES-CASCADE`, `UAC-RES-ITEM`, `DAC-REF-001` … `DAC-REF-021` |
-| vocabulary agreement | `METER_VOCAB_MISMATCH`, `AFFORDANCE_VOCAB_MISMATCH`, `ENABLED_AFFORDANCES_INVALID` |
+| vocabulary agreement | `METER_VOCAB_MISMATCH`, `AFFORDANCE_VOCAB_MISMATCH`, `ENABLED_AFFORDANCES_INVALID`, `VARIABLE-AFFORDANCE-INITIAL` |
 | affordances & cascades | `AFFORDANCE_INVALID_METER`, `AFFORDANCE_OPENING_HOURS_MISSING`, `CASCADE_CYCLE`, `MODULATION_INVALID_REFERENCE` |
 | required declarations | `LEVEL_DRIVE_MISSING`, `LEVEL_DRIVE_EXTRINSIC_MISSING`, `LEVEL_DRIVE_INTRINSIC_MISSING` |
 | arena / substrate / temporal | `EXPRESSION-POSITION-ASPATIAL` (a position function on an aspatial substrate), `ARENA_INVALID`, `ARENA_PLACEMENT_ROSTER`, `ARENA_PLACEMENT_MODE`, `AFFORDANCE-POSITION-SUBSTRATE`, `SUBSTRATE_ACTION_INCOMPATIBLE`, `TEMPORAL_DAY_LENGTH_MISSING`, `MULTI_TICK_REQUIRES_TEMPORAL` |

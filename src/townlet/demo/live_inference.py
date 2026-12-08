@@ -24,6 +24,7 @@ from townlet.curriculum.factory import build_curriculum
 from townlet.demo.evaluation_view import DecisionStream, EvaluationRunView, ServingCuriosity, configure_policy, resolve_evaluation_view
 from townlet.demo.presentation import build_meter_metadata, presentation_payload
 from townlet.demo.run_identity import read_training_run
+from townlet.device import process_device
 from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.environment.viewer_world import ViewerWorld
@@ -146,10 +147,7 @@ class LiveInferenceServer:
         self.compiler = UniverseCompiler()
         self.compiled_universe: CompiledUniverse | None = None
 
-        if torch.cuda.is_available():
-            self.device = torch.device("cuda", torch.cuda.current_device())
-        else:
-            self.device = torch.device("cpu")
+        self.device = process_device()
         self.clients: set[WebSocket] = set()
 
         # Current checkpoint tracking
@@ -460,7 +458,9 @@ class LiveInferenceServer:
             self.env.semantic_execution_identity,
         )
         population_state = checkpoint["population_state"]
-        self.population.validate_observer_checkpoint(population_state, world=world)
+        policy = self.compiled_universe.exploration_policy_for_level(self.level_name)
+        curiosity_consumed = policy.strategy != "none" and self.evaluation_view.curiosity_initialization == "source_snapshot"
+        self.population.validate_observer_checkpoint(population_state, world=world, curiosity_consumed=curiosity_consumed)
         viewer_curriculum = build_curriculum()
         viewer_curriculum.initialize_population(self.population.num_agents)
         viewer_curriculum.validate_checkpoint_state(checkpoint["curriculum_state"])

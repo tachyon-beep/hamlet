@@ -183,9 +183,10 @@ def test_mc_dropout_is_explicit(tmp_path, monkeypatch, family):
         _refresh(session)
         network = session.population.q_network
         assert not network.training, "MC dropout must keep ordinary modules in eval"
-        for module in network.modules():
-            if isinstance(module, (torch.nn.Dropout, torch.nn.LSTM)):
-                assert module.training
+        dropouts = [module for module in network.modules() if isinstance(module, torch.nn.Dropout)]
+        # Every dropout, the recurrent family's inter-layer LSTM dropout included, is an nn.Dropout.
+        assert all(module.training for module in dropouts)
+        assert dropouts or family == "token_set"
         torch.rand(31 + 7 * i)
         sequence, reference = _draws(session, 8, reference)
         sequences.append(sequence)

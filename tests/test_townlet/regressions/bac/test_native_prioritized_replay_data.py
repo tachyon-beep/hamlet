@@ -325,7 +325,8 @@ def _native_identity_probe(config: Path, root: Path, *, fail: bool) -> None:
 
             def inject(receiver, name, value):
                 if receiver is owner and name == "actions":
-                    assert torch.equal(owner.observations[: saved["size_current"]], saved["observations"])
+                    # serialize() publishes CPU copies; the live buffer is on the run's device.
+                    assert torch.equal(owner.observations[: saved["size_current"]].cpu(), saved["observations"])
                     raise RuntimeError("native assignment fault after observations")
                 set_field(receiver, name, value)
 

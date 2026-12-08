@@ -44,6 +44,7 @@ brain:
     token_embed_dim: 32
     aggregator:
       type: mean
+    slot_identity: none
   memory:
     type: lstm
     hidden_size: 64
@@ -294,6 +295,12 @@ def test_subsequence_boundary_bootstraps_with_gamma_from_yaml(tmp_path, monkeypa
          not a fresh zero hidden state (the "zero" negative control must NOT match);
       4. both use_double_dqn branches are covered.
     """
+    # The closed form unrolls each row whole; the learner steps batched rows a tick at a time.
+    # On Ampere and later GPUs cuDNN computes LSTMs in TF32 by default, and the two call shapes
+    # then round apart by up to 3.2e-5 (measured, RTX 4060 Ti; 2.4e-7 in IEEE float32). This
+    # test pins semantics, not precision, so it runs the LSTM in IEEE float32 on every device
+    # and keeps the 1e-5 bound exact. No-op on CPU.
+    monkeypatch.setattr(torch.backends.cudnn.rnn, "fp32_precision", "ieee")
     name = f"bootstrap-{gamma}-{double}"
     pack = _make_pack(tmp_path, name, recurrent=True, gamma=gamma, double=double)
     population, updates = _run(pack, tmp_path / "out", monkeypatch, gammas=(gamma, other_gamma))

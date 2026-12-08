@@ -337,7 +337,10 @@ def prepare_transfer(
     if _parameter_digest(weights) != source.provenance.parameter_digest:
         raise ValueError("transfer parameter digest disagrees with the source publication")
     staged = copy.deepcopy(online)
-    parameters = load_token_network_state_by_type_with_policy(staged, weights, parameter_policy=parameter_policy)
+    # The layout hash covers slot-binding identity: equal layouts bind every slot to the same declaration.
+    parameters = load_token_network_state_by_type_with_policy(
+        staged, weights, parameter_policy=parameter_policy, same_slot_bindings=origin.layout_hash == target.layout_hash
+    )
     if any(not torch.isfinite(p).all().item() for p in staged.parameters()):
         raise ValueError("nonfinite staged transfer parameters")
     return PreparedTransfer(staged, parameters, target, heads)

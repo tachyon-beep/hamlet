@@ -142,8 +142,44 @@ contends with another world's (a world has one agent, so there is no "lower inde
 transition rule on affordance state advances a world's rows while that world's agent is
 active, and may read a global, which is its own world's value spread along that world's
 affordance rows. An affordance rule still may not read agent state. An effect cannot name
-affordance state (it is not in the effect schema), and an affordance variable has no
-observation publisher. Persistent save and restore carry every world's rows.
+affordance state (it is not in the effect schema). Persistent save and restore carry every
+world's rows.
+
+**Per-affordance initial values.** An affordance-scope `scalar` may declare its
+`initial_value` as a mapping keyed by affordance name, one value per affordance; the plain
+number form stays for a value every row shares:
+
+```yaml
+- id: yield_amount
+  scope: affordance
+  type: scalar
+  initial_value: {SLEEP: 1.0, WORK: 22.5}
+```
+
+The mapping is pack scope and each level lowers it onto its own affordance rows, so a reset
+writes every row its declared value. The compiler refuses (`VARIABLE-AFFORDANCE-INITIAL`, at
+the declaration) a key that names no affordance any level of the pack declares, and a level
+that deploys (`curriculum.enabled_affordances`) an affordance the mapping does not name. A
+row the level declares but neither deploys nor names is padding and holds `0.0`: its
+affordance is never placed, its commands never run and its token is absent. A mapping on any
+other scope or type fails at parse.
+
+**Reading an affordance row.** Inside an affordance's own pipeline, its interaction
+commands and its `available_when`, a bare affordance-scope id reads the row of the
+affordance being evaluated: one value per world, combinable with any other scalar
+(`bar.energy + yield_amount`). Delayed commands keep the row of the pipeline that scheduled
+them. That pipeline cannot write the row; affordance-scope state is written by a transition
+rule or an occupancy claim. Item interactions, effects, drive terms, terminals and global or
+agent expressions refuse a scalar read of it, and the refusal says where it can be read.
+
+**Exposure.** An affordance-scope `scalar` may declare `exposed_to: [agent]`. It publishes
+one `variable_element` row per affordance slot of the level, bound to the affordance token's
+own slot (`<id>[<affordance slot>]`). Each row reads its affordance's row of this world's
+storage, and is present exactly when its affordance token is: an undeployed affordance's row
+is absent, and under partial vision a row is hidden (presence and payload zeroed) whenever its
+affordance is. A row's static descriptor is the variable's, with that row's own declared
+initial value; the owner lanes carry no slot index. Vectors and tensors in affordance scope
+cannot be exposed.
 
 **References stay in their world.** An `agent_ref` in world w holds world w's agent or null
 (-1), and an `item_ref` an item row of world w or null: every write is checked, in every
@@ -172,15 +208,22 @@ absence is the contract, not a gap. A multi-agent world will be a new declared p
 **Token identity and the brain.** An exposed variable's token identity is its declared
 descriptor: scope, semantic type, normalization kind and bounds, dtype, lifetime, declared
 initial value, element count and tensor shape — never its name or slot. Two exposed
-variables equal in every one of those are one token to a permutation-invariant encoder, so
-when the level declares `brain.encoder.type: token_set`, the compiler refuses the pair
-with `[TOKEN-IDENTITY]` at the second declaration's `file:line`, naming the first. A
-`flat_mlp` encoder reads slots by position and compiles the same pack unchanged. The same rule, under the same brain
+variables equal in every one of those are one token to a permutation-invariant encoder with
+nothing per slot. When the level declares `brain.encoder.type: token_set` with
+`slot_identity: none`, the compiler refuses the pair with `[TOKEN-IDENTITY]` at the second
+declaration's `file:line`, naming the first. A `flat_mlp` encoder reads slots by position, and
+a `token_set` encoder with `slot_identity: learned` reads a learned embedding per static slot
+([brain](brain.md#slot-identity)). Both compile the same pack unchanged. The same rule, under the same brain
 gate, covers deployed affordances on an aspatial substrate (interaction type, duration,
 opening hours, reachable meter writes; with position lanes two affordances differ by where
-they are every episode, and an affordance outside `enabled_affordances` is padding) and
+they are every episode, and an affordance outside `enabled_affordances` is padding), the
+deployed rows of an exposed affordance-scope variable (each row is the variable's descriptor
+with that row's declared initial value: a uniform initial value, or equal mapped values,
+makes rows that refuse under `slot_identity: none`, naming both affordances; distinct
+initial values compile; `learned` gives each row its own embedding) and
 observable catalogued effects (scope, duration, reapply policy — not what the effect writes;
-an `observable: false` effect is never published). Every other token-spec refusal —
+an `observable: false` effect is never published). Effect slots are assigned at runtime and
+get no slot embedding, so twin effects refuse under `slot_identity: learned` too. Every other token-spec refusal —
 exposure rules (`[TOKEN-EXPOSURE]`), item or effect capacity (`[TOKEN-CAPACITY]`), and
 declared parameters that cannot enter a token (`[TOKEN-SPEC]`) — is a stage-7
 `CompilationError` located at the subject declaration, never a bare `ValueError`.
@@ -207,8 +250,8 @@ current runtime value, never its declared literal. There is no evaluation-mode o
 debug-logging setting; a `variables` declaration carrying `evaluation_mode` or
 `debug_logging` fails validation as an extra field.
 
-Global/agent registry variables and item-profile variables have token publishers. Other
-storage scopes do not acquire an observation publisher simply by entering the symbol table.
+Global, agent and affordance registry variables and item-profile variables have token
+publishers (an affordance-scope one publishes scalars only, one row per affordance).
 Unsupported exposure fails explicitly; private registry state must not reach ordinary
 observation rows. Existing held-item visibility and item-state locality limitations are
 separate runtime work, not repaired by this declaration cut.

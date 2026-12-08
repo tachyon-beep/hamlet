@@ -15,7 +15,7 @@ from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.raw_configs_v21 import CurriculumLevel
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
-from townlet.vfs.namespace import SymbolKind
+from townlet.vfs.namespace import Symbol, SymbolKind
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.vtc import expression_uses_draws
@@ -33,6 +33,9 @@ class Predicate:
     expression: Expr
     site: str
     uses_draws: bool
+    #: The slot of the affordance whose ``available_when`` this is (None for an action's
+    #: ``when``): an affordance-scope read is that affordance's row.
+    affordance_row: int | None
 
     def evaluate(
         self,
@@ -46,13 +49,7 @@ class Predicate:
     ) -> torch.Tensor:
         expr = self.expression
         frame = Frame(live.shape[0], ())
-        reads = {
-            read.spelling: (
-                read,
-                bars[read.name] if read.kind == SymbolKind.METER else registry.get(read.name, reader="engine"),
-            )
-            for read in expr.reads
-        }
+        reads = {read.spelling: (read, self._read(read, registry, bars)) for read in expr.reads}
         context = ExecutionContext(
             frame,
             reads,
@@ -67,6 +64,15 @@ class Predicate:
             interactions=None,
         )
         return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
+
+    def _read(self, read: Symbol, registry: VariableRegistry, bars: Mapping[str, torch.Tensor]) -> torch.Tensor:
+        if read.kind == SymbolKind.METER:
+            return bars[read.name]
+        value = registry.get(read.name, reader="engine")
+        if read.own_row:
+            assert self.affordance_row is not None
+            return value[:, self.affordance_row]
+        return value
 
 
 Gate = Predicate | Literal[False]
@@ -97,7 +103,7 @@ def lower_legality(
     source_map: SourceMap | None,
     substrate: SpatialSubstrate,
 ) -> CompiledLegality:
-    def fold(expr: Expr, site: str) -> Gate | None:
+    def fold(expr: Expr, site: str, affordance_row: int | None) -> Gate | None:
         if isinstance(expr.ast, Constant):
             return None if expr.ast.value is True else False
         uses_draws = expression_uses_draws(expr.ast)
@@ -114,13 +120,13 @@ def lower_legality(
                 pass  # An undefined value is not a proof of either truth value.
             else:
                 return None if bool(value.item()) else False
-        return Predicate(expr, site, uses_draws)
+        return Predicate(expr, site, uses_draws, affordance_row)
 
     actions: dict[int, Gate] = {}
     for action in runtime_actions.actions:
         if action.enabled and action.source == "custom":
             site = f"actions:{action.name}:when"
-            gate = fold(checked[site], site)
+            gate = fold(checked[site], site, None)
             if gate is not None:
                 actions[action.id] = gate
 
@@ -131,6 +137,7 @@ def lower_legality(
             gate = fold(
                 checked[f"levels/{level.name}/affordances:affordances[{index}].available_when"],
                 f"affordances:{affordance.name}:available_when",
+                index,
             )
             if gate is not None:
                 affordances[affordance.name] = gate

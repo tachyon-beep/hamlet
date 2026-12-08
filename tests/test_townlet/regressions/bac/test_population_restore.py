@@ -222,8 +222,10 @@ def test_populated_receiving_children_survive_late_refusal_and_retry(pack, tmp_p
     assert all(hashlib.sha256(path.read_bytes()).digest() == digest for path, digest in files.items())
 
 
+@pytest.mark.parametrize("curiosity_consumed", (True, False), ids=("source_snapshot", "fresh"))
 @pytest.mark.parametrize("field", ("predictor_admitted_rows", "predictor_consumed_minibatches", "predictor_dropped_rows"))
-def test_observer_rejects_plausible_but_unearned_predictor_counters(pack, tmp_path, field):
+def test_observer_rejects_plausible_but_unearned_predictor_counters(pack, tmp_path, field, curiosity_consumed):
+    """The ledger correlates with world history whether or not the viewer consumes the saved curiosity."""
     with runner(pack, tmp_path / "trained", 2) as owner:
         owner.run()
         population = owner.population
@@ -238,9 +240,15 @@ def test_observer_rejects_plausible_but_unearned_predictor_counters(pack, tmp_pa
         assert 0 <= ledger[field] < ledger["eligible_transitions"]
         before = _receiving_state(owner)
         with pytest.raises(ValueError, match="predictor"):
-            population.validate_observer_checkpoint(damaged, world=world)
+            population.validate_observer_checkpoint(damaged, world=world, curiosity_consumed=curiosity_consumed)
         assert_equal(before, _receiving_state(owner))
-        population.validate_observer_checkpoint(snapshot, world=world)
+        population.validate_observer_checkpoint(snapshot, world=world, curiosity_consumed=curiosity_consumed)
+        if not curiosity_consumed:
+            # A fresh viewer still reads the BANK's world cursors to correlate service with history.
+            unserved = copy.deepcopy(snapshot)
+            unserved["exploration_state"]["bank"]["worlds"][0]["cursor"]["cumulative_service_position"] += 1
+            with pytest.raises(ValueError, match="eligible transitions"):
+                population.validate_observer_checkpoint(unserved, world=world, curiosity_consumed=False)
 
 
 def _fail_after_native_publication(pack, root):
@@ -510,5 +518,7 @@ def test_actual_service_ledger_matches_selected_provider(pack, tmp_path, family,
         edited = copy.deepcopy(state)
         edited["clock_ledger"]["predictor_dropped_rows"] += 1
         with pytest.raises(ValueError, match="predictor"):
-            population.validate_observer_checkpoint(edited, world=target._last_native_checkpoint["native_boundary"]["world_state"])
+            population.validate_observer_checkpoint(
+                edited, world=target._last_native_checkpoint["native_boundary"]["world_state"], curiosity_consumed=True
+            )
         assert_equal(population.capture_native_checkpoint_data(mode="completed_boundary"), expected)

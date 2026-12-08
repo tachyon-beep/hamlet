@@ -27,7 +27,7 @@ def _profiles():
 
 def test_global_dotted_reference_does_not_become_item_state():
     schema = _schema(VariableScope.GLOBAL)
-    assert _split_variable_element_slots(schema, _profiles()) == ((0,), ())
+    assert _split_variable_element_slots(schema, _profiles()) == ((0,), (), ())
 
 
 def test_item_scope_requires_a_known_profile_instead_of_falling_into_registry():
@@ -37,8 +37,9 @@ def test_item_scope_requires_a_known_profile_instead_of_falling_into_registry():
 
 
 def test_item_scope_emits_owner_slot_and_declared_normalization():
-    registry, items = _split_variable_element_slots(_schema(VariableScope.ITEM, "food.energy[2]"), _profiles())
+    registry, affordance_rows, items = _split_variable_element_slots(_schema(VariableScope.ITEM, "food.energy[2]"), _profiles())
     assert registry == ()
+    assert affordance_rows == ()
     assert len(items) == 1
     assert items[0].owner_slot == 2
     assert items[0].normalization == _profiles()["food"].variables[0].normalization
@@ -76,7 +77,7 @@ def test_scope_roundtrip_and_missing_scope_refusal():
     payload = _serialize_token_spec(spec)
     restored = _token_spec_from_plain(payload)
     assert restored == spec
-    assert _split_variable_element_slots(restored.types[0], _profiles())[1][0].owner_slot == 2
+    assert _split_variable_element_slots(restored.types[0], _profiles())[2][0].owner_slot == 2
     del payload["types"][0]["slot_bindings"][0]["scope"]
     with pytest.raises(ValueError, match="scope"):
         _token_spec_from_plain(payload)

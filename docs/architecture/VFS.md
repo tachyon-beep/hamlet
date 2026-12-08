@@ -490,8 +490,13 @@ a claim composition on any other target is refused at compile. Transition rules 
 write it: a world's rows advance while its agent is active, and a global the rule reads is
 that world's value, broadcast along the world's affordance rows (`world_columns` on the
 compiled rule; the former "no single world" refusal is gone). An effect cannot name it (it is
-not in the effect schema). It has no observation publisher and no reward reduction;
-persistent snapshots carry every world's rows.
+not in the effect schema). It has no reward reduction; persistent snapshots carry every
+world's rows. An affordance's own commands and `available_when` read it as that affordance's
+row (one value per world) and cannot write it; an affordance-scope scalar may declare one
+initial value per affordance (a mapping keyed by affordance name, lowered per level onto its
+rows). Exposed, it publishes one `variable_element` row per affordance slot, reusing the
+affordance token's slot binding and visibility: a row is present exactly when its affordance
+token is (`AffordanceVariableElementPublisher`, `affordance_slot_visibility`).
 
 References stay in their world: an `agent_ref` in world w is w or -1, an `item_ref` a row of
 world w or -1, checked on every registry write, item-arena write and restore (an engine defect
@@ -831,7 +836,9 @@ rows = token_spec.row_layout()
 ```
 
 At runtime, `TokenObservationEncoder` dispatches compiled token-type publishers. Exposed
-registry variables publish through `variable_element` slots.
+registry variables publish through `variable_element` slots: global and agent scope through
+the registry arena, affordance scope one row per affordance slot (present when its affordance
+token is), item-profile state one row per item slot.
 
 Key points:
 

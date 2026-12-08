@@ -1516,7 +1516,7 @@ class TestTokenObservationEncoder:
         observations = []
         for artifact in (spec, _token_spec_from_plain(_serialize_token_spec(spec))):
             schema = artifact.types[0]
-            registry_slots, item_declarations = _split_variable_element_slots(schema, item_profiles)
+            registry_slots, _affordance_slots, item_declarations = _split_variable_element_slots(schema, item_profiles)
             layout = artifact.compact_layout().types[0]
             encoder = TokenObservationEncoder(
                 artifact,
@@ -1696,7 +1696,7 @@ def test_token_binding_derivation_refuses_mutated_exposure_policy(item_scope):
         products = None
         registry_variables = (_var("temp").model_copy(update={"readable_by": ["engine"]}),)
     with pytest.raises(ValueError, match="exposure requires read"):
-        _variable_element_artifacts(products, registry_variables, item_capacity_value=1)
+        _variable_element_artifacts(products, registry_variables, item_capacity_value=1, affordance_bindings=())
 
 
 def test_item_slot_partition_does_not_reinterpret_mutated_exposure_lists():
@@ -1705,7 +1705,7 @@ def test_item_slot_partition_does_not_reinterpret_mutated_exposure_lists():
     variable.normalization = _BOUNDED
     variable.exposed_to = ()
     schema = _variable_type([SlotBinding(slot_index=0, filler_kind="static", filler_ref="food.nutrition[0]", scope=VariableScope.ITEM)])
-    registry_slots, declarations = _split_variable_element_slots(schema, registry.item_profiles)
+    registry_slots, _affordance_slots, declarations = _split_variable_element_slots(schema, registry.item_profiles)
     assert not registry_slots
     publisher = ItemArenaVariableElementPublisher(
         schema, _layout(schema), registry, declarations, owner_capacity=1, substrate=_substrate(), device=DEVICE

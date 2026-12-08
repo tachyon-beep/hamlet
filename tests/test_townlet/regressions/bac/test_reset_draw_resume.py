@@ -58,7 +58,13 @@ def _pack(root: Path, mode: str) -> Path:
     if mode == "recurrent-per":
         brain.update(
             {
-                "encoder": {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 16, "aggregator": {"type": "mean"}},
+                "encoder": {
+                    "type": "token_set",
+                    "row_encoder": {"mode": "linear"},
+                    "token_embed_dim": 16,
+                    "aggregator": {"type": "mean"},
+                    "slot_identity": "none",
+                },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
                 "head": {"type": "q", "hidden": [16]},
             }
@@ -232,4 +238,6 @@ def test_world_lifetime_layout_is_rederived_after_checkpoint(tmp_path, monkeypat
 
     universe = UniverseCompiler().compile(tmp_path / "whole" / "pack", primary_level=LEVEL, use_cache=False)
     solo, _ = start_vector_action_episode(universe, level=LEVEL, worlds=(WORLDS[1],))
-    assert torch.equal(layout[1], solo.affordance_positions[0])
+    # The solo helper builds its world on CPU; training ran on the run's device. The layout is a
+    # pure function of (seed, world ID), so it must match bitwise across devices.
+    assert torch.equal(layout[1].cpu(), solo.affordance_positions[0])

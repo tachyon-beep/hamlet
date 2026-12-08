@@ -29,8 +29,8 @@ END_MARKER = "<!-- END GENERATED: expression-functions -->"
 
 FAMILY_NOTES: dict[str, str] = {
     "Math": (
-        "Element-wise over numeric scalars. `fraction(bar.<meter>)` scales one meter by the level's declared bounds; it "
-        "runs in global and agent variable expressions, and its argument must be a meter path."
+        "Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)` scales one meter by the "
+        "level's declared bounds; it runs in global and agent variable expressions, and its argument must be a meter path."
     ),
     "Statistics": "Reduced across the *arguments*, never across agents: `mean(bar.energy, bar.health)` is each agent's own mean.",
     "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",

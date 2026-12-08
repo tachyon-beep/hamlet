@@ -124,14 +124,25 @@ def _kill_inside_episode(pack, root, episode, limit, threads):
         runner.run()
 
 
+# Wall-clock budget for a spawned child to import, train to its cut and SIGKILL itself. It is a
+# hang guard, not a behavioural bound: under a loaded box the child legitimately needs more than
+# two minutes, and join() then returned with the child still running (exitcode None).
+CHILD_DEADLINE_SECONDS = 600
+
+
+def _join_killed(child) -> None:
+    child.join(CHILD_DEADLINE_SECONDS)
+    assert child.exitcode is not None, f"child still running after {CHILD_DEADLINE_SECONDS}s"
+    assert child.exitcode == -signal.SIGKILL
+
+
 def _kill(pack, root, episode, limit):
     child = multiprocessing.get_context("spawn").Process(
         target=_kill_inside_episode, args=(pack, root, episode, limit, torch.get_num_threads())
     )
     child.start()
     try:
-        child.join(120)
-        assert child.exitcode == -signal.SIGKILL
+        _join_killed(child)
     finally:
         if child.is_alive():
             child.kill()
@@ -639,8 +650,7 @@ def test_kill9_at_failed_verdict_link_repairs_frontier_and_terminal_once(tmp_pat
     child = multiprocessing.get_context("spawn").Process(target=_kill_before_failed_frontier, args=(pack, root, torch.get_num_threads()))
     child.start()
     try:
-        child.join(120)
-        assert child.exitcode == -signal.SIGKILL
+        _join_killed(child)
     finally:
         if child.is_alive():
             child.kill()

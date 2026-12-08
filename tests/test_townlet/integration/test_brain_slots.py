@@ -1,6 +1,7 @@
 """Configuration, learning and checkpoint contracts of independently selected brain slots."""
 
 import copy
+import math
 import shutil
 from pathlib import Path
 
@@ -21,7 +22,7 @@ _LEVEL = "L0_test"
 _WORLDS = ("one", "two")
 
 
-def _pack(root, *, encoder, memory, head, sequential):
+def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggregator=None, row_encoder=None):
     pack = root / "pack"
     shutil.copytree(Path("configs/test/episode_lanes"), pack, ignore=shutil.ignore_patterns(".compiled"))
     brain = {
@@ -29,7 +30,13 @@ def _pack(root, *, encoder, memory, head, sequential):
         "encoder": (
             {"type": "flat_mlp", "hidden": [8, 4], "activation": "relu", "dropout": 0.0, "layer_norm": False}
             if encoder == "flat_mlp"
-            else {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 8, "aggregator": {"type": "mean"}}
+            else {
+                "type": "token_set",
+                "row_encoder": {"mode": "linear"} if row_encoder is None else row_encoder,
+                "token_embed_dim": 8,
+                "aggregator": {"type": "mean"} if aggregator is None else aggregator,
+                "slot_identity": slot_identity,
+            }
         ),
         "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0} if memory == "lstm" else {"type": "none"},
         "head": (
@@ -64,16 +71,25 @@ def _compile(pack):
 
 
 @pytest.mark.parametrize(
-    "encoder,memory,head",
+    "encoder,memory,head,slot_identity",
     [
-        ("flat_mlp", "lstm", "q"),
-        ("flat_mlp", "lstm", "dueling_q"),
-        ("token_set", "none", "dueling_q"),
-        ("token_set", "lstm", "dueling_q"),
+        ("flat_mlp", "lstm", "q", "none"),
+        ("flat_mlp", "lstm", "dueling_q", "none"),
+        ("token_set", "none", "dueling_q", "none"),
+        ("token_set", "lstm", "dueling_q", "none"),
+        ("token_set", "lstm", "dueling_q", "learned"),
     ],
 )
-def test_new_slot_combinations_train_and_resume(tmp_path, monkeypatch, encoder, memory, head):
-    pack = _pack(tmp_path, encoder=encoder, memory=memory, head=head, sequential=memory == "lstm")
+def test_new_slot_combinations_train_and_resume(tmp_path, monkeypatch, encoder, memory, head, slot_identity):
+    pack = _pack(
+        tmp_path,
+        encoder=encoder,
+        memory=memory,
+        head=head,
+        sequential=memory == "lstm",
+        slot_identity=slot_identity,
+        aggregator={"type": "attention", "num_heads": 2} if slot_identity == "learned" else None,
+    )
 
     def run(output, *, stop):
         with DemoRunner(
@@ -107,6 +123,12 @@ def test_new_slot_combinations_train_and_resume(tmp_path, monkeypatch, encoder, 
     assert (cut_episode, episode) == (3, 6)
     assert weights.keys() == expected.keys()
     assert all(torch.equal(value, expected[key]) for key, value in weights.items())
+    slot_keys = [key for key in weights if key.startswith("encoder.slot_embeddings.")]
+    if slot_identity == "learned":
+        # The checkpoint carries the slot tables like any other parameter: resume equals continuous, and they trained.
+        assert slot_keys and all(bool(weights[key].abs().sum() > 0) for key in slot_keys)
+    else:
+        assert not slot_keys
 
 
 @pytest.mark.parametrize("memory,sequential", [("none", True), ("lstm", False)])
@@ -131,6 +153,61 @@ def test_token_identity_refuses_under_dueling_head_regardless_of_memory(tmp_path
     variables.write_text(yaml.safe_dump(doc, sort_keys=False))
     with pytest.raises(CompilationError, match=r"\[TOKEN-IDENTITY\]"):
         _compile(pack)
+
+
+def _twin_deficit(pack):
+    variables = pack / "variables.yaml"
+    doc = yaml.safe_load(variables.read_text())
+    declarations = doc["variables"]["declarations"]
+    twin = copy.deepcopy(next(d for d in declarations if d["id"] == "deficit_energy"))
+    declarations.append({**twin, "id": "duplicate_deficit"})
+    variables.write_text(yaml.safe_dump(doc, sort_keys=False))
+
+
+_ATTENTION = {"type": "attention", "num_heads": 2}
+_MEAN = {"type": "mean"}
+_LINEAR = {"mode": "linear"}
+_MLP = {"mode": "interaction_mlp", "hidden_width": 8}
+
+
+@pytest.mark.parametrize(
+    "row_encoder,aggregator,memory",
+    [(_LINEAR, _ATTENTION, "none"), (_MLP, _MEAN, "none"), (_MLP, _ATTENTION, "none"), (_MLP, _ATTENTION, "lstm")],
+    ids=["linear-attention", "mlp-mean", "mlp-attention", "mlp-attention-lstm"],
+)
+def test_learned_slot_identity_compiles_twin_variables_and_trains(tmp_path, row_encoder, aggregator, memory):
+    """(b) Every combination in which the slot-swap test shows `learned` binding: the twin-variable
+    level refuses under `none`, compiles under `learned`, and trains with a finite loss while the
+    zero-initialised slot embedding moves."""
+    common = dict(encoder="token_set", memory=memory, head="q", sequential=memory == "lstm", aggregator=aggregator, row_encoder=row_encoder)
+    refused = _pack(tmp_path / "none", **common)
+    _twin_deficit(refused)
+    with pytest.raises(CompilationError, match=r"\[TOKEN-IDENTITY\]"):
+        _compile(refused)
+
+    pack = _pack(tmp_path / "learned", slot_identity="learned", **common)
+    _twin_deficit(pack)
+    spec = _compile(pack).get_level(_LEVEL).token_spec
+    refs = [binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings]
+    assert "deficit_energy" in refs and "duplicate_deficit" in refs
+    output = tmp_path / "run"
+    with DemoRunner(
+        config_dir=pack,
+        db_path=output / "run.db",
+        checkpoint_dir=output / "checkpoints",
+        level_name=_LEVEL,
+        world_roster=WorldRosterDeclaration(_WORLDS),
+    ) as runner:
+        runner.run()
+        population = runner.population
+        assert population.training_step_counter > 0
+        assert math.isfinite(population.last_loss)
+        tables = population.q_network.token_set_encoder.slot_embeddings
+        assert tables is not None
+        table = tables["variable_element"]
+        assert table.shape[0] == len(refs)
+        # Zero-initialised and moved by the optimizer: the slot embedding received a nonzero gradient.
+        assert bool(table.detach().abs().sum() > 0)
 
 
 @pytest.mark.parametrize("encoder", ["flat_mlp", "token_set"])

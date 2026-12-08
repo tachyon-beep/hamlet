@@ -70,6 +70,21 @@ def require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
+def require_device_profile(recorded: Any, device: torch.device) -> None:
+    """The one refusal for a checkpoint read on another device than the one its run trained on.
+
+    Curiosity state (provider tensors and per-world CUDA generator inventories) is bound to
+    its declared device profile, so resume, evaluation and serving all refuse here.
+    """
+    require(type(recorded) is str, "checkpoint recorded device must be a string")
+    require(
+        recorded == str(device),
+        f"checkpoint was trained on {recorded} but this process runs on {device}: "
+        f"resume and source_snapshot curiosity restore only on the declared device profile, so run them where {recorded} "
+        "is the selected device; evaluation and serving under fresh curiosity work on any device",
+    )
+
+
 def keys(value: Any, required: set[str], name: str) -> None:
     require(type(value) is dict and set(value) == required, f"{name}: exact current fields required")
 
@@ -207,7 +222,7 @@ def preflight(
         training_seed=descriptor.training_seed,
     )
     require(source.to_dict() == expected.to_dict(), "complete source descriptor mismatch")
-    require(type(state["source_device"]) is str and state["source_device"] == str(device), "same declared device profile required")
+    require_device_profile(state["source_device"], device)
     require(torch.get_default_dtype() == torch.float32, "declared float32 profile required")
     records = state["worlds"]
     require(type(records) is list and len(records) == len(descriptor.world_ids), "world record cardinality")

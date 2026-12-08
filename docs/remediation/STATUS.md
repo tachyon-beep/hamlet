@@ -32,7 +32,7 @@ green on 2026-10-31 (§5).
     - `docs/concepts-index.md` (old named mechanic → how it is written now → proving test);
     - drift fixes in HLD, BAC, UAC, `terminals.md` and `docs/README.md`;
     - `vision.md` names potential shaping;
-    - the defaults ratchet is 415.
+    - the defaults ratchet is 414.
   - **Now: meters as variables.** The design is reviewed and the owner approved the token payload and
     its hash (§3). Done:
     - two shipped bugs found by the review: the phase-commit clamp touched every world's row (an S1
@@ -40,16 +40,20 @@ green on 2026-10-31 (§5).
       batch size (`**` now evaluates per row in float64, agreeing bitwise with `torch.pow` on its special
       values);
     - locked reference traces (CPU, CUDA, a 72-world leg and the training path) that every later step
-      must equal bitwise, or explain.
-  - In progress:
+      must equal bitwise, or explain;
     - general maths functions (`exp`, `log`, `sqrt`, `sin`, `cos`, `floor`, `ceil`, `round`, `sign`, `lerp`,
-      `step`, `xor`), and arithmetic overflow raising as a domain error (a shipped bug: `+ - *` could
-      produce an unflagged infinity);
-    - required `encoder.slot_identity`;
+      `step`, `xor`);
+    - required `encoder.slot_identity` (`none` or `learned`);
+    - affordance-scope variables exposable to the agent, with per-affordance initial values and own-row
+      reads;
     - two shipped GPU defects: an LSTM brain with dropout did not resume bit-exactly on CUDA, and a
       checkpoint trained on CUDA could not be evaluated or served on a machine without it.
-    - Then, in order: general VFS; affordance-scope exposure; one store; names; then dynamics, affordances
-      and the hash move as one landing.
+  - In progress:
+    - general VFS (named transition phases, `rules`, `requires`, `acted()`);
+    - arithmetic overflow raising as a domain error (a shipped bug: `+ - *` could produce an unflagged
+      infinity), and position functions served at every site that compiles them (a shipped bug: item
+      commands read an infinite distance, affordance commands and `available_when` crashed).
+    - Then, in order: one store; names; then dynamics, affordances and the hash move as one landing.
   - **Intended, not scheduled:** a learner reward transform (clip or running scale), after meters unless the
     learning check shows reward-scale trouble.
 - After rewards: meters as variables (moves `token_type_schema_hash` once: **owner gate**), then #19 (drop

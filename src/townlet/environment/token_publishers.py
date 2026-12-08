@@ -412,6 +412,41 @@ def item_slot_visibility(substrate: SpatialSubstrate, ctx: TokenPublishContext, 
     return active & (visible | carried)
 
 
+def affordance_slot_visibility(substrate: SpatialSubstrate, ctx: TokenPublishContext, *, num_worlds: int, capacity: int) -> torch.Tensor:
+    """THE per-slot affordance visibility mask, `[N, C]` bool in compiled slot order.
+
+    One definition consumed by every publisher that describes an affordance: the
+    `affordance` token and the rows of an exposed affordance-scope variable, so a row is
+    hidden exactly when its affordance is. An affordance is visible to an observer world
+    when the level deploys it and, on a spatial substrate, its position is within that
+    world's `vision_range` under the substrate's declared metric. An undeployed
+    declaration is padding, absent for every observer in every world.
+    """
+    _require_input(ctx.affordance_deployed, "affordance_slot_visibility", "affordance_deployed")
+    assert ctx.affordance_deployed is not None
+    if tuple(ctx.affordance_deployed.shape) != (capacity,):
+        raise ValueError(
+            f"affordance_slot_visibility: affordance_deployed must be [{capacity}] in compiled slot order, "
+            f"got {tuple(ctx.affordance_deployed.shape)}"
+        )
+    deployed = ctx.affordance_deployed.to(dtype=torch.bool).unsqueeze(0)
+    dim = substrate.position_dim
+    if dim == 0:
+        # Aspatial: no observer positions and no entity positions exist, and requiring
+        # them would be a lie.
+        return deployed.expand(num_worlds, capacity).clone()
+    _require_input(ctx.positions, "affordance_slot_visibility", "positions")
+    _require_input(ctx.affordance_positions, "affordance_slot_visibility", "affordance_positions")
+    assert ctx.positions is not None and ctx.affordance_positions is not None
+    if tuple(ctx.affordance_positions.shape) != (num_worlds, capacity, dim):
+        raise ValueError(
+            f"affordance_slot_visibility: affordance_positions must be [{num_worlds}, {capacity}, {dim}] in compiled slot "
+            f"order, got {tuple(ctx.affordance_positions.shape)}"
+        )
+    visible = substrate.visible(ctx.positions, ctx.affordance_positions, ctx.vision_range)  # [N, C] bool
+    return visible & deployed.to(device=visible.device)
+
+
 # --------------------------------------------------------------------------- publishers
 
 
@@ -543,25 +578,8 @@ class AffordanceTokenPublisher:
         if self._schema.capacity == 0:
             return
         dim = self._substrate.position_dim
-        capacity = self._schema.capacity
-        _require_input(ctx.affordance_deployed, "AffordanceTokenPublisher", "affordance_deployed")
-        assert ctx.affordance_deployed is not None
-        if tuple(ctx.affordance_deployed.shape) != (capacity,):
-            raise ValueError(
-                f"AffordanceTokenPublisher: affordance_deployed must be [{capacity}] in compiled slot order, "
-                f"got {tuple(ctx.affordance_deployed.shape)}"
-            )
-        if dim > 0:
-            # `position_dim == 0` is aspatial: no observer positions and no entity
-            # positions exist, and requiring them would be a lie (review Minor-8).
-            _require_input(ctx.positions, "AffordanceTokenPublisher", "positions")
-            _require_input(ctx.affordance_positions, "AffordanceTokenPublisher", "affordance_positions")
-            assert ctx.affordance_positions is not None
-            if tuple(ctx.affordance_positions.shape) != (rows.shape[0], capacity, dim):
-                raise ValueError(
-                    f"AffordanceTokenPublisher: affordance_positions must be [{rows.shape[0]}, {capacity}, {dim}] in compiled slot "
-                    f"order, got {tuple(ctx.affordance_positions.shape)}"
-                )
+        visible = affordance_slot_visibility(self._substrate, ctx, num_worlds=rows.shape[0], capacity=self._schema.capacity)
+        visible = visible.to(device=rows.device)
         if dim > 0:
             assert self._pos0 is not None and self._ego0 is not None
             assert ctx.positions is not None
@@ -570,12 +588,6 @@ class AffordanceTokenPublisher:
             normalized = self._substrate.normalize_positions(entity_pos.reshape(-1, dim))
             rows[:, :, self._pos0 : self._pos0 + dim] = normalized.reshape_as(entity_pos)
             rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, entity_pos)
-            visible = self._substrate.visible(ctx.positions, entity_pos, ctx.vision_range)  # [N, C] bool
-        else:
-            visible = torch.ones((rows.shape[0], capacity), dtype=torch.bool, device=rows.device)
-        # An undeployed declaration is padding, not a hidden entity: it is absent for
-        # every observer, in every world.
-        visible = visible & ctx.affordance_deployed.to(device=rows.device, dtype=torch.bool).unsqueeze(0)
         # Out of range => presence 0 AND payload zeroed (spec §3): an invisible token
         # must not leak its static identity.
         rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
@@ -1120,6 +1132,108 @@ class ItemArenaVariableElementPublisher:
         # Each world reads its own arena rows; presence 0 zeroes the payload of dead or
         # hidden slots.
         rows[:, slots, 0] = present_f.to(dtype=rows.dtype)
+        rows[:, slots, self._value0 : self._value0 + VALUE_BLOCK_WIDTH] = lanes.to(dtype=rows.dtype).masked_fill(
+            ~present.unsqueeze(-1), 0.0
+        )
+
+
+class AffordanceVariableElementPublisher:
+    """`variable_element`, affordance half: an exposed affordance-scope variable, one row per
+    affordance token slot.
+
+    Each row reads its affordance's column of the `[worlds, affordances]` registry storage;
+    each world reads its own row (S1). The row index is the affordance token's own slot
+    binding, and the compiled `filler_ref` is `<variable>[<affordance slot>]`; the registry's
+    affordance axis is checked to agree. Presence follows the owner: a row is present for
+    an observer world exactly when its affordance token is (`affordance_slot_visibility`),
+    so under partial vision the row is hidden whenever its affordance is, and an undeployed
+    affordance's row is padding. A hidden row publishes presence 0 with zeroed payload.
+    """
+
+    type_name = "variable_element"
+
+    def __init__(
+        self,
+        schema: TokenTypeSchema,
+        layout: CompactTokenTypeLayout,
+        registry: VariableRegistry,
+        slot_indices: Sequence[int],
+        affordance_schema: TokenTypeSchema,
+        registry_affordances: Sequence[str],
+        substrate: SpatialSubstrate,
+        device: torch.device,
+    ) -> None:
+        self._schema = _require_type(schema, "variable_element")
+        self._layout = _require_layout(schema, layout, "variable_element")
+        self._registry = registry
+        self._substrate = substrate
+        self._affordance_capacity = affordance_schema.capacity
+        if len(registry_affordances) != affordance_schema.capacity:
+            raise ValueError(
+                f"AffordanceVariableElementPublisher: the registry holds {len(registry_affordances)} affordance rows, the "
+                f"affordance token {affordance_schema.capacity} slots"
+            )
+        variables: list[str] = []
+        owners: list[int] = []
+        normalizer_specs: list[tuple[str, NormalizationSpec, int, int]] = []
+        for slot_index in slot_indices:
+            binding = schema.slot_bindings[slot_index]
+            if binding.scope != VariableScope.AFFORDANCE:
+                raise ValueError(f"variable_element slot {slot_index}: an affordance row requires affordance scope")
+            base_id, owner = parse_filler_ref(binding.filler_ref)
+            var_def = registry.variables.get(base_id)
+            if var_def is None or VariableScope(var_def.scope) != VariableScope.AFFORDANCE:
+                raise ValueError(f"variable_element slot {slot_index}: {binding.filler_ref!r} names no affordance-scope variable")
+            if not 0 <= owner < affordance_schema.capacity:
+                raise ValueError(
+                    f"variable_element slot {slot_index}: affordance slot {owner} is out of range [0, {affordance_schema.capacity})"
+                )
+            affordance = affordance_schema.slot_bindings[owner].filler_ref
+            if registry_affordances[owner] != affordance:
+                raise ValueError(
+                    f"variable_element slot {slot_index}: affordance token slot {owner} is {affordance!r}, but registry row "
+                    f"{owner} is {registry_affordances[owner]!r}; recompile the config pack"
+                )
+            registry.authorize_read(base_id, reader="agent")
+            if "agent" not in registry.get_access_policy(base_id).exposed_to:
+                raise ValueError(f"variable_element slot {slot_index}: variable '{base_id}' is not declared exposed to agent")
+            spec = require_exposure_normalization(TokenSubject("variable", base_id, None), var_def.normalization)
+            compiled_width = _slot_context_slice(schema, slot_index, "value_width_used", 1)[0]
+            if compiled_width != value_block_width_used(spec) / VALUE_BLOCK_WIDTH:
+                raise ValueError(
+                    f"variable_element slot {slot_index} ({binding.filler_ref!r}) compiled value width disagrees with "
+                    "the runtime variable declaration; recompile the config pack"
+                )
+            variables.append(base_id)
+            owners.append(owner)
+            normalizer_specs.append((binding.filler_ref, spec, 0, 1))
+        self._slots = torch.tensor(list(slot_indices), dtype=torch.long, device=device)
+        self._variables = tuple(variables)
+        self._owners = torch.tensor(owners, dtype=torch.long, device=device)
+        self._normalizer = CompiledValueNormalizer(normalizer_specs, device)
+        self._value0 = _lane(layout, "value_0")
+
+    @property
+    def claimed_slots(self) -> tuple[int, ...]:
+        """Token slots this publisher fills; the encoder refuses cross-publisher overlap."""
+        return tuple(int(slot) for slot in self._slots.tolist())
+
+    def publish(self, rows: torch.Tensor, ctx: TokenPublishContext) -> None:
+        n = self._slots.shape[0]
+        if n == 0:
+            return
+        num_worlds = rows.shape[0]
+        storage = {name: self._registry.get(name, reader="agent") for name in dict.fromkeys(self._variables)}
+        values = torch.stack(
+            [storage[name][:, owner] for name, owner in zip(self._variables, self._owners.tolist(), strict=True)], dim=1
+        ).to(
+            device=rows.device, dtype=torch.float32
+        )  # [N, n]
+        visible = affordance_slot_visibility(self._substrate, ctx, num_worlds=num_worlds, capacity=self._affordance_capacity)
+        present = visible.to(device=rows.device).index_select(1, self._owners.to(rows.device))  # [N, n] bool
+        lanes = self._normalizer.apply(values.masked_fill(~present, 0.0))  # [N, n, VALUE_BLOCK_WIDTH]
+        slots = self._slots
+        rows[:, slots, 0] = present.to(dtype=rows.dtype)
         rows[:, slots, self._value0 : self._value0 + VALUE_BLOCK_WIDTH] = lanes.to(dtype=rows.dtype).masked_fill(
             ~present.unsqueeze(-1), 0.0
         )

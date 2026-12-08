@@ -111,6 +111,8 @@ class CheckpointRef:
     sequence: int
     next_episode: int
     sha256: str
+    device: str
+    """The device the run trained on, as its curiosity BANK records it (``source_device``)."""
 
 
 def run_directory(directory: Path, run_id: str) -> Path:

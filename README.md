@@ -334,7 +334,7 @@ The token type schema is the transfer contract: every compilable shipped level, 
 | Capability | Status | What it does |
 | --- | --- | --- |
 | Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
-| Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. |
+| Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device. |
 | Evaluator | Shipped | `scripts/evaluate_policy.py` measures one checkpoint under the level's declared evaluation protocol and writes a JSON report. |
 | Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
 | Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
@@ -385,7 +385,7 @@ folder) do not gate resume.
 
 The same seed gives a bit-identical observation and reward trace on the same device
 (`tests/test_townlet/integration/test_determinism.py`; the CUDA case runs only where a GPU is
-present).
+present). A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device.
 
 ## Development
 

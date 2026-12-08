@@ -32,6 +32,10 @@ _SAMPLES = {
     "tensor2d": ("candidates",),
 }
 
+# Defined only for a positive (`log`) or non-negative (`sqrt`) argument: the samples include
+# negative and zero values, so these cases read the sample raised to at least 1 (same type).
+_POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
+
 
 def _function_cases():
     """Derive cases from the signatures and the same literal rules as the checker."""
@@ -47,6 +51,8 @@ def _function_cases():
                 except ValueError:
                     continue
                 args = [_SAMPLES[k][i % len(_SAMPLES[k])] for i, k in enumerate(kinds)]
+                if spec.name in _POSITIVE_FIRST_ARGUMENT:
+                    args[0] = f"max({args[0]}, 1)"
                 nodes = tuple(parser.parse(arg.replace("width", "2")) for arg in args)
                 if any(rule(spec.name, nodes, None, {}) for rule in spec.literal_rules):
                     continue

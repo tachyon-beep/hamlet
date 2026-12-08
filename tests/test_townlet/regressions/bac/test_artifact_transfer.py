@@ -14,7 +14,13 @@ from tests.test_townlet.regressions.fixtures.replay_config import with_priority,
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
-from townlet.training.transfer import TransferArtifact, TransferCompatibilityError, prepare_transfer, transfer_artifact
+from townlet.training.transfer import (
+    TransferArtifact,
+    TransferCompatibilityError,
+    TransferIdentity,
+    prepare_transfer,
+    transfer_artifact,
+)
 
 PACK = Path("configs/test/token_transfer_a")
 LEVEL = "L0_transfer"
@@ -526,3 +532,47 @@ def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
         assert pop._same_replay_state(after["hidden"], before["hidden"])
     pop.validate_native_checkpoint_data(after["checkpoint"], mode="completed_boundary")
     _next_receiving_step(receiver)
+
+
+def test_learned_slot_embeddings_transfer_only_between_identical_slot_bindings(donor, tmp_path):
+    def learned(brain):
+        brain["brain"]["encoder"].update(slot_identity="learned", row_encoder={"mode": "interaction_mlp", "hidden_width": 12})
+
+    packs = {}
+    for name in ("token_transfer_a", "token_transfer_c"):
+        packs[name] = copytree(PACK.with_name(name), tmp_path / name / "pack", ignore=ignore_patterns(".compiled"))
+        _change_yaml(packs[name] / "brain.yaml", learned)
+    source = _run(packs["token_transfer_a"], tmp_path / "token_transfer_a")
+    (path,) = (tmp_path / "token_transfer_a" / "checkpoints").rglob("*.pt")
+    artifact = _artifact((source, path, read_training_run(source.db_path).run_id))
+    source_parameters = dict(source.population.q_network.named_parameters())
+    assert any(key.startswith("encoder.slot_embeddings.") for key in source_parameters)
+
+    # Another universe binds its slots to other declarations: strict refuses, partial cold-starts them.
+    receiver = _run(packs["token_transfer_c"], tmp_path / "token_transfer_c")
+    net = receiver.population.q_network
+    assert artifact.identity.layout_hash != TransferIdentity.from_universe(receiver.compiled).layout_hash
+    with pytest.raises(ValueError, match=r"slot embeddings .* do not transfer; per-type weights do"):
+        prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
+    target_slots = {key for key in dict(net.named_parameters()) if key.startswith("encoder.slot_embeddings.")}
+    source_slots = {key for key in source_parameters if key.startswith("encoder.slot_embeddings.")}
+    assert target_slots and target_slots <= set(stage.parameters.cold_started_parameters)
+    assert source_slots <= set(stage.parameters.dropped_parameters)
+    assert not (target_slots | source_slots) & set(stage.parameters.loaded_parameters)
+    staged = dict(stage.online.named_parameters())
+    assert all(torch.equal(staged[key], dict(net.named_parameters())[key]) for key in target_slots)
+    assert "encoder.encoders.meter.0.weight" in stage.parameters.loaded_parameters
+
+    # The same slot bindings: the slot embeddings are ordinary parameters and transfer strictly.
+    target = copy.deepcopy(source.population.q_network)
+    with torch.no_grad():
+        for parameter in target.parameters():
+            parameter.add_(5)
+    stage = prepare_transfer(artifact, source.compiled, target, parameter_policy="strict_complete")
+    assert stage.parameters.is_clean and source_slots <= set(stage.parameters.loaded_parameters)
+    assert all(torch.equal(p, source_parameters[k]) for k, p in stage.online.named_parameters())
+
+    # A `none` brain never receives a `learned` checkpoint.
+    with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
+        prepare_transfer(artifact, donor[0].compiled, donor[0].population.q_network, parameter_policy="partial")

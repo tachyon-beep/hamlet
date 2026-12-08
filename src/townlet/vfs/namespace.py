@@ -67,6 +67,7 @@ __all__ = [
     "ENGINE_TICK",
     "GLOBAL_EXPRESSION",
     "INTERACTION_PIPELINE",
+    "AFFORDANCE_PIPELINE",
     "ItemBinding",
     "SPAWN_PREDICATE",
     "SPELLING_RULE",
@@ -125,6 +126,8 @@ class Symbol:
     world value, ``agent_id`` an agent row); None for a meter, item state or a local.
     ``stored`` says the value lives in registry or meter storage (a write-free engine
     name such as ``tick`` is stored; ``agent_id`` and the locals are bound per evaluation).
+    ``own_row`` marks an affordance-scope variable read inside one affordance's pipeline:
+    the read is that affordance's row, one value per world.
     """
 
     kind: SymbolKind
@@ -133,6 +136,7 @@ class Symbol:
     scope: VariableScope | None
     stored: bool
     element_rank: int
+    own_row: bool
 
     @property
     def spelling(self) -> str:
@@ -145,6 +149,8 @@ class Symbol:
     @property
     def shape(self) -> str:
         """The leading axes a read yields (``VFSProfileCompiler.expression_shape`` labels)."""
+        if self.own_row:
+            return "scalar"
         if self.scope is not None:
             return _SCOPE_SHAPES[self.scope]
         if self.kind == SymbolKind.METER:
@@ -188,6 +194,9 @@ class ReadContext:
     locals: Mapping[str, str]
     carries: frozenset[str]
     draw_rows: str
+    #: An affordance's own pipeline (its commands and ``available_when``): a bare
+    #: affordance-scope read there is the row of the affordance being evaluated.
+    affordance_row: bool
 
     def with_item(self, item: ItemBinding | None) -> ReadContext:
         """This context bound to ``item`` (None: to no item)."""
@@ -212,6 +221,7 @@ ENGINE_TEMPORAL = ReadContext(
     locals={},
     carries=frozenset(),
     draw_rows="scalar",
+    affordance_row=False,
 )
 
 GLOBAL_EXPRESSION = ReadContext(
@@ -223,6 +233,7 @@ GLOBAL_EXPRESSION = ReadContext(
     locals={},
     carries=_PROFILE_REQUIREMENTS,
     draw_rows="scalar",
+    affordance_row=False,
 )
 AGENT_EXPRESSION = ReadContext(
     label="an agent variable expression",
@@ -233,6 +244,7 @@ AGENT_EXPRESSION = ReadContext(
     locals={},
     carries=_PROFILE_REQUIREMENTS | {REQUIRES_INTERACTIONS},
     draw_rows="agent",
+    affordance_row=False,
 )
 
 
@@ -253,6 +265,7 @@ TRANSITION_WRITE = ReadContext(
     locals={},
     carries=frozenset({REQUIRES_RANDOM}),
     draw_rows="scalar",
+    affordance_row=False,
 )
 """The transition phases run with the world streams but keep no history and are handed no
 positions: a position read belongs in an expression variable the write reads by name."""
@@ -265,6 +278,7 @@ SPAWN_PREDICATE = ReadContext(
     locals={},
     carries=frozenset(),
     draw_rows="scalar",
+    affordance_row=False,
 )
 """A spawn predicate's runtime context (``townlet.items.manager.SpawnPredicateReads``) is
 bound to no world stream, so a draw belongs in an expression variable it reads by name."""
@@ -277,6 +291,7 @@ TERMINAL_PREDICATE = ReadContext(
     locals={},
     carries=frozenset(),
     draw_rows="scalar",
+    affordance_row=False,
 )
 ACTION_PREDICATE = replace(TERMINAL_PREDICATE, label="an action legality predicate")
 REWARD_TERM = ReadContext(
@@ -288,6 +303,7 @@ REWARD_TERM = ReadContext(
     locals={},
     carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS}),
     draw_rows="scalar",
+    affordance_row=False,
 )
 """A drive term or the intrinsic weight, evaluated over the step's successor state. History
 is committed before the reward runs, so a temporal operator belongs in an expression
@@ -304,8 +320,17 @@ INTERACTION_PIPELINE = ReadContext(
     locals={},
     carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM}),
     draw_rows="scalar",
+    affordance_row=False,
 )
-"""An affordance interaction (no item) or an item interaction (``with_item(ItemBinding.of_profile(...))``)."""
+"""An item interaction (``with_item(ItemBinding.of_profile(...))``)."""
+AFFORDANCE_PIPELINE = replace(
+    INTERACTION_PIPELINE,
+    label="an affordance's own pipeline (its commands and available_when)",
+    variable_scopes=INTERACTION_PIPELINE.variable_scopes | {VariableScope.AFFORDANCE},
+    affordance_row=True,
+)
+"""An affordance's commands and its ``available_when``: what an interaction pipeline reads,
+plus every affordance-scope variable as this affordance's own row (one value per world)."""
 EFFECT_PIPELINE = ReadContext(
     label="an effect pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -315,6 +340,7 @@ EFFECT_PIPELINE = ReadContext(
     locals=EFFECT_LOCALS,
     carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM}),
     draw_rows="scalar",
+    affordance_row=False,
 )
 """An effect of any scope; an item-scoped effect is ``with_item(ANY_ITEM)``."""
 
@@ -377,9 +403,15 @@ class Namespace:
             if name in RESERVED_NAMES:
                 raise ValueError(f"Variable '{name}' takes a reserved engine or pipeline-local name")
             self._variables[name] = Symbol(
-                SymbolKind.VARIABLE, name, _expression_type(declared_type), VariableScope(scope), True, element_rank(declared_type, shape)
+                SymbolKind.VARIABLE,
+                name,
+                _expression_type(declared_type),
+                VariableScope(scope),
+                True,
+                element_rank(declared_type, shape),
+                False,
             )
-        self._meters = {name: Symbol(SymbolKind.METER, name, "float", None, True, 0) for name in meters}
+        self._meters = {name: Symbol(SymbolKind.METER, name, "float", None, True, 0, False) for name in meters}
         self._item_profiles: dict[str, dict[str, str]] = {
             profile: {name: _expression_type(item_type) for name, item_type in state.items()} for profile, state in item_profiles.items()
         }
@@ -411,10 +443,10 @@ class Namespace:
 
     def _engine(self, context: ReadContext) -> dict[str, Symbol]:
         if context is ENGINE_TEMPORAL:
-            return {name: Symbol(SymbolKind.ENGINE, name, kind, None, False, 0) for name, kind in context.engine.items()}
-        found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "float", VariableScope.GLOBAL, True, 0)}
+            return {name: Symbol(SymbolKind.ENGINE, name, kind, None, False, 0, False) for name, kind in context.engine.items()}
+        found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "float", VariableScope.GLOBAL, True, 0, False)}
         for name, engine_type in context.engine.items():
-            found[name] = Symbol(SymbolKind.ENGINE, name, engine_type, VariableScope.AGENT, False, 0)
+            found[name] = Symbol(SymbolKind.ENGINE, name, engine_type, VariableScope.AGENT, False, 0, False)
         return found
 
     def item_state(self, binding: ItemBinding) -> dict[str, Symbol]:
@@ -427,7 +459,7 @@ class Namespace:
             return {}
         first, *rest = (self._item_profiles[profile] for profile in profiles)
         return {
-            name: Symbol(SymbolKind.ITEM_STATE, name, item_type, None, True, element_rank(item_type, ()))
+            name: Symbol(SymbolKind.ITEM_STATE, name, item_type, None, True, element_rank(item_type, ()), False)
             for name, item_type in first.items()
             if all(other.get(name) == item_type for other in rest)
         }
@@ -439,10 +471,12 @@ class Namespace:
         found: dict[str, Symbol] = {}
         for name, symbol in self._variables.items():
             if symbol.scope in context.variable_scopes:
+                if context.affordance_row and symbol.scope == VariableScope.AFFORDANCE:
+                    symbol = replace(symbol, own_row=True)
                 found[name] = symbol
         found.update(self._engine(context))
         for name, local_type in context.locals.items():
-            found[name] = Symbol(SymbolKind.LOCAL, name, local_type, None, False, 0)
+            found[name] = Symbol(SymbolKind.LOCAL, name, local_type, None, False, 0, False)
         if context.meters:
             found.update({symbol.spelling: symbol for symbol in self._meters.values()})
         if context.item is not None:
@@ -472,6 +506,11 @@ class Namespace:
         symbol = self.resolve(path, context)
         if symbol.kind not in _WRITABLE_KINDS:
             raise SpellingError(f"'{path}', the {symbol.kind}, which is no state a write can change.")
+        if symbol.own_row:
+            raise SpellingError(
+                f"'{path}' is affordance-scope state; {context.label} reads its own row but cannot write it. "
+                "Write affordance-scope state from a transition rule or an action write."
+            )
         return symbol
 
     def refusal(self, path: str, context: ReadContext) -> str | None:
@@ -518,6 +557,7 @@ class Namespace:
                 None,
                 True,
                 element_rank(self._item_profiles[profile][name], ()),
+                False,
             )
         return None
 
@@ -543,7 +583,13 @@ class Namespace:
         if context is GLOBAL_EXPRESSION and symbol.scope == VariableScope.AGENT:
             return "declared scope 'agent'; a global expression cannot widen to per-agent state."
         readable = ", ".join(sorted(scope.value for scope in context.variable_scopes))
-        return f"declared scope '{symbol.scope.value}', which {context.label} cannot read (it reads {readable} variables)."
+        refused = f"declared scope '{symbol.scope.value}', which {context.label} cannot read (it reads {readable} variables)."
+        if symbol.scope == VariableScope.AFFORDANCE:
+            refused += (
+                " An affordance-scope variable is one value per affordance: an affordance's own commands and "
+                "available_when read it as that affordance's row, and a transition rule reads it row by row."
+            )
+        return refused
 
     def _intended(self, path: str, context: ReadContext) -> Symbol | None:
         """The symbol an old (or out-of-context) spelling means, when it names exactly one."""
@@ -579,10 +625,14 @@ class Namespace:
 
 def bind_reads(frame: Frame, symbols: Mapping[str, Symbol], values: Mapping[str, torch.Tensor]) -> dict[str, tuple[Symbol, torch.Tensor]]:
     """Place each served read using the namespace's declaration, never its extent."""
+
+    def rows(symbol: Symbol) -> bool:
+        return symbol.scope == VariableScope.AFFORDANCE and not symbol.own_row
+
     return {
-        name: (symbol, frame.place(values[name], "rows" if symbol.scope == VariableScope.AFFORDANCE else "world", symbol.element_rank))
+        name: (symbol, frame.place(values[name], "rows" if rows(symbol) else "world", symbol.element_rank))
         for name, symbol in symbols.items()
-        if name in values and (frame.rows or symbol.scope != VariableScope.AFFORDANCE)
+        if name in values and (frame.rows or not rows(symbol))
     }
 
 

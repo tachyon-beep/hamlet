@@ -261,15 +261,19 @@ class TestTokenSetConfig:
     @pytest.mark.parametrize("aggregator", [{"type": "attention"}, {"type": "mean", "num_heads": 2}])
     def test_aggregator_declaration_requires_only_selected_fields(self, aggregator):
         with pytest.raises(ValueError, match="num_heads"):
-            TokenSetConfig(type="token_set", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator=aggregator)
+            TokenSetConfig(
+                type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator=aggregator
+            )
 
     def test_unknown_aggregator_refuses(self):
         with pytest.raises(ValueError, match="aggregator"):
-            TokenSetConfig(type="token_set", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator={"type": "max"})
+            TokenSetConfig(
+                type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, token_embed_dim=16, aggregator={"type": "max"}
+            )
 
     def test_all_fields_required(self):
         with pytest.raises(ValueError, match="token_embed_dim"):
-            TokenSetConfig(type="token_set", row_encoder={"mode": "linear"}, aggregator={"type": "mean"})
+            TokenSetConfig(type="token_set", slot_identity="none", row_encoder={"mode": "linear"}, aggregator={"type": "mean"})
 
     def test_attention_geometry_validated_at_config(self):
         with pytest.raises(ValueError, match="divisible"):
@@ -278,6 +282,7 @@ class TestTokenSetConfig:
                 row_encoder={"mode": "linear"},
                 token_embed_dim=16,
                 aggregator={"type": "attention", "num_heads": 3},
+                slot_identity="none",
             )
 
     def test_legacy_set_encoder_network_is_deleted(self):

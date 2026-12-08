@@ -13,7 +13,7 @@ from townlet.effects.catalog import EffectCatalog
 from townlet.effects.command_context import loop_body_context
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.numeric import require_float32
-from townlet.vfs.namespace import ANY_ITEM, EFFECT_PIPELINE, INTERACTION_PIPELINE, ReadContext
+from townlet.vfs.namespace import AFFORDANCE_PIPELINE, ANY_ITEM, EFFECT_PIPELINE, ReadContext
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, PathAccess
 from townlet.world.expression.checked import Expr
 
@@ -151,7 +151,7 @@ def extract_affordance_meter_writes(
                 affordance.name,
                 stage,
                 path=stage,
-                context=INTERACTION_PIPELINE,
+                context=AFFORDANCE_PIPELINE,
                 source="interaction",
                 dynamic=False,
                 effect_path=(),

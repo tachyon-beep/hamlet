@@ -25,7 +25,13 @@ pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not 
 
 REPO = Path(__file__).resolve().parents[3]
 RECURRENT_SLOTS = {
-    "encoder": {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 32, "aggregator": {"type": "mean"}},
+    "encoder": {
+        "type": "token_set",
+        "row_encoder": {"mode": "linear"},
+        "token_embed_dim": 32,
+        "aggregator": {"type": "mean"},
+        "slot_identity": "none",
+    },
     "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
     "head": {"type": "q", "hidden": [64]},
 }

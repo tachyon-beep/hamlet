@@ -23,7 +23,13 @@ LEVEL_NAME = "L2_partial_observability"
 MAX_EPISODES = 24
 
 RECURRENT_SLOTS = {
-    "encoder": {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 32, "aggregator": {"type": "mean"}},
+    "encoder": {
+        "type": "token_set",
+        "row_encoder": {"mode": "linear"},
+        "token_embed_dim": 32,
+        "aggregator": {"type": "mean"},
+        "slot_identity": "none",
+    },
     "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
     "head": {"type": "q", "hidden": [64]},
 }
@@ -93,7 +99,7 @@ def test_recurrent_brain_yaml_trains_the_recurrent_weight_matrix(tmp_path: Path,
     def instrumented_initialize(self, *args, **kwargs):
         original_initialize(self, *args, **kwargs)
         assert self.lstm is not None
-        self.lstm.weight_hh_l0.register_hook(lambda gradient: gradients.append(float(gradient.abs().max())))
+        self.lstm.layers[0].weight_hh_l0.register_hook(lambda gradient: gradients.append(float(gradient.abs().max())))
 
     monkeypatch.setattr(QNetwork, "__init__", instrumented_initialize)
     population = _run(_make_pack(tmp_path, "gradient", sequence_length=8), tmp_path / "gradient-output")
