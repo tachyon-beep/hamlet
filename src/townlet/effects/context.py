@@ -61,6 +61,9 @@ class ExecutionContext:
     rng: torch.Generator | None = None
     # The enclosing tick's liveness mask. Every write checks its bound world's row.
     write_mask: torch.Tensor | None = None
+    # The slot of the affordance whose own pipeline this is (None outside one): an
+    # affordance-scope read there is that affordance's row.
+    affordance_row: int | None = None
 
     def __post_init__(self) -> None:
         if self.effect_manager is None:

@@ -84,10 +84,10 @@ def evaluators(n, rows, width):
             if rows and name == "g":
                 v = frame.place(v, "world", 0)
             rank = v.ndim - frame.lead
-            reads[name] = Symbol(SymbolKind.VARIABLE, name, SCHEMA[name], scope, True, rank), v
+            reads[name] = Symbol(SymbolKind.VARIABLE, name, SCHEMA[name], scope, True, rank, False), v
         for name, value in worlds.items():
             rank = value.ndim - 1
-            reads[name] = Symbol(SymbolKind.VARIABLE, name, SCHEMA[name], VariableScope.GLOBAL, True, rank), frame.place(
+            reads[name] = Symbol(SymbolKind.VARIABLE, name, SCHEMA[name], VariableScope.GLOBAL, True, rank, False), frame.place(
                 value, "world", rank
             )
         context = ExecutionContext(
@@ -119,8 +119,13 @@ def function_facts(width):
             for kind in (*VectorTypes, "tensor1d", "tensor2d")
         },
     )
-    symbols = {name: Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, 0) for name, kind in SCHEMA.items()}
+    symbols = {name: Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, 0, False) for name, kind in SCHEMA.items()}
     return facts, symbols
+
+
+# Defined only for a positive (`log`) or non-negative (`sqrt`) first argument, which the
+# generated in-domain cases read from the positive columns.
+POSITIVE_FIRST_ARGUMENT = frozenset({"log", "sqrt"})
 
 
 def cases(checker, carries, width):
@@ -152,11 +157,12 @@ def cases(checker, carries, width):
                         if kind == "str":
                             node = Constant("probe" if i == 0 else "manhattan")
                         elif kind in ("bool", "int", "float"):
+                            positive = i == 0 and spec.name in POSITIVE_FIRST_ARGUMENT
                             if fixed:
-                                node = Constant({"bool": bool(i % 2), "int": 0 if i == 0 else 2, "float": 0.5}[kind])
+                                node = Constant({"bool": bool(i % 2), "int": 0 if i == 0 and not positive else 2, "float": 0.5}[kind])
                                 if i == 1 and arg_types[0] in VectorTypes | {"tensor1d"}:
                                     node = Constant(1)
-                            elif i == 1 and kind != "bool" and arg_types[0] not in VectorTypes | {"tensor1d"}:
+                            elif positive or (i == 1 and kind != "bool" and arg_types[0] not in VectorTypes | {"tensor1d"}):
                                 node = Variable("positive_" + kind)
                             else:
                                 node = Variable("live_" + kind)
@@ -347,6 +353,9 @@ DOMAIN_EDGES = {
     "phase_sin": (1, (0, -4)),
     "phase_cos": (1, (0, -4)),
     "in_range": (1, (-4,)),
+    "exp": (0, (100,)),
+    "log": (0, (0, -4)),
+    "sqrt": (0, (-4,)),
 }
 
 

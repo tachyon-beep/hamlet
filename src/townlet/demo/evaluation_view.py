@@ -127,7 +127,8 @@ def configure_policy(network: torch.nn.Module, mode: str) -> None:
     network.eval()
     if mode == "mc_dropout":
         for module in network.modules():
-            if isinstance(module, torch.nn.Dropout) or (isinstance(module, torch.nn.LSTM) and module.num_layers > 1 and module.dropout > 0):
+            # Inter-layer LSTM dropout is an nn.Dropout too (StackedLSTM).
+            if isinstance(module, torch.nn.Dropout):
                 module.train(True)
 
 

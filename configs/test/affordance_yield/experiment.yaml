@@ -1,0 +1,7 @@
+experiment:
+  version: '1.0'
+  experiment_name: Affordance Yield
+  metadata:
+    name: Affordance Yield
+    description: An affordance-scope variable exposed to the agent, one row per affordance, with per-affordance
+      initial values that each affordance's own command reads.

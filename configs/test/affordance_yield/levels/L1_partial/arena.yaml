@@ -1,0 +1,31 @@
+arena:
+  blocked: []
+  axes:
+  - size: 8
+    boundary: clamp
+  - size: 8
+    boundary: clamp
+  zones: {}
+  placement:
+    resample: never
+    affordances:
+      SLEEP:
+        type: fixed
+        at:
+        - 1
+        - 1
+      WORK:
+        type: fixed
+        at:
+        - 6
+        - 6
+      DOCTOR:
+        type: fixed
+        at:
+        - 1
+        - 6
+  spawn:
+    type: fixed
+    at:
+    - 2
+    - 1

@@ -405,7 +405,8 @@ async def test_observer_refuses_contradictory_completed_checkpoint_before_public
     publication = select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id)
     assert publication is not None and publication.next_episode == 2
     source = publication.path
-    payload = torch.load(source, map_location="cpu", weights_only=False)
+    # Re-saved on the training device: only the named field may contradict the source.
+    payload = torch.load(source, weights_only=False)
     assert payload["native_boundary"]["kind"] == "COMPLETED"
     if field == "completed_live_agent_steps":
         payload[field] += 1

@@ -402,7 +402,7 @@ class TestVariableElementBindings:
             _variable_def("temp", normalization=_BOUNDED),
             _variable_def("wind", dims=3, normalization=NormalizationSpec(kind="minmax", min=0.0, max=10.0, clip=True)),
         )
-        bindings = variable_element_bindings(None, defs, item_capacity_value=0)
+        bindings = variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
         assert [b.filler_ref for b in bindings] == ["temp", "wind[0]", "wind[1]", "wind[2]"]
         assert [b.slot_index for b in bindings] == [0, 1, 2, 3]
         assert all(b.filler_kind == "static" for b in bindings)
@@ -421,17 +421,17 @@ class TestVariableElementBindings:
     def test_unnormalized_variable_refuses(self):
         defs = (_variable_def("raw_var", normalization=None),)
         with pytest.raises(ValueError, match="declares no normalization"):
-            variable_element_bindings(None, defs, item_capacity_value=0)
+            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
 
     def test_unbounded_kind_refuses_with_the_boundedness_rule(self):
         defs = (_variable_def("z", normalization=NormalizationSpec(kind="zscore", mean=0.0, std=1.0)),)
         with pytest.raises(ValueError, match="bounded normalization kind"):
-            variable_element_bindings(None, defs, item_capacity_value=0)
+            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
 
     def test_rank_scaled_refuses_at_exposure(self):
         defs = (_variable_def("r", normalization=NormalizationSpec(kind="rank_scaled")),)
         with pytest.raises(ValueError, match="rank_scaled"):
-            variable_element_bindings(None, defs, item_capacity_value=0)
+            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
 
     def test_indistinguishable_pair_binds_slots_and_refuses_only_as_an_identity(self):
         # Identical declarations apart from the id: identical static signatures. Binding
@@ -441,7 +441,10 @@ class TestVariableElementBindings:
         from townlet.universe.dto.token_spec import TokenSpecRefusalError, check_indistinguishability, token_identities
 
         defs = (_variable_def("twin_a", normalization=_BOUNDED), _variable_def("twin_b", normalization=_BOUNDED))
-        assert [b.filler_ref for b in variable_element_bindings(None, defs, item_capacity_value=0)] == ["twin_a", "twin_b"]
+        assert [b.filler_ref for b in variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())] == [
+            "twin_a",
+            "twin_b",
+        ]
         identities = token_identities(
             meter_declarations=(),
             affordances=AffordancesV2Config(version="1.0", affordances=[], modulations=[]),
@@ -453,7 +456,7 @@ class TestVariableElementBindings:
             meter_writes={},
         )
         with pytest.raises(TokenSpecRefusalError, match="twin_a.*twin_b.*permutation-invariant") as excinfo:
-            check_indistinguishability(identities)
+            check_indistinguishability(identities, learned_binds=True)
         assert excinfo.value.code == "TOKEN-IDENTITY"
         assert excinfo.value.subject.name == "twin_b" and excinfo.value.related is not None
         assert excinfo.value.related.name == "twin_a"
@@ -461,13 +464,13 @@ class TestVariableElementBindings:
     def test_unexposed_variable_binds_nothing(self):
         # Empty exposure is explicit on the canonical variable and occupies no slot.
         defs = (_variable_def("hidden", normalization=None, exposed_to=()),)
-        assert variable_element_bindings(None, defs, item_capacity_value=0) == ()
+        assert variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=()) == ()
 
     def test_exposed_variable_without_explicit_default_refuses(self):
         defs = (_variable_def("implicit", normalization=_BOUNDED, default=None),)
 
         with pytest.raises(ValueError, match=r"implicit.*explicit declared default"):
-            variable_element_bindings(None, defs, item_capacity_value=0)
+            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
 
     @pytest.mark.parametrize(
         ("mode", "params"),
@@ -492,7 +495,7 @@ class TestVariableElementBindings:
         )
 
         with pytest.raises(ValueError, match=r"parallel_init.*initial_value_mode.*initial_value_params"):
-            variable_element_bindings(None, defs, item_capacity_value=0)
+            variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())
 
 
 class TestMeanCensusAdvisoryWiring:

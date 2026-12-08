@@ -21,7 +21,8 @@ import yaml
 
 from townlet.config.brain_config import BrainConfig
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.compilers.observation import reads_tokens_as_a_set
+from townlet.universe.compilers.observation import identities_the_encoder_cannot_separate, reads_tokens_as_a_set
+from townlet.universe.dto.token_spec import TokenIdentity, TokenSubject
 from townlet.universe.errors import CompilationError
 
 WITNESS_PACK = Path("configs/static_epistemic_access")  # dueling brain, 8x8 grid: the r10 witness
@@ -296,6 +297,140 @@ def test_twin_effects_compile_under_a_flat_brain(tmp_path: Path) -> None:
     universe = _compile(pack)
     contexts = universe.get_level(LEVEL).token_spec.get_type("effect").effect_catalog_contexts
     assert [context.context_ref for context in contexts] == ["effect:regen", "effect:second_wind"]
+
+
+# --------------------------------------------------------------------------- slot_identity
+
+
+def _slot_identity(pack: Path, value: str) -> None:
+    """Declare ``slot_identity``; ``learned`` also moves the smoke brain (linear under mean, which
+    refuses ``learned``) to attention, where a slot embedding binds."""
+
+    def declare(payload: dict[str, Any]) -> None:
+        payload["brain"]["encoder"]["slot_identity"] = value
+        if value == "learned":
+            payload["brain"]["encoder"]["aggregator"] = {"type": "attention", "num_heads": 2}
+
+    _edit(pack / "brain.yaml", declare)
+
+
+_ONE_OF_EACH = (
+    TokenIdentity(TokenSubject("variable", "v", None), ("variable",)),
+    TokenIdentity(TokenSubject("affordance", "a", None), ("affordance",)),
+    TokenIdentity(TokenSubject("effect", "e", None), ("effect",)),
+)
+
+
+@pytest.mark.parametrize("slot_identity", ["none", "learned"])
+@pytest.mark.parametrize("encoder", ["token_set", "flat_mlp"])
+def test_identity_check_covers_what_the_encoder_cannot_separate(encoder, slot_identity):
+    payload = _load(TOKEN_BRAIN)["brain"]
+    payload["encoder"]["slot_identity"] = slot_identity
+    payload["encoder"]["aggregator"] = {"type": "attention", "num_heads": 2}
+    if encoder == "flat_mlp":
+        payload["encoder"] = {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False}
+    checked = identities_the_encoder_cannot_separate(BrainConfig.model_validate(payload), _ONE_OF_EACH)
+    expected = {"flat_mlp": set(), "token_set": {"variable", "affordance", "effect"} if slot_identity == "none" else {"effect"}}[encoder]
+    assert {identity.subject.kind for identity in checked} == expected
+
+
+def test_slot_identity_is_required_on_a_token_set_encoder_and_refused_on_flat_mlp():
+    payload = _load(TOKEN_BRAIN)["brain"]
+    del payload["encoder"]["slot_identity"]
+    with pytest.raises(ValueError, match="slot_identity"):
+        BrainConfig.model_validate(payload)
+    payload["encoder"] = {
+        "type": "flat_mlp",
+        "hidden": [8],
+        "activation": "relu",
+        "dropout": 0.0,
+        "layer_norm": False,
+        "slot_identity": "none",
+    }
+    with pytest.raises(ValueError, match="slot_identity"):
+        BrainConfig.model_validate(payload)
+
+
+def _set_brain(pack: Path, *, row_encoder: dict[str, Any], aggregator: dict[str, Any], slot_identity: str) -> None:
+    def declare(payload: dict[str, Any]) -> None:
+        payload["brain"]["encoder"].update(row_encoder=row_encoder, aggregator=aggregator, slot_identity=slot_identity)
+
+    _edit(pack / "brain.yaml", declare)
+
+
+_LINEAR = {"mode": "linear"}
+_MLP = {"mode": "interaction_mlp", "hidden_width": 8}
+_MEAN = {"type": "mean"}
+_ATTENTION = {"type": "attention", "num_heads": 2}
+
+
+def test_twin_variables_on_linear_mean_name_only_ways_out_that_work(tmp_path: Path) -> None:
+    # `learned` alone is refused on a linear row encoder under mean; the refusal must not loop the
+    # author into it. It names a declared difference, or `learned` together with a nonlinearity.
+    pack = _pack(tmp_path, token_brain=True)
+    _set_brain(pack, row_encoder=_LINEAR, aggregator=_MEAN, slot_identity="none")
+    _twin_variables(pack)
+    message = _refusal(pack)
+    assert "[TOKEN-IDENTITY]" in message
+    assert "Declare a real difference between the two." in message
+    assert "slot_identity: learned alone is refused on this brain" in message
+    assert "row_encoder: {mode: interaction_mlp, hidden_width: <n>} or aggregator: {type: attention, num_heads: <n>}" in message
+    assert "or declare encoder.slot_identity: learned to give" not in message
+
+    # Each named way out compiles the pack as it stands.
+    for row_encoder, aggregator in ((_MLP, _MEAN), (_LINEAR, _ATTENTION)):
+        _set_brain(pack, row_encoder=row_encoder, aggregator=aggregator, slot_identity="learned")
+        _compile(pack)
+
+
+@pytest.mark.parametrize(("row_encoder", "aggregator"), [(_MLP, _MEAN), (_LINEAR, _ATTENTION), (_MLP, _ATTENTION)])
+def test_twin_variables_on_a_binding_brain_name_learned(tmp_path: Path, row_encoder, aggregator) -> None:
+    pack = _pack(tmp_path, token_brain=True)
+    _set_brain(pack, row_encoder=row_encoder, aggregator=aggregator, slot_identity="none")
+    _twin_variables(pack)
+    message = _refusal(pack)
+    assert "or declare encoder.slot_identity: learned to give every static slot its own learned embedding" in message
+    assert "alone is refused" not in message
+    assert "slot embeddings transfer only between identical slot bindings" in message
+    _set_brain(pack, row_encoder=row_encoder, aggregator=aggregator, slot_identity="learned")
+    _compile(pack)
+
+
+def test_twin_variables_compile_under_learned_slot_identity(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, token_brain=True)
+    _slot_identity(pack, "learned")
+    _twin_variables(pack)
+    level = _compile(pack).get_level(LEVEL)
+    refs = [binding.filler_ref for binding in level.token_spec.get_type("variable_element").slot_bindings]
+    assert "hunger" in refs and "thirst" in refs
+
+
+def test_twin_affordances_on_an_aspatial_substrate_compile_under_learned_slot_identity(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, token_brain=True, base=ASPATIAL_PACK)
+    _slot_identity(pack, "learned")
+    _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot")
+    universe = _compile(pack, level=ASPATIAL_LEVEL)
+    refs = [binding.filler_ref for binding in universe.get_level(ASPATIAL_LEVEL).token_spec.get_type("affordance").slot_bindings]
+    assert refs == ["Bed", "Cot"]
+
+
+def test_twin_effects_refuse_under_learned_slot_identity(tmp_path: Path) -> None:
+    # Effect slots are assigned at runtime and get no slot embedding: `learned` cannot tell
+    # twin effects apart, so the refusal stands.
+    pack = _pack(tmp_path, token_brain=True)
+    _slot_identity(pack, "learned")
+    _twin_effects(pack)
+    message = _refusal(pack)
+    assert "[TOKEN-IDENTITY]" in message
+    assert "Effect 'regen' and Effect 'second_wind'" in message
+    assert "slot_identity: learned included" in message
+
+
+def test_learned_slot_identity_with_a_linear_row_encoder_under_mean_refuses_at_compile(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, token_brain=True)
+    _edit(pack / "brain.yaml", lambda payload: payload["brain"]["encoder"].update(slot_identity="learned"))
+    with pytest.raises(CompilationError, match="slot_identity: learned cannot work"):
+        _compile(pack)
 
 
 # --------------------------------------------------------------------------- F12: every token-spec refusal is located

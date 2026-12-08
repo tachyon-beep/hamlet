@@ -3,6 +3,7 @@ brain:
   description: M4 L2 token-recurrent mean regression cell
   encoder:
     type: token_set
+    slot_identity: none
     row_encoder:
       mode: linear
     token_embed_dim: 128

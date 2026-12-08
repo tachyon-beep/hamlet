@@ -14,6 +14,7 @@ import torch
 
 from townlet.environment.token_publishers import (
     AffordanceTokenPublisher,
+    AffordanceVariableElementPublisher,
     AgentTokenPublisher,
     EffectTokenPublisher,
     ItemArenaVariableElementPublisher,
@@ -81,19 +82,35 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
 
     element_type = spec.get_type("variable_element")
     if element_type is not None and element_type.capacity > 0:
-        # `variable_element` slots are filled by two publishers (token-obs spec §3):
-        # the registry half (global/agent-scope exposed variables) and the item-arena
+        # `variable_element` slots are filled by up to three publishers (token-obs spec §3):
+        # the registry half (global/agent-scope exposed variables), the affordance half
+        # (affordance-scope variables, one row per affordance slot) and the item-arena
         # half (item-profile state, one slot per compiled `item` token slot — token
         # unit 5 / hamlet-55b2826a02). The compiler's own convention distinguishes
         # them: an item-arena slot's filler_ref is `<profile>.<variable>[<owner_slot>]`
         # where `<profile>` names a compiled item profile
-        # (token_spec.py::_variable_element_artifacts); every other slot is
-        # registry-backed.
+        # (token_spec.py::_variable_element_artifacts). Slots split by compiled scope.
         if env.universe.compiled_vfs_profiles is not None:
             item_profiles = env.universe.compiled_vfs_profiles.item_profiles
         else:
             item_profiles = None
-        registry_slots, item_declarations = _split_variable_element_slots(element_type, item_profiles)
+        registry_slots, affordance_slots, item_declarations = _split_variable_element_slots(element_type, item_profiles)
+        if affordance_slots:
+            # An exposed affordance-scope variable: one row per affordance token slot,
+            # present exactly when its affordance token is.
+            assert affordance_type is not None
+            publishers.append(
+                AffordanceVariableElementPublisher(
+                    element_type,
+                    layout_for("variable_element"),
+                    env.vfs_registry,
+                    affordance_slots,
+                    affordance_type,
+                    env.metadata.affordance_ids,
+                    env.substrate,
+                    device,
+                )
+            )
         if registry_slots:
             publishers.append(
                 RegistryVariableElementPublisher(
@@ -123,9 +140,10 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
 def _split_variable_element_slots(
     element_type: TokenTypeSchema,
     item_profiles: dict[str, Any] | None,
-) -> tuple[tuple[int, ...], tuple[ItemStateSlotDeclaration, ...]]:
-    """Partition a compiled `variable_element` type's slots into (registry-backed slot
-    indices, item-arena slot declarations) by their explicit compiled scope.
+) -> tuple[tuple[int, ...], tuple[int, ...], tuple[ItemStateSlotDeclaration, ...]]:
+    """Partition a compiled `variable_element` type's slots into (global/agent registry slot
+    indices, affordance-row slot indices, item-arena slot declarations) by their explicit
+    compiled scope.
 
     `item_profiles` is `CompiledVFSProfiles.item_profiles` (`dict[str, CompiledItemProfile]`
     at runtime; typed `dict[str, Any]` upstream — see `universe/compiled.py`).
@@ -138,8 +156,12 @@ def _split_variable_element_slots(
             profile_normalizations[profile_name] = {var.name: var.normalization for var in profile.variables}
 
     registry_slots: list[int] = []
+    affordance_slots: list[int] = []
     item_declarations: list[ItemStateSlotDeclaration] = []
     for binding in element_type.slot_bindings:
+        if binding.scope == VariableScope.AFFORDANCE:
+            affordance_slots.append(binding.slot_index)
+            continue
         if binding.scope != VariableScope.ITEM:
             registry_slots.append(binding.slot_index)
             continue
@@ -157,7 +179,7 @@ def _split_variable_element_slots(
                 normalization=var_normalizations[var_name],
             )
         )
-    return tuple(registry_slots), tuple(item_declarations)
+    return tuple(registry_slots), tuple(affordance_slots), tuple(item_declarations)
 
 
 def _owner_slot_capacity(env: VectorizedHamletEnv) -> int:
@@ -176,8 +198,8 @@ class TokenObservationEncoder:
     """The environment's live compact observation encoder.
 
     Dispatches publishers by token type over the compiled TokenSpec's serialization layout.
-    ``variable_element`` slots are filled by up to two publishers: the registry half (global/agent-scope
-    exposed variables) and the item-arena half (item-profile state), split by
+    ``variable_element`` slots are filled by up to three publishers: the registry half (global/agent-scope
+    exposed variables), the affordance half (affordance-scope rows) and the item-arena half (item-profile state), split by
     :func:`_split_variable_element_slots`.
 
     :meth:`encode` is called at the environment's single end-of-step observation point,

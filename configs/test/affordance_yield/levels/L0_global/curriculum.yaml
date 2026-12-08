@@ -1,0 +1,14 @@
+curriculum:
+  active_vision: global
+  vision_range: 0.25
+  active_temporal: false
+  day_length: null
+  episode:
+    time_limit: 1200
+  enabled_affordances:
+  - SLEEP
+  - WORK
+  - DOCTOR
+  enabled_actions:
+    custom:
+    - WAIT

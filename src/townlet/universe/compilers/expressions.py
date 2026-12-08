@@ -20,11 +20,11 @@ from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.source_map import SourceMap, locate
 from townlet.vfs.namespace import (
     ACTION_PREDICATE,
+    AFFORDANCE_PIPELINE,
     AGENT_EXPRESSION,
     ANY_ITEM,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
-    INTERACTION_PIPELINE,
     SPAWN_PREDICATE,
     TERMINAL_PREDICATE,
     TRANSITION_WRITE,
@@ -248,7 +248,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 checked,
                 affordance.available_when,
                 f"{prefix}affordances:affordances[{index}].available_when",
-                INTERACTION_PIPELINE,
+                AFFORDANCE_PIPELINE,
                 level_ns,
                 ErrorCode.LEGALITY_PREDICATE,
                 "bool",

@@ -11,7 +11,16 @@ from townlet.config.effects_config import EffectScope
 from townlet.effects.context import ExecutionContext
 from townlet.effects.scheduler import EffectInstanceId
 from townlet.effects.schema import CommandNode, CommandType
-from townlet.vfs.namespace import EFFECT_PIPELINE, INTERACTION_PIPELINE, ItemBinding, Namespace, bind_reads
+from townlet.vfs.namespace import (
+    AFFORDANCE_PIPELINE,
+    EFFECT_PIPELINE,
+    INTERACTION_PIPELINE,
+    ItemBinding,
+    Namespace,
+    ReadContext,
+    bind_reads,
+)
+from townlet.vfs.schema import VariableScope
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
@@ -623,6 +632,8 @@ class CommandExecutor:
             # A delayed block runs under the mask that was live when it was scheduled,
             # so an `if` branch that schedules a delay stays per-agent.
             "write_mask": context.write_mask,
+            # ... and reads the affordance row of the pipeline that scheduled it.
+            "affordance_row": context.affordance_row,
         }
 
         # Delayed work is keyed by the entity that owns it (so an agent's death or an
@@ -673,13 +684,24 @@ class CommandExecutor:
             meters=context.bars,
             item_profiles={} if registry is None else registry.item_profiles,
         )
-        read_context = EFFECT_PIPELINE if effect is not None else INTERACTION_PIPELINE
+        read_context: ReadContext
+        if effect is not None:
+            read_context = EFFECT_PIPELINE
+        elif context.affordance_row is not None:
+            read_context = AFFORDANCE_PIPELINE
+        else:
+            read_context = INTERACTION_PIPELINE
         item = context.bound_item()
         values = {f"bar.{name}": value[selection] for name, value in context.bars.items()}
         if registry is not None:
             for name, variable in registry.variables.items():
                 if variable.scope in read_context.variable_scopes:
-                    values[name] = registry.get(name, reader="engine")[selection]
+                    value = registry.get(name, reader="engine")[selection]
+                    if variable.scope == VariableScope.AFFORDANCE:
+                        # This affordance's own row, one value per world.
+                        assert context.affordance_row is not None
+                        value = value[:, context.affordance_row]
+                    values[name] = value
             if item is not None:
                 profile = registry.get_item_profile_for_index(item)
                 if profile is None:

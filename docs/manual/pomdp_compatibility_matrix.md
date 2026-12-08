@@ -58,6 +58,7 @@ brain:
     row_encoder: {mode: linear}
     token_embed_dim: 128
     aggregator: {type: attention, num_heads: 4}
+    slot_identity: none
   memory: {type: lstm, hidden_size: 128, num_layers: 1, dropout: 0.0}
   head: {type: q, hidden: [128]}
 ```

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.bars_v2_config import BarsV2Config
-from townlet.config.brain_config import BrainConfig
+from townlet.config.brain_config import BrainConfig, TokenSetConfig, slot_identity_can_bind
 from townlet.config.environment_config import (
     EnvironmentConfig as EnvConfigV21,
 )
@@ -27,7 +27,9 @@ from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.compilers.effects import affordance_key, effect_key
 from townlet.universe.dto.token_spec import (
     TOKEN_TRANSPORT_VERSION,
+    TOKEN_TYPE_FILLER_KIND,
     MeterDeclaration,
+    TokenIdentity,
     TokenSpec,
     TokenSpecRefusalError,
     TokenSubject,
@@ -87,6 +89,22 @@ def resolved_affordance_writes(
 def reads_tokens_as_a_set(brain: BrainConfig) -> bool:
     """Whether the level's effective brain is a permutation-invariant token encoder."""
     return brain.encoder.type == "token_set"
+
+
+def identities_the_encoder_cannot_separate(brain: BrainConfig, identities: tuple[TokenIdentity, ...]) -> tuple[TokenIdentity, ...]:
+    """The declarations ``[TOKEN-IDENTITY]`` checks under this brain.
+
+    A flat encoder reads slots by position: none. A set encoder with ``slot_identity: none``
+    has nothing per slot: all of them. Under ``slot_identity: learned`` every statically bound
+    slot carries its own embedding, so only the dynamically bound types (assigned at runtime,
+    with no slot embedding) are still checked.
+    """
+    encoder = brain.encoder
+    if not reads_tokens_as_a_set(brain) or not isinstance(encoder, TokenSetConfig):
+        return ()
+    if encoder.slot_identity == "none":
+        return identities
+    return tuple(identity for identity in identities if TOKEN_TYPE_FILLER_KIND[identity.token_type] == "dynamic")
 
 
 class ObservationCompiler:
@@ -208,18 +226,22 @@ class ObservationCompiler:
             transport_version=TOKEN_TRANSPORT_VERSION,
         )
 
-        if reads_tokens_as_a_set(brain):
+        if isinstance(brain.encoder, TokenSetConfig):
             check_indistinguishability(
-                token_identities(
-                    meter_declarations=meter_declarations,
-                    affordances=affordances,
-                    enabled_affordances=enabled_affordances,
-                    position_rank=position_rank,
-                    compiled_effect_catalog=compiled_effect_catalog,
-                    compiled_vfs_profiles=compiled_vfs_profiles,
-                    vfs_variables=vfs_variables,
-                    meter_writes=meter_writes,
-                )
+                identities_the_encoder_cannot_separate(
+                    brain,
+                    token_identities(
+                        meter_declarations=meter_declarations,
+                        affordances=affordances,
+                        enabled_affordances=enabled_affordances,
+                        position_rank=position_rank,
+                        compiled_effect_catalog=compiled_effect_catalog,
+                        compiled_vfs_profiles=compiled_vfs_profiles,
+                        vfs_variables=vfs_variables,
+                        meter_writes=meter_writes,
+                    ),
+                ),
+                learned_binds=slot_identity_can_bind(brain.encoder.row_encoder, brain.encoder.aggregator),
             )
 
         if brain.encoder.type == "token_set":

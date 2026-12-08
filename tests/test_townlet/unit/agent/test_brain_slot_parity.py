@@ -185,10 +185,10 @@ _BASE_KEYS = {
         "encoder.v_proj.bias",
         "encoder.out_proj.weight",
         "encoder.out_proj.bias",
-        "lstm.weight_ih_l0",
-        "lstm.weight_hh_l0",
-        "lstm.bias_ih_l0",
-        "lstm.bias_hh_l0",
+        "lstm.layers.0.weight_ih_l0",
+        "lstm.layers.0.weight_hh_l0",
+        "lstm.layers.0.bias_ih_l0",
+        "lstm.layers.0.bias_hh_l0",
         "q_head.0.weight",
         "q_head.0.bias",
         "q_head.1.weight",
@@ -204,6 +204,7 @@ _TOKEN = {
     "row_encoder": {"mode": "linear"},
     "token_embed_dim": 2,
     "aggregator": {"type": "attention", "num_heads": 1},
+    "slot_identity": "none",
 }
 _NONE = {"type": "none"}
 _LSTM = {"type": "lstm", "hidden_size": 2, "num_layers": 1, "dropout": 0.0}

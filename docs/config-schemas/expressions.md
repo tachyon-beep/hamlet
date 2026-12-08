@@ -171,7 +171,7 @@ base with a whole exponent takes the exponent's parity as its sign. The special 
 `pow`'s: a negative base with a fractional exponent is NaN; `0 ** b` is `0` for `b > 0`, `1` for
 `b == 0` and `inf` for `b < 0`, signed by an odd exponent on `-0.0`; `a ** 0` and `1 ** b` are
 `1`, even for NaN; infinite operands follow IEEE `pow`; a NaN operand otherwise gives NaN.
-`int ** int` stays an exact integer.
+`int ** int` stays an exact integer. For an exponential, write `exp(x)`, not `2.718281828 ** x`.
 
 **Examples:**
 ```
@@ -318,9 +318,9 @@ items_appearance:
 ## Functions That Do Not Exist
 
 These spellings appear in older notes and fail at type check with `Unknown function '<name>'`:
-`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sqrt`, `count`, `random`, `bernoulli`, `normal`,
-`has_item`, `length`. Use `phase_sin` / `phase_cos` for periodic signals, `x ** 0.5` for a square
-root, `count_where` to count true conditions, `uniform` / `normal_dist` for random draws, and
+`tan`, `asin`, `acos`, `atan`, `count`, `random`, `bernoulli`, `normal`, `mix`,
+`has_item`, `length`. Use `sin(x) / cos(x)` for a tangent, `lerp` to interpolate,
+`count_where` to count true conditions, `uniform` / `normal_dist` for random draws, and
 `distance(v, v)` with a zero vector for a vector's length. The authority on what you can call is
 the [Function Reference](#function-reference).
 
@@ -374,11 +374,14 @@ A vector or tensor's element axes are separate from the world axis. Bracket
 indexing is not part of the language. Read a vector element with `gather(x, i)`.
 
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
-index, integer remainder by zero, non-positive phase period, or negative
-`in_range` radius marks only its own lane. A site raises an expression domain
+index, integer remainder by zero, non-positive phase period, negative
+`in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
+number, or `exp` that overflows marks only its own lane. A site raises an expression domain
 error only when a marked value is selected and used in a live world. For example,
 `if slot < 3 then gather(weights, slot) else 0.0` discards the invalid read in
-worlds whose non-negative index is 3 or more.
+worlds whose non-negative index is 3 or more, and `where(x > 0.0, log(x), 0.0)` never
+raises. The total functions (`sin`, `cos`, `floor`, `ceil`, `round`, `sign`, `lerp`,
+`step`, `xor`) mark nothing of their own; a marked argument stays marked through them.
 
 ### Function Calls
 
@@ -404,7 +407,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-51 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+63 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(bar.slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -416,20 +419,32 @@ function joins its arguments' axes.
 
 ### Math
 
-Element-wise over numeric scalars. `fraction(bar.<meter>)` scales one meter by the level's declared bounds; it runs in global and agent variable expressions, and its argument must be a meter path.
+Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)` scales one meter by the level's declared bounds; it runs in global and agent variable expressions, and its argument must be a meter path.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `abs(x)` | int when every argument is int, else float | Absolute value. | — |
+| `ceil(x)` | int for an int argument (returned unchanged), else float | The smallest whole number `>= x`. | — |
 | `clamp(x, low, high)` | int when every argument is int, else float | Clamp `x` into `[low, high]`. | — |
 | `clamp01(x)` | float | Clamp `x` into `[0.0, 1.0]`. | — |
+| `cos(x)` | float | Cosine of `x` radians, in float32. | — |
+| `exp(x)` | float | `e ** x` in float32. Outside its domain where the result is not finite (overflow or a NaN argument). | — |
+| `floor(x)` | int for an int argument (returned unchanged), else float | The largest whole number `<= x`. | — |
 | `fraction(bar.METER)` | float | The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. The argument must be a meter path. | the declared meter bounds on the context |
+| `lerp(a, b, t)` | float | `a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates. | — |
+| `log(x)` | float | Natural logarithm in float32. Outside its domain where `x <= 0` (or NaN). | — |
 | `max(a, b)` | int when every argument is int, else float | Element-wise maximum of two numbers. | — |
 | `min(a, b)` | int when every argument is int, else float | Element-wise minimum of two numbers. | — |
+| `round(x)` | int for an int argument (returned unchanged), else float | The nearest whole number; a half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2). | — |
 | `sigmoid(x)` | float | Logistic sigmoid, computed as `1 / (1 + exp(-x))` in float32; a row's result depends only on that row. | — |
+| `sign(x)` | int for an int argument, else float | -1, 0 or 1 by the sign of `x`; both zeros give 0. | — |
+| `sin(x)` | float | Sine of `x` radians, in float32. | — |
 | `smoothstep(edge0, edge1, x)` | float | Hermite interpolation of `x` from 0 at `edge0` to 1 at `edge1`. | — |
+| `sqrt(x)` | float | Square root in float32. Outside its domain where `x < 0` (or NaN). | — |
+| `step(edge, x)` | float | 1.0 where `x >= edge`, else 0.0: `where(x >= edge, 1.0, 0.0)`. | — |
 | `tanh(x)` | float | Hyperbolic tangent. | — |
 | `threshold(x, low, high)` | bool | `x > low`, forced true once `x >= high` (a two-level trigger). | — |
+| `xor(c1, c2)` | bool | True when exactly one of the two bool arguments is true. Numbers are refused, as by `and` and `or`. | — |
 
 ### Statistics
 
@@ -651,6 +666,21 @@ expression: "tick % 24"
 
 # Energy deficit
 expression: "1.0 - bar.energy"
+```
+
+**Curves:**
+```yaml
+# Exponential decay: a rule write that keeps e^-0.05 of the value each tick
+expression: "heat * exp(-0.05)"
+
+# A ramp from 0.5 to 1.0 as energy rises from 0 to 0.3, flat above
+expression: "lerp(0.5, 1.0, clamp01(bar.energy / 0.3))"
+
+# Log of wealth, guarded: log is outside its domain at 0, so a world with no money reads 0
+expression: "where(bar.money > 0.0, log(bar.money), 0.0)"
+
+# 1.0 once energy reaches 0.2, else 0.0
+expression: "step(0.2, bar.energy)"
 ```
 
 ### Boolean Expressions

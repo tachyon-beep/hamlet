@@ -35,8 +35,10 @@ from townlet.demo.effective_telemetry import HPARAMS_SCHEMA_VERSION, effective_t
 from townlet.demo.run_identity import TrainingRun, publish_training_run, stage_training_run, training_event_directory
 from townlet.demo.run_lock import run_writer_lock
 from townlet.determinism import seed_all
+from townlet.device import process_device
 from townlet.environment.reward_ledger import NonFiniteRewardError, derive_composition
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
+from townlet.exploration.curiosity_checkpoint import require_device_profile
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.runtime_registry import OwnedSinkBatch, OwnedSinkLane, TrainingStatus
 from townlet.population.vectorized import VectorizedPopulation
@@ -409,6 +411,7 @@ class DemoRunner:
             # The target, not the tail being explicitly discarded, must be loadable.
             target = checkpoint_path(self.checkpoint_dir.absolute(), run_id=run_id, sequence=self.rewind_to_sequence)
             verified, _ = load_checkpoint_publication(target, source_run_id=run_id, requested_mode="learned_fresh_episode")
+            require_device_profile(verified.device, process_device())
             return verified
         latest = select_latest_checkpoint(self.checkpoint_dir.absolute(), run_id=run_id)
         fact = self._frontier
@@ -416,6 +419,9 @@ class DemoRunner:
             self._refuse_missing_publication()
         if latest is not None and latest.sequence == fact.sequence and latest.next_episode != fact.next_episode:
             raise ValueError(f"Checkpoint {latest.path} disagrees with the recorded frontier episode {fact.next_episode}")
+        if latest is not None:
+            # Under both writer locks and before any sink opens: a refused resume changes only lock files.
+            require_device_profile(latest.device, process_device())
         return latest
 
     def _restored_budget_exhausted(self) -> bool:
@@ -1411,11 +1417,7 @@ class DemoRunner:
         logger.info(f"Checkpoints: {self.checkpoint_dir}")
 
         # Initialize training components
-        # v2.1: device is an infrastructure concern (no-defaults exemption).
-        if torch.cuda.is_available():
-            device = torch.device("cuda", torch.cuda.current_device())
-        else:
-            device = torch.device("cpu")
+        device = process_device()
 
         curriculum = level.curriculum.curriculum
         episode_time_limit = curriculum.episode.time_limit

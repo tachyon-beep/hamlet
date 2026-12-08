@@ -46,7 +46,7 @@ def expression_context(
             value = value.reshape(1)
         rank = max(0, value.ndim - frame.lead)
         kind = (schema or {}).get(name, fixture_kind(value, rank))
-        reads[name] = Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, rank), value
+        reads[name] = Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, rank, False), value
     return ExecutionContext(
         frame,
         reads,

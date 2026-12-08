@@ -338,6 +338,8 @@ class VariableRegistry:
         shape = self._compute_shape(var_def)
 
         if var_def.type == "scalar":
+            if isinstance(var_def.default, list):
+                return self._per_affordance_rows(var_def, shape)
             return torch.full(shape, var_def.default, device=self.device, dtype=torch.float32)
         if var_def.type in ("agent_ref", "item_ref", "affordance_ref", "effect_ref"):
             default_value = -1 if var_def.default is None else var_def.default
@@ -353,6 +355,20 @@ class VariableRegistry:
         if var_def.type == "bool":
             return torch.full(shape, var_def.default, device=self.device, dtype=torch.bool)
         raise ValueError(f"Unsupported variable type: {var_def.type}")
+
+    def _per_affordance_rows(self, var_def: VariableDef, shape: tuple[int, ...]) -> torch.Tensor:
+        """A per-affordance initial value, lowered by the compiler to one value per affordance slot:
+        every world's row k starts at the declared value of affordance k."""
+        rows = var_def.default
+        assert isinstance(rows, list)
+        if VariableScope(var_def.scope) != VariableScope.AFFORDANCE:
+            raise ValueError(f"Variable '{var_def.id}' has one initial value per affordance but is not affordance scope")
+        if len(rows) != self.num_affordances:
+            raise ValueError(
+                f"Variable '{var_def.id}' declares {len(rows)} per-affordance initial values for {self.num_affordances} affordances"
+            )
+        values = torch.tensor(rows, device=self.device, dtype=torch.float32)
+        return values.unsqueeze(0).expand(shape).clone()
 
     def _compute_shape(self, var_def: VariableDef) -> tuple[int, ...]:
         """Compute tensor shape for a variable definition.

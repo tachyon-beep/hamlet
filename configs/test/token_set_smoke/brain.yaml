@@ -3,6 +3,7 @@ brain:
   description: token-set smoke pack — the live token_set exerciser over the compiled TokenSpec (token-obs unit 3, hamlet-fa6bb6da4a)
   encoder:
     type: token_set
+    slot_identity: none
     row_encoder:
       mode: linear
     token_embed_dim: 16

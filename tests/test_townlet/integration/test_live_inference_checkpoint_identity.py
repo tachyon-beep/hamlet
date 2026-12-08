@@ -127,7 +127,9 @@ def _write_checkpoint(
     """Copy a native payload into an unbound store to exercise its inner guards."""
     native_store = checkpoint_dir.with_name(checkpoint_dir.name + "-native")
     publication = _train_checkpoint(native_store, server, episode=episode)
-    checkpoint = torch.load(publication.path, map_location="cpu", weights_only=False)
+    # Keep tensors on the device that trained them: the copy must stay a payload of the
+    # same declared device profile, which curiosity restore binds (source_device).
+    checkpoint = torch.load(publication.path, weights_only=False)
     assert checkpoint["native_boundary"]["kind"] == "COMPLETED" and checkpoint["episode"] == episode
     checkpoint["version"] = version
     sequence = publication.sequence
@@ -472,7 +474,8 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
     from townlet.demo import inference_worker, unified_server
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    # UnifiedServer's viewer inherits the trainer's device visibility, so it serves on the
+    # trainer's device. A reader on another device is test_cross_device_checkpoints.py.
     pack = _copy_pack(tmp_path, "paired-pack")
     roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
     parent, child = multiprocessing.get_context("spawn").Pipe()

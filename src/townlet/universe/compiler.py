@@ -484,7 +484,11 @@ class UniverseCompiler:
         if level.arena is not None and isinstance(level.arena.arena, GridArena):
             level_values["arena"] = ArenaConfig(arena=level.arena.arena.lower_zones())
         brain = raw.brain_for_level(level)
-        vfs_variables = self._vfs_compiler.build_runtime_variables(raw.variables)
+        vfs_variables = self._vfs_compiler.build_runtime_variables(
+            raw.variables,
+            affordances=[affordance.name for affordance in level.affordances.affordances],
+            deployed=level.curriculum.curriculum.enabled_affordances,
+        )
 
         # The token observation artifact IS the compiler's observation product
         # (unit-3 Task-10 cut). It is built BEFORE `observation_schema_hash`, which

@@ -398,9 +398,9 @@ def _memory_controls(model: QNetwork, pair: AuthoredPair, mode: str) -> None:
         for parameter in model.lstm.parameters():
             parameter.zero_()
         # PyTorch LSTM gates are input/forget/candidate/output; activate one candidate per layer.
-        for layer in range(model.lstm.num_layers):
-            getattr(model.lstm, f"weight_ih_l{layer}")[2 * hidden_size, 0] = 1.0
-            getattr(model.lstm, f"weight_hh_l{layer}")[2 * hidden_size, 0] = 0.5
+        for layer in model.lstm.layers:
+            layer.weight_ih_l0[2 * hidden_size, 0] = 1.0
+            layer.weight_hh_l0[2 * hidden_size, 0] = 0.5
     _selected_head(model, pair.wait_id, 1, 1.0)
     sequence = torch.stack((pair.first, pair.second, pair.first), dim=1)
     initial = model.initial_hidden(2, sequence.device)
@@ -429,7 +429,7 @@ def _memory_controls(model: QNetwork, pair: AuthoredPair, mode: str) -> None:
     model.zero_grad(set_to_none=True)
     whole, _ = model(sequence, model.initial_hidden(2, sequence.device))
     whole[:, -1, pair.wait_id].sum().backward()
-    gradient = model.lstm.weight_hh_l0.grad
+    gradient = model.lstm.layers[0].weight_hh_l0.grad
     assert gradient is not None and torch.isfinite(gradient).all() and torch.count_nonzero(gradient) > 0
 
 

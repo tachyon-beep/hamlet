@@ -30,6 +30,7 @@ from townlet.config.world_roster import (
     world_binding,
     world_execution_identity,
 )
+from townlet.device import process_device
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.identity import identity
 from townlet.training.load_modes import (
@@ -775,6 +776,9 @@ def _validate_token_transfer_destinations(
 
 
 _TOKEN_ENCODER_PARAMETER_PREFIX = "encoder.encoders."
+#: ``slot_identity: learned`` slot embeddings: slot ``i`` names a declaration only within one set
+#: of slot bindings, so they transfer only between identical bindings, whatever their shapes.
+_TOKEN_SLOT_EMBEDDING_PREFIX = "encoder.slot_embeddings."
 
 
 def load_token_network_state_by_type(
@@ -787,7 +791,8 @@ def load_token_network_state_by_type(
             "Token transfer requires a token_set source encoder, but the source state has no per-type encoder parameters "
             "(flat_mlp or incomplete state)."
         )
-    return load_token_network_state_by_type_with_policy(network, source_state, parameter_policy="partial")
+    # A raw state dict carries no slot bindings, so its slot embeddings are never trusted.
+    return load_token_network_state_by_type_with_policy(network, source_state, parameter_policy="partial", same_slot_bindings=False)
 
 
 def load_token_network_state_by_type_with_policy(
@@ -795,11 +800,16 @@ def load_token_network_state_by_type_with_policy(
     source_state: Mapping[str, torch.Tensor],
     *,
     parameter_policy: Literal["partial", "strict_complete"],
+    same_slot_bindings: bool,
 ) -> TokenRosterReport:
     """Load learned parameters by token type and exact state key.
 
     Partial transfer loads matching parameters and reports all omitted or discarded
-    keys. Strict transfer requires a complete bidirectional match. Both policies
+    keys. Strict transfer requires a complete bidirectional match. Slot embeddings
+    (``slot_identity: learned``) load like any parameter when ``same_slot_bindings`` (the
+    source and target layouts bind every slot to the same declaration). Otherwise a slot
+    index names a different declaration, so partial transfer cold-starts the target's and
+    discards the source's, and strict transfer refuses either side carrying them. Both policies
     refuse shape mismatches on shared types before writing any target parameter.
     Target-owned buffers are never written. Destination strides and storage must
     establish that the writes cannot overlap any other target tensor.
@@ -825,7 +835,17 @@ def load_token_network_state_by_type_with_policy(
     target_keys = set(target_parameters)
     loaded: set[str] = set()
 
+    slot_embeddings = sorted(key for key in source_keys | target_keys if key.startswith(_TOKEN_SLOT_EMBEDDING_PREFIX))
+    if not same_slot_bindings and parameter_policy == "strict_complete" and slot_embeddings:
+        raise ValueError(
+            f"Token transfer strict_complete cannot carry slot embeddings {tuple(slot_embeddings)}: the source and target bind "
+            "their slots to different declarations, so slot_identity: learned embeddings do not transfer; per-type weights "
+            "do. Use the partial policy, which cold-starts them."
+        )
+
     for key in sorted(source_keys & target_keys):
+        if not same_slot_bindings and key.startswith(_TOKEN_SLOT_EMBEDDING_PREFIX):
+            continue
         source_tensor = source_state[key]
         target_tensor = target_parameters[key]
         if source_tensor.shape == target_tensor.shape:
@@ -1022,20 +1042,46 @@ def read_publication_digest(path: Path) -> str:
         raise ValueError(f"Invalid checkpoint {path}: cannot read its digest sidecar: {error}") from error
 
 
+def recorded_device(checkpoint: Mapping[str, Any]) -> str:
+    """The device a checkpoint's run trained on: its curiosity BANK's declared ``source_device``."""
+    device = checkpoint["population_state"]["exploration_state"]["bank"]["source_device"]
+    if type(device) is not str:
+        raise ValueError("checkpoint recorded device must be a string")
+    return device
+
+
+def _restore_onto(device: torch.device) -> Callable[[Any, str], Any]:
+    """Map storages saved on another accelerator onto ``device``; keep the rest where they were saved.
+
+    A same-device load is exactly the unmapped load, and CPU storages (RNG states, serialized
+    replay) stay on the CPU. Only an accelerator location this process does not use moves, so a
+    checkpoint reaches the engine's device-profile check instead of a raw deserialize error.
+    """
+    target = str(device)
+
+    def restore(storage: Any, location: str) -> Any:
+        if location in ("cpu", target):
+            return None
+        return torch.serialization.default_restore_location(storage, target)
+
+    return restore
+
+
 def _load_publication(path: Path, *, source_run_id: str | None) -> tuple[CheckpointRef, dict[str, Any]]:
     try:
         digest = read_publication_digest(path)
         if _compute_sha256(path) != digest:
             raise ValueError("checkpoint digest mismatch")
-        checkpoint = safe_torch_load(path, allow_unsafe_pickle=True)
+        checkpoint = safe_torch_load(path, map_location=_restore_onto(process_device()), allow_unsafe_pickle=True)
         if source_run_id is None:
             source_run_id = check_run_id(checkpoint["run_id"])
         boundary = _validate_source(checkpoint, run_id=source_run_id)
         if boundary.checkpoint_sequence != filename_sequence(path):
             raise ValueError("checkpoint filename sequence disagrees with publication boundary")
+        device = recorded_device(checkpoint)
     except (OSError, ValueError, EOFError, RuntimeError, pickle.UnpicklingError, AttributeError, ImportError, KeyError, TypeError) as error:
         raise ValueError(f"Invalid checkpoint {path}: {error}") from error
-    return CheckpointRef(path, source_run_id, boundary.checkpoint_sequence, boundary.next_episode, digest), checkpoint
+    return CheckpointRef(path, source_run_id, boundary.checkpoint_sequence, boundary.next_episode, digest, device), checkpoint
 
 
 def load_checkpoint_for_mode(path: Path, *, source_run_id: str, requested_mode: LoadMode) -> dict[str, Any]:
@@ -1213,7 +1259,7 @@ def publish_next_checkpoint(directory: Path, capture: dict[str, Any], *, run_id:
             _fsync(folder)
             os.link(staged, dest)
             _fsync(folder)
-        return CheckpointRef(dest, run_id, sequence, captured.next_episode, digest)
+        return CheckpointRef(dest, run_id, sequence, captured.next_episode, digest, recorded_device(payload))
 
 
 def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) -> bool:
@@ -1254,7 +1300,7 @@ def verify_checkpoint_digest(checkpoint_path: Path, *, required: bool = True) ->
 def safe_torch_load(
     checkpoint_path: Path | str,
     *,
-    map_location: torch.device | str | None = None,
+    map_location: torch.device | str | Callable[[Any, str], Any] | None = None,
     allow_unsafe_pickle: bool = False,
 ) -> Any:
     """Load a checkpoint under the PyTorch weights-only safety guard.

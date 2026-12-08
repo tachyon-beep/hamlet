@@ -153,7 +153,11 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(pack))
     schema = SpawnPredicateReads.namespace(
         meter_names=env.meter_name_to_index,
-        variables=VFSCompiler().build_runtime_variables(raw.variables),
+        variables=VFSCompiler().build_runtime_variables(
+            raw.variables,
+            affordances=[a.name for a in raw.levels[LEVEL].affordances.affordances],
+            deployed=raw.levels[LEVEL].curriculum.curriculum.enabled_affordances,
+        ),
     ).schema(SpawnPredicateReads.CONTEXT)
     context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), bars=env.bars, registry=env.vfs_registry, device=env.device)
     served = set(context.reads)

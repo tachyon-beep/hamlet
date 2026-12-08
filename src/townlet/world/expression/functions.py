@@ -844,6 +844,76 @@ def _eval_smoothstep(operands: list[Typed], context: ExecutionContext, arg_nodes
     return t * t * (3 - 2 * t)
 
 
+# Core maths. Each kernel is one elementwise torch operation (or exactly rounded
+# arithmetic) on float32, so a row's value depends only on that row on CPU and on CUDA
+# (test_maths_functions.py, test_function_batch_invariance.py). A partial function computes on a safe substitute and
+# poisons the rows outside its domain, as ``phase_sin`` does: the poison travels with the
+# value, ``where`` and ``if`` select it away, and only a live row raises.
+
+
+def _float32(operand: Typed) -> torch.Tensor:
+    return cast(torch.Tensor, operand.value).to(dtype=torch.float32)
+
+
+def _eval_exp(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    value = torch.exp(_float32(operands[0]))
+    invalid = ~value.isfinite()
+    return _domain(torch.where(invalid, 1.0, value), operands, invalid)
+
+
+def _eval_log(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    x = _float32(operands[0])
+    invalid = ~(x > 0)  # a NaN argument is outside the domain too
+    return _domain(torch.log(torch.where(invalid, 1.0, x)), operands, invalid)
+
+
+def _eval_sqrt(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
+    x = _float32(operands[0])
+    invalid = ~(x >= 0)  # a NaN argument is outside the domain too
+    return _domain(torch.sqrt(torch.where(invalid, 1.0, x)), operands, invalid)
+
+
+def _eval_sin(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return torch.sin(_float32(operands[0]))
+
+
+def _eval_cos(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return torch.cos(_float32(operands[0]))
+
+
+def _rounding(
+    kernel: Callable[[torch.Tensor], torch.Tensor],
+) -> Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor]:
+    """A rounding function: an integer argument is already whole and returns unchanged."""
+
+    def evaluate(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+        x = cast(torch.Tensor, operands[0].value)
+        return kernel(x.to(dtype=torch.float32)) if x.is_floating_point() else x
+
+    return evaluate
+
+
+def _eval_sign(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    x = cast(torch.Tensor, operands[0].value)
+    # torch.sign gives +0.0 for both zeros.
+    return torch.sign(x.to(dtype=torch.float32) if x.is_floating_point() else x)
+
+
+def _eval_lerp(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    a, b, t = (_float32(operand) for operand in operands)
+    # Not torch.lerp, whose formula switches at t = 0.5.
+    return a + (b - a) * t
+
+
+def _eval_step(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    edge, x = (_float32(operand) for operand in operands)
+    return torch.where(x >= edge, 1.0, 0.0)
+
+
+def _eval_xor(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return torch.logical_xor(cast(torch.Tensor, operands[0].value), cast(torch.Tensor, operands[1].value))
+
+
 def _eval_mean(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     args: list[Any] = [operand.value for operand in operands]
     return _fold_float(args, operator.add) / len(args)
@@ -1426,6 +1496,86 @@ _register(
         literal_rules=(),
     )
 )
+ROUNDING_RETURNS = "int for an int argument (returned unchanged), else float"
+
+
+def _unary_math(
+    name: str,
+    summary: str,
+    returns: str,
+    return_type: Callable[[list[str]], str],
+    eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult],
+) -> FunctionSpec:
+    return _numeric_spec(
+        name,
+        signature=f"{name}(x)",
+        summary=summary,
+        returns=returns,
+        family=FAMILY_MATH,
+        arity=1,
+        return_type=return_type,
+        eval_fn=eval_fn,
+        literal_rules=(),
+    )
+
+
+_register(
+    _unary_math(
+        "exp",
+        "`e ** x` in float32. Outside its domain where the result is not finite (overflow or a NaN argument).",
+        "float",
+        _return_float,
+        _eval_exp,
+    )
+)
+_register(
+    _unary_math("log", "Natural logarithm in float32. Outside its domain where `x <= 0` (or NaN).", "float", _return_float, _eval_log)
+)
+_register(_unary_math("sqrt", "Square root in float32. Outside its domain where `x < 0` (or NaN).", "float", _return_float, _eval_sqrt))
+_register(_unary_math("sin", "Sine of `x` radians, in float32.", "float", _return_float, _eval_sin))
+_register(_unary_math("cos", "Cosine of `x` radians, in float32.", "float", _return_float, _eval_cos))
+_register(_unary_math("floor", "The largest whole number `<= x`.", ROUNDING_RETURNS, _return_numeric, _rounding(torch.floor)))
+_register(_unary_math("ceil", "The smallest whole number `>= x`.", ROUNDING_RETURNS, _return_numeric, _rounding(torch.ceil)))
+_register(
+    _unary_math(
+        "round",
+        "The nearest whole number; a half rounds to the even neighbour (`round(0.5)` is 0, `round(1.5)` is 2).",
+        ROUNDING_RETURNS,
+        _return_numeric,
+        _rounding(torch.round),
+    )
+)
+_register(
+    _unary_math(
+        "sign", "-1, 0 or 1 by the sign of `x`; both zeros give 0.", "int for an int argument, else float", _return_numeric, _eval_sign
+    )
+)
+_register(
+    _numeric_spec(
+        "lerp",
+        signature="lerp(a, b, t)",
+        summary="`a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates.",
+        returns="float",
+        family=FAMILY_MATH,
+        arity=3,
+        return_type=_return_float,
+        eval_fn=_eval_lerp,
+        literal_rules=(),
+    )
+)
+_register(
+    _numeric_spec(
+        "step",
+        signature="step(edge, x)",
+        summary="1.0 where `x >= edge`, else 0.0: `where(x >= edge, 1.0, 0.0)`.",
+        returns="float",
+        family=FAMILY_MATH,
+        arity=2,
+        return_type=_return_float,
+        eval_fn=_eval_step,
+        literal_rules=(),
+    )
+)
 _register(
     FunctionSpec(
         name="fraction",
@@ -1592,6 +1742,23 @@ _register(
         return_type=_return_bool,
         element_check=_ensure_all_bool,
         eval_fn=_eval_any,
+        literal_rules=(),
+    )
+)
+_register(
+    FunctionSpec(
+        name="xor",
+        signature="xor(c1, c2)",
+        summary="True when exactly one of the two bool arguments is true. Numbers are refused, as by `and` and `or`.",
+        returns="bool",
+        family=FAMILY_MATH,
+        requires=(),
+        shape=SHAPE_POINTWISE,
+        min_args=2,
+        max_args=2,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(lambda: _ensure_arg_count("xor", args, 2, 2), lambda: _ensure_all_bool("xor", args)),
+        eval_fn=_eval_xor,
         literal_rules=(),
     )
 )

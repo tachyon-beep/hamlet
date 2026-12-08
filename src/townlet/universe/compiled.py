@@ -228,7 +228,10 @@ if TYPE_CHECKING:
 # expression; the drive's terminal_rewards and their checked expression sites are gone.
 # 1.79 admits potential shaping terms (kind: potential); a reward program with one carries the
 # level learner's gamma, which the load-time re-lowering checks against the stored learner.
-COMPILED_SCHEMA_VERSION = "1.79"
+# 1.80 stores whether a checked expression reads an affordance-scope variable as its own
+# affordance's row (each read symbol and read context gains a field), and lowers a
+# per-affordance initial value onto each level's affordance rows.
+COMPILED_SCHEMA_VERSION = "1.80"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -707,8 +710,6 @@ class CompiledUniverse:
             payload["compiled_vfs_profiles"], _serialize_vfs_profiles(compiled_vfs_profiles), field_name="compiled_vfs_profiles"
         )
         vfs_compiler = VFSCompiler()
-        vfs_variables = vfs_compiler.build_runtime_variables(declarations.variables)
-        serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
         evaluation_marks = vfs_compiler.derive_evaluation_marks(declarations.variables)
         require_product(payload["vfs_evaluation_marks"], _serialize_evaluation_marks(evaluation_marks), field_name="vfs_evaluation_marks")
         history_spec = collect_history_requirements(*expression_profiles) or None
@@ -765,6 +766,12 @@ class CompiledUniverse:
                 _dataclass_to_plain(level_runtime_action_space),
                 field_name=f"{level_field}.runtime_action_space",
             )
+            vfs_variables = vfs_compiler.build_runtime_variables(
+                declarations.variables,
+                affordances=[affordance.name for affordance in level.affordances.affordances],
+                deployed=level.curriculum.curriculum.enabled_affordances,
+            )
+            serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
             require_product(meta["vfs_variables"], serialized_variables, field_name=f"{level_field}.vfs_variables")
             meter_declarations = observation_compiler.compile_meter_declarations(
                 declarations.environment, level.bars, level_name=name, source_map=None

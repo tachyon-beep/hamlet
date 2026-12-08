@@ -44,6 +44,7 @@ def _write_brain_template(path: Path, *, architecture: str, aggregator: str) -> 
         "    aggregator:\n"
         f"      type: {aggregator}\n"
         f"{heads}"
+        "    slot_identity: none\n"
         f"  memory: {memory}\n"
         "  head: {type: q, hidden: [64]}\n"
     )

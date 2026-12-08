@@ -26,6 +26,7 @@ encoder:
   row_encoder: {mode: interaction_mlp, hidden_width: 32}
   token_embed_dim: 16
   aggregator: {type: attention, num_heads: 4}
+  slot_identity: none
 ```
 
 `token_set` encodes rows with independent weights per compiled token type,
@@ -33,11 +34,55 @@ adds learned type embeddings and pools over present rows. Declare
 `row_encoder: {mode: linear}` for one projection, or use `interaction_mlp`
 with a positive `hidden_width` for a two-layer projection. The `mean`
 aggregator takes no other fields. `attention` requires a positive `num_heads`
-that divides `token_embed_dim`, then mean-pools attention outputs. The
-compiler refuses declarations that would produce indistinguishable token
-identities for this encoder, regardless of memory or head. Checkpoints
+that divides `token_embed_dim`, then mean-pools attention outputs. Checkpoints
 validate the token type schema for this encoder and the positional layout for
 `flat_mlp`. Only `token_set` is eligible for cross-universe parameter transfer.
+
+### Slot identity
+
+`slot_identity` is required on every `token_set` encoder, and `flat_mlp` refuses it.
+
+- **`none`** gives the encoder nothing per slot. Two tokens of one type with equal
+  declared parameters alias for every weight setting. The compiler refuses such
+  declarations `[TOKEN-IDENTITY]`, whatever the memory or head, and names the
+  second declaration (see [variables](variables.md)).
+- **`learned`** adds one learned embedding per static slot. The `self`, `meter`,
+  `affordance` and `variable_element` slots are bound at compile time. The embedding
+  enters at the token's first nonlinearity before pooling, so it combines with the
+  slot's content instead of adding a constant to the pool. A static slot is then
+  identifiable the way a `flat_mlp` identifies a slot by position, and the compiler
+  does not refuse `[TOKEN-IDENTITY]` for static types.
+  - Dynamic slots (`agent`, `item`, `effect`) are assigned at runtime and get no
+    embedding. `[TOKEN-IDENTITY]` still refuses two identical observable effects under
+    `learned`.
+  - Each table is sized from the compiled token spec and starts at zero. At
+    initialization the network therefore equals the `none` network built from the same
+    seed.
+
+Where the embedding enters depends on the row encoder and the aggregator. Swapping the
+contents of two same-type static slots measures whether it can bind a slot to its
+content: the pooled output must change under `learned` and stay unchanged under `none`.
+
+| `row_encoder` | `aggregator` | embedding enters | `learned` |
+|---|---|---|---|
+| `interaction_mlp` | `mean` or `attention` | after the first linear layer, ahead of its ReLU (`[capacity, hidden_width]`) | accepted |
+| `linear` | `attention` | after the projection, ahead of attention (`[capacity, token_embed_dim]`) | accepted |
+| `linear` | `mean` | nowhere: each token stays affine in its content up to the mean, so an embedding is one constant that no swap changes | refused at compile, naming the two alternatives |
+
+The same limit holds under `none`. Swapping only the values of two differently declared static
+slots of one type, with their descriptors left in place, never moves the pooled output of a
+`linear` row encoder under `mean`: every value enters the pool additively. The other three
+combinations can bind a value to its declaration. On a `linear` × `mean` brain, the
+`[TOKEN-IDENTITY]` refusal therefore names a declared difference between the twins, or
+`learned` together with `interaction_mlp` or `attention`, never `learned` alone.
+
+**The price of `learned`.** Slot embeddings transfer only between identical slot bindings
+(equal `layout_hash`); per-type weights transfer across universes. In another universe a
+slot index names a different declaration, so partial transfer cold-starts the target's
+slot embeddings and discards the source's, reporting both. `strict_complete` transfer
+refuses a checkpoint that carries them. A raw cross-universe state load never trusts them.
+The two values have different `brain_hash`es, so a `none` brain and a `learned` brain never
+exchange weights.
 
 ## Memory
 

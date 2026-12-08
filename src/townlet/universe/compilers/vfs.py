@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from townlet.config.items_config import ItemsAppearanceConfig
@@ -41,6 +41,26 @@ def _literal_tensor_default(mode: str, shape: list[int], *, var_id: str) -> list
         return [filled(axis + 1) for _ in range(shape[axis])]
 
     return filled(0)
+
+
+#: What a row the level declares but neither deploys nor names in the mapping holds: padding.
+#: Its affordance is never placed, its commands never run and its token is absent.
+UNDEPLOYED_AFFORDANCE_ROW = 0.0
+
+
+def per_affordance_rows(var_id: str, initial: Mapping[str, float], *, affordances: Sequence[str], deployed: Collection[str]) -> list[float]:
+    """Lower a per-affordance initial value onto one level's affordance slots, in slot order.
+
+    The compiler's semantic check has already refused a deployed affordance with no key."""
+    rows: list[float] = []
+    for name in affordances:
+        if name in initial:
+            rows.append(float(initial[name]))
+        elif name in deployed:
+            raise ValueError(f"Variable '{var_id}' names no initial value for deployed affordance '{name}'")
+        else:
+            rows.append(UNDEPLOYED_AFFORDANCE_ROW)
+    return rows
 
 
 def _engine_tick_variable_def() -> VariableDef:
@@ -87,17 +107,30 @@ class VFSCompiler:
             },
         )
 
-    def build_runtime_variables(self, config: VariablesConfig) -> tuple[VariableDef, ...]:
-        """Lower each authored registry variable exactly once, with its declared static access policy."""
+    def build_runtime_variables(
+        self, config: VariablesConfig, *, affordances: Sequence[str], deployed: Collection[str]
+    ) -> tuple[VariableDef, ...]:
+        """Lower each authored registry variable exactly once, with its declared static access policy.
+
+        ``affordances`` is the level's affordance roster in slot order and ``deployed`` the ones
+        it deploys: a per-affordance initial value lowers onto the level's own rows."""
         return (
             _engine_tick_variable_def(),
-            *(self._variable_to_definition(variable) for variable in config.declarations if variable.scope != VariableScope.ITEM),
+            *(
+                self._variable_to_definition(variable, affordances=affordances, deployed=deployed)
+                for variable in config.declarations
+                if variable.scope != VariableScope.ITEM
+            ),
         )
 
-    def _variable_to_definition(self, variable: VariableDeclaration) -> VariableDef:
+    def _variable_to_definition(
+        self, variable: VariableDeclaration, *, affordances: Sequence[str], deployed: Collection[str]
+    ) -> VariableDef:
         mode = variable.initial_value_mode
         params = variable.initial_value_params
         default = variable.initial_value
+        if isinstance(default, dict):
+            default = per_affordance_rows(variable.id, default, affordances=affordances, deployed=deployed)
         if variable.exposed_to and mode in _DETERMINISTIC_TENSOR_INITIALIZERS:
             assert variable.shape is not None
             default = _literal_tensor_default(mode, variable.shape, var_id=variable.id)

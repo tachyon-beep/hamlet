@@ -1,0 +1,17 @@
+brain:
+  description: Token-set encoder with a learned embedding per static slot, so each affordance's yield row binds to its slot
+  encoder:
+    type: token_set
+    slot_identity: learned
+    row_encoder:
+      mode: interaction_mlp
+      hidden_width: 16
+    token_embed_dim: 16
+    aggregator:
+      type: mean
+  memory:
+    type: none
+  head:
+    type: q
+    hidden:
+    - 32

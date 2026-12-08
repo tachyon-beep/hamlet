@@ -1,0 +1,26 @@
+variables:
+  version: '1.0'
+  item_profiles: []
+  declarations:
+  - id: yield_amount
+    description: What each affordance yields when used; each affordance's command reads its own row.
+    scope: affordance
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    readable_by:
+    - engine
+    - agent
+    writable_by:
+    - engine
+    exposed_to:
+    - agent
+    initial_value:
+      SLEEP: 0.2
+      WORK: 0.4
+      DOCTOR: 0.6
+    normalization:
+      kind: minmax
+      min: 0.0
+      max: 1.0
+      clip: true

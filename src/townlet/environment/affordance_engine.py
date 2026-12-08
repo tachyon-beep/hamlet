@@ -442,6 +442,7 @@ class AffordanceEngine:
                 item_manager=self.item_manager,
                 scheduler=getattr(self.effect_manager, "scheduler", None),
                 current_tick=current_tick or 0,
+                affordance_row=self.affordance_name_to_idx[affordance_name],
             )
 
             for command in commands:

@@ -27,6 +27,13 @@ class _TokenTypeLayout(NamedTuple):
     end: int
 
 
+def _filler_kind(token_spec: TokenSpec, type_name: str) -> str:
+    """The compiled filler kind of a live type's slots (every binding of a type shares it)."""
+    token_type = token_spec.get_type(type_name)
+    assert token_type is not None and token_type.slot_bindings
+    return token_type.slot_bindings[0].filler_kind
+
+
 class TokenSetEncoder(nn.Module):
     """Permutation-invariant encoder over the compiled TokenSpec serialization.
 
@@ -37,7 +44,9 @@ class TokenSetEncoder(nn.Module):
        ``Linear → ReLU → Linear`` interaction MLP before pooling, in an
        ``nn.ModuleDict`` keyed by token type NAME (a list indexed by roster position
        would re-bind weights silently on roster differences — spec §4);
-    2. a learned per-type embedding added post-projection (type-keyed, transfers);
+    2. a learned per-type embedding added post-projection (type-keyed, transfers); under
+       ``slot_identity: learned`` also a learned per-static-slot embedding at the token's
+       first nonlinearity before pooling (transfers only between identical slot bindings);
     3. all tokens pooled into ONE mixed set;
     4. the declared aggregator — ``mean`` (masked mean-pool) or ``attention``
        (explicit QKV + ``F.scaled_dot_product_attention`` per the unit-3 Global
@@ -107,6 +116,28 @@ class TokenSetEncoder(nn.Module):
         # Learned per-type embedding, added post-projection. Zero-init: deterministic,
         # and the per-type projection weights already break type symmetry at step 0.
         self.type_embeddings = nn.ParameterDict({layout.type_name: nn.Parameter(torch.zeros(token_embed_dim)) for layout in self._layouts})
+        # `slot_identity: learned`: one learned embedding per STATIC slot, sized from the compiled
+        # capacity and injected at the token's first nonlinearity before pooling, so it combines
+        # with the token's content rather than adding a constant to the pool: inside an
+        # interaction_mlp row encoder ahead of its ReLU ([capacity, hidden_width]); after a linear
+        # projection ahead of attention ([capacity, token_embed_dim]). A linear row encoder under
+        # mean has no such point and the brain declaration refuses it. Dynamic slots are assigned
+        # at runtime and get none. Zero-init draws no RNG, so every other parameter is seeded
+        # exactly as under `none`; slot symmetry breaks through each slot's runtime content.
+        # Under `none` nothing is registered: parameters, init RNG and forward are untouched.
+        self.slot_embeddings: nn.ParameterDict | None = None
+        self._slot_inside_row_encoder = row_encoder.mode == "interaction_mlp"
+        if config.slot_identity == "learned":
+            # The width at the injection point: the interaction MLP's hidden layer, else the projection.
+            match row_encoder.mode:
+                case "interaction_mlp":
+                    slot_width = row_encoder.hidden_width
+                case "linear":
+                    slot_width = token_embed_dim
+            static_layouts = [layout for layout in self._layouts if _filler_kind(token_spec, layout.type_name) == "static"]
+            self.slot_embeddings = nn.ParameterDict(
+                {layout.type_name: nn.Parameter(torch.zeros(layout.capacity, slot_width)) for layout in static_layouts}
+            )
 
         self.aggregator_type = config.aggregator.type
         if config.aggregator.type == "attention":
@@ -146,10 +177,21 @@ class TokenSetEncoder(nn.Module):
             dynamic_rows = obs[:, layout.start : layout.end].view(batch_size, layout.capacity, layout.compact_row_width)
             rows = self.input_assembler.expand_type(layout.type_name, dynamic_rows)
             presence_parts.append(rows[:, :, 0] > 0.5)
-            embedded = self.encoders[layout.type_name](rows[:, :, 1:]) + self.type_embeddings[layout.type_name]
+            embedded = self._encode_rows(layout.type_name, rows[:, :, 1:]) + self.type_embeddings[layout.type_name]
             embedded_parts.append(embedded)
             del rows
         return torch.cat(embedded_parts, dim=1), torch.cat(presence_parts, dim=1)
+
+    def _encode_rows(self, type_name: str, payload: torch.Tensor) -> torch.Tensor:
+        """Project one type's rows, injecting its slot embedding where it binds to content."""
+        encoder = self.encoders[type_name]
+        if self.slot_embeddings is None or type_name not in self.slot_embeddings:
+            return cast(torch.Tensor, encoder(payload))
+        slots: torch.Tensor = self.slot_embeddings[type_name]
+        if self._slot_inside_row_encoder:
+            first, activation, last = cast(nn.Sequential, encoder)
+            return cast(torch.Tensor, last(activation(first(payload) + slots)))
+        return cast(torch.Tensor, encoder(payload)) + slots
 
     def pooled_embedding(self, obs: torch.Tensor) -> torch.Tensor:
         """The permutation-invariant pooled set embedding, [batch, token_embed_dim].
@@ -209,6 +251,40 @@ def _hidden_layers(
     return layers, in_features
 
 
+class StackedLSTM(nn.Module):
+    """``num_layers`` single-layer LSTMs with explicit dropout between layers.
+
+    Same interface, initialisation order and semantics as ``nn.LSTM(num_layers=n,
+    dropout=p, batch_first=True)``, except where the inter-layer dropout masks come from.
+    A multi-layer cuDNN LSTM draws them from a private per-device state that is seeded once
+    per process and then advances outside torch's generators and outside the checkpoint, so
+    a resumed run would draw other masks than the uninterrupted one. Here each mask is an
+    ordinary ``nn.Dropout`` draw from the generator the checkpoint carries.
+    """
+
+    def __init__(self, input_size: int, hidden_size: int, num_layers: int, dropout: float) -> None:
+        super().__init__()
+        self.hidden_size = hidden_size
+        self.num_layers = num_layers
+        self.layers = nn.ModuleList(
+            nn.LSTM(input_size if index == 0 else hidden_size, hidden_size, batch_first=True) for index in range(num_layers)
+        )
+        self.inter_layer_dropout = nn.Dropout(dropout)
+
+    def forward(self, inputs: torch.Tensor, hidden: HiddenState) -> tuple[torch.Tensor, HiddenState]:
+        h_0, c_0 = hidden
+        features = inputs
+        h_n: list[torch.Tensor] = []
+        c_n: list[torch.Tensor] = []
+        for index, layer in enumerate(self.layers):
+            if index > 0:
+                features = self.inter_layer_dropout(features)
+            features, (h, c) = layer(features, (h_0[index : index + 1], c_0[index : index + 1]))
+            h_n.append(h)
+            c_n.append(c)
+        return features, (torch.cat(h_n), torch.cat(c_n))
+
+
 def _run_layers(features: torch.Tensor, layers: tuple[nn.Module, ...]) -> torch.Tensor:
     for layer in layers:
         features = layer(features)
@@ -251,9 +327,9 @@ class QNetwork(nn.Module):
                 flat_layer_count = len(layers)
 
         memory = config.memory
-        self.lstm: nn.LSTM | None = None
+        self.lstm: StackedLSTM | None = None
         if memory.type == "lstm":
-            self.lstm = nn.LSTM(width, memory.hidden_size, memory.num_layers, dropout=memory.dropout, batch_first=True)
+            self.lstm = StackedLSTM(width, memory.hidden_size, memory.num_layers, memory.dropout)
             width = memory.hidden_size
 
         self.q_head: nn.Sequential | None = None

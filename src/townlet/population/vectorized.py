@@ -3289,8 +3289,14 @@ class VectorizedPopulation(PopulationManager):
             raise ValueError("BANK restore differs from the owned native population plan")
         self._validate_world_progress(world, ledger, progress, expected, mode=record["mode"])
 
-    def validate_observer_checkpoint(self, checkpoint: Mapping[str, Any], *, world: Mapping[str, Any]) -> None:
-        """Correlate a validated world snapshot with the saved learner without installing training state."""
+    def validate_observer_checkpoint(self, checkpoint: Mapping[str, Any], *, world: Mapping[str, Any], curiosity_consumed: bool) -> None:
+        """Correlate a validated world snapshot with the saved learner without installing training state.
+
+        An observer validates what it consumes. Only a ``source_snapshot`` viewer reads the saved
+        curiosity BANK, so only it reconstructs that state, which is bound to the device the run
+        trained on. A ``fresh`` viewer builds its own curiosity; the BANK's counters still
+        correlate with the world history below, which does not depend on device.
+        """
         if world["kind"] == "INITIAL":
             mode = "initial"
         elif world["kind"] == "COMPLETED":
@@ -3299,9 +3305,10 @@ class VectorizedPopulation(PopulationManager):
             raise ValueError("Unknown observer checkpoint world kind")
         self.validate_native_checkpoint_data(checkpoint, mode=mode)
         exploration = checkpoint["exploration_state"]
-        self.exploration.validate_restore_data(
-            state=exploration, mode=self.native_exploration_restore_mode(state=exploration, boundary_mode=mode)
-        )
+        if curiosity_consumed:
+            self.exploration.validate_restore_data(
+                state=exploration, mode=self.native_exploration_restore_mode(state=exploration, boundary_mode=mode)
+            )
         ledger, progress = self._checkpoint_clocks(checkpoint, world_ids=self.env.world_ids)
         self._validate_world_progress(world, ledger, progress, exploration, mode=mode)
 

@@ -27,7 +27,7 @@ from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
-from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 
 
@@ -508,6 +508,37 @@ def _validate_opening_hours(
             )
 
 
+def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """A per-affordance initial value names affordances the pack declares, and covers every one a level deploys.
+
+    Keyed by affordance name, the mapping is pack scope while the rows are a level's: each
+    level lowers it onto its own affordance slots. A row the level does not deploy and the
+    mapping does not name is padding."""
+    declared = {affordance.name for level in raw.levels.values() for affordance in level.affordances.affordances}
+    for variable in raw.variables.declarations:
+        initial = variable.initial_value
+        if not isinstance(initial, dict):
+            continue
+        location = locate(source_map, variable_location_key(None, variable.id))
+        unknown = sorted(set(initial) - declared)
+        if unknown:
+            errors.add(
+                f"Variable '{variable.id}' declares an initial value for {unknown}, which no level of this pack declares "
+                f"as an affordance. Declared affordances: {sorted(declared)}.",
+                code=ErrorCode.VARIABLE_AFFORDANCE_INITIAL,
+                location=location,
+            )
+        for level_name, level in raw.levels.items():
+            missing = [name for name in level.curriculum.curriculum.enabled_affordances if name not in initial]
+            if missing:
+                errors.add(
+                    f"Variable '{variable.id}' declares a per-affordance initial value, but level '{level_name}' deploys "
+                    f"{missing} and the mapping names no value for them. Add a key for each affordance the level deploys.",
+                    code=ErrorCode.VARIABLE_AFFORDANCE_INITIAL,
+                    location=location,
+                )
+
+
 def _learner_cross_checks(
     level: CurriculumLevel,
     *,
@@ -717,6 +748,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     validate_item_placements(raw, experiment_dir, source_map, errors)
     _validate_item_arena(raw, source_map, errors)
     _validate_opening_hours(raw, experiment_dir, source_map, errors)
+    _validate_per_affordance_initial_values(raw, source_map, errors)
 
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name

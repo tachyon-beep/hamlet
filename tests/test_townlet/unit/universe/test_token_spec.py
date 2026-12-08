@@ -349,7 +349,7 @@ class TestIndistinguishability:
         a = _var("world_temp", default=0.3)
         b = _var("season_clock", default=0.3)
         with pytest.raises(TokenSpecRefusalError, match="world_temp.*season_clock.*permutation-invariant") as excinfo:
-            check_indistinguishability([_identity(a), _identity(b)])
+            check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
         refusal = excinfo.value
         assert refusal.code == "TOKEN-IDENTITY"
         assert refusal.subject == TokenSubject("variable", "season_clock", None)
@@ -362,22 +362,22 @@ class TestIndistinguishability:
     def test_one_distinguishing_parameter_passes(self):
         a = _var("world_temp", default=0.3)
         b = _var("season_clock", default=0.3, lifetime="tick")
-        check_indistinguishability([_identity(a), _identity(b)])
+        check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
         c = _var("season_clock", default=0.3, semantic_type="temporal")
-        check_indistinguishability([_identity(a), _identity(c)])
+        check_indistinguishability([_identity(a), _identity(c)], learned_binds=True)
         d = _var("season_clock", default=0.3, normalization=_minmax(0.0, 24.0))
-        check_indistinguishability([_identity(a), _identity(d)])
+        check_indistinguishability([_identity(a), _identity(d)], learned_binds=True)
 
     def test_different_declared_initial_distinguishes(self):
         a = _var("world_temp", default=0.3)
         b = _var("season_clock", default=0.7)
-        check_indistinguishability([_identity(a), _identity(b)])
+        check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
         assert static_payload_signature(a, owner_capacity=None) != static_payload_signature(b, owner_capacity=None)
 
     def test_scope_is_part_of_coordinate_space(self):
         a = _var("x", scope="global")
         b = _var("y", scope="agent")
-        check_indistinguishability([_identity(a), _identity(b)])
+        check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
 
     def test_identities_of_different_kinds_never_collide(self):
         # The kind leads the signature: an affordance and an effect cannot alias a variable.
@@ -386,7 +386,8 @@ class TestIndistinguishability:
             [
                 TokenIdentity(TokenSubject("affordance", "BED", None), ("affordance", *shared)),
                 TokenIdentity(TokenSubject("effect", "rest", None), ("effect", *shared)),
-            ]
+            ],
+            learned_binds=True,
         )
 
     def test_item_variable_subject_is_profile_qualified(self):
@@ -923,7 +924,7 @@ class TestItemProfileExposureRefusals:
         compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", "float")
         compiled_vfs_profiles.item_profiles["medical"].variables[0].readable_by = ["engine"]
         with pytest.raises(ValueError, match=r"medical\.durability.*exposure requires read access"):
-            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1)
+            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1, affordance_bindings=())
 
     def test_exposed_item_variable_with_zero_item_capacity_refuses(self):
         # token_spec.py:1436-1442: an exposed item-profile variable declares
@@ -932,7 +933,7 @@ class TestItemProfileExposureRefusals:
         # slot to bind it against.
         compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", "float")
         with pytest.raises(ValueError, match=r"medical\.durability.*compiled `item` token capacity is 0"):
-            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=0)
+            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=0, affordance_bindings=())
 
     @pytest.mark.parametrize("var_type", ["int", "vec2i", "vec3i"])
     def test_exposed_item_variable_with_unmapped_type_refuses(self, var_type):
@@ -940,4 +941,4 @@ class TestItemProfileExposureRefusals:
         # Invalid internal products must refuse rather than acquire a compatibility landing.
         compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", var_type)
         with pytest.raises(ValueError, match=rf"medical\.durability.*'{var_type}'.*no token dtype landing yet"):
-            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1)
+            variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1, affordance_bindings=())

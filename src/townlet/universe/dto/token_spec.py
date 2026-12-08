@@ -463,6 +463,9 @@ class ExposedVariable:
     owner_slot: int | None = None
     #: The item profile of an item-scoped variable (its ``id`` is then ``"<profile>.<name>"``).
     profile: str | None = None
+    #: One row of an affordance-scope variable: the slot of the affordance token it belongs to.
+    #: Its ``default`` is then that row's declared initial value.
+    affordance_slot: int | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shape", tuple(self.shape))
@@ -1155,6 +1158,47 @@ def normalization_param_vector(spec: NormalizationSpec, *, element_index: int, e
     return _float32_tuple(bounded + (1.0 if absent else 0.0,), field="normalization descriptor")
 
 
+def affordance_rows(var: ExposedVariable, affordance_bindings: Sequence[SlotBinding]) -> tuple[ExposedVariable, ...]:
+    """An exposed affordance-scope variable as its rows: one per affordance token slot, each
+    carrying that affordance's declared initial value. The rows reuse the affordance token's
+    own slot bindings; the owner lanes stay unset, so no slot index enters the payload."""
+    if var.scope != VariableScope.AFFORDANCE.value:
+        raise ValueError(f"Variable '{var.id}' is not affordance scope")
+    if var.shape:
+        raise TokenSpecRefusalError(
+            ErrorCode.TOKEN_EXPOSURE,
+            var.subject,
+            f"{var.subject.display} is an exposed affordance-scope variable of shape {list(var.shape)}; only a scalar "
+            "publishes, one row per affordance.",
+            related=None,
+        )
+    initial = var.default
+    if isinstance(initial, list | tuple):
+        if len(initial) != len(affordance_bindings):
+            raise ValueError(
+                f"Variable '{var.id}' declares {len(initial)} per-affordance initial values for {len(affordance_bindings)} affordance slots"
+            )
+        values = tuple(initial)
+    else:
+        values = (initial,) * len(affordance_bindings)
+    return tuple(
+        ExposedVariable(
+            var.id,
+            var.scope,
+            var.semantic_type,
+            var.type,
+            var.lifetime,
+            values[binding.slot_index],
+            var.shape,
+            var.normalization,
+            None,
+            None,
+            binding.slot_index,
+        )
+        for binding in affordance_bindings
+    )
+
+
 def describe_variable(var: ExposedVariable, *, element_index: int, owner_capacity: int | None) -> tuple[float, ...]:
     """The variable-descriptor block for one element (spec §1): fixed-width, name-free, built
     from the declaration. Width == DESCRIPTOR_BLOCK_WIDTH."""
@@ -1209,6 +1253,25 @@ class TokenIdentity:
 
     subject: TokenSubject
     signature: tuple[object, ...]
+    #: The affordance whose row this is, for one row of an affordance-scope variable.
+    affordance: str | None = None
+
+    @property
+    def display(self) -> str:
+        """The subject as a refusal names it; an affordance-scope row also names its affordance."""
+        if self.affordance is None:
+            return self.subject.display
+        return f"{self.subject.display} (the row of affordance '{self.affordance}')"
+
+    @property
+    def token_type(self) -> str:
+        """The token type this declaration publishes into."""
+        return _IDENTITY_TOKEN_TYPE[self.subject.kind]
+
+
+#: The token type each identity kind publishes into; its filler kind decides whether
+#: ``slot_identity: learned`` gives the declaration's slot an embedding.
+_IDENTITY_TOKEN_TYPE: Final[Mapping[str, str]] = {"variable": "variable_element", "affordance": "affordance", "effect": "effect"}
 
 
 #: What each token kind's static identity is built from — named in the refusal so the author
@@ -1221,25 +1284,50 @@ _IDENTITY_CARRIES: Final[Mapping[str, str]] = {
     "effect": "scope, duration and reapply policy — not what the effect writes",
 }
 
-#: Why the refusal is specific to token_set encoders, per kind: variable and affordance
-#: slots are compile-time static, so a flat brain reads them apart by position; effect
-#: slots are bound dynamically, so the flat-brain exemption rests only on the gate.
-_IDENTITY_WHY: Final[Mapping[str, str]] = {
-    "variable": (
-        "This refusal is specific to brains with a token_set encoder (any memory or head); a flat_mlp "
-        "encoder tells these statically bound slots apart by position and compiles these declarations unchanged."
-    ),
-    "affordance": (
-        "On this aspatial substrate affordance tokens carry no position lanes, so nothing at runtime separates them either. "
-        "This refusal is specific to brains with a token_set encoder (any memory or head); a flat_mlp "
-        "encoder tells these statically bound slots apart by position and compiles these declarations unchanged."
-    ),
-    "effect": (
-        "The effect payload carries scope, duration and reapply policy, not what the effect writes, so a set encoder sees one "
-        "effect wherever either is active. This refusal is specific to brains with a token_set "
-        "encoder (any memory or head); it is not applied to a flat_mlp encoder."
-    ),
-}
+#: Why the refusal is specific to token_set encoders, per kind, and the way out that works on the
+#: declared brain: variable and affordance slots are compile-time static, so a flat brain reads
+#: them apart by position and ``slot_identity: learned`` gives each its own embedding where the
+#: brain has a nonlinearity for it to bind at; effect slots are bound dynamically and get no slot
+#: embedding, so the refusal stands under ``learned`` too.
+_FLAT_READS_BY_POSITION: Final[str] = (
+    "A flat_mlp encoder tells these statically bound slots apart by position and compiles these declarations unchanged."
+)
+#: The way out when the declared set brain can take ``slot_identity: learned`` as it stands.
+_LEARNED_WAY_OUT: Final[str] = (
+    "This refusal applies to a token_set encoder (any memory or head) with slot_identity: none. Declare a real "
+    "difference, or declare encoder.slot_identity: learned to give every static slot its own learned embedding "
+    "(slot embeddings transfer only between identical slot bindings; per-type weights transfer). " + _FLAT_READS_BY_POSITION
+)
+#: The way out on a linear row encoder under mean, where ``learned`` alone is itself refused.
+_LEARNED_NEEDS_A_NONLINEARITY: Final[str] = (
+    "This refusal applies to a token_set encoder (any memory or head) with slot_identity: none. Declare a real "
+    "difference between the two. slot_identity: learned alone is refused on this brain: a linear row encoder under "
+    "aggregator mean has no nonlinearity before pooling where a slot embedding could bind. It works together with "
+    "row_encoder: {mode: interaction_mlp, hidden_width: <n>} or aggregator: {type: attention, num_heads: <n>} (slot "
+    "embeddings transfer only between identical slot bindings; per-type weights transfer). " + _FLAT_READS_BY_POSITION
+)
+_NO_POSITION_LANES: Final[str] = (
+    "On this aspatial substrate affordance tokens carry no position lanes, so nothing at runtime separates them either. "
+)
+_EFFECT_WHY: Final[str] = (
+    "The effect payload carries scope, duration and reapply policy, not what the effect writes, so a set encoder sees one "
+    "effect wherever either is active. This refusal applies to every token_set encoder (any memory or head), "
+    "slot_identity: learned included: effect slots are assigned at runtime and get no slot embedding. Declare a real "
+    "difference. It is not applied to a flat_mlp encoder."
+)
+
+
+def _identity_why(kind: str, *, learned_binds: bool) -> str:
+    """Why the refusal holds for this kind, and the way out that works on the declared brain."""
+    if kind == "effect":
+        return _EFFECT_WHY
+    if learned_binds:
+        way_out = _LEARNED_WAY_OUT
+    else:
+        way_out = _LEARNED_NEEDS_A_NONLINEARITY
+    if kind == "affordance":
+        return _NO_POSITION_LANES + way_out
+    return way_out
 
 
 def token_identities(
@@ -1261,11 +1349,20 @@ def token_identities(
     padding); observable catalogued effects (an unobservable effect is never published).
     Meters are not here: they are the next ruling's pointers to variables."""
     identities: list[TokenIdentity] = []
+    deployed = set(enabled_affordances)
+    bindings = affordance_slot_bindings(affordances)
     for var in exposed_variable_declarations(compiled_vfs_profiles, vfs_variables):
-        identities.append(TokenIdentity(var.subject, ("variable", *static_payload_signature(var, owner_capacity=None))))
+        if var.scope != VariableScope.AFFORDANCE.value:
+            identities.append(TokenIdentity(var.subject, ("variable", *static_payload_signature(var, owner_capacity=None))))
+            continue
+        # One identity per deployed row: rows equal in every declared parameter alias. An
+        # undeployed row is padding, absent forever.
+        for row, binding in zip(affordance_rows(var, bindings), bindings, strict=True):
+            if binding.filler_ref in deployed:
+                signature = ("variable", *static_payload_signature(row, owner_capacity=None))
+                identities.append(TokenIdentity(var.subject, signature, binding.filler_ref))
     if position_rank == 0:
         meters_by_name = {meter.name: meter for meter in meter_declarations}
-        deployed = set(enabled_affordances)
         for affordance in affordances.affordances:
             if affordance.name not in deployed:
                 continue
@@ -1286,13 +1383,16 @@ def token_identities(
     return tuple(identities)
 
 
-def check_indistinguishability(identities: Iterable[TokenIdentity]) -> None:
+def check_indistinguishability(identities: Iterable[TokenIdentity], *, learned_binds: bool) -> None:
     """Compile-time indistinguishability check (spec §1) for permutation-invariant brains.
 
     Two declarations of one kind with equal static identity would be pooled as the same
-    token for every weight setting, so a set encoder cannot learn to tell them apart. A
-    flat brain reads by slot position and does not need this check; the observation
-    compiler gates the call on the level's brain encoder.
+    token for every weight setting, so a set encoder with nothing per slot cannot learn to
+    tell them apart. A flat brain reads by slot position and needs no check; a token_set
+    brain with ``slot_identity: learned`` reads a learned embedding per static slot and needs
+    it only for dynamically bound types. The observation compiler selects the identities.
+    ``learned_binds`` says whether the declared brain could take ``slot_identity: learned`` as
+    it stands, so the refusal never points the author at a declaration that is itself refused.
     """
     seen: dict[tuple[object, ...], TokenIdentity] = {}
     for identity in identities:
@@ -1302,9 +1402,10 @@ def check_indistinguishability(identities: Iterable[TokenIdentity]) -> None:
             raise TokenSpecRefusalError(
                 ErrorCode.TOKEN_IDENTITY,
                 identity.subject,
-                f"{other.subject.display} and {identity.subject.display} are identical as a permutation-invariant "
+                f"{other.display} and {identity.display} are identical as a permutation-invariant "
                 f"token encoder sees them. The {kind} token's static identity is its {_IDENTITY_CARRIES[kind]}; every one of "
-                f"those is equal here, so the two tokens alias for every weight setting. {_IDENTITY_WHY[kind]}",
+                f"those is equal here, so the two tokens alias for every weight setting. "
+                f"{_identity_why(kind, learned_binds=learned_binds)}",
                 related=other.subject,
             )
         seen[identity.signature] = identity
@@ -1593,9 +1694,12 @@ def variable_element_bindings(
     vfs_variables: tuple[VariableDef, ...],
     *,
     item_capacity_value: int,
+    affordance_bindings: tuple[SlotBinding, ...],
 ) -> tuple[SlotBinding, ...]:
     """Derive variable-element bindings in registry declaration order."""
-    bindings, _contexts = _variable_element_artifacts(compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value)
+    bindings, _contexts = _variable_element_artifacts(
+        compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value, affordance_bindings=affordance_bindings
+    )
     return bindings
 
 
@@ -1710,8 +1814,10 @@ def _variable_element_artifacts(
     vfs_variables: tuple[VariableDef, ...],
     *,
     item_capacity_value: int,
+    affordance_bindings: tuple[SlotBinding, ...],
 ) -> tuple[tuple[SlotBinding, ...], tuple[tuple[float, ...], ...]]:
-    """Derive variable bindings and their complete fixed payloads in one pass."""
+    """Derive variable bindings and their complete fixed payloads in one pass. An exposed
+    affordance-scope variable binds one row per affordance token slot."""
     declarations = exposed_variable_declarations(compiled_vfs_profiles, vfs_variables)
     item_declarations = [exposed for exposed in declarations if exposed.profile is not None]
     if item_declarations and item_capacity_value <= 0:
@@ -1737,6 +1843,8 @@ def _variable_element_artifacts(
         for element_index, descriptor_block in enumerate(descriptor_blocks):
             if exposed.owner_slot is not None:
                 filler_ref = f"{exposed.id}[{exposed.owner_slot}]"
+            elif exposed.affordance_slot is not None:
+                filler_ref = f"{exposed.id}[{exposed.affordance_slot}]"
             elif exposed.element_count == 1:
                 filler_ref = exposed.id
             else:
@@ -1759,7 +1867,10 @@ def _variable_element_artifacts(
             contexts.append(_float32_tuple(payload, field=f"{exposed.subject.display} fixed payload"))
 
     for exposed in declarations:
-        if exposed.profile is None:
+        if exposed.scope == VariableScope.AFFORDANCE.value:
+            for row in affordance_rows(exposed, affordance_bindings):
+                emit(row, owner_capacity=None)
+        elif exposed.profile is None:
             emit(exposed, owner_capacity=None)
         else:
             for owner_slot in range(item_capacity_value):
@@ -1791,6 +1902,18 @@ def effect_slot_refs(
     return tuple(refs)
 
 
+def affordance_slot_bindings(affordances: AffordancesV2Config) -> tuple[SlotBinding, ...]:
+    """The affordance token's slot bindings: one static slot per declared affordance, in
+    declaration order. Every affordance-bound row (an affordance-scope variable's) reuses them."""
+    affordance_names = [affordance.name for affordance in affordances.affordances]
+    if len(set(affordance_names)) != len(affordance_names):
+        raise ValueError("The affordances declaration contains duplicate names; affordance token identity must be unique")
+    return tuple(
+        SlotBinding(slot_index=index, filler_kind="static", filler_ref=affordance.name, scope=None)
+        for index, affordance in enumerate(affordances.affordances)
+    )
+
+
 def canonical_token_bindings(
     *,
     meter_declarations: tuple[MeterDeclaration, ...],
@@ -1813,13 +1936,7 @@ def canonical_token_bindings(
         for index, meter in enumerate(meter_declarations)
     )
 
-    affordance_names = [affordance.name for affordance in affordances.affordances]
-    if len(set(affordance_names)) != len(affordance_names):
-        raise ValueError("The affordances declaration contains duplicate names; affordance token identity must be unique")
-    affordance_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="static", filler_ref=affordance.name, scope=None)
-        for index, affordance in enumerate(affordances.affordances)
-    )
+    affordance_bindings = affordance_slot_bindings(affordances)
 
     if items_catalog is None:
         item_capacity_value = 0
@@ -1868,7 +1985,9 @@ def canonical_token_bindings(
         "agent": (),
         "item": item_bindings,
         "effect": effect_bindings,
-        "variable_element": variable_element_bindings(compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value),
+        "variable_element": variable_element_bindings(
+            compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value, affordance_bindings=affordance_bindings
+        ),
     }
     return tuple((type_name, by_type[type_name]) for type_name in TOKEN_TYPE_ROSTER)
 
@@ -1982,7 +2101,10 @@ def lower_token_contexts(
     item_contexts = tuple(_fixed_payload("item", rank_context) for _ in range(item_capacity_value))
 
     _variable_bindings, variable_contexts = _variable_element_artifacts(
-        compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value
+        compiled_vfs_profiles,
+        vfs_variables,
+        item_capacity_value=item_capacity_value,
+        affordance_bindings=affordance_slot_bindings(affordances),
     )
 
     effect_contexts = tuple(
@@ -2071,6 +2193,8 @@ __all__ = [
     "TokenType",
     "TokenTypeSchema",
     "affordance_capacity",
+    "affordance_rows",
+    "affordance_slot_bindings",
     "affordance_signature",
     "agent_capacity",
     "build_token_type",

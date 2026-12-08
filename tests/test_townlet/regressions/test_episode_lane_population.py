@@ -66,7 +66,13 @@ def make_lane_population(
     if mode == "recurrent":
         brain.update(
             {
-                "encoder": {"type": "token_set", "row_encoder": {"mode": "linear"}, "token_embed_dim": 16, "aggregator": {"type": "mean"}},
+                "encoder": {
+                    "type": "token_set",
+                    "row_encoder": {"mode": "linear"},
+                    "token_embed_dim": 16,
+                    "aggregator": {"type": "mean"},
+                    "slot_identity": "none",
+                },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
                 "head": {"type": "q", "hidden": [16]},
             }
