@@ -8,8 +8,8 @@ by ``target.shape[0] == num_agents``: a global tensor whose extent coincided wit
 whether a pack ran depended on a training hyperparameter. The target's declared scope
 now decides, at compile, with the write's ``actions.yaml`` ``file:line``.
 
-Also pins the adjacent defect: a transition rule scheduled at ``apply_passive_depletion``
-or ``apply_threshold_cascades`` used to run with an all-ones active mask and write rows
+Also pins the adjacent defect: a transition rule scheduled at ``tick``
+or ``after_tick`` used to run with an all-ones active mask and write rows
 for agents already done.
 """
 
@@ -78,7 +78,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
     return declaration
 
 
-def _write(variable_id: str, *, composition: str = "additive_delta", phase: str = "apply_action_effects") -> dict[str, Any]:
+def _write(variable_id: str, *, composition: str = "additive_delta", phase: str = "after_interactions") -> dict[str, Any]:
     return {
         "variable_id": variable_id,
         "expression": "1.0",
@@ -206,13 +206,11 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
     return pack
 
 
-@pytest.mark.parametrize("phase", ["apply_passive_depletion", "apply_threshold_cascades"])
+@pytest.mark.parametrize("phase", ["tick", "after_tick"])
 def test_transition_rule_skips_done_agents_at_depletion_and_cascade_phases(tmp_path: Path, phase: str) -> None:
     pack = _rule_pack(tmp_path, phase)
     include_end_lane_action(pack, LEVEL)

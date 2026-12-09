@@ -172,7 +172,7 @@ def _action_write_site(pack: Path) -> tuple[Path, str]:
 def _transition_rule_site(pack: Path) -> tuple[Path, str]:
     rule = {
         "id": "probe_rule",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [
             {
@@ -185,9 +185,7 @@ def _transition_rule_site(pack: Path) -> tuple[Path, str]:
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
     return pack, SEA_LEVEL
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, fields
+from types import MappingProxyType
 from typing import Any, Protocol, cast
 
 import torch
@@ -14,10 +15,12 @@ from townlet.vfs import vtc_kernels
 from townlet.vfs.namespace import (
     ENGINE_AGENT_ID,
     ENGINE_TEMPORAL,
+    TRANSITION_RULE,
     TRANSITION_WRITE,
     ExpansionDepthError,
     ExpressionSource,
     Namespace,
+    ReadContext,
     SpellingError,
     Symbol,
     bind_reads,
@@ -34,14 +37,22 @@ from townlet.vfs.storage_dtype import (
     admitted_write_result_types,
     to_storage_dtype,
 )
-from townlet.vfs.transition_graph import TransitionPhaseGraph
+from townlet.vfs.transition_graph import INTERACTION_PHASE, TransitionPhaseGraph
 from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
 from townlet.world.expression.checked import Expr, Origin, check_expr
-from townlet.world.expression.context import ExecutionContext
+from townlet.world.expression.context import ExecutionContext, InteractionSlots
+from townlet.world.expression.domain import require_finite_written
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import EVERY_REQUIREMENT, FUNCTION_SPECS, REQUIRES_RANDOM, unserved_requirement
+from townlet.world.expression.functions import (
+    EVERY_REQUIREMENT,
+    FUNCTION_SPECS,
+    REQUIRES_ACTIONS,
+    REQUIRES_INTERACTIONS,
+    REQUIRES_RANDOM,
+    unserved_requirement,
+)
 from townlet.world.expression.type_checker import TypeCheckError
 
 
@@ -506,10 +517,10 @@ def _meter_read(name: str) -> PathAccess:
     return PathAccess(("bar", name))
 
 
-def _check_write_expression(text: str, key: str, namespace: Namespace, checked: Mapping[str, Expr] | None) -> Expr:
+def _check_write_expression(text: str, key: str, namespace: Namespace, checked: Mapping[str, Expr] | None, context: ReadContext) -> Expr:
     if checked is not None:
         return checked[key]
-    return check_expr(text, Origin.synthetic("<VTC>", key), TRANSITION_WRITE, namespace)
+    return check_expr(text, Origin.synthetic("<VTC>", key), context, namespace)
 
 
 def _inline_write_reads(
@@ -607,9 +618,12 @@ def _element_payload_refusal(
     if _is_constant(expression_ast):
         return None
     reads = sorted(read_paths(expression_ast))
-    what = "it draws a random value per row"
     if reads:
         what = f"it reads {', '.join(reads)}"
+    elif expression_uses_draws(expression_ast):
+        what = "it draws a random value per row"
+    else:
+        what = f"it calls {', '.join(f'{name}()' for name in _runtime_state_calls(expression_ast))}, which differs per row"
     return (
         f"{prefix} writes '{expression}' ({what}) into {target_type} '{target_id}'. A write "
         f"expression is one number per row, and a {target_type} row has elements, so the value would be spread over "
@@ -689,13 +703,88 @@ def expression_uses_draws(ast: ASTNode) -> bool:
 
 def _draw_count(ast: ASTNode) -> int:
     """How many sampling calls ``ast`` makes, each a draw site of its owner."""
+    return _calls_requiring(ast, REQUIRES_RANDOM)
+
+
+def acted_action_names(ast: ASTNode) -> tuple[str, ...]:
+    """The action names ``ast`` passes to ``acted()``, in call order."""
+    names: list[str] = []
+
+    def visit(value: Any) -> None:
+        if isinstance(value, FunctionCall) and value.function_name == "acted":
+            for arg in value.arguments:
+                if isinstance(arg, Constant) and isinstance(arg.value, str):
+                    names.append(arg.value)
+        if isinstance(value, ASTNode):
+            for ast_field in fields(value):
+                visit(getattr(value, ast_field.name))
+        elif isinstance(value, list | tuple):
+            for item in value:
+                visit(item)
+
+    visit(ast)
+    return tuple(names)
+
+
+def refuse_unknown_acted_actions(program: VTCTransitionRuleProgram, action_names: Sequence[str], *, scope_key: str) -> None:
+    """Refuse a rule whose ``acted()`` names no action of the level's action space."""
+    refusals = [
+        VTCWriteRefusal(
+            origin_key=f"{scope_key}:{rule.rule_id}",
+            kind="type",
+            message=(
+                f"Transition rule {rule.rule_id!r} calls acted({name!r}), but this level has no action {name!r}. "
+                f"Name one of its actions: {', '.join(action_names)}."
+            ),
+        )
+        for rule in program.rules
+        for ast in (rule.expression_ast, rule.condition_ast)
+        if ast is not None
+        for name in acted_action_names(ast)
+        if name not in action_names
+    ]
+    if refusals:
+        raise VTCWriteRefusalError(tuple(dict.fromkeys(refusals)))
+
+
+def _interaction_read_before_interactions_refusal(
+    phase_graph: TransitionPhaseGraph, *, phase: str, asts: Sequence[ASTNode | None], prefix: str
+) -> str | None:
+    """Why a rule write reads this step's interactions at a phase before they resolve, or None.
+
+    The engine resolves a step's interactions as ``INTERACTION_PHASE`` opens. At any earlier phase a
+    function that declares it reads them (``interacted()``, ``completed()``) reads the cleared slots,
+    false in every world, every step.
+    """
+    if INTERACTION_PHASE not in phase_graph.ordered_phases or phase_graph.sort_key(phase) >= phase_graph.sort_key(INTERACTION_PHASE):
+        return None
+    names = tuple(
+        dict.fromkeys(
+            name
+            for ast in asts
+            if ast is not None
+            for name in _runtime_state_calls(ast)
+            if REQUIRES_INTERACTIONS in FUNCTION_SPECS[name].requires
+        )
+    )
+    if not names:
+        return None
+    calls = ", ".join(f"{name}()" for name in names)
+    return (
+        f"{prefix} calls {calls} at phase '{phase}', before this step's interactions resolve, so it would read "
+        f"false in every world. Schedule it at '{INTERACTION_PHASE}' or later."
+    )
+
+
+def _calls_requiring(ast: ASTNode, requirement: str) -> int:
+    """How many calls in ``ast`` are to a function that declares ``requirement``."""
     count = 0
 
     def visit(value: Any) -> None:
         nonlocal count
         if isinstance(value, FunctionCall):
             spec = FUNCTION_SPECS.get(value.function_name)
-            if spec is not None and REQUIRES_RANDOM in spec.requires:
+            if spec is not None and requirement in spec.requires:
                 count += 1
         if isinstance(value, ASTNode):
             for ast_field in fields(value):
@@ -715,14 +804,37 @@ def _draw_site(site: str, expression_ast: ASTNode, condition_ast: ASTNode | None
     return None
 
 
-def _is_constant(ast: ASTNode) -> bool:
-    """A constant reads no state and draws nothing: the same value in every world, every tick.
+def _runtime_state_calls(ast: ASTNode) -> tuple[str, ...]:
+    """The functions ``ast`` calls that declare a requirement on their execution context, in call order."""
+    names: list[str] = []
 
-    "Reads nothing" alone is not constancy once draws are admitted: ``uniform()`` reads nothing
-    and differs per world and per tick, and folding it would draw from torch's global stream
-    at compile time.
+    def visit(value: Any) -> None:
+        if isinstance(value, FunctionCall):
+            spec = FUNCTION_SPECS.get(value.function_name)
+            if spec is not None and spec.requires:
+                names.append(value.function_name)
+        if isinstance(value, ASTNode):
+            for ast_field in fields(value):
+                visit(getattr(value, ast_field.name))
+        elif isinstance(value, list | tuple):
+            for item in value:
+                visit(item)
+
+    visit(ast)
+    return tuple(dict.fromkeys(names))
+
+
+def _is_constant(ast: ASTNode) -> bool:
+    """A constant reads no state and calls nothing that needs runtime state: the same value in
+    every world, every tick.
+
+    "Reads nothing" alone is not constancy: ``uniform()`` draws, and ``acted()``,
+    ``interacted()`` and ``completed()`` read this step's actions and interactions, without
+    naming a variable. A function's declared requirements decide it, never its name: any
+    requirement on the execution context makes the expression per row, so it is never
+    spread over a vector's elements nor folded at compile time.
     """
-    return not read_paths(ast) and not expression_uses_draws(ast)
+    return not read_paths(ast) and not _runtime_state_calls(ast)
 
 
 def _constant_value(ast: ASTNode) -> int:
@@ -776,10 +888,32 @@ class VTCWriteRefusalError(ValueError):
         super().__init__("\n".join(refusal.message for refusal in refusals))
 
 
+_RENAMED_PHASES: Mapping[str, str] = MappingProxyType(
+    {
+        "ingest_actions": "before_movement",
+        "advance_global_time": "before_movement",
+        "compute_action_legality_masks": "before_movement",
+        "apply_movement_and_wait_costs": "after_movement",
+        "apply_action_costs": "after_access",
+        "apply_action_effects": "after_interactions",
+        "apply_completion_bonuses": "after_completions",
+        "apply_passive_depletion": "tick",
+        "apply_threshold_cascades": "after_tick",
+        "apply_transition_rules": "after_effects",
+    }
+)
+"""Retired phase names, each with the one that replaced it: a refusal names the one to write.
+
+Three named engine events that never happened there; they are one phase, ``before_movement``.
+"""
+
+
 def _unknown_phase_reason(phase: str) -> str:
     reason = f"unknown phase '{phase}', which is not a transition phase"
     if phase == "evaluate_terminal_conditions":
         return f"{reason}; schedule the write at 'clamp_and_validate' or earlier"
+    if phase in _RENAMED_PHASES:
+        return f"{reason}; write '{_RENAMED_PHASES[phase]}'"
     return reason
 
 
@@ -985,12 +1119,18 @@ class VTCActionWriteProgram:
             return self._apply_affordance_capacity_claim(write, phase_value, expression_value, write_mask)
 
         candidate = self._compose_candidate(write, phase_value, expression_value)
+        broadcast_mask = self._broadcast_agent_mask(write_mask, phase_value, write)
+        # The composed value is checked before any clamp, as `clamp(x + y, ...)` would be.
+        require_finite_written(
+            candidate,
+            broadcast_mask,
+            site=f"action {write.action_name} {write.telemetry_label} {write.composition} write to {write.variable_id}",
+        )
         candidate = self._apply_optional_clamp(write, candidate)
 
         if write.composition == "priority_write":
             return self._apply_priority_write(write, phase_value, candidate, write_mask, priority_state)
 
-        broadcast_mask = self._broadcast_agent_mask(write_mask, phase_value, write)
         return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, broadcast_mask))
 
     def _compose_candidate(self, write: CompiledVTCActionWrite, phase_value: torch.Tensor, expression_value: torch.Tensor) -> torch.Tensor:
@@ -1672,6 +1812,16 @@ class VTCTransitionRuleProgram:
     rules: tuple[CompiledVTCTransitionRule, ...]
     symbols: Mapping[str, Symbol] = field(metadata={"identity": False})
 
+    @property
+    def reads_actions(self) -> bool:
+        """Whether any rule reads this step's actions (``acted()``)."""
+        return any(
+            _calls_requiring(ast, REQUIRES_ACTIONS) > 0
+            for rule in self.rules
+            for ast in (rule.expression_ast, rule.condition_ast)
+            if ast is not None
+        )
+
     def apply(
         self,
         *,
@@ -1679,6 +1829,7 @@ class VTCTransitionRuleProgram:
         active_mask: torch.Tensor,
         device: torch.device,
         draws: DrawInstant | None,
+        interactions: InteractionSlots | None,
         bars_state: Mapping[str, torch.Tensor] | None = None,
     ) -> VTCWriteResult:
         """Apply compiled transition-rule writes using phase snapshots and masked commits.
@@ -1694,6 +1845,10 @@ class VTCTransitionRuleProgram:
         write that samples draws from its own sites (``draw_site``) over the full shape of its
         target's rows (per world, or per ``[world, affordance]``); the rule-level condition's
         draws are shared by every write of the rule. None only when no rule samples.
+
+        ``interactions`` is this step's actions and interactions (``acted()``,
+        ``interacted()``, ``completed()``) for the rules with per-world targets; None only
+        when no rule reads them.
         """
         if active_mask.dim() != 1:
             raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
@@ -1723,6 +1878,7 @@ class VTCTransitionRuleProgram:
                 active_mask=active,
                 device=device,
                 draws=draws,
+                interactions=interactions,
             )
             attempted_targets.update(effect.rule.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
             for effect in phase_effects:
@@ -1759,6 +1915,7 @@ class VTCTransitionRuleProgram:
         active_mask: torch.Tensor,
         device: torch.device,
         draws: DrawInstant | None,
+        interactions: InteractionSlots | None,
     ) -> tuple[_VTCTransitionRuleEffect, ...]:
         phase_effects: list[_VTCTransitionRuleEffect] = []
         context_vfs = {name: value for name, value in phase_snapshot.items() if name not in bar_names}
@@ -1777,8 +1934,23 @@ class VTCTransitionRuleProgram:
             frame = Frame(row_shape[0], row_shape[1:])
             if frame not in evaluators:
                 reads = bind_reads(frame, self.symbols, context_vfs)
+                # The interaction functions are per world: the compiler refuses them on a
+                # target with row axes, so only a per-world frame is handed the slots.
+                frame_interactions = interactions
+                if frame.rows:
+                    frame_interactions = None
                 context = ExecutionContext(
-                    frame, reads, device, None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+                    frame,
+                    reads,
+                    device,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    substrate=None,
+                    meter_bounds=None,
+                    interactions=frame_interactions,
                 )
                 evaluators[frame] = Evaluator(frame, context)
             rule_evaluator = evaluators[frame]
@@ -1845,6 +2017,8 @@ class VTCTransitionRuleProgram:
         priority_state: dict[str, torch.Tensor],
     ) -> torch.Tensor:
         candidate = self._compose_candidate(rule, phase_value, expression_value)
+        # The composed value is checked before any clamp, as `clamp(x + y, ...)` would be.
+        require_finite_written(candidate, write_mask, site=f"rule {rule.rule_id} {rule.composition} write to {rule.variable_id}")
         candidate = self._apply_optional_clamp(rule, candidate)
 
         if rule.composition == "priority_write":
@@ -2023,7 +2197,7 @@ def compile_vtc_transition_rules_with_phase_graph(
     targets: Mapping[str, VTCWriteTarget],
     phase_graph: TransitionPhaseGraph,
 ) -> VTCTransitionRuleProgram:
-    return lower_vtc_transition_rules(rules, targets, phase_graph, None)
+    return lower_vtc_transition_rules(rules, targets, phase_graph, None, scope_key="rules")
 
 
 def lower_vtc_transition_rules(
@@ -2031,12 +2205,18 @@ def lower_vtc_transition_rules(
     targets: Mapping[str, VTCWriteTarget],
     phase_graph: TransitionPhaseGraph,
     checked: Mapping[str, Expr] | None,
+    *,
+    scope_key: str,
 ) -> VTCTransitionRuleProgram:
     """Compile relationship/social-state rules using an explicit transition phase graph.
 
     ``targets`` names every state a rule may read or write with its declared scope and
     type: the scope, never the storage shape, decides how a write is masked and
     broadcast; the type is what the write expression must type-check to.
+
+    ``scope_key`` is the source-map key of the effective ``rules`` declaration
+    (``levels/<level>/rules``): a refusal is located at ``<scope_key>:<rule id>`` and each
+    checked expression is looked up at ``<scope_key>:rules[<index>]...``.
     """
     namespace = _write_namespace(targets)
     sources = _expression_sources_of(targets)
@@ -2049,7 +2229,7 @@ def lower_vtc_transition_rules(
         if rule["phase"] not in phase_graph.ordered_phases:
             refusals.append(
                 VTCWriteRefusal(
-                    origin_key=f"transition_rules:{rule['rule_id']}",
+                    origin_key=f"{scope_key}:{rule['rule_id']}",
                     kind="phase",
                     message=f"Transition rule '{rule['rule_id']}' names {_unknown_phase_reason(rule['phase'])}.",
                 )
@@ -2060,7 +2240,7 @@ def lower_vtc_transition_rules(
             if write["phase"] not in phase_graph.ordered_phases:
                 refusals.append(
                     VTCWriteRefusal(
-                        origin_key=f"transition_rules:{rule['rule_id']}",
+                        origin_key=f"{scope_key}:{rule['rule_id']}",
                         kind="phase",
                         message=(
                             f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}' is scheduled at "
@@ -2073,14 +2253,14 @@ def lower_vtc_transition_rules(
             prefix = f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'"
             target_name, target_refusal = _resolve_write_target(write["variable_id"], namespace, prefix)
             if target_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="scope", message=target_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="scope", message=target_refusal))
                 continue
             assert target_name is not None
             target = targets[target_name]
             if target.meter and phase_graph.sort_key(write["phase"]) > phase_graph.sort_key(METER_BOUNDS_PHASE):
                 refusals.append(
                     VTCWriteRefusal(
-                        origin_key=f"transition_rules:{rule['rule_id']}",
+                        origin_key=f"{scope_key}:{rule['rule_id']}",
                         kind="phase",
                         message=(
                             f"{prefix} writes the meter '{write['variable_id']}' at phase '{write['phase']}', after "
@@ -2094,25 +2274,31 @@ def lower_vtc_transition_rules(
             if target.scope not in _RULE_ADMITTED_SHAPES:
                 refusals.append(
                     VTCWriteRefusal(
-                        origin_key=f"transition_rules:{rule['rule_id']}",
+                        origin_key=f"{scope_key}:{rule['rule_id']}",
                         kind="scope",
                         message=f"{prefix} targets {target.scope.value}-scope variable '{target_name}', which has no registry row",
                     )
                 )
                 continue
             condition = _combined_condition(rule["condition"], write["condition"])
-            rule_key = f"transition_rules:transition_rules[{rule_index}]"
+            rule_key = f"{scope_key}:rules[{rule_index}]"
             write_key = f"{rule_key}.writes[{write_index}]"
             try:
-                expression_expr = _check_write_expression(write["expression"], f"{write_key}.expression", namespace, checked)
+                expression_expr = _check_write_expression(
+                    write["expression"], f"{write_key}.expression", namespace, checked, TRANSITION_RULE
+                )
                 rule_predicate = None
                 if rule["condition"] is not None:
-                    rule_predicate = _check_write_expression(rule["condition"], f"{rule_key}.condition", namespace, checked)
+                    rule_predicate = _check_write_expression(
+                        rule["condition"], f"{rule_key}.condition", namespace, checked, TRANSITION_RULE
+                    )
                 write_predicate = None
                 if write["condition"] is not None:
-                    write_predicate = _check_write_expression(write["condition"], f"{write_key}.condition", namespace, checked)
+                    write_predicate = _check_write_expression(
+                        write["condition"], f"{write_key}.condition", namespace, checked, TRANSITION_RULE
+                    )
             except TypeCheckError as exc:
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=f"{prefix}: {exc}"))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=f"{prefix}: {exc}"))
                 continue
             authored_condition_ast = _combine_checked_predicates(rule_predicate, write_predicate)
             predicates = tuple(operand for operand in (rule_predicate, write_predicate) if operand is not None)
@@ -2129,7 +2315,7 @@ def lower_vtc_transition_rules(
                 prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
             )
             if type_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=type_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=type_refusal))
                 continue
             # From here on the ASTs are the inlined ones: what the rule evaluates (S4).
             inlined = _inline_write_reads(
@@ -2154,7 +2340,13 @@ def lower_vtc_transition_rules(
                 prefix=prefix,
             )
             if payload_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=payload_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=payload_refusal))
+                continue
+            early_refusal = _interaction_read_before_interactions_refusal(
+                phase_graph, phase=write["phase"], asts=(expression_ast, condition_ast), prefix=prefix
+            )
+            if early_refusal is not None:
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="phase", message=early_refusal))
                 continue
             admitted_shapes = _RULE_ADMITTED_SHAPES[target.scope]
             shape_refusal = _write_shape_refusal(
@@ -2169,7 +2361,7 @@ def lower_vtc_transition_rules(
                 prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
             )
             if shape_refusal is not None:
-                refusals.append(VTCWriteRefusal(origin_key=f"transition_rules:{rule['rule_id']}", kind="type", message=shape_refusal))
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=shape_refusal))
                 continue
             compiled_rules.append(
                 CompiledVTCTransitionRule(
@@ -2543,10 +2735,14 @@ def _compile_vtc_action_writes_with_phase_graph(
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="scope", message=scope_refusal))
                 continue
             try:
-                expression_expr = _check_write_expression(write.expression, f"{origin_key}.expression", namespace, checked)
+                expression_expr = _check_write_expression(
+                    write.expression, f"{origin_key}.expression", namespace, checked, TRANSITION_WRITE
+                )
                 condition_expr = None
                 if write.condition is not None:
-                    condition_expr = _check_write_expression(write.condition, f"{origin_key}.condition", namespace, checked)
+                    condition_expr = _check_write_expression(
+                        write.condition, f"{origin_key}.condition", namespace, checked, TRANSITION_WRITE
+                    )
             except TypeCheckError as exc:
                 refusals.append(VTCWriteRefusal(origin_key=origin_key, kind="type", message=f"{prefix}: {exc}"))
                 continue
@@ -2744,7 +2940,7 @@ def compile_vtc_threshold_cascades_with_phase_graph(
                 condition=condition,
                 condition_ast=BinaryOp(source_ast, OperatorType.LT, threshold_ast),
                 composition="additive_delta",
-                phase="apply_threshold_cascades",
+                phase="after_tick",
                 priority=priority,
                 clamp=target_bounds,
                 telemetry_label=f"threshold_delta:{rule_id}",
@@ -2877,7 +3073,7 @@ def compile_vtc_passive_depletions_with_phase_graph(
                 condition=None,
                 condition_ast=None,
                 composition="overwrite",
-                phase="apply_passive_depletion",
+                phase="tick",
                 priority=priority,
                 clamp=(meter["bounds_min"], meter["bounds_max"]),
                 telemetry_label=f"passive_depletion:{meter['name']}",
@@ -2982,7 +3178,7 @@ def compile_vtc_modulations_with_phase_graph(
                     composition="multiplicative_modifier",
                     # Not runner-dispatched: the affordance engine reads these multipliers
                     # while it applies affordance effects, so they belong to that phase.
-                    phase="apply_action_effects",
+                    phase="after_interactions",
                     priority=len(compiled_rules),
                     # B3: this clamp bounds an affordance EFFECTIVENESS MULTIPLIER, not a
                     # meter. [0, 1] is the multiplier's own domain and has nothing to do
@@ -3099,7 +3295,7 @@ def compile_vtc_interaction_progress_with_phase_graph(
                 condition=None,
                 condition_ast=None,
                 composition="event",
-                phase="apply_completion_bonuses",
+                phase="after_completions",
                 priority=priority,
                 clamp=None,
                 telemetry_label=f"interaction_completion_bonus:{name}",
@@ -3193,7 +3389,7 @@ def compile_vtc_affordance_gates_with_phase_graph(
                 condition=None,
                 condition_ast=None,
                 composition="overwrite",
-                phase="compute_action_legality_masks",
+                phase="before_movement",
                 priority=priority,
                 clamp=None,
                 telemetry_label=f"affordance_gate:{name}",

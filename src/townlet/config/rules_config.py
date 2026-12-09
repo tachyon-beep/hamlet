@@ -1,4 +1,4 @@
-"""Configuration DTOs for the pack-scope ``transition_rules`` declaration.
+"""Configuration DTOs for the ``rules`` declaration (a level family with a pack default).
 
 This is the parse-time gate in front of the VTC transition-rule compiler
 (townlet.vfs.vtc.compile_vtc_transition_rules). The compiler validates rule
@@ -24,7 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 __all__ = [
     "TransitionRuleConfig",
     "TransitionRuleWriteConfig",
-    "TransitionRulesConfig",
+    "RulesConfig",
+    "effective_rule_sources",
 ]
 
 
@@ -125,7 +126,7 @@ class TransitionRuleConfig(BaseModel):
 
     phase: str = Field(
         min_length=1,
-        description="Transition phase the rule's writes default to (canonically apply_transition_rules)",
+        description="Transition phase the rule's writes default to (canonically after_effects)",
     )
 
     condition: str | None = Field(
@@ -150,26 +151,28 @@ class TransitionRuleConfig(BaseModel):
         return self
 
 
-class TransitionRulesConfig(BaseModel):
-    """Top-level schema for the pack-scope transition-rules declaration.
+class RulesConfig(BaseModel):
+    """Top-level schema for the ``rules`` declaration.
 
-    The pack declaration uses its required ``transition_rules:`` wrapper (see
-    ``townlet.universe.declarations``); ``version`` is a structural header that
-    fragments must agree on.
+    ``rules`` is a level family with a pack default: a pack-scope declaration applies to
+    every level that does not declare its own, and a level's declaration replaces the
+    pack's whole, with no merge. The declaration uses its required ``rules:`` wrapper (see
+    ``townlet.universe.declarations``); ``version`` is a structural header that fragments
+    must agree on.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["1.0"] = Field(description="Config schema version")
 
-    transition_rules: tuple[TransitionRuleConfig, ...] = Field(
+    rules: tuple[TransitionRuleConfig, ...] = Field(
         description="Declarative transition rules compiled into the transition schedule",
     )
 
     @model_validator(mode="after")
-    def validate_unique_rule_ids(self) -> TransitionRulesConfig:
+    def validate_unique_rule_ids(self) -> RulesConfig:
         seen: set[str] = set()
-        for rule in self.transition_rules:
+        for rule in self.rules:
             if rule.id in seen:
                 raise ValueError(f"Duplicate transition rule id '{rule.id}'")
             seen.add(rule.id)
@@ -182,4 +185,11 @@ class TransitionRulesConfig(BaseModel):
         stringifies a present-but-None phase, so absence is the only correct
         encoding for "derive this".
         """
-        return tuple(rule.model_dump(exclude_none=True) for rule in self.transition_rules)
+        return tuple(rule.model_dump(exclude_none=True) for rule in self.rules)
+
+
+def effective_rule_sources(rules: RulesConfig | None) -> tuple[dict[str, Any], ...]:
+    """A level's effective rules (its own declaration, or the pack's) as the compiler takes them; none when undeclared."""
+    if rules is None:
+        return ()
+    return rules.rule_sources()

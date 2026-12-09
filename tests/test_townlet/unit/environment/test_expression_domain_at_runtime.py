@@ -1,0 +1,267 @@
+"""A value outside its domain raises only in a live world, and a composed write is checked.
+
+* A done world is frozen; an expression variable over its frozen state may land outside its
+  domain (``1.0 / delta(bar.energy)`` once energy stops moving). Only a live world's marked
+  value raises, so a done world never stops the batch (S1); a done world's marked row keeps
+  its current value, so it is never stored or published.
+* A write that composes into current state (``additive_delta``, ``multiplicative_modifier``,
+  ``min``, ``max``) computes outside the checked expression. Its result on a written row
+  follows the operator rule: a non-finite float is outside the domain, raised at the writing
+  rule or action, never stored for a later reader to be blamed.
+"""
+
+from __future__ import annotations
+
+import math
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+import torch
+import yaml
+
+from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
+from townlet.universe.compiler import UniverseCompiler
+from townlet.world.expression.domain import ExpressionDomainError
+
+COLOCATED = Path(__file__).resolve().parents[4] / "configs" / "test" / "meters_fixtures" / "colocated_gate"
+LEVEL = "L0"
+BIG = 3.0e38  # float32 max is about 3.4e38: two of them overflow
+
+
+def _edit(path: Path, change: Callable[[Any], None]) -> None:
+    document = yaml.safe_load(path.read_text())
+    change(document)
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+
+
+def _pack(tmp_path: Path, *declarations: dict[str, Any], rules: tuple[dict[str, Any], ...] = ()) -> Path:
+    pack = tmp_path / "pack"
+    shutil.copytree(COLOCATED, pack, ignore=shutil.ignore_patterns(".compiled"))
+    _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].extend(declarations))
+    if rules:
+        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": list(rules)}}, sort_keys=False))
+    return pack
+
+
+def _variable(variable_id: str, scope: str, *, initial: float = 0.0, expression: str | None = None) -> dict[str, Any]:
+    declaration: dict[str, Any] = {
+        "id": variable_id,
+        "scope": scope,
+        "type": "scalar",
+        "lifetime": "episode",
+        "semantic_type": "custom",
+        "readable_by": ["engine"],
+        "writable_by": ["engine"],
+        "exposed_to": [],
+        "initial_value": initial,
+    }
+    if expression is not None:
+        declaration["expression"] = expression
+    return declaration
+
+
+def _write(variable_id: str, expression: str, composition: str) -> dict[str, Any]:
+    return {
+        "variable_id": variable_id,
+        "expression": expression,
+        "composition": composition,
+        "condition": None,
+        "clamp": None,
+        "effect": None,
+    }
+
+
+def _rule(rule_id: str, write: dict[str, Any], *, condition: str | None = None) -> dict[str, Any]:
+    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": [write]}
+
+
+def _start(pack: Path, worlds: tuple[str, ...]):
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return start_vector_action_episode(universe, level=LEVEL, worlds=worlds)
+
+
+def _values(env, name: str) -> list[float]:
+    return env.vfs_registry.get(name, reader="engine").tolist()
+
+
+def _plant_during_step(env, step, monkeypatch: pytest.MonkeyPatch, name: str, value: float) -> None:
+    """Step once, writing `value` into `name` as an engine write at the step's expression
+    evaluation (after its rules): the next step's rules read it as current state."""
+    evaluate = env._evaluate_vfs_profiles
+
+    def write_then_evaluate() -> None:
+        env.vfs_registry.set_engine_value(name, torch.full((env.num_agents,), value))
+        evaluate()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(env, "_evaluate_vfs_profiles", write_then_evaluate)
+        step(torch.tensor([env.action_ids["WAIT"]] * env.num_agents))
+    assert _values(env, name) == [value] * env.num_agents
+
+
+# --- a done world's expression variable ---------------------------------------------------
+
+
+def _end_world_0(env, step) -> None:
+    """Step once with WAIT, then end world 0's lane; world 1 stays live."""
+    wait, end = env.action_ids["WAIT"], env.action_ids["END_LANE"]
+    step(torch.tensor([wait, wait]))
+    step(torch.tensor([end, wait]))
+    assert env.dones.tolist() == [True, False]
+
+
+def test_a_done_worlds_marked_agent_expression_does_not_stop_the_batch(tmp_path: Path) -> None:
+    """World 0 is done and its energy frozen, so `1.0 / delta(bar.energy)` divides by zero
+    there; world 1 is live and fine. The step succeeds, world 1's value is the live one, and
+    world 0's marked row keeps its current value, so the exposed value it publishes stays
+    finite."""
+    inv_rate = _variable("inv_rate", "agent", expression="where(tick == 0, 1.0, 1.0 / delta(bar.energy))")
+    inv_rate.update(
+        readable_by=["engine", "agent"], exposed_to=["agent"], normalization={"kind": "minmax", "min": -100.0, "max": 100.0, "clip": True}
+    )
+    pack = _pack(tmp_path, inv_rate)
+    include_end_lane_action(pack, LEVEL)
+    env, step = _start(pack, ("ends", "lives"))
+    _end_world_0(env, step)
+    frozen = _values(env, "inv_rate")[0]
+    assert math.isfinite(frozen)
+    wait = env.action_ids["WAIT"]
+    for _ in range(2):
+        result = step(torch.tensor([wait, wait]))
+        assert result.dones.tolist() == [True, False]
+        assert bool(torch.isfinite(result.observations).all())
+        done_value, live_value = _values(env, "inv_rate")
+        assert done_value == frozen
+        assert math.isfinite(live_value) and live_value < 0.0  # energy falls in the live world
+
+
+def test_a_done_worlds_marked_global_expression_does_not_stop_the_batch(tmp_path: Path) -> None:
+    """A global is per world (S1). A rule counts each live world's steps; a done world's count
+    freezes, so `1.0 / delta(count)` divides by zero only there."""
+    pack = _pack(
+        tmp_path,
+        _variable("count", "global"),
+        _variable("per_step", "global", expression="where(tick == 0, 1.0, 1.0 / delta(count))"),
+        rules=(_rule("tally", _write("count", "1.0", "additive_delta")),),
+    )
+    include_end_lane_action(pack, LEVEL)
+    env, step = _start(pack, ("ends", "lives"))
+    _end_world_0(env, step)
+    wait = env.action_ids["WAIT"]
+    for _ in range(2):
+        step(torch.tensor([wait, wait]))
+        assert _values(env, "per_step")[1] == 1.0
+
+
+def test_a_live_worlds_marked_expression_still_raises_naming_the_profile(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, _variable("bad", "agent", expression="where(tick == 0, 1.0, 1.0 / (bar.energy - bar.energy))"))
+    env, step = _start(pack, ("a", "b"))
+    wait = env.action_ids["WAIT"]
+    with pytest.raises(ExpressionDomainError, match=r"profile bad .*worlds \(0, 1\)"):
+        step(torch.tensor([wait, wait]))
+
+
+# --- composed writes ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("composition", "initial", "value"),
+    [
+        ("additive_delta", BIG, f"{BIG}"),
+        ("additive_delta", -BIG, f"{-BIG}"),
+        ("multiplicative_modifier", BIG, "10.0"),
+    ],
+)
+def test_a_rule_whose_composition_overflows_raises_at_the_rule(tmp_path: Path, composition: str, initial: float, value: str) -> None:
+    """Finite current state and a finite expression whose composition is not finite: the
+    writing rule raises, naming itself, and nothing is stored."""
+    pack = _pack(
+        tmp_path,
+        _variable("x", "agent", initial=initial),
+        _variable("y", "agent"),
+        rules=(_rule("grow", _write("x", value, composition)), _rule("read", _write("y", "max(x, 0.0)", "overwrite"))),
+    )
+    env, step = _start(pack, ("w0",))
+    with pytest.raises(ExpressionDomainError, match=rf"rule grow {composition} write to x .*worlds \(0,\)"):
+        step(torch.tensor([env.action_ids["WAIT"]]))
+    assert _values(env, "x") == pytest.approx([initial])
+
+
+@pytest.mark.parametrize(("composition", "planted"), [("min", -math.inf), ("max", math.inf)])
+def test_a_selecting_composition_that_keeps_a_non_finite_current_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, composition: str, planted: float
+) -> None:
+    """`min` and `max` of finite operands are finite, so only a non-finite current value
+    (planted here by an engine write) can make their result non-finite; it is refused at
+    the write like any operator's non-finite result."""
+    pack = _pack(tmp_path, _variable("x", "agent"), rules=(_rule("pick", _write("x", "0.0", composition)),))
+    env, step = _start(pack, ("w0",))
+    _plant_during_step(env, step, monkeypatch, "x", planted)
+    with pytest.raises(ExpressionDomainError, match=rf"rule pick {composition} write to x .*worlds \(0,\)"):
+        step(torch.tensor([env.action_ids["WAIT"]]))
+
+
+@pytest.mark.parametrize("composition", ["overwrite", "last_write_wins", "priority_write", "clamp"])
+def test_a_storing_composition_writes_its_checked_expression(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, composition: str) -> None:
+    """These store the expression itself, which is checked at its own site: it replaces a
+    non-finite current value, and its own overflow raises at the rule's expression."""
+    pack = _pack(tmp_path, _variable("x", "agent"), rules=(_rule("store", _write("x", "2.0", composition)),))
+    env, step = _start(pack, ("w0",))
+    _plant_during_step(env, step, monkeypatch, "x", math.inf)
+    step(torch.tensor([env.action_ids["WAIT"]]))
+    assert _values(env, "x") == [2.0]
+
+    pack = _pack(tmp_path / "overflow", _variable("x", "agent", initial=BIG), rules=(_rule("store", _write("x", "x * 10.0", composition)),))
+    env, step = _start(pack, ("w0",))
+    with pytest.raises(ExpressionDomainError, match=r"rule store expression .*worlds \(0,\)"):
+        step(torch.tensor([env.action_ids["WAIT"]]))
+
+
+def test_an_unwritten_rows_overflow_is_not_checked(tmp_path: Path) -> None:
+    """Only the rows a write commits count: a rule whose condition is false composes an
+    infinity it never stores, and nothing raises."""
+    pack = _pack(
+        tmp_path,
+        _variable("x", "agent", initial=BIG),
+        rules=(_rule("grow", _write("x", f"{BIG}", "additive_delta"), condition="bar.energy > 2.0"),),
+    )
+    env, step = _start(pack, ("w0", "w1"))
+    step(torch.tensor([env.action_ids["WAIT"]] * 2))
+    assert _values(env, "x") == pytest.approx([BIG, BIG])
+
+
+def test_an_action_write_whose_composition_overflows_raises_at_the_action(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, _variable("x", "agent", initial=BIG))
+
+    def add_grow(doc: dict[str, Any]) -> None:
+        doc["actions"]["custom_actions"].append(
+            {
+                "name": "GROW",
+                "when": "true",
+                "description": "Add to x",
+                "writes": [
+                    {
+                        "variable_id": "x",
+                        "expression": f"{BIG}",
+                        "condition": None,
+                        "composition": "additive_delta",
+                        "phase": "after_interactions",
+                        "priority": 0,
+                        "clamp": None,
+                        "telemetry_label": "grow",
+                    }
+                ],
+            }
+        )
+
+    _edit(pack / "actions.yaml", add_grow)
+    _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("GROW"))
+    env, step = _start(pack, ("w0", "w1"))
+    grow, wait = env.action_ids["GROW"], env.action_ids["WAIT"]
+    with pytest.raises(ExpressionDomainError, match=r"action GROW grow additive_delta write to x .*worlds \(1,\)"):
+        step(torch.tensor([wait, grow]))
+    assert _values(env, "x") == pytest.approx([BIG, BIG])

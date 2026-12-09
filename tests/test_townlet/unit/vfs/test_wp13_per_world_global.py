@@ -76,7 +76,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
     _write(drive_path, drive)
 
     if rules is not None:
-        _write(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
+        _write(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
     return pack
 
 
@@ -164,7 +164,7 @@ def test_the_engine_tick_is_the_same_instant_in_every_world(tmp_path: Path) -> N
 def test_a_global_rule_advances_each_world_independently(tmp_path: Path) -> None:
     rule = {
         "id": "afterglow",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": "visits > 0.0",
         "writes": [
             {

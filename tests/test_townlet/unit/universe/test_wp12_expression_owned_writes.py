@@ -69,7 +69,7 @@ def test_action_write_to_an_expression_variable_refuses_at_compile(tmp_path: Pat
                 "expression": "100.0",
                 "condition": None,
                 "composition": "overwrite",
-                "phase": "apply_completion_bonuses",
+                "phase": "after_completions",
                 "priority": 0,
                 "clamp": None,
                 "telemetry_label": "overwrite_derived",
@@ -84,7 +84,7 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
     pack = _pack(tmp_path)
     rule = {
         "id": "boost",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [
             {
@@ -97,10 +97,8 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
-    _assert_cites_both_origins(_refusal(pack), pack, "transition_rules.yaml")
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    _assert_cites_both_origins(_refusal(pack), pack, "rules.yaml")
 
 
 def test_effect_write_to_an_expression_variable_refuses_at_compile(tmp_path: Path) -> None:

@@ -67,10 +67,10 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
     variables_path.write_text(yaml.safe_dump(payload, sort_keys=False))
     rules = {
         "version": "1.0",
-        "transition_rules": [
+        "rules": [
             {
                 "id": "advance_world",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     _advance("season", "1.0"),
@@ -81,7 +81,7 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": rules}, sort_keys=False))
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": rules}, sort_keys=False))
     return pack
 
 

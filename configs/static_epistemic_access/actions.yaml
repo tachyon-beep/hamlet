@@ -12,7 +12,7 @@ actions:
       expression: '1.0'
       condition: null
       composition: additive_delta
-      phase: apply_completion_bonuses
+      phase: after_completions
       priority: 0
       clamp: null
       telemetry_label: advance_public_state
@@ -20,7 +20,7 @@ actions:
       expression: '1.0'
       condition: null
       composition: additive_delta
-      phase: apply_completion_bonuses
+      phase: after_completions
       priority: 0
       clamp: null
       telemetry_label: advance_hidden_score

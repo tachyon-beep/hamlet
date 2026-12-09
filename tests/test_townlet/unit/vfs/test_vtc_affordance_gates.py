@@ -30,7 +30,7 @@ def test_compile_vtc_affordance_gates_emits_action_legality_rule_metadata() -> N
     assert rule.expression == "time_in_window(temporal.time_of_day, 9.0, 18.0)"
     assert rule.condition is None
     assert rule.composition == "overwrite"
-    assert rule.phase == "compute_action_legality_masks"
+    assert rule.phase == "before_movement"
     assert rule.clamp is None
     assert rule.telemetry_label == "affordance_gate:Job"
 

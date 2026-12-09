@@ -4,6 +4,18 @@ The graph is the schedule: ``VectorizedHamletEnv.step()`` executes every phase i
 declares, in order, and nothing outside it. Action writes are admitted only at the
 phases the env runs with the tick's actions in hand (``action_phases``); the
 compiler refuses an action write scheduled anywhere later.
+
+The engine's own steps run at their phases, before that phase's rules and action
+writes: movement, velocity and item actions at ``MOVEMENT_PHASE``; interaction
+resolution (INTERACT's base cost, each co-located affordance in declaration order, and
+multi-tick progress) at ``INTERACTION_PHASE``. A rule at a phase before
+``INTERACTION_PHASE`` therefore runs before this step's interactions resolve. The
+phases after the action phases are named for what precedes them: ``tick`` and
+``after_tick``, then the scheduled effects tick, then ``after_effects``.
+
+A rule at ``before_movement`` sees the step's actions and the state the previous step
+committed. Every phase in a step reads the ``tick`` the step began on: the clock
+advances after ``after_effects``.
 """
 
 from __future__ import annotations
@@ -11,22 +23,26 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 DEFAULT_TRANSITION_PHASES = (
-    "ingest_actions",
-    "advance_global_time",
-    "compute_action_legality_masks",
-    "apply_movement_and_wait_costs",
+    "before_movement",
+    "after_movement",
     "resolve_affordance_access_and_occupancy",
-    "apply_action_costs",
+    "after_access",
     "advance_interaction_progress",
-    "apply_action_effects",
-    "apply_completion_bonuses",
-    "apply_passive_depletion",
-    "apply_threshold_cascades",
-    "apply_transition_rules",
+    "after_interactions",
+    "after_completions",
+    "tick",
+    "after_tick",
+    "after_effects",
     "clamp_and_validate",
 )
 
-DEFAULT_LAST_ACTION_PHASE = "apply_completion_bonuses"
+DEFAULT_LAST_ACTION_PHASE = "after_completions"
+
+MOVEMENT_PHASE = "after_movement"
+"""The phase the movement engine step opens: movement, velocity and item actions run first."""
+
+INTERACTION_PHASE = "resolve_affordance_access_and_occupancy"
+"""The phase the interaction engine step opens: this step's interactions resolve first."""
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,7 @@ from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.frame import Frame
 
 BASE = Path(__file__).resolve().parents[4] / "configs" / "test" / "items_smoke"
@@ -174,10 +175,31 @@ def test_agent_scope_read_decides_per_world(tmp_path):
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
     rule = next(rule for rule in env.level.spawn_program.items if rule.item_type == "apple")
     bars = {name: tensor.clone() for name, tensor in env.bars.items()}
+    live = torch.ones(2, dtype=torch.bool)
     bars["energy"] = torch.tensor([0.9, 0.1])
-    assert env.item_manager._should_spawn_rule(rule, bars=bars) == [True, False]
+    assert env.item_manager._should_spawn_rule(rule, bars=bars, live=live) == [True, False]
     bars["energy"] = torch.tensor([0.9, 0.6])
-    assert env.item_manager._should_spawn_rule(rule, bars=bars) == [True, True]
+    assert env.item_manager._should_spawn_rule(rule, bars=bars, live=live) == [True, True]
+
+
+def test_a_done_worlds_marked_predicate_does_not_stop_a_live_worlds_respawn(tmp_path):
+    """S1: world 0 is done and its frozen energy puts `1.0 / bar.energy` outside the domain;
+    world 1 is live and due a respawn. Only a live world's marked value raises."""
+    pack = _pack(tmp_path, "1.0 / bar.energy > 0.5")
+    universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("done", "live"))
+    manager = env.item_manager
+    bars = {name: tensor.clone() for name, tensor in env.bars.items()}
+    bars["energy"] = torch.tensor([0.0, 0.9])
+    tick = env.global_tick + 1
+    manager.worlds[1].respawn_timers["apple"] = tick
+    before = len(manager.live_items)
+    manager.process_respawns(tick, bars=bars, live=torch.tensor([False, True]))
+    assert len(manager.live_items) > before  # world 1 spawned
+    # The same marked row in a live world raises, naming the predicate and the world.
+    manager.worlds[0].respawn_timers["apple"] = tick
+    with pytest.raises(ExpressionDomainError, match=r"spawn predicate for apple.*worlds \(0,\)"):
+        manager.process_respawns(tick, bars=bars, live=torch.tensor([True, True]))
 
 
 def test_rejected_initial_spawn_retries_on_its_declared_period(tmp_path):

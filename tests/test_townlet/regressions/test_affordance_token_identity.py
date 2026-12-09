@@ -303,7 +303,13 @@ def test_non_finite_affine_literal_refuses_instead_of_becoming_dynamic(tmp_path:
     eat["interactions"]["on_completion"] = []
     _write_yaml(path, payload)
 
-    _compile_refuses(pack, "finite")
+    # The type checker refuses the literal before the affine identity sees it: a float
+    # literal outside the float32 range never reaches any consumer.
+    with pytest.raises(CompilationError) as excinfo:
+        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    message = str(excinfo.value)
+    assert re.search(r"affordances\.yaml:\d+", message), message
+    assert "'bar.energy + 1e309' does not type-check: Float literal inf is outside the float32 range" in message, message
 
 
 def test_costs_and_costs_per_tick_have_distinct_identity_and_hash(tmp_path: Path) -> None:

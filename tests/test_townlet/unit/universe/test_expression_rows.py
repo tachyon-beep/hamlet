@@ -22,7 +22,7 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
                 decoded = decode_expr(encoded, root=raw.experiment_dir, field_name=key)
                 assert decoded == expr
                 # Legality predicates are new operands, outside the pinned row corpus.
-                if (key.startswith("actions:") and key.endswith(":when")) or key.endswith(".available_when"):
+                if (key.startswith("actions:") and key.endswith(":when")) or key.endswith((".available_when", ".requires")):
                     assert expr.type == "bool"
                     if raw.experiment_dir.name != "legality_trade" and raw.experiment_dir.parent.name != "meters_fixtures":
                         assert expr.rows == "scalar"

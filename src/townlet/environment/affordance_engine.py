@@ -19,7 +19,7 @@ Teaching Value:
 Status: Ready for integration with vectorized_env.py
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, cast
 
 import torch
@@ -29,6 +29,8 @@ from townlet.effects.executor import CommandExecutor, ExecutionContext
 from townlet.effects.programs import CompiledAffordance
 from townlet.environment.action_executor import clamp_rows
 from townlet.environment.null_managers import NullItemManager
+from townlet.substrate.base import SpatialSubstrate
+from townlet.world.affordance_layout import AffordanceLayout
 
 
 class AffordanceEngine:
@@ -54,6 +56,9 @@ class AffordanceEngine:
         programs: Mapping[str, CompiledAffordance],
         meter_bounds_min: torch.Tensor,
         meter_bounds_max: torch.Tensor,
+        agent_positions: Callable[[], torch.Tensor],
+        affordance_layout: Callable[[], AffordanceLayout],
+        substrate: SpatialSubstrate,
     ):
         """
         Initialize AffordanceEngine.
@@ -69,8 +74,15 @@ class AffordanceEngine:
             command_executor: Effects command executor (optional)
             meter_bounds_min: Declared per-meter floors, shape [meter_count]. Required.
             meter_bounds_max: Declared per-meter ceilings, shape [meter_count]. Required.
+            agent_positions: The env's agent positions, read when a command runs (after this
+                step's movement)
+            affordance_layout: The env's affordance layout, read when a command runs
+            substrate: The level substrate, whose declared metric the position functions use
         """
         self.num_agents = num_agents
+        self.agent_positions = agent_positions
+        self.affordance_layout = affordance_layout
+        self.substrate = substrate
         self.device = device
         self.meter_bounds_min = meter_bounds_min
         self.meter_bounds_max = meter_bounds_max
@@ -443,6 +455,9 @@ class AffordanceEngine:
                 scheduler=getattr(self.effect_manager, "scheduler", None),
                 current_tick=current_tick or 0,
                 affordance_row=self.affordance_name_to_idx[affordance_name],
+                agent_positions=self.agent_positions(),
+                affordance_layout=self.affordance_layout(),
+                substrate=self.substrate,
             )
 
             for command in commands:

@@ -67,13 +67,13 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "name": "PING",
             "when": "true",
             "description": "Rewrite its own energy unchanged",
-            "writes": [_action_write("bar.energy", "bar.energy", "apply_action_effects")],
+            "writes": [_action_write("bar.energy", "bar.energy", "after_interactions")],
         },
         {
             "name": "FLAG",
             "when": "true",
             "description": "Arm the energy rule in its own world",
-            "writes": [_action_write("flag", "1.0", "apply_movement_and_wait_costs")],
+            "writes": [_action_write("flag", "1.0", "after_movement")],
         },
     ]
     _dump(pack / "actions.yaml", actions)
@@ -94,8 +94,8 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     _dump(pack / "variables.yaml", variables)
     rule_write = {"variable_id": "bar.energy", "expression": "bar.energy", "composition": "overwrite", "condition": None}
     rule_write.update({"clamp": None, "effect": None})
-    rule = {"id": "flagged_energy", "phase": "apply_action_effects", "condition": "flag > 0.5", "writes": [rule_write]}
-    _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": [rule]}})
+    rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "writes": [rule_write]}
+    _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": [rule]}})
     curriculum = _yaml(pack / "levels" / LEVEL / "curriculum.yaml")
     curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
     _dump(pack / "levels" / LEVEL / "curriculum.yaml", curriculum)

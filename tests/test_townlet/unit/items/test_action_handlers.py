@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet._fixtures.spatial import no_position_reads
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.items.action_handlers import ItemActionHandler
@@ -77,6 +78,7 @@ def test_get_action_picks_up_item():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
 
     # Spawn item at agent's position
@@ -127,6 +129,7 @@ def test_get_action_fails_when_inventory_full():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
 
     # Fill inventory (the catalog's max_items_per_agent is 3)
@@ -163,6 +166,7 @@ def test_get_action_fails_when_no_item_at_position():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
 
     # No item spawned at (3, 5)
@@ -210,6 +214,7 @@ def test_use_slot_action_succeeds_when_slot_occupied():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
 
     # Add item to inventory
@@ -241,6 +246,7 @@ def test_use_slot_action_fails_when_slot_empty():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
     meters = torch.zeros((1, 2), dtype=torch.float32)  # [batch, num_meters]
 
@@ -280,6 +286,7 @@ def test_drop_slot_action_removes_from_inventory():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
 
     # Add item to inventory
@@ -314,6 +321,7 @@ def test_drop_slot_action_fails_when_slot_empty():
         vfs_registry=MockVariableRegistry(),
         meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
+        **no_position_reads(manager.num_worlds),
     )
 
     agent_position = torch.tensor([5, 5], dtype=torch.long)

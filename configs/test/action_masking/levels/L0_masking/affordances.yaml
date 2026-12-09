@@ -7,6 +7,7 @@ affordances:
       energy: 0.0
       money: 0.05
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -22,6 +23,7 @@ affordances:
     costs:
       money: 0.15
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -34,6 +36,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -52,6 +55,7 @@ affordances:
     costs:
       money: 0.15
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -71,6 +75,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:

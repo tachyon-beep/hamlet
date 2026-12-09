@@ -140,4 +140,4 @@ def test_a_scalar_read_outside_an_affordance_pipeline_refuses_naming_where_it_re
     _edit(pack / "levels" / LEVEL / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(value="yield_amount"))
     message = _refusal(pack)
     assert "declared scope 'affordance', which a drive term cannot read" in message
-    assert "an affordance's own commands and available_when read it as that affordance's row" in message
+    assert "an affordance's own commands, available_when and requires read it as that affordance's row" in message

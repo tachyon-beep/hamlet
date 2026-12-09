@@ -81,7 +81,7 @@ names. Only brains with a token-set encoder are eligible.
 `brain_hash` covers the selected network only. The artifact records
 `pack_brain_hash` separately for network lineage. `learner_hash` covers how
 that network learns. `run_hash` covers only `run.identity`, and
-`curriculum_hash` covers the world settings. The seven pack and eight level
+`curriculum_hash` covers the world settings. The six pack and eleven level
 resume hashes are enforced in `training/checkpoint_utils.py`. The roster and
 observation contracts are checked separately. The evaluation declaration and
 resolved protocol are stamped in reports, not used to gate training. Token

@@ -81,16 +81,17 @@ class VFSEvaluator:
         vfs_state: dict[str, torch.Tensor],
         marks: set[str],
         device: torch.device = torch.device("cpu"),
-        agent_positions: torch.Tensor | None = None,
-        affordance_layout: AffordanceLayout | None = None,
         draws: DrawInstant | None = None,
         *,
+        agent_positions: torch.Tensor | None,
+        affordance_layout: AffordanceLayout | None,
         frame: Frame,
         namespace: Namespace,
         read_context: ReadContext,
         substrate: SpatialSubstrate | None,
         meter_bounds: MeterBounds | None,
         interactions: InteractionSlots | None,
+        live: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
         """Evaluate global VFS profile expressions.
 
@@ -101,12 +102,19 @@ class VFSEvaluator:
             marks: Variable names to evaluate, plus their in-profile dependencies
             device: PyTorch device
             agent_positions: ``[worlds, D]`` agent positions, for the position functions
+                (None only for a profile whose read context does not admit them)
             affordance_layout: compiled affordance layout, likewise
             substrate: the level substrate, whose declared metric and boundary the affordance
-                geometry functions measure with
+                geometry functions measure with; a position function evaluated without any of
+                the three raises naming the function
             meter_bounds: each meter's declared bounds, for ``fraction``
             interactions: this step's interaction slots, for ``completed`` / ``interacted``
                 (None for a profile whose context does not carry them)
+            live: ``[worlds]`` bool, the worlds whose agent is not done. A value outside its
+                domain raises only in a live world. A done world is still evaluated, and its
+                frozen state may put a value outside the domain (``1.0 / delta(bar.x)`` over a
+                frozen meter): that row keeps its current value from ``vfs_state``, so a
+                marked value is never stored or published
             draws: this instant's counter-based draws (``townlet.vfs.random_draws``); each
                 variable draws from its own sites (``var:<id>``), one value per world row.
                 None only when no evaluated expression samples: a draw never falls through
@@ -190,11 +198,20 @@ class VFSEvaluator:
                 context.draws = draws.stream(f"var:{var.name}", (draws.worlds,))
             else:
                 context.draws = None
+            evaluated = evaluator.evaluate(var.ast)
+            evaluator.check_live(evaluated, site=f"profile {var.name}", live=live, world_offset=0)
+            assert isinstance(evaluated.value, torch.Tensor)
             value = to_storage_dtype(
-                evaluator.settled_live(var.ast, site=f"profile {var.name}", live=None),
+                frame.settle(evaluated.value, evaluated.rank),
                 torch.float32 if var.type == "float" else storage_dtype(var.type),
                 f"Expression variable '{var.name}'",
             )
+            if evaluated.poison is not None:
+                # check_live passed, so every marked row is a done world's: it keeps its value.
+                outside = frame.settle(evaluated.poison, 0)
+                if bool(outside.any()):
+                    current = vfs_state[var.name]
+                    value = torch.where(outside.reshape(-1, *(1,) * (value.dim() - 1)), current, value)
 
             # Store result and update context so later variables can reference this one
             result[var.name] = value

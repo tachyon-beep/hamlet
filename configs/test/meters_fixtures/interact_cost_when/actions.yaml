@@ -6,8 +6,8 @@ actions:
     when: bar.gold >= 2.0
     description: Spend gold for energy
     writes:
-    - {variable_id: bar.gold, expression: bar.gold - 2.0, condition: null, composition: overwrite, phase: apply_action_effects,
+    - {variable_id: bar.gold, expression: bar.gold - 2.0, condition: null, composition: overwrite, phase: after_interactions,
       priority: 0, clamp: null, telemetry_label: buy_gold}
-    - {variable_id: bar.energy, expression: bar.energy + 0.25, condition: null, composition: overwrite, phase: apply_action_effects,
+    - {variable_id: bar.energy, expression: bar.energy + 0.25, condition: null, composition: overwrite, phase: after_interactions,
       priority: 0, clamp: null, telemetry_label: buy_energy}
   labels: {preset: gaming}

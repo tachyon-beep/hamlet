@@ -17,9 +17,9 @@ from townlet.world.expression.ast_nodes import (
     Variable,
 )
 from townlet.world.expression.context import ExecutionContext
-from townlet.world.expression.domain import ExpressionDomainError, KernelResult, Typed, select_poison, union_poison
+from townlet.world.expression.domain import ExpressionDomainError, KernelResult, Typed, nonfinite_rows, select_poison, union_poison
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS, rowwise_power
+from townlet.world.expression.functions import FUNCTION_SPECS, require_context, rowwise_power
 from townlet.world.expression.types import binary_type, branch_rank, element_rank, if_type, unary_type
 
 _BINARY = {
@@ -38,6 +38,21 @@ _BINARY = {
     OperatorType.AND: operator.and_,
     OperatorType.OR: operator.or_,
 }
+
+
+def _logical_poison(lhs: Typed, rhs: Typed, *, decided_by: bool) -> torch.Tensor | None:
+    """The mark of `lhs and rhs` (``decided_by=False``) or `lhs or rhs` (``decided_by=True``)."""
+    poison = union_poison((lhs.poison, rhs.poison))
+    if poison is None:
+        return None
+    deciding = []
+    for operand in (lhs, rhs):
+        assert isinstance(operand.value, torch.Tensor)
+        unmarked = operand.value == decided_by
+        if operand.poison is not None:
+            unmarked = unmarked & ~operand.poison
+        deciding.append(unmarked)
+    return poison & ~(deciding[0] | deciding[1])
 
 
 class Evaluator(ASTVisitor):
@@ -108,6 +123,14 @@ class Evaluator(ASTVisitor):
                 value = rowwise_power(lhs.value, right)
             else:
                 value = _BINARY[node.op](lhs.value, right)
+            # A float result that is not finite (overflow, division by zero, inf - inf) is
+            # outside the domain on its row. Integer arithmetic wraps at 64 bits, unmarked.
+            poison = union_poison((poison, nonfinite_rows(value, 0)))
+            if node.op in (OperatorType.AND, OperatorType.OR):
+                # An unmarked false operand decides `and` (an unmarked true decides `or`) on its
+                # row, whichever side it is on: the result there is unmarked. Elsewhere either
+                # operand's mark propagates.
+                poison = _logical_poison(lhs, rhs, decided_by=node.op == OperatorType.OR)
         return Typed(value, kind, 0, poison)
 
     def visit_unary_op(self, node: UnaryOp) -> Typed:
@@ -124,10 +147,14 @@ class Evaluator(ASTVisitor):
             rank = branch_rank([arg.rank for arg in operands if arg.kind == kind])
         else:
             rank = element_rank(kind, ())
+        require_context(spec, self.context)
         value = spec.eval_fn(operands, self.context, node.arguments)
         if isinstance(value, KernelResult):
-            return Typed(value.value, kind, rank, value.poison)
-        return Typed(value, kind, rank, union_poison(arg.poison for arg in operands))
+            result, poison = value.value, value.poison
+        else:
+            result, poison = value, union_poison(arg.poison for arg in operands)
+        # As for an operator: a function's float result that is not finite marks its row.
+        return Typed(result, kind, rank, union_poison((poison, nonfinite_rows(result, rank))))
 
     def visit_if_then_else(self, node: IfThenElse) -> Typed:
         condition, yes, no = (self.evaluate(child) for child in (node.condition, node.true_branch, node.false_branch))

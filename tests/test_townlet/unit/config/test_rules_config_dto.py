@@ -1,4 +1,4 @@
-"""Tests for the pack-scope ``transition_rules`` DTO layer.
+"""Tests for the ``rules`` DTO layer.
 
 The VTC transition-rule compiler (townlet.vfs.vtc) validates rule *semantics*; this
 DTO is the parse-time gate in front of it: extra="forbid" so a typo'd key fails
@@ -10,9 +10,9 @@ its ASTs) and no ``kind`` (VFS round-2 S8).
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.transition_rules_config import (
+from townlet.config.rules_config import (
+    RulesConfig,
     TransitionRuleConfig,
-    TransitionRulesConfig,
     TransitionRuleWriteConfig,
 )
 from townlet.vfs import VTCWriteTarget, compile_vtc_transition_rules
@@ -35,7 +35,7 @@ def _write_payload(**overrides) -> dict:
 def _rule_payload(**overrides) -> dict:
     payload = {
         "id": "seen_stealing_damages_reputation",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": "was_observed and chosen_action == 7",
         "writes": [_write_payload()],
     }
@@ -46,7 +46,7 @@ def _rule_payload(**overrides) -> dict:
 def _config_payload(**overrides) -> dict:
     payload = {
         "version": "1.0",
-        "transition_rules": [_rule_payload()],
+        "rules": [_rule_payload()],
     }
     payload.update(overrides)
     return payload
@@ -129,39 +129,44 @@ class TestTransitionRuleConfig:
             TransitionRuleConfig(**_rule_payload(priority=-1))
 
 
-class TestTransitionRulesConfig:
+class TestRulesConfig:
     def test_valid_config_parses(self):
-        config = TransitionRulesConfig(**_config_payload())
+        config = RulesConfig(**_config_payload())
         assert config.version == "1.0"
-        assert len(config.transition_rules) == 1
+        assert len(config.rules) == 1
 
     def test_version_is_required(self):
         payload = _config_payload()
         del payload["version"]
         with pytest.raises(ValidationError, match="version"):
-            TransitionRulesConfig(**payload)
+            RulesConfig(**payload)
 
-    def test_transition_rules_key_is_required(self):
-        with pytest.raises(ValidationError, match="transition_rules"):
-            TransitionRulesConfig(version="1.0")
+    def test_rules_key_is_required(self):
+        with pytest.raises(ValidationError, match="rules"):
+            RulesConfig(version="1.0")
 
     def test_old_family_key_is_rejected(self):
         """The ``social_residue`` list is the deleted family name: an unknown key, not an alias."""
         with pytest.raises(ValidationError, match="social_residue"):
-            TransitionRulesConfig(version="1.0", social_residue=[_rule_payload()], transition_rules=[])
+            RulesConfig(version="1.0", social_residue=[_rule_payload()], rules=[])
+
+    def test_deleted_transition_rules_list_key_is_rejected(self):
+        """``transition_rules`` is the deleted spelling of the list: an unknown key, not an alias."""
+        with pytest.raises(ValidationError, match="transition_rules"):
+            RulesConfig(version="1.0", transition_rules=[_rule_payload()], rules=[])
 
     def test_unknown_top_level_key_rejected(self):
         with pytest.raises(ValidationError):
-            TransitionRulesConfig(**_config_payload(social_rules=[]))
+            RulesConfig(**_config_payload(social_rules=[]))
 
     def test_duplicate_rule_ids_rejected(self):
-        payload = _config_payload(transition_rules=[_rule_payload(), _rule_payload()])
+        payload = _config_payload(rules=[_rule_payload(), _rule_payload()])
         with pytest.raises(ValidationError, match="seen_stealing_damages_reputation"):
-            TransitionRulesConfig(**payload)
+            RulesConfig(**payload)
 
     def test_sources_compile_through_vtc_transition_rule_compiler(self):
         """The DTO's compiler-facing dump must be accepted verbatim by the VTC compiler."""
-        config = TransitionRulesConfig(**_config_payload())
+        config = RulesConfig(**_config_payload())
         targets = {
             "reputation": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None),
             "chosen_action": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None),
@@ -177,7 +182,7 @@ class TestTransitionRulesConfig:
     def test_sources_omit_computed_fields_rather_than_passing_none(self):
         """A literal None phase would reach the compiler as the string 'None';
         computed fields must be absent from the dump instead."""
-        config = TransitionRulesConfig(**_config_payload())
+        config = RulesConfig(**_config_payload())
         (rule_source,) = config.rule_sources()
         (write_source,) = rule_source["writes"]
         assert "phase" not in write_source

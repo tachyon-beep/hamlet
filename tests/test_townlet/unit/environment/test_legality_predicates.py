@@ -133,7 +133,7 @@ def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):
       expression: "1.0"
       condition: null
       composition: overwrite
-      phase: apply_action_effects
+      phase: after_interactions
       priority: 0
       clamp: null
       telemetry_label: restore_stock

@@ -399,13 +399,13 @@ def test_validator_and_later_physics_hook_cannot_reuse_reverse_permission(compil
     monkeypatch.setattr(VectorizedHamletEnv, "_participation_reading", reading_hook)
     rig = make_parent(compiled, "none", "shared")
     rig.enter()
-    execute = rig.env._action_executor._execute_actions
+    execute = rig.env._action_executor.move
 
     def physics_hook(actions: Any) -> Any:
         probe(rig.env, "physics")
         return execute(actions)
 
-    monkeypatch.setattr(rig.env._action_executor, "_execute_actions", physics_hook)
+    monkeypatch.setattr(rig.env._action_executor, "move", physics_hook)
     _real_component_step(rig)
     assert state["probes"] == ["validating", "physics"]
     assert rig.env.global_tick == 1

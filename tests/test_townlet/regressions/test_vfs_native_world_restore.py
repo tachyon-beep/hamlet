@@ -46,7 +46,7 @@ def test_native_checkpoint_rebinds_persistent_world_values_and_references(tmp_pa
                 expression=expression,
                 condition=None,
                 composition="overwrite",
-                phase="apply_completion_bonuses",
+                phase="after_completions",
                 priority=0,
                 clamp=None,
                 telemetry_label=name,

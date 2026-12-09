@@ -35,7 +35,7 @@ def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Ten
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("actor", "observer"))
     walk_to_affordances(env, step, ("SLEEP", "SLEEP"))
     energy = env.meter_name_to_index["energy"]
-    execute = env._action_executor._execute_actions
+    execute = env._action_executor.move
 
     def after_unclamped_item_write(actions):
         env.meters[1, energy] = 1.2
@@ -45,7 +45,7 @@ def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Ten
         action = next(a.id for a in env.action_space.actions if a.type == "movement" and env.get_action_masks()[0, a.id])
     else:
         action = env.action_ids[world0_action]
-    with patch.object(env._action_executor, "_execute_actions", after_unclamped_item_write):
+    with patch.object(env._action_executor, "move", after_unclamped_item_write):
         result = step(torch.tensor([action, env.action_ids["WAIT"]]))
     return float(env.meters[1, energy]), result.observations[1].clone()
 

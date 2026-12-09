@@ -42,10 +42,10 @@ def _copy_l5_pack(tmp_path: Path, name: str) -> Path:
 def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation", delta: float = 0.1) -> None:
     payload = {
         "version": "1.0",
-        "transition_rules": [
+        "rules": [
             {
                 "id": "constant_reputation_delta",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
@@ -60,7 +60,7 @@ def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation",
             }
         ],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": payload}, sort_keys=False))
+    (config_dir / "rules.yaml").write_text(yaml.safe_dump({"rules": payload}, sort_keys=False))
 
 
 def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) -> None:
@@ -100,10 +100,10 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
     config_dir = _copy_l5_pack(tmp_path, "typo-key")
     payload = {
         "version": "1.0",
-        "transition_rules": [
+        "rules": [
             {
                 "id": "constant_reputation_delta",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
@@ -118,7 +118,7 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
             }
         ],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": payload}, sort_keys=False))
+    (config_dir / "rules.yaml").write_text(yaml.safe_dump({"rules": payload}, sort_keys=False))
 
     with pytest.raises(Exception, match="condtion"):
         UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
@@ -127,9 +127,9 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
 def test_transition_rules_missing_version_fails_at_load(tmp_path: Path) -> None:
     config_dir = _copy_l5_pack(tmp_path, "missing-version")
     payload = {
-        "transition_rules": [],
+        "rules": [],
     }
-    (config_dir / "transition_rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
+    (config_dir / "rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
 
     with pytest.raises(Exception, match="version"):
         UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
@@ -142,7 +142,7 @@ def test_transition_rules_fail_loudly_for_unknown_targets(tmp_path: Path) -> Non
     with pytest.raises(CompilationError, match="the write target 'missing_social_variable' names no variable") as refusal:
         UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
     (issue,) = refusal.value.issues
-    assert issue.location is not None and "transition_rules.yaml" in issue.location
+    assert issue.location is not None and "rules.yaml" in issue.location
 
 
 def test_environment_runtime_does_not_embed_social_domain_semantics() -> None:

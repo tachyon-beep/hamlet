@@ -7,6 +7,7 @@ affordances:
       energy: 0.05
       money: 5.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
       schedule:
@@ -25,6 +26,7 @@ affordances:
     costs:
       energy: 0.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -41,6 +43,7 @@ affordances:
       energy: 0.3
       mood: 0.1
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
       schedule:
@@ -58,6 +61,7 @@ affordances:
       energy: 0.05
       money: 1.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -74,6 +78,7 @@ affordances:
       energy: 0.2
       satiation: 0.1
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -89,6 +94,7 @@ affordances:
     costs:
       energy: 0.1
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -104,6 +110,7 @@ affordances:
     costs:
       energy: 0.05
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -117,6 +124,7 @@ affordances:
     costs:
       energy: 0.01
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -130,6 +138,7 @@ affordances:
     costs:
       energy: 0.02
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -144,6 +153,7 @@ affordances:
       energy: 0.1
       money: 2.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -158,6 +168,7 @@ affordances:
       energy: 0.15
       money: 3.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -173,6 +184,7 @@ affordances:
     costs:
       energy: 0.15
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -189,6 +201,7 @@ affordances:
       energy: 0.05
       money: 5.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:
@@ -203,6 +216,7 @@ affordances:
       energy: 0.1
       money: 20.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
       schedule:

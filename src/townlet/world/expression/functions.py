@@ -71,7 +71,10 @@ REQUIRES_POSITIONS = "agent and affordance positions on the context"
 REQUIRES_RANDOM = "a random stream on the context"
 REQUIRES_INTERACTIONS = "this step's interactions on the context"
 REQUIRES_METER_BOUNDS = "the declared meter bounds on the context"
-EVERY_REQUIREMENT = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS})
+REQUIRES_ACTIONS = "this step's actions on the context"
+EVERY_REQUIREMENT = frozenset(
+    {REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS, REQUIRES_ACTIONS}
+)
 """Every context requirement a function can declare."""
 
 SHAPE_POINTWISE = "pointwise"
@@ -267,9 +270,7 @@ def _affordance_reference(*, positional: bool, consequence: str) -> LiteralRule:
     return check
 
 
-_affordance_id = _affordance_reference(
-    positional=True, consequence="so it has no position there and the call would read infinity, false or a zero vector"
-)
+_affordance_id = _affordance_reference(positional=True, consequence="so it has no position there")
 _interacted_affordance = _affordance_reference(
     positional=False, consequence="so no interaction with it can happen there and the call would read false"
 )
@@ -648,15 +649,47 @@ def _get_history(context: ExecutionContext) -> TemporalHistory:
     return context.history
 
 
-def _require_positions(context: ExecutionContext) -> torch.Tensor:
-    if context.agent_positions is None:
-        raise RuntimeError("Spatial operators require agent_positions on the execution context")
-    return context.agent_positions
+def require_context(spec: FunctionSpec, context: ExecutionContext) -> None:
+    """Raise unless ``context`` carries what ``spec.requires`` names.
+
+    The compiler admits a call only where its site's read context declares the call's
+    requirements, and every such site builds its context with them, so a miss here is an
+    engine defect, never an authoring error.
+    """
+    if REQUIRES_POSITIONS in spec.requires:
+        missing = [
+            label
+            for label, value in (
+                ("agent positions", context.agent_positions),
+                ("affordance layout", context.affordance_layout),
+                ("substrate", context.substrate),
+            )
+            if value is None
+        ]
+        if missing:
+            raise RuntimeError(f"Engine defect: '{spec.name}' was evaluated without the {' and '.join(missing)} on its execution context")
 
 
-def _affordance_position(context: ExecutionContext, name: str) -> torch.Tensor | None:
-    layout = context.affordance_layout
-    return None if layout is None else layout.get(name)
+@dataclass(frozen=True)
+class _Spatial:
+    """A position-reading call's inputs, present by ``require_context``."""
+
+    agent_positions: torch.Tensor
+    target: torch.Tensor
+    substrate: SpatialSubstrate
+
+
+def _spatial(function: str, operands: list[Typed], context: ExecutionContext) -> _Spatial:
+    positions, layout, substrate = context.agent_positions, context.affordance_layout, context.substrate
+    assert positions is not None and layout is not None and substrate is not None, "require_context runs first"
+    name = _string_arg(operands[0].value)
+    target = layout.get(name)
+    if target is None:
+        raise RuntimeError(
+            f"Engine defect: '{function}' names affordance '{name}', which is not in the level's affordance layout "
+            "(the compiler refuses an affordance the level does not deploy)"
+        )
+    return _Spatial(positions, target, substrate)
 
 
 def _string_arg(value: Any) -> str:
@@ -1229,40 +1262,23 @@ def _eval_nearest(operands: list[Typed], context: ExecutionContext, arg_nodes: t
     return torch.argmin(distances, dim=-1)
 
 
-def _require_substrate(context: ExecutionContext) -> SpatialSubstrate:
-    if context.substrate is None:
-        raise RuntimeError("Affordance geometry requires the substrate on the execution context")
-    return context.substrate
-
-
 def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    agent_positions = _require_positions(context)
-    target = _affordance_position(context, _string_arg(operands[0].value))
-    if target is None:
-        return torch.full(context.frame.shape, float("inf"), device=agent_positions.device)
-    return _require_substrate(context).compute_distance(agent_positions, target)
+    spatial = _spatial("distance_to_affordance", operands, context)
+    return spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
 
 
 def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
-    agent_positions = _require_positions(context)
-    target = _affordance_position(context, _string_arg(operands[0].value))
+    spatial = _spatial("in_range", operands, context)
     radius = cast(torch.Tensor, operands[1].value)
     invalid = radius < 0
-    if target is None:
-        distance = torch.full(context.frame.shape, float("inf"), device=agent_positions.device)
-    else:
-        distance = _require_substrate(context).compute_distance(agent_positions, target)
+    distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
 
 def _eval_direction_to_affordance(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    agent_positions = _require_positions(context)
-    target = _affordance_position(context, _string_arg(operands[0].value))
-    if target is None:
-        return torch.zeros_like(agent_positions, dtype=torch.float32)
-    substrate = _require_substrate(context)
-    vector = substrate.displacement(agent_positions, target)
-    norm = substrate.compute_distance(agent_positions, target).unsqueeze(-1)
+    spatial = _spatial("direction_to_affordance", operands, context)
+    vector = spatial.substrate.displacement(spatial.agent_positions, spatial.target)
+    norm = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target).unsqueeze(-1)
     return torch.where(norm > 0, vector / norm, torch.zeros_like(vector))
 
 
@@ -1285,6 +1301,13 @@ def _eval_completed(operands: list[Typed], context: ExecutionContext, arg_nodes:
 
 def _eval_interacted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     return _slot_hits(context, _interactions(context).interacted, _string_arg(operands[0].value))
+
+
+def _eval_acted(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    actions = _interactions(context).actions
+    if actions is None:
+        raise RuntimeError("acted() requires this step's actions on the execution context")
+    return actions.acted == actions.ids[_string_arg(operands[0].value)]
 
 
 def _eval_fraction(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1554,7 +1577,11 @@ _register(
     _numeric_spec(
         "lerp",
         signature="lerp(a, b, t)",
-        summary="`a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates.",
+        summary=(
+            "`a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates. "
+            "`t = 0` yields `a` exactly; `t = 1` yields `a + (b - a)`, which may differ from `b` by rounding "
+            "(by at most two float32 ulps of the larger of `|a|` and `|b|`)."
+        ),
         returns="float",
         family=FAMILY_MATH,
         arity=3,
@@ -2382,6 +2409,29 @@ _register(
         ),
         eval_fn=_eval_interacted,
         literal_rules=(_interacted_affordance,),
+    )
+)
+_register(
+    FunctionSpec(
+        name="acted",
+        signature='acted("NAME")',
+        summary=(
+            "True in a world that acted with the named action this step: the action was chosen, the world was live "
+            "on entry, and the action was legal at entry. False at reset."
+        ),
+        returns="bool",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_ACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=1,
+        max_args=1,
+        return_type=_return_bool,
+        validate_args=lambda args: _run_validators(
+            lambda: _ensure_arg_count("acted", args, 1, 1),
+            lambda: _ensure_string_arg("acted", args[0], 1),
+        ),
+        eval_fn=_eval_acted,
+        literal_rules=(),
     )
 )
 

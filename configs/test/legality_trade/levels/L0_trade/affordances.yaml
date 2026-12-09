@@ -5,6 +5,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: "stock >= 1 and bar.fuel >= 4"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:

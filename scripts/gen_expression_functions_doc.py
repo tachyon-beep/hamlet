@@ -73,13 +73,22 @@ FAMILY_NOTES: dict[str, str] = {
         "per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent "
         "axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 "
         'evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in '
-        "global and agent variable expressions and in effect pipelines; a transition write or rule and a spawn predicate "
-        "are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent "
+        "global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item "
+        "commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the "
+        "positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn "
+        "predicate are "
+        "handed no positions and refuse, naming the expression-variable route (declare the distance as an agent "
         "expression variable and read it by name). `completed` and `interacted` read this step's interactions, one "
         "deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read "
-        "false at instant 0. Only an agent variable expression is served them; it is evaluated after the step's "
-        "interactions, so a self-`lag` counts consecutive interaction ticks: "
-        '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. The name is a literal: an affordance the pack does '
+        "false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a "
+        "potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts "
+        "consecutive interaction ticks: "
+        '`streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at '
+        "`resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an "
+        "earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be "
+        "true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the "
+        "level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false "
+        "there. The name is a literal: an affordance the pack does "
         "not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an "
         "aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there."
     ),

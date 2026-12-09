@@ -371,7 +371,7 @@ def test_physical_or_finish_failure_preserves_primary_and_prevents_reexecution(c
         return original_record(kind, payload)
 
     if stage == "entered":
-        monkeypatch.setattr(rig.env._action_executor, "_execute_actions", fail)
+        monkeypatch.setattr(rig.env._action_executor, "move", fail)
     elif stage == "returned":
         monkeypatch.setattr(rig.env, "_advance_participation_witness", fail)
     else:
@@ -413,7 +413,7 @@ def test_reentrant_callback_cannot_enter_another_manual_vector(compiled, monkeyp
     rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
-    original = rig.env._action_executor._execute_actions
+    original = rig.env._action_executor.move
     attempted = []
 
     def observe(actual_actions):
@@ -424,7 +424,7 @@ def test_reentrant_callback_cannot_enter_another_manual_vector(compiled, monkeyp
         attempted.append(True)
         return original(actual_actions)
 
-    monkeypatch.setattr(rig.env._action_executor, "_execute_actions", observe)
+    monkeypatch.setattr(rig.env._action_executor, "move", observe)
     assert advance(rig, session).physical_tick == 1
     assert attempted == [True]
     assert rig.env.step_counts.tolist() == [1, 1]
@@ -434,7 +434,7 @@ def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_w
     rig = Rig(compiled, policy(compiled, "none", "shared"))
     session = bind(rig)
     rig.begin(0)
-    original = rig.env._action_executor._execute_actions
+    original = rig.env._action_executor.move
     refused, reader_started, reader_finished = threading.Event(), threading.Event(), threading.Event()
     errors, readers = [], []
 
@@ -467,7 +467,7 @@ def test_wrong_thread_session_refuses_before_waiting_while_ordinary_env_reader_w
         assert not reader_finished.wait(0.05), "ordinary reader must wait for the physical vector"
         return original(actual_actions)
 
-    monkeypatch.setattr(rig.env._action_executor, "_execute_actions", observe)
+    monkeypatch.setattr(rig.env._action_executor, "move", observe)
     assert advance(rig, session).physical_tick == 1
     for reader in readers:
         reader.join(2)

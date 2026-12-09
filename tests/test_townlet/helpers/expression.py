@@ -65,9 +65,9 @@ def expression_context(
 def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
     """Assign fixture inputs the types used by the runtime; keep the profile API explicit.
 
-    A fixture that reads no affordance geometry, meter bounds or interactions passes none.
+    A fixture that reads no positions, affordance geometry, meter bounds or interactions passes none.
     """
-    for served in ("substrate", "meter_bounds", "interactions"):
+    for served in ("agent_positions", "affordance_layout", "substrate", "meter_bounds", "interactions"):
         kwargs.setdefault(served, None)
     draws = kwargs.get("draws")
     positions = kwargs.get("agent_positions")
@@ -75,6 +75,8 @@ def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
         (v.shape[0] for v in list(bars.values()) + list(vfs_state.values())),
         positions.shape[0] if positions is not None else 1 if draws is None else draws.worlds,
     )
+    # A fixture evaluates every world as live unless it passes the done worlds' mask.
+    kwargs.setdefault("live", torch.ones(worlds, dtype=torch.bool, device=kwargs.get("device", torch.device("cpu"))))
     declared = dict.fromkeys((v.name for v in profile.variables), ("float", ()))
     for v in profile.variables:
         declared[v.name] = (v.type, tuple(v.shape or ()))
@@ -106,11 +108,26 @@ def _parse(expression: str):
     return ExpressionParser().parse(expression)
 
 
-def evaluate_rows(expression: str, columns: dict[str, torch.Tensor], *, device: torch.device) -> torch.Tensor:
-    """Evaluate ``expression`` once over a batch whose row ``i`` reads ``columns[name][i]``."""
+def evaluate_marked_rows(expression: str, columns: dict[str, torch.Tensor], *, device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
+    """Evaluate ``expression`` once over a batch whose row ``i`` reads ``columns[name][i]``.
+
+    Returns the value of every row and, per row, whether it is outside the expression's
+    domain (a marked row raises at a site only when it is live). Nothing raises here, so a
+    probe can feed the special values (infinities, NaN) and still compare the kernel's bits.
+    """
     worlds = next(iter(columns.values())).shape[0]
     context = expression_context(Frame(worlds, ()), bars={}, vfs={k: v.to(device) for k, v in columns.items()}, temporal={}, device=device)
-    return Evaluator(context.frame, context).settled(_parse(expression))
+    result = Evaluator(context.frame, context).evaluate(_parse(expression))
+    assert isinstance(result.value, torch.Tensor)
+    value = context.frame.settle(result.value, result.rank)
+    if result.poison is None:
+        return value, torch.zeros(context.frame.shape, dtype=torch.bool, device=value.device)
+    return value, context.frame.settle(result.poison, 0)
+
+
+def evaluate_rows(expression: str, columns: dict[str, torch.Tensor], *, device: torch.device) -> torch.Tensor:
+    """The value of every row of ``expression`` (``evaluate_marked_rows`` without the marks)."""
+    return evaluate_marked_rows(expression, columns, device=device)[0]
 
 
 def _bits(value: torch.Tensor) -> torch.Tensor:
@@ -132,8 +149,9 @@ def batch_variant_rows(
 ) -> list[str]:
     """Every row whose result depends on its batch, not only on its own inputs (S1).
 
-    ``evaluate`` is an expression (evaluated by ``evaluate_rows``) or any batched function of
-    the columns returning one result row per input row. Each probe row (row ``i`` of every
+    ``evaluate`` is an expression (its values and its per-row domain marks, by
+    ``evaluate_marked_rows``, are each checked) or any batched function of the columns
+    returning one result row per input row. Each probe row (row ``i`` of every
     column) is evaluated alone (batch 1), then inside batches of every larger size in
     ``BATCH_SIZES``, at several row positions (``ROW_SHIFTS`` rotate which probe lands in
     which slot) and as views at each of ``STORAGE_OFFSETS``. A row must match its lone
@@ -144,12 +162,15 @@ def batch_variant_rows(
     if isinstance(evaluate, str):
         expression = evaluate
 
-        def run(batch: dict[str, torch.Tensor]) -> torch.Tensor:
-            return evaluate_rows(expression, batch, device=device)
+        def values(batch: dict[str, torch.Tensor]) -> torch.Tensor:
+            return evaluate_marked_rows(expression, batch, device=device)[0]
 
-        label = expression
-    else:
-        run, label = evaluate, getattr(evaluate, "__name__", repr(evaluate))
+        def marks(batch: dict[str, torch.Tensor]) -> torch.Tensor:
+            return evaluate_marked_rows(expression, batch, device=device)[1]
+
+        values.__name__, marks.__name__ = expression, f"{expression} (domain marks)"
+        return batch_variant_rows(values, columns, device=device) + batch_variant_rows(marks, columns, device=device)
+    run, label = evaluate, getattr(evaluate, "__name__", repr(evaluate))
     columns = {name: column.to(device) for name, column in columns.items()}
     probes = next(iter(columns.values())).shape[0]
     alone = torch.cat([run({k: v[i : i + 1] for k, v in columns.items()}) for i in range(probes)])

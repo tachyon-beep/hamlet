@@ -552,7 +552,7 @@ def test_dac_rejects_nonfinite_component(tmp_path: Path) -> None:
 
     pack = _pack(tmp_path, drive=drive, variables=lambda v: v["declarations"].append(_engine_scalar("large_signal", float(2**126))))
     env, step = _start(pack)
-    with pytest.raises(ValueError, match=r"L0_test.*term 'large_signal'.*lane 0.*non-finite.*extrinsic=inf"):
+    with pytest.raises(ValueError, match=r"L0_test.*term 'large_signal'.*lane 0.*outside its domain"):
         _act(env, step, "WAIT")
 
 
@@ -593,7 +593,7 @@ def recorded_vfs_runner(tmp_path: Path):
         rules = [
             {
                 "id": f"reward_input_{tick}",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": f"tick == {tick}",
                 "writes": [
                     {
@@ -608,7 +608,7 @@ def recorded_vfs_runner(tmp_path: Path):
             }
             for tick, value in enumerate(values)
         ]
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}))
+        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}))
         return DemoRunner(
             config_dir=pack,
             db_path=tmp_path / "demo.db",
@@ -675,7 +675,7 @@ def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs
 
         monkeypatch.setattr(RNDExploration, "compute_intrinsic_rewards", poison_tick_two)
     expected = {
-        "dac": r"L0_test.*term 'signal'.*lane 0.*non-finite.*extrinsic=inf",
+        "dac": r"L0_test.*term 'signal'.*lane 0.*outside its domain",
         "rnd": "RND produced nonfinite novelty",
         "provider-return": "provider returned nonfinite novelty",
     }

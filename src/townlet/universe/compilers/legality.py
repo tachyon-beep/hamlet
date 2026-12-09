@@ -33,8 +33,8 @@ class Predicate:
     expression: Expr
     site: str
     uses_draws: bool
-    #: The slot of the affordance whose ``available_when`` this is (None for an action's
-    #: ``when``): an affordance-scope read is that affordance's row.
+    #: The slot of the affordance whose ``available_when`` or ``requires`` this is (None for
+    #: an action's ``when``): an affordance-scope read is that affordance's row.
     affordance_row: int | None
 
     def evaluate(
@@ -45,6 +45,7 @@ class Predicate:
         bars: Mapping[str, torch.Tensor],
         positions: torch.Tensor,
         layout: AffordanceLayout,
+        substrate: SpatialSubstrate,
         draws: Callable[[], DrawInstant],
     ) -> torch.Tensor:
         expr = self.expression
@@ -54,12 +55,12 @@ class Predicate:
             frame,
             reads,
             live.device,
-            positions,
-            layout,
+            positions.to(dtype=torch.float32),
+            AffordanceLayout(layout.positions.to(dtype=torch.float32), layout.slots),
             None,
             None,
             draws().stream(self.site, frame.shape) if self.uses_draws else None,
-            substrate=None,
+            substrate=substrate,
             meter_bounds=None,
             interactions=None,
         )
@@ -80,10 +81,16 @@ Gate = Predicate | Literal[False]
 
 @dataclass(frozen=True)
 class CompiledLegality:
-    """Missing entries are literal true. Literal false needs no evaluator either."""
+    """Missing entries are literal true. Literal false needs no evaluator either.
+
+    ``affordances`` gate availability (each affordance's ``available_when``), which masks
+    INTERACT; ``requirements`` are each affordance's ``requires``, checked only when an
+    interaction resolves and never part of the mask.
+    """
 
     actions: tuple[tuple[int, Gate], ...]
     affordances: tuple[tuple[str, Gate], ...]
+    requirements: tuple[tuple[str, Gate], ...]
 
     def to_plain(self) -> dict[str, object]:
         def encode(gate: Gate) -> object:
@@ -92,6 +99,7 @@ class CompiledLegality:
         return {
             "actions": {str(k): encode(v) for k, v in self.actions},
             "affordances": {k: encode(v) for k, v in self.affordances},
+            "requirements": {k: encode(v) for k, v in self.requirements},
         }
 
 
@@ -131,16 +139,18 @@ def lower_legality(
                 actions[action.id] = gate
 
     affordances: dict[str, Gate] = {}
+    requirements: dict[str, Gate] = {}
     deployed = set(level.curriculum.curriculum.enabled_affordances)
     for index, affordance in enumerate(level.affordances.affordances):
         if affordance.name in deployed:
-            gate = fold(
-                checked[f"levels/{level.name}/affordances:affordances[{index}].available_when"],
-                f"affordances:{affordance.name}:available_when",
-                index,
-            )
-            if gate is not None:
-                affordances[affordance.name] = gate
+            for field, gates in (("available_when", affordances), ("requires", requirements)):
+                gate = fold(
+                    checked[f"levels/{level.name}/affordances:affordances[{index}].{field}"],
+                    f"affordances:{affordance.name}:{field}",
+                    index,
+                )
+                if gate is not None:
+                    gates[affordance.name] = gate
 
     def potentially_legal() -> bool:
         for action in runtime_actions.actions:
@@ -164,4 +174,4 @@ def lower_legality(
                 )
             ],
         )
-    return CompiledLegality(tuple(actions.items()), tuple(affordances.items()))
+    return CompiledLegality(tuple(actions.items()), tuple(affordances.items()), tuple(requirements.items()))

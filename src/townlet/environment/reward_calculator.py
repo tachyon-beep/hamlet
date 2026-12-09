@@ -75,7 +75,7 @@ class RewardCalculator:
             substrate=env.substrate,
             meter_bounds=env._meter_bounds_by_name,
             interactions=(
-                InteractionSlots(env._action_executor.completed_slot, env._action_executor.interacted_slot, env.affordance_slots)
+                InteractionSlots(env._action_executor.completed_slot, env._action_executor.interacted_slot, env.affordance_slots, None)
                 if interactions
                 else None
             ),

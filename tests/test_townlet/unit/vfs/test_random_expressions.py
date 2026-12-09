@@ -82,7 +82,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None, composition: str = "overwrite") -> dict:
     return {
         "id": rule_id,
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": condition,
         "writes": [
             {
@@ -112,9 +112,7 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(
-            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
-        )
+        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -166,7 +164,7 @@ ADVANCE_LUCK = [
         "expression": "uniform(0.0, 1.0)",
         "condition": None,
         "composition": "overwrite",
-        "phase": "apply_completion_bonuses",
+        "phase": "after_completions",
         "priority": 0,
         "clamp": None,
         "telemetry_label": "advance_luck",
@@ -445,13 +443,18 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
     program = compile_vtc_transition_rules([_rule("r", "g", "uniform(0.0, 1.0)")], targets)
     with pytest.raises(RuntimeError, match="Engine defect: VTC transition rules ran without the instant's draws"):
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
-            vfs_state={"g": torch.zeros(2)}, active_mask=torch.tensor([True, True]), device=torch.device("cpu"), draws=None
+            vfs_state={"g": torch.zeros(2)},
+            active_mask=torch.tensor([True, True]),
+            device=torch.device("cpu"),
+            interactions=None,
+            draws=None,
         )
     with pytest.raises(RuntimeError, match="draws for 3 worlds, not 2"):
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
+            interactions=None,
             draws=VFSRandomness(
                 context=VFSWorldContext(training_seed=0, world_ids=("rule-west", "rule-center", "rule-east"), world_episode_seqs=(0, 0, 0))
             ).instant(tick=0, device=torch.device("cpu")),

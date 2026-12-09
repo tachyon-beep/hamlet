@@ -1,10 +1,10 @@
 """Every transition-rule example in the docs compiles in a real pack AND steps, doing what it says.
 
 The examples are the fenced yaml blocks of ``docs/architecture/VFS.md`` and
-``docs/config-schemas/transition_rules.md`` that are a ``transition_rules`` declaration (a
-mapping with a top-level ``transition_rules`` key) or a list of rules (entries carrying
+``docs/config-schemas/rules.md`` that are a ``rules`` declaration (a
+mapping with a top-level ``rules`` key) or a list of rules (entries carrying
 ``writes``, wrapped into a declaration). Each is written into a scratch copy of
-``configs/default_curriculum`` as its pack-scope ``transition_rules.yaml``, next to
+``configs/default_curriculum`` as its pack-scope ``rules.yaml``, next to
 declarations of the illustrative names the examples read, compiled through the universe
 compiler, and stepped beside the same pack without the rules: every example's write must move
 its target in at least one world.
@@ -30,7 +30,7 @@ from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
-DOCS = (REPO / "docs" / "architecture" / "VFS.md", REPO / "docs" / "config-schemas" / "transition_rules.md")
+DOCS = (REPO / "docs" / "architecture" / "VFS.md", REPO / "docs" / "config-schemas" / "rules.md")
 PACK = REPO / "configs" / "default_curriculum"
 LEVEL = "L1_full_observability"
 
@@ -73,10 +73,10 @@ def _doc_examples() -> list[tuple[str, dict[str, Any]]]:
                 continue
             line = text[: match.start()].count("\n") + 1
             label = f"{doc.name}:{line}"
-            if isinstance(data, dict) and "transition_rules" in data:
+            if isinstance(data, dict) and "rules" in data:
                 examples.append((label, data))
             elif isinstance(data, list) and data and all(isinstance(entry, dict) and "writes" in entry for entry in data):
-                examples.append((label, {"transition_rules": {"version": "1.0", "transition_rules": data}}))
+                examples.append((label, {"rules": {"version": "1.0", "rules": data}}))
     return examples
 
 
@@ -87,12 +87,7 @@ def test_the_docs_carry_the_transition_rule_examples() -> None:
     labels = [label for label, _ in EXAMPLES]
     assert len(EXAMPLES) >= 8, labels
     # The meter-targeting examples (§12.3, §14.3) are among them: they are the ones that crashed.
-    targets = {
-        write["variable_id"]
-        for _, example in EXAMPLES
-        for rule in example["transition_rules"]["transition_rules"]
-        for write in rule["writes"]
-    }
+    targets = {write["variable_id"] for _, example in EXAMPLES for rule in example["rules"]["rules"] for write in rule["writes"]}
     assert {"bar.energy", "bar.mood", "public_reputation"} <= targets
 
 
@@ -109,7 +104,7 @@ def _pack(tmp_path: Path, rules: dict[str, Any] | None, name: str, initial: floa
     variables["variables"]["declarations"] += ILLUSTRATIVE_DECLARATIONS
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+        (pack / "rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
     return pack
 
 
@@ -130,7 +125,7 @@ def _state_after_steps(pack: Path, targets: set[str], steps: int) -> dict[str, t
 
 @pytest.mark.parametrize(("label", "example"), EXAMPLES, ids=[label for label, _ in EXAMPLES])
 def test_a_doc_transition_rule_example_compiles_steps_and_writes_its_target(tmp_path: Path, label: str, example: dict[str, Any]) -> None:
-    targets = {write["variable_id"] for rule in example["transition_rules"]["transition_rules"] for write in rule["writes"]}
+    targets = {write["variable_id"] for rule in example["rules"]["rules"] for write in rule["writes"]}
     moved = set()
     for initial in METER_START:
         with_rules = _state_after_steps(_pack(tmp_path, example, f"with-{initial}", initial), targets, steps=2)

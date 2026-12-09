@@ -20,6 +20,7 @@ import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import geometry_only_arena
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet._fixtures.spatial import no_position_reads
 from tests.test_townlet.helpers.config_builder import copy_config_pack
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate, make_vectorized_env_from_pack
@@ -127,6 +128,7 @@ def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
         command_executor=CommandExecutor(),
         vfs_registry=manager.vfs_registry,
         meter_name_to_index={},
+        **no_position_reads(manager.num_worlds),
     )
     return handler, inventory
 

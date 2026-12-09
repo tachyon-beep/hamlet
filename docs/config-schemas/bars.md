@@ -25,8 +25,8 @@ status: current as of 2026-08-12
 > correctly described. The undocumented seventh is the compiled **`clamp_and_validate` bounds
 > program** — `compile_vtc_bounds_clamps_with_phase_graph` (`vfs/vtc.py`), run by `_run_bounds_clamps`
 > (`vfs/transition_schedule.py:186`). It genuinely executes every step: `clamp_and_validate`
-> is the last transition phase. The environment runs it after `apply_threshold_cascades`,
-> scheduled effects and `apply_transition_rules`, before profile expressions and terminal checks.
+> is the last transition phase. The environment runs it after `after_tick`,
+> scheduled effects and `after_effects`, before profile expressions and terminal checks.
 >
 > This is **honest staleness, not a false claim**: the file self-dates to 2026-08-12, and the
 > seventh site landed 2026-08-22 in `cd3557b6` ("clamp_and_validate carries compiled bounds

@@ -188,6 +188,9 @@ def cases(checker, carries, width):
             for left, right in ((read, const), (const, read), (read, read)):
                 if op in {OperatorType.DIV, OperatorType.MOD}:
                     right = BinaryOp(right, OperatorType.ADD, Constant(3))
+                if op is OperatorType.POW and kind == "float" and left is read:
+                    # A negative base to a fractional power is NaN, outside the domain.
+                    left = Variable("positive_float")
                 node = BinaryOp(left, op, right)
                 try:
                     yield op.name, node, checker.check(node)
@@ -418,17 +421,15 @@ def test_in_range_uses_each_worlds_radius():
     assert torch.equal(batch.settled(node), torch.cat([world.settled(node) for world in alone]))
 
 
-@pytest.mark.parametrize(
-    ("source", "expected"),
-    [('distance_to_affordance("absent")', [float("inf")] * 3), ('in_range("absent", 1.0)', [False] * 3)],
-)
-def test_absent_affordance_uses_the_frame_with_broadcast_positions(source, expected):
+@pytest.mark.parametrize("source", ['distance_to_affordance("absent")', 'in_range("absent", 1.0)', 'direction_to_affordance("absent")'])
+def test_a_context_without_the_affordance_layout_raises_naming_the_function(source):
+    """No infinity, false or zero vector stands in for a layout the site did not serve."""
     frame = Frame(3, ())
     context = ExecutionContext(
         frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None, substrate=SUBSTRATE, meter_bounds=None, interactions=None
     )
-    value = Evaluator(frame, context).evaluate(PARSER.parse(source)).value
-    assert value.tolist() == expected
+    with pytest.raises(RuntimeError, match=rf"'{source.split('(')[0]}' was evaluated without the affordance layout"):
+        Evaluator(frame, context).evaluate(PARSER.parse(source))
 
 
 def test_only_literal_helpers_convert_tensors_to_python_scalars():
@@ -625,6 +626,19 @@ def test_tensornd_selection_requires_matching_declared_element_ranks():
         ("where(live_int == 0, 0, live_int % live_int) + 2", (), [2, 2, 2]),
         ("masked_add(2, live_int % live_int, live_int != 0)", (), [2, 2, 2]),
         ("masked_set(live_int % live_int, 2, live_int == 0)", (), [2, 0, 2]),
+        # `and` / `or` select like `where`, in either operand order: an unmarked false
+        # decides `and` and an unmarked true decides `or`, unmarked; otherwise P's mark
+        # (P is marked in worlds 0 and 2) propagates.
+        ("live_int != 0 and live_int % live_int == 0", (), [False, True, False]),  # false and P
+        ("live_int % live_int == 0 and live_int != 0", (), [False, True, False]),  # P and false
+        ("live_int == 0 and live_int % live_int == 0", (0, 2), None),  # true and P
+        ("live_int % live_int == 0 and live_int == 0", (0, 2), None),  # P and true
+        ("live_int == 0 or live_int % live_int == 0", (), [True, True, True]),  # true or P
+        ("live_int % live_int == 0 or live_int == 0", (), [True, True, True]),  # P or true
+        ("live_int != 0 or live_int % live_int == 0", (0, 2), None),  # false or P
+        ("live_int % live_int == 0 or live_int != 0", (0, 2), None),  # P or false
+        # Two marked operands decide nothing.
+        ("live_int % live_int == 0 and live_int % live_int == 1", (0, 2), None),
     ],
 )
 def test_masks_select_poison_like_values(source, bad_worlds, expected):
@@ -636,3 +650,21 @@ def test_masks_select_poison_like_values(source, bad_worlds, expected):
         assert exc.value.worlds == bad_worlds
     else:
         assert batch.settled(node).tolist() == expected
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("x > 0.0 and 1.0 / x > 0.5", [False, True]),
+        ("1.0 / x > 0.5 and x > 0.0", [False, True]),
+        ("x == 0.0 or 1.0 / x > 0.5", [True, True]),
+        ("1.0 / x > 0.5 or x == 0.0", [True, True]),
+    ],
+)
+def test_and_or_guard_a_float_division(source, expected):
+    """A guard works in either operand order: an unmarked false `and` operand (an unmarked
+    true `or` operand) discards the division by zero in world 0, as `where` and `if` do."""
+    frame = Frame(2, ())
+    context = expression_context(frame, bars={}, vfs={"x": torch.tensor([0.0, 1.0])}, temporal={})
+    live = torch.tensor([True, True])
+    assert Evaluator(frame, context).settled_live(PARSER.parse(source), site="guard", live=live).tolist() == expected

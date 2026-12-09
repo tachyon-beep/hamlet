@@ -69,10 +69,8 @@ def _declare(pack: Path, *declarations: dict) -> None:
 def _rule(pack: Path, number: str) -> None:
     _declare(pack, _variable("scratch", "agent", None))
     write = {"variable_id": "scratch", "expression": number, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
-    rule = {"id": "maths", "phase": "apply_transition_rules", "condition": None, "writes": [write]}
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
+    rule = {"id": "maths", "phase": "after_effects", "condition": None, "writes": [write]}
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
 
 
 def _action_write(pack: Path, number: str) -> None:

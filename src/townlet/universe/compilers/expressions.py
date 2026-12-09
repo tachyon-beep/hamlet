@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import cast
 
 from townlet.config.effects_config import CommandConfig, EffectScope
+from townlet.config.rules_config import effective_rule_sources
 from townlet.config.terminals_config import TerminalConfig
 from townlet.effects.compiler import authored_command_expressions, spawn_target_literal_refusal
 from townlet.effects.parser import CommandParser
@@ -27,6 +28,7 @@ from townlet.vfs.namespace import (
     GLOBAL_EXPRESSION,
     SPAWN_PREDICATE,
     TERMINAL_PREDICATE,
+    TRANSITION_RULE,
     TRANSITION_WRITE,
     Namespace,
     ReadContext,
@@ -125,7 +127,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 errors.add(message, code=diagnostic, location=location)
         else:
             if (
-                context is not TRANSITION_WRITE
+                context not in (TRANSITION_WRITE, TRANSITION_RULE)
                 and context not in (GLOBAL_EXPRESSION, AGENT_EXPRESSION)
                 and expr.rows not in {"scalar", "agent"}
             ):
@@ -219,11 +221,11 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                             if site in checked:
                                 errors.add(f"Duplicate action expression site {site!r}", code=ErrorCode.VTC_WRITE_TYPE, location=key)
                             checked[site] = checked.pop(key)
-        for index, rule in enumerate(raw.transition_rules):
-            key = f"transition_rules:transition_rules[{index}]"
+        for index, rule in enumerate(effective_rule_sources(level.rules)):
+            key = f"levels/{name}/rules:rules[{index}]"
             condition = cast(str | None, rule.get("condition"))
             if condition is not None:
-                bind(checked, condition, f"{key}.condition", TRANSITION_WRITE, level_ns, ErrorCode.VTC_WRITE_TYPE, "bool", None)
+                bind(checked, condition, f"{key}.condition", TRANSITION_RULE, level_ns, ErrorCode.VTC_WRITE_TYPE, "bool", None)
             for write_index, write_dict in enumerate(cast(list[dict[str, str]], rule["writes"])):
                 for field in ("expression", "condition"):
                     text = write_dict.get(field)
@@ -232,7 +234,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                             checked,
                             text,
                             f"{key}.writes[{write_index}].{field}",
-                            TRANSITION_WRITE,
+                            TRANSITION_RULE,
                             level_ns,
                             ErrorCode.VTC_WRITE_TYPE,
                             "bool" if field == "condition" else None,
@@ -244,16 +246,17 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         lowered = {entry.id: entry.bound for entry in lower_lethal_bounds(level.bars.meters)}
         prefix = f"levels/{name}/"
         for index, affordance in enumerate(level.affordances.affordances):
-            bind(
-                checked,
-                affordance.available_when,
-                f"{prefix}affordances:affordances[{index}].available_when",
-                AFFORDANCE_PIPELINE,
-                level_ns,
-                ErrorCode.LEGALITY_PREDICATE,
-                "bool",
-                None,
-            )
+            for field in ("available_when", "requires"):
+                bind(
+                    checked,
+                    getattr(affordance, field),
+                    f"{prefix}affordances:affordances[{index}].{field}",
+                    AFFORDANCE_PIPELINE,
+                    level_ns,
+                    ErrorCode.LEGALITY_PREDICATE,
+                    "bool",
+                    None,
+                )
         for index, terminal in enumerate(conditions):
             key = f"{prefix}terminals:conditions[{index}]"
             if terminal.id in lowered:

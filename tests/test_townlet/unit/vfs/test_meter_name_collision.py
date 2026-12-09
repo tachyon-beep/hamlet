@@ -69,7 +69,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "additive_de
         "expression": expression,
         "condition": None,
         "composition": composition,
-        "phase": "apply_completion_bonuses",
+        "phase": "after_completions",
         "priority": 0,
         "clamp": None,
         "telemetry_label": f"w_{variable_id}",
@@ -183,7 +183,7 @@ def test_the_meter_spelling_in_a_vtc_expression_reads_the_bar(tmp_path: Path) ->
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     step("ADVANCE")
 
-    # The write phase (apply_completion_bonuses) precedes passive depletion in the
+    # The write phase (after_completions) precedes passive depletion in the
     # same tick, so the copied value is the bar's initial 1.0 (bars.yaml), not the
     # post-depletion 0.99 and not the variable's own initial.
     assert env.vfs_registry.get("public_state", reader="engine").tolist() == [1.0, 1.0]

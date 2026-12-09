@@ -55,7 +55,7 @@ def test_scalar_social_write_respects_active_selection(active, condition, attemp
         [
             dict(
                 id="global",
-                phase="apply_transition_rules",
+                phase="after_effects",
                 condition=condition,
                 writes=[dict(variable_id="state", expression="state", composition="overwrite")],
             )
@@ -64,7 +64,11 @@ def test_scalar_social_write_respects_active_selection(active, condition, attemp
     )
     # A global holds one row per world (S1): one world here.
     result = program.apply(
-        vfs_state={"state": torch.tensor([5.0])}, active_mask=torch.tensor([active]), device=torch.device("cpu"), draws=None
+        vfs_state={"state": torch.tensor([5.0])},
+        active_mask=torch.tensor([active]),
+        device=torch.device("cpu"),
+        interactions=None,
+        draws=None,
     )
     assert result.attempted_targets == (frozenset({"state"}) if attempted else frozenset())
     assert torch.equal(result.values["state"], torch.tensor([5.0]))

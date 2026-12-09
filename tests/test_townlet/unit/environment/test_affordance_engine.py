@@ -77,6 +77,7 @@ def _affordance(
         costs_per_tick={} if costs_per_tick is None else costs_per_tick,
         interactions={},
         available_when="true",
+        requires="true",
         opening_hours=make_opening_hours(opening_hours),
     )
 
@@ -424,6 +425,7 @@ def test_affordance_engine_executes_effects_commands():
             "on_completion": [],
         },
         available_when="true",
+        requires="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -482,6 +484,7 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
             "on_completion": [{"modify": "bar.health", "value": "bar.health + 0.2"}],
         },
         available_when="true",
+        requires="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -535,6 +538,7 @@ def test_affordance_effects_apply_modulation_multiplier():
             "on_completion": [],
         },
         available_when="true",
+        requires="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -595,6 +599,7 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
             "on_completion": [],
         },
         available_when="true",
+        requires="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
     modulation_program = vtc.compile_vtc_modulations(

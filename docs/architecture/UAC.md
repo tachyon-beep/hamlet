@@ -100,7 +100,7 @@ configs/<pack>/
 ├── brain.yaml              # bare brain:  network / optimizer / loss            (required)
 ├── items.yaml              # items:       item catalog                          (optional)
 ├── effects.yaml            # bare effect_definitions                            (optional)
-├── transition_rules.yaml   # bare transition_rules                              (optional)
+├── rules.yaml              # rules:       transition rules, a level may replace  (optional)
 └── levels/<level>/
     ├── arena.yaml          # arena:       extent and boundaries (spatial levels only)
     ├── bars.yaml           # bars:        meters, depletion, cascades, terminal bounds
@@ -267,7 +267,7 @@ natural carrier, so any design here follows the token migration rather than prec
 - **Schemas** (one per declaration family): `docs/config-schemas/` — the live reference
   tier (restored 2026-08-26; `affordances.md`, `effects.md`, `enabled_actions.md` and
   `items.md` open with staleness banners) — affordances, bars, brain, declarations,
-  drive, effects, enabled_actions, expressions, items, presentation, training,
-  transition_rules, variables
+  drive, effects, enabled_actions, expressions, items, presentation, rules, training,
+  variables
   (⚠ stale, 2025-11), vfs-profiles
 - **Status**: `README.md` — authoritative over this document where they disagree

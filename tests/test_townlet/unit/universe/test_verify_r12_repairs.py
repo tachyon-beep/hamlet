@@ -233,9 +233,7 @@ def _rules_pack(tmp_path: Path, rules: list[dict], name: str) -> Path:
 
     pack = tmp_path / name
     shutil.copytree(CONFIGS / "default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
-    )
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
     return pack
 
 
@@ -248,7 +246,7 @@ def _meters_after_one_wait(pack: Path) -> dict[str, float]:
     return {name: float(env.meters[0, index]) - before[name] for name, index in env.meter_name_to_index.items()}
 
 
-@pytest.mark.parametrize("phase", ["apply_passive_depletion", "apply_threshold_cascades", "ingest_actions"])
+@pytest.mark.parametrize("phase", ["tick", "after_tick", "before_movement"])
 def test_d3_meter_rule_overshoot_does_not_drive_the_cascades(tmp_path: Path, phase: str) -> None:
     """`bar.satiation += -5` before the cascades: the cascades read the clamped 0.0, not -4.x."""
     unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("bar.satiation", "-5.0")]}]
@@ -266,13 +264,13 @@ def test_d3_a_later_rule_reads_the_clamped_meter(tmp_path: Path) -> None:
         return [
             {
                 "id": "drain",
-                "phase": "apply_threshold_cascades",
+                "phase": "after_tick",
                 "condition": None,
                 "writes": [_write("bar.satiation", "-5.0", clamp=clamp)],
             },
             {
                 "id": "mood_from_satiation",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": None,
                 "writes": [_write("bar.mood", "bar.satiation * 0.01")],
             },
@@ -289,7 +287,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
     rules = [
         {
             "id": "observe",
-            "phase": "apply_action_effects",
+            "phase": "after_interactions",
             "condition": None,
             "writes": [_write("seen_satiation", "bar.satiation", composition="overwrite")],
         }
@@ -322,7 +320,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
                     "expression": "-5.0",
                     "condition": None,
                     "composition": "additive_delta",
-                    "phase": "apply_action_effects",
+                    "phase": "after_interactions",
                     "priority": 0,
                     "clamp": None,
                     "telemetry_label": "drain",
@@ -351,10 +349,10 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
     Satiation starts at its upper bound 1.0, so a per-write clamp would end at 0.2.
     """
     baseline_pack = _rules_pack(tmp_path, [], "baseline")
-    (baseline_pack / "transition_rules.yaml").unlink()
+    (baseline_pack / "rules.yaml").unlink()
     cancelling = [
-        {"id": "up", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "0.8")]},
-        {"id": "down", "phase": "apply_transition_rules", "condition": None, "writes": [_write("bar.satiation", "-0.8")]},
+        {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("bar.satiation", "0.8")]},
+        {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("bar.satiation", "-0.8")]},
     ]
     pack = _rules_pack(tmp_path, cancelling, "cancelling")
     bars = yaml.safe_load((pack / "bars.yaml").read_text())
@@ -601,7 +599,7 @@ def _yaml_blocks(path: Path) -> list[tuple[int, str]]:
     return [(text[: match.start()].count("\n") + 1, match.group(1)) for match in re.finditer(r"```yaml\n(.*?)```", text, flags=re.DOTALL)]
 
 
-@pytest.mark.parametrize("doc", ["config-schemas/expressions.md", "config-schemas/variables.md", "config-schemas/transition_rules.md"])
+@pytest.mark.parametrize("doc", ["config-schemas/expressions.md", "config-schemas/variables.md", "config-schemas/rules.md"])
 def test_p3f_every_yaml_block_in_the_schema_docs_parses(doc: str) -> None:
     import yaml
 
@@ -637,7 +635,7 @@ def test_p3f_vfs_md_marks_every_undeclared_rule_name_as_illustrative() -> None:
 
     text = (DOCS / "architecture/VFS.md").read_text()
     for match in re.finditer(r"```yaml\n(.*?)```", text, flags=re.DOTALL):
-        if "transition_rules:" not in match.group(1) or "public_reputation" not in match.group(1):
+        if "rules:" not in match.group(1) or "public_reputation" not in match.group(1):
             continue
         preceding = text[: match.start()].rstrip().splitlines()[-1]
         assert preceding.startswith("*Illustrative names:"), text[: match.start()].count("\n") + 1

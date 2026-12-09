@@ -93,9 +93,7 @@ def _transition_rule_pack(tmp_path: Path, phase: str, *, variable_id: str = "pub
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
     return pack
 
 
@@ -150,7 +148,7 @@ def test_deleted_phantom_phases_refuse_with_origin(tmp_path: Path, phase: str) -
     rule_pack = _transition_rule_pack(tmp_path, phase)
     with pytest.raises(CompilationError, match=f"phase '{phase}', which is not a transition phase") as rule_refusal:
         _compile(rule_pack)
-    assert f"{rule_pack / 'transition_rules.yaml'}:" in str(rule_refusal.value)
+    assert f"{rule_pack / 'rules.yaml'}:" in str(rule_refusal.value)
 
 
 def test_transition_graph_hash_carries_no_reward_program(tmp_path: Path) -> None:
@@ -164,7 +162,7 @@ def test_transition_graph_hash_carries_no_reward_program(tmp_path: Path) -> None
 
 def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: Path) -> None:
     """V14 (probe2 F mas_control): profile evaluation runs after the transition-rule phase."""
-    pack = _transition_rule_pack(tmp_path, "apply_transition_rules", variable_id="gcount")
+    pack = _transition_rule_pack(tmp_path, "after_effects", variable_id="gcount")
 
     def edit(payload: dict[str, Any]) -> None:
         base = {

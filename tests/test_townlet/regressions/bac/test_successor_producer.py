@@ -84,14 +84,14 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     write_level_documents(level, documents)
     if terminal:
         _write(
-            pack / "transition_rules.yaml",
+            pack / "rules.yaml",
             {
-                "transition_rules": {
+                "rules": {
                     "version": "1.0",
-                    "transition_rules": [
+                    "rules": [
                         {
                             "id": "authored_lane_death",
-                            "phase": "apply_transition_rules",
+                            "phase": "after_effects",
                             "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
                             "writes": [
                                 {

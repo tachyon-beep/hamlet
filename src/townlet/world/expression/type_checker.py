@@ -21,6 +21,7 @@ Design:
     - Raises TypeCheckError on violations
 """
 
+import math
 from collections.abc import Mapping, Set
 
 from townlet.world.expression.ast_nodes import (
@@ -36,6 +37,9 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
 from townlet.world.expression.types import binary_type, branch_rank, element_rank, if_type, unary_type
+
+_FLOAT32_MAX = 3.4028234663852886e38
+"""The largest finite float32: a float literal evaluates as a float32, so a larger one would be infinite."""
 
 
 class TypeChecker(ASTVisitor):
@@ -148,6 +152,8 @@ class TypeChecker(ASTVisitor):
         elif isinstance(value, int):
             return "int"
         elif isinstance(value, float):
+            if not math.isfinite(value) or abs(value) > _FLOAT32_MAX:
+                raise TypeCheckError(f"Float literal {value!r} is outside the float32 range (magnitude at most {_FLOAT32_MAX:.7g})")
             return "float"
         elif isinstance(value, str):
             return "str"

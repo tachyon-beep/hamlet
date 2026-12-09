@@ -73,7 +73,9 @@ def _operator_cases():
             yield pytest.param(f"(progress > 0.0) {op.value} (bar.fuel > 2.0)", True, id=op.name)
         else:
             is_comparison = op in {OperatorType.EQ, OperatorType.NEQ, OperatorType.GT, OperatorType.LT, OperatorType.GTE, OperatorType.LTE}
-            yield pytest.param(f"progress {op.value} 1.25", is_comparison, id=op.name)
+            # A negative base to a fractional power is NaN, outside the domain.
+            base = "abs(progress)" if op is OperatorType.POW else "progress"
+            yield pytest.param(f"{base} {op.value} 1.25", is_comparison, id=op.name)
     yield pytest.param("-progress", False, id="negation")
     yield pytest.param("if progress > 0.0 then bar.fuel else 2.0", False, id="if")
     yield pytest.param("gather(if progress > 0.0 then one_hot(0, width) else one_hot(1, width), 0)", False, id="vector-if")

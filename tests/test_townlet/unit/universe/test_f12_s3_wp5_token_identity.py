@@ -87,7 +87,7 @@ def _twin_variables(pack: Path) -> None:
                 "expression": expr,
                 "condition": None,
                 "composition": "additive_delta",
-                "phase": "apply_completion_bonuses",
+                "phase": "after_completions",
                 "priority": 0,
                 "clamp": None,
                 "telemetry_label": f"w_{var_id}",

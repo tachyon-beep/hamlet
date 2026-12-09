@@ -127,7 +127,7 @@ def test_vfs_expressions_access_bars(tmp_path):
                         expression=str(value),
                         condition=None,
                         composition="overwrite",
-                        phase="apply_action_effects",
+                        phase="after_interactions",
                         priority=0,
                         clamp=None,
                         telemetry_label="set_energy",

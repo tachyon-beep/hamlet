@@ -140,5 +140,5 @@ def synthetic_context(
         None,
         substrate=substrate,
         meter_bounds=bounds,
-        interactions=InteractionSlots(hits, hits.clone(), slots),
+        interactions=InteractionSlots(hits, hits.clone(), slots, None),
     )

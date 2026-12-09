@@ -92,14 +92,14 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
         _write(bars_path, bars)
     if terminal:
         _write(
-            pack / "transition_rules.yaml",
+            pack / "rules.yaml",
             {
-                "transition_rules": {
+                "rules": {
                     "version": "1.0",
-                    "transition_rules": [
+                    "rules": [
                         {
                             "id": "authored_early_death",
-                            "phase": "apply_transition_rules",
+                            "phase": "after_effects",
                             "condition": "(agent_id < 2) and (tick >= 1)",
                             "writes": [
                                 {

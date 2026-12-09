@@ -307,7 +307,7 @@ def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "low", "right"))
     health, energy = env.meter_name_to_index["health"], env.meter_name_to_index["energy"]
-    execute = env._action_executor._execute_actions
+    execute = env._action_executor.move
 
     def spawn_crisis(actions):
         env.meters[1, health] = 0.1
@@ -326,7 +326,7 @@ def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path
             )
         return execute(actions)
 
-    monkeypatch.setattr(env._action_executor, "_execute_actions", spawn_crisis)
+    monkeypatch.setattr(env._action_executor, "move", spawn_crisis)
     step("WAIT")
 
     after = env.meters[:, energy]

@@ -90,11 +90,10 @@ def _with_runtime_action_surface(
 
     runtime_action_space = replace(level.runtime_action_space, actions=tuple(patched_actions))
     patched_level = replace(level, runtime_action_space=runtime_action_space)
-    config = universe.transition_rules
     transition_schedule = lower_transition_schedule(
         runtime_action_space=runtime_action_space,
         level=patched_level,
-        transition_rules=() if config is None else config.rule_sources(),
+        level_name=level_name,
         checked=None,
         vfs_variables=level.vfs_variables,
         expression_profiles=(
@@ -358,7 +357,7 @@ class TestVectorizedHamletEnvStep:
             expression="0.25",
             condition=None,
             composition="additive_delta",
-            phase="apply_action_effects",
+            phase="after_interactions",
             priority=0,
             clamp=(0.0, 1.0),
             telemetry_label="wait_deficit_energy",
@@ -381,7 +380,7 @@ class TestVectorizedHamletEnvStep:
             expression="0.13",
             condition=None,
             composition="additive_delta",
-            phase="apply_action_effects",
+            phase="after_interactions",
             priority=0,
             clamp=(0.0, 1.0),
             telemetry_label="test_energy_gain",
@@ -686,13 +685,19 @@ class TestVectorizedHamletEnvGoldenTick:
 
         invocation_log: list[str] = []
 
-        real_execute = env._action_executor._execute_actions
+        real_move = env._action_executor.move
+        real_interact = env._action_executor.interact
 
-        def spy_execute(actions):
-            invocation_log.append("action_executor._execute_actions")
-            return real_execute(actions)
+        def spy_move(actions):
+            invocation_log.append("action_executor.move")
+            return real_move(actions)
 
-        monkeypatch.setattr(env._action_executor, "_execute_actions", spy_execute)
+        def spy_interact(actions, **kwargs):
+            invocation_log.append("action_executor.interact")
+            return real_interact(actions, **kwargs)
+
+        monkeypatch.setattr(env._action_executor, "move", spy_move)
+        monkeypatch.setattr(env._action_executor, "interact", spy_interact)
 
         real_run_phases = env._run_vtc_transition_phases
 
@@ -713,15 +718,24 @@ class TestVectorizedHamletEnvGoldenTick:
         result = _step_wait(parent)
         obs, rewards, dones, info = result.observations, result.rewards, result.dones, result.info
 
-        # Delegation contract: action executor runs first, then at least one
-        # VTC phase batch, then reward calculation. Order matters for the
-        # tick semantics.
-        assert "action_executor._execute_actions" in invocation_log
-        assert "vtc_transition_runner.phases" in invocation_log
+        # Delegation contract: the engine steps run inside the phase schedule (the phases
+        # before movement, movement, the movement phase, interactions, the interaction
+        # phases), then the later phase batches, then reward calculation. Order matters
+        # for the tick semantics.
         assert "reward_calculator._calculate_shaped_rewards" in invocation_log
-        executor_idx = invocation_log.index("action_executor._execute_actions")
         rewards_idx = invocation_log.index("reward_calculator._calculate_shaped_rewards")
-        assert executor_idx < rewards_idx, "action_executor must run before reward_calculator within a tick"
+        assert invocation_log[:5] == [
+            "vtc_transition_runner.phases",
+            "action_executor.move",
+            "vtc_transition_runner.phases",
+            "action_executor.interact",
+            "vtc_transition_runner.phases",
+        ]
+        assert invocation_log.count("action_executor.move") == invocation_log.count("action_executor.interact") == 1
+        assert "vtc_transition_runner.phases" in invocation_log[5:rewards_idx]
+        assert (
+            invocation_log.index("action_executor.interact") < rewards_idx
+        ), "the engine steps must run before reward_calculator within a tick"
 
         # Output contract: shapes and types are stable.
         assert obs.shape == (2, env.observation_dim)
@@ -970,6 +984,10 @@ class TestHandleInteractions:
             @staticmethod
             def _affordance_open_mask(_affordance_name):
                 return torch.tensor([True])
+
+            @staticmethod
+            def _affordance_requirement_mask(_affordance_name, resolving):
+                return resolving  # REST declares requires: "true"
 
         env = EnvStub()
         executor = ActionExecutor(env)

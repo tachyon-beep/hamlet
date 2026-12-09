@@ -24,10 +24,10 @@ from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.presentation_config import PresentationConfig
+from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
-from townlet.config.transition_rules_config import TransitionRulesConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.identity import ResolvedValue, identity, resolve_value
 from townlet.universe.source_map import variable_location_key
@@ -144,7 +144,8 @@ class HashContext:
     shared: Mapping[str, Expr]
     level: Mapping[str, Expr]
     level_name: str
-    transition_rule_program: VTCTransitionRuleProgram | None
+    #: The level's lowered rule program: the ``rules`` identity (None outside a level).
+    rule_program: VTCTransitionRuleProgram | None
 
 
 @dataclass(frozen=True)
@@ -239,10 +240,10 @@ def _field(name: str) -> Identity:
     return identify
 
 
-def _resolved_rule_identity(value: TransitionRulesConfig, ctx: HashContext) -> ResolvedValue:
+def _resolved_rule_identity(value: RulesConfig, ctx: HashContext) -> ResolvedValue:
     # Lowering has already bound the operands and ordered writes by resolved phase and priority.
-    assert ctx.transition_rule_program is not None
-    return resolve_value((value.version, ctx.transition_rule_program), site="", operands={})
+    assert ctx.rule_program is not None
+    return resolve_value((value.version, ctx.rule_program), site="", operands={})
 
 
 def _variable(value: Any) -> str | tuple[str, str] | None:
@@ -378,15 +379,6 @@ FAMILIES: tuple[Family[Any], ...] = (
         Catalog({"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects"})),
         Role.GATES_RESUME,
     ),
-    Family(
-        "transition_rules",
-        TransitionRulesConfig,
-        Scope.PACK,
-        False,
-        Catalog({"transition_rules": _field("id")}, frozenset({"version"})),
-        Role.GATES_RESUME,
-        project_identity=_resolved_rule_identity,
-    ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
     Family(
@@ -415,6 +407,15 @@ FAMILIES: tuple[Family[Any], ...] = (
         True,
         Catalog({"affordances": _field("name")}, frozenset({"version"})),
         Role.GATES_RESUME,
+    ),
+    Family(
+        "rules",
+        RulesConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        Catalog({"rules": _field("id")}, frozenset({"version"})),
+        Role.GATES_RESUME,
+        project_identity=_resolved_rule_identity,
     ),
     Family("terminals", TerminalsConfig, Scope.LEVEL_WITH_PACK_DEFAULT, False, SINGLETON, Role.GATES_RESUME, dto_wrapper=True),
     Family("drive", DriveConfig, Scope.LEVEL_WITH_PACK_DEFAULT, True, SINGLETON, Role.GATES_RESUME),

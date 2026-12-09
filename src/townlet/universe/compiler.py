@@ -290,7 +290,7 @@ class UniverseCompiler:
                     checked.sites,
                     checked.levels[primary_level],
                     primary_level,
-                    level_bundle.primary_meta.transition_schedule.transition_rule_program,
+                    None,
                 ),
             ),
         )
@@ -531,7 +531,7 @@ class UniverseCompiler:
             transition_schedule = lower_transition_schedule(
                 runtime_action_space=runtime_action_space,
                 level=level,
-                transition_rules=raw.transition_rules,
+                level_name=level_name,
                 vfs_variables=vfs_variables,
                 expression_profiles=(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile),
                 checked=checked.levels[level_name],
@@ -563,7 +563,10 @@ class UniverseCompiler:
             variable_schema_hash, observation_schema_hash, action_schema_hash, transition_graph_hash, expression_schema_hash
         )
 
-        hashes = level_hashes(level_values, HashContext(checked.sites, checked.levels[level_name], level_name, None))
+        hashes = level_hashes(
+            level_values,
+            HashContext(checked.sites, checked.levels[level_name], level_name, transition_schedule.transition_rule_program),
+        )
         level_expressions = dict(checked.levels[level_name])
         level_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith(("items:", f"levels/{level_name}/"))}
         sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
