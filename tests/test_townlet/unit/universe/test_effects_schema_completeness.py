@@ -48,7 +48,14 @@ def test_meters_locals_and_tick_are_served():
 def _var(var_id: str, scope: str, var_type: str = "scalar") -> VariableDef:
     default = [0.0, 0.0] if var_type == "vec2f" else 0.0
     return VariableDef(
-        id=var_id, scope=scope, type=var_type, lifetime="episode", default=default, readable_by=["engine"], writable_by=["engine"]
+        bounds=None,
+        id=var_id,
+        scope=scope,
+        type=var_type,
+        lifetime="episode",
+        default=default,
+        readable_by=["engine"],
+        writable_by=["engine"],
     )
 
 

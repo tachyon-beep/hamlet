@@ -93,7 +93,6 @@ def test_vtc_action_writes_applies_write_only_to_selected_active_agents() -> Non
     updated = program.apply(
         actions=torch.tensor([2, 0, 2]),
         vfs_state={"energy": torch.tensor([0.1, 0.2, 0.3])},
-        bars_state={},
         active_mask=torch.tensor([True, True, False]),
         device=torch.device("cpu"),
         draws=None,
@@ -121,7 +120,6 @@ def test_vtc_action_writes_combines_action_mask_with_condition() -> None:
     updated = program.apply(
         actions=torch.tensor([3, 3, 3]),
         vfs_state={"energy": torch.tensor([0.2, 0.8, 0.4])},
-        bars_state={},
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -150,8 +148,7 @@ def test_vtc_action_writes_can_target_meter_bars() -> None:
     )
     updated = program.apply(
         actions=torch.tensor([11, 0]),
-        vfs_state={},
-        bars_state={"energy": torch.tensor([0.2, 0.3])},
+        vfs_state={"energy": torch.tensor([0.2, 0.3])},
         active_mask=torch.tensor([True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -212,7 +209,6 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
     updated = program.apply(
         actions=torch.tensor([4, 0]),
         vfs_state={"energy": torch.tensor([0.7, 0.7]), "fatigue": torch.tensor([2.0, 2.0])},
-        bars_state={},
         active_mask=torch.tensor([True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -259,7 +255,6 @@ def test_vtc_action_writes_composes_min_max_and_clamp_writes() -> None:
             "cap_value": torch.tensor([0.9, 0.9]),
             "energy": torch.tensor([0.8, 0.8]),
         },
-        bars_state={},
         active_mask=torch.tensor([True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -350,7 +345,6 @@ def test_vtc_action_writes_resolves_priority_and_last_write_wins() -> None:
     updated = program.apply(
         actions=torch.tensor([6, 0]),
         vfs_state={"winner": torch.tensor([0.0, 0.0]), "status": torch.tensor([0.0, 0.0])},
-        bars_state={},
         active_mask=torch.tensor([True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -392,7 +386,6 @@ def test_vtc_action_writes_reads_phase_snapshot_before_committing_writes() -> No
     updated = program.apply(
         actions=torch.tensor([7]),
         vfs_state={"energy": torch.tensor([1.0]), "satiation": torch.tensor([0.0])},
-        bars_state={},
         active_mask=torch.tensor([True]),
         device=torch.device("cpu"),
         draws=None,
@@ -468,7 +461,6 @@ def test_vtc_action_writes_uses_spec_phase_order_not_lexical_order() -> None:
     updated = program.apply(
         actions=torch.tensor([8]),
         vfs_state={"energy": torch.tensor([1.0])},
-        bars_state={},
         active_mask=torch.tensor([True]),
         device=torch.device("cpu"),
         draws=None,
@@ -510,7 +502,6 @@ def test_vtc_action_writes_accepts_configured_transition_phase_order() -> None:
     updated = program.apply(
         actions=torch.tensor([9]),
         vfs_state={"energy": torch.tensor([1.0])},
-        bars_state={},
         active_mask=torch.tensor([True]),
         device=torch.device("cpu"),
         draws=None,

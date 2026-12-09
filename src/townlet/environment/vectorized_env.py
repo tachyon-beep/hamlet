@@ -356,13 +356,10 @@ class VectorizedHamletEnv:
     runtime_registry: AgentRuntimeRegistry | None
     positions: torch.Tensor
     _velocity: torch.Tensor
-    meters: torch.Tensor
     dones: torch.Tensor
     step_counts: torch.Tensor
     intrinsic_weights: torch.Tensor
     _movement_deltas: torch.Tensor
-    meter_bounds_min: torch.Tensor
-    meter_bounds_max: torch.Tensor
     interaction_progress: torch.Tensor
     last_interaction_position: torch.Tensor
     time_of_day: int
@@ -478,7 +475,6 @@ class VectorizedHamletEnv:
 
         # Observation/model metadata
         self.meter_count = self.metadata.meter_count
-        meter_count = self.meter_count
 
         # Serialization width of the compiled token observation.
         self.observation_dim = self.token_spec.total_dims
@@ -515,40 +511,19 @@ class VectorizedHamletEnv:
         # Bars configuration (per-level)
         self.bars_config = level.bars
 
-        # Precompute meter initialization tensor from bars config
-        self.initial_meter_values = torch.zeros(meter_count, dtype=torch.float32, device=self.device)
-        for bar in self.bars_config.meters:
-            idx = self.meter_name_to_index.get(bar.name)
-            if idx is not None:
-                self.initial_meter_values[idx] = bar.initial
-
-        # Declared meter bounds drive every runtime ceiling and floor (WS-1(e)).
-        # Two vectorized [meter_count] tensors, never a branch on a bar name: the
-        # runtime stays domain-agnostic and `money` is not special-cased anywhere.
-        self.meter_bounds_min = torch.zeros(meter_count, dtype=torch.float32, device=self.device)
-        self.meter_bounds_max = torch.zeros(meter_count, dtype=torch.float32, device=self.device)
-        covered_indices: set[int] = set()
-        for bar in self.bars_config.meters:
-            idx = self.meter_name_to_index.get(bar.name)
-            if idx is None:
-                continue
-            self.meter_bounds_min[idx] = bar.bounds.min
-            self.meter_bounds_max[idx] = bar.bounds.max
-            covered_indices.add(idx)
-        uncovered = sorted(set(range(meter_count)) - covered_indices)
-        if uncovered:
-            index_to_name = {idx: name for name, idx in self.meter_name_to_index.items()}
-            uncovered_names = [index_to_name.get(idx, f"<index {idx}>") for idx in uncovered]
+        # Meters are registry state: bounded agent scalars, registered in compiled meter
+        # index order (VFSCompiler.meters_in_index_order), stacked by
+        # `vfs_registry.agent_state()`. A meter's compiled index is its column there.
+        roster = self.vfs_registry.agent_state_names
+        if roster != tuple(sorted(self.meter_name_to_index, key=self.meter_name_to_index.__getitem__)):
             raise ValueError(
-                "Meter indices in the compiled metadata have no declared bar to supply bounds.\n"
-                f"  Uncovered meters: {uncovered_names}\n"
-                "  Rule: every meter must declare bounds.min/bounds.max in bars.yaml; there is no default."
+                f"Engine defect: the registry's agent state roster {roster} disagrees with the compiled meter order "
+                f"{sorted(self.meter_name_to_index, key=self.meter_name_to_index.__getitem__)}"
             )
-        # The same bounds by meter name for `fraction(bar.m)`: float32 scalars of these
-        # tensors, so the expression scales a meter exactly as the reward does.
-        self._meter_bounds_by_name: MeterBounds = {
-            name: (self.meter_bounds_min[idx], self.meter_bounds_max[idx]) for name, idx in self.meter_name_to_index.items()
-        }
+        # Each meter's declared bounds for `fraction(bar.m)`: float32 scalars of the
+        # registry's bounds tensors, so the expression scales a meter exactly as the reward does.
+        low, high = self.vfs_registry.agent_state_bounds
+        self._meter_bounds_by_name: MeterBounds = {name: (low[idx], high[idx]) for name, idx in self.meter_name_to_index.items()}
 
         # Initialize affordance engine with AffordanceParamConfig directly
         # No RuntimeAffordanceConfig conversion needed - AffordanceEngine uses interactions field
@@ -621,7 +596,6 @@ class VectorizedHamletEnv:
             dtype=torch.float32,
             device=self.device,
         )
-        self.meters = torch.zeros((self.num_agents, meter_count), dtype=torch.float32, device=self.device)
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
         self.step_counts = torch.zeros(self.num_agents, dtype=torch.long, device=self.device)
@@ -680,7 +654,7 @@ class VectorizedHamletEnv:
         return TokenPublishContext(
             positions=self.positions,
             velocities=self._encode_velocity_observation(),
-            meters=self.meters,
+            meters=self.vfs_registry.agent_state(),
             affordance_positions=self.affordance_positions,
             affordance_deployed=self.affordance_deployed,
             vision_range=self.vision_range if self.partial_observability else None,
@@ -785,7 +759,6 @@ class VectorizedHamletEnv:
         return gate.evaluate(
             live=live,
             registry=self.vfs_registry,
-            bars=self._current_bar_state(),
             positions=self.positions,
             layout=self.affordance_layout,
             substrate=self.substrate,
@@ -997,7 +970,6 @@ class VectorizedHamletEnv:
             manager=self.item_manager,
             command_executor=self.command_executor,
             vfs_registry=self.vfs_registry,
-            meter_name_to_index=self.meter_name_to_index,
             effect_manager=self.effect_manager,
             agent_positions=lambda: self.positions,
             affordance_layout=lambda: self.affordance_layout,
@@ -1021,8 +993,6 @@ class VectorizedHamletEnv:
             programs=self.level.interactions.affordances,
             command_executor=self.command_executor,
             effect_manager=self.effect_manager,
-            meter_bounds_min=self.meter_bounds_min,
-            meter_bounds_max=self.meter_bounds_max,
             item_manager=self.item_manager or NullItemManager(),
             agent_positions=lambda: self.positions,
             affordance_layout=lambda: self.affordance_layout,
@@ -1074,18 +1044,6 @@ class VectorizedHamletEnv:
         """Canonical action names by index, unaffected by any label preset or custom labels."""
         return dict(self.action_names)
 
-    @property
-    def bars(self) -> dict[str, torch.Tensor]:
-        """Convert meters tensor to dict for effects system.
-
-        Returns:
-            Dictionary mapping bar names to meter tensors [num_agents]
-        """
-        bars_dict = {}
-        for bar_name, idx in self.meter_name_to_index.items():
-            bars_dict[bar_name] = self.meters[:, idx]
-        return bars_dict
-
     def _reset_world_state(self) -> torch.Tensor:
         """Reset all environments and return the first observation of the episode.
 
@@ -1114,9 +1072,6 @@ class VectorizedHamletEnv:
             dtype=torch.float32,
             device=self.device,
         )
-
-        # Initial meter values (normalized to [0, 1]) from compiled bars config
-        self.meters = self.initial_meter_values.unsqueeze(0).expand(self.num_agents, -1).clone()
 
         self.dones = torch.zeros(self.num_agents, dtype=torch.bool, device=self.device)
         self._terminal_winner = torch.full((self.num_agents,), -1, dtype=torch.int64, device=self.device)
@@ -1161,7 +1116,6 @@ class VectorizedHamletEnv:
             self.item_manager.spawn_initial_items(
                 appearance_config=self.level.spawn_program,
                 current_tick=self.global_tick,
-                bars=self.bars,
             )
 
         return self._get_observations()
@@ -1550,15 +1504,10 @@ class VectorizedHamletEnv:
         # 3. Passive threshold cascades via VTC relationship rules.
         self._apply_vtc_threshold_cascades(active_on_entry)
 
-        # 3.5. Execute active effects (after cascades, before terminal checks)
-        # Effects can modify bars based on current state after all natural dynamics applied
-        bars_dict = {}
-        for bar_name, idx in self.meter_name_to_index.items():
-            bars_dict[bar_name] = self.meters[:, idx]
-
+        # 3.5. Execute active effects (after cascades, before terminal checks). Effects
+        # read and write registry state, meters included, after all natural dynamics.
         if self.effect_manager is not None:
             self.effect_manager.tick(
-                bars=bars_dict,
                 vfs_registry=self.vfs_registry,
                 current_step=self.global_tick,  # HIGH-01: Use global tick instead of agent 0
                 item_manager=self.item_manager,
@@ -1569,10 +1518,6 @@ class VectorizedHamletEnv:
                 # exactly as VTC rules are masked by activity.
                 live=active_on_entry,
             )
-
-        # Sync meters back from bars dict (effects may have modified them)
-        for bar_name, idx in self.meter_name_to_index.items():
-            self.meters[:, idx] = bars_dict[bar_name]
 
         self._run_vtc_transition_phases(
             self.vtc_transition_runner.phases_after("after_tick"),
@@ -1590,7 +1535,7 @@ class VectorizedHamletEnv:
         self._evaluate_vfs_profiles()
 
         # 4. Terminals see raw meters and the expressions just committed at 3.7.
-        terminal = self.level.terminal_program.apply(bars=self._current_bar_state(), registry=self.vfs_registry, active=active_on_entry)
+        terminal = self.level.terminal_program.apply(registry=self.vfs_registry, meters=self.meter_name_to_index, active=active_on_entry)
         self._terminal_winner = terminal.winner
         newly_terminal = terminal.winner >= 0
         self.dones = self.dones | newly_terminal
@@ -1604,7 +1549,7 @@ class VectorizedHamletEnv:
             # Age all items (expire items that reach duration limit)
             self.item_manager.tick(self.global_tick, live=active_on_entry)
             # Respawn items whose periodic schedule timer has expired.
-            self.item_manager.process_respawns(self.global_tick, bars=self.bars, live=active_on_entry)
+            self.item_manager.process_respawns(self.global_tick, live=active_on_entry)
 
         # 6. Calculate rewards (interoception-aware). The reward is the declared drive and
         # nothing else, and a world ends only on a declared terminal condition: the episode
@@ -1671,15 +1616,12 @@ class VectorizedHamletEnv:
         """Evaluate global then agent profile expressions and commit them to the registry."""
         self._participation_ingress()
         if self.vfs_evaluator is not None and self.universe.compiled_vfs_profiles is not None:
-            # Build execution context from current state
-            bars_dict_vfs = {name: self.meters[:, idx] for name, idx in self.meter_name_to_index.items()}
-
-            # Get current VFS state from registry
+            # Get current VFS state from registry (meters included: they are registry state)
             # HIGH-02: Use proper VFS API instead of direct _storage access
             current_vfs_state = self._current_vfs_state()
             # One instant of history: seeded at the episode's first instant from this
             # pre-evaluation state, committed after both profiles (WP14).
-            self.vfs_evaluator.begin_instant(bars_dict_vfs, current_vfs_state, self.device)
+            self.vfs_evaluator.begin_instant(current_vfs_state, self.device)
 
             frame = Frame(self.num_agents, ())
             namespace = self._profile_namespace
@@ -1697,7 +1639,6 @@ class VectorizedHamletEnv:
                     frame=frame,
                     namespace=namespace,
                     read_context=GLOBAL_EXPRESSION,
-                    bars=bars_dict_vfs,
                     vfs_state=current_vfs_state,
                     marks=marks,
                     device=self.device,
@@ -1730,7 +1671,6 @@ class VectorizedHamletEnv:
                     frame=frame,
                     namespace=namespace,
                     read_context=AGENT_EXPRESSION,
-                    bars=bars_dict_vfs,
                     vfs_state=current_vfs_state,
                     marks=agent_marks,
                     device=self.device,
@@ -1747,7 +1687,7 @@ class VectorizedHamletEnv:
                 self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
 
             # A world whose agent is done is frozen: its history does not advance.
-            self.vfs_evaluator.commit_instant(bars_dict_vfs, self._current_vfs_state(), live=live)
+            self.vfs_evaluator.commit_instant(self._current_vfs_state(), live=live)
 
     def _vfs_draws(self) -> DrawInstant:
         """Draw from the in-reset candidate or accepted per-world identity, never rows."""
@@ -1856,7 +1796,6 @@ class VectorizedHamletEnv:
                 actions=actions,
                 interactions=self._step_interactions(),
                 vfs_state=self._current_vfs_state(),
-                bars_state=self._current_bar_state(),
                 active_mask=active_mask,
                 device=self.device,
                 draws=self._vfs_draws(),
@@ -1868,13 +1807,12 @@ class VectorizedHamletEnv:
         self._participation_ingress()
         # Authorize the complete selected operation before publishing any result.
         # The remaining snapshot values are reads, including immutable literals.
-        for variable_id in sorted(state.attempted_vfs_targets):
+        targets = sorted(state.written_targets)
+        for variable_id in targets:
             if variable_id not in state.vfs_state:
                 raise KeyError(f"VTC write intent has no value for '{variable_id}'")
             self.vfs_registry.authorize_write(variable_id, writer="engine")
-        for bar_name, value in state.bars_state.items():
-            self._set_vtc_bar_value(bar_name, value)
-        for variable_id in sorted(state.attempted_vfs_targets):
+        for variable_id in targets:
             self.vfs_registry.set_engine_value(variable_id, state.vfs_state[variable_id])
 
     def _write_back_profile_expressions(
@@ -1925,19 +1863,6 @@ class VectorizedHamletEnv:
             return None, None
         entry = self.level.terminal_program.entries[index]
         return entry.id, entry.outcome
-
-    def _current_bar_state(self) -> dict[str, torch.Tensor]:
-        """Return meter bars in the VTC expression namespace."""
-        return {bar_name: self.meters[:, idx] for bar_name, idx in self.meter_name_to_index.items()}
-
-    def _set_vtc_bar_value(self, bar_name: str, value: torch.Tensor) -> None:
-        """Write a VTC-updated bar tensor back to the environment meters."""
-        self._participation_ingress()
-        meter_idx = self.meter_name_to_index[bar_name]
-        expected = self.meters[:, meter_idx]
-        if value.shape != expected.shape:
-            raise ValueError(f"VTC action write for bar '{bar_name}' produced shape {tuple(value.shape)}, expected {tuple(expected.shape)}")
-        self.meters[:, meter_idx] = value.to(device=self.device, dtype=expected.dtype)
 
     def _handle_interactions(self, interact_mask: torch.Tensor) -> dict:
         """Handle INTERACT actions with multi-tick accumulation."""
@@ -2344,7 +2269,6 @@ class VectorizedHamletEnv:
         names = (
             "positions",
             "_velocity",
-            "meters",
             "dones",
             "step_counts",
             "intrinsic_weights",

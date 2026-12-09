@@ -82,7 +82,7 @@ def reading(rig: ParentFixture) -> dict[str, Any]:
         dict(
             observation=pop.current_obs,
             positions=env.positions,
-            meters=env.meters,
+            meters=env.vfs_registry.agent_state(),
             counts=env.step_counts,
             tick=env.global_tick,
             ledger=asdict(pop.clock_ledger),
@@ -340,7 +340,7 @@ def test_owned_corruption_refuses_before_q_replay_curriculum_rng(compiled: Any, 
     prepared = rig.population.prepare_vector_step(**candidate) if kind == "claim" else None
     if damage == "observation":
         rig.population.current_obs.add_(1)
-        rig.env.meters.add_(1)
+        rig.env.vfs_registry.agent_state().add_(1)
     elif damage == "activity":
         rig.population.episode_completed[1] = False
         rig.env.dones[1] = False

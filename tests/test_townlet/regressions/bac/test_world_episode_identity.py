@@ -17,6 +17,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION
 
@@ -106,7 +107,7 @@ def _state(env):
         "ids": env.world_ids,
         "cursors": dict(env.accepted_episode_seqs),
         "positions": env.positions.clone(),
-        "meters": env.meters.clone(),
+        "meters": env.vfs_registry.agent_state().clone(),
         "dones": env.dones.clone(),
         "steps": env.step_counts.clone(),
         "tick": env.global_tick,
@@ -570,7 +571,7 @@ class _Run:
                     reason="cap",
                     survival_time=int(self._counts[row]),
                     final_observation=self.current_obs[row].detach().cpu().clone(),
-                    final_meters=self.env.meters[row].detach().cpu().clone(),
+                    final_meters=self.env.vfs_registry.agent_state()[row].detach().cpu().clone(),
                 ),
                 batch_episode=batch,
                 planned_horizon=self.episode_horizon,
@@ -1638,5 +1639,5 @@ def test_component_restore_rejects_unearned_cadence_or_ledger_before_publication
         assert target.env.world_phase == before["phase"]
         assert dict(target.env.accepted_episode_seqs) == before["cursors"]
         for name in ("positions", "meters", "dones"):
-            _same(getattr(target.env, name), before[name])
+            _same(env_field(target.env, name), before[name])
         _same(target.env.step_counts, before["steps"])

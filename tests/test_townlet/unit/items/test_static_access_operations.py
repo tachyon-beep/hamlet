@@ -7,12 +7,12 @@ import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.context import ExecutionContext
 from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
-from townlet.vfs.registry import VariableRegistry
 
 
 def _manager() -> ItemManager:
@@ -22,10 +22,9 @@ def _manager() -> ItemManager:
         )
         for name, writers in [("allowed", ("engine",)), ("constant", ())]
     ]
-    registry = VariableRegistry(
-        [],
-        2,
-        torch.device("cpu"),
+    # Each world's agent carries an energy meter, as registry state.
+    registry, _ = meter_registry(
+        {"energy": torch.full((2,), 3.0)},
         items_per_world=3,
         item_profiles={"object": CompiledItemProfile(profile_name="object", variables=variables)},
     )
@@ -119,14 +118,13 @@ def test_compound_spawn_denial_precedes_sibling_mutation() -> None:
         )
     )
     ctx = ExecutionContext(
-        bars={"energy": torch.full((2,), 3.0)},
         item_manager=manager,
         vfs_registry=manager.vfs_registry,
         self_index=0,
         agent_positions=torch.zeros((2, 2), dtype=torch.long),
     )
-    before = ctx.bars["energy"].clone()
+    before = ctx.vfs_registry.get("energy", reader="engine").clone()
     with pytest.raises(PermissionError, match="constant"):
         CommandExecutor().execute(command, ctx)
-    assert torch.equal(ctx.bars["energy"], before)
+    assert torch.equal(ctx.vfs_registry.get("energy", reader="engine"), before)
     assert manager.worlds[0].active == {}

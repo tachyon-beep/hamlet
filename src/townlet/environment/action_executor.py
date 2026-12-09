@@ -99,8 +99,9 @@ class ActionExecutor:
                 if idx is not None:
                     movement_costs[idx] = float(bar.depletion.move)
 
-            env.meters[movement_mask] -= movement_costs.unsqueeze(0)
-            env.meters = clamp_rows(env.meters, movement_mask, env.meter_bounds_min, env.meter_bounds_max)
+            state = env.vfs_registry.agent_state()
+            state[movement_mask] -= movement_costs.unsqueeze(0)
+            state.copy_(clamp_rows(state, movement_mask, *env.vfs_registry.agent_state_bounds))
 
         if env.item_handler is not None:
             current_ticks = env.step_counts.clone()
@@ -118,7 +119,6 @@ class ActionExecutor:
                             agent_idx=int(agent_idx.item()),
                             agent_position=env.positions[agent_idx],
                             current_tick=int(current_ticks[agent_idx].item()),
-                            meters=env.meters,
                         )
 
             if env.item_inventory is not None:
@@ -138,7 +138,6 @@ class ActionExecutor:
                                     agent_idx=int(agent_idx.item()),
                                     slot_idx=slot_idx,
                                     current_tick=int(current_ticks[agent_idx].item()),
-                                    meters=env.meters,
                                 )
 
                 for slot_idx in range(env.item_inventory.max_items_per_agent):
@@ -154,7 +153,6 @@ class ActionExecutor:
                         if drop_mask.any():
                             for agent_idx in torch.where(drop_mask)[0]:
                                 env.item_handler.handle_drop_slot_action(
-                                    meters=env.meters,
                                     agent_idx=int(agent_idx.item()),
                                     slot_idx=slot_idx,
                                     agent_position=env.positions[agent_idx],
@@ -174,7 +172,6 @@ class ActionExecutor:
                             agent_idx=int(agent_idx.item()),
                             agent_position=env.positions[agent_idx],
                             current_tick=int(current_ticks[agent_idx].item()),
-                            meters=env.meters,
                         )
 
     def interact(self, actions: torch.Tensor, *, availability: Mapping[str, torch.Tensor] | None) -> dict:
@@ -199,8 +196,9 @@ class ActionExecutor:
                     if idx is not None:
                         interaction_costs[idx] = float(bar.depletion.interact)
 
-                env.meters[interact_mask] -= interaction_costs.unsqueeze(0)
-                env.meters = clamp_rows(env.meters, interact_mask, env.meter_bounds_min, env.meter_bounds_max)
+                state = env.vfs_registry.agent_state()
+                state[interact_mask] -= interaction_costs.unsqueeze(0)
+                state.copy_(clamp_rows(state, interact_mask, *env.vfs_registry.agent_state_bounds))
 
                 if availability is None:
                     successful_interactions = env._handle_interactions(interact_mask)
@@ -246,7 +244,8 @@ class ActionExecutor:
             # single hardcoded money meter, so an affordance declaring energy or mood
             # costs was affordable to an agent who could not pay them. Then the
             # affordance's `requires`, over the state as it stands now.
-            at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, env.meters, cost_mode=cost_mode)
+            state = env.vfs_registry.agent_state()
+            at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, state, cost_mode=cost_mode)
             if at_affordance.any():
                 at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
 
@@ -262,8 +261,7 @@ class ActionExecutor:
                 agent_indices = torch.where(at_affordance)[0]
                 for agent_idx in agent_indices:
                     successful_interactions[int(agent_idx.item())] = affordance_name
-                env.meters = env.affordance_engine.apply_instant_interaction(
-                    meters=env.meters,
+                env.affordance_engine.apply_instant_interaction(
                     affordance_name=affordance_name,
                     agent_mask=at_affordance,
                     current_tick=env.global_tick,
@@ -291,8 +289,7 @@ class ActionExecutor:
                     continue
                 tick_mask = agent_mask & (progress_result.ticks_done == ticks_done)
                 completion_mask = tick_mask & progress_result.completion_mask
-                env.meters = env.affordance_engine.apply_vtc_multi_tick_effects(
-                    meters=env.meters,
+                env.affordance_engine.apply_vtc_multi_tick_effects(
                     affordance_name=affordance_name,
                     current_tick=int(ticks_done.item()) - 1,
                     agent_mask=tick_mask,
@@ -339,7 +336,8 @@ class ActionExecutor:
             # money component — and, despite its docstring promising a normalized
             # [0,1] value, returned the raw declared amount. Then the affordance's
             # `requires`, over the state as it stands now.
-            at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, env.meters, cost_mode="instant")
+            state = env.vfs_registry.agent_state()
+            at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, state, cost_mode="instant")
             if at_affordance.any():
                 at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
 
@@ -354,8 +352,7 @@ class ActionExecutor:
             for agent_idx in agent_indices:
                 successful_interactions[agent_idx.item()] = affordance_name
 
-            env.meters = env.affordance_engine.apply_instant_interaction(
-                meters=env.meters,
+            env.affordance_engine.apply_instant_interaction(
                 affordance_name=affordance_name,
                 agent_mask=at_affordance,
                 current_tick=env.global_tick,

@@ -113,7 +113,7 @@ class TestEnvironmentBoundaryProperties:
             result = step(actions)
 
             for bar in env.bars_config.meters:
-                column = env.meters[:, env.meter_name_to_index[bar.name]]
+                column = env.vfs_registry.agent_state()[:, env.meter_name_to_index[bar.name]]
                 assert torch.all(column >= bar.bounds.min), (bar.name, column, bar.bounds.min)
                 assert torch.all(column <= bar.bounds.max), (bar.name, column, bar.bounds.max)
 

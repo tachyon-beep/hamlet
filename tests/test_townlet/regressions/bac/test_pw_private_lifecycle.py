@@ -235,7 +235,7 @@ def _receiver(runner: DemoRunner) -> dict[str, Any]:
         "optimizer": population.optimizer.state_dict()["state"],
         "replay": population.replay_buffer.serialize(),
         "curiosity": runner.exploration.checkpoint_state(),
-        "world": {"meters": env.meters.clone(), "positions": env.positions.clone(), "phase": env.world_phase},
+        "world": {"meters": env.vfs_registry.agent_state().clone(), "positions": env.positions.clone(), "phase": env.world_phase},
         "rng": torch.get_rng_state(),
     }
 

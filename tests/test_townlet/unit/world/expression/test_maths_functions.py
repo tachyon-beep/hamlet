@@ -21,11 +21,12 @@ import torch
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests.test_townlet.helpers.expression import batch_variant_rows, evaluate_rows, expression_context
+from tests.test_townlet.helpers.expression import batch_variant_rows, evaluate_marked_rows, evaluate_rows, expression_context
 from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, SHAPE_POINTWISE
+from townlet.world.expression.history import TemporalHistory
 from townlet.world.expression.parser import ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
@@ -462,10 +463,175 @@ def test_finite_arithmetic_is_unmarked() -> None:
     _settle("1e-30 * 1e-30 + x * 0.5", x, live=every)  # underflow to zero is finite
 
 
-def test_integer_arithmetic_wraps_at_64_bits_unmarked() -> None:
-    """Integers are exact until they leave int64, then wrap (torch's behaviour); nothing marks it."""
-    big = torch.tensor([2**62, 1])
-    assert _evaluate("i * 4", i=big).tolist() == [0, 4]
+INT64_MAX, INT64_MIN = 2**63 - 1, -(2**63)
+
+
+def test_integer_arithmetic_beyond_int64_marks_its_row_instead_of_wrapping() -> None:
+    """Integers are exact in int64; a result past it is outside the domain, never wrapped."""
+    value, marked = evaluate_marked_rows("i * 4", {"i": torch.tensor([2**62, 1])}, device=CPU)
+    assert value.tolist()[1] == 4 and marked.tolist() == [True, False]
+
+
+def _settle_history(expression: str, live: torch.Tensor, current: torch.Tensor, previous: torch.Tensor) -> torch.Tensor:
+    history = TemporalHistory({"vfs.i": 4}, CPU)
+    history.seed({"i": previous})
+    context = expression_context(Frame(live.shape[0], ()), bars={}, vfs={"i": current}, temporal={}, history=history)
+    return Evaluator(context.frame, context).settled_live(ExpressionParser().parse(expression), site="drive term 'probe'", live=live)
+
+
+#: Each integer operation, and each int-valued function that does integer arithmetic, with
+#: (i, j) columns whose world 1 and world 3 leave int64 and whose worlds 0 and 2 stay inside.
+INT_OVERFLOWS = {
+    "i + j": ([1, INT64_MAX, 5, INT64_MIN], [2, 1, -7, -1]),
+    "i - j": ([1, INT64_MIN, 5, INT64_MAX], [2, 1, -7, -1]),
+    "i * j": ([3, 2**62, -5, INT64_MIN], [4, 2, 7, -1]),
+    "-i": ([3, INT64_MIN, -5, INT64_MIN], [0, 0, 0, 0]),
+    "abs(i)": ([3, INT64_MIN, -5, INT64_MIN], [0, 0, 0, 0]),
+    "masked_add(i, j, true)": ([1, INT64_MAX, 5, INT64_MIN], [2, 1, -7, -1]),
+    "i + j * 2": ([1, 0, 5, 0], [2, 2**62, -7, -(2**62) - 1]),
+}
+
+
+@pytest.mark.parametrize("expression", sorted(INT_OVERFLOWS))
+def test_an_int_result_beyond_int64_raises_on_a_live_row_naming_the_site_and_world(expression) -> None:
+    i, j = (torch.tensor(column) for column in INT_OVERFLOWS[expression])
+    with pytest.raises(ExpressionDomainError) as caught:
+        _settle_ints(expression, torch.tensor([True, True, True, False]), i=i, j=j)
+    assert caught.value.site == "drive term 'probe'"
+    assert caught.value.worlds == (1,)
+
+
+@pytest.mark.parametrize("expression", sorted(INT_OVERFLOWS))
+def test_an_int_result_beyond_int64_is_silent_on_a_dead_row_and_selected_away(expression) -> None:
+    i, j = (torch.tensor(column) for column in INT_OVERFLOWS[expression])
+    _settle_ints(expression, torch.tensor([True, False, True, False]), i=i, j=j)
+    _, marked = evaluate_marked_rows(expression, {"i": i, "j": j}, device=CPU)
+    assert marked.tolist() == [False, True, False, True]
+    every = torch.ones(4, dtype=torch.bool)
+    picked = _settle_ints(f"if i == 1 or i == 3 or i == -5 or i == 5 then {expression} else 0", every, i=i, j=j)
+    assert picked.dtype == torch.int64 and picked.tolist()[1::2] == [0, 0]
+
+
+def test_int_delta_beyond_int64_marks_its_row() -> None:
+    current, previous = torch.tensor([5, INT64_MIN, 0]), torch.tensor([2, 1, INT64_MIN])
+    with pytest.raises(ExpressionDomainError) as caught:
+        _settle_history("delta(i)", torch.ones(3, dtype=torch.bool), current, previous)
+    assert caught.value.worlds == (1, 2)
+    assert _settle_history("delta(i)", torch.tensor([True, False, False]), current, previous).tolist()[0] == 3
+
+
+def test_masked_add_marks_an_int_overflow_only_where_its_mask_selects() -> None:
+    i, j = torch.tensor([INT64_MAX, INT64_MAX]), torch.tensor([1, 1])
+    value, marked = evaluate_marked_rows("masked_add(i, j, i > j * 2 and j < 0)", {"i": i, "j": j}, device=CPU)
+    assert value.tolist() == [INT64_MAX, INT64_MAX] and marked.tolist() == [False, False]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_int_arithmetic_is_exact_on_the_int64_boundary_and_marks_just_past_it(device) -> None:
+    """``max - 1 + 1`` is exact; ``max + 1``, ``min - 1``, ``-min`` and ``min * -1`` are marked."""
+    cases = {
+        "i + j": [(INT64_MAX - 1, 1, INT64_MAX), (INT64_MAX, 1, None), (INT64_MIN, -1, None), (INT64_MIN, 1, INT64_MIN + 1)],
+        "i - j": [(INT64_MIN + 1, 1, INT64_MIN), (INT64_MIN, 1, None), (-1, INT64_MIN, INT64_MAX), (0, INT64_MIN, None)],
+        "i * j": [(INT64_MIN, 1, INT64_MIN), (INT64_MIN, -1, None), (-1, INT64_MIN, None), (3037000499, 3037000499, 3037000499**2)],
+        "-i": [(INT64_MAX, 0, -INT64_MAX), (INT64_MIN + 1, 0, INT64_MAX), (INT64_MIN, 0, None), (0, 0, 0)],
+    }
+    cases["i * j"] += [(3037000500, 3037000500, None), (-(2**32), 2**31, INT64_MIN), (2**32, 2**31, None)]
+    for expression, rows in cases.items():
+        i, j = torch.tensor([row[0] for row in rows]), torch.tensor([row[1] for row in rows])
+        value, marked = evaluate_marked_rows(expression, {"i": i, "j": j}, device=device)
+        assert value.dtype == torch.int64, expression
+        assert marked.cpu().tolist() == [row[2] is None for row in rows], expression
+        exact = [(v, row[2]) for v, row in zip(value.cpu().tolist(), rows, strict=True) if row[2] is not None]
+        assert all(v == expected for v, expected in exact), (expression, exact)
+
+
+def test_product_and_sum_of_ints_are_float_and_mark_a_float32_overflow() -> None:
+    """``sum`` and ``product`` return float32 for every argument type, so an int product past
+    float32 is a non-finite float and marks its row; one past int64 but inside float32 is not."""
+    i = torch.tensor([10**13, 2, 2**40])
+    value, marked = evaluate_marked_rows("product(i, i, i)", {"i": i}, device=CPU)
+    assert value.dtype == torch.float32 and marked.tolist() == [True, False, False]
+    with pytest.raises(ExpressionDomainError) as caught:
+        _settle_ints("product(i, i, i)", torch.ones(3, dtype=torch.bool), i=i)
+    assert caught.value.worlds == (0,)
+    assert _settle_ints("product(i, i, i)", torch.tensor([False, True, True]), i=i).tolist()[1] == 8.0
+
+
+def test_float_arithmetic_is_unchanged_by_the_int_domain() -> None:
+    every = torch.ones(2, dtype=torch.bool)
+    x = torch.tensor([9.0e18, -9.0e18])
+    _assert_same(_settle("x + 9.0e18", x, live=every), x + torch.tensor(9.0e18))
+    _assert_same(_settle("-x * 2.0", x, live=every), -x * 2.0)
+
+
+# --- Integer power: exact, or outside the domain -------------------------------------------
+
+
+def _settle_ints(expression: str, live: torch.Tensor, **columns: torch.Tensor) -> torch.Tensor:
+    context = expression_context(Frame(live.shape[0], ()), bars={}, vfs=columns, temporal={})
+    return Evaluator(context.frame, context).settled_live(ExpressionParser().parse(expression), site="drive term 'probe'", live=live)
+
+
+#: (base, exponent) pairs whose exact power lies outside int64, or has no integer value.
+INT_POWER_OUTSIDE = [(2, -1), (0, -1), (1, -5), (2, 63), (2, 70), (-2, 64), (3037000500, 2), (-3037000500, 2), (2097152, 3), (-2097153, 3)]
+#: Pairs on and inside the int64 boundary, with the special bases at huge exponents.
+INT_POWER_INSIDE = [(3, 4), (2, 62), (-2, 63), (3037000499, 2), (-3037000499, 2), (2097151, 3), (-2097152, 3), (0, 0), (5, 0), (7, 1)]
+INT_POWER_INSIDE += [(-(2**63), 1), (2**63 - 1, 1), (-1, 10**18), (-1, 10**18 + 1), (0, 10**18), (1, 10**18), (-3, 39)]
+
+
+@pytest.mark.parametrize("expression", ["2 ** -1", "2 ** (0 - 1)", "i ** j", "2 ** (i - 3)", "2 ** 70", "2 ** (count_where(i > 5) - 1)"])
+def test_an_int_power_outside_int64_raises_on_a_live_row_naming_the_site_and_world(expression) -> None:
+    """``int ** int`` has no integer value for a negative exponent and none in int64 past its
+    range: the row is marked like ``int % 0`` and raises where it is live."""
+    i, j = torch.tensor([2, 2, 2, 2]), torch.tensor([3, -1, 2, -1])
+    live = torch.tensor([True, True, False, False])
+    with pytest.raises(ExpressionDomainError) as caught:
+        _settle_ints(expression, live, i=i, j=j)
+    assert caught.value.site == "drive term 'probe'"
+    expected = (1,) if expression == "i ** j" else (0, 1)
+    assert caught.value.worlds == expected
+    assert "drive term 'probe'" in str(caught.value)
+
+
+def test_an_int_power_outside_its_domain_is_silent_on_a_dead_row_and_selected_away() -> None:
+    i, j = torch.tensor([2, 2, 3, 2]), torch.tensor([3, -1, 4, 70])
+    assert _settle_ints("i ** j", torch.tensor([True, False, True, False]), i=i, j=j)[[0, 2]].tolist() == [8, 81]
+    every = torch.ones(4, dtype=torch.bool)
+    selected = _settle_ints("where(j >= 0 and j < 63, i ** j, 0)", every, i=i, j=j)
+    assert selected.tolist() == [8, 0, 81, 0] and selected.dtype == torch.int64
+    assert _settle_ints("if j < 0 then 0 else i ** j", torch.tensor([True, True, True, False]), i=i, j=j).tolist()[:3] == [8, 0, 81]
+
+
+@pytest.mark.parametrize("device", DEVICES)
+def test_int_power_is_exact_in_int64_and_marks_exactly_the_rows_outside(device) -> None:
+    """Checked against Python's exact ``int ** int`` on and around every int64 boundary."""
+    pairs = INT_POWER_OUTSIDE + INT_POWER_INSIDE
+    i, j = torch.tensor([b for b, _ in pairs]), torch.tensor([e for _, e in pairs])
+    value, marked = evaluate_marked_rows("i ** j", {"i": i, "j": j}, device=device)
+    assert value.dtype == torch.int64
+    assert marked.cpu().tolist() == [True] * len(INT_POWER_OUTSIDE) + [False] * len(INT_POWER_INSIDE)
+    inside = value.cpu().tolist()[len(INT_POWER_OUTSIDE) :]
+    exact = [b**e if e < 64 else (b ** (2 + e % 2) if b else 0) for b, e in INT_POWER_INSIDE]
+    assert inside == exact
+
+
+def test_an_in_range_int_power_stays_an_exact_int() -> None:
+    every = torch.ones(2, dtype=torch.bool)
+    result = _settle_ints("3 ** 4", every, i=torch.tensor([0, 0]))
+    assert result.dtype == torch.int64 and result.tolist() == [81, 81]
+    assert _type("i ** 2") == "int"
+    result = _settle_ints("i ** 2 ** 3", every, i=torch.tensor([3, -2]))
+    assert result.dtype == torch.int64 and result.tolist() == [6561, 256]
+
+
+def test_a_float_power_is_unchanged_by_the_int_domain() -> None:
+    """A float operand makes ``**`` the float power: a negative exponent is its reciprocal."""
+    every = torch.ones(3, dtype=torch.bool)
+    x = torch.tensor([2.0, 4.0, -2.0])
+    assert _type("2 ** -1.0") == "float"
+    for expression, expected in (("2 ** -1.0", [0.5] * 3), ("x ** -1", [0.5, 0.25, -0.5]), ("x ** 2", [4.0, 16.0, 4.0])):
+        result = _settle(expression, x, live=every)
+        assert result.dtype == torch.float32 and result.tolist() == expected, expression
 
 
 #: Every way a pack's expression can hand a new function a non-finite argument from finite

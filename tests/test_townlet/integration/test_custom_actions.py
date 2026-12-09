@@ -58,7 +58,7 @@ def test_rest_action_is_enabled(cpu_env_factory, custom_actions_pack):
 
     # Stepping with REST should not violate meter bounds
     step(torch.tensor([rest.id], device=env.device))
-    assert torch.all((env.meters >= 0.0) & (env.meters <= 1.0))
+    assert torch.all((env.vfs_registry.agent_state() >= 0.0) & (env.vfs_registry.agent_state() <= 1.0))
 
 
 def test_meditate_action_is_enabled(cpu_env_factory, custom_actions_pack):
@@ -73,7 +73,7 @@ def test_meditate_action_is_enabled(cpu_env_factory, custom_actions_pack):
     assert mask[0, meditate.id], "MEDITATE should be available in the base action mask"
 
     step(torch.tensor([meditate.id], device=env.device))
-    assert torch.all((env.meters >= 0.0) & (env.meters <= 1.0))
+    assert torch.all((env.vfs_registry.agent_state() >= 0.0) & (env.vfs_registry.agent_state() <= 1.0))
 
 
 def test_rest_action_without_vtc_write_only_runs_passive_step_dynamics(cpu_env_factory, custom_actions_pack):
@@ -86,7 +86,7 @@ def test_rest_action_without_vtc_write_only_runs_passive_step_dynamics(cpu_env_f
     assert mood_idx is not None, "mood meter must be present in config"
 
     step(torch.tensor([rest.id], device=env.device))
-    after = env.meters
+    after = env.vfs_registry.agent_state()
 
     # No NaNs and clamp respected
     assert torch.all(torch.isfinite(after))

@@ -1,6 +1,7 @@
 import pytest
 import torch
 
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
@@ -39,7 +40,7 @@ def test_on_interrupt_executes_when_replaced():
 
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
 
-    bars = {"mood": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn first concentration effect on agent 0
     manager.spawn_effect(
@@ -47,8 +48,7 @@ def test_on_interrupt_executes_when_replaced():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Verify mood unchanged
@@ -60,8 +60,7 @@ def test_on_interrupt_executes_when_replaced():
         target_entity_id=0,
         intensity=1.0,
         current_step=1,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Verify on_interrupt executed (mood penalty applied)
@@ -97,7 +96,7 @@ def test_on_interrupt_executes_on_merge():
     )
 
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
-    bars = {"mood": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn first instance
     manager.spawn_effect(
@@ -105,8 +104,7 @@ def test_on_interrupt_executes_on_merge():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Merge second instance
@@ -115,8 +113,7 @@ def test_on_interrupt_executes_on_merge():
         target_entity_id=0,
         intensity=2.0,
         current_step=1,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     assert bars["mood"][0].item() == pytest.approx(0.9)
@@ -151,7 +148,7 @@ def test_on_interrupt_executes_on_manual_cancel():
     )
 
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
-    bars = {"mood": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn effect
     active = manager.spawn_effect(
@@ -159,15 +156,13 @@ def test_on_interrupt_executes_on_manual_cancel():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Cancel manually
     manager.cancel_effect(
         instance_id=active.instance_id,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         current_step=5,
     )
 
@@ -204,7 +199,7 @@ def test_on_interrupt_not_called_for_other_policies():
     )
 
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
-    bars = {"mood": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn first buff
     manager.spawn_effect(
@@ -212,8 +207,7 @@ def test_on_interrupt_not_called_for_other_policies():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Renew buff (should NOT execute on_interrupt)
@@ -222,8 +216,7 @@ def test_on_interrupt_not_called_for_other_policies():
         target_entity_id=0,
         intensity=1.0,
         current_step=1,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Verify on_interrupt NOT executed (mood still 1.0)
@@ -266,7 +259,7 @@ def test_on_interrupt_skips_on_despawn():
     )
 
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
-    bars = {"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])})
 
     # Spawn first focus effect
     manager.spawn_effect(
@@ -274,8 +267,7 @@ def test_on_interrupt_skips_on_despawn():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Replace with second focus effect
@@ -284,8 +276,7 @@ def test_on_interrupt_skips_on_despawn():
         target_entity_id=0,
         intensity=1.0,
         current_step=1,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Verify on_interrupt executed (mood penalty)
@@ -336,7 +327,7 @@ def test_interrupt_reason_set_in_context():
     manager = EffectManager(
         catalog=catalog, device="cpu", command_executor=capturing_executor, world_ids=("first", "second"), training_seed=16
     )
-    bars = {"mood": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn first effect
     manager.spawn_effect(
@@ -344,8 +335,7 @@ def test_interrupt_reason_set_in_context():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Replace (should capture interrupt_reason)
@@ -354,8 +344,7 @@ def test_interrupt_reason_set_in_context():
         target_entity_id=0,
         intensity=1.0,
         current_step=1,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Verify interrupt_reason was set
@@ -396,7 +385,7 @@ def test_on_interrupt_with_multiple_commands():
     )
 
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
-    bars = {"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])})
 
     # Spawn first effect
     manager.spawn_effect(
@@ -404,8 +393,7 @@ def test_on_interrupt_with_multiple_commands():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Replace (should execute all on_interrupt commands)
@@ -414,8 +402,7 @@ def test_on_interrupt_with_multiple_commands():
         target_entity_id=0,
         intensity=1.0,
         current_step=1,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
     # Verify both commands executed

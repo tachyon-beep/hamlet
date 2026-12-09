@@ -117,7 +117,7 @@ def _state_after_steps(pack: Path, targets: set[str], steps: int) -> dict[str, t
     state: dict[str, torch.Tensor] = {}
     for target in targets:
         if target.startswith("bar."):
-            state[target] = env.meters[:, env.meter_name_to_index[target.removeprefix("bar.")]].clone()
+            state[target] = env.vfs_registry.agent_state()[:, env.meter_name_to_index[target.removeprefix("bar.")]].clone()
         else:
             state[target] = env.vfs_registry.get(target, reader="engine").clone()
     return state

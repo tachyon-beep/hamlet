@@ -125,7 +125,7 @@ def make_sleeper_policy(env: VectorizedHamletEnv, meter_name: str, affordance_na
         actions = torch.full((env.num_agents,), wait_id, dtype=torch.long, device=env.device)
         targets = env.affordance_layout[affordance_name].to(torch.long)
         positions = env.positions.to(torch.long)
-        level = env.meters[:, meter_idx]
+        level = env.vfs_registry.agent_state()[:, meter_idx]
         for lane in range(env.num_agents):
             if bool(env.dones[lane]) or float(level[lane]) >= threshold:
                 continue
@@ -153,7 +153,8 @@ def test_idle_survival_is_derived_from_declared_dynamics(universe: CompiledUnive
     assert survival == [predicted] * NUM_LANES
     # Shipped pack: 99 (energy, with the satiation -> energy cascade taking the last tick).
     assert (
-        float(env.meters[0, env.meter_name_to_index[lethal_meter]]) <= level.bars.meters[env.meter_name_to_index[lethal_meter]].bounds.min
+        float(env.vfs_registry.agent_state()[0, env.meter_name_to_index[lethal_meter]])
+        <= level.bars.meters[env.meter_name_to_index[lethal_meter]].bounds.min
     )
 
 

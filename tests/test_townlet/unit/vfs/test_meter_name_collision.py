@@ -187,7 +187,7 @@ def test_the_meter_spelling_in_a_vtc_expression_reads_the_bar(tmp_path: Path) ->
     # same tick, so the copied value is the bar's initial 1.0 (bars.yaml), not the
     # post-depletion 0.99 and not the variable's own initial.
     assert env.vfs_registry.get("public_state", reader="engine").tolist() == [1.0, 1.0]
-    assert env.meters[:, env.meter_name_to_index[METER]].tolist() == pytest.approx([0.99, 0.99])
+    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index[METER]].tolist() == pytest.approx([0.99, 0.99])
 
 
 def test_item_variable_named_like_a_meter_is_a_separate_namespace(tmp_path: Path) -> None:

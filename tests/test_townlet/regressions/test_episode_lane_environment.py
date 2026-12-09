@@ -51,7 +51,7 @@ def test_authored_endings_freeze_counts_and_publish_owned_events(tmp_path: Path,
         assert env.step_counts.tolist() == [0] * len(end_ticks)
         assert env.dones.tolist() == [False] * len(end_ticks)
         assert env.global_tick == 0
-        assert env.meters[:, env.meter_name_to_index["energy"]].tolist() == [1.0] * len(end_ticks)
+        assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]].tolist() == [1.0] * len(end_ticks)
         schedule = [tuple("END_LANE" if tick == ending else "WAIT" for ending in end_ticks) for tick in range(1, max(end_ticks) + 1)]
         ticks, final = _run(parent, schedule)
         independent_counts = torch.stack([item.active_before for item in ticks]).sum(dim=0).tolist()
@@ -94,7 +94,7 @@ def test_passive_endings_freeze_the_early_lane_and_reconcile_delivered_rewards(t
     evaluate_profiles = env._evaluate_vfs_profiles
 
     def set_starting_energy() -> None:
-        env.meters[:, env.meter_name_to_index["energy"]] = env.meters.new_tensor([0.015, 0.045])
+        env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] = env.vfs_registry.agent_state().new_tensor([0.015, 0.045])
         evaluate_profiles()
 
     with patch.object(env, "_evaluate_vfs_profiles", side_effect=set_starting_energy):

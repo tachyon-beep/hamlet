@@ -24,7 +24,15 @@ def _spawn_on_tick(env, step, actions, effect_id):
     spawned = []
 
     def tick_with_effect(**kwargs):
-        effect = env.effect_manager.spawn_effect(effect_id=effect_id, target_entity_id=0, intensity=1.0, current_step=env.global_tick)
+        # Spawned inside the tick with the registry the tick receives, so on_spawn runs as a commanded spawn would.
+        effect = env.effect_manager.spawn_effect(
+            effect_id=effect_id,
+            target_entity_id=0,
+            intensity=1.0,
+            current_step=env.global_tick,
+            vfs_registry=kwargs["vfs_registry"],
+            item_manager=kwargs["item_manager"],
+        )
         assert effect.elapsed_ticks == 0
         spawned.append(effect)
         return tick(**kwargs)
@@ -91,13 +99,13 @@ def test_effect_modifies_bar_values(compile_universe, effects_smoke_config_path,
     actions = torch.tensor([env.action_ids["WAIT"]], device=env.device)
     for _ in range(10):
         step(actions)
-    initial_energy = env.meters[0, env.meter_name_to_index["energy"]].item()
+    initial_energy = env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item()
     assert initial_energy < 0.96
     _spawn_on_tick(env, step, actions, "energy_regen")
 
     # Energy should increase by 0.05 per effect, but passive depletion is 0.01
     # Net change: +0.05 - 0.01 = +0.04
-    new_energy = env.meters[0, env.meter_name_to_index["energy"]].item()
+    new_energy = env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item()
     expected_energy = initial_energy + 0.04  # Effect (+0.05) - passive depletion (-0.01)
     assert new_energy > initial_energy
     assert abs(new_energy - expected_energy) < 1e-5
@@ -109,25 +117,23 @@ def test_on_spawn_commands_execute_immediately(compile_universe, effects_smoke_c
     env, step = _episode(universe, 1)
 
     # Set health to 0.5
-    env.meters[0, env.meter_name_to_index["health"]] = 0.5
+    env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]] = 0.5
     initial_health = 0.5
 
     # Spawn health_boost (on_spawn adds 0.2 health)
-    # spawn_effect runs on_spawn itself when it is given the live bars.
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
+    # spawn_effect runs on_spawn itself; the meters it writes are registry state.
     effect = env.effect_manager.spawn_effect(
         effect_id="health_boost",
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
         vfs_registry=env.vfs_registry,
         item_manager=env.item_manager,
     )
     assert effect.effect_id == "health_boost"
 
     # Health should increase immediately (by 0.2)
-    new_health = env.meters[0, env.meter_name_to_index["health"]].item()
+    new_health = env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]].item()
     assert new_health > initial_health
     assert abs(new_health - 0.7) < 1e-5
 

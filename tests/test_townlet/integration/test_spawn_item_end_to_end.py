@@ -163,17 +163,11 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
     )
 
     # Spawn effect on agent 1
-    bars = {
-        "energy": torch.tensor([1.0, 1.0, 1.0]),
-        "health": torch.tensor([1.0, 1.0, 1.0]),
-    }
-
     effect_manager.spawn_effect(
         effect_id="loot_drop_effect",
         target_entity_id=1,
         intensity=1.0,
         current_step=0,
-        bars=bars,
         vfs_registry=vfs_registry,
     )
 
@@ -182,7 +176,6 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
 
     # Tick once to expire effect (should trigger on_despawn and spawn loot)
     effect_manager.tick(
-        bars=bars,
         vfs_registry=vfs_registry,
         current_step=1,
         item_manager=item_manager,
@@ -250,7 +243,6 @@ def test_spawn_item_respects_itemmanager_capacity():
     )
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -320,7 +312,6 @@ def test_spawn_item_respects_cooldown():
 
     # Try to spawn again at tick 5 (should fail - cooldown not expired)
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=None,
         self_index=0,
         target_index=None,

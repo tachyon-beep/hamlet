@@ -213,7 +213,7 @@ class TestInteractMasking:
 
         hospital_pos = masking_env.affordance_layout["Hospital"][0]
         masking_env.positions[0] = hospital_pos.clone()
-        masking_env.meters[0, 4] = 0.0  # Money = 0
+        masking_env.vfs_registry.agent_state()[0, 4] = 0.0  # Money = 0
 
         masks = masking_env.get_action_masks()
 
@@ -396,7 +396,7 @@ class TestPostTerminalMasking:
         start_manual_episode(multi_agent_env)
 
         # Kill agent 0 by setting health to 0
-        multi_agent_env.meters[0, 1] = 0.0
+        multi_agent_env.vfs_registry.agent_state()[0, 1] = 0.0
         multi_agent_env.dones[0] = True
 
         masks = multi_agent_env.get_action_masks()
@@ -412,7 +412,7 @@ class TestPostTerminalMasking:
         start_manual_episode(basic_env)
 
         # Kill agent by setting energy to 0
-        basic_env.meters[0, 0] = 0.0
+        basic_env.vfs_registry.agent_state()[0, 0] = 0.0
         basic_env.dones[0] = True
 
         masks = basic_env.get_action_masks()
@@ -425,8 +425,8 @@ class TestPostTerminalMasking:
         basic_env.positions[0] = torch.tensor([4, 4], device=basic_env.device)
 
         # Set health and energy very low but not zero
-        basic_env.meters[0, 1] = 0.01  # barely alive
-        basic_env.meters[0, 0] = 0.01  # barely any energy
+        basic_env.vfs_registry.agent_state()[0, 1] = 0.01  # barely alive
+        basic_env.vfs_registry.agent_state()[0, 0] = 0.01  # barely any energy
 
         masks = basic_env.get_action_masks()
 
@@ -458,9 +458,9 @@ class TestPostTerminalMasking:
         start_manual_episode(multi_agent_env)
 
         # Kill first 3 agents
-        multi_agent_env.meters[0, 1] = 0.0
-        multi_agent_env.meters[1, 1] = 0.0
-        multi_agent_env.meters[2, 1] = 0.0
+        multi_agent_env.vfs_registry.agent_state()[0, 1] = 0.0
+        multi_agent_env.vfs_registry.agent_state()[1, 1] = 0.0
+        multi_agent_env.vfs_registry.agent_state()[2, 1] = 0.0
         multi_agent_env.dones[0] = True
         multi_agent_env.dones[1] = True
         multi_agent_env.dones[2] = True
@@ -480,7 +480,7 @@ class TestPostTerminalMasking:
         start_manual_episode(masking_env)
 
         # Kill agent
-        masking_env.meters[0, 1] = 0.0
+        masking_env.vfs_registry.agent_state()[0, 1] = 0.0
         masking_env.dones[0] = True
 
         # Test at various times
@@ -518,7 +518,7 @@ class TestWaitAction:
         start_manual_episode(basic_env)
 
         # Kill agent
-        basic_env.meters[0, 1] = 0.0
+        basic_env.vfs_registry.agent_state()[0, 1] = 0.0
         basic_env.dones[0] = True
 
         masks = basic_env.get_action_masks()
@@ -548,7 +548,7 @@ class TestActionMaskingIntegration:
 
         # Place at corner and kill
         basic_env.positions[0] = torch.tensor([0, 0], device=basic_env.device)
-        basic_env.meters[0, 1] = 0.0  # Dead
+        basic_env.vfs_registry.agent_state()[0, 1] = 0.0  # Dead
         basic_env.dones[0] = True
 
         masks = basic_env.get_action_masks()
@@ -636,21 +636,21 @@ class TestActionMaskingIntegration:
 
         # Agent 0: alive, corner
         multi_agent_env.positions[0] = torch.tensor([0, 0], device=multi_agent_env.device)
-        multi_agent_env.meters[0, 1] = 1.0  # Alive
+        multi_agent_env.vfs_registry.agent_state()[0, 1] = 1.0  # Alive
 
         # Agent 1: dead, center
         multi_agent_env.positions[1] = torch.tensor([4, 4], device=multi_agent_env.device)
-        multi_agent_env.meters[1, 1] = 0.0  # Dead
+        multi_agent_env.vfs_registry.agent_state()[1, 1] = 0.0  # Dead
         multi_agent_env.dones[1] = True
 
         # Agent 2: alive, center, on affordance
         bed_pos = multi_agent_env.affordance_layout["Bed"][2]
         multi_agent_env.positions[2] = bed_pos.clone()
-        multi_agent_env.meters[2, 1] = 1.0  # Alive
+        multi_agent_env.vfs_registry.agent_state()[2, 1] = 1.0  # Alive
 
         # Agent 3: alive, edge
         multi_agent_env.positions[3] = torch.tensor([0, 4], device=multi_agent_env.device)
-        multi_agent_env.meters[3, 1] = 1.0  # Alive
+        multi_agent_env.vfs_registry.agent_state()[3, 1] = 1.0  # Alive
 
         masks = multi_agent_env.get_action_masks()
 
@@ -681,11 +681,11 @@ class TestActionMaskingIntegration:
         basic_env.positions[0] = hospital_pos.clone()
 
         # Test with money
-        basic_env.meters[0, 4] = 1.0
+        basic_env.vfs_registry.agent_state()[0, 4] = 1.0
         masks_rich = basic_env.get_action_masks()
 
         # Test without money
-        basic_env.meters[0, 4] = 0.0
+        basic_env.vfs_registry.agent_state()[0, 4] = 0.0
         masks_broke = basic_env.get_action_masks()
 
         # INTERACT masking should be identical

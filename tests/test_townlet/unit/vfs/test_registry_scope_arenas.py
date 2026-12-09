@@ -30,6 +30,7 @@ def _var(
     lifetime: str = "persistent",
 ) -> VariableDef:
     return VariableDef(
+        bounds=None,
         id=name,
         scope=scope,
         type=type,

@@ -72,9 +72,7 @@ def seed_items_and_effect(env, row):
     assert held is item and env.item_inventory.add_item(row, held)
     manager = env.effect_manager
     manager.next_instance_ids[row] = 4  # Leave a gap before the only active effect.
-    effect = manager.spawn_effect(
-        "ate_food", row, 1.0, env.global_tick, bars=env._current_bar_state(), vfs_registry=env.vfs_registry, world=row
-    )
+    effect = manager.spawn_effect("ate_food", row, 1.0, env.global_tick, vfs_registry=env.vfs_registry, world=row)
     assert effect is not None
     manager.scheduler.schedule(
         [],
@@ -130,7 +128,7 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
     assert snap.world_id == env.world_ids[row]
     assert snap.owned["step"]["observation"] == reading(step.result[0][row])
     assert snap.owned["step"]["reward"] == reading(step.result[1][row])
-    assert snap.owned["physical"]["meters"] == reading(env.meters[row])
+    assert snap.owned["physical"]["meters"] == reading(env.vfs_registry.agent_state()[row])
     assert snap.owned["physical"]["positions"] == reading(env.positions[row])
     assert snap.owned["telemetry"]["survival"] == env.runtime_registry.get_survival_time(row)
     assert set(snap.owned["vfs"]) == set(env.vfs_registry.variables)
@@ -308,10 +306,10 @@ def test_owned_snapshot_is_immutable_and_world_indexed(monkeypatch, tmp_path, co
     with pytest.raises(TypeError):
         second.owned["physical"]["meters"] = None
     before = second.owned["physical"]["meters"]
-    original = env.meters[1].clone()
-    env.meters[1].add_(0.125)
-    assert before == reading(original) and before != reading(env.meters[1])
-    env.meters[1].copy_(original)
+    original = env.vfs_registry.agent_state()[1].clone()
+    env.vfs_registry.agent_state()[1].add_(0.125)
+    assert before == reading(original) and before != reading(env.vfs_registry.agent_state()[1])
+    env.vfs_registry.agent_state()[1].copy_(original)
     before_rng = torch.get_rng_state().clone()
     cases = (
         (1, at_five, tuple(reversed(env.world_ids)), expected, "IDs"),

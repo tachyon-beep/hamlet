@@ -69,18 +69,23 @@ def nonfinite_rows(value: torch.Tensor, rank: int) -> torch.Tensor | None:
     return bad
 
 
-def require_finite_written(value: torch.Tensor, written: torch.Tensor, *, site: str) -> None:
-    """Raise when a composed write leaves a non-finite float in a written row.
+def require_written_in_domain(value: torch.Tensor, overflow: torch.Tensor | None, written: torch.Tensor, *, site: str) -> None:
+    """Raise when a composed write leaves a value outside the domain in a written row.
 
     A write that composes into current state (``current + value``, ``current * value``,
     ``min``/``max``) computes outside the checked expression, so it follows the operator
-    rule here: a float result that is infinite or NaN is outside the domain. Only the rows
-    the write commits (``written``, broadcast over ``value``'s trailing axes) count; the
-    error names the writing site and the worlds.
+    rule here: a float result that is infinite or NaN, or an integer result beyond int64
+    (``overflow``, from the checked integer kernel), is outside the domain. Only the rows
+    the write commits count (``written``, already in the target's shape, as both writers
+    build it); the error names the writing site and the worlds.
     """
-    if not value.is_floating_point():
+    bad = written.bool().expand_as(value)
+    if value.is_floating_point():
+        bad = bad & ~value.isfinite()
+    elif overflow is not None:
+        bad = bad & overflow
+    else:
         return
-    bad = ~value.isfinite() & written
     worlds = bad.reshape(bad.shape[0], -1).any(dim=1).nonzero().flatten().tolist()
     if worlds:
         raise ExpressionDomainError(site, tuple(worlds))

@@ -21,7 +21,6 @@ def test_same_value_write_is_still_an_attempt(composition, expression):
     result = compile_vtc_action_writes([action], STATE_SCOPES).apply(
         actions=torch.tensor([2]),
         vfs_state={"state": torch.tensor([5.0])},
-        bars_state={},
         active_mask=torch.tensor([True]),
         device=torch.device("cpu"),
         draws=None,
@@ -40,7 +39,6 @@ def test_unselected_action_write_has_no_intent(action, active, condition):
     result = compile_vtc_action_writes([config], STATE_SCOPES).apply(
         actions=torch.tensor([action]),
         vfs_state={"state": torch.tensor([5.0])},
-        bars_state={},
         active_mask=torch.tensor([active]),
         device=torch.device("cpu"),
         draws=None,

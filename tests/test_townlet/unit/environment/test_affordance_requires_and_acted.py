@@ -143,7 +143,7 @@ def test_a_failing_requirement_with_no_fallback_leaves_the_slot_unset(tmp_path: 
     assert env._action_executor.completed_slot.tolist() == [-1, -1]
     # Nothing paid out: BASIC's money and energy commands did not run.
     money = env.meter_name_to_index["money"]
-    assert env.meters[:, money].tolist() == [0.5, 0.5]
+    assert env.vfs_registry.agent_state()[:, money].tolist() == [0.5, 0.5]
 
 
 def test_a_requirement_does_not_mask_interact(tmp_path: Path) -> None:
@@ -280,7 +280,7 @@ def test_world0s_action_leaves_every_other_world_bitwise_identical(acted_univers
                 {
                     "obs": result.observations.clone(),
                     "rewards": result.rewards.clone(),
-                    "meters": env.meters.clone(),
+                    "meters": env.vfs_registry.agent_state().clone(),
                     "acted": env._action_executor.acted_action.clone(),
                     **{name: env.vfs_registry.get(name, reader="engine").clone() for name in env.vfs_registry.variables},
                 }
@@ -368,14 +368,14 @@ def test_a_move_the_boundary_blocks(tmp_path: Path) -> None:
     walk_to_positions(env, step, torch.zeros_like(env.positions))
     assert not bool(env.get_action_masks()[0, env.action_ids["UP"]])
     energy = env.meter_name_to_index["energy"]
-    before, start = env.meters[:, energy].clone(), env.positions.clone()
+    before, start = env.vfs_registry.agent_state()[:, energy].clone(), env.positions.clone()
     _step_named(env, step, ("UP", "WAIT"), unchecked=True)
     assert torch.equal(env.positions, start)
     assert env._action_executor.acted_action.tolist() == [-1, env.action_ids["WAIT"]]
     assert env.vfs_registry.get("went_up", reader="engine").tolist() == [0.0, 0.0]
     rate = torch.tensor(0.01, dtype=before.dtype)  # the declared move cost and passive rate alike
-    assert torch.equal(env.meters[1, energy], before[1] - rate)  # waiting: passive only
-    assert torch.equal(env.meters[0, energy], (before[0] - rate) - rate)  # blocked UP: move cost, then passive
+    assert torch.equal(env.vfs_registry.agent_state()[1, energy], before[1] - rate)  # waiting: passive only
+    assert torch.equal(env.vfs_registry.agent_state()[0, energy], (before[0] - rate) - rate)  # blocked UP: move cost, then passive
 
 
 # --- what a rule may do with acted() and the interaction functions --------------------------

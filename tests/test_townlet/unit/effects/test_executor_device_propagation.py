@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import torch
 
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -28,8 +29,8 @@ def test_executor_propagates_device_for_literals():
         value_ast=ast,
     )
 
-    ctx = ExecutionContext(target_index=0, bars=bars)
+    ctx = ExecutionContext(target_index=0, vfs_registry=meter_registry(bars)[0])
     executor = CommandExecutor()
     executor.execute(cmd, ctx)
 
-    assert torch.allclose(ctx.bars["energy"], torch.tensor([0.6], device=device))
+    assert torch.allclose(ctx.vfs_registry.get("energy", reader="engine"), torch.tensor([0.6], device=device))

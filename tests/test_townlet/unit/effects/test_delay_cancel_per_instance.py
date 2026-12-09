@@ -12,11 +12,13 @@ from __future__ import annotations
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
 from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.registry import VariableRegistry
 
 SCHEMA = {"bar.a": "float", "bar.b": "float"}
 
@@ -45,7 +47,7 @@ def _global(effect_id: str, bar: str, *, on_interrupt: list[CommandNode]) -> Com
     )
 
 
-def _manager(*, interrupt: bool) -> tuple[EffectManager, dict[str, torch.Tensor]]:
+def _manager(*, interrupt: bool) -> tuple[EffectManager, VariableRegistry, dict[str, torch.Tensor]]:
     noop = [command_compiler(SCHEMA).compile_command(CommandNode(type=CommandType.MODIFY, path="bar.b", value_expr="bar.b"))]
     on_interrupt = noop if interrupt else []
     catalog = EffectCatalog(
@@ -59,17 +61,17 @@ def _manager(*, interrupt: bool) -> tuple[EffectManager, dict[str, torch.Tensor]
         world_ids=("first", "second"),
         training_seed=16,
     )
-    bars = {"a": torch.zeros(2), "b": torch.zeros(2)}
-    return manager, bars
+    store, bars = meter_registry({"a": torch.zeros(2), "b": torch.zeros(2)})
+    return manager, store, bars
 
 
 def _run(interrupt: bool) -> dict[str, torch.Tensor]:
-    manager, bars = _manager(interrupt=interrupt)
-    first = manager.spawn_effect("first", 0, 1.0, 0, bars=bars, vfs_registry=None, world=0)
-    manager.spawn_effect("second", 0, 1.0, 0, bars=bars, vfs_registry=None, world=0)
-    manager.cancel_effect(first.instance_id, bars=bars, vfs_registry=None, current_step=0)
+    manager, store, bars = _manager(interrupt=interrupt)
+    first = manager.spawn_effect("first", 0, 1.0, 0, vfs_registry=store, world=0)
+    manager.spawn_effect("second", 0, 1.0, 0, vfs_registry=store, world=0)
+    manager.cancel_effect(first.instance_id, vfs_registry=store, current_step=0)
     for step in range(4):
-        manager.tick(bars=bars, vfs_registry=None, current_step=step)
+        manager.tick(vfs_registry=store, current_step=step)
     return bars
 
 
@@ -86,15 +88,15 @@ def test_cancelling_an_effect_without_on_interrupt_still_cancels_its_delayed_wor
 
 
 def test_effect_identity_and_delayed_work_are_world_local() -> None:
-    baseline, bars = _manager(interrupt=False)
-    expected = baseline.spawn_effect("second", 1, 1.0, 0, bars=bars, vfs_registry=None, world=1)
+    baseline, store, bars = _manager(interrupt=False)
+    expected = baseline.spawn_effect("second", 1, 1.0, 0, vfs_registry=store, world=1)
 
-    manager, bars = _manager(interrupt=False)
-    first = manager.spawn_effect("first", 0, 1.0, 0, bars=bars, vfs_registry=None, world=0)
-    second = manager.spawn_effect("second", 1, 1.0, 0, bars=bars, vfs_registry=None, world=1)
+    manager, store, bars = _manager(interrupt=False)
+    first = manager.spawn_effect("first", 0, 1.0, 0, vfs_registry=store, world=0)
+    second = manager.spawn_effect("second", 1, 1.0, 0, vfs_registry=store, world=1)
     assert second.instance_id == expected.instance_id
-    manager.cancel_effect(first.instance_id, bars=bars, vfs_registry=None, current_step=0)
+    manager.cancel_effect(first.instance_id, vfs_registry=store, current_step=0)
     for step in range(4):
-        manager.tick(bars=bars, vfs_registry=None, current_step=step)
+        manager.tick(vfs_registry=store, current_step=step)
     assert bars["a"].tolist() == [0.0, 0.0]
     assert bars["b"].tolist() == [0.0, 5.0]

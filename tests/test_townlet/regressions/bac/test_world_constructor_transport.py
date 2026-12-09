@@ -82,7 +82,7 @@ def test_real_entry_point_transports_explicit_world_identity(compiled, roster, r
     assert roster.to_dict() == before
     assert env.token_spec == env.level.token_spec
     assert env.meter_count == env.metadata.meter_count
-    assert env.meters.shape == (len(AUTHORED_IDS), env.meter_count)
+    assert env.vfs_registry.agent_state().shape == (len(AUTHORED_IDS), env.meter_count)
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -120,12 +120,12 @@ def test_fresh_instances_own_live_tensors_and_cursor_views(compiled, roster, rou
     first = construct(route, compiled, constructor_inputs(roster))
     second = construct(route, compiled, constructor_inputs(roster))
     assert first is not second
-    assert first.meters is not second.meters
+    assert first.vfs_registry.agent_state().data_ptr() != second.vfs_registry.agent_state().data_ptr()
     assert first.step_counts is not second.step_counts
-    baseline = second.meters.clone()
-    first.meters.add_(13)
+    baseline = second.vfs_registry.agent_state().clone()
+    first.vfs_registry.agent_state().add_(13)
     first.step_counts.add_(7)
-    assert torch.equal(second.meters, baseline)
+    assert torch.equal(second.vfs_registry.agent_state(), baseline)
     assert_fresh(second, AUTHORED_IDS)
     with pytest.raises(TypeError):
         first.accepted_episode_seqs[AUTHORED_IDS[0]] = 99
@@ -169,7 +169,7 @@ def test_absent_explicit_constructor_inputs_refuse_before_rng(compiled, roster, 
 )
 def test_malformed_inputs_refuse_before_rng_or_existing_live_mutation(compiled, roster, route, field, value):
     existing = VectorizedHamletEnv.from_universe(compiled, **constructor_inputs(roster))
-    tensors = (existing.positions.clone(), existing.meters.clone(), existing.step_counts.clone())
+    tensors = (existing.positions.clone(), existing.vfs_registry.agent_state().clone(), existing.step_counts.clone())
     identity = existing.semantic_execution_identity
     authored = roster.to_dict()
     inputs = constructor_inputs(roster)
@@ -181,7 +181,7 @@ def test_malformed_inputs_refuse_before_rng_or_existing_live_mutation(compiled, 
     assert existing.semantic_execution_identity == identity
     assert existing.world_phase == "fresh-unbound"
     assert dict(existing.accepted_episode_seqs) == dict.fromkeys(AUTHORED_IDS, 0)
-    for actual, expected in zip((existing.positions, existing.meters, existing.step_counts), tensors, strict=True):
+    for actual, expected in zip((existing.positions, existing.vfs_registry.agent_state(), existing.step_counts), tensors, strict=True):
         assert torch.equal(actual, expected)
     assert roster.to_dict() == authored
 

@@ -69,10 +69,10 @@ def test_authored_depletion_preserves_retired_world(calibrated, ids):
     env = rig.env
     session.step(accepted=rig.accepted, actions=wait(env))
     session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
-    before = env.bars["energy"].clone()
+    before = env.vfs_registry.get("energy", reader="engine").clone()
     session.step(accepted=rig.accepted, actions=wait(env))
     active = torch.tensor([world != "B" for world in ids])
-    torch.testing.assert_close(env.bars["energy"], before - 0.1 * active, rtol=0, atol=1e-7)
+    torch.testing.assert_close(env.vfs_registry.get("energy", reader="engine"), before - 0.1 * active, rtol=0, atol=1e-7)
 
 
 @pytest.mark.parametrize("route", ["ordinary", "manual", "viewer"])
@@ -137,7 +137,7 @@ def test_viewer_passive_dynamics_across_substrates(compiled, tmp_path, substrate
     )
     env = ViewerWorld(**kwargs)
     env.begin_viewer_episode()
-    before = env.bars["energy"].clone()
+    before = env.vfs_registry.get("energy", reader="engine").clone()
     env.step_viewer_episode(wait(env))
-    torch.testing.assert_close(env.bars["energy"], before - 0.1, rtol=0, atol=1e-7)
+    torch.testing.assert_close(env.vfs_registry.get("energy", reader="engine"), before - 0.1, rtol=0, atol=1e-7)
     env.end_viewer_episode()

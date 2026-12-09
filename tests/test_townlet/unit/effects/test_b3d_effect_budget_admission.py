@@ -107,7 +107,7 @@ def test_an_overflowing_world_does_not_kill_the_batch(tmp_path: Path, monkeypatc
     step(torch.tensor([env.action_ids["GET"], wait]))
     step(use_apple)
     assert len(manager.effects_in_world(0)) == 1 and manager.spawn_refusals == []
-    meters_world1 = env.meters[1].clone()
+    meters_world1 = env.vfs_registry.agent_state()[1].clone()
     overflow = step(use_apple)
     assert overflow.info["effect_spawn_refusals"] == (
         {"world": 0, "effect_id": "ate_food", "scope": "agent", "key": 0, "budget": 1, "live": 1, "step": manager.spawn_refusals[0].step},
@@ -121,4 +121,4 @@ def test_an_overflowing_world_does_not_kill_the_batch(tmp_path: Path, monkeypatc
     assert [refusal.world for refusal in refusals] == [0]
     assert result.info["effect_spawn_refusals"] == ()  # the refusal happened before this step
     # World 1 only depleted passively; nothing from world 0's overflow reached it.
-    assert torch.all(env.meters[1] <= meters_world1)
+    assert torch.all(env.vfs_registry.agent_state()[1] <= meters_world1)

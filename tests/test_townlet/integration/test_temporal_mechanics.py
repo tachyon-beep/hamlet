@@ -234,7 +234,7 @@ def test_dac_bonus_uses_the_completion_tick_of_a_multitick_interaction(temporal_
 def _leave_room_for_rest(env, step):
     # Observe the real depletion schedule until a full rest fits below the energy cap.
     wait = torch.tensor([env.action_ids["WAIT"]], device=env.device)
-    while env.meters[0, _meter(env, "energy")].item() > 0.25:
+    while env.vfs_registry.agent_state()[0, _meter(env, "energy")].item() > 0.25:
         assert not step(wait).dones.any()
 
 
@@ -428,11 +428,11 @@ class TestMultiTickInteractions:
         interact = _park(env, step, REST_AFFORDANCE)
         _leave_room_for_rest(env, step)
 
-        initial = env.meters[0, energy].item()
+        initial = env.vfs_registry.agent_state()[0, energy].item()
 
         for tick in range(1, 3):
             step(torch.tensor([interact], device=env.device))
-            gained = env.meters[0, energy].item() - initial
+            gained = env.vfs_registry.agent_state()[0, energy].item() - initial
             net = REST_ENERGY_PER_TICK - _decay_per_interacting_tick(env, "energy")
             assert gained == pytest.approx(net * tick, abs=0.02), f"after {tick} tick(s)"
 
@@ -448,22 +448,22 @@ class TestMultiTickInteractions:
         interact = _park(env, step, REST_AFFORDANCE)
         _leave_room_for_rest(env, step)
 
-        initial_energy = env.meters[0, energy].item()
-        initial_health = env.meters[0, health].item()
+        initial_energy = env.vfs_registry.agent_state()[0, energy].item()
+        initial_health = env.vfs_registry.agent_state()[0, health].item()
 
         for _ in range(REST_DURATION):
             step(torch.tensor([interact], device=env.device))
 
         net = REST_ENERGY_PER_TICK - _decay_per_interacting_tick(env, "energy")
         expected_energy = net * REST_DURATION + REST_COMPLETION_ENERGY
-        assert env.meters[0, energy].item() - initial_energy == pytest.approx(expected_energy, abs=0.03)
+        assert env.vfs_registry.agent_state()[0, energy].item() - initial_energy == pytest.approx(expected_energy, abs=0.03)
 
         # health has no per_tick effect at all, so its entire gain is the
         # completion bonus net of passive decay — this dies if on_completion
         # stops firing, which the energy assertion alone would not catch.
         health_decay = _decay_per_interacting_tick(env, "health")
         expected_health = REST_COMPLETION_HEALTH - health_decay * REST_DURATION
-        assert env.meters[0, health].item() - initial_health == pytest.approx(expected_health, abs=0.01)
+        assert env.vfs_registry.agent_state()[0, health].item() - initial_health == pytest.approx(expected_health, abs=0.01)
 
     def test_multi_tick_job_completion(self, multitick_env):
         """Progress advances 1..duration-1 then resets to 0 on completion."""
@@ -472,7 +472,7 @@ class TestMultiTickInteractions:
 
         money = _meter(env, "money")
         interact = _park(env, step, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR)
-        initial_money = env.meters[0, money].item()
+        initial_money = env.vfs_registry.agent_state()[0, money].item()
 
         for tick in range(JOB_DURATION):
             step(torch.tensor([interact], device=env.device))
@@ -484,7 +484,7 @@ class TestMultiTickInteractions:
 
         # money has zero depletion, so this is exact rather than approximate.
         expected = JOB_PAY_PER_TICK * JOB_DURATION + JOB_COMPLETION_PAY
-        assert env.meters[0, money].item() - initial_money == pytest.approx(expected, abs=0.001)
+        assert env.vfs_registry.agent_state()[0, money].item() - initial_money == pytest.approx(expected, abs=0.001)
 
     def test_money_charged_per_tick(self, multitick_env):
         """`costs_per_tick` is charged every tick, not once at completion.
@@ -501,7 +501,7 @@ class TestMultiTickInteractions:
         for tick in range(1, REST_DURATION):  # never reaches completion
             step(torch.tensor([interact], device=env.device))
             expected = 50.0 - REST_MONEY_PER_TICK * tick
-            assert env.meters[0, money].item() == pytest.approx(expected, abs=0.001), f"after {tick} tick(s)"
+            assert env.vfs_registry.agent_state()[0, money].item() == pytest.approx(expected, abs=0.001), f"after {tick} tick(s)"
 
     def test_completion_bonus_timing(self, multitick_env):
         """The completion bonus lands on the final tick ONLY, not earlier."""
@@ -511,10 +511,10 @@ class TestMultiTickInteractions:
         money = _meter(env, "money")
         interact = _park(env, step, JOB_AFFORDANCE, hour=JOB_OPEN_HOUR)
 
-        balances = [env.meters[0, money].item()]
+        balances = [env.vfs_registry.agent_state()[0, money].item()]
         for _ in range(JOB_DURATION):
             step(torch.tensor([interact], device=env.device))
-            balances.append(env.meters[0, money].item())
+            balances.append(env.vfs_registry.agent_state()[0, money].item())
 
         # Every tick before the last pays exactly the per-tick rate.
         for tick in range(1, JOB_DURATION):
@@ -543,27 +543,27 @@ class TestEarlyExitMechanics:
         energy, health = _meter(env, "energy"), _meter(env, "health")
         interact = _park(env, step, REST_AFFORDANCE)
         _leave_room_for_rest(env, step)
-        initial_energy = env.meters[0, energy].item()
-        initial_health = env.meters[0, health].item()
+        initial_energy = env.vfs_registry.agent_state()[0, energy].item()
+        initial_health = env.vfs_registry.agent_state()[0, health].item()
 
         served = 2
         for _ in range(served):  # REST_DURATION is 5, so this is an early exit
             step(torch.tensor([interact], device=env.device))
         assert env.interaction_progress[0] == served
 
-        gained = env.meters[0, energy].item() - initial_energy
+        gained = env.vfs_registry.agent_state()[0, energy].item() - initial_energy
         net = REST_ENERGY_PER_TICK - _decay_per_interacting_tick(env, "energy")
         assert gained == pytest.approx(net * served, abs=0.02)
 
         # health only moves on completion, so it must be pure decay here. This is
         # the assertion that actually distinguishes early exit from completion.
         health_decay = _decay_per_interacting_tick(env, "health")
-        assert env.meters[0, health].item() - initial_health == pytest.approx(-health_decay * served, abs=0.005)
+        assert env.vfs_registry.agent_state()[0, health].item() - initial_health == pytest.approx(-health_decay * served, abs=0.005)
 
         # Walking away does not retroactively grant the completion bonus.
         move = next(action.id for action in env.action_space.actions if action.type == "movement" and env.get_action_masks()[0, action.id])
         step(torch.tensor([move], device=env.device))
-        assert env.meters[0, health].item() - initial_health < REST_COMPLETION_HEALTH
+        assert env.vfs_registry.agent_state()[0, health].item() - initial_health < REST_COMPLETION_HEALTH
 
     def test_early_exit_progress_does_not_advance_off_affordance(self, multitick_env):
         """Progress accrues only while the agent is actually on the affordance."""

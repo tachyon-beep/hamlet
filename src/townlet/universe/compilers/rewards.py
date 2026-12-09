@@ -295,8 +295,10 @@ class RewardRuntime:
         for term in program.terms:
             if term.kind == "potential":
                 assert program.gamma is not None
+                # Phi(s') := 0 on the transition a terminal wins, so only a stepping world's
+                # successor potential is ever read: a terminating world's is outside the live mask.
                 successor = self._evaluate(
-                    context, evaluator, term.value, site=f"drive:{term.id}:value", term=term.id, live=active, draws=None
+                    context, evaluator, term.value, site=f"drive:{term.id}:value", term=term.id, live=stepping, draws=None
                 )
                 contribution = torch.where(
                     active, program.gamma * torch.where(done_now, self._zero, successor) - next(potentials), self._zero

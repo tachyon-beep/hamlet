@@ -776,9 +776,24 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - `target` (expression, REQUIRED): Target entity for new effect
 - `intensity` (float, REQUIRED): Intensity multiplier for spawned effect
 
-**Target Resolution**:
-- `"self"`: Apply to entity this effect is on (most common)
-- `"target"`: Apply to interaction target (for affordance effects)
+**Target Resolution**: `self` and `target` name what the pipeline binds.
+
+| pipeline | `self` | `target` |
+|---|---|---|
+| agent-scoped effect | the effect's agent | the effect's agent |
+| item-scoped effect | the effect's item | the effect's item |
+| global- or affordance-scoped effect | nothing | nothing |
+| affordance interaction | nothing | the interacting agent |
+| item interaction (`on_pickup`, `on_use`, `on_drop`, local and inventory commands) | the item | the acting agent |
+| inside `for_each` | unchanged | the loop's element (an item for `inventory_items`, else an agent) |
+
+An agent-scoped effect must target a name bound to an agent, and an item-scoped one a name
+bound to an item; a global-scoped effect lives in the spawning world and takes any bound name.
+(No pipeline binds an affordance, so an affordance-scoped effect spawned on `self` or `target`
+is keyed by an agent or item row: avoid it until an affordance spelling exists.) Anything else (a name bound to nothing, or to the wrong kind of entity, such as
+`target: "self"` for an agent-scoped effect from an item's `on_use`) is refused at compile as
+`[EFFECT-SPAWN-TARGET]`, at the command's `file:line`, naming the spelling to write. An
+`agent_ref` or `item_ref` target expression is held to the same rule.
 - Expression: an `int` expression that reads state (e.g. `bar.slot`), evaluated when
   the command runs; the entity it names must be in the pipeline's world.
 - A constant target (`0`, `3`, `1 + 1`: an expression that reads no state) is refused at
@@ -845,8 +860,11 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 
 **Fields**:
 - `spawn_item` (string, REQUIRED): Item type ID from the item catalog
-- `position` (string, REQUIRED): `self` or `target` (the agent's cell), or `random` (a free
-  cell found from the `self` agent's position)
+- `position` (string, REQUIRED): `self` or `target` (that entity's cell; a carried item's is
+  its holder's), or `random` (a free cell found from `self`'s position). The name must bind
+  an entity in the pipeline (see the table under `spawn_effect`): `self`/`random` from an
+  affordance interaction or a global-scoped effect, and `target` from a global-scoped effect,
+  are refused at compile as `[COMMAND-ENTITY]`.
 - `quantity` (int ≥ 1, REQUIRED): number of items placed by one execution of the command;
   each finds its own spawn location. An item arena at capacity places fewer, silently.
 - No `initial_state`: an authored override map is refused as an extra field, because
@@ -1066,12 +1084,16 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
 - `all_agents`: every agent of the pipeline's world. Under S1 a world holds one agent, so
   this is that agent, the same row a bare agent variable and `bar.<m>` name from any effect.
   It keeps its meaning when agents-per-world becomes a declared parameter.
-- `inventory_items`: the attached agent's held items (item rows).
+- `inventory_items`: the attached agent's held items (item rows). Resolved from `self` as an
+  agent, so it is refused at compile (`[COMMAND-ENTITY]`) wherever `self` is not an agent
+  (item interactions, affordance interactions, item-, global- and affordance-scoped effects).
+  No runtime pipeline serves the inventory yet, so it also raises from an agent-scoped effect.
 - An `<expression>` collection names agent rows; every element must be an agent of the
   pipeline's world (refused at runtime otherwise: worlds are independent).
 - `nearby_agents` (and its `radius`) is deleted: no other agent shares an agent's world, so it
   was always empty. Authoring it is refused at parse (`radius` is not a field).
-- `active_effects`: see review-2026-10-24 effects F6 before relying on it.
+- `active_effects`: see review-2026-10-24 effects F6 before relying on it. Resolved from `self`
+  as an agent: refused at compile (`[COMMAND-ENTITY]`) wherever `self` is not an agent.
 
 **Examples**:
 
@@ -1556,7 +1578,7 @@ affordances:
     interactions:
       on_start:
         - spawn_effect: "energy_regen"
-          target: "self"
+          target: "target"   # the interacting agent; `self` binds nothing here
           intensity: 1.5
 ```
 
@@ -1574,7 +1596,7 @@ items:
       interactions:
         on_use:
           - spawn_effect: "health_boost"
-            target: "user"
+            target: "target"   # the acting agent; `self` is the item
             intensity: 2.0
 ```
 

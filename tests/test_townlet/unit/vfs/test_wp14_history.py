@@ -216,10 +216,10 @@ def _run_scripted(declarations: list[VariableDeclaration], xs: list[list[float]]
     for x, flag, live in zip(xs, flags, lives, strict=True):
         bars = {"x": torch.tensor(x)}
         state["flag"] = torch.tensor(flag)
-        evaluator.begin_instant(bars, state, torch.device("cpu"))
+        evaluator.begin_instant({**state, **bars}, torch.device("cpu"))
         result = evaluate_profile(evaluator, profile, bars, dict(state), marks=expressions)
         state.update({name: result[name] for name in expressions})
-        evaluator.commit_instant(bars, state, live=torch.tensor(live))
+        evaluator.commit_instant({**state, **bars}, live=torch.tensor(live))
         for name in expressions:
             trace[name].append(result[name].tolist())
     return trace, evaluator

@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -35,7 +36,8 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
         )
         for profile, writers in [("writable", ("engine",)), ("sealed", ())]
     }
-    registry = VariableRegistry([], 2, torch.device("cpu"), items_per_world=2, item_profiles=profiles)
+    # Each world's agent carries an energy meter as registry state; `bars` holds its live view.
+    registry, bars = meter_registry({"energy": torch.full((2,), 3.0)}, items_per_world=2, item_profiles=profiles)
     for index, profile in enumerate(profiles):
         registry._initialize_item_row(profile, index)
         registry.register_item_instance(index, profile)
@@ -59,7 +61,7 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
         world_ids=("first", "second"),
         training_seed=16,
     )
-    return manager, registry, {"energy": torch.full((2,), 3.0)}
+    return manager, registry, bars
 
 
 def _authored_write(path: str, value: str) -> CommandNode:
@@ -94,13 +96,13 @@ def test_denied_item_spawn_cannot_leave_a_live_effect(entry: str) -> None:
     manager.catalog.effects["charging"].on_spawn = [_write("item.charge", "2.0")]
     with pytest.raises(PermissionError, match="sealed"):
         if entry == "manager":
-            manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
+            manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
         else:
             command = _engine_spawn("charging", "1 + 0")
-            context = ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager, self_index=registry.item_world(1))
+            context = ExecutionContext(vfs_registry=registry, effect_manager=manager, self_index=registry.item_world(1))
             CommandExecutor().execute(command, context)
     # A later tick must not execute the rejected effect's otherwise permitted hook.
-    manager.tick(bars, registry, current_step=1)
+    manager.tick(registry, current_step=1)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
     assert manager.get_all_active_effects() == []
     assert manager.item_effects == {}
@@ -112,7 +114,7 @@ def test_denied_item_spawn_cannot_leave_a_live_effect(entry: str) -> None:
 )
 def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: str, denied_hook: str) -> None:
     manager, registry, bars = _setup(policy)
-    existing = manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
+    existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     existing.duration_remaining = 3
     existing.elapsed_ticks = 2
     manager.scheduler.schedule([_write("bar.energy", "5.0")], 4, scope="item", entity_id=1)
@@ -126,7 +128,7 @@ def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: st
     assert registry.item_vfs is not None
     before_vfs = registry.item_vfs.clone()
     with pytest.raises(PermissionError, match="sealed"):
-        manager.spawn_effect("charging", 1, 0.5, 2, bars=bars, vfs_registry=registry)
+        manager.spawn_effect("charging", 1, 0.5, 2, vfs_registry=registry)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
     assert torch.equal(registry.item_vfs, before_vfs)
     assert torch.equal(torch.get_rng_state(), before_rng)
@@ -139,10 +141,10 @@ def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: st
 def test_item_spawn_authorizes_the_resolved_profile() -> None:
     manager, registry, bars = _setup("stack")
     manager.catalog.effects["charging"].on_spawn = [_write("item.charge", "4.0")]
-    manager.spawn_effect("charging", 0, 1.0, 0, bars=bars, vfs_registry=registry)
+    manager.spawn_effect("charging", 0, 1.0, 0, vfs_registry=registry)
     assert registry.read_item("writable", "charge", 0, reader="engine") == 4.0
     with pytest.raises(PermissionError, match="sealed"):
-        manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
+        manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     assert len(manager.get_all_active_effects()) == 1
     assert registry.read_item("sealed", "charge", 1, reader="engine") == 2.0
 
@@ -150,10 +152,10 @@ def test_item_spawn_authorizes_the_resolved_profile() -> None:
 @pytest.mark.parametrize("policy", ["renew", "merge"])
 def test_reapplication_does_not_authorize_unused_spawn_hook(policy: str) -> None:
     manager, registry, bars = _setup(policy)
-    existing = manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
+    existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     existing.duration_remaining = 2
     manager.catalog.effects["charging"].on_spawn = [_write("item.charge", "9.0")]
-    reapplied = manager.spawn_effect("charging", 1, 0.5, 1, bars=bars, vfs_registry=registry)
+    reapplied = manager.spawn_effect("charging", 1, 0.5, 1, vfs_registry=registry)
     assert reapplied is existing
     assert existing.duration_remaining == (5 if policy == "renew" else 2)
     assert existing.intensity == (1.0 if policy == "renew" else 1.5)
@@ -197,7 +199,7 @@ def _add_child(manager: EffectManager) -> None:
 def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str) -> None:
     manager, registry, bars = _setup(policy)
     _add_child(manager)
-    existing = manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
+    existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     manager.scheduler.schedule([_write("bar.energy", "5.0")], 4, scope="item", entity_id=1)
     pending_list = manager.scheduler.pending[4]
     scope_list = manager.item_effects[1]
@@ -217,8 +219,9 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     else:
         effect.on_spawn = pipeline
     with pytest.raises(PermissionError, match="sealed"):
-        manager.spawn_effect("charging", 1, 0.5, 2, bars=bars, vfs_registry=registry)
-    assert bars["energy"] is energy
+        manager.spawn_effect("charging", 1, 0.5, 2, vfs_registry=registry)
+    # The rollback restores registry state in place: the meter view still aliases the live arena.
+    assert registry.agent_state().untyped_storage().data_ptr() == energy.untyped_storage().data_ptr()
     assert torch.equal(energy, torch.full((2,), 3.0))
     assert manager.item_effects == {1: [existing]}
     assert manager.item_effects[1] is scope_list
@@ -237,7 +240,6 @@ def test_denied_top_level_dynamic_target_preserves_rng() -> None:
         CommandExecutor().execute(
             _child_spawn("where(uniform(0.0, 1.0) > -1.0, 1, 0)"),
             ExecutionContext(
-                bars=bars,
                 vfs_registry=registry,
                 effect_manager=manager,
                 self_index=registry.item_world(1),
@@ -258,7 +260,7 @@ def test_successful_cascade_uses_prior_writes_and_samples_target_once() -> None:
         _child_spawn("where(bar.energy > 8.0 and uniform(0.0, 1.0) > -1.0, 0, 1)"),
     ]
     global_rng = torch.get_rng_state().clone()
-    manager.spawn_effect("charging", 0, 1.0, 0, bars=bars, vfs_registry=registry)
+    manager.spawn_effect("charging", 0, 1.0, 0, vfs_registry=registry)
     assert registry.read_item("writable", "charge", 0, reader="engine") == 4.0
     assert [effect.effect_id for effect in manager.get_all_active_effects()] == ["charging", "child"]
     # The target is sampled once, from the effect's world stream (S1), not the global one.
@@ -280,10 +282,10 @@ def test_successful_cascade_with_disabled_item_service(entry: str) -> None:
     manager.catalog.effects["charging"].on_spawn = [_child_spawn("0")]
     if entry == "context":
         command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="charging", target=0, intensity=1.0)
-        context = ExecutionContext(bars=bars, vfs_registry=registry, effect_manager=manager, self_index=registry.item_world(0))
+        context = ExecutionContext(vfs_registry=registry, effect_manager=manager, self_index=registry.item_world(0))
         CommandExecutor().execute(command, context)
     else:
-        manager.spawn_effect("charging", 0, 1.0, 0, bars=bars, vfs_registry=registry, item_manager=NullItemManager())
+        manager.spawn_effect("charging", 0, 1.0, 0, vfs_registry=registry, item_manager=NullItemManager())
     assert registry.read_item("writable", "charge", 0, reader="engine") == 4.0
 
 
@@ -297,7 +299,7 @@ def test_compiled_switch_cascade_denial_preserves_parent_state() -> None:
     )
     manager.catalog.effects["charging"].on_spawn = [_write("bar.energy", "9.0"), switch]
     with pytest.raises(PermissionError, match="sealed"):
-        manager.spawn_effect("charging", 1, 1.0, 0, bars=bars, vfs_registry=registry)
+        manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
     assert manager.get_all_active_effects() == []
     assert manager.next_instance_ids == [0, 0]

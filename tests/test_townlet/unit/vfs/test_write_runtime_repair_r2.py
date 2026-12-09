@@ -122,7 +122,7 @@ def _env(universe: CompiledUniverse, level: str, num_agents: int = 2):
 
 
 def _meter(env: VectorizedHamletEnv, name: str) -> torch.Tensor:
-    return env.meters[:, env.meter_name_to_index[name]].clone()
+    return env.vfs_registry.agent_state()[:, env.meter_name_to_index[name]].clone()
 
 
 def _refusal(pack: Path, level: str) -> CompilationError:

@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_registry import env_field
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from tests.test_townlet.regressions.test_arena_placement import EFFECTS_LEVEL, _compile, _refuses_at
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
@@ -266,8 +267,8 @@ def test_walled_worlds_preserve_s1_and_batch_size_independence(effects):
 
     def assert_independent():
         for field in ("positions", "affordance_positions", "meters", "dones"):
-            assert torch.equal(getattr(a, field)[1:], getattr(b, field)[1:])
-            assert torch.equal(getattr(a, field)[1:2], getattr(single, field))
+            assert torch.equal(env_field(a, field)[1:], env_field(b, field)[1:])
+            assert torch.equal(env_field(a, field)[1:2], env_field(single, field))
         assert torch.equal(a.get_action_masks()[1:], b.get_action_masks()[1:])
         assert torch.equal(a.get_action_masks()[1:2], single.get_action_masks())
 

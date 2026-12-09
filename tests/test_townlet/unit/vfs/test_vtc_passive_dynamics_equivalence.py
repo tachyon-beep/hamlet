@@ -99,12 +99,12 @@ def test_vtc_passive_dynamics_match_authored_rates_and_bounds(level_name: str) -
     active_mask = torch.ones(SAMPLE_BAR_VALUES.shape, dtype=torch.bool)
 
     depleted = compile_vtc_passive_depletions(bars.meters).apply(
-        bars_state=initial,
+        state=initial,
         active_mask=active_mask,
         device=torch.device("cpu"),
     )
     actual = compile_vtc_threshold_cascades(bars.cascades, bars.meters).apply(
-        bars_state=depleted,
+        state=depleted,
         active_mask=active_mask,
         device=torch.device("cpu"),
     )

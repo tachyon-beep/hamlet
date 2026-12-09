@@ -1,7 +1,6 @@
 """Tests for effect cascade depth limiting."""
 
 import pytest
-import torch
 
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
@@ -21,7 +20,6 @@ class _StubEffectManager:
 
 def _make_context(spawn_depth: int, manager: _StubEffectManager) -> ExecutionContext:
     return ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         effect_manager=manager,
         self_index=0,
         target_index=0,

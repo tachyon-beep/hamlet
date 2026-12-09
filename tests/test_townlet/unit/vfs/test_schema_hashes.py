@@ -55,6 +55,7 @@ def _schedule_identity(phase_graph, action_writes, **programs):
 def test_canonical_variable_schema_uses_sorted_contract_fields() -> None:
     """Variable schema hashes should be based on the explicit state ABI fields."""
     variable = VariableDef(
+        bounds=None,
         id="energy",
         scope="agent",
         type="scalar",
@@ -75,6 +76,7 @@ def test_canonical_variable_schema_uses_sorted_contract_fields() -> None:
 def test_variable_schema_hash_is_order_stable() -> None:
     """Variable order and permission ordering should not change the ABI hash."""
     energy = VariableDef(
+        bounds=None,
         id="energy",
         scope="agent",
         type="scalar",
@@ -85,6 +87,7 @@ def test_variable_schema_hash_is_order_stable() -> None:
         normalization=NormalizationSpec(kind="minmax", min=0.0, max=1.0, clip=False),
     )
     position = VariableDef(
+        bounds=None,
         id="position",
         scope="agent",
         type="vecNf",
@@ -107,6 +110,7 @@ def test_variable_schema_hash_is_order_stable() -> None:
 def test_variable_schema_hash_changes_when_abi_field_changes() -> None:
     """Changing a hashed variable ABI field should produce a new digest."""
     variable = VariableDef(
+        bounds=None,
         id="energy",
         scope="agent",
         type="scalar",
@@ -489,7 +493,14 @@ def test_item_policy_order_and_profile_order_are_semantically_stable() -> None:
 
 def test_registry_and_qualified_item_identities_cannot_alias() -> None:
     registry = VariableDef(
-        id="first.value", type="scalar", scope="global", lifetime="episode", default=1.0, readable_by=["engine"], writable_by=[]
+        bounds=None,
+        id="first.value",
+        type="scalar",
+        scope="global",
+        lifetime="episode",
+        default=1.0,
+        readable_by=["engine"],
+        writable_by=[],
     )
     profile = _item_profile("first", readers=("engine",), writers=())
     assert compute_variable_schema_hash([registry], {}) != compute_variable_schema_hash((), {"first": profile})

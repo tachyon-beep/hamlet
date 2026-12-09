@@ -422,16 +422,23 @@ def test_spawned_effect_behavior_parameters_change_identity_and_hash(
     assert signatures[0][1] != signatures[1][1]
 
 
-@pytest.mark.parametrize("target", ("self",))
-def test_unrepresentable_affordance_spawn_target_refuses(tmp_path: Path, target: str) -> None:
-    """A constant target ("0", "1") refuses earlier, as [EFFECT-SPAWN-TARGET] (S1):
-    tests/test_townlet/unit/universe/test_spawn_target_literal.py."""
+def test_affordance_spawn_target_self_refuses_at_the_command(tmp_path: Path) -> None:
+    """`self` binds no entity in an affordance interaction, so the static entity check refuses it at
+    the command, before identity extraction, naming the spelling to write. A constant target
+    ("0", "1") refuses as [EFFECT-SPAWN-TARGET] too (S1): tests/test_townlet/unit/universe/test_spawn_target_literal.py."""
     pack = _copy_reference_pack(tmp_path)
     path, payload, eat = _affordance_payload(pack, "EAT")
-    eat["interactions"]["on_start"] = [{"spawn_effect": "ate_food", "target": target, "intensity": 1.0}]
+    eat["interactions"]["on_start"] = [{"spawn_effect": "ate_food", "target": "self", "intensity": 1.0}]
     _write_yaml(path, payload)
 
-    _compile_refuses(pack, "spawn_effect.*target|target.*represent")
+    with pytest.raises(CompilationError) as excinfo:
+        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    message = str(excinfo.value)
+    target_line = next(number for number, line in enumerate(path.read_text().splitlines(), start=1) if "target: self" in line)
+    assert "[EFFECT-SPAWN-TARGET]" in message, message
+    assert f"affordances.yaml:{target_line} " in message, message
+    assert "target 'self' names no entity in an affordance interaction" in message, message
+    assert 'Write target: "target"' in message, message
 
 
 def test_non_cyclic_nested_spawn_effect_refuses_instead_of_flattening_chain(tmp_path: Path) -> None:

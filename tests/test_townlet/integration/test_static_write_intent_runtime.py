@@ -46,12 +46,11 @@ def env(tmp_path):
 
 
 def test_denied_transition_target_prevents_all_bar_vfs_done_mutation(env):
-    energy = env.meters[:, env.meter_name_to_index["energy"]]
+    energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]]
     before = energy.clone()
     state = VTCTransitionState(
-        vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0])},
-        bars_state={"energy": torch.tensor([0.0, 0.0])},
-        attempted_vfs_targets=frozenset({"allowed", "literal"}),
+        vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0]), "energy": torch.tensor([0.0, 0.0])},
+        written_targets=frozenset({"allowed", "literal", "energy"}),
     )
     with pytest.raises(PermissionError, match="literal"):
         env._commit_vtc_transition_state(state)
@@ -62,14 +61,13 @@ def test_denied_transition_target_prevents_all_bar_vfs_done_mutation(env):
 
 def test_unused_immutable_snapshot_is_not_written(env):
     state = VTCTransitionState(
-        vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0])},
-        bars_state={"energy": torch.tensor([0.0, 0.0])},
-        attempted_vfs_targets=frozenset({"allowed"}),
+        vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0]), "energy": torch.tensor([0.0, 0.0])},
+        written_targets=frozenset({"allowed", "energy"}),
     )
     env._commit_vtc_transition_state(state)
     assert torch.equal(env.vfs_registry.get("allowed", reader="engine"), torch.tensor([8.0, 8.0]))
     assert torch.equal(env.vfs_registry.get("literal", reader="engine"), torch.tensor([3.0, 3.0]))
-    assert torch.all(env.meters[:, env.meter_name_to_index["energy"]] == 0.0)
+    assert torch.all(env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] == 0.0)
     assert not env.dones.any()  # Transition writes no longer own the terminal decision.
 
 

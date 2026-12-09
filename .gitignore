@@ -85,6 +85,8 @@ models/
 *.pt
 *.pth
 *.ckpt
+# Run writer locks: placed in the nearest existing parent when the run directory does not exist yet
+.townlet-*.lock
 
 # Compiled universe caches
 **/.compiled/

@@ -54,7 +54,7 @@ def test_vtc_passive_depletions_apply_authored_decay_clamp_and_masking() -> None
     active_mask = torch.tensor([True, True, False])
 
     updated = program.apply(
-        bars_state=bars_state,
+        state=bars_state,
         active_mask=active_mask,
         device=torch.device("cpu"),
     )
@@ -69,7 +69,7 @@ def test_natural_recovery_and_lane_depletion_share_one_clamp() -> None:
     )
     values = torch.tensor([0.95, 0.05, 0.4])
     updated = program.apply(
-        bars_state={"energy": values},
+        state={"energy": values},
         active_mask=torch.tensor([True, True, False]),
         device=values.device,
     )
@@ -86,7 +86,7 @@ def test_vector_refuses_target_bar_with_extra_dimension() -> None:
     bars = {"energy": torch.ones((2, 1))}
     with pytest.raises(ValueError, match="energy.*world"):
         _energy_program().apply(
-            bars_state=bars,
+            state=bars,
             active_mask=torch.ones(2, dtype=torch.bool),
             device=torch.device("cpu"),
         )

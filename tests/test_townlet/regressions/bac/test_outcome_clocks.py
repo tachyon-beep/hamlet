@@ -156,7 +156,7 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
                     )
                     assert event.policy_entropy == pytest.approx(last_entropy[lane].item())
                     assert torch.equal(event.outcome.final_observation, state.observations[lane].cpu())
-                    assert torch.equal(event.outcome.final_meters, pop.env.meters[lane].cpu())
+                    assert torch.equal(event.outcome.final_meters, pop.env.vfs_registry.agent_state()[lane].cpu())
                     assert event.outcome.final_observation.data_ptr() != pop.current_obs[lane].data_ptr()
                     retained.append((event, _snapshot(event)))
                     published.append(event)

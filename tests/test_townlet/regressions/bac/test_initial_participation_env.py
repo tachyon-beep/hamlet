@@ -20,6 +20,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.optimizer_factory import OptimizerFactory
 from townlet.config.exploration_policy import build_exploration, resolve_exploration_policy
@@ -310,7 +311,7 @@ def witness(rig: ComponentPopulation) -> dict[str, Any]:
     env = rig.env
     return {
         "physical": owned(
-            {name: getattr(env, name) for name in ("positions", "_velocity", "meters", "dones", "step_counts", "intrinsic_weights")}
+            {name: env_field(env, name) for name in ("positions", "_velocity", "meters", "dones", "step_counts", "intrinsic_weights")}
         ),
         "tick_hour": (env.global_tick, env.time_of_day),
         "vfs": owned(env._current_vfs_state()),
@@ -503,7 +504,7 @@ def test_validator_accepts_later_genuine_active_lane_terminal(compiled: Any, mon
     def deplete(env: Any, *args: Any, **kwargs: Any) -> None:
         # A's declared terminal condition fires inside its first eligible transition, not before it.
         depletion(env, *args, **kwargs)
-        env.meters[0].zero_()
+        env.vfs_registry.agent_state()[0].zero_()
 
     monkeypatch.setattr(type(rig.env), "_apply_vtc_passive_depletion", deplete)
     _, _, dones, info, _ = rig.step()
@@ -656,11 +657,11 @@ def test_prepublication_physical_tamper_quarantines(compiled: Any, field: str) -
     rig = ComponentPopulation(compiled)
     prepared = prepare(rig)
     ready = rig.stage_ready(prepared)
-    tensor = getattr(rig.env, field)
+    tensor = env_field(rig.env, field)
     if field == "dones":
         tensor[0] = True
     else:
-        tensor.reshape(-1)[0] += 1
+        tensor[(0,) * tensor.dim()] += 1  # in place: the meter view is a strided registry column block
     before = witness(rig)
     with pytest.raises(ValueError):
         rig.env.commit_initial_participation(prepared=prepared, population_ready=ready)
@@ -671,11 +672,11 @@ def test_prepublication_physical_tamper_quarantines(compiled: Any, field: str) -
 @pytest.mark.parametrize("field", ["dones", "step_counts", "positions", "meters", "_velocity"])
 def test_active_validator_rejects_tamper_before_any_transition(compiled: Any, field: str) -> None:
     rig = activated(compiled)
-    tensor = getattr(rig.env, field)
+    tensor = env_field(rig.env, field)
     if field == "dones":
         tensor[1] = False
     else:
-        tensor.reshape(-1)[0] += 1
+        tensor[(0,) * tensor.dim()] += 1  # in place: the meter view is a strided registry column block
     before = witness(rig)
     with pytest.raises(ValueError):
         rig.env.validate_initial_participation(accepted=rig.accepted, participation=rig.participation, predecessor=rig.current_obs)
@@ -759,7 +760,7 @@ def test_mask_callback_physical_mutation_is_not_blessed_as_fresh(compiled: Any, 
 
     def mutate_while_reading(**kwargs: Any) -> Any:
         mask = build(**kwargs)
-        rig.env.meters[0, 0] += 1
+        rig.env.vfs_registry.agent_state()[0, 0] += 1
         return mask
 
     monkeypatch.setattr(rig.env.action_mask_builder, "build", mutate_while_reading)
@@ -1060,11 +1061,11 @@ def test_reading_validator_authenticates_current_private_reading(compiled: Any, 
 @pytest.mark.parametrize("field", ["positions", "meters", "dones", "step_counts"])
 def test_reading_validator_rejects_public_physical_tamper(compiled: Any, field: str) -> None:
     rig = activated(compiled)
-    value = getattr(rig.env, field)
+    value = env_field(rig.env, field)
     if field == "dones":
         value[1] = False
     else:
-        value.reshape(-1)[0] += 1
+        value[(0,) * value.dim()] += 1  # in place: the meter view is a strided registry column block
     before, revision = witness(rig), rig.env._world_revision
     with pytest.raises(ValueError):
         rig.env.validate_initial_participation_reading(accepted=rig.accepted, participation=rig.participation, predecessor=rig.current_obs)
@@ -1161,7 +1162,7 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
             reason="cap",
             survival_time=1,
             final_observation=observations[0].detach().cpu().clone(),
-            final_meters=rig.env.meters[0].detach().cpu().clone(),
+            final_meters=rig.env.vfs_registry.agent_state()[0].detach().cpu().clone(),
         ),
         batch_episode=rig.accepted.batch_episode,
         planned_horizon=1,

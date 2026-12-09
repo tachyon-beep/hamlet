@@ -129,7 +129,7 @@ def assert_meters_in_range(env: VectorizedHamletEnv) -> None:
         >>> env.step(actions)
         >>> assert_meters_in_range(env)
     """
-    meters = env.meters  # Shape: (num_agents, meter_count)
+    meters = env.vfs_registry.agent_state()  # Shape: (num_agents, meter_count)
 
     # Check for NaN/Inf first
     if torch.isnan(meters).any():

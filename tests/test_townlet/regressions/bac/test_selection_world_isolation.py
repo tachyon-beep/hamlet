@@ -91,7 +91,7 @@ def _run(
                 "rewards": rewards.clone(),
                 "dones": dones.clone(),
                 "observations": observations.clone(),
-                "meters": self.meters.clone(),
+                "meters": self.vfs_registry.agent_state().clone(),
                 "positions": self.positions.clone(),
                 "layout": self.affordance_positions.clone(),
             }

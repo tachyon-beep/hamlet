@@ -173,7 +173,16 @@ base with a whole exponent takes the exponent's parity as its sign. The special 
 `b == 0` and `inf` for `b < 0`, signed by an odd exponent on `-0.0`; `a ** 0` and `1 ** b` are
 `1`, even for NaN; infinite operands follow IEEE `pow`; a NaN operand otherwise gives NaN.
 A NaN or infinite result marks its row as outside the domain (see
-[World axis](#world-axis)). `int ** int` stays an exact integer. For an exponential, write `exp(x)`, not `2.718281828 ** x`.
+[World axis](#world-axis)). For an exponential, write `exp(x)`, not `2.718281828 ** x`.
+
+**Integer arithmetic.** Integer arithmetic is exact int64 and never wraps. A result outside
+int64 (−2⁶³ to 2⁶³ − 1) marks its row as outside the domain, like integer remainder by zero
+(see [World axis](#world-axis)): `+`, `-`, `*`, `**`, unary `-` (`-i` where `i` is −2⁶³), and
+the int forms of `abs`, `masked_add` and `delta`. `int ** int` also needs a non-negative
+exponent: `2 ** -1` is outside the domain, `0 ** 0` is `1`. For a fractional result, make
+either operand a float: `2 ** -1.0` is `0.5`. `sum` and `product` return float32 for int
+arguments too, so they follow the float rule. A composed write into integer storage follows
+the same rule (see [World axis](#world-axis)).
 
 **Examples:**
 ```
@@ -376,8 +385,8 @@ A vector or tensor's element axes are separate from the world axis. Bracket
 indexing is not part of the language. Read a vector element with `gather(x, i)`.
 
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
-index, integer remainder by zero, non-positive phase period, negative
-`in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
+index, integer remainder by zero, an integer result beyond int64, an integer power with a
+negative exponent, non-positive phase period, negative `in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
 number, or a float result that is not finite marks only its own lane. A site raises an
 expression domain error only when a marked value is selected and used in a live world (one
 whose agent is not done). A done world's frozen state may mark its row and never raises; an
@@ -410,11 +419,13 @@ marked through it.
 A write that composes into current state follows the same rule. An action write or
 transition rule with `additive_delta` (`current + value`), `multiplicative_modifier`
 (`current * value`), `min` or `max` computes outside its expression; where that result is
-infinite or NaN on a row the write commits, the write raises before any `clamp`, naming the
-rule (or action), its composition and its target, and nothing is stored. `overwrite`,
-`last_write_wins`, `priority_write` and `clamp` store the expression's own value, which is
-already checked at the write's expression site. So a composed write never stores an infinity
-or a NaN for a later reader to be blamed for.
+infinite or NaN, or (on integer storage such as `vec2i`) beyond int64, on a row the write
+commits, the write raises before any `clamp`, naming the rule (or action), its composition
+and its target, and nothing is stored. A row the write does not commit, such as a done
+world's, keeps its value and never raises. `overwrite`, `last_write_wins`, `priority_write`
+and `clamp` store the expression's own value, which is already checked at the write's
+expression site. So a composed write never stores an infinity, a NaN or a wrapped integer
+for a later reader to be blamed for.
 
 ### Function Calls
 

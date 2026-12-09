@@ -161,7 +161,7 @@ def _run(universe, world0_claims: bool, steps: int = 3) -> tuple[Any, list[dict[
             {
                 "obs": obs.clone(),
                 "rewards": rewards.clone(),
-                "meters": env.meters.clone(),
+                "meters": env.vfs_registry.agent_state().clone(),
                 **{name: env.vfs_registry.get(name, reader="engine").clone() for name in env.vfs_registry.variables},
             }
         )
@@ -265,7 +265,6 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
     result = program.apply(
         actions=torch.tensor([20, 0]),
         vfs_state={"occupied_by": held.clone()},
-        bars_state={},
         active_mask=torch.tensor([True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -279,7 +278,14 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
 
 def _registry(lifetime: str = "persistent") -> VariableRegistry:
     wear = VariableDef(
-        id="wear", scope="affordance", type="scalar", lifetime=lifetime, readable_by=["engine"], writable_by=["engine"], default=0.0
+        bounds=None,
+        id="wear",
+        scope="affordance",
+        type="scalar",
+        lifetime=lifetime,
+        readable_by=["engine"],
+        writable_by=["engine"],
+        default=0.0,
     )
     return VariableRegistry(variables=[wear], num_agents=3, num_affordances=2, device=torch.device("cpu"))
 
@@ -301,7 +307,7 @@ def test_persistent_affordance_state_round_trips_every_worlds_rows() -> None:
 def test_an_effect_bound_to_a_world_reads_and_writes_only_its_worlds_affordance_rows() -> None:
     registry = _registry(lifetime="episode")
     registry.set_engine_value("wear", torch.tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))
-    bound = ExecutionContext(bars={"energy": torch.ones(3)}, vfs_registry=registry, target_index=1)
+    bound = ExecutionContext(vfs_registry=registry, target_index=1)
 
     assert torch.equal(bound.get_path("wear"), torch.tensor([3.0, 4.0]))
     bound.set_path("wear", torch.tensor([9.0, 9.0]))

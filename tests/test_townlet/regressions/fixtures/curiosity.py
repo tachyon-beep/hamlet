@@ -168,7 +168,7 @@ class Rig:
                     reason="cap",
                     survival_time=int(self.env.step_counts[token.world_ids.index(world)].item()),
                     final_observation=torch.zeros(3),
-                    final_meters=self.env.meters[token.world_ids.index(world)].detach().cpu().clone(),
+                    final_meters=self.env.vfs_registry.agent_state()[token.world_ids.index(world)].detach().cpu().clone(),
                 ),
                 batch_episode=token.batch_episode,
                 planned_horizon=20,

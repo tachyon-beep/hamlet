@@ -1,6 +1,6 @@
 """Lower level terminal declarations and evaluate their world-local decisions."""
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 
@@ -11,7 +11,7 @@ from townlet.config.terminals_config import TerminalOutcome
 from townlet.universe.ast_codec import encode_ast
 from townlet.universe.raw_configs_v21 import CurriculumLevel
 from townlet.vfs import vtc_kernels
-from townlet.vfs.namespace import TERMINAL_PREDICATE, Namespace, bind_reads
+from townlet.vfs.namespace import TERMINAL_PREDICATE, Namespace, bind_reads, state_reads
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import ASTNode
@@ -27,8 +27,9 @@ class LethalBound:
     operator: Literal["<=", ">="]
     threshold: float
 
-    def fired(self, bars: Mapping[str, torch.Tensor], active: torch.Tensor, empty: torch.Tensor) -> torch.Tensor:
-        return vtc_kernels.apply_terminal_condition(bars[self.meter], empty, active, self.threshold, self.operator == "<=")
+    def fired(self, state: Mapping[str, torch.Tensor], active: torch.Tensor, empty: torch.Tensor) -> torch.Tensor:
+        """``state`` is the registry state by name; the meter is registry state like any variable."""
+        return vtc_kernels.apply_terminal_condition(state[self.meter], empty, active, self.threshold, self.operator == "<=")
 
 
 @dataclass(frozen=True)
@@ -59,14 +60,16 @@ class TerminalDecision:
 class CompiledTerminals:
     entries: tuple[LoweredTerminal | AuthoredTerminal, ...]
 
-    def apply(self, *, bars: dict[str, torch.Tensor], registry: VariableRegistry, active: torch.Tensor) -> TerminalDecision:
+    def apply(self, *, registry: VariableRegistry, meters: Collection[str], active: torch.Tensor) -> TerminalDecision:
+        """Decide each world's winning terminal over the registry state; ``meters`` are the level's meter names,
+        read by their spelling ``bar.<name>``."""
         winner = torch.full_like(active, -1, dtype=torch.int64)
         fired_all = torch.zeros((active.shape[0], len(self.entries)), dtype=torch.bool, device=active.device)
         evaluator = None
         empty = torch.zeros_like(active)
         for index, entry in enumerate(self.entries):
             if isinstance(entry, LoweredTerminal):
-                fired = entry.bound.fired(bars, active, empty)
+                fired = entry.bound.fired({entry.bound.meter: registry.get(entry.bound.meter, reader="engine")}, active, empty)
             else:
                 if evaluator is None:
                     values = {
@@ -75,10 +78,9 @@ class CompiledTerminals:
                         if VariableScope(variable.scope) in TERMINAL_PREDICATE.variable_scopes
                     }
                     frame = Frame(active.shape[0], ())
-                    ns = Namespace.of_registry(registry.variables.values(), meters=bars, item_profiles={})
-                    reads = bind_reads(
-                        frame, ns.entries(TERMINAL_PREDICATE), values | {f"bar.{name}": value for name, value in bars.items()}
-                    )
+                    namespace = Namespace.of_registry(registry.variables.values(), meters=meters, item_profiles={})
+                    symbols = namespace.entries(TERMINAL_PREDICATE)
+                    reads = bind_reads(frame, symbols, state_reads(symbols, values))
                     evaluator = Evaluator(
                         frame,
                         ExecutionContext(

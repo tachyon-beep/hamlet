@@ -16,6 +16,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            bounds=None,
             id="energy",
             scope="agent",
             type="scalar",
@@ -38,6 +39,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            bounds=None,
             id="position",
             scope="agent",
             type="vecNf",
@@ -57,6 +59,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            bounds=None,
             id="grid_pos",
             scope="agent",
             type="vecNi",
@@ -75,6 +78,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            bounds=None,
             id="is_tired",
             scope="agent",
             type="bool",
@@ -92,6 +96,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            bounds=None,
             id="time_sin",
             scope="global",
             type="scalar",
@@ -109,6 +114,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError):
             VariableDef(
+                bounds=None,
                 id="test",
                 scope="invalid_scope",
                 type="scalar",
@@ -124,6 +130,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError):
             VariableDef(
+                bounds=None,
                 id="test",
                 scope="agent",
                 type="invalid_type",
@@ -139,6 +146,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError, match="requires 'dims' field"):
             VariableDef(
+                bounds=None,
                 id="test",
                 scope="agent",
                 type="vecNf",
@@ -155,6 +163,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError, match="scalar.*dims"):
             VariableDef(
+                bounds=None,
                 id="test",
                 scope="agent",
                 type="scalar",

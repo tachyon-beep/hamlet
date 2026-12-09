@@ -4,6 +4,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -46,7 +47,7 @@ def test_delay_enqueues_and_executes_after_ticks():
 
     from townlet.effects.context import ExecutionContext
 
-    context = ExecutionContext(target_index=0, bars={"energy": torch.tensor([0])}, scheduler=scheduler)
+    context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.tensor([0])})[0], scheduler=scheduler)
     executor = manager.command_executor
 
     # Execute delay at tick 0 -> should enqueue
@@ -63,7 +64,7 @@ def test_delay_enqueues_and_executes_after_ticks():
         for cmd in item.commands:
             executor.execute(cmd, context)
 
-    assert torch.equal(context.bars["energy"], torch.tensor([5]))
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), torch.tensor([5]))
 
 
 def test_delay_runs_through_effect_manager_tick():
@@ -82,17 +83,17 @@ def test_delay_runs_through_effect_manager_tick():
         training_seed=16,
     )
 
-    bars = {"energy": torch.tensor([0])}
-    context = ExecutionContext(bars=bars, scheduler=scheduler, self_index=0)
+    meter_store, bars = meter_registry({"energy": torch.tensor([0])})
+    context = ExecutionContext(vfs_registry=meter_store, scheduler=scheduler, self_index=0)
     executor = manager.command_executor
 
     executor.execute(compiled_delay, context)
 
-    manager.tick(bars=bars, vfs_registry=None, current_step=0)
-    manager.tick(bars=bars, vfs_registry=None, current_step=1)
+    manager.tick(vfs_registry=meter_store, current_step=0)
+    manager.tick(vfs_registry=meter_store, current_step=1)
     assert torch.equal(bars["energy"], torch.tensor([0]))
 
-    manager.tick(bars=bars, vfs_registry=None, current_step=2)
+    manager.tick(vfs_registry=meter_store, current_step=2)
     assert torch.equal(bars["energy"], torch.tensor([5]))
 
 
@@ -127,7 +128,7 @@ def test_delay_cancelled_on_effect_despawn():
         catalog=catalog, command_executor=CommandExecutor(), scheduler=scheduler, world_ids=("first", "second"), training_seed=16
     )
 
-    bars = {"energy": torch.tensor([0])}
+    meter_store, bars = meter_registry({"energy": torch.tensor([0])})
 
     # Spawn effect and tick once -> schedules delay for tick 5, then effect expires
     manager.spawn_effect(
@@ -135,11 +136,10 @@ def test_delay_cancelled_on_effect_despawn():
         target_entity_id=0,
         intensity=1.0,
         current_step=0,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
     )
 
-    manager.tick(bars=bars, vfs_registry=None, current_step=0)
+    manager.tick(vfs_registry=meter_store, current_step=0)
 
     # Effect duration should now be 0 and despawned; scheduler should be cleared
     assert not scheduler.pending

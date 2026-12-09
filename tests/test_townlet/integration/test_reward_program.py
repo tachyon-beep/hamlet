@@ -95,7 +95,7 @@ def test_every_term_kind_is_world_local(tmp_path):
         if tick == 2:
             # World 0 reaches the goal: its terminal term pays, its step term does not.
             assert a.info["terminal"].tolist() == [0, -1, -1]
-            fuel = treatment.meters[0, treatment.meter_name_to_index["fuel"]].item()
+            fuel = treatment.vfs_registry.agent_state()[0, treatment.meter_name_to_index["fuel"]].item()
             assert a.info["reward_components"]["extrinsic"][0].item() == pytest.approx(1.0 + 0.25 * fuel)
     # The potential pays gamma * Phi(s') - Phi(s) to the acting world: progress 0 -> 1, 1 -> 2, then the
     # goal step zeroes Phi(s'); once ended on entry the world is paid nothing.
@@ -128,7 +128,7 @@ def test_delirium_intrinsic_weight_at_low_energy(level, weight):
     """L0_5 suppresses curiosity below 0.2 energy; L0_0 never does."""
     curriculum = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level)
     env, step = start_vector_action_episode(curriculum, level=level, worlds=("delirium",))
-    env.meters[:, env.meter_name_to_index["energy"]] = 0.1
+    env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] = 0.1
     calculator = env._reward_calculator
     runtime = calculator._runtime
     assert runtime.program.intrinsic == "curiosity"
@@ -219,7 +219,7 @@ PHI = "bar.fuel + 0.5 * progress"
 
 def _phi(env) -> torch.Tensor:
     """Phi over the env's current state, with the evaluator's own float32 operations."""
-    fuel = env.meters[:, env.meter_name_to_index["fuel"]].clone()
+    fuel = env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].clone()
     progress = env.vfs_registry.get("progress", reader="engine").clone()
     return fuel + torch.tensor(0.5).reshape(1) * progress
 

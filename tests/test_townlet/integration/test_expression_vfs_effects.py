@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import expression_context
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext as EffectsExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -30,6 +31,7 @@ def vfs_registry():
     # Define variables list
     variables = [
         VariableDef(
+            bounds=None,
             id="computed_value",
             scope=VariableScope.AGENT,
             type="scalar",
@@ -103,11 +105,11 @@ class TestExpressionVFSEffectsFlow:
         assert result[0].item() == pytest.approx(2.0)
         assert result[1].item() == pytest.approx(4.0)
 
-    def test_effects_execute_with_expressions(self, expression_parser, vfs_registry):
+    def test_effects_execute_with_expressions(self, expression_parser):
         """Effects can execute commands with expression values."""
-        # Setup execution context for effects system
-        bars = {"energy": torch.tensor([0.5, 0.6])}
-        context = EffectsExecutionContext(bars=bars, vfs_registry=vfs_registry, self_index=None, target_index=0)
+        # Setup execution context for effects system: the energy meter is registry state.
+        meter_store, bars = meter_registry({"energy": torch.tensor([0.5, 0.6])})
+        context = EffectsExecutionContext(vfs_registry=meter_store, self_index=None, target_index=0)
 
         # Create command executor
         executor = CommandExecutor()

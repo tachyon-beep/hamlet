@@ -23,6 +23,7 @@ from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet._fixtures.spatial import no_position_reads
 from tests.test_townlet.helpers.config_builder import copy_config_pack
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate, make_vectorized_env_from_pack
 from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
@@ -75,8 +76,8 @@ def _catalog(*, exclusive: bool = True, max_items_in_world: int = 3, max_items_p
     )
 
 
-def _registry(num_worlds: int, items_per_world: int) -> VariableRegistry:
-    profile = CompiledItemProfile(
+def _profile() -> CompiledItemProfile:
+    return CompiledItemProfile(
         profile_name="gem",
         variables=[
             CompiledVariable(
@@ -92,7 +93,10 @@ def _registry(num_worlds: int, items_per_world: int) -> VariableRegistry:
             )
         ],
     )
-    return VariableRegistry([], num_worlds, DEVICE, items_per_world=items_per_world, item_profiles={"gem": profile})
+
+
+def _registry(num_worlds: int, items_per_world: int) -> VariableRegistry:
+    return VariableRegistry([], num_worlds, DEVICE, items_per_world=items_per_world, item_profiles={"gem": _profile()})
 
 
 def _manager(*, num_worlds: int = 2, items_per_world: int = 4, registry: VariableRegistry | None = None, substrate=None, **catalog):
@@ -127,7 +131,6 @@ def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
         manager=manager,
         command_executor=CommandExecutor(),
         vfs_registry=manager.vfs_registry,
-        meter_name_to_index={},
         **no_position_reads(manager.num_worlds),
     )
     return handler, inventory
@@ -168,13 +171,13 @@ def test_world_0_picking_up_an_exclusive_item_leaves_world_1s_item_on_the_ground
     assert gem0 is not None and gem1 is not None
     here = torch.tensor([2, 2])
 
-    assert handler.handle_get_action(agent_idx=0, agent_position=here, current_tick=0, meters=torch.zeros((2, 0))) is True
+    assert handler.handle_get_action(agent_idx=0, agent_position=here, current_tick=0) is True
     assert inventory.has_item(0, gem0.instance_id)
     assert manager.worlds[0].active == {} and manager.worlds[0].held == {gem0.instance_id: gem0}
     # World 1's own gem is untouched and still on its ground, so world 1's agent can take it.
     assert manager.worlds[1].active == {gem1.instance_id: gem1}
     assert manager.items_at(1, here) == [gem1]
-    assert handler.handle_get_action(agent_idx=1, agent_position=here, current_tick=0, meters=torch.zeros((2, 0))) is True
+    assert handler.handle_get_action(agent_idx=1, agent_position=here, current_tick=0) is True
     assert inventory.has_item(1, gem1.instance_id) and not inventory.has_item(1, gem0.instance_id)
 
 
@@ -236,7 +239,9 @@ def test_cooldowns_are_per_world() -> None:
 
 
 def test_a_rejected_spawn_predicate_arms_the_timer_only_in_the_rejecting_world() -> None:
-    manager = _manager(items_per_world=2)
+    # The predicate reads the energy meter, which is registry state.
+    registry, energy = meter_registry({"energy": torch.tensor([0.9, 0.1])}, items_per_world=2, item_profiles={"gem": _profile()})
+    manager = _manager(items_per_world=2, registry=registry)
     appearance = _appearance(
         spawn_count=1,
         placement=SpawnPlacementConfig(mode="random"),
@@ -244,12 +249,13 @@ def test_a_rejected_spawn_predicate_arms_the_timer_only_in_the_rejecting_world()
         when="bar.energy > 0.5",
     )
     appearance.items[0].when_ast = ExpressionParser().parse("bar.energy > 0.5")
-    manager.spawn_initial_items(appearance, current_tick=0, bars={"energy": torch.tensor([0.9, 0.1])})
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert [len(manager.items_in_world(world)) for world in range(2)] == [1, 0]
     assert manager.worlds[0].respawn_timers == {}
     assert manager.worlds[1].respawn_timers == {"gem": 3}
 
-    manager.process_respawns(3, bars={"energy": torch.tensor([0.1, 0.9])}, live=torch.ones(manager.num_worlds, dtype=torch.bool))
+    energy["energy"].copy_(torch.tensor([0.1, 0.9]))
+    manager.process_respawns(3, live=torch.ones(manager.num_worlds, dtype=torch.bool))
     assert [len(manager.items_in_world(world)) for world in range(2)] == [1, 1]
 
 
@@ -316,7 +322,6 @@ def test_an_item_effect_in_world_0_never_touches_world_1(tmp_path: Path) -> None
         rows[0],
         1.0,
         env.global_tick,
-        bars=env.bars,
         vfs_registry=env.vfs_registry,
         item_manager=env.item_manager,
     )
@@ -354,7 +359,7 @@ def _carry(env, item_type: str, world: int, position: tuple[int, int]):
     assert env.item_manager.items_at(world, torch.tensor(position)) == [item]
     assert item is not None
     env.positions[world] = torch.tensor(position, dtype=env.positions.dtype)
-    assert env.item_handler.handle_get_action(agent_idx=world, agent_position=env.positions[world], current_tick=0, meters=env.meters)
+    assert env.item_handler.handle_get_action(agent_idx=world, agent_position=env.positions[world], current_tick=0)
     return item
 
 
@@ -425,7 +430,7 @@ def test_items_spawn_and_are_picked_up_on_a_continuous_substrate() -> None:
     target = manager.items_in_world(0)[0]
     near = torch.tensor(target.position) + torch.tensor([0.3, 0.3])  # inside the interaction radius
     assert target in manager.items_at(0, near)
-    assert handler.handle_get_action(agent_idx=0, agent_position=near, current_tick=0, meters=torch.zeros((2, 0))) is True
+    assert handler.handle_get_action(agent_idx=0, agent_position=near, current_tick=0) is True
     assert inventory.count_items(0) == 1
 
 
@@ -501,7 +506,6 @@ def test_continuous_item_pickup_at_seam_is_world_local(mode, reachable):
     item = manager.spawn_item(0, "gem", (-4.75, 1.0), current_tick=0)
     assert item is not None
     position = torch.tensor([4.75, 1.0])
-    meters = torch.zeros((2, 0))
-    assert not handler.handle_get_action(1, position, current_tick=0, meters=meters)
-    assert handler.handle_get_action(0, position, current_tick=0, meters=meters) == reachable
+    assert not handler.handle_get_action(1, position, current_tick=0)
+    assert handler.handle_get_action(0, position, current_tick=0) == reachable
     assert inventory.get_item(0, 0) == (item.instance_id if reachable else None)

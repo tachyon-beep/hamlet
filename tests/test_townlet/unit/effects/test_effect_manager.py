@@ -1,8 +1,10 @@
 """Unit tests for EffectManager runtime."""
 
 import pytest
+import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.config.effects_config import CommandConfig, EffectDefinitionConfig, EffectsConfig, EffectScope, ReapplyPolicy
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
@@ -153,7 +155,6 @@ def test_spawn_effect_stack_policy_allows_multiple(catalog_fixture):
 
 def test_tick_updates_elapsed_and_remaining(catalog_fixture):
     """tick() advances lifecycle counters."""
-    import torch
 
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("regen", 1, 1.0, 500)
@@ -163,8 +164,7 @@ def test_tick_updates_elapsed_and_remaining(catalog_fixture):
     assert effect.duration_remaining == 100
 
     # Tick once
-    bars = {"health": torch.tensor([1.0, 0.8])}
-    manager.tick(bars=bars, vfs_registry=None, current_step=501)
+    manager.tick(vfs_registry=None, current_step=501)
 
     assert effect.elapsed_ticks == 1
     assert effect.duration_remaining == 99
@@ -172,18 +172,16 @@ def test_tick_updates_elapsed_and_remaining(catalog_fixture):
 
 def test_tick_despawns_expired_effects(catalog_fixture):
     """tick() removes effects when duration_remaining reaches 0."""
-    import torch
 
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     catalog_fixture.effects["regen"].duration = 3
     _ = manager.spawn_effect("regen", 2, 1.0, 100)
 
-    bars = {"health": torch.tensor([1.0, 0.8, 0.9])}
-    manager.tick(bars=bars, vfs_registry=None, current_step=101)  # remaining=2
-    manager.tick(bars=bars, vfs_registry=None, current_step=102)  # remaining=1
+    manager.tick(vfs_registry=None, current_step=101)  # remaining=2
+    manager.tick(vfs_registry=None, current_step=102)  # remaining=1
     assert len(manager.agent_effects[2]) == 1
 
-    manager.tick(bars=bars, vfs_registry=None, current_step=103)  # remaining=0, despawn
+    manager.tick(vfs_registry=None, current_step=103)  # remaining=0, despawn
 
     assert 2 not in manager.agent_effects or len(manager.agent_effects[2]) == 0
 
@@ -232,7 +230,7 @@ def test_tick_and_natural_despawn_execute_for_all_effect_scopes():
     for scope, entity_id in entity_ids.items():
         manager.spawn_effect(scope.value, entity_id, 1.0, 0, world=entity_id if scope is EffectScope.AGENT else 0)
 
-    manager.tick(bars={}, vfs_registry=None, current_step=1)
+    manager.tick(vfs_registry=None, current_step=1)
 
     # An agent- or item-scoped effect's self and target are its entity; a global or
     # affordance effect has no agent (it addresses its world's agents with all_agents).
@@ -254,6 +252,9 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
     class RecordingExecutor(CommandExecutor):
         def __init__(self) -> None:
             self.calls: list[tuple[object, ...]] = []
+
+        def preflight_commands(self, commands, context) -> None:
+            """This executor records contexts and writes nothing: there is no registry to authorize."""
 
         def execute(self, command, context) -> None:
             self.calls.append(
@@ -288,9 +289,9 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
         training_seed=16,
     )
 
-    active = manager.spawn_effect("item_effect", 42, 1.0, 0, bars={}, world=0)
-    manager.spawn_effect("item_effect", 42, 0.5, 1, bars={}, world=0)
-    manager.cancel_effect(active.instance_id, bars={}, vfs_registry=None, current_step=2)
+    active = manager.spawn_effect("item_effect", 42, 1.0, 0, world=0)
+    manager.spawn_effect("item_effect", 42, 0.5, 1, world=0)
+    manager.cancel_effect(active.instance_id, vfs_registry=None, current_step=2)
 
     assert executor.calls == [
         ("bar.spawn", 42, 42, True, True),
@@ -301,7 +302,6 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
 
 def test_tick_handles_multiple_scopes(catalog_fixture):
     """tick() processes effects from all scopes."""
-    import torch
 
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
@@ -321,8 +321,7 @@ def test_tick_handles_multiple_scopes(catalog_fixture):
     global_effect = manager.spawn_effect("day_cycle", 0, 1.0, 10, world=0)
     agent_effect = manager.spawn_effect("regen", 5, 1.0, 10)
 
-    bars = {"health": torch.tensor([1.0] * 6)}
-    manager.tick(bars=bars, vfs_registry=None, current_step=11)
+    manager.tick(vfs_registry=None, current_step=11)
 
     assert global_effect.elapsed_ticks == 1
     assert agent_effect.elapsed_ticks == 1
@@ -400,15 +399,13 @@ def mock_executor():
 
 def test_tick_executes_on_tick_commands(catalog_with_commands, mock_executor):
     """tick() executes on_tick commands for each active effect."""
-    import torch
 
     manager = EffectManager(catalog=catalog_with_commands, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     manager.command_executor = mock_executor  # Inject mock
 
     _ = manager.spawn_effect("regen", 3, 1.0, 100)
 
-    bars = {"energy": torch.tensor([1.0] * 4)}
-    manager.tick(bars=bars, vfs_registry=None, current_step=101)
+    manager.tick(vfs_registry=None, current_step=101)
 
     # Verify command executor called
     assert mock_executor.execute_commands_called
@@ -417,18 +414,16 @@ def test_tick_executes_on_tick_commands(catalog_with_commands, mock_executor):
 
 def test_tick_executes_on_despawn_before_removal(catalog_with_commands, mock_executor):
     """on_despawn commands execute before effect removed."""
-    import torch
 
     manager = EffectManager(catalog=catalog_with_commands, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     manager.command_executor = mock_executor
 
     _ = manager.spawn_effect("buff", 5, 1.0, 200)
 
-    bars = {"health": torch.tensor([1.0] * 6)}
-    manager.tick(bars=bars, vfs_registry=None, current_step=201)  # remaining=1
+    manager.tick(vfs_registry=None, current_step=201)  # remaining=1
     initial_call_count = mock_executor.on_tick_call_count
 
-    manager.tick(bars=bars, vfs_registry=None, current_step=202)  # remaining=0, despawn
+    manager.tick(vfs_registry=None, current_step=202)  # remaining=0, despawn
 
     # Verify on_despawn executed (call count increased again)
     assert mock_executor.on_tick_call_count > initial_call_count
@@ -438,7 +433,6 @@ def test_tick_executes_on_despawn_before_removal(catalog_with_commands, mock_exe
 
 def test_spawn_effect_executes_on_spawn():
     """spawn_effect() executes on_spawn commands when spawning effects."""
-    import torch
 
     # Create catalog with effect that has on_spawn commands
     config = EffectsConfig(
@@ -466,15 +460,14 @@ def test_spawn_effect_executes_on_spawn():
         catalog=catalog, device="cpu", command_executor=mock_executor, world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16
     )
 
-    # Spawn effect with bars and vfs_registry
-    bars = {"health": torch.tensor([100.0, 95.0, 80.0])}
+    # Spawn effect
+    store, _ = meter_registry({"health": torch.tensor([100.0, 95.0, 80.0])})
     effect = manager.spawn_effect(
         effect_id="poisoned",
         target_entity_id=1,
         intensity=1.0,
         current_step=100,
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=store,
         spawn_depth=0,
     )
 
@@ -488,48 +481,6 @@ def test_spawn_effect_executes_on_spawn():
     assert mock_executor.last_context.self_index == 1
     assert mock_executor.last_context.effect == effect
     assert mock_executor.last_context.spawn_depth == 1  # Incremented from 0
-
-
-def test_spawn_effect_skips_on_spawn_without_bars():
-    """spawn_effect() skips on_spawn commands when bars not provided."""
-
-    # Create catalog with effect that has on_spawn commands
-    config = EffectsConfig(
-        max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
-        version="1.0",
-        effect_definitions=[
-            EffectDefinitionConfig(
-                id="poisoned",
-                scope=EffectScope.AGENT,
-                duration=30,
-                reapply_policy=ReapplyPolicy.STACK,
-                observable=True,
-                on_spawn=[CommandConfig(modify="bar.health", value="bar.health - 5.0")],
-                on_tick=[],
-                on_despawn=[],
-                on_interrupt=[],
-            )
-        ],
-    )
-    catalog = compile_effect_catalog(config)
-
-    # Create mock executor
-    mock_executor = MockCommandExecutor()
-    manager = EffectManager(
-        catalog=catalog, device="cpu", command_executor=mock_executor, world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16
-    )
-
-    # Spawn effect without bars (commands require bars to execute)
-    effect = manager.spawn_effect(
-        effect_id="poisoned",
-        target_entity_id=2,
-        intensity=1.0,
-        current_step=100,
-    )
-
-    # Verify effect created but on_spawn NOT executed
-    assert effect.effect_id == "poisoned"
-    assert not mock_executor.execute_commands_called
 
 
 # --- NullItemManager tests ---
@@ -687,20 +638,17 @@ def test_get_all_active_effects_includes_all_scopes(catalog_fixture):
 
 def test_cancel_effect_agent_scope(catalog_fixture):
     """cancel_effect() removes agent-scoped effect."""
-    import torch
 
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("regen", 3, 1.0, 0)
 
-    bars = {"health": torch.tensor([1.0] * 4)}
-    manager.cancel_effect(effect.instance_id, bars, None, current_step=10)
+    manager.cancel_effect(effect.instance_id, None, current_step=10)
 
     assert 3 not in manager.agent_effects or effect not in manager.agent_effects.get(3, [])
 
 
 def test_cancel_effect_global_scope(catalog_fixture):
     """cancel_effect() removes global-scoped effect."""
-    import torch
 
     # Add global effect to catalog
     catalog_fixture.effects["global_buff"] = catalog_fixture.effects["regen"].__class__(
@@ -718,15 +666,13 @@ def test_cancel_effect_global_scope(catalog_fixture):
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("global_buff", 0, 1.0, 0, world=0)
 
-    bars = {"health": torch.tensor([1.0])}
-    manager.cancel_effect(effect.instance_id, bars, None, current_step=10)
+    manager.cancel_effect(effect.instance_id, None, current_step=10)
 
     assert effect not in manager.global_effects.get(0, [])
 
 
 def test_cancel_effect_item_scope(catalog_fixture):
     """cancel_effect() removes item-scoped effect."""
-    import torch
 
     # Add item effect to catalog
     catalog_fixture.effects["item_decay"] = catalog_fixture.effects["regen"].__class__(
@@ -744,15 +690,13 @@ def test_cancel_effect_item_scope(catalog_fixture):
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("item_decay", 42, 1.0, 0, world=0)
 
-    bars = {"health": torch.tensor([1.0])}
-    manager.cancel_effect(effect.instance_id, bars, None, current_step=10)
+    manager.cancel_effect(effect.instance_id, None, current_step=10)
 
     assert 42 not in manager.item_effects or effect not in manager.item_effects.get(42, [])
 
 
 def test_cancel_effect_affordance_scope(catalog_fixture):
     """cancel_effect() removes affordance-scoped effect."""
-    import torch
 
     # Add affordance effect to catalog
     catalog_fixture.effects["depleted"] = catalog_fixture.effects["regen"].__class__(
@@ -770,21 +714,18 @@ def test_cancel_effect_affordance_scope(catalog_fixture):
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
     effect = manager.spawn_effect("depleted", 7, 1.0, 0, world=0)
 
-    bars = {"health": torch.tensor([1.0])}
-    manager.cancel_effect(effect.instance_id, bars, None, current_step=10)
+    manager.cancel_effect(effect.instance_id, None, current_step=10)
 
     assert effect not in manager.affordance_effects.get((0, 7), [])
 
 
 def test_cancel_effect_not_found_raises(catalog_fixture):
     """cancel_effect() raises when effect not found."""
-    import torch
 
     manager = EffectManager(catalog=catalog_fixture, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
 
-    bars = {"health": torch.tensor([1.0])}
     with pytest.raises(ValueError, match="not found"):
-        manager.cancel_effect(instance_id=("agent-0", 99999), bars=bars, vfs_registry=None, current_step=10)
+        manager.cancel_effect(instance_id=("agent-0", 99999), vfs_registry=None, current_step=10)
 
 
 # --- Scheduler tests ---
@@ -829,7 +770,7 @@ def test_reset_clears_every_store_scheduler_and_counter():
     )
     for target, scope in enumerate(("global", "agent", "item", "affordance")):
         manager.spawn_effect(f"{scope}_probe", target, 1.0, current_step=0, world=target if scope == "agent" else 0)
-    manager.tick(bars={}, vfs_registry=None, current_step=5)
+    manager.tick(vfs_registry=None, current_step=5)
     manager.scheduler.schedule(commands=[], delay_ticks=3, scope="agent", entity_id=1)
     manager.scheduler.schedule(commands=[], delay_ticks=7, scope=None, entity_id=None)
     assert len(manager.get_all_active_effects()) == 4

@@ -796,9 +796,12 @@ def _eval_min(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     return torch.min(cast(torch.Tensor, args[0]), cast(torch.Tensor, args[1]))
 
 
-def _eval_abs(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    args: list[Any] = [operand.value for operand in operands]
-    return torch.abs(args[0])
+def _eval_abs(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor | KernelResult:
+    x = cast(torch.Tensor, operands[0].value)
+    if x.is_floating_point():
+        return torch.abs(x)
+    negated, invalid = checked_int_negation(x)
+    return _domain(torch.where(x < 0, negated, x), operands, _element_rows(invalid, operands[0].rank))
 
 
 def _eval_clamp(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -863,6 +866,93 @@ def rowwise_power(base: torch.Tensor, exponent: torch.Tensor) -> torch.Tensor:
     value = torch.where(multiplied, product, signed)
     result = torch.where(ordinary, value, torch.pow(x, y)).to(dtype=torch.float32)
     return torch.where(result.isnan(), torch.tensor(math.nan, dtype=torch.float32, device=result.device), result)
+
+
+_INT64_MIN, _INT64_MAX = -(1 << 63), (1 << 63) - 1
+
+
+def _int_root(value: int, degree: int) -> int:
+    """The largest non-negative ``r`` with ``r ** degree <= value``, exactly, in Python ints."""
+    root = int(round(value ** (1.0 / degree)))
+    while root**degree > value:
+        root -= 1
+    while (root + 1) ** degree <= value:
+        root += 1
+    return root
+
+
+def _int_power_bounds() -> tuple[torch.Tensor, torch.Tensor]:
+    """The lowest and highest int64 base whose power stays in int64, per exponent 0..64.
+
+    Exponents 0 and 1 admit every base. From 64 on only ``-1``, ``0`` and ``1`` (row 64 stands
+    for every larger exponent). An odd exponent admits one more negative base where the power
+    reaches exactly ``-2 ** 63`` (``(-2) ** 63``)."""
+    low, high = [_INT64_MIN, _INT64_MIN], [_INT64_MAX, _INT64_MAX]
+    for exponent in range(2, 64):
+        top = _int_root(_INT64_MAX, exponent)
+        low.append(-_int_root(-_INT64_MIN, exponent) if exponent % 2 else -top)
+        high.append(top)
+    low.append(-1)
+    high.append(1)
+    return torch.tensor(low, dtype=torch.int64), torch.tensor(high, dtype=torch.int64)
+
+
+_INT_POWER_LOW, _INT_POWER_HIGH = _int_power_bounds()
+_INT_POWER_ROW_MAX = 64  # the bounds row standing for every exponent from 64 on
+
+
+def checked_int_power(base: torch.Tensor, exponent: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """The evaluator's ``int ** int``: the exact int64 power and the rows outside its domain.
+
+    A negative exponent has no integer result, and a power beyond int64 is not representable;
+    both mark their row, which holds ``0``. Elsewhere the power is exact: int64 arithmetic is
+    exact modulo ``2 ** 64``, so an in-range power computed with wrapping intermediates is the
+    true one. Every step is integer and elementwise, so each row is a pure function of its
+    operands (S1)."""
+    x, y = torch.broadcast_tensors(base.to(dtype=torch.int64), exponent.to(dtype=torch.int64))
+    row = y.clamp(0, _INT_POWER_ROW_MAX)
+    low, high = _INT_POWER_LOW.to(device=x.device)[row], _INT_POWER_HIGH.to(device=x.device)[row]
+    invalid = (y < 0) | (x < low) | (x > high)
+    value = torch.pow(torch.where(invalid, 0, x), torch.where(invalid, 1, y))
+    return value, invalid
+
+
+def checked_int_arithmetic(op: OperatorType, left: torch.Tensor, right: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Integer ``+``, ``-`` or ``*``: the exact result and the elements whose result leaves the int range.
+
+    torch's integer arithmetic wraps modulo ``2 ** bits``. The wrapped result ``r`` decides
+    overflow exactly: a sum overflows when both operands share a sign that ``r`` does not
+    (``(a ^ r) & (b ^ r) < 0``), a difference when the operands' signs differ and ``r``'s
+    differs from ``a``'s (``(a ^ b) & (a ^ r) < 0``), and a product when ``r / a`` (truncated)
+    is not ``b``, or ``-1 * min``. A marked element holds ``0``. Every step is integer and
+    elementwise, so each row is a pure function of its operands (S1)."""
+    a, b = torch.broadcast_tensors(*_promote_pair(left, right))
+    if op == OperatorType.ADD:
+        result = a + b
+        invalid = torch.bitwise_and(a ^ result, b ^ result) < 0
+    elif op == OperatorType.SUB:
+        result = a - b
+        invalid = torch.bitwise_and(a ^ b, a ^ result) < 0
+    elif op == OperatorType.MUL:
+        result = a * b
+        lowest = torch.iinfo(a.dtype).min
+        unit = (a == 0) | (a == -1)
+        quotient = torch.div(result, torch.where(unit, 1, a), rounding_mode="trunc")
+        invalid = (~unit & (quotient != b)) | ((a == -1) & (b == lowest))
+    else:
+        raise ValueError(f"No checked integer kernel for operator {op.value}")
+    return torch.where(invalid, 0, result), invalid
+
+
+def checked_int_negation(value: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Integer ``-x`` (and ``abs``'s negative half): only the type's minimum has no negation in range."""
+    invalid = value == torch.iinfo(value.dtype).min
+    return torch.where(invalid, 0, -value), invalid
+
+
+def _element_rows(invalid: torch.Tensor, rank: int) -> torch.Tensor:
+    """Per-element marks reduced to one mark per row over ``rank`` trailing element axes."""
+    return invalid.flatten(start_dim=invalid.ndim - rank).any(dim=-1) if rank else invalid
 
 
 def _eval_tanh(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -1021,10 +1111,14 @@ def _eval_where(operands: list[Typed], context: ExecutionContext, arg_nodes: tup
 def _eval_masked_add(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     value, delta, mask = _promote_pair(args[0], args[1]) + (args[2],)
-    return KernelResult(
-        torch.where(_broadcast_bool_mask(mask, operands[0].rank), value + delta, value),
-        union_poison((operands[0].poison, select_poison(operands[2], operands[1].poison, None))),
-    )
+    selected = _broadcast_bool_mask(mask, operands[0].rank)
+    poison = union_poison((operands[0].poison, select_poison(operands[2], operands[1].poison, None)))
+    if value.is_floating_point():
+        return KernelResult(torch.where(selected, value + delta, value), poison)
+    # An int sum that leaves the int range marks its row only where the mask selects it.
+    added, invalid = checked_int_arithmetic(OperatorType.ADD, value, delta)
+    overflow = _element_rows(invalid & selected, operands[0].rank)
+    return KernelResult(torch.where(selected, added, value), union_poison((poison, overflow)))
 
 
 def _eval_masked_set(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
@@ -1191,10 +1285,14 @@ def _eval_lag(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple
     return _get_history(context).lag(_history_key("lag", arg_nodes), _scalar_int(args[1], "lag"))
 
 
-def _eval_delta(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+def _eval_delta(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor | KernelResult:
     args: list[Any] = [operand.value for operand in operands]
     current = cast(torch.Tensor, args[0])
-    return current - _get_history(context).lag(_history_key("delta", arg_nodes), 1).to(current.dtype)
+    previous = _get_history(context).lag(_history_key("delta", arg_nodes), 1).to(current.dtype)
+    if current.is_floating_point():
+        return current - previous
+    difference, invalid = checked_int_arithmetic(OperatorType.SUB, current, previous)
+    return _domain(difference, operands, _element_rows(invalid, operands[0].rank))
 
 
 def _eval_moving_average(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:

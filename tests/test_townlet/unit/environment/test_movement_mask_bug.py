@@ -65,14 +65,14 @@ def test_aspatial_interact_should_not_pay_movement_cost(aspatial_env):
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Agent takes INTERACT action (action 0 for aspatial)
     interact_action = _action_tensor(env, "INTERACT")
     step(interact_action)
 
     # Check energy cost
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     # Should pay base_depletion + base_interaction_cost (from bars.yaml)
@@ -100,14 +100,14 @@ def test_aspatial_wait_should_not_pay_movement_cost(aspatial_env):
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Agent takes WAIT action (action 1 for aspatial)
     wait_action = _action_tensor(env, "WAIT")
     step(wait_action)
 
     # Check energy cost
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     # Should pay only base_depletion (WAIT has no additional cost - JANK-03)
@@ -138,14 +138,14 @@ def test_1d_interact_should_not_pay_movement_cost(continuous1d_env):
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Agent takes INTERACT action (action 2 for 1D)
     interact_action = _action_tensor(env, "INTERACT")
     step(interact_action)
 
     # Check energy cost
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     # Should pay base_depletion + base_interaction_cost (from bars.yaml)
@@ -171,14 +171,14 @@ def test_1d_wait_should_not_pay_movement_cost(continuous1d_env):
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Agent takes WAIT action (action 3 for 1D)
     wait_action = _action_tensor(env, "WAIT")
     step(wait_action)
 
     # Check energy cost
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     # Should pay only base_depletion (WAIT has no additional cost - JANK-03)
@@ -205,8 +205,8 @@ def test_aspatial_hygiene_satiation_only_pay_base_depletion(aspatial_env):
     # Record initial meters
     hygiene_idx = _meter_idx(env, "hygiene")
     satiation_idx = _meter_idx(env, "satiation")
-    initial_hygiene = env.meters[0, hygiene_idx].item() if hygiene_idx is not None else None
-    initial_satiation = env.meters[0, satiation_idx].item() if satiation_idx is not None else None
+    initial_hygiene = env.vfs_registry.agent_state()[0, hygiene_idx].item() if hygiene_idx is not None else None
+    initial_satiation = env.vfs_registry.agent_state()[0, satiation_idx].item() if satiation_idx is not None else None
 
     # Agent takes INTERACT action
     env._handle_interactions = lambda interact_mask: {}
@@ -215,7 +215,7 @@ def test_aspatial_hygiene_satiation_only_pay_base_depletion(aspatial_env):
 
     # Check hygiene/satiation changes match base_depletion (not movement penalties)
     if hygiene_idx is not None:
-        final_hygiene = env.meters[0, hygiene_idx].item()
+        final_hygiene = env.vfs_registry.agent_state()[0, hygiene_idx].item()
         hygiene_cost = initial_hygiene - final_hygiene
         expected_hygiene_cost = _passive_rate(env, "hygiene")
         assert (
@@ -223,7 +223,7 @@ def test_aspatial_hygiene_satiation_only_pay_base_depletion(aspatial_env):
         ), f"Hygiene should cost {expected_hygiene_cost:.3%} (base only), but cost {hygiene_cost:.3%}"
 
     if satiation_idx is not None:
-        final_satiation = env.meters[0, satiation_idx].item()
+        final_satiation = env.vfs_registry.agent_state()[0, satiation_idx].item()
         satiation_cost = initial_satiation - final_satiation
         expected_satiation_cost = _passive_rate(env, "satiation")
         assert (
@@ -248,14 +248,14 @@ def test_1d_movement_should_pay_movement_cost(continuous1d_env):
     # Record initial energy
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Agent takes LEFT action (action 0 for 1D)
     left_action = _action_tensor(env, "LEFT")
     step(left_action)
 
     # Check energy cost
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     # Should pay base_depletion + move_energy_cost
@@ -276,12 +276,12 @@ def test_3d_interact_should_not_pay_movement_cost(continuous3d_env):
 
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     interact_action = _action_tensor(env, "INTERACT")
     step(interact_action)
 
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     base_depletion = _passive_rate(env, "energy")
@@ -297,12 +297,12 @@ def test_3d_wait_should_not_pay_movement_cost(continuous3d_env):
 
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     wait_action = _action_tensor(env, "WAIT")
     step(wait_action)
 
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     expected_cost = _passive_rate(env, "energy")  # base_depletion only
@@ -320,12 +320,12 @@ def test_3d_vertical_movement_should_pay_movement_cost(continuous3d_env):
 
     energy_idx = _meter_idx(env, "energy")
     assert energy_idx is not None
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     up_z_action = _action_tensor(env, "UP_Z")
     step(up_z_action)
 
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
     base_depletion = _passive_rate(env, "energy")

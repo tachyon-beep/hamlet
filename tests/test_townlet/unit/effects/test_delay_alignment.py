@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.scheduler import Scheduler
@@ -28,7 +29,8 @@ def test_delay_respects_current_tick_anchor():
     executor = CommandExecutor()
 
     bars = {"energy": torch.tensor([0], dtype=torch.int)}
-    ctx = ExecutionContext(target_index=0, bars=bars, scheduler=scheduler, current_tick=10)
+    meter_store, bars = meter_registry(bars)
+    ctx = ExecutionContext(target_index=0, vfs_registry=meter_store, scheduler=scheduler, current_tick=10)
 
     # Execute delay -> should enqueue for due_tick=10
     executor.execute(compiled, ctx)

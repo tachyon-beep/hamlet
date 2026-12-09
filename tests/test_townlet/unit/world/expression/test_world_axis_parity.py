@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import expression_context
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.vfs.namespace import Symbol, SymbolKind
 from townlet.vfs.random_draws import DrawInstant
@@ -68,7 +69,7 @@ def evaluators(n, rows, width):
             past = {name: ~value if value.dtype == torch.bool else value - 1 for name, value in vs.items() if value.ndim == 1}
             past.update({name: value.expand(n)[selection] for name, value in fixed.items() if value.ndim == 1})
             history = TemporalHistory({f"vfs.{name}": 4 for name in past}, CPU)
-            history.seed({}, past)
+            history.seed(past)
         world_keys = keys[selection]
         vs.update(
             a=lanes[selection].float(),
@@ -362,6 +363,9 @@ DOMAIN_EDGES = {
 }
 
 
+INT_OVERFLOW_EDGES = {OperatorType.ADD: 2**63 - 1, OperatorType.SUB: -(2**63), OperatorType.MUL: 2**63 - 1}
+
+
 def domain_probes():
     checker = TypeChecker(SCHEMA)
     facts, symbols = function_facts(3)
@@ -374,6 +378,19 @@ def domain_probes():
         elif isinstance(safe, BinaryOp) and safe.op is OperatorType.MOD and kind == "int":
             args = (safe.left, safe.right)
             i, edges = 1, (0,)
+        elif isinstance(safe, BinaryOp) and safe.op is OperatorType.POW and kind == "int":
+            args = (safe.left, safe.right)
+            i, edges = 1, (-4,)  # an int to a negative power has no int value
+        elif isinstance(safe, BinaryOp) and safe.op in INT_OVERFLOW_EDGES and kind == "int":
+            # World 1's left operand is at int64's edge, so the result leaves int64.
+            args = (safe.left, safe.right)
+            i, edges = 0, (INT_OVERFLOW_EDGES[safe.op],)
+        elif isinstance(safe, UnaryOp) and safe.op is OperatorType.SUB and kind == "int":
+            args = (safe.operand,)
+            i, edges = 0, (-(2**63),)  # int64's minimum has no negation
+        elif isinstance(safe, FunctionCall) and name == "abs" and kind == "int":
+            args = safe.arguments
+            i, edges = 0, (-(2**63),)
         else:
             continue
         arg_types = tuple(checker.check(arg) for arg in args)
@@ -390,8 +407,10 @@ def domain_probes():
                 spec = FUNCTION_SPECS[name]
                 assert not any(rule(name, changed, facts, symbols) for rule in spec.literal_rules), (name, changed)
                 yield name, safe, replace(safe, arguments=changed)
+            elif isinstance(safe, UnaryOp):
+                yield name, safe, replace(safe, operand=operand)
             else:
-                yield name, safe, replace(safe, right=operand)
+                yield name, safe, replace(safe, **{("left", "right")[i]: operand})
 
 
 def test_generated_domain_errors_are_world_local_and_discardable():
@@ -410,8 +429,9 @@ def test_generated_domain_errors_are_world_local_and_discardable():
         fallback = singleton_reference(safe, singles[1].context).value
         guarded = IfThenElse(Variable("live_bool"), probe, safe)
         assert_bits(batch.settled(guarded), torch.cat((left, fallback, right)))
-        covered.add(name)
-    assert covered == set(DOMAIN_EDGES) | {OperatorType.MOD.name}
+        covered.add(f"unary {name}" if isinstance(safe, UnaryOp) else name)
+    operators = {OperatorType.MOD.name, OperatorType.POW.name, *(op.name for op in INT_OVERFLOW_EDGES), f"unary {OperatorType.SUB.name}"}
+    assert covered == set(DOMAIN_EDGES) | operators | {"abs"}
 
 
 def test_in_range_uses_each_worlds_radius():
@@ -482,7 +502,6 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     from townlet.effects.executor import CommandExecutor
     from townlet.effects.schema import CommandNode, CommandType
     from townlet.vfs.namespace import INTERACTION_PIPELINE, Namespace, bind_reads
-    from townlet.vfs.registry import VariableRegistry
     from townlet.vfs.schema import VariableDef
 
     n = width = 2
@@ -500,6 +519,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     def declaration(name, kind, value):
         shape = list(value.shape[1:])
         return VariableDef(
+            bounds=None,
             id=name,
             scope="agent",
             type="scalar" if kind == "float" else kind,
@@ -514,10 +534,10 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     outputs = {kind: torch.zeros_like(value) for kind, value in inputs.values()}
     schema = [declaration(name, kind, value) for name, (kind, value) in inputs.items()]
     schema.extend(declaration(f"result_{kind}", kind, value) for kind, value in outputs.items())
-    registry = VariableRegistry(schema, n, CPU)
+    # The branch meter is registry state beside the inputs; `bars` holds its live view.
+    registry, bars = meter_registry({"branch": torch.full((n,), -1.0)}, variables=schema)
     for name, (_, value) in inputs.items():
         registry.set(name, value, writer="engine")
-    bars = {"branch": torch.full((n,), -1.0)}
     namespace = Namespace.of_registry(schema, meters=bars, item_profiles={})
     bound = bind_reads(frame, namespace.entries(INTERACTION_PIPELINE), {name: value for name, (_, value) in inputs.items()})
     positions, layout = source.context.agent_positions, source.context.affordance_layout
@@ -533,7 +553,6 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
         executor.execute(
             command,
             PipelineContext(
-                bars=bars,
                 vfs_registry=registry,
                 target_index=world,
                 agent_positions=positions,

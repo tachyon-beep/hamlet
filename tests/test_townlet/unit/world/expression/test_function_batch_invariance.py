@@ -99,10 +99,10 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
         vfs = {name: columns[name] for name in ("pos", "ipos", "goal", "home", "v3", "n", "sites", "started")}
         history = TemporalHistory({"bar.f": HISTORY_DEPTH, "bar.b": HISTORY_DEPTH, "bar.i": HISTORY_DEPTH}, device)
         oldest = HISTORY_DEPTH - 1
-        history.seed({key: columns[f"{key}_{oldest}"] for key in ("f", "i", "b")}, {})
+        history.seed({key: columns[f"{key}_{oldest}"] for key in ("f", "i", "b")})
         for lag in range(oldest - 1, oldest - 1 - commits, -1):
             instant = {key: columns[f"{key}_{lag}"] for key in ("f", "i", "b")}
-            history.commit(instant, {}, torch.ones(worlds, dtype=torch.bool, device=device))
+            history.commit(instant, torch.ones(worlds, dtype=torch.bool, device=device))
         draws = DrawInstant(world_keys=tuple(int(key) for key in columns["draw_key"].tolist()), device=device)
         context = expression_context(
             Frame(worlds, ()),

@@ -51,6 +51,7 @@ from townlet.training.load_modes import (
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.families import CheckpointField, Role, checkpoint_fields, resume_gate_hash
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
+from townlet.vfs.schema import agent_state_roster
 
 if TYPE_CHECKING:
     from townlet.config.world_roster import WorldAcceptedEpisode, WorldRecord
@@ -74,7 +75,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 12: population 11 — no flat PER schedule key; sequential PER names its beta clock in episodes.
 # 13: the runner persists its explicit declared-horizon verdict.
 # 15: native curiosity BANK has no scope-conversion state.
-CHECKPOINT_FORMAT_VERSION = 30  # Terminal identity in lane outcomes.
+# 31: meters are registry state; the agent state roster replaces the meter count.
+CHECKPOINT_FORMAT_VERSION = 31
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -111,7 +113,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "sink_envelope",
         "primary_level",
         "action_dim",
-        "meter_count",
+        "agent_state_names",
         "observation_schema_hash",
         "vfs_hash",
         "token_type_schema_hash",
@@ -397,7 +399,7 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     # Stamped here; compared on resume by assert_checkpoint_identity (task 5).
     checkpoint["primary_level"] = universe.metadata.primary_level
     checkpoint["action_dim"] = level.action_metadata.total_actions
-    checkpoint["meter_count"] = len(level.meter_metadata.meters)
+    checkpoint["agent_state_names"] = list(agent_state_roster(level.vfs_variables))
     checkpoint["observation_schema_hash"] = level.observation_schema_hash
     checkpoint["vfs_hash"] = level.vfs_hash
     # The two TokenSpec hashes ARE the observation identity since the unit-3 cut.
@@ -1023,7 +1025,7 @@ def _validate_source(checkpoint: Any, *, run_id: str) -> CheckpointBoundary:
         validate_demo_native_boundary(checkpoint, cuda_devices=tuple(rng["torch_cuda"]))
         pop = checkpoint["population_state"]
         child_identity = pop["universe_metadata"]
-        for name in ("observation_schema_hash", "action_dim", "meter_count"):
+        for name in ("observation_schema_hash", "action_dim", "agent_state_names"):
             if type(checkpoint[name]) is not type(child_identity[name]) or checkpoint[name] != child_identity[name]:
                 raise ValueError(f"checkpoint {name} disagrees with population identity")
         _validate_native_replay_header(pop)

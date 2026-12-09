@@ -26,15 +26,15 @@ def test_l0_energy_crisis_changes_the_published_intrinsic_component(compile_univ
     evaluate_profiles = env._evaluate_vfs_profiles
 
     def force_energy():
-        env.meters[:, energy] = 0.5
-        env.meters[0, energy] = 0.15
+        env.vfs_registry.agent_state()[:, energy] = 0.5
+        env.vfs_registry.agent_state()[0, energy] = 0.15
         evaluate_profiles()
 
     with patch.object(env, "_evaluate_vfs_profiles", side_effect=force_energy):
         parent.enter()
     state = step_named_actions(parent, ("WAIT",) * len(worlds))
     assert not env.dones.any()
-    assert env.meters[:2, energy].tolist() == pytest.approx([0.14, 0.49])
+    assert env.vfs_registry.agent_state()[:2, energy].tolist() == pytest.approx([0.14, 0.49])
 
     components = state.info["reward_components"]
     raw = components["provider_intrinsic_raw"][:2]
@@ -77,7 +77,7 @@ def test_l0_needs_policy_survives_the_horizon_where_wait_only_dies(compile_unive
         return value["money"] > shift_start[world]
 
     def goal(world: int) -> str | None:
-        value = {name: env.meters[world, index].item() for name, index in meter.items()}
+        value = {name: env.vfs_registry.agent_state()[world, index].item() for name, index in meter.items()}
         if value["energy"] < 0.5:
             current[world] = "SLEEP"
         need = current[world]

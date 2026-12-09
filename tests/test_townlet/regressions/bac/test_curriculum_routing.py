@@ -69,10 +69,10 @@ def test_authored_depletion_uses_only_active_population_lanes(calibrated, monkey
         return step(actions, vector_step=vector_step)
 
     monkeypatch.setattr(env, "step", observe)
-    torch.testing.assert_close(env.bars["energy"], torch.ones(8), rtol=0, atol=0)
+    torch.testing.assert_close(env.vfs_registry.get("energy", reader="engine"), torch.ones(8), rtol=0, atol=0)
     pop.step_population(env)
     active = torch.tensor([world not in retired for world in env.world_ids])
-    torch.testing.assert_close(env.bars["energy"], 1 - 0.1 * active, rtol=0, atol=1e-7)
+    torch.testing.assert_close(env.vfs_registry.get("energy", reader="engine"), 1 - 0.1 * active, rtol=0, atol=1e-7)
     assert len(observed) == 1
     world_ids, eligible = observed[0]
     assert world_ids == env.world_ids == rig.record.accepted.world_ids == worlds

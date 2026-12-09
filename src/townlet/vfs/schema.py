@@ -8,6 +8,8 @@ Supports typed variables, derivation graphs, complex types, and expression parsi
 for the runtime VFS profile pipeline.
 """
 
+import math
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -18,6 +20,7 @@ __all__ = [
     "WriteSpec",
     "VariableDef",
     "VariableScope",
+    "agent_state_roster",
     "variable_element_shape",
 ]
 
@@ -446,6 +449,13 @@ class VariableDef(BaseModel):
         description="Normalization specification applied when exposing this variable",
     )
 
+    bounds: tuple[float, float] | None = Field(
+        description=(
+            "Inclusive (low, high) value bounds of a numeric scalar, or None for an unbounded variable. "
+            "Compiled, not authored: a meter's come from its bars declaration."
+        ),
+    )
+
     description: str | None = Field(
         json_schema_extra={"identity": False},
         default=None,
@@ -455,6 +465,18 @@ class VariableDef(BaseModel):
     @model_validator(mode="after")
     def validate_access_policy(self) -> VariableDef:
         validate_static_access(self.id, self.readable_by, self.writable_by, self.exposed_to)
+        return self
+
+    @model_validator(mode="after")
+    def validate_bounds(self) -> VariableDef:
+        """Bounds belong to a numeric scalar and are an ordered, finite pair."""
+        if self.bounds is None:
+            return self
+        if self.type != "scalar":
+            raise ValueError(f"Variable '{self.id}' of type '{self.type}' cannot carry bounds; only a scalar can")
+        low, high = self.bounds
+        if not (math.isfinite(low) and math.isfinite(high)) or low > high:
+            raise ValueError(f"Variable '{self.id}' bounds {self.bounds} must be finite with low <= high")
         return self
 
     @model_validator(mode="after")
@@ -486,3 +508,15 @@ class VariableDef(BaseModel):
                 raise ValueError(f"Variable '{self.id}' with type 'tensorNd' must have shape of rank ≥1")
 
         return self
+
+
+def agent_state_roster(definitions: Iterable[VariableDef]) -> tuple[str, ...]:
+    """The agent state roster: every bounded agent-scope scalar, in definition order.
+
+    The registry stacks it as ``agent_state()``; a checkpoint records it as its state identity.
+    """
+    return tuple(
+        definition.id
+        for definition in definitions
+        if definition.bounds is not None and VariableScope(definition.scope) == VariableScope.AGENT and definition.type == "scalar"
+    )

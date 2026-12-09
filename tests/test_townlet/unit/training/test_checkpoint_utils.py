@@ -118,7 +118,9 @@ def test_attach_universe_metadata(compiled_universe) -> None:
     # every semantic hash stays put, so it is not stamped at all (hamlet-2dde1015fe).
     assert "config_hash" not in checkpoint
     assert checkpoint["action_dim"] == level.action_metadata.total_actions
-    assert checkpoint["meter_count"] == len(level.meter_metadata.meters)
+    # The agent state roster replaces the meter count: on this pack it is the meters, in index order.
+    assert checkpoint["agent_state_names"] == [meter.name for meter in sorted(level.meter_metadata.meters, key=lambda m: m.index)]
+    assert "meter_count" not in checkpoint
     assert checkpoint["observation_schema_hash"] == level.observation_schema_hash
     assert checkpoint["vfs_hash"] == level.vfs_hash
     # The observation identity is the two TokenSpec hashes since the unit-3 cut;

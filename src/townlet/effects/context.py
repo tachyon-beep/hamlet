@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import torch
@@ -38,7 +38,6 @@ class _NullItemManager:
 class ExecutionContext:
     """Runtime context for effect command execution."""
 
-    bars: dict[str, torch.Tensor] = field(default_factory=dict)
     vfs_registry: VariableRegistry | None = None
     self_index: int | None = None
     target_index: int | None = None
@@ -70,8 +69,6 @@ class ExecutionContext:
             self.effect_manager = _NullEffectManager()
         if self.item_manager is None:
             self.item_manager = _NullItemManager()
-        if self.bars is None:
-            self.bars = {}
 
     def copy(self, **overrides: Any) -> ExecutionContext:
         """Shallow copy with field overrides for child contexts."""
@@ -148,9 +145,6 @@ class ExecutionContext:
             return self.self_index
         return None
 
-    def _device(self) -> torch.device:
-        return self.bars[next(iter(self.bars))].device if self.bars else torch.device("cpu")
-
     def _reference(self, path: str) -> Reference:
         reference = parse_reference(path)
         if reference is None:
@@ -186,7 +180,7 @@ class ExecutionContext:
             var_type = registry.get_item_variable_type(profile_name, name)
             assert var_type is not None, (profile_name, name)
             value = registry.read_item(profile_name, name, item_row, reader="engine")
-            state[name] = torch.as_tensor(value, dtype=storage_dtype(var_type), device=self._device())
+            state[name] = torch.as_tensor(value, dtype=storage_dtype(var_type), device=registry.device)
         return state
 
     def get_path(self, path: str) -> torch.Tensor:
@@ -197,10 +191,6 @@ class ExecutionContext:
         state.
         """
         reference = self._reference(path)
-        if reference.kind == ReferenceKind.METER:
-            if reference.name not in self.bars:
-                raise KeyError(f"Bar '{reference.name}' not found. Available: {list(self.bars.keys())}")
-            return self.bars[reference.name][self.world_row()]
         if reference.kind == ReferenceKind.ITEM:
             return self.read_item_state(self._required_item(path))[reference.name]
         registry = self._registry()
@@ -213,8 +203,6 @@ class ExecutionContext:
     def authorize_write_path(self, path: str) -> None:
         """Preflight one resolved command target without reading or mutating storage."""
         reference = self._reference(path)
-        if reference.kind == ReferenceKind.METER:
-            return
         registry = self._registry()
         if reference.kind == ReferenceKind.ITEM:
             item = self._required_item(path)
@@ -229,14 +217,6 @@ class ExecutionContext:
         """Write ``path`` in this pipeline's world (the same resolution as ``get_path``), under the write mask."""
         self.authorize_write_path(path)
         reference = self._reference(path)
-        if reference.kind == ReferenceKind.METER:
-            if reference.name not in self.bars:
-                raise KeyError(f"Bar '{reference.name}' not found")
-            destination = self.bars[reference.name]
-            row = self.world_row()
-            if self.row_is_live(row):
-                destination[row] = value
-            return
         registry = self._registry()
         if reference.kind == ReferenceKind.ITEM:
             item = self._required_item(path)

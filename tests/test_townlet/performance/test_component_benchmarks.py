@@ -38,6 +38,6 @@ class TestEffectsBenchmarks:
 
         # No active effects; measure tick overhead
         def _tick():
-            manager.tick(bars={}, vfs_registry=None, current_step=0, item_manager=None)
+            manager.tick(vfs_registry=None, current_step=0, item_manager=None)
 
         benchmark(_tick)

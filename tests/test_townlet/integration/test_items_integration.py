@@ -122,7 +122,7 @@ def test_get_action_picks_up_item(tmp_path):
 
     # Record initial money
     money_idx = env.meter_name_to_index["money"]
-    initial_money = env.meters[0, money_idx].item()
+    initial_money = env.vfs_registry.agent_state()[0, money_idx].item()
 
     # Execute GET action
     get_action = env.action_space.get_action_by_name("GET")
@@ -134,7 +134,7 @@ def test_get_action_picks_up_item(tmp_path):
     assert item.instance_id not in env.item_manager.worlds[0].active
 
     # Verify on_pickup Effects executed: money increased by 0.1
-    final_money = env.meters[0, money_idx].item()
+    final_money = env.vfs_registry.agent_state()[0, money_idx].item()
     money_increase = final_money - initial_money
     assert money_increase > 0.09, f"Expected ~0.1 increase, got {money_increase}"
     assert money_increase < 0.11, f"Expected ~0.1 increase, got {money_increase}"
@@ -153,7 +153,7 @@ def test_use_slot_action_executes_effects():
 
     # Record initial energy
     energy_idx = env.meter_name_to_index["energy"]
-    initial_energy = env.meters[0, energy_idx].item()
+    initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Use apple (on_use: energy +0.3)
     use_action = env.action_space.get_action_by_name("USE_SLOT_0")
@@ -162,7 +162,7 @@ def test_use_slot_action_executes_effects():
     # Verify energy increased (accounting for meter decay during step)
     # Apple adds +0.3, but energy also decays during the step
     # Net result should be positive (item effect > decay)
-    final_energy = env.meters[0, energy_idx].item()
+    final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_increase = final_energy - initial_energy
 
     assert energy_increase > 0.0, f"Expected positive energy increase from apple, got {energy_increase}"

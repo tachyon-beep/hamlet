@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.vfs.namespace import Symbol, SymbolKind
+from townlet.vfs.namespace import Symbol
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
 from townlet.world.expression.frame import Frame
@@ -31,7 +31,6 @@ class RewardCalculator:
     def __init__(self, env: VectorizedHamletEnv) -> None:
         self._env = env
         self._frame = Frame(env.num_agents, ())
-        self._columns = {meter.name: meter.index for meter in env.level.meter_metadata.meters}
         self.install(env.level.reward_program)
         self._active: torch.Tensor | None = None
         self._phi_entry: tuple[torch.Tensor, ...] | None = None
@@ -39,11 +38,6 @@ class RewardCalculator:
     def install(self, program: CompiledRewards) -> None:
         """Bind ``program`` to this env's worlds and resolve each of its reads' sources once."""
         self._runtime = program.bind(worlds=self._env.num_agents, device=self._env.device)
-        # A meter read's column, or None for a registry variable.
-        self._sources = {
-            symbol: self._columns[symbol.name] if symbol.kind == SymbolKind.METER else None
-            for symbol in self._runtime.reads | self._runtime.potential_reads
-        }
 
     def begin_step(self, active_on_entry: torch.Tensor) -> None:
         self._active = active_on_entry
@@ -57,11 +51,8 @@ class RewardCalculator:
         frame = self._frame
         bound = {}
         for symbol in reads:
-            column = self._sources[symbol]
-            if column is not None:
-                value = env.meters[:, column]
-            else:
-                value = env.vfs_registry.get(symbol.name, reader="engine")
+            # A variable or a meter: both are registry state, read by name.
+            value = env.vfs_registry.get(symbol.name, reader="engine")
             bound[symbol.spelling] = (symbol, frame.place(value, "world", symbol.element_rank))
         return ExecutionContext(
             frame,
@@ -101,7 +92,7 @@ class RewardCalculator:
 
     def _calculate_manual_rewards(self) -> torch.Tensor:
         env = self._env
-        zero = torch.zeros(env.num_agents, dtype=env.meters.dtype, device=env.device)
+        zero = torch.zeros(env.num_agents, dtype=torch.float32, device=env.device)
         return self._apply_shaped_rewards(intrinsic_raw=zero, runtime_intrinsic_scale=zero.clone())
 
     def _apply_shaped_rewards(self, *, intrinsic_raw: torch.Tensor, runtime_intrinsic_scale: torch.Tensor) -> torch.Tensor:

@@ -84,7 +84,7 @@ def test_waiting_world_history_and_reward_are_independent_of_peer_interact(unive
             assert result.info["successful_interactions"].get(row) == last_affordance
             assert result.info["active_on_entry"][row].item()
             assert result.info["reward_components"]["shaping"][row].item() == pytest.approx(shaping)
-        assert torch.equal(control.meters[1], treated.meters[1])
+        assert torch.equal(control.vfs_registry.agent_state()[1], treated.vfs_registry.agent_state()[1])
 
 
 def test_terminal_causing_interaction_records_and_freezes_its_world(authored_pack, tmp_path):

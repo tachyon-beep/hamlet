@@ -235,11 +235,20 @@ def test_runtime_definition_supports_same_closed_policy():
     from townlet.vfs.schema import VariableDef
 
     declaration = VariableDef(
-        id="literal", scope="global", type="scalar", lifetime="persistent", readable_by=["engine"], writable_by=[], default=3.0
+        bounds=None, id="literal", scope="global", type="scalar", lifetime="persistent", readable_by=["engine"], writable_by=[], default=3.0
     )
     assert declaration.writable_by == []
     with pytest.raises(ValidationError, match="engine read"):
-        VariableDef(id="literal", scope="global", type="scalar", lifetime="persistent", readable_by=["agent"], writable_by=[], default=3.0)
+        VariableDef(
+            bounds=None,
+            id="literal",
+            scope="global",
+            type="scalar",
+            lifetime="persistent",
+            readable_by=["agent"],
+            writable_by=[],
+            default=3.0,
+        )
 
 
 def test_affordance_scope_takes_one_initial_value_per_affordance():

@@ -41,8 +41,7 @@ POPULATION_CHECKPOINT_KEYS = {
     "replay_buffer",
 }
 POPULATION_UNIVERSE_METADATA_KEYS = {
-    "meter_count",
-    "meter_names",
+    "agent_state_names",
     "version",
     "obs_dim",
     "observation_schema_hash",
@@ -788,7 +787,8 @@ class TestPopulationCheckpointSchema:
     @pytest.mark.parametrize(
         ("field", "value", "message"),
         (
-            pytest.param("meter_names", ("wrong",), "meter names mismatch", id="meter-names"),
+            pytest.param("agent_state_names", ["wrong"], "agent state roster mismatch", id="agent-state-roster"),
+            pytest.param("agent_state_names", ("wrong",), "must be a list of strings", id="agent-state-roster-type"),
             pytest.param("version", "wrong", "bar config version mismatch", id="bar-version"),
         ),
     )

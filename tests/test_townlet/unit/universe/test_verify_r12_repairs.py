@@ -241,9 +241,9 @@ def _meters_after_one_wait(pack: Path) -> dict[str, float]:
     universe = _compile(pack, L1)
     env, step = _env(universe, L1, num_agents=1)
     wait = next(index for index, action in enumerate(env.action_space.actions) if action.name == "WAIT")
-    before = {name: float(env.meters[0, index]) for name, index in env.meter_name_to_index.items()}
+    before = {name: float(env.vfs_registry.agent_state()[0, index]) for name, index in env.meter_name_to_index.items()}
     step(torch.tensor([wait]))
-    return {name: float(env.meters[0, index]) - before[name] for name, index in env.meter_name_to_index.items()}
+    return {name: float(env.vfs_registry.agent_state()[0, index]) - before[name] for name, index in env.meter_name_to_index.items()}
 
 
 @pytest.mark.parametrize("phase", ["tick", "after_tick", "before_movement"])
@@ -340,7 +340,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
     # Within one phase action writes commit before rules, so the rule reads the action's
     # result, and that result is already held to satiation's declared bounds [0, 1].
     assert env.vfs_registry.get("seen_satiation", reader="engine").tolist() == [0.0, 0.0]
-    assert env.meters[:, env.meter_name_to_index["satiation"]].tolist() == [0.0, 0.0]
+    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["satiation"]].tolist() == [0.0, 0.0]
 
 
 def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Path) -> None:

@@ -773,6 +773,7 @@ class CompiledUniverse:
             )
             vfs_variables = vfs_compiler.build_runtime_variables(
                 declarations.variables,
+                meters=VFSCompiler.meters_in_index_order(declarations.environment, level.bars),
                 affordances=[affordance.name for affordance in level.affordances.affordances],
                 deployed=level.curriculum.curriculum.enabled_affordances,
             )

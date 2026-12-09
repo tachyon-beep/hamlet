@@ -304,7 +304,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         population.step_population(population.env)
     snapshot = {
         "obs": population.current_obs.clone(),
-        "meters": population.env.meters.clone(),
+        "meters": population.env.vfs_registry.agent_state().clone(),
         "dones": population.env.dones.clone(),
         "counts": population.env.step_counts.clone(),
         "population_counts": population.episode_step_counts.clone(),
@@ -322,7 +322,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         population.reset(reservation=rig.reservation, retired_world_ids=())
     current = {
         "obs": population.current_obs,
-        "meters": population.env.meters,
+        "meters": population.env.vfs_registry.agent_state(),
         "dones": population.env.dones,
         "counts": population.env.step_counts,
         "population_counts": population.episode_step_counts,

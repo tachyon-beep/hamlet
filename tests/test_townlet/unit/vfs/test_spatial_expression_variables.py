@@ -247,7 +247,7 @@ def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: 
     """`mean(bar.energy, 0.5)` is each agent's mean; the runtime broadcasts, so the proof joins."""
     universe = _compile(_pack(tmp_path, [_decl("half", expression="mean(bar.energy, 0.5)")]))
     env, observation, advance = _episode(universe)
-    assert torch.allclose(_reg(env, "half"), (env.meters[:, env.meter_name_to_index["energy"]] + 0.5) / 2.0)
+    assert torch.allclose(_reg(env, "half"), (env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] + 0.5) / 2.0)
 
 
 def test_a_position_function_in_a_rule_refuses_at_the_rule_and_names_the_expression_variable_route(tmp_path: Path) -> None:

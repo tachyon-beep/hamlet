@@ -82,7 +82,10 @@ def test_explicit_empty_catalog_compiles_without_authored_registry_state(tmp_pat
     assert compiled.compiled_vfs_profiles is not None
     assert compiled.compiled_vfs_profiles.global_profile is None
     assert compiled.compiled_vfs_profiles.agent_profile is None
-    assert [var.id for var in compiled.get_level(PRIMARY_LEVEL_NAME).vfs_variables] == ["tick"]
+    level = compiled.get_level(PRIMARY_LEVEL_NAME)
+    # No authored state: the engine clock, then the level's meters (compiled from bars, not authored).
+    assert [var.id for var in level.vfs_variables] == ["tick", *(meter.name for meter in level.meter_metadata.meters)]
+    assert all(var.bounds is not None for var in level.vfs_variables[1:])
 
 
 def test_missing_canonical_catalog_refuses_instead_of_inserting_empty_state(tmp_path: Path):

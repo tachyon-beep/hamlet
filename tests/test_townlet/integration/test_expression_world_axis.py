@@ -195,7 +195,7 @@ def compare_other_worlds(control, treatment, a, b):
         (a.observations, b.observations),
         (a.rewards, b.rewards),
         (a.dones, b.dones),
-        (control.meters, treatment.meters),
+        (control.vfs_registry.agent_state(), treatment.vfs_registry.agent_state()),
     ):
         assert_bits(lhs[1:], rhs[1:])
     for name in control.vfs_registry.variables:

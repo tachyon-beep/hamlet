@@ -76,7 +76,6 @@ def test_get_action_picks_up_item():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
@@ -88,13 +87,11 @@ def test_get_action_picks_up_item():
     # Agent at same position tries to pick up
     agent_idx = 0
     agent_position = torch.tensor([[3, 5]], dtype=torch.long)
-    meters = torch.zeros((1, 2), dtype=torch.float32)  # [batch, num_meters]
 
     success = handler.handle_get_action(
         agent_idx=agent_idx,
         agent_position=agent_position[agent_idx],
         current_tick=100,
-        meters=meters,
     )
 
     assert success is True
@@ -127,7 +124,6 @@ def test_get_action_fails_when_inventory_full():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
@@ -139,13 +135,11 @@ def test_get_action_fails_when_inventory_full():
     # Try to pick up third item
     item3 = manager.spawn_item(0, "apple", (3, 5), 100)
     agent_position = torch.tensor([3, 5], dtype=torch.long)
-    meters = torch.zeros((1, 2), dtype=torch.float32)  # [batch, num_meters]
 
     success = handler.handle_get_action(
         agent_idx=0,
         agent_position=agent_position,
         current_tick=100,
-        meters=meters,
     )
 
     assert success is False  # DENY_PICKUP
@@ -164,20 +158,17 @@ def test_get_action_fails_when_no_item_at_position():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
 
     # No item spawned at (3, 5)
     agent_position = torch.tensor([3, 5], dtype=torch.long)
-    meters = torch.zeros((1, 2), dtype=torch.float32)  # [batch, num_meters]
 
     success = handler.handle_get_action(
         agent_idx=0,
         agent_position=agent_position,
         current_tick=100,
-        meters=meters,
     )
 
     assert success is False
@@ -212,7 +203,6 @@ def test_use_slot_action_succeeds_when_slot_occupied():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
@@ -220,13 +210,11 @@ def test_use_slot_action_succeeds_when_slot_occupied():
     # Add item to inventory
     item = manager.spawn_item(0, "medkit", (0, 0), 100)
     inventory.add_item(0, item)
-    meters = torch.zeros((1, 2), dtype=torch.float32)  # [batch, num_meters]
 
     success = handler.handle_use_slot_action(
         agent_idx=0,
         slot_idx=0,
         current_tick=100,
-        meters=meters,
     )
 
     assert success is True
@@ -244,17 +232,14 @@ def test_use_slot_action_fails_when_slot_empty():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
-    meters = torch.zeros((1, 2), dtype=torch.float32)  # [batch, num_meters]
 
     success = handler.handle_use_slot_action(
         agent_idx=0,
         slot_idx=0,
         current_tick=100,
-        meters=meters,
     )
 
     assert success is False
@@ -284,7 +269,6 @@ def test_drop_slot_action_removes_from_inventory():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
@@ -298,7 +282,6 @@ def test_drop_slot_action_removes_from_inventory():
     agent_position = torch.tensor([5, 5], dtype=torch.long)
 
     success = handler.handle_drop_slot_action(
-        meters=torch.zeros(1, 2),
         agent_idx=0,
         slot_idx=0,
         agent_position=agent_position,
@@ -319,7 +302,6 @@ def test_drop_slot_action_fails_when_slot_empty():
         manager=manager,
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
-        meter_name_to_index={"energy": 0, "health": 1},
         effect_manager=MockEffectManager(),
         **no_position_reads(manager.num_worlds),
     )
@@ -327,7 +309,6 @@ def test_drop_slot_action_fails_when_slot_empty():
     agent_position = torch.tensor([5, 5], dtype=torch.long)
 
     success = handler.handle_drop_slot_action(
-        meters=torch.zeros(1, 2),
         agent_idx=0,
         slot_idx=0,
         agent_position=agent_position,

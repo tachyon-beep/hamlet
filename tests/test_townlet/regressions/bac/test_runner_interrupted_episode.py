@@ -115,7 +115,7 @@ def _force_meter_depletion(monkeypatch, *, lane, tick):
         real_depletion(env, *args, **kwargs)
         ticks += 1
         if ticks == tick:
-            env.meters[lane].zero_()
+            env.vfs_registry.agent_state()[lane].zero_()
 
     monkeypatch.setattr(VectorizedHamletEnv, "_apply_vtc_passive_depletion", deplete)
 
@@ -149,14 +149,14 @@ def test_run_finishes_only_the_confirmed_prefix(tmp_path, config_pack_factory, m
     def step(population, env):
         if captured:
             assert population.episode_step_counts.tolist() == [1, 1]
-            meters.append(env.meters.detach().cpu().clone())
+            meters.append(env.vfs_registry.agent_state().detach().cpu().clone())
             if mutate:
                 failed_tick = real_step(population, env)
                 assert population.clock_ledger.optimizer_updates == 1
                 assert population.episode_step_counts.tolist() == [2, 2]
                 (unconfirmed_terminal,) = failed_tick.info["episode_completions"]
                 assert unconfirmed_terminal.agent_idx == 0
-                env.meters.zero_()
+                env.vfs_registry.agent_state().zero_()
             raise original
         return real_step(population, env)
 

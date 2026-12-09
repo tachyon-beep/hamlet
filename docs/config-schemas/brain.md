@@ -38,6 +38,11 @@ that divides `token_embed_dim`, then mean-pools attention outputs. Checkpoints
 validate the token type schema for this encoder and the positional layout for
 `flat_mlp`. Only `token_set` is eligible for cross-universe parameter transfer.
 
+Which aggregator learns better is not measured. Mean pooling dilutes each token
+as its type's count grows: when any type's compiled count exceeds `MEAN_CENSUS_ADVISORY` (`src/townlet/universe/dto/token_spec.py`), a
+`token_set` brain with `mean` compiles with an advisory naming the counts.
+`python -m townlet.universe inspect` prints it as `ADVISORY:`; it is not a refusal.
+
 ### Slot identity
 
 `slot_identity` is required on every `token_set` encoder, and `flat_mlp` refuses it.

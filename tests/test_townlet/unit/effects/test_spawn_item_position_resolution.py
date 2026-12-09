@@ -74,7 +74,6 @@ def test_spawn_item_resolves_self_position():
 
     # Create ExecutionContext with self_index=1
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0, 1.0, 1.0])},
         vfs_registry=None,
         self_index=1,  # Agent 1
         target_index=None,
@@ -145,7 +144,6 @@ def test_spawn_item_resolves_target_position():
     )
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0, 1.0, 1.0])},
         vfs_registry=None,
         self_index=0,
         target_index=2,  # Target agent 2
@@ -205,7 +203,6 @@ def test_spawn_item_with_explicit_position():
     )
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -296,7 +293,6 @@ def test_spawn_item_with_initial_state():
     )
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=vfs_registry,
         self_index=0,
         target_index=None,
@@ -360,7 +356,6 @@ def test_spawn_item_random_fails_when_blocked():
 
     agent_positions = torch.tensor([[0.0, 0.0]])
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=None,
         self_index=0,
         target_index=None,

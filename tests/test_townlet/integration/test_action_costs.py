@@ -78,7 +78,7 @@ class TestMovementCosts:
         session, accepted = _start_physical_session(env)
 
         # Get initial energy level
-        initial_energy = env.meters[0, 0].item()
+        initial_energy = env.vfs_registry.agent_state()[0, 0].item()
         base_depletion = _passive_rate(env, "energy")
         move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
 
@@ -88,7 +88,7 @@ class TestMovementCosts:
         session.step(accepted=accepted, actions=actions)
 
         expected_energy = initial_energy - (base_depletion + move_cost)
-        actual_energy = env.meters[0, 0].item()
+        actual_energy = env.vfs_registry.agent_state()[0, 0].item()
 
         assert (
             abs(actual_energy - expected_energy) < 1e-4
@@ -100,13 +100,13 @@ class TestMovementCosts:
         session, accepted = _start_physical_session(env)
 
         # Get initial meter state
-        initial_meters = env.meters.clone()
+        initial_meters = env.vfs_registry.agent_state().clone()
 
         actions = torch.tensor([_movement_action(env)], device=env.device)
         session.step(accepted=accepted, actions=actions)
 
         # Calculate meter changes
-        meter_deltas = initial_meters - env.meters
+        meter_deltas = initial_meters - env.vfs_registry.agent_state()
 
         # Expected: Only energy (index 0) should have base_move_depletion applied
         base_depletion = _passive_rate(env, "energy")
@@ -143,7 +143,7 @@ class TestInteractionCosts:
             session.step(accepted=accepted, actions=action)
 
         # Get initial energy level
-        initial_energy = env.meters[0, 0].item()
+        initial_energy = env.vfs_registry.agent_state()[0, 0].item()
         base_depletion = _passive_rate(env, "energy")
         interaction_cost = next(bar.depletion.interact for bar in env.bars_config.meters if bar.name == "energy")
 
@@ -156,7 +156,7 @@ class TestInteractionCosts:
         session.step(accepted=accepted, actions=actions)
 
         expected_energy = initial_energy - (base_depletion + interaction_cost)
-        actual_energy = env.meters[0, 0].item()
+        actual_energy = env.vfs_registry.agent_state()[0, 0].item()
 
         assert (
             abs(actual_energy - expected_energy) < 1e-4
@@ -172,7 +172,7 @@ class TestWaitActionIsolation:
         session, accepted = _start_physical_session(env)
 
         # Get initial energy level
-        initial_energy = env.meters[0, 0].item()
+        initial_energy = env.vfs_registry.agent_state()[0, 0].item()
 
         # Execute WAIT action - typically index 5 in Grid2D
         wait_action = next(idx for idx, label in env.get_action_label_names().items() if label == "WAIT")
@@ -187,7 +187,7 @@ class TestWaitActionIsolation:
         wait_cost = move_cost if wait_is_movement else 0.0
 
         expected_energy = initial_energy - (base_depletion + wait_cost)
-        actual_energy = env.meters[0, 0].item()
+        actual_energy = env.vfs_registry.agent_state()[0, 0].item()
 
         assert (
             abs(actual_energy - expected_energy) < 1e-4
@@ -199,18 +199,18 @@ class TestWaitActionIsolation:
 
         # Test WAIT
         session, accepted = _start_physical_session(env)
-        initial_energy_wait = env.meters[0, 0].item()
+        initial_energy_wait = env.vfs_registry.agent_state()[0, 0].item()
         wait_action = next(idx for idx, label in env.get_action_label_names().items() if label == "WAIT")
         session.step(accepted=accepted, actions=torch.tensor([wait_action], device=env.device))
-        wait_energy_cost = initial_energy_wait - env.meters[0, 0].item()
+        wait_energy_cost = initial_energy_wait - env.vfs_registry.agent_state()[0, 0].item()
 
         # Compare movement in a second independently initialized episode.
         env = cpu_env_factory()
         session, accepted = _start_physical_session(env)
-        initial_energy_move = env.meters[0, 0].item()
+        initial_energy_move = env.vfs_registry.agent_state()[0, 0].item()
         actions = torch.tensor([_movement_action(env)], device=env.device)
         session.step(accepted=accepted, actions=actions)
-        move_energy_cost = initial_energy_move - env.meters[0, 0].item()
+        move_energy_cost = initial_energy_move - env.vfs_registry.agent_state()[0, 0].item()
 
         # Movement should cost more than WAIT when WAIT has no movement delta.
         move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")

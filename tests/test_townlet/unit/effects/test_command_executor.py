@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -22,9 +23,9 @@ def test_executor_modify_bar():
     """Executor modifies bar value via expression."""
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=None,
         target_index=0,
         effect_manager=DummyEffectManager(),
@@ -49,9 +50,9 @@ def test_executor_modify_with_target():
     """Executor modifies target-prefixed path."""
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=None,
         target_index=1,  # Target agent 1
         effect_manager=DummyEffectManager(),
@@ -76,9 +77,9 @@ def test_executor_modify_constant():
     """Executor can set constant values."""
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=None,
         target_index=0,
         effect_manager=DummyEffectManager(),
@@ -103,11 +104,11 @@ def test_executor_if_then():
     """Executor executes then branch when condition true."""
     bar_storage = {"energy": torch.tensor([0.1, 0.5, 0.8])}
 
-    from townlet.vfs.registry import VariableRegistry
     from townlet.vfs.schema import VariableDef
 
     variables = [
         VariableDef(
+            bounds=None,
             id="is_crisis",
             scope="agent",
             type="bool",
@@ -117,10 +118,9 @@ def test_executor_if_then():
             default=False,
         )
     ]
-    registry = VariableRegistry(variables=variables, num_agents=3, device=torch.device("cpu"))
+    registry, bar_storage = meter_registry(bar_storage, variables=variables)
 
     context = ExecutionContext(
-        bars=bar_storage,
         vfs_registry=registry,
         self_index=None,
         target_index=0,  # the interacting agent: a bare agent-scoped write is its row, never the batch
@@ -153,11 +153,11 @@ def test_executor_if_else():
     """Executor executes else branch when condition false."""
     bar_storage = {"energy": torch.tensor([0.9])}
 
-    from townlet.vfs.registry import VariableRegistry
     from townlet.vfs.schema import VariableDef
 
     variables = [
         VariableDef(
+            bounds=None,
             id="status",
             scope="agent",
             type="scalar",
@@ -167,10 +167,9 @@ def test_executor_if_else():
             default=0.0,
         )
     ]
-    registry = VariableRegistry(variables=variables, num_agents=1, device=torch.device("cpu"))
+    registry, bar_storage = meter_registry(bar_storage, variables=variables)
 
     context = ExecutionContext(
-        bars=bar_storage,
         vfs_registry=registry,
         self_index=None,
         target_index=0,

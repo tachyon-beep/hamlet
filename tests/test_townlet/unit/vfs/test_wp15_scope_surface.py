@@ -85,6 +85,7 @@ def test_deleted_scope_refuses_in_the_variables_declaration(scope: str) -> None:
 def test_deleted_scope_refuses_in_the_runtime_definition(scope: str) -> None:
     with pytest.raises(ValidationError, match="scope"):
         VariableDef(
+            bounds=None,
             id="old_state",
             scope=scope,  # type: ignore[arg-type]
             type="scalar",
@@ -167,6 +168,7 @@ def test_rule_composition_vocabulary_has_one_definition() -> None:
 
 def _registry(readable_by: list[str], exposed_to: list[str]) -> VariableRegistry:
     variable = VariableDef(
+        bounds=None,
         id="hidden_reward",
         scope=VariableScope.AGENT,
         type="scalar",
@@ -222,7 +224,7 @@ def test_l5_compiles_with_no_constant_exposed_variable() -> None:
     seen: dict[str, set[float]] = {variable.id: set() for variable in exposed}
     for _ in range(80):
         dones = step("WAIT").dones
-        energy = env.meters[:, energy_index]
+        energy = env.vfs_registry.agent_state()[:, energy_index]
         deficit = env.vfs_registry.get("deficit_energy", reader="engine")
         live = ~dones
         assert torch.allclose(deficit[live], torch.clamp(0.5 - energy[live], min=0.0), atol=1e-6)

@@ -273,6 +273,7 @@ _PARSER = ExpressionParser()
 
 def _variable_def(var_id: str, *, var_type: str = "scalar", lifetime: str = "episode") -> VariableDef:
     return VariableDef(
+        bounds=None,
         id=var_id,
         scope="agent",
         type=var_type,

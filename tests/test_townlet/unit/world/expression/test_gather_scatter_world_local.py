@@ -41,6 +41,7 @@ def test_indexing_a_scalar_value_is_refused_at_compile(expression: str) -> None:
 def _registry(inv: torch.Tensor) -> VariableRegistry:
     variables = [
         VariableDef(
+            bounds=None,
             id="inv",
             scope="agent",
             type="vecNf",
@@ -51,7 +52,14 @@ def _registry(inv: torch.Tensor) -> VariableRegistry:
             default=[0.0, 0.0, 0.0],
         ),
         VariableDef(
-            id="pick", scope="agent", type="scalar", lifetime="episode", readable_by=["engine"], writable_by=["engine"], default=0.0
+            bounds=None,
+            id="pick",
+            scope="agent",
+            type="scalar",
+            lifetime="episode",
+            readable_by=["engine"],
+            writable_by=["engine"],
+            default=0.0,
         ),
     ]
     registry = VariableRegistry(variables=variables, num_agents=3, device=torch.device("cpu"))
@@ -61,7 +69,7 @@ def _registry(inv: torch.Tensor) -> VariableRegistry:
 
 def _world2_pipeline(inv: torch.Tensor, command: CommandNode) -> VariableRegistry:
     registry = _registry(inv)
-    CommandExecutor().execute(command, ExecutionContext(bars={"energy": torch.ones(3)}, vfs_registry=registry, target_index=2))
+    CommandExecutor().execute(command, ExecutionContext(vfs_registry=registry, target_index=2))
     return registry
 
 

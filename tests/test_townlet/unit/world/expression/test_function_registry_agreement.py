@@ -176,7 +176,6 @@ def make_context() -> ExecutionContext:
     history = TemporalHistory({"bar.f": 4, "bar.b": 4, "bar.i": 4}, torch.device("cpu"))
     history.seed(
         {"f": torch.zeros(BATCH), "b": torch.zeros(BATCH, dtype=torch.bool), "i": torch.zeros(BATCH, dtype=torch.long)},
-        {},
     )
     return expression_context(
         Frame(BATCH, ()),

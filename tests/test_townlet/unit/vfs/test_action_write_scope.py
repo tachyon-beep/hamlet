@@ -217,10 +217,10 @@ def test_transition_rule_skips_done_agents_at_depletion_and_cascade_phases(tmp_p
     env, step = _env(_compile(pack), num_agents=2)
     assert step(torch.tensor([env.action_ids["WAIT"], env.action_ids["END_LANE"]])).dones.tolist() == [False, True]
     live, dead = _read(env, "public_state")
-    meters_before = env.meters.clone()
+    meters_before = env.vfs_registry.agent_state().clone()
 
     step(torch.full((2,), _action_index(env, "WAIT"), dtype=torch.long))
 
     assert _read(env, "public_state") == [live + 1.0, dead]
-    assert torch.equal(env.meters[1], meters_before[1])  # a done agent's bars do not deplete either
-    assert not torch.equal(env.meters[0], meters_before[0])
+    assert torch.equal(env.vfs_registry.agent_state()[1], meters_before[1])  # a done agent's bars do not deplete either
+    assert not torch.equal(env.vfs_registry.agent_state()[0], meters_before[0])

@@ -88,7 +88,7 @@ def test_executor_uses_pre_action_availability_and_existing_closed_path(universe
     # Like a scheduled closure, unavailable INTERACT pays the generic attempt
     # depletion but does not run SHOP's +2 or register a successful interaction.
     assert env._action_executor.completed_slot.tolist() == [env.affordance_slots["SHOP"], -1, -1]
-    assert env.meters[:, env.meter_name_to_index["fuel"]].tolist() == [5.5, 3.5, 3.5]
+    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].tolist() == [5.5, 3.5, 3.5]
 
 
 def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
@@ -112,7 +112,7 @@ def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
 
     env._advance_physics(torch.full((3,), interact_id), ~env.dones, env._physical_reward)
     assert env._action_executor.completed_slot.tolist() == [-1, -1, -1]
-    assert env.meters[:, env.meter_name_to_index["fuel"]].tolist() == [3.5, 3.5, 3.5]
+    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].tolist() == [3.5, 3.5, 3.5]
 
 
 def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):

@@ -206,7 +206,14 @@ def test_sample_store_target_resolves_too() -> None:
 
 def _registry() -> VariableRegistry:
     mood = VariableDef(
-        id="mood", scope="agent", type="scalar", lifetime="episode", default=0.0, readable_by=["engine"], writable_by=["engine"]
+        bounds=None,
+        id="mood",
+        scope="agent",
+        type="scalar",
+        lifetime="episode",
+        default=0.0,
+        readable_by=["engine"],
+        writable_by=["engine"],
     )
     return VariableRegistry([mood], 3, torch.device("cpu"))
 

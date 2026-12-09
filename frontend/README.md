@@ -13,7 +13,8 @@ connects over WebSocket to a Townlet inference server and shows:
 
 ## Prerequisites
 
-- Node.js 20.19+ or 22.12+ (required by Vite 7). `.nvmrc` names Node 20 for `nvm use`; make
+- Node.js 20.19+ or 22.12+ (required by Vite; the `engines` field of `vite` in
+  `package-lock.json` is the authority). `.nvmrc` names Node 20 for `nvm use`; make
   sure the installed 20.x is 20.19 or later.
 - A running Townlet backend (see below).
 

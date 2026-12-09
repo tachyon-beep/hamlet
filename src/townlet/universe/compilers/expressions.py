@@ -47,6 +47,18 @@ class CheckedExpressions:
     levels: Mapping[str, Mapping[str, Expr]]
     commands: Mapping[str, tuple[CommandNode, ...]]
 
+    def target_types(self) -> dict[str, str]:
+        """The checked type of every expression ``spawn_effect`` target, by its authored key.
+
+        A command's type does not depend on the level that checked it (variable types are pack-wide).
+        """
+        types: dict[str, str] = {}
+        for exprs in (self.sites, *self.levels.values()):
+            for key, expr in exprs.items():
+                if key.endswith(".target"):
+                    types[key] = expr.type
+        return types
+
 
 def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, tuple[int, ...]]]:
     return [(v.id, v.scope, v.type, tuple(v.shape or ())) for v in raw.variables.declarations if v.scope != VariableScope.ITEM]

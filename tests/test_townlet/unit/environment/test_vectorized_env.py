@@ -200,12 +200,12 @@ class TestVectorizedHamletEnvInitialization:
 
         # Verify state tensors exist with correct shapes
         assert env.positions.shape == (num_agents, env.substrate.position_dim)
-        assert env.meters.shape == (num_agents, env.meter_count)
+        assert env.vfs_registry.agent_state().shape == (num_agents, env.meter_count)
         assert env.dones.shape == (num_agents,)
 
         # Verify tensors are on correct device
         assert env.positions.device == env.device
-        assert env.meters.device == env.device
+        assert env.vfs_registry.agent_state().device == env.device
 
     def test_init_sets_device_correctly(self, env_factory):
         """Should set device to CPU by default or use provided device."""
@@ -228,9 +228,9 @@ class TestVectorizedHamletEnvReset:
     def test_reset_initializes_meters_from_config(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
         start_manual_episode(env)
-        assert torch.all(env.meters >= 0.0)
-        assert torch.all(env.meters <= 1.0)
-        assert torch.all(env.meters[0] == env.meters[1])
+        assert torch.all(env.vfs_registry.agent_state() >= 0.0)
+        assert torch.all(env.vfs_registry.agent_state() <= 1.0)
+        assert torch.all(env.vfs_registry.agent_state()[0] == env.vfs_registry.agent_state()[1])
 
     def test_reset_clears_dones_flag(self, cpu_env_factory):
         env = cpu_env_factory(num_agents=2)
@@ -344,11 +344,11 @@ class TestVectorizedHamletEnvStep:
         env = cpu_env_factory(num_agents=2)
         _, step = start_manual_episode(env)
 
-        initial_meters = env.meters.clone()
+        initial_meters = env.vfs_registry.agent_state().clone()
         actions = torch.full((2,), 5, device=env.device, dtype=torch.long)
         step(actions)
 
-        assert not torch.allclose(env.meters, initial_meters)
+        assert not torch.allclose(env.vfs_registry.agent_state(), initial_meters)
 
     def test_step_executes_vtc_action_writes(self, compile_universe, test_config_pack_path, cpu_device, env_factory):
         universe = compile_universe(test_config_pack_path)
@@ -417,13 +417,13 @@ class TestVectorizedHamletEnvStep:
             torch.manual_seed(17)
             _, vtc_step = start_manual_episode(vtc_env)
             assert torch.equal(vtc_env.positions, control_env.positions)
-            assert torch.equal(vtc_env.meters, control_env.meters)
+            assert torch.equal(vtc_env.vfs_registry.agent_state(), control_env.vfs_registry.agent_state())
             assert torch.equal(vtc_env.dones, control_env.dones)
             assert torch.equal(vtc_env.step_counts, control_env.step_counts)
             assert vtc_env.global_tick == control_env.global_tick
             assert vtc_env.time_of_day == control_env.time_of_day
             energy_idx = control_env.meter_name_to_index["energy"]
-            assert (control_env.meters[:, energy_idx] == 0.5).all()
+            assert (control_env.vfs_registry.agent_state()[:, energy_idx] == 0.5).all()
 
             action_id = control_env.action_ids[action_name]
             assert vtc_env.action_ids[action_name] == action_id
@@ -435,7 +435,7 @@ class TestVectorizedHamletEnvStep:
             result = vtc_step(actions)
             vtc_rewards, vtc_dones = result.rewards, result.dones
 
-            energy_delta = vtc_env.meters[:, energy_idx] - control_env.meters[:, energy_idx]
+            energy_delta = vtc_env.vfs_registry.agent_state()[:, energy_idx] - control_env.vfs_registry.agent_state()[:, energy_idx]
             assert torch.allclose(energy_delta, torch.full_like(energy_delta, 0.13), atol=1e-6), level_name
             assert torch.all(torch.isfinite(control_rewards)).item(), level_name
             assert torch.all(torch.isfinite(vtc_rewards)).item(), level_name
@@ -537,8 +537,7 @@ class TestVFSWriteBackLoudness:
 
         state = VTCTransitionState(
             vfs_state={"__definitely_not_a_registered_variable__": torch.zeros(env.num_agents)},
-            attempted_vfs_targets=frozenset({"__definitely_not_a_registered_variable__"}),
-            bars_state={},
+            written_targets=frozenset({"__definitely_not_a_registered_variable__"}),
         )
 
         with pytest.raises(KeyError, match=r"__definitely_not_a_registered_variable__"):
@@ -930,6 +929,8 @@ class TestHandleInteractions:
         from townlet.world.affordance_layout import AffordanceLayout
 
         calls = []
+        # The agent state the engine writes in place; the registry stub serves this tensor.
+        state = torch.tensor([[0.0, 0.0]])
 
         class Substrate:
             @staticmethod
@@ -947,7 +948,6 @@ class TestHandleInteractions:
             @staticmethod
             def apply_vtc_multi_tick_effects(
                 *,
-                meters,
                 affordance_name,
                 current_tick,
                 agent_mask,
@@ -955,10 +955,12 @@ class TestHandleInteractions:
             ):
                 assert affordance_name == "REST"
                 calls.append((current_tick, agent_mask.clone(), completion_mask.clone()))
-                updated = meters.clone()
-                updated[agent_mask, 0] += 0.1
-                updated[completion_mask, 1] += 0.2
-                return updated
+                state[agent_mask, 0] += 0.1
+                state[completion_mask, 1] += 0.2
+
+        class RegistryStub:
+            def agent_state(self):
+                return state
 
         class EnvStub:
             enable_temporal_mechanics = True
@@ -973,7 +975,7 @@ class TestHandleInteractions:
 
             def __init__(self):
                 self.positions = torch.tensor([[1, 1]])
-                self.meters = torch.tensor([[0.0, 0.0]])
+                self.vfs_registry = RegistryStub()
                 self.interaction_progress = torch.tensor([0])
                 self.last_interaction_affordance = [None]
                 self.last_interaction_position = torch.zeros((1, 2), dtype=torch.long)
@@ -999,7 +1001,7 @@ class TestHandleInteractions:
         assert executor._handle_interactions(torch.tensor([True])) == {0: "REST"}
         assert env.interaction_progress[0] == 0
         assert env.last_interaction_affordance[0] is None
-        assert torch.allclose(env.meters, torch.tensor([[0.2, 0.2]]))
+        assert torch.allclose(env.vfs_registry.agent_state(), torch.tensor([[0.2, 0.2]]))
         assert calls[0][0] == 0
         assert calls[0][2].item() is False
         assert calls[1][0] == 1
@@ -1052,13 +1054,13 @@ class TestCustomActionExecution:
         )
         env = env_factory(universe=universe, level_name="L1_full_observability", num_agents=2, device_override=cpu_device)
         start_manual_episode(env)
-        env.meters.fill_(0.5)
+        env.vfs_registry.agent_state().fill_(0.5)
 
-        before = env.meters.clone()
+        before = env.vfs_registry.agent_state().clone()
         actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long, device=env.device)
         env._execute_actions(actions)
 
-        assert torch.allclose(env.meters, before)
+        assert torch.allclose(env.vfs_registry.agent_state(), before)
 
     def test_action_id_lookup_returns_int_or_none(self, cpu_env_factory):
         """action_ids lookup returns int for valid actions, None otherwise."""

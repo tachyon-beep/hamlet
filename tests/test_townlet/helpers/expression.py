@@ -88,7 +88,7 @@ def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
         item_profiles={},
     )
     return evaluator.evaluate_global_profile(
-        profile, bars, vfs_state, *args, frame=Frame(worlds, ()), namespace=namespace, read_context=GLOBAL_EXPRESSION, **kwargs
+        profile, {**vfs_state, **bars}, *args, frame=Frame(worlds, ()), namespace=namespace, read_context=GLOBAL_EXPRESSION, **kwargs
     )
 
 

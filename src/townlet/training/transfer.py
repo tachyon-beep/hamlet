@@ -175,7 +175,7 @@ def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
         checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
     _validate_native_tree(checkpoint)
     boundary = _validate_source(checkpoint, run_id=run_id)
-    fields = {"primary_level", "action_dim", "meter_count"}
+    fields = {"primary_level", "action_dim", "agent_state_names"}
     header = {k: v for k, v in checkpoint.items() if k in fields or k.endswith("_hash")}
     header["execution_identity"] = checkpoint["native_boundary"]["world_state"]["execution_identity"]
     projection = (header, checkpoint["population_state"]["q_network"], boundary.checkpoint_sequence, boundary.next_episode)

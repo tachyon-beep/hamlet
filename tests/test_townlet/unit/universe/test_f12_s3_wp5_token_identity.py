@@ -493,13 +493,21 @@ def test_affordance_identity_extraction_refusal_is_located_at_the_affordance(tmp
     pack = _pack(tmp_path, token_brain=False)
     _twin_effects(pack)
 
+    # A nested spawn chain is unrepresentable in the fixed-width identity. (`target: "self"` used to
+    # serve here; it binds no entity in an affordance interaction and now refuses earlier, at the command.)
+    def chain(payload: dict[str, Any]) -> None:
+        regen = next(entry for entry in payload["effects"]["effect_definitions"] if entry["id"] == "regen")
+        regen["on_spawn"] = [{"spawn_effect": "second_wind", "target": "target", "intensity": 1.0}]
+
+    _edit(pack / "effects.yaml", chain)
+
     def mutate(payload: dict[str, Any]) -> None:
         sleep = next(entry for entry in payload["affordances"]["affordances"] if entry["name"] == "SLEEP")
-        sleep["interactions"]["on_start"] = [{"spawn_effect": "regen", "target": "self", "intensity": 1.0}]
+        sleep["interactions"]["on_start"] = [{"spawn_effect": "regen", "target": "target", "intensity": 1.0}]
 
     affordances_yaml = pack / "levels" / LEVEL / "affordances.yaml"
     _edit(affordances_yaml, mutate)
     message = _refusal(pack)
     assert "[TOKEN-SPEC]" in message
     assert f"{affordances_yaml}:{_line_of(affordances_yaml, 'name: SLEEP')} - Affordance 'SLEEP'" in message
-    assert "spawn_effect target" in message
+    assert "nested spawn_effect chain regen -> second_wind" in message

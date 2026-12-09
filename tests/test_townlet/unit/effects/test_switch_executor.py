@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -26,12 +27,12 @@ def test_switch_executes_matching_case():
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(switch_node)
 
-    context = ExecutionContext(target_index=0, bars={"energy": torch.tensor([0.0])})
+    context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.tensor([0.0])})[0])
     executor = CommandExecutor()
 
     executor.execute(compiled, context)
 
-    assert torch.allclose(context.bars["energy"], torch.tensor([5.0]))
+    assert torch.allclose(context.vfs_registry.get("energy", reader="engine"), torch.tensor([5.0]))
 
 
 def test_switch_executes_default_when_no_match():
@@ -47,9 +48,9 @@ def test_switch_executes_default_when_no_match():
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(switch_node)
 
-    context = ExecutionContext(target_index=0, bars={"energy": torch.tensor([0.0])})
+    context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.tensor([0.0])})[0])
     executor = CommandExecutor()
 
     executor.execute(compiled, context)
 
-    assert torch.allclose(context.bars["energy"], torch.tensor([7.0]))
+    assert torch.allclose(context.vfs_registry.get("energy", reader="engine"), torch.tensor([7.0]))

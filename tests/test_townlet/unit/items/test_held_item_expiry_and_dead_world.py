@@ -80,7 +80,7 @@ def test_an_item_that_expires_while_held_leaves_its_slot_and_using_the_slot_is_h
     assert not env.get_action_masks()[1, use]
     with pytest.raises(ValueError, match="manual actions must be legal"):
         step(torch.tensor([wait, use]))
-    assert not env.item_handler.handle_use_slot_action(agent_idx=1, slot_idx=slot, current_tick=env.global_tick, meters=env.meters)
+    assert not env.item_handler.handle_use_slot_action(agent_idx=1, slot_idx=slot, current_tick=env.global_tick)
     step(torch.tensor([wait, wait]))
 
 
@@ -113,7 +113,7 @@ def test_a_done_worlds_respawn_timers_do_not_fire() -> None:
     assert timers[0] and timers[0] == timers[1]  # the pack's periodic rules armed both worlds alike
 
     due = max(timers[0].values())
-    manager.process_respawns(due, bars=env.bars, live=live)
+    manager.process_respawns(due, live=live)
     assert manager.worlds[0].respawn_timers == timers[0]
     assert list(manager.items_in_world(0)) == []
     assert manager.worlds[1].respawn_timers != timers[1]

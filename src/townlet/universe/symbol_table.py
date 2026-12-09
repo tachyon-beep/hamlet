@@ -24,7 +24,7 @@ class UniverseSymbolTable:
     """Stores registered entities for cross-stage validation.
 
     Meter bars and non-item variables share one runtime state namespace (the VTC
-    merges ``bars_state`` into ``vfs_state`` by bare name), so the collision between
+    holds meters in the registry state by bare name), so the collision between
     them is refused where both vocabularies are first visible together:
     ``validation.references.build_symbol_table``, which also holds the two origins.
     """

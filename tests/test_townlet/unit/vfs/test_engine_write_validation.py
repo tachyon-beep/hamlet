@@ -119,7 +119,7 @@ def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
 
 def _variable(**fields: Any) -> VariableDef:
     base: dict[str, Any] = dict(scope="global", lifetime="episode", readable_by=["engine"], writable_by=["engine"], default=None)
-    return VariableDef(**{**base, **fields})
+    return VariableDef(bounds=None, **{**base, **fields})
 
 
 # --- V11: the registry validates engine writes the way set() does (probe2 D) -------------
