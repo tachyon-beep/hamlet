@@ -107,10 +107,11 @@ def test_transition_runner_executes_bounds_clamps_in_clamp_and_validate_phase() 
         draws=VFSRandomness(
             context=VFSWorldContext(training_seed=0, world_ids=("bounds-west", "bounds-east"), world_episode_seqs=(0, 0))
         ).instant(tick=0, device=torch.device("cpu")),
+        interactions=None,
     )
 
     # A phase the rules are not scheduled for leaves the out-of-bounds value alone.
-    untouched = runner.run_phases(("apply_passive_depletion",), context)
+    untouched = runner.run_phases(("tick",), context)
     assert untouched.bars_state["energy"].tolist() == pytest.approx([1.7, -0.3])
 
     clamped = runner.run_phases(("clamp_and_validate",), context)

@@ -69,7 +69,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta", **fields: Any) -> dict[str, Any]:
     write = {"variable_id": variable_id, "expression": expression, "composition": composition, "condition": None}
     write.update({"clamp": fields.pop("clamp", None), "effect": None})
-    rule = {"id": "r", "phase": fields.pop("phase", "apply_transition_rules"), "condition": fields.pop("condition", None)}
+    rule = {"id": "r", "phase": fields.pop("phase", "after_effects"), "condition": fields.pop("condition", None)}
     assert not fields, fields
     rule["writes"] = [write]
     return rule
@@ -81,7 +81,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "overwrite",
         "expression": expression,
         "condition": None,
         "composition": composition,
-        "phase": "apply_completion_bonuses",
+        "phase": "after_completions",
         "priority": 0,
         "clamp": clamp,
         "telemetry_label": "w",
@@ -104,7 +104,7 @@ def _pack(
         variables["variables"]["declarations"] += declarations
         _dump(pack / "variables.yaml", variables)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
+        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
     if writes is not None:
         actions = _yaml(pack / "actions.yaml")
         advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
@@ -189,7 +189,7 @@ def test_a_meter_rule_at_the_deleted_phase_refuses_at_its_line(tmp_path: Path) -
     (issue,) = refusal.issues
     assert "unknown phase 'evaluate_terminal_conditions'" in issue.message
     assert "schedule the write at 'clamp_and_validate' or earlier" in issue.message
-    assert issue.location == f"{pack / 'transition_rules.yaml'}:{_line_of(pack / 'transition_rules.yaml', 'id: r')}"
+    assert issue.location == f"{pack / 'rules.yaml'}:{_line_of(pack / 'rules.yaml', 'id: r')}"
 
 
 def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: Path) -> None:
@@ -277,7 +277,7 @@ def test_a_per_row_value_into_a_vector_target_refuses_in_both_programs(tmp_path:
         path, needle = pack / "actions.yaml", "name: ADVANCE"
     else:
         pack = _pack(tmp_path, WITNESS, declarations=_VECTORS, rules=[_rule("vec", expression, composition="overwrite")])
-        path, needle = pack / "transition_rules.yaml", "id: r"
+        path, needle = pack / "rules.yaml", "id: r"
     refusal = _refusal(pack, WITNESS_LEVEL)
     (issue,) = refusal.issues
     assert issue.code == "VTC-WRITE-TYPE"
@@ -316,7 +316,7 @@ def test_clamp_on_a_bool_or_reference_target_refuses_at_compile(
     else:
         rule = _rule(target, expression, composition="overwrite", clamp=[0.0, 0.5])
         pack = _pack(tmp_path, WITNESS, declarations=_FLAGS, rules=[rule])
-        path, needle = pack / "transition_rules.yaml", "id: r"
+        path, needle = pack / "rules.yaml", "id: r"
     refusal = _refusal(pack, WITNESS_LEVEL)
     (issue,) = refusal.issues
     assert issue.code == "VTC-WRITE-TYPE"

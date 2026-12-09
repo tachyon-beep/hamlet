@@ -15,7 +15,7 @@ actions:
       expression: '0.0'
       condition: null
       composition: overwrite
-      phase: apply_action_effects
+      phase: after_interactions
       priority: 0
       clamp: null
       telemetry_label: end_lane

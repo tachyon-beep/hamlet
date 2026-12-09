@@ -33,7 +33,8 @@ expression-variable route:
 | consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | meter bounds (`fraction`) |
 |---|---|---|---|---|---|
 | global / agent variable expression | yes | yes (agent-scope variables; a global expression has no agent axis) | yes, counter-based, one draw per element | agent variable expression only | yes |
-| action write, transition rule | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
+| action write | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
+| transition rule | no | no | yes, counter-based, one draw per element of the target's rows | yes, at `resolve_affordance_access_and_occupancy` or later (an earlier phase refuses) | no |
 | effect or interaction pipeline | no | yes | yes, the world's stream | no | no |
 | item spawn predicate | no | no | no | no | no |
 
@@ -171,7 +172,8 @@ base with a whole exponent takes the exponent's parity as its sign. The special 
 `pow`'s: a negative base with a fractional exponent is NaN; `0 ** b` is `0` for `b > 0`, `1` for
 `b == 0` and `inf` for `b < 0`, signed by an odd exponent on `-0.0`; `a ** 0` and `1 ** b` are
 `1`, even for NaN; infinite operands follow IEEE `pow`; a NaN operand otherwise gives NaN.
-`int ** int` stays an exact integer. For an exponential, write `exp(x)`, not `2.718281828 ** x`.
+A NaN or infinite result marks its row as outside the domain (see
+[World axis](#world-axis)). `int ** int` stays an exact integer. For an exponential, write `exp(x)`, not `2.718281828 ** x`.
 
 **Examples:**
 ```
@@ -376,12 +378,43 @@ indexing is not part of the language. Read a vector element with `gather(x, i)`.
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
 index, integer remainder by zero, non-positive phase period, negative
 `in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
-number, or `exp` that overflows marks only its own lane. A site raises an expression domain
-error only when a marked value is selected and used in a live world. For example,
-`if slot < 3 then gather(weights, slot) else 0.0` discards the invalid read in
+number, or a float result that is not finite marks only its own lane. A site raises an
+expression domain error only when a marked value is selected and used in a live world (one
+whose agent is not done). A done world's frozen state may mark its row and never raises; an
+expression variable's marked row in a done world keeps its current value, so the mark is
+never stored or published.
+For example, `if slot < 3 then gather(weights, slot) else 0.0` discards the invalid read in
 worlds whose non-negative index is 3 or more, and `where(x > 0.0, log(x), 0.0)` never
-raises. The total functions (`sin`, `cos`, `floor`, `ceil`, `round`, `sign`, `lerp`,
-`step`, `xor`) mark nothing of their own; a marked argument stays marked through them.
+raises.
+
+`and` and `or` select the same way, in either operand order. On a row where either operand
+is an unmarked false, `a and b` is false and unmarked; on a row where either operand is an
+unmarked true, `a or b` is true and unmarked. On any other row a mark on either operand
+propagates. So `x > 0.0 and 1.0 / x > 0.5` and `1.0 / x > 0.5 and x > 0.0` are both guards
+and never raise where `x` is 0, while `true and P` and `false or P` carry `P`'s mark.
+
+**Overflow is a domain error.** Values are float32. An operator (`+ - * / % **`) or a
+function whose float result is infinite or NaN (`1e30 * 1e30`, `1.0 / 0.0`, `x - x` on
+infinities, `exp(100.0)`, a `sum` past about 3.4e38) marks its row, like an invalid index,
+whatever its operands were: the check is on the result, not on how it arose. A function's
+own stated domain (`log` of a number that is not positive, `sqrt` of a negative number)
+marks its row even where the result would be finite. In a live world a marked value raises
+at its site, naming the site and the world; in a drive term that is a
+`NonFiniteRewardError` naming the term; `where`, `if`, `and` and `or` can select it away. A
+float literal beyond the float32 range (`1e39`) is refused at compile. Integer arithmetic is
+exact within 64 bits and wraps silently beyond them. So every function is total on finite
+input (`sin`, `cos`, `floor`, `ceil`, `round`, `sign`, `lerp`, `step`, `xor` mark nothing
+else): an expression never hands it an unmarked infinity or NaN, and a marked argument stays
+marked through it.
+
+A write that composes into current state follows the same rule. An action write or
+transition rule with `additive_delta` (`current + value`), `multiplicative_modifier`
+(`current * value`), `min` or `max` computes outside its expression; where that result is
+infinite or NaN on a row the write commits, the write raises before any `clamp`, naming the
+rule (or action), its composition and its target, and nothing is stored. `overwrite`,
+`last_write_wins`, `priority_write` and `clamp` store the expression's own value, which is
+already checked at the write's expression site. So a composed write never stores an infinity
+or a NaN for a later reader to be blamed for.
 
 ### Function Calls
 
@@ -407,7 +440,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-63 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+64 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(bar.slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -431,7 +464,7 @@ Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)
 | `exp(x)` | float | `e ** x` in float32. Outside its domain where the result is not finite (overflow or a NaN argument). | — |
 | `floor(x)` | int for an int argument (returned unchanged), else float | The largest whole number `<= x`. | — |
 | `fraction(bar.METER)` | float | The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. The argument must be a meter path. | the declared meter bounds on the context |
-| `lerp(a, b, t)` | float | `a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates. | — |
+| `lerp(a, b, t)` | float | `a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates. `t = 0` yields `a` exactly; `t = 1` yields `a + (b - a)`, which may differ from `b` by rounding (by at most two float32 ulps of the larger of `\|a\|` and `\|b\|`). | — |
 | `log(x)` | float | Natural logarithm in float32. Outside its domain where `x <= 0` (or NaN). | — |
 | `max(a, b)` | int when every argument is int, else float | Element-wise maximum of two numbers. | — |
 | `min(a, b)` | int when every argument is int, else float | Element-wise minimum of two numbers. | — |
@@ -519,10 +552,11 @@ Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); th
 
 ### Affordance
 
-The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions and in effect pipelines; a transition write or rule and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. Only an agent variable expression is served them; it is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
+The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affordance`) read the agent and affordance positions and the level substrate the engine threads into the context, and measure with the substrate's declared distance metric and boundary: the shortest path around a `wrap` axis, world units on a continuous substrate. They take no metric argument; a call that passes one refuses at compile. They are one value per agent, so in a variable expression they belong to an `agent`-scope variable (a global expression has no agent axis and refuses, naming `scope: agent`). The environment lays out affordances and positions before the instant-0 evaluation at `reset()`, so `distance_to_affordance("EAT")` is live in the first observation. They are served in global and agent variable expressions, drive terms, an affordance's commands, `available_when` and `requires`, item commands (`on_pickup`, `on_use`, `on_drop` and custom verbs) and effect pipelines, each in its own world, with the positions after this step's movement; a transition write or rule, an action's `when`, a terminal and a spawn predicate are handed no positions and refuse, naming the expression-variable route (declare the distance as an agent expression variable and read it by name). `completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. The name is a literal: an affordance the pack does not declare, or one a level does not deploy, refuses at compile at the expression's line. A geometry function on an aspatial substrate, which has no positions, refuses too; `completed` and `interacted` are served there.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
+| `acted("NAME")` | bool | True in a world that acted with the named action this step: the action was chosen, the world was live on entry, and the action was legal at entry. False at reset. | this step's actions on the context |
 | `completed("NAME")` | bool | True in a world whose interaction with the named deployed affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset. | this step's interactions on the context |
 | `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. | agent and affordance positions on the context |
 | `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). The affordance must be deployed (refused at compile otherwise). | agent and affordance positions on the context |
@@ -585,6 +619,9 @@ bar.energy + 1 # Type: float (bar.energy is float, promotes 1 to 1.0)
 **Logical operators** (`and`, `or`, `not`):
 - Operands must be `bool`
 - Returns `bool`
+- Both operands are evaluated (evaluation is eager), but an unmarked false operand decides
+  `and` and an unmarked true operand decides `or`, on either side, discarding the other
+  operand's domain mark (see [World axis](#world-axis))
 
 **Conditional expressions** (`if-then-else`):
 - Condition must be `bool`

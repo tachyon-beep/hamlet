@@ -52,3 +52,35 @@ def select_poison(condition: Typed, yes: torch.Tensor | None, no: torch.Tensor |
     else:
         selected = torch.where(condition.value, yes, no)
     return union_poison((condition.poison, selected))
+
+
+def nonfinite_rows(value: torch.Tensor, rank: int) -> torch.Tensor | None:
+    """The rows of a computed float value holding an infinity or a NaN, or None for an exact type.
+
+    Arithmetic that overflows (``1e30 * 1e30``), divides by zero, or cancels infinities is
+    outside the domain on that row, like an invalid index: the row is marked, and raises only
+    when the value is used in a live world.
+    """
+    if not value.is_floating_point():
+        return None
+    bad = ~value.isfinite()
+    if rank:
+        bad = bad.flatten(start_dim=bad.ndim - rank).any(dim=-1)
+    return bad
+
+
+def require_finite_written(value: torch.Tensor, written: torch.Tensor, *, site: str) -> None:
+    """Raise when a composed write leaves a non-finite float in a written row.
+
+    A write that composes into current state (``current + value``, ``current * value``,
+    ``min``/``max``) computes outside the checked expression, so it follows the operator
+    rule here: a float result that is infinite or NaN is outside the domain. Only the rows
+    the write commits (``written``, broadcast over ``value``'s trailing axes) count; the
+    error names the writing site and the worlds.
+    """
+    if not value.is_floating_point():
+        return
+    bad = ~value.isfinite() & written
+    worlds = bad.reshape(bad.shape[0], -1).any(dim=1).nonzero().flatten().tolist()
+    if worlds:
+        raise ExpressionDomainError(site, tuple(worlds))

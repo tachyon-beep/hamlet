@@ -79,7 +79,7 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None) -
 
 
 def _rule(rule_id: str, writes: list[dict], *, condition: str | None = None) -> dict:
-    return {"id": rule_id, "phase": "apply_transition_rules", "condition": condition, "writes": writes}
+    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": writes}
 
 
 def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None = None, name: str = "pack") -> Path:
@@ -90,9 +90,7 @@ def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None 
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(
-            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
-        )
+        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
     return pack
 
 

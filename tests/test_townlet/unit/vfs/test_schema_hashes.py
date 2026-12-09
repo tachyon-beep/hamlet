@@ -226,7 +226,7 @@ def test_action_schema_hash_changes_when_mask_or_writes_change() -> None:
                 "expression": "energy + 0.2",
                 "condition": None,
                 "composition": "additive_delta",
-                "phase": "apply_action_effects",
+                "phase": "after_interactions",
                 "priority": 0,
                 "clamp": None,
                 "telemetry_label": "gain",
@@ -377,7 +377,7 @@ def test_transition_graph_hash_binds_transition_rules() -> None:
             [
                 {
                     "id": "seen_stealing_damages_reputation",
-                    "phase": "apply_transition_rules",
+                    "phase": "after_effects",
                     "condition": "was_observed and chosen_action == 7",
                     "writes": [
                         {

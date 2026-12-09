@@ -28,7 +28,7 @@ from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import NormalizationSpec
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import InteractionSlots
+from townlet.world.expression.context import ActionsTaken, InteractionSlots
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.history import TemporalHistory
@@ -71,6 +71,7 @@ def _columns() -> dict[str, torch.Tensor]:
         "affordance": uniform(0.0, 8.0, 1, 2),
         "completed": integers(-1, 1),
         "interacted": integers(-1, 1),
+        "acted": integers(-1, 1),
         "draw_key": integers(-(2**62), 2**62),
     }
     for lag in range(1, HISTORY_DEPTH):
@@ -80,8 +81,10 @@ def _columns() -> dict[str, torch.Tensor]:
     return columns
 
 
-def _evaluator(expression: str, device: torch.device):
-    """A batched evaluation of ``expression`` over the per-row columns.
+def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
+    """A batched evaluation of ``expression`` over the per-row columns: its value, or with
+    ``marks`` its per-row domain marks. Nothing raises, so a row outside the domain (``**`` of a
+    negative base and a fractional exponent is NaN) still has its bits compared.
 
     History is seeded with the oldest column (``f_3``), then commits ``f_2`` and ``f_1``
     (live in every row), so ``lag(x, n)`` reads ``x_n``; ``ema`` must see its first
@@ -114,11 +117,19 @@ def _evaluator(expression: str, device: torch.device):
             draws=draws.stream("probe", (worlds,)),
             substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", False, blocked=()),
             meter_bounds={"f": (torch.tensor(-4.0, device=device), torch.tensor(4.0, device=device))},
-            interactions=InteractionSlots(columns["completed"], columns["interacted"], {"WORK": 0}),
+            interactions=InteractionSlots(
+                columns["completed"], columns["interacted"], {"WORK": 0}, ActionsTaken(columns["acted"], {"WAIT": 0, "WORK": 1})
+            ),
         )
-        return Evaluator(context.frame, context).settled(ast)
+        result = Evaluator(context.frame, context).evaluate(ast)
+        assert isinstance(result.value, torch.Tensor)
+        if not marks:
+            return context.frame.settle(result.value, result.rank)
+        if result.poison is None:
+            return torch.zeros(context.frame.shape, dtype=torch.bool, device=device)
+        return context.frame.settle(result.poison, 0)
 
-    evaluate.__name__ = expression
+    evaluate.__name__ = f"{expression} (domain marks)" if marks else expression
     return evaluate
 
 
@@ -200,7 +211,11 @@ EXPRESSIONS = sorted({*CASES.values(), *MIXED_CASES.values(), *FLOAT_CASES.value
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("expression", EXPRESSIONS)
 def test_every_expression_is_row_pure(expression: str, device: torch.device) -> None:
-    failures = batch_variant_rows(_evaluator(expression, device), _columns(), device=device)
+    columns = _columns()
+    failures = [
+        *batch_variant_rows(_evaluator(expression, device), columns, device=device),
+        *batch_variant_rows(_evaluator(expression, device, marks=True), columns, device=device),
+    ]
     assert not failures, f"{len(failures)} batch-variant rows, first: {failures[:3]}"
 
 

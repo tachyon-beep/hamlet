@@ -10,7 +10,9 @@ import torch
 if TYPE_CHECKING:
     from townlet.items.inventory import InventoryState
     from townlet.items.manager import ItemManager
+    from townlet.substrate.base import SpatialSubstrate
     from townlet.vfs.registry import VariableRegistry
+    from townlet.world.affordance_layout import AffordanceLayout
 
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -35,7 +37,10 @@ class ItemActionHandler:
         vfs_registry: VariableRegistry,
         meter_name_to_index: dict[str, int],
         effect_manager: Any | None = None,
-        agent_positions: Callable[[], torch.Tensor] | None = None,
+        *,
+        agent_positions: Callable[[], torch.Tensor],
+        affordance_layout: Callable[[], AffordanceLayout],
+        substrate: SpatialSubstrate,
     ) -> None:
         """Initialize action handler.
 
@@ -45,7 +50,10 @@ class ItemActionHandler:
             vfs_registry: VFS registry for Effects context
             meter_name_to_index: Bar name to index mapping
             agent_positions: The env's current agent positions, read when a command runs
-                (a carried item is at its holder's position, e.g. `spawn_item position: self`)
+                (after this step's movement; a carried item is at its holder's position, e.g.
+                `spawn_item position: self`)
+            affordance_layout: The env's affordance layout, read when a command runs
+            substrate: The level substrate, whose declared metric the position functions use
         """
         self.manager = manager
         self.inventory: InventoryState = manager.inventory
@@ -54,6 +62,8 @@ class ItemActionHandler:
         self.meter_name_to_index = meter_name_to_index
         self.effect_manager = effect_manager or NullEffectManager()
         self.agent_positions = agent_positions
+        self.affordance_layout = affordance_layout
+        self.substrate = substrate
         # Cache custom verb specs for masking/dispatch
         self.custom_action_specs = {
             name: (item_type, scope, command_name) for name, item_type, scope, command_name in manager.get_custom_action_specs()
@@ -115,7 +125,9 @@ class ItemActionHandler:
             item_manager=self.manager,
             scheduler=getattr(self.effect_manager, "scheduler", None),
             current_tick=current_tick or 0,
-            agent_positions=None if self.agent_positions is None else self.agent_positions(),
+            agent_positions=self.agent_positions(),
+            affordance_layout=self.affordance_layout(),
+            substrate=self.substrate,
         )
 
         # Execute all commands
@@ -234,7 +246,9 @@ class ItemActionHandler:
             item_manager=self.manager,
             scheduler=getattr(self.effect_manager, "scheduler", None),
             current_tick=current_tick,
-            agent_positions=None if self.agent_positions is None else self.agent_positions(),
+            agent_positions=self.agent_positions(),
+            affordance_layout=self.affordance_layout(),
+            substrate=self.substrate,
         )
 
         for command in commands:

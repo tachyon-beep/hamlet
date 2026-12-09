@@ -19,10 +19,10 @@ from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.presentation_config import PresentationConfig
+from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 from townlet.config.terminals_config import TerminalsConfig
-from townlet.config.transition_rules_config import TransitionRulesConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.families import CustomActionLabels, FamilyValues, OptionalConfig, RequiredConfig, scope_values, typed_decl
@@ -39,6 +39,7 @@ class CurriculumLevel:
     arena = OptionalConfig("arena", ArenaConfig)
     bars = RequiredConfig("bars", BarsV2Config)
     affordances = RequiredConfig("affordances", AffordancesV2Config)
+    rules = OptionalConfig("rules", RulesConfig)
     terminals = OptionalConfig("terminals", TerminalsConfig)
     drive = RequiredConfig("drive", DriveConfig)
     learner = RequiredConfig("learner", LearnerConfig)
@@ -70,7 +71,6 @@ class RawConfigsV21:
     presentation = OptionalConfig("presentation", PresentationConfig)
     _items = OptionalConfig("items", ItemsCatalogConfig)
     _labels = OptionalConfig("action_labels", CustomActionLabels)
-    _rules = OptionalConfig("transition_rules", TransitionRulesConfig)
 
     @property
     def items(self) -> ItemsCatalogConfig | None:
@@ -82,10 +82,6 @@ class RawConfigsV21:
     @property
     def action_label_overrides(self) -> dict[int, str] | None:
         return self._labels.custom if self._labels is not None else None
-
-    @property
-    def transition_rules(self) -> tuple[dict[str, object], ...]:
-        return self._rules.rule_sources() if self._rules is not None else ()
 
     def brain_for_level(self, level: CurriculumLevel) -> BrainConfig:
         brain = self.brain if level.brain is None else level.brain

@@ -44,7 +44,7 @@ def test_compile_vtc_interaction_progress_emits_progress_and_completion_rules() 
     assert completion_rule.target_affordance_id == "Job"
     assert completion_rule.variable_id == "affordance.Job.completed"
     assert completion_rule.expression == "interaction_progress >= 4"
-    assert completion_rule.phase == "apply_completion_bonuses"
+    assert completion_rule.phase == "after_completions"
     assert completion_rule.composition == "event"
     assert completion_rule.duration_ticks == 4
     assert completion_rule.telemetry_label == "interaction_completion_bonus:Job"

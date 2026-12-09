@@ -34,7 +34,7 @@ def test_compile_vtc_threshold_cascades_emits_threshold_delta_rule_metadata() ->
     assert rule.condition == "bar.satiation < 0.3"
     assert rule.expression == "-0.006 * ((0.3 - bar.satiation) / 0.3)"
     assert rule.composition == "additive_delta"
-    assert rule.phase == "apply_threshold_cascades"
+    assert rule.phase == "after_tick"
     assert rule.clamp == (0.0, 1.0)
 
 

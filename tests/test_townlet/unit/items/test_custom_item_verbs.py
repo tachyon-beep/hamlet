@@ -3,6 +3,7 @@
 import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet._fixtures.spatial import no_position_reads
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemCustomCommand,
@@ -100,6 +101,7 @@ def test_custom_item_verbs_masking_and_dispatch():
         command_executor=executor,
         vfs_registry=vfs_registry,
         meter_name_to_index={"energy": 0},
+        **no_position_reads(manager.num_worlds),
     )
 
     local_action = build_item_command_action_name("tool", "OPEN", "local")

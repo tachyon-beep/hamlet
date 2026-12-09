@@ -26,8 +26,8 @@ SITES = {
     "item": "items.yaml",
     "variable": "variables.yaml",
     "action": "actions.yaml",
-    "rule": "transition_rules.yaml",
-    "rule_write": "transition_rules.yaml",
+    "rule": "rules.yaml",
+    "rule_write": "rules.yaml",
 }
 INVALID_LITERAL = "one_hot(0, 1) == one_hot(0, 2)"
 
@@ -47,21 +47,21 @@ def _with_expression(pack, site, expression):
         document["items"]["item_types"][0]["interactions"]["on_use"].append(command)
     elif site == "action":
         document["actions"]["custom_actions"][0]["writes"] = [
-            {**write, "condition": expression, "phase": "apply_action_effects", "priority": 0, "telemetry_label": "witness"}
+            {**write, "condition": expression, "phase": "after_interactions", "priority": 0, "telemetry_label": "witness"}
         ]
     elif site in {"rule", "rule_write"}:
         document = {
             "version": "1.0",
-            "transition_rules": [
+            "rules": [
                 {
                     "id": "witness",
-                    "phase": "apply_transition_rules",
+                    "phase": "after_effects",
                     "condition": expression if site == "rule" else None,
                     "writes": [{**write, "effect": None, "condition": expression if site == "rule_write" else None}],
                 }
             ],
         }
-        document = {"transition_rules": document}
+        document = {"rules": document}
     else:
         document["variables"]["declarations"].append(
             dict(
@@ -237,10 +237,10 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
     }
     rules = {
         "version": "1.0",
-        "transition_rules": [
+        "rules": [
             {
                 "id": "second_in_schedule",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "priority": 2,
                 "condition": "bar.energy > 0.0",
                 "writes": [
@@ -250,14 +250,14 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
             },
             {
                 "id": "first_in_schedule",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "priority": 1,
                 "condition": None,
                 "writes": [{**write, "expression": "0.0", "condition": "bar.energy < 0.5"}],
             },
         ],
     }
-    (pack / SITES["rule"]).write_text(yaml.safe_dump({"transition_rules": rules}, sort_keys=False))
+    (pack / SITES["rule"]).write_text(yaml.safe_dump({"rules": rules}, sort_keys=False))
 
     cold = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     warm = CompiledUniverse.from_dict(cold.to_dict())

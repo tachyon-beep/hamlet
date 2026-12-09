@@ -368,11 +368,28 @@ def test_the_row_cases_cover_every_new_function() -> None:
     assert {case.split()[0] for case in ROW_CASES} == set(NEW)
 
 
+def _values(expression: str, device: torch.device):
+    """The batched value of ``expression``, whatever rows it marks: the special values are
+    outside the domain (a non-finite result marks its row), but the kernel must still be
+    row-pure on them."""
+    ast = ExpressionParser().parse(expression)
+
+    def run(columns: dict[str, torch.Tensor]) -> torch.Tensor:
+        worlds = next(iter(columns.values())).shape[0]
+        context = expression_context(Frame(worlds, ()), bars={}, vfs=columns, temporal={}, device=device)
+        result = Evaluator(context.frame, context).evaluate(ast)
+        assert isinstance(result.value, torch.Tensor)
+        return context.frame.settle(result.value, result.rank)
+
+    run.__name__ = expression
+    return run
+
+
 @pytest.mark.parametrize("device", DEVICES)
 @pytest.mark.parametrize("case", sorted(ROW_CASES))
 def test_a_rows_result_does_not_depend_on_its_batch(case, device) -> None:
     expression, columns = ROW_CASES[case]
-    failures = batch_variant_rows(expression, columns(), device=device)
+    failures = batch_variant_rows(_values(expression, device), columns(), device=device)
     assert not failures, f"{len(failures)} batch-variant rows, first: {failures[:3]}"
 
 
@@ -386,7 +403,81 @@ def test_the_exact_functions_agree_across_devices(device) -> None:
     for case in ("floor", "ceil", "round", "sign", "lerp", "step", "xor", "floor int", "sign int"):
         expression, make = ROW_CASES[case]
         columns = make()
-        result, expected = evaluate_rows(expression, columns, device=device).cpu(), evaluate_rows(expression, columns, device=CPU)
+        on = {name: column.to(device) for name, column in columns.items()}
+        result, expected = _values(expression, device)(on).cpu(), _values(expression, CPU)(columns)
         assert result.dtype == expected.dtype
         nan = result.isnan() & expected.isnan() if result.is_floating_point() else torch.zeros_like(result, dtype=torch.bool)
         assert bool(((_bits(result) == _bits(expected)) | nan).all()), case
+
+
+# --- Overflow: a computed non-finite float is outside the domain ---------------------------
+
+#: Expressions over finite reads whose float result is not finite on the row where ``x`` is 1e30.
+OVERFLOWS = {
+    "x * x": "product overflow",
+    "x * x - x * x": "inf - inf",
+    "1.0 / (x - 1e30)": "division by zero",
+    "x % (x - 1e30)": "float remainder by zero",
+    "(x * 10.0) ** 2.0": "power overflow",
+    "-(x * x)": "negated overflow",
+    "x * 1e30 + 1.0": "sum overflow",
+    "sum(x * 2e8, x * 2e8)": "a function's own overflow",
+    "lerp(0.0, x, 1e10)": "a new function's own overflow",
+    "phase_sin(x * 1e9, 24.0)": "a function's overflowed intermediate",
+}
+
+
+def _overflow_column() -> torch.Tensor:
+    return torch.tensor([1.0, 1e30, 2.0, 1e30])
+
+
+@pytest.mark.parametrize("expression", sorted(OVERFLOWS))
+def test_a_non_finite_result_raises_on_a_live_row_naming_the_site_and_world(expression) -> None:
+    with pytest.raises(ExpressionDomainError) as caught:
+        _settle(expression, _overflow_column(), live=torch.tensor([True, True, True, False]))
+    assert caught.value.site == "drive term 'probe'"
+    assert caught.value.worlds == (1,)
+
+
+@pytest.mark.parametrize("expression", sorted(OVERFLOWS))
+def test_a_non_finite_result_is_silent_on_a_dead_row_and_selected_away(expression) -> None:
+    x = _overflow_column()
+    _settle(expression, x, live=torch.tensor([True, False, True, False]))
+    selected = _settle(f"where(x < 1e20, {expression}, 0.0)", x, live=torch.ones(WORLDS, dtype=torch.bool))
+    assert selected[[1, 3]].tolist() == [0.0, 0.0]
+    _settle(f"if x < 1e20 then {expression} else 0.0", x, live=torch.ones(WORLDS, dtype=torch.bool))
+
+
+@pytest.mark.parametrize("literal", ["1e39", "-3.5e38", "1e400"])
+def test_a_float_literal_outside_float32_refuses(literal) -> None:
+    with pytest.raises(TypeCheckError, match="outside the float32 range"):
+        _type(f"x + {literal}")
+    assert _type("x + 3.4e38") == "float"
+
+
+def test_finite_arithmetic_is_unmarked() -> None:
+    every = torch.ones(3, dtype=torch.bool)
+    x = torch.tensor([3.0e38, -3.0e38, 1e-45])
+    _settle("x * 1.0 + 0.0 - x / 2.0", x, live=every)
+    _settle("1e-30 * 1e-30 + x * 0.5", x, live=every)  # underflow to zero is finite
+
+
+def test_integer_arithmetic_wraps_at_64_bits_unmarked() -> None:
+    """Integers are exact until they leave int64, then wrap (torch's behaviour); nothing marks it."""
+    big = torch.tensor([2**62, 1])
+    assert _evaluate("i * 4", i=big).tolist() == [0, 4]
+
+
+#: Every way a pack's expression can hand a new function a non-finite argument from finite
+#: declared reads: an operator or another function that overflows. Each is marked where it
+#: is made, so the function never sees an unmarked one ("total on finite input").
+FEEDERS = ["x * x", "x * x - x * x", "1.0 / (x - 1e30)", "sum(x * 2e8, x * 2e8)", "exp(x)", "lerp(0.0, x, 1e10)"]
+
+
+@pytest.mark.parametrize("name", NEW)
+@pytest.mark.parametrize("feeder", FEEDERS)
+def test_a_new_function_never_reads_an_unmarked_non_finite_argument(name, feeder) -> None:
+    template = {"lerp": "lerp({a}, 1.0, 0.5)", "step": "step(0.0, {a})", "xor": "xor({a} > 0.0, true)"}.get(name, f"{name}({{a}})")
+    with pytest.raises(ExpressionDomainError) as caught:
+        _settle(template.format(a=feeder), _overflow_column(), live=torch.ones(WORLDS, dtype=torch.bool))
+    assert {1, 3} <= set(caught.value.worlds)  # a partial function may mark more rows of its own

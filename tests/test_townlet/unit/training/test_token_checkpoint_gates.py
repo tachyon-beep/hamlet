@@ -513,17 +513,16 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
     """
     from townlet.training.checkpoint_utils import LEVEL_HASH_KEYS, PACK_HASH_KEYS
 
-    assert len(PACK_HASH_KEYS) == len(set(PACK_HASH_KEYS)) == 7
+    assert len(PACK_HASH_KEYS) == len(set(PACK_HASH_KEYS)) == 6
     assert set(PACK_HASH_KEYS) == {
         "actions_hash",
         "effects_hash",
         "environment_hash",
         "items_hash",
         "stratum_hash",
-        "transition_rules_hash",
         "variables_hash",
     }
-    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 10
+    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 11
     assert set(LEVEL_HASH_KEYS) == {
         ("affordances_hash", "affordances"),
         ("arena_hash", "arena"),
@@ -533,6 +532,7 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         ("drive_hash", "drive"),
         ("items_appearance_hash", "items_appearance"),
         ("learner_hash", "learner"),
+        ("rules_hash", "rules"),
         ("run_hash", "run"),
         ("terminals_hash", "terminals"),
     }
@@ -545,10 +545,14 @@ def test_only_optional_families_may_leave_a_gate_hash_empty() -> None:
     assert {field.key: field.role for field in checkpoint_fields(False) if field.nullable} == {
         "effects_hash": Role.GATES_RESUME,
         "items_hash": Role.GATES_RESUME,
-        "transition_rules_hash": Role.GATES_RESUME,
         "pack_brain_hash": Role.RECORDED,
     }
-    assert {field.key for field in checkpoint_fields(True) if field.nullable} == {"arena_hash", "items_appearance_hash", "terminals_hash"}
+    assert {field.key for field in checkpoint_fields(True) if field.nullable} == {
+        "arena_hash",
+        "items_appearance_hash",
+        "rules_hash",
+        "terminals_hash",
+    }
 
 
 def test_family_roles_are_pinned():
@@ -569,10 +573,10 @@ def test_family_roles_are_pinned():
         "items",
         "items_appearance",
         "learner",
+        "rules",
         "run",
         "stratum",
         "terminals",
-        "transition_rules",
         "variables",
     ]
     assert by_role[Role.RECORDED] == ["evaluation", "experiment"]

@@ -1,6 +1,7 @@
 """Build runtime programs for focused tests that do not need a full config pack."""
 
 from tests.test_townlet._fixtures.command_namespace import command_symbols
+from tests.test_townlet._fixtures.spatial import no_position_reads
 from townlet.config.effects_config import EffectScope
 from townlet.effects.compiler import authored_command_expressions
 from townlet.effects.parser import CommandParser
@@ -55,6 +56,11 @@ def make_item_manager(catalog, *, symbols=None, **kwargs):
 
 
 def make_affordance_engine(*args, command_symbols=None, **kwargs):
+    """These engines run no position function: unless a test passes its own, they are built
+    with agents at the origin and no affordance laid out (``no_position_reads``)."""
+    num_agents = args[1] if len(args) > 1 else kwargs["num_agents"]
+    for name, value in no_position_reads(num_agents).items():
+        kwargs.setdefault(name, value)
     if command_symbols is None:
         programs = {}
     else:

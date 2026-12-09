@@ -636,11 +636,14 @@ class ItemManager:
         rule: Any,
         *,
         bars: dict[str, torch.Tensor] | None,
+        live: torch.Tensor,
     ) -> list[bool]:
         """The rule's spawn predicate per world, in the `SpawnPredicateReads` context.
 
         Every readable value has one row per world (S1), so the predicate is a `[N]`
-        bool: each world decides its own spawn. There is no cross-world reduction.
+        bool: each world decides its own spawn. There is no cross-world reduction. A value
+        outside its domain raises only in a `live` world; a done world's frozen state may
+        mark its row, and a done world never spawns.
         """
         if rule.when_ast is None:
             if rule.when is not None:
@@ -652,7 +655,7 @@ class ItemManager:
 
         frame = Frame(self.num_worlds, ())
         context = SpawnPredicateReads.context(frame=frame, bars=bars, registry=self.vfs_registry, device=self.device)
-        values = Evaluator(frame, context).settled_live(rule.when_ast, site=f"spawn predicate for {rule.item_type}", live=None)
+        values = Evaluator(frame, context).settled_live(rule.when_ast, site=f"spawn predicate for {rule.item_type}", live=live)
         if tuple(values.shape) != (self.num_worlds,):
             raise RuntimeError(
                 f"Spawn predicate {rule.when!r} for {rule.item_type!r} produced shape {tuple(values.shape)}; "
@@ -803,6 +806,8 @@ class ItemManager:
                 # Skip unknown item types (e.g., energy_drink in test config)
                 continue
             spawn_ok: list[bool] | None = None
+            # Level start: every world is live.
+            live = torch.ones(self.num_worlds, dtype=torch.bool, device=self.device)
             for world in range(self.num_worlds):
                 if not self._schedule_allows_spawn(world, rule, current_tick=current_tick):
                     schedule = rule.schedule
@@ -815,7 +820,7 @@ class ItemManager:
                         self.worlds[world].pending_initial_rules.add(index)
                     continue
                 if spawn_ok is None:
-                    spawn_ok = self._should_spawn_rule(rule, bars=bars)
+                    spawn_ok = self._should_spawn_rule(rule, bars=bars, live=live)
                 if not spawn_ok[world]:
                     self._arm_respawn_timer(world, rule, current_tick)
                     continue
@@ -863,7 +868,7 @@ class ItemManager:
         predicate: dict[int, list[bool]] = {}
         for world in range(self.num_worlds):
             if world in live_worlds:
-                self._process_world_respawns(world, current_tick, bars=bars, predicate=predicate)
+                self._process_world_respawns(world, current_tick, bars=bars, predicate=predicate, live=live)
 
     def _process_world_respawns(
         self,
@@ -872,6 +877,7 @@ class ItemManager:
         *,
         bars: dict[str, torch.Tensor] | None,
         predicate: dict[int, list[bool]],
+        live: torch.Tensor,
     ) -> None:
         assert self.appearance_config is not None
         state = self.worlds[world]
@@ -886,7 +892,7 @@ class ItemManager:
                 state.pending_initial_rules.remove(index)
                 continue
             if id(initial_rule) not in predicate:
-                predicate[id(initial_rule)] = self._should_spawn_rule(initial_rule, bars=bars)
+                predicate[id(initial_rule)] = self._should_spawn_rule(initial_rule, bars=bars, live=live)
             if predicate[id(initial_rule)][world]:
                 self._spawn_initial_batch(world, initial_rule, current_tick)
                 state.pending_initial_rules.remove(index)
@@ -922,7 +928,7 @@ class ItemManager:
                 continue
 
             if id(rule) not in predicate:
-                predicate[id(rule)] = self._should_spawn_rule(rule, bars=bars)
+                predicate[id(rule)] = self._should_spawn_rule(rule, bars=bars, live=live)
             if not predicate[id(rule)][world]:
                 self._arm_respawn_timer(world, rule, current_tick)
                 continue

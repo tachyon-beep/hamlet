@@ -8,6 +8,7 @@ from typing import Any
 
 import torch
 
+from townlet.config.rules_config import effective_rule_sources
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef
@@ -29,9 +30,11 @@ from townlet.vfs.vtc import (
     compile_vtc_threshold_cascades_with_phase_graph,
     lower_vtc_affordance_occupancy,
     lower_vtc_transition_rules,
+    refuse_unknown_acted_actions,
     vtc_write_targets,
 )
 from townlet.world.expression.checked import Expr
+from townlet.world.expression.context import InteractionSlots
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,9 @@ class VTCTransitionContext:
     # The instant's counter-based draws (S1; ``townlet.vfs.random_draws``): what a sampling
     # call in a write or rule draws from, each write from its own sites.
     draws: DrawInstant
+    # This step's actions and interactions, for a rule's ``acted()``, ``interacted()`` and
+    # ``completed()``.
+    interactions: InteractionSlots | None
     actions: torch.Tensor | None = None
 
 
@@ -180,6 +186,7 @@ class VTCTransitionRunner:
             active_mask=context.active_mask,
             device=context.device,
             draws=context.draws,
+            interactions=context.interactions,
             bars_state=bars_state,
         )
         # A rule on a meter commits through bars_state, as an action write's does, held to
@@ -222,12 +229,15 @@ def lower_transition_schedule(
     *,
     runtime_action_space: Any,
     level: Any,
-    transition_rules: Sequence[Mapping[str, Any]],
+    level_name: str,
     vfs_variables: Sequence[VariableDef],
     expression_profiles: Sequence[CompiledGlobalProfile | None],
     checked: Mapping[str, Expr] | None,
 ) -> VTCTransitionSchedule:
     """Compile all VTC rule families into one runtime transition schedule.
+
+    ``level`` supplies the level's effective declarations (its ``rules``, affordances and
+    bars); ``level_name`` keys the rules' checked expressions and source locations.
 
     ``expression_profiles`` are the compiled global and agent profiles, in evaluation
     order: writes and rules that read an expression variable inline its expression
@@ -253,7 +263,12 @@ def lower_transition_schedule(
     passive_depletions = compile_vtc_passive_depletions_with_phase_graph(level.bars.meters, phase_graph)
     modulations = compile_vtc_modulations_with_phase_graph(level.affordances.modulations, phase_graph)
     threshold_cascades = compile_vtc_threshold_cascades_with_phase_graph(level.bars.cascades, level.bars.meters, phase_graph)
-    rule_program = lower_vtc_transition_rules(transition_rules, targets, phase_graph, checked)
+    rule_program = lower_vtc_transition_rules(
+        effective_rule_sources(level.rules), targets, phase_graph, checked, scope_key=f"levels/{level_name}/rules"
+    )
+    refuse_unknown_acted_actions(
+        rule_program, tuple(action.name for action in runtime_action_space.actions), scope_key=f"levels/{level_name}/rules"
+    )
     bounds_clamps = compile_vtc_bounds_clamps_with_phase_graph(level.bars.meters, phase_graph)
     return VTCTransitionSchedule(
         phase_graph=phase_graph,

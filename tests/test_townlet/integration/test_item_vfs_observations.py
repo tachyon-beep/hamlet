@@ -225,14 +225,14 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
         )
 
     def advance_with_item_event(event):
-        execute = env._action_executor._execute_actions
+        execute = env._action_executor.interact
 
-        def execute_and_publish(actions):
-            interactions = execute(actions)
+        def execute_and_publish(actions, **kwargs):
+            interactions = execute(actions, **kwargs)
             event()
             return interactions
 
-        with patch.object(env._action_executor, "_execute_actions", execute_and_publish):
+        with patch.object(env._action_executor, "interact", execute_and_publish):
             step_named_actions(parent, ("WAIT", "WAIT"))
 
     for episode in range(2):

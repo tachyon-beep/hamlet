@@ -1,4 +1,4 @@
-# `transition_rules` declaration
+# `rules` declaration
 
 > ✅ **Re-cut 2026-10-31 (VFS round 2, WP17 S8).** The family was `social_residue`; the rule
 > carried a required `reads` list the compiler never checked and a three-valued `kind` that
@@ -19,7 +19,7 @@
 **When to Read**: Authoring any "state changes every tick when ..." mechanic — decay, accumulation, social traces (trust damage, reputation, sanctions), wear — or debugging why a rule does or does not fire
 
 **AI-Friendly Summary**:
-The pack-scope `transition_rules` declaration (conventionally `<config_pack>/transition_rules.yaml`) is the authoring surface for VTC transition rules. Each rule declares a `phase`, an optional `condition`, and one or more writes to `global`, `agent` or `affordance` VFS variables or to meters (`bar.<name>`), executed by `env.step` at the declared phase (canonically `apply_transition_rules`). The declaration is validated at load by a no-defaults DTO (`townlet.config.transition_rules_config.TransitionRulesConfig`, `extra="forbid"`): unknown or typo'd keys fail at parse, and the behavioural fields `condition`, `clamp`, `effect` must be set explicitly (`null` included). What a rule reads is derived from its ASTs at compile (`CompiledVTCTransitionRule.reads`); masking follows the target variable's declared scope, never an authored annotation; telemetry identifies a rule by its `id`.
+The `rules` declaration (conventionally `<config_pack>/rules.yaml`, or `levels/<level>/rules.yaml` for one level) is the authoring surface for VTC transition rules. Each rule declares a `phase`, an optional `condition`, and one or more writes to `global`, `agent` or `affordance` VFS variables or to meters (`bar.<name>`), executed by `env.step` at the declared phase (canonically `after_effects`). The declaration is validated at load by a no-defaults DTO (`townlet.config.rules_config.RulesConfig`, `extra="forbid"`): unknown or typo'd keys fail at parse, and the behavioural fields `condition`, `clamp`, `effect` must be set explicitly (`null` included). What a rule reads is derived from its ASTs at compile (`CompiledVTCTransitionRule.reads`); masking follows the target variable's declared scope, never an authored annotation; telemetry identifies a rule by its `id`.
 
 **Reading Strategy**:
 - **Quick Reference**: "Field Reference" below
@@ -32,23 +32,26 @@ The pack-scope `transition_rules` declaration (conventionally `<config_pack>/tra
 
 ---
 
-**Scope**: Optional pack-scope declaration. Its bare shape is recognized by content — a document
-whose root carries the `transition_rules` key — so the filename is transport; rule IDs are
-unique across fragments in the scope, not merely within a file.
+**Scope**: Optional level family with a pack default. A pack-scope declaration applies to every
+level that does not declare its own; a level's declaration (under `levels/<level>/`) replaces the
+pack's whole, with no key or rule merge. It is recognized by its wrapper — a document whose root
+carries the `rules` key — so the filename is transport; rule IDs are unique across fragments in
+the scope, not merely within a file. The former `transition_rules` wrapper is an unknown
+declaration and refuses at load.
 See [declaration discovery](declarations.md).
 
-**Schema**: `townlet.config.transition_rules_config.TransitionRulesConfig`
+**Schema**: `townlet.config.rules_config.RulesConfig`
 
-**Compiled by**: `UniverseCompiler` → `compile_vtc_transition_rules` → `VTCTransitionSchedule.transition_rule_program`, executed by `VTCTransitionRunner` at each rule's phase inside `env.step`. The compiled program participates in `transition_graph_hash` (and therefore `vfs_hash`), so adding or editing a rule changes checkpoint provenance. The hash is over the rule's declared fields with `expression` and `condition` as canonical ASTs: a respelling that parses identically is the same rule; the derived `reads` are not hashed because the ASTs already are.
+**Compiled by**: `UniverseCompiler` → `compile_vtc_transition_rules` → `VTCTransitionSchedule.transition_rule_program`, executed by `VTCTransitionRunner` at each rule's phase inside `env.step`. The compiled program participates in `transition_graph_hash` (and therefore `vfs_hash`) and in the level's `rules_hash`, which gates resume, so adding or editing a rule changes checkpoint provenance. The hash is over the rule's declared fields with `expression` and `condition` as canonical ASTs: a respelling that parses identically is the same rule; the derived `reads` are not hashed because the ASTs already are.
 
 ## File Structure
 
 ```yaml
-transition_rules:
+rules:
   version: "1.0"            # required, literal
-  transition_rules:         # required list (may be empty, but say so explicitly)
+  rules:                    # required list (may be empty, but say so explicitly)
     - id: "seen_stealing_damages_reputation"
-      phase: "apply_transition_rules"
+      phase: "after_effects"
       condition: "was_observed and chosen_action == STEAL"   # or null
       writes:
         - variable_id: "public_reputation"
@@ -76,12 +79,12 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 
 ## Field Reference
 
-### Rule (`transition_rules[]`)
+### Rule (`rules[]`)
 
 | field | required | notes |
 |---|---|---|
-| `id` | yes | unique across pack-scope transition declarations; the telemetry label is `id:effect` (or `id:variable_id` when `effect` is null) |
-| `phase` | yes | canonically `apply_transition_rules`; writes inherit it; any phase in the closed graph is admitted, except that a write to a meter must run at `clamp_and_validate` or earlier (a meter write is held to its bounds at its phase commit, and the end-of-transition bounds invariant runs there) |
+| `id` | yes | unique across the fragments of one `rules` declaration; the telemetry label is `id:effect` (or `id:variable_id` when `effect` is null) |
+| `phase` | yes | canonically `after_effects`; writes inherit it; any phase in the closed graph is admitted, except that a write to a meter must run at `clamp_and_validate` or earlier (a meter write is held to its bounds at its phase commit, and the end-of-transition bounds invariant runs there) |
 | `condition` | yes, nullable | rule-level gate; `null` = unconditional |
 | `writes` | yes, non-empty | see below |
 | `priority` | no (computed) | defaults to declaration order |
@@ -98,11 +101,27 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | `effect` | yes, nullable | vocabulary label (see VFS.md §16.3 table); used in the derived telemetry label |
 | `phase`, `priority`, `telemetry_label` | no (computed) | derived from the rule when omitted |
 
+### What a rule reads
+
+A rule reads what an action write reads (variables by their declared scope, meters as
+`bar.<name>`, `agent_id`, random draws), plus this step's actions and interactions:
+
+- `acted("NAME")` is true in a world whose chosen action this step was `NAME`, where the
+  world was live on entry and `NAME` was legal at entry (the step-entry action mask). An
+  action chosen while illegal does not count. `NAME` must be an action of the level's
+  action space; any other name is refused at compile, listing the actions.
+- `interacted("NAME")` and `completed("NAME")` read this step's interaction with a deployed
+  affordance. Interactions resolve at `resolve_affordance_access_and_occupancy`, so a rule at
+  an earlier phase reads none of this step's.
+
+These functions are agent-shaped, one value per world's agent: a rule writing a `global` or
+`affordance`-scope variable cannot read them (the shape check refuses it at compile).
+
 ## Failure modes (by design)
 
 - Unknown/typo'd key anywhere → load error naming the key (`extra="forbid"`), with the
   declaration's `file:line`.
-- **`reads:` on a rule** → load error (`[LOAD_ERROR] Invalid transition_rules declaration
+- **`reads:` on a rule** → load error (`[LOAD_ERROR] Invalid rules declaration
   (...reads): Extra inputs are not permitted`). Reads are derived; there is nothing to author.
 - **`kind:` on a rule** → the same load error. There is one rule family.
 - **A `social_residue:` document** (the old family name) → `[DECLARATION_UNKNOWN] Unknown

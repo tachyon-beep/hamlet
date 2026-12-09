@@ -108,7 +108,9 @@ def test_nonfinite_term_is_named(universe):
     authored = universe.get_level(LEVEL).reward_program
     program = replace(authored, terms=(*authored.terms, _term("overflowing", "3.0e38 * (10.0 + progress)")))
     env, step = _start(universe, program)
-    with pytest.raises(NonFiniteRewardError, match=r"Level 'L0_goal' drive term 'overflowing' lane 0: non-finite"):
+    with pytest.raises(
+        NonFiniteRewardError, match=r"Level 'L0_goal' drive term 'overflowing' lane 0: drive:overflowing:value is outside its domain"
+    ):
         step(torch.full((3,), env.action_ids["WAIT"]))
 
 

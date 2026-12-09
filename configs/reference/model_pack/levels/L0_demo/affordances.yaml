@@ -16,6 +16,7 @@ affordances:
         per_tick: []
         on_completion: []
       available_when: "true"
+      requires: "true"
       opening_hours:
         enabled: true
         schedule:
@@ -35,6 +36,7 @@ affordances:
             value: "bar.energy + 0.1"
         on_completion: []
       available_when: "true"
+      requires: "true"
       opening_hours:
         enabled: true
         schedule:
@@ -56,6 +58,7 @@ affordances:
             value: "bar.mood + 0.05"
         on_completion: []
       available_when: "true"
+      requires: "true"
       opening_hours:
         enabled: true
         schedule:

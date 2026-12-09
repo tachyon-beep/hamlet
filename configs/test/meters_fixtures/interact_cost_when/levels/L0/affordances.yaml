@@ -6,6 +6,7 @@ affordances:
     interaction_type: instant
     costs: {energy: 0.125}
     available_when: bar.energy >= 0.25
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:
@@ -16,6 +17,7 @@ affordances:
     interaction_type: instant
     costs: {gold: 1.0}
     available_when: 'true'
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:
@@ -26,6 +28,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: 'true'
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:

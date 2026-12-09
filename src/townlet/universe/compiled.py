@@ -27,9 +27,9 @@ from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.presentation_config import PresentationConfig
+from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
-from townlet.config.transition_rules_config import TransitionRulesConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.programs import LevelInteractions
@@ -231,7 +231,12 @@ if TYPE_CHECKING:
 # 1.80 stores whether a checked expression reads an affordance-scope variable as its own
 # affordance's row (each read symbol and read context gains a field), and lowers a
 # per-affordance initial value onto each level's affordance rows.
-COMPILED_SCHEMA_VERSION = "1.80"
+# 1.81 renames the content-named transition phases and replaces the pack-scope transition_rules
+# family with rules, a level family with a pack default: each level stores its effective rules
+# and its rules_hash.
+# 1.82 stores each affordance's requires in the legality program, and the rule read context's
+# carried requirements (a transition rule reads this step's actions and interactions).
+COMPILED_SCHEMA_VERSION = "1.82"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -311,7 +316,6 @@ class CompiledUniverse:
     actions = RequiredConfig("actions", ActionsConfig)
     pack_brain = RequiredConfig("brain", BrainConfig)
     _items = OptionalConfig("items", ItemsCatalogConfig)
-    transition_rules = OptionalConfig("transition_rules", TransitionRulesConfig)
     presentation = OptionalConfig("presentation", PresentationConfig)
 
     @property
@@ -402,6 +406,7 @@ class CompiledUniverse:
         brain = RequiredConfig("brain", BrainConfig)
         bars = RequiredConfig("bars", BarsV2Config)
         affordances = RequiredConfig("affordances", AffordancesV2Config)
+        rules = OptionalConfig("rules", RulesConfig)
         drive = RequiredConfig("drive", DriveConfig)
         learner = RequiredConfig("learner", LearnerConfig)
         run = RequiredConfig("run", RunConfig)
@@ -803,7 +808,7 @@ class CompiledUniverse:
             level_schedule = lower_transition_schedule(
                 runtime_action_space=level_runtime_action_space,
                 level=level,
-                transition_rules=declarations.transition_rules,
+                level_name=name,
                 vfs_variables=vfs_variables,
                 expression_profiles=expression_profiles,
                 checked=level_expressions,
@@ -818,7 +823,7 @@ class CompiledUniverse:
                 raise ValueError(f"Compiled universe cache field '{level_field}.reward_program' cannot be rebuilt: {exc}") from exc
             require_product(meta["reward_program"], reward_program.to_plain(), field_name=f"{level_field}.reward_program")
             appearance = level.items_appearance
-            context = HashContext(checked.sites, checked.levels[name], name, None)
+            context = HashContext(checked.sites, checked.levels[name], name, level_schedule.transition_rule_program)
             hashes = level_hashes(values, context)
             for family in scoped_families(True):
                 if family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL and family.key not in replacements:
@@ -918,7 +923,7 @@ class CompiledUniverse:
         computed_pack_hashes = pack_hashes(
             pack_values,
             primary.family_hashes,
-            HashContext(checked.sites, checked.levels[primary_name], primary_name, primary.transition_schedule.transition_rule_program),
+            HashContext(checked.sites, checked.levels[primary_name], primary_name, None),
         )
         _require_hashes(stored_pack_hashes, computed_pack_hashes, prefix="")
         compiled = CompiledUniverse(

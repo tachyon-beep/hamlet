@@ -6,6 +6,6 @@ actions:
     when: 'true'
     description: One step toward the goal
     writes:
-    - {variable_id: progress, expression: progress + 1.0, condition: null, composition: overwrite, phase: apply_action_effects,
+    - {variable_id: progress, expression: progress + 1.0, condition: null, composition: overwrite, phase: after_interactions,
       priority: 0, clamp: null, telemetry_label: advance}
   labels: {preset: gaming}

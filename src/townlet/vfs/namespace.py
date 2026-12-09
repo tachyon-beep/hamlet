@@ -35,6 +35,7 @@ from townlet.world.expression.ast_nodes import ASTNode, PathAccess, Variable, re
 from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
+    REQUIRES_ACTIONS,
     REQUIRES_HISTORY,
     REQUIRES_INTERACTIONS,
     REQUIRES_METER_BOUNDS,
@@ -194,7 +195,7 @@ class ReadContext:
     locals: Mapping[str, str]
     carries: frozenset[str]
     draw_rows: str
-    #: An affordance's own pipeline (its commands and ``available_when``): a bare
+    #: An affordance's own pipeline (its commands, ``available_when`` and ``requires``): a bare
     #: affordance-scope read there is the row of the affordance being evaluated.
     affordance_row: bool
 
@@ -269,6 +270,12 @@ TRANSITION_WRITE = ReadContext(
 )
 """The transition phases run with the world streams but keep no history and are handed no
 positions: a position read belongs in an expression variable the write reads by name."""
+TRANSITION_RULE = replace(
+    TRANSITION_WRITE, label="a transition rule", carries=TRANSITION_WRITE.carries | {REQUIRES_INTERACTIONS, REQUIRES_ACTIONS}
+)
+"""A transition rule: what an action write reads, plus this step's actions and interactions
+(``acted``, ``interacted``, ``completed``). A rule before the interaction phase reads no
+interaction of this step yet."""
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -325,11 +332,11 @@ INTERACTION_PIPELINE = ReadContext(
 """An item interaction (``with_item(ItemBinding.of_profile(...))``)."""
 AFFORDANCE_PIPELINE = replace(
     INTERACTION_PIPELINE,
-    label="an affordance's own pipeline (its commands and available_when)",
+    label="an affordance's own pipeline (its commands, available_when and requires)",
     variable_scopes=INTERACTION_PIPELINE.variable_scopes | {VariableScope.AFFORDANCE},
     affordance_row=True,
 )
-"""An affordance's commands and its ``available_when``: what an interaction pipeline reads,
+"""An affordance's commands, its ``available_when`` and its ``requires``: what an interaction pipeline reads,
 plus every affordance-scope variable as this affordance's own row (one value per world)."""
 EFFECT_PIPELINE = ReadContext(
     label="an effect pipeline",
@@ -586,8 +593,8 @@ class Namespace:
         refused = f"declared scope '{symbol.scope.value}', which {context.label} cannot read (it reads {readable} variables)."
         if symbol.scope == VariableScope.AFFORDANCE:
             refused += (
-                " An affordance-scope variable is one value per affordance: an affordance's own commands and "
-                "available_when read it as that affordance's row, and a transition rule reads it row by row."
+                " An affordance-scope variable is one value per affordance: an affordance's own commands, "
+                "available_when and requires read it as that affordance's row, and a transition rule reads it row by row."
             )
         return refused
 

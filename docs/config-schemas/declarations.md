@@ -62,13 +62,13 @@ declarations, not required filenames.
 | `variables` | Pack | Yes | Catalog | Resume |
 | `items` | Pack | No | Catalog | Resume |
 | `effects` | Pack | No | Catalog | Resume |
-| `transition_rules` | Pack | No | Catalog | None directly, represented in the transition graph |
 | `action_labels` | Pack | No | Singleton | None |
 | `presentation` | Pack | No | Singleton | None |
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
 | `curriculum` | Level or pack | Yes | Singleton | Resume |
 | `bars` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
 | `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
+| [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
 | `drive` | Level or pack | Yes | Singleton | Resume |
 | [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |
 | `learner` | Level or pack | Yes | Singleton | Resume |

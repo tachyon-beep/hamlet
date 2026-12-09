@@ -110,7 +110,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
     # affordance state) and by one where its world's bed is claimed.
     rule = {
         "id": "wear_from_pressure",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [
             {
@@ -123,9 +123,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
             }
         ],
     }
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
@@ -137,13 +135,13 @@ PRESSURE = torch.tensor([0.5, 1.0, 1.5, 2.0])
 
 
 def _first_pressure_step(env, advance, actions):
-    execute = env._action_executor._execute_actions
+    execute = env._action_executor.move
 
     def publish_pressure(decisions):
         env.vfs_registry.set("pressure", PRESSURE.clone(), writer="engine")
         return execute(decisions)
 
-    with patch.object(env._action_executor, "_execute_actions", publish_pressure):
+    with patch.object(env._action_executor, "move", publish_pressure):
         return advance(actions)
 
 
@@ -216,7 +214,7 @@ _RULE_TARGETS = {
 def _wear_rule(expression: str, condition: str | None = None, target: str = "wear") -> dict:
     return {
         "id": "wear_from_pressure",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": condition,
         "writes": [{"variable_id": target, "expression": expression, "composition": "additive_delta"}],
     }
@@ -232,6 +230,7 @@ def test_an_affordance_rule_reading_a_global_reads_its_own_world(expression: str
         vfs_state={"wear": torch.zeros(3, 3), "pressure": pressure},
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
+        interactions=None,
         draws=None,
     ).values
     expected = pressure if condition is None else (pressure > 0.5).float()

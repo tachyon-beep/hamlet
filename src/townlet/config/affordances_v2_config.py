@@ -83,6 +83,7 @@ class AffordanceParamConfig(BaseModel):
         ...     interactions={"on_start": [{"modify": "bar.satiation", "value": "bar.satiation + 0.4"}]},
         ...     interaction_type="instant",
         ...     available_when="true",
+        ...     requires="true",
         ...     opening_hours=OpeningHoursConfig(enabled=True, schedule=[...]),
         ... )
     """
@@ -129,6 +130,14 @@ class AffordanceParamConfig(BaseModel):
 
     # Availability                      --------------------------------------
     available_when: str = Field(min_length=1, description="Boolean availability expression, combined with opening hours.")
+    requires: str = Field(
+        min_length=1,
+        description=(
+            "Boolean requirement expression, checked when an interaction resolves, against the state at that moment. "
+            "It does not mask INTERACT: where it is false the interaction does not happen here, and the next "
+            "co-located affordance resolves."
+        ),
+    )
     opening_hours: OpeningHoursConfig = Field(description="Availability schedule")
 
     @field_validator("costs", "costs_per_tick")

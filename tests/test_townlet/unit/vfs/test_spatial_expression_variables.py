@@ -48,7 +48,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
 def _rule(rule_id: str, variable_id: str, expression: str) -> dict:
     return {
         "id": rule_id,
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [
             {
@@ -78,9 +78,7 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(
-            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
-        )
+        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -195,7 +193,7 @@ def test_vector_functions_read_declared_vectors_in_expressions_rules_and_writes(
             "expression": 'distance(a, b, "manhattan")',
             "condition": None,
             "composition": "overwrite",
-            "phase": "apply_completion_bonuses",
+            "phase": "after_completions",
             "priority": 0,
             "clamp": None,
             "telemetry_label": "advance_far",
@@ -254,9 +252,9 @@ def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: 
 
 def test_a_position_function_in_a_rule_refuses_at_the_rule_and_names_the_expression_variable_route(tmp_path: Path) -> None:
     message = _refusal(_pack(tmp_path, [_decl("food")], rules=[_rule("food_rule", "food", 'distance_to_affordance("SLEEP")')]))
-    assert "transition_rules.yaml" in message
+    assert "rules.yaml" in message
     assert "'distance_to_affordance', which needs agent and affordance positions on the context" in message
-    assert "a transition write or rule does not carry" in message
+    assert "a transition rule does not carry" in message
     assert "Declare the quantity as a global or agent expression variable and read it by name" in message
 
 

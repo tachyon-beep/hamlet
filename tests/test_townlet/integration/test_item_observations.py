@@ -13,7 +13,7 @@ def test_item_durability_roundtrips_through_vfs_registry(monkeypatch):
 
     env, step = start_named_action_episode(universe, level="L0_smoke", worlds=("owner",))
     (item,) = [item for item in env.item_manager.worlds[0].active.values() if item.item_type == "medkit"]
-    execute = env._action_executor._execute_actions
+    execute = env._action_executor.move
 
     def write_durability(actions):
         env.vfs_registry.write_item(
@@ -21,7 +21,7 @@ def test_item_durability_roundtrips_through_vfs_registry(monkeypatch):
         )
         return execute(actions)
 
-    monkeypatch.setattr(env._action_executor, "_execute_actions", write_durability)
+    monkeypatch.setattr(env._action_executor, "move", write_durability)
     step("WAIT")
     durability = env.vfs_registry.read_item(profile_name=item.vfs_profile, var_name="durability", vfs_index=item.vfs_index, reader="engine")
 

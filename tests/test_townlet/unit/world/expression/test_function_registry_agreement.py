@@ -20,7 +20,7 @@ from tests.test_townlet.helpers.expression import expression_context
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import OperatorType
-from townlet.world.expression.context import ExecutionContext, InteractionSlots
+from townlet.world.expression.context import ActionsTaken, ExecutionContext, InteractionSlots
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, VectorTypes
@@ -118,6 +118,7 @@ CASES: dict[str, str] = {
     "direction_to_affordance": 'direction_to_affordance("WORK")',
     "completed": 'completed("WORK")',
     "interacted": 'interacted("WORK")',
+    "acted": 'acted("WORK")',
     "fraction": "fraction(bar.f)",
 }
 
@@ -189,7 +190,9 @@ def make_context() -> ExecutionContext:
         rng=torch.Generator().manual_seed(0),
         substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", False, blocked=()),
         meter_bounds={"f": (torch.tensor(0.0), torch.tensor(2.0))},
-        interactions=InteractionSlots(torch.tensor([0, -1, 0]), torch.tensor([0, 0, -1]), {"WORK": 0}),
+        interactions=InteractionSlots(
+            torch.tensor([0, -1, 0]), torch.tensor([0, 0, -1]), {"WORK": 0}, ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1})
+        ),
     )
 
 

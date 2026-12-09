@@ -491,7 +491,7 @@ write it: a world's rows advance while its agent is active, and a global the rul
 that world's value, broadcast along the world's affordance rows (`world_columns` on the
 compiled rule; the former "no single world" refusal is gone). An effect cannot name it (it is
 not in the effect schema). It has no reward reduction; persistent snapshots carry every
-world's rows. An affordance's own commands and `available_when` read it as that affordance's
+world's rows. An affordance's own commands, `available_when` and `requires` read it as that affordance's
 row (one value per world) and cannot write it; an affordance-scope scalar may declare one
 initial value per affordance (a mapping keyed by affordance name, lowered per level onto its
 rows). Exposed, it publishes one `variable_element` row per affordance slot, reusing the
@@ -673,7 +673,7 @@ Key points:
   that the writer role is fixed to `"engine"`. Nothing in the registry coerces dtype.
 - A VTC action write or transition rule whose expression (or condition) type-checks against
   a target of another declared type is a located compile error (`VTC-WRITE-TYPE`,
-  `actions.yaml` / `transition_rules.yaml` `file:line`); `townlet.vfs.storage_dtype` holds
+  `actions.yaml` / `rules.yaml` `file:line`); `townlet.vfs.storage_dtype` holds
   the admitted result types per declared type and the one runtime conversion, an
   integer DSL result widening into float32 storage.
 
@@ -1102,7 +1102,7 @@ writes:
     composition: "additive_delta"
     clamp: [0.0, 1.0]
     priority: 10
-    phase: "apply_action_costs"
+    phase: "after_access"
     telemetry_label: "movement_energy_cost"
 ```
 
@@ -1114,7 +1114,7 @@ Fields:
 | `expression` | Safe DSL expression |
 | `condition` | Predicate gating the write, or `null` |
 | `composition` | How to combine with other writes (a reference target admits only `overwrite` and `claim_if_free`) |
-| `phase` | Transition phase where the write occurs (one of `DEFAULT_TRANSITION_PHASES`; an action write must be at or before `apply_completion_bonuses`) |
+| `phase` | Transition phase where the write occurs (one of `DEFAULT_TRANSITION_PHASES`; an action write must be at or before `after_completions`) |
 | `priority` | Ordering within phase where required |
 | `clamp` | Post-write bounds `[low, high]`, or `null` |
 | `telemetry_label` | Human-readable audit label |
@@ -1213,29 +1213,37 @@ Registry Updates + Rewards + Dones + Telemetry
 
 The phase graph is the executed schedule (corrected 2026-10-24, WP1 of
 `docs/remediation/vfs.md`): `DEFAULT_TRANSITION_PHASES` (`vfs/transition_graph.py`) lists
-exactly the thirteen phases `VectorizedHamletEnv.step()` runs, in order, and no others.
+exactly the eleven phases `VectorizedHamletEnv.step()` runs, in order, and no others.
 
 ```text
-0. ingest_actions
-1. advance_global_time
-2. compute_action_legality_masks
-3. apply_movement_and_wait_costs
-4. resolve_affordance_access_and_occupancy
-5. apply_action_costs
-6. advance_interaction_progress
-7. apply_action_effects
-8. apply_completion_bonuses          <- last_action_phase
-9. apply_passive_depletion
-10. apply_threshold_cascades
-11. apply_transition_rules
-12. clamp_and_validate
+0. before_movement
+1. after_movement
+2. resolve_affordance_access_and_occupancy
+3. after_access
+4. advance_interaction_progress
+5. after_interactions
+6. after_completions          <- last_action_phase
+7. tick
+8. after_tick
+9. after_effects
+10. clamp_and_validate
 ```
 
 Execution order materially changes the world, so the graph (phases, edges and
 `last_action_phase`) is hashed into `transition_graph_hash`.
 
-`step()` runs phases 0-8 in one runner call with the tick's actions, then 9, then 10, then
-the scheduled-effects tick, then 11-12. Profile expressions and terminal checks follow
+`step()` runs phases 0-6 with the tick's actions, and the engine's own steps at their
+phases: movement, velocity and item actions open phase 1 (`after_movement`), and
+interaction resolution opens phase 2 (`resolve_affordance_access_and_occupancy`), each
+before that phase's rules and action writes. Phases 0, 1 and 2-6 are three runner calls,
+each snapshotting and committing on its own. Phases 2-6 all run after the engine has resolved
+this step's interactions (INTERACT's base cost, then per affordance its availability, cost
+gate, `requires` and effects, then multi-tick progress and completion), in this order. Their
+names are historical labels for sequencing slots, not separate engine events; each is a fresh
+snapshot point, so a rule at a later one reads what an earlier one wrote, and rules within
+one phase read that phase's entry snapshot. Then 7, then 8, then the scheduled-effects
+tick, then 9-10. Every phase reads the `tick` the step began on: the clock advances after
+phase 9 (`after_effects`). Profile expressions and terminal checks follow
 outside the phase graph. Every phase is
 requested exactly once (`tests/test_townlet/unit/vfs/test_phase_graph_truth.py` pins this
 against the recorded runner calls).
@@ -1245,15 +1253,15 @@ against the recorded runner calls).
 scheduled there compiled green and never applied (F1). They are gone, and with them the
 compiled reward-component rules (`reward_component_program`), which were hashed but never
 read: rewards are the level's compiled reward program and run after the transition. Modulation rules, which the
-affordance engine reads while applying affordance effects, carry `apply_action_effects`.
+affordance engine reads while applying affordance effects, carry `after_interactions`.
 
 **Admission is checked at compile.** Action writes are admitted only at
-`TransitionPhaseGraph.action_phases` (phases 0-8, the phases that run with the action
+`TransitionPhaseGraph.action_phases` (phases 0-6, the phases that run with the action
 batch). A write scheduled later, or at a name not in the graph, is refused with a
 `file:line` origin (`VTCWriteRefusalError`, located by the universe compiler); the runtime check in
 `VTCTransitionRunner._run_action_writes` remains only as an engine-defect assertion.
 Transition rules apply at any phase; an unknown phase name is refused with its
-`transition_rules` origin. The shorthand names in this document's design examples
+`rules` origin; a phase once named for content refuses naming its new name. The shorthand names in this document's design examples
 (`action_costs`, `action_effects`, `emergency_relocation`, `passive_depletion`,
 `threshold_cascades`) are illustrative and would be refused; author the canonical names.
 
@@ -1322,7 +1330,7 @@ custom_actions:
         expression: "0.3 * comfort"
         condition: null
         composition: "additive_delta"
-        phase: "apply_action_effects"
+        phase: "after_interactions"
         priority: 0
         clamp: [0.0, 1.0]
         telemetry_label: "rest_energy"
@@ -1330,7 +1338,7 @@ custom_actions:
         expression: "0.1 * comfort"
         condition: null
         composition: "additive_delta"
-        phase: "apply_action_effects"
+        phase: "after_interactions"
         priority: 0
         clamp: [0.0, 1.0]
         telemetry_label: "rest_mood"
@@ -1350,7 +1358,7 @@ def execute_REST_IN_BED(snapshot, chose_action: Tensor):
     new_energy = torch.where(chose_action, energy + 0.3 * comfort, energy).clamp(0.0, 1.0)
     new_mood = torch.where(chose_action, mood + 0.1 * comfort, mood).clamp(0.0, 1.0)
 
-    # committed together at the end of apply_action_effects
+    # committed together at the end of after_interactions
     return {"bar.energy": new_energy, "bar.mood": new_mood}
 ```
 
@@ -1470,8 +1478,8 @@ capacity_remaining
 
 ### 12.3 Expression examples
 
-The first two examples are entries of a pack-scope `transition_rules` declaration
-(`TransitionRulesConfig`, `docs/config-schemas/transition_rules.md`). A rule's reads are
+The first two examples are entries of a `rules` declaration
+(`RulesConfig`, `docs/config-schemas/rules.md`). A rule's reads are
 derived from its condition and expression; `condition`, `clamp` and `effect` are required
 (write `null` for none). The shipped packs declare the same two mechanics in `bars.yaml`
 (`depletion`, `cascades`), which compile to generated VTC programs. A transition rule is the
@@ -1481,7 +1489,7 @@ Passive depletion:
 
 ```yaml
 - id: "energy_base_depletion"
-  phase: "apply_passive_depletion"
+  phase: "tick"
   condition: null
   writes:
     - variable_id: "bar.energy"
@@ -1496,7 +1504,7 @@ Threshold cascade:
 
 ```yaml
 - id: "low_satiation_hits_energy"
-  phase: "apply_threshold_cascades"
+  phase: "after_tick"
   condition: "bar.satiation < 0.2"
   writes:
     - variable_id: "bar.energy"
@@ -1649,7 +1657,7 @@ custom_actions:
         expression: "-ambulance_cost"
         condition: null
         composition: "additive_delta"
-        phase: "apply_action_costs"
+        phase: "after_access"
         priority: 0
         clamp: null
         telemetry_label: "ambulance_cost"
@@ -1657,7 +1665,7 @@ custom_actions:
         expression: "0.25"
         condition: null
         composition: "additive_delta"
-        phase: "apply_action_effects"
+        phase: "after_interactions"
         priority: 0
         clamp: [0.0, 1.0]
         telemetry_label: "ambulance_heal"
@@ -1724,17 +1732,17 @@ A changes B only if a norm applies
 ### 14.3 Transition-rule examples
 
 The design-era `RelationshipSpec` proposal (a `rules:` list whose entries carried `kind:` and
-`reads:`) shipped as the `transition_rules` declaration. It has no `kind`, because there is one
+`reads:`) shipped as the `rules` declaration. It has no `kind`, because there is one
 rule family, and no `reads`, because reads are derived. A threshold relationship between two
 meters (this rule reads `bar.health`, writes `bar.mood` with a delta, and runs in the
 threshold-cascade phase):
 
 ```yaml
-transition_rules:
+rules:
   version: "1.0"
-  transition_rules:
+  rules:
     - id: "low_health_hits_mood"
-      phase: "apply_threshold_cascades"
+      phase: "after_tick"
       condition: "bar.health < 0.2"
       writes:
         - variable_id: "bar.mood"
@@ -1745,8 +1753,8 @@ transition_rules:
           clamp: [0.0, 1.0]
 ```
 
-Transition-rule example, in the shipped `transition_rules` grammar
-(pack scope; schema `townlet.config.transition_rules_config.TransitionRulesConfig`,
+Transition-rule example, in the shipped `rules` grammar
+(a level family with a pack default; schema `townlet.config.rules_config.RulesConfig`,
 `extra="forbid"` — `condition`, `clamp`, `effect` are required-nullable
 per the No-Defaults Principle; a write is masked by its target's declared scope;
 the rule's reads are derived from its ASTs, and it has no `kind` — S8, 2026-10-31):
@@ -1754,11 +1762,11 @@ the rule's reads are derived from its ASTs, and it has no `kind` — S8, 2026-10
 *Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `STEAL` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `STEAL` is an identifier like any other, not an action literal).*
 
 ```yaml
-transition_rules:
+rules:
   version: "1.0"
-  transition_rules:
+  rules:
     - id: "seen_stealing_damages_reputation"
-      phase: "apply_transition_rules"
+      phase: "after_effects"
       condition: "was_observed and chosen_action == STEAL"
       writes:
         - variable_id: "public_reputation"
@@ -1775,11 +1783,11 @@ per reference, VFS round-2 S5):
 *Illustrative names: `public_reputation`, `chosen_action`, `CALL_AMBULANCE` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `CALL_AMBULANCE` is an identifier like any other, not an action literal).*
 
 ```yaml
-transition_rules:
+rules:
   version: "1.0"
-  transition_rules:
+  rules:
     - id: "ambulance_abuse_social_penalty"
-      phase: "apply_transition_rules"
+      phase: "after_effects"
       condition: "chosen_action == CALL_AMBULANCE and bar.health >= 0.7 and bar.mood >= 0.8"
       writes:
         - variable_id: "public_reputation"
@@ -1999,7 +2007,7 @@ single-agent worlds). It returns only when agents-per-world becomes declarable.
 
 The VTC transition-rule compiler (`compile_vtc_transition_rules`) accepts
 declarative rules at any phase of the closed graph, canonically
-`apply_transition_rules`. A rule has no `kind` (the former three-valued
+`after_effects`. A rule has no `kind` (the former three-valued
 label changed nothing but a telemetry prefix; deleted 2026-10-31, S8) and no
 authored `reads` (derived from the expression and condition ASTs). Rule-level
 conditions and write-level conditions are combined before commit. A write is masked by its target's
@@ -2011,14 +2019,14 @@ Agent-scope writes use agent vectors such as `chosen_action` or derived
 visibility vectors such as `was_observed`. As with other VTC writes,
 `additive_delta` expressions are deltas, not post-update values.
 
-The authoring surface is the pack-scope `transition_rules` declaration (a
-document whose root carries a `transition_rules:` list), validated at load by
-the no-defaults DTO `townlet.config.transition_rules_config.TransitionRulesConfig`
+The authoring surface is the `rules` declaration (a document whose root carries a
+`rules:` wrapper; a level family with a pack default, so a level may replace the pack's
+rules whole), validated at load by the no-defaults DTO `townlet.config.rules_config.RulesConfig`
 (`extra="forbid"`: a stray or typo'd key fails at parse — `reads`, `kind` and the
 old `social_residue:` family key included; `condition`, `clamp` and `effect` must
 be set explicitly, `null` included) and compiled by the universe compiler through
 `compile_vtc_transition_rules` into the transition schedule. Telemetry labels a
-write `id:effect` (or `id:variable_id`). The compiler and the `apply_transition_rules` phase
+write `id:effect` (or `id:variable_id`). The compiler and the `after_effects` phase
 are wired into `env.step`'s executed phase range;
 `tests/test_townlet/integration/test_vtc_transition_schedule_runtime.py`
 proves a declared rule mutates an agent-scope variable during `env.step`. No
@@ -2050,11 +2058,11 @@ no source affordance); a rule naming one fails at parse. The former compile-gree
 *Illustrative names: `public_reputation`, `was_observed`, `chosen_action`, `HELP` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `HELP` is an identifier like any other, not an action literal).*
 
 ```yaml
-transition_rules:
+rules:
   version: "1.0"
-  transition_rules:
+  rules:
     - id: "observed_help_raises_reputation"
-      phase: "apply_transition_rules"
+      phase: "after_effects"
       condition: "chosen_action == HELP"
       writes:
         - variable_id: "public_reputation"
@@ -2256,7 +2264,7 @@ configs/<run_name>/
     drive.yaml
     training.yaml
     items.yaml              # optional level appearance state
-  transition_rules.yaml
+  rules.yaml
   cognitive_topology.yaml
   agent_architecture.yaml
   execution_graph.yaml
@@ -2276,7 +2284,7 @@ runs/<run_name>__<timestamp>/
     variables.yaml
     effects.yaml
     levels/
-    transition_rules.yaml
+    rules.yaml
     cognitive_topology.yaml
     agent_architecture.yaml
     execution_graph.yaml
@@ -2570,16 +2578,16 @@ Any change to field count, order, shape, or normalisation must be considered che
 
 Social effects should not be hidden inside action handlers.
 
-Prefer explicit rules (`transition_rules.yaml`):
+Prefer explicit rules (`rules.yaml`):
 
 *Illustrative names: `public_reputation`, `was_observed` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles.*
 
 ```yaml
-transition_rules:
+rules:
   version: "1.0"
-  transition_rules:
+  rules:
     - id: "public_help_increases_reputation"
-      phase: "apply_transition_rules"
+      phase: "after_effects"
       condition: "was_observed"
       writes:
         - variable_id: "public_reputation"
@@ -2654,8 +2662,9 @@ registry's gated add/remove mode had no authoring reach and was deleted in VFS W
 6. **No dynamic variables.** Variables are fixed at compile time. The registry's gated
    `dynamic_variable_mode` had no config surface and was deleted in VFS WP6 (2026-10-24).
 7. **Transition rules are authorable but not yet authored.** Rules are declarable in
-   the pack-scope `transition_rules` declaration (no-defaults DTO, 2026-08-22,
-   hamlet-84cf93a1b9; family renamed and `reads`/`kind` deleted 2026-10-31, S8), compile
+   the `rules` declaration (no-defaults DTO, 2026-08-22, hamlet-84cf93a1b9; family
+   renamed and `reads`/`kind` deleted 2026-10-31, S8; a level family with a pack default since
+   2026-12-08), compile
    into the transition schedule, and mutate agent-scope variables
    during `env.step` (proven config-in/behaviour-out). No shipped pack declares rules yet.
    Group, pair and message scopes are deleted (S1, 2026-10-25).
@@ -2774,7 +2783,7 @@ This would make VFS teachable and debuggable.
 
 - `src/townlet/config/variables_config.py`
 - `src/townlet/universe/declarations.py`
-- `src/townlet/config/transition_rules_config.py`
+- `src/townlet/config/rules_config.py`
 - `src/townlet/universe/raw_configs_v21.py`
 - `src/townlet/universe/compilers/vfs.py`
 - `src/townlet/universe/compilers/observation.py`

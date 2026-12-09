@@ -95,10 +95,15 @@ entry remains a valid schema group for item types with no state variables.
   information reaches. An exposed expression over `readable_by: [engine]` inputs
   (`hidden_score * immutable_scale`) compiles and publishes their combination in the agent's
   observation; the engine-only variables themselves never get a token row. If an input must
-  stay hidden, do not expose an expression that reads it. An exposed value must be finite:
-  an exposed expression that divides by zero (or otherwise produces NaN/inf) compiles and
-  refuses at the first observation publish (`CompiledValueNormalizer received non-finite live
-  values`), loudly and data-dependently; guard the divisor (`where(d != 0.0, n / d, 0.0)`).
+  stay hidden, do not expose an expression that reads it. An expression variable's value must be
+  finite: one that divides by zero (or otherwise produces NaN/inf, or leaves a function's
+  domain) compiles and, in a live world, raises an expression domain error at its profile
+  evaluation (`Expression at profile <id> is outside its domain in worlds (...)`), loudly and
+  data-dependently, whether or not it is exposed; guard the divisor
+  (`where(d != 0.0, n / d, 0.0)`, or `d != 0.0 and n / d > 0.5` in either order for a
+  condition). A done
+  world's frozen state does not raise: a marked row there keeps its current value. See
+  [expressions.md](expressions.md#world-axis).
 - **Semantic type:** `temporal` or `custom`. An exposed variable's token descriptor carries
   it as a one-hot; a global `temporal` variable with `expression: tick` and a cyclical
   normalization is the pack's clock. The former members `bars`, `spatial`, `affordance` and
@@ -165,7 +170,7 @@ affordance is never placed, its commands never run and its token is absent. A ma
 other scope or type fails at parse.
 
 **Reading an affordance row.** Inside an affordance's own pipeline, its interaction
-commands and its `available_when`, a bare affordance-scope id reads the row of the
+commands, its `available_when` and its `requires`, a bare affordance-scope id reads the row of the
 affordance being evaluated: one value per world, combinable with any other scalar
 (`bar.energy + yield_amount`). Delayed commands keep the row of the pipeline that scheduled
 them. That pipeline cannot write the row; affordance-scope state is written by a transition
@@ -272,18 +277,34 @@ operations to a consumer. Command expressions must satisfy that consumer's type 
 ## Transition phases and evaluation order
 
 Action writes (`actions.custom_actions[].writes`) and transition rules
-(`transition_rules[]`) name a `phase`. The phase graph is closed and is
+(`rules[]`) name a `phase`. The phase graph is closed and is
 exactly the schedule `step()` executes, in this order:
 
-1. `ingest_actions`, `advance_global_time`, `compute_action_legality_masks`,
-   `apply_movement_and_wait_costs`, `resolve_affordance_access_and_occupancy`,
-   `apply_action_costs`, `advance_interaction_progress`, `apply_action_effects`,
-   `apply_completion_bonuses` — run together, with the tick's actions, after the action
-   executor.
-2. `apply_passive_depletion`, then `apply_threshold_cascades`; then scheduled effects tick.
-3. `apply_transition_rules`, `clamp_and_validate`.
+1. The action phases, with the tick's actions, and the engine's own steps at their phases:
+   - `before_movement`: the step's actions, on the state the previous step committed;
+   - `after_movement`: the engine first moves agents (movement and its costs, velocity,
+     item actions), then the phase's rules and action writes run;
+   - `resolve_affordance_access_and_occupancy`, `after_access`, `advance_interaction_progress`,
+     `after_interactions`, `after_completions`, in this order. The engine resolves this step's
+     interactions once, before the first of them: INTERACT's base cost, then each co-located
+     affordance in declaration order (its availability, cost gate and `requires`, then its
+     effects), then multi-tick progress and completion. All five run after that, so none sees
+     an interaction half-done. Their names are historical labels for five sequencing slots,
+     not separate engine events: each phase is a fresh snapshot point, so a rule at a later
+     one reads what a rule at an earlier one wrote, while rules within one phase read the
+     same phase-entry snapshot.
+
+   A rule at `after_movement` therefore runs after movement and before interactions
+   resolve; a rule at `before_movement` runs before movement. `interacted()` and
+   `completed()` read false before interactions resolve, so a rule that calls them at
+   `before_movement` or `after_movement` refuses at compile.
+2. `tick`, then `after_tick`; then scheduled effects tick.
+3. `after_effects`, `clamp_and_validate`.
 4. Global then agent expressions are evaluated (see below).
 5. [Terminal checks](terminals.md) run on the committed values, outside the phase graph.
+
+Every rule and action write in a step reads the `tick` the step began on: the clock advances
+after `after_effects`.
 
 An action write is admitted only in group 1, the phases that run with the tick's actions.
 A write scheduled at any later phase is refused at compile with its `actions.yaml`
@@ -331,7 +352,7 @@ declared `bounds`, as passive depletion and the cascades clamp their own writes.
 write did not fire is not clamped, whatever another world wrote: the batch is independent
 worlds. So no later reader — a rule in a later phase, a cascade, an effect, a terminal
 condition — ever sees a written meter row outside its bounds:
-`bar.satiation += -5.0` at `apply_passive_depletion` leaves satiation at its lower bound, and
+`bar.satiation += -5.0` at `tick` leaves satiation at its lower bound, and
 the starvation cascades that tick read that bound, not `-4.x`. The writes of one phase compose
 first and each written row of the committed meter is clamped once, so two `additive_delta`
 writes of `+0.8` and `-0.8` in one phase cancel. An action write to a meter is held to its

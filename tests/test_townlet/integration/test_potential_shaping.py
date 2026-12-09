@@ -215,7 +215,7 @@ def _goal_pack(root: Path) -> Path:
                 "expression": "0.0",
                 "condition": None,
                 "composition": "overwrite",
-                "phase": "apply_action_effects",
+                "phase": "after_interactions",
                 "priority": 0,
                 "clamp": None,
                 "telemetry_label": "empty",

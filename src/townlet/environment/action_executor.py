@@ -38,20 +38,37 @@ class ActionExecutor:
         # `completed()` read them.
         self.interacted_slot = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
         self.completed_slot = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
+        # This step's action per world where it acted (chosen, live on entry and legal at
+        # entry), or -1. The expression function `acted()` reads it.
+        self.acted_action = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
 
     def reset_interactions(self) -> None:
-        """No interaction at the episode's first instant."""
+        """No interaction, and no action, at the episode's first instant."""
         self.interacted_slot = torch.full_like(self.interacted_slot, -1)
         self.completed_slot = torch.full_like(self.completed_slot, -1)
+        self.acted_action = torch.full_like(self.acted_action, -1)
 
     def _execute_actions(self, actions: torch.Tensor) -> dict:
         """Execute directly from the current world state."""
         return self.execute(actions, availability=self._env._pre_action_availability(actions))
 
     def execute(self, actions: torch.Tensor, *, availability: Mapping[str, torch.Tensor] | None) -> dict:
-        """Execute with any availability snapshot taken before tick-scoped resets."""
-        env = self._env
+        """Run both engine steps back to back, outside the phase schedule, with any
+        availability snapshot taken before tick-scoped resets.
+
+        ``step()`` runs them at their phases instead (``townlet.vfs.transition_graph``):
+        ``move`` at the movement phase, ``interact`` at the interaction phase.
+        """
         self.reset_interactions()
+        self.move(actions)
+        return self.interact(actions, availability=availability)
+
+    def move(self, actions: torch.Tensor) -> None:
+        """The movement engine step: movement and its costs, velocity, and item actions.
+
+        The caller resets this step's interaction slots first (``reset_interactions``).
+        """
+        env = self._env
         custom_action_start_id = env.action_space.substrate_action_count
         # step() calls us before evaluating this transition's terminal conditions.
         # Capture entry eligibility: a live terminal-causing action executes once;
@@ -160,6 +177,12 @@ class ActionExecutor:
                             meters=env.meters,
                         )
 
+    def interact(self, actions: torch.Tensor, *, availability: Mapping[str, torch.Tensor] | None) -> dict:
+        """The interaction engine step: INTERACT's base cost, then each co-located affordance
+        resolves in declaration order, then multi-tick progress advances."""
+        env = self._env
+        substrate_mask = actions < env.action_space.substrate_action_count
+        active_on_entry = torch.logical_not(env.dones)
         interact_action_idx = env.action_ids.get("INTERACT")
 
         successful_interactions = {}
@@ -221,8 +244,11 @@ class ActionExecutor:
             cost_mode = "per_tick" if is_multi_tick else "instant"
             # Gate on EVERY declared cost, not just money. The previous form read a
             # single hardcoded money meter, so an affordance declaring energy or mood
-            # costs was affordable to an agent who could not pay them.
+            # costs was affordable to an agent who could not pay them. Then the
+            # affordance's `requires`, over the state as it stands now.
             at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, env.meters, cost_mode=cost_mode)
+            if at_affordance.any():
+                at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
 
             if not at_affordance.any():
                 continue
@@ -311,8 +337,11 @@ class ActionExecutor:
 
             # Gate on EVERY declared cost. get_affordance_cost() returned only the
             # money component — and, despite its docstring promising a normalized
-            # [0,1] value, returned the raw declared amount.
+            # [0,1] value, returned the raw declared amount. Then the affordance's
+            # `requires`, over the state as it stands now.
             at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, env.meters, cost_mode="instant")
+            if at_affordance.any():
+                at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
 
             if not at_affordance.any():
                 continue

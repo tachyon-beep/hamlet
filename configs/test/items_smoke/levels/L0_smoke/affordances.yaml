@@ -6,6 +6,7 @@ affordances:
     costs:
       energy: 0.0
     available_when: "true"
+    requires: "true"
     opening_hours:
       enabled: false
     interactions:

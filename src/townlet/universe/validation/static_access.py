@@ -100,17 +100,12 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
     for action in raw.actions.actions.custom_actions:
         for write_index, write in enumerate(action.writes):
             check_authored(registry.get(write.variable_id), f"actions:{action.name}:writes[{write_index}]")
-    for rule in raw.transition_rules:
-        # These are lowered typed declarations, with explicit nulls removed by
-        # RawConfigsV21. Validate the required projection instead of reparsing
-        # it as an author DTO or inventing missing behavioral fields.
-        writes = rule["writes"]
-        if not isinstance(writes, tuple | list):
-            raise TypeError("Lowered transition rule requires a write sequence")
-        for write_index, rule_write in enumerate(writes):
-            if not isinstance(rule_write, dict) or not isinstance(rule_write["variable_id"], str):
-                raise TypeError("Lowered transition-rule write requires an explicit variable_id string")
-            check_authored(registry.get(rule_write["variable_id"]), f"transition_rules:{rule['id']}:writes[{write_index}]")
+    for level in raw.levels.values():
+        if level.rules is None:
+            continue
+        for rule in level.rules.rules:
+            for write_index, rule_write in enumerate(rule.writes):
+                check_authored(registry.get(rule_write.variable_id), f"levels/{level.name}/rules:{rule.id}:writes[{write_index}]")
     for level in raw.levels.values():
         for index, affordance in enumerate(level.affordances.affordances):
             for stage, pipeline in affordance.interactions.items():

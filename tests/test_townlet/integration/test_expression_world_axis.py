@@ -83,7 +83,7 @@ def declare_action(pack, expression, condition):
                         "expression": expression,
                         "condition": condition,
                         "composition": "overwrite",
-                        "phase": "apply_action_effects",
+                        "phase": "after_interactions",
                         "priority": 0,
                         "clamp": None,
                         "telemetry_label": "probe",
@@ -98,12 +98,12 @@ def declare_action(pack, expression, condition):
 
 def declare_rule(pack, target, expression, condition):
     document = {
-        "transition_rules": {
+        "rules": {
             "version": "1.0",
-            "transition_rules": [
+            "rules": [
                 {
                     "id": "probe",
-                    "phase": "apply_transition_rules",
+                    "phase": "after_effects",
                     "condition": condition,
                     "writes": [
                         {
@@ -119,7 +119,7 @@ def declare_rule(pack, target, expression, condition):
             ],
         }
     }
-    (pack / "transition_rules.yaml").write_text(yaml.safe_dump(document, sort_keys=False))
+    (pack / "rules.yaml").write_text(yaml.safe_dump(document, sort_keys=False))
 
 
 def declare_terminal(pack, predicate, reward):
@@ -214,7 +214,7 @@ def compare_other_worlds(control, treatment, a, b):
 
 def inject_world_zero(env, monkeypatch, names):
     """Inject at action ingress, after manual-session authentication of the prior step."""
-    execute = env._action_executor._execute_actions
+    execute = env._action_executor.move
 
     def inject(actions):
         for name in names:
@@ -223,7 +223,7 @@ def inject_world_zero(env, monkeypatch, names):
             env.vfs_registry.set(name, value, writer="engine")
         return execute(actions)
 
-    monkeypatch.setattr(env._action_executor, "_execute_actions", inject)
+    monkeypatch.setattr(env._action_executor, "move", inject)
 
 
 @pytest.mark.parametrize("form", ["scalar", "if", "where", "masked_set"])

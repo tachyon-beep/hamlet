@@ -29,6 +29,7 @@ def _affordance(
             **({} if interactions is None else interactions),
         },
         available_when="true",
+        requires="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
 
@@ -104,5 +105,6 @@ def test_multi_tick_duration_must_be_positive_at_authoring_boundary(duration_tic
                 "on_completion": [],
             },
             available_when="true",
+            requires="true",
             opening_hours=OpeningHoursConfig(enabled=False),
         )

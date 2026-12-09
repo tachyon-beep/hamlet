@@ -31,7 +31,7 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
         [
             {
                 "id": "seen_stealing_damages_reputation",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": "was_observed and chosen_action == 7",
                 "writes": [
                     {
@@ -45,7 +45,7 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
             },
             {
                 "id": "working_wears_affordances",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": None,
                 "writes": [
                     {
@@ -60,7 +60,7 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
             },
             {
                 "id": "ambulance_abuse_social_penalty",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": "chosen_action == 9",
                 "writes": [
                     {
@@ -76,7 +76,7 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
     )
 
     assert [rule.effect for rule in program.rules] == ["seen_delta", "wear_delta", "reputation_delta"]
-    assert {rule.phase for rule in program.rules} == {"apply_transition_rules"}
+    assert {rule.phase for rule in program.rules} == {"after_effects"}
     # Derived from the condition AST (the expression is a literal), sorted.
     assert program.rules[0].reads == ("chosen_action", "was_observed")
     assert program.rules[1].reads == ()
@@ -87,7 +87,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
         [
             {
                 "id": "observed_help_raises_reputation",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": "chosen_action == 4",
                 "writes": [
                     {
@@ -102,7 +102,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
             },
             {
                 "id": "ambulance_abuse_social_penalty",
-                "phase": "apply_transition_rules",
+                "phase": "after_effects",
                 "condition": "chosen_action == 9",
                 "writes": [
                     {
@@ -125,6 +125,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
         },
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
+        interactions=None,
         draws=None,
     ).values
 
@@ -134,7 +135,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
 def _rule(variable_id: str, *, expression: str = "1.0", composition: str = "additive_delta") -> dict:
     return {
         "id": f"bump_{variable_id}",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [{"variable_id": variable_id, "expression": expression, "composition": composition}],
     }
@@ -151,6 +152,7 @@ def test_global_target_advances_only_in_worlds_whose_agent_is_active() -> None:
         vfs_state={"pressure": torch.zeros(2)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),
+        interactions=None,
         draws=None,
     ).values
 
@@ -164,6 +166,7 @@ def test_affordance_target_rows_are_masked_by_their_own_worlds_agent() -> None:
         vfs_state={"wear": torch.zeros(2, 3)},
         active_mask=torch.tensor([False, True]),
         device=torch.device("cpu"),
+        interactions=None,
         draws=None,
     ).values
 
@@ -176,6 +179,7 @@ def test_agent_target_masks_the_done_agent_row() -> None:
         vfs_state={"public_reputation": torch.zeros(3)},
         active_mask=torch.tensor([True, False, True]),
         device=torch.device("cpu"),
+        interactions=None,
         draws=None,
     ).values
 
@@ -190,6 +194,7 @@ def test_agent_target_without_an_agent_axis_is_an_assertion() -> None:
             vfs_state={"public_reputation": torch.zeros(5)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
+            interactions=None,
             draws=None,
         )
 
@@ -197,3 +202,32 @@ def test_agent_target_without_an_agent_axis_is_an_assertion() -> None:
 def test_unknown_target_refuses_at_compile() -> None:
     with pytest.raises(VTCWriteRefusalError, match="the write target 'missing' names no variable"):
         _compile([_rule("missing")])
+
+
+RENAMED_PHASES = {
+    "ingest_actions": "before_movement",
+    "advance_global_time": "before_movement",
+    "compute_action_legality_masks": "before_movement",
+    "apply_movement_and_wait_costs": "after_movement",
+    "apply_action_costs": "after_access",
+    "apply_action_effects": "after_interactions",
+    "apply_completion_bonuses": "after_completions",
+    "apply_passive_depletion": "tick",
+    "apply_threshold_cascades": "after_tick",
+    "apply_transition_rules": "after_effects",
+}
+
+
+@pytest.mark.parametrize(("old", "new"), sorted(RENAMED_PHASES.items()))
+def test_a_rule_at_a_renamed_phase_refuses_naming_the_new_name(old: str, new: str) -> None:
+    rule = {**_rule("pressure"), "phase": old}
+    with pytest.raises(VTCWriteRefusalError, match=f"unknown phase '{old}', which is not a transition phase; write '{new}'"):
+        _compile([rule])
+
+
+@pytest.mark.parametrize(("old", "new"), sorted(RENAMED_PHASES.items()))
+def test_a_rule_write_at_a_renamed_phase_refuses_naming_the_new_name(old: str, new: str) -> None:
+    rule = _rule("pressure")
+    rule["writes"] = [{**rule["writes"][0], "phase": old}]
+    with pytest.raises(VTCWriteRefusalError, match=f"unknown phase '{old}', which is not a transition phase; write '{new}'"):
+        _compile([rule])

@@ -78,7 +78,7 @@ def test_expression_output_requires_engine_writer():
 
 
 def test_conditional_action_and_social_writes_are_checked():
-    from townlet.config.transition_rules_config import TransitionRulesConfig
+    from townlet.config.rules_config import RulesConfig
     from townlet.universe.validation.static_access import validate_static_write_targets
     from townlet.vfs.schema import WriteSpec
 
@@ -89,7 +89,7 @@ def test_conditional_action_and_social_writes_are_checked():
             expression="secret",
             condition="false",
             composition="overwrite",
-            phase="apply_action_effects",
+            phase="after_interactions",
             priority=0,
             clamp=None,
             telemetry_label="bad",
@@ -98,38 +98,31 @@ def test_conditional_action_and_social_writes_are_checked():
     with pytest.raises(CompilationError, match="secret.*engine write"):
         validate_static_write_targets(raw, raw.source_map)
     raw.actions.actions.custom_actions[0].writes = []
-    with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(
-            replace(
-                raw,
-                family_values={
-                    **raw.family_values,
-                    "transition_rules": TransitionRulesConfig.model_validate(
+    rules = RulesConfig.model_validate(
+        {
+            "version": "1.0",
+            "rules": [
+                {
+                    "id": "bad",
+                    "phase": "after_effects",
+                    "condition": "false",
+                    "writes": [
                         {
-                            "version": "1.0",
-                            "transition_rules": [
-                                {
-                                    "id": "bad",
-                                    "phase": "apply_transition_rules",
-                                    "condition": "false",
-                                    "writes": [
-                                        {
-                                            "variable_id": "secret",
-                                            "expression": "secret",
-                                            "composition": "overwrite",
-                                            "condition": None,
-                                            "clamp": None,
-                                            "effect": None,
-                                        }
-                                    ],
-                                },
-                            ],
+                            "variable_id": "secret",
+                            "expression": "secret",
+                            "composition": "overwrite",
+                            "condition": None,
+                            "clamp": None,
+                            "effect": None,
                         }
-                    ),
+                    ],
                 },
-            ),
-            raw.source_map,
-        )
+            ],
+        }
+    )
+    levels = {name: replace(level, family_values={**level.family_values, "rules": rules}) for name, level in raw.levels.items()}
+    with pytest.raises(CompilationError, match="secret.*engine write"):
+        validate_static_write_targets(replace(raw, levels=levels), raw.source_map)
 
 
 def test_affordance_and_qualified_item_hook_write_targets_refuse():
@@ -198,7 +191,7 @@ def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
             expression=variable["id"],
             condition="false",
             composition="overwrite",
-            phase="apply_action_effects",
+            phase="after_interactions",
             priority=0,
             clamp=None,
             telemetry_label="denied",

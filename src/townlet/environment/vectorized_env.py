@@ -64,6 +64,7 @@ from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
+from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE
 from townlet.vfs.transition_schedule import VTCTransitionContext, VTCTransitionRunner, VTCTransitionState
 from townlet.vfs.vtc import (
     VTCActionWriteProgram,
@@ -74,7 +75,7 @@ from townlet.vfs.vtc import (
     VTCThresholdCascadeProgram,
 )
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import InteractionSlots, MeterBounds
+from townlet.world.expression.context import ActionsTaken, InteractionSlots, MeterBounds
 from townlet.world.expression.frame import Frame
 
 if TYPE_CHECKING:
@@ -590,6 +591,8 @@ class VectorizedHamletEnv:
         self.vtc_threshold_cascade_program: VTCThresholdCascadeProgram = self.vtc_transition_schedule.threshold_cascade_program
         self._action_predicates = dict(level.legality_program.actions)
         self._availability_predicates = dict(level.legality_program.affordances)
+        self._requirement_predicates = dict(level.legality_program.requirements)
+        self._rules_read_actions = self.vtc_transition_schedule.transition_rule_program.reads_actions
         self._disabled_custom_writes = tuple(
             action.id for action in level.runtime_action_space.actions if action.source == "custom" and not action.enabled and action.writes
         )
@@ -762,22 +765,35 @@ class VectorizedHamletEnv:
         if not self._is_affordance_open(affordance_name):
             return self._no_worlds_open
         gate = self._availability_predicates.get(affordance_name)
-        return self._all_worlds_open if gate is None else self._evaluate_legality(gate)
+        return self._all_worlds_open if gate is None else self._evaluate_legality(gate, live=~self.dones)
 
-    def _evaluate_legality(self, gate: Gate) -> torch.Tensor:
+    def _affordance_requirement_mask(self, affordance_name: str, resolving: torch.Tensor) -> torch.Tensor:
+        """Return the `[num_worlds]` mask of an affordance's ``requires`` over the current state.
+
+        Checked as each interaction resolves, never part of the INTERACT mask. Only the
+        ``resolving`` worlds are live for the domain check: a world not interacting here
+        cannot fail another world's step.
+        """
+        gate = self._requirement_predicates.get(affordance_name)
+        if gate is None:
+            return resolving
+        return resolving & self._evaluate_legality(gate, live=resolving)
+
+    def _evaluate_legality(self, gate: Gate, *, live: torch.Tensor) -> torch.Tensor:
         if gate is False:
             return self._no_worlds_open
         return gate.evaluate(
-            live=~self.dones,
+            live=live,
             registry=self.vfs_registry,
             bars=self._current_bar_state(),
             positions=self.positions,
             layout=self.affordance_layout,
+            substrate=self.substrate,
             draws=self._vfs_draws,
         )
 
     def _custom_action_open(self, action_id: int) -> torch.Tensor:
-        return self._evaluate_legality(self._action_predicates[action_id])
+        return self._evaluate_legality(self._action_predicates[action_id], live=~self.dones)
 
     def _legal_vtc_actions(self, actions: torch.Tensor) -> torch.Tensor:
         """Suppress illegal custom writes without suppressing the world's passive work."""
@@ -786,6 +802,31 @@ class VectorizedHamletEnv:
         for action_id in self._disabled_custom_writes:
             actions = actions.masked_fill(actions == action_id, -1)
         return actions
+
+    def _acted_on_entry(self, actions: torch.Tensor) -> torch.Tensor:
+        """Each world's chosen action where it acts this step, else -1.
+
+        A world acts with its chosen action when it is live on entry and the action is legal
+        at entry: the action mask of the step-entry state, taken before tick-scoped resets
+        can change a predicate's read. The mask clears every row whose world is done, and
+        it is built here from the same ``dones`` every caller reads its entry-live mask
+        from, so legality at entry already implies liveness. Only a level whose rules read
+        ``acted()`` pays for the mask; elsewhere nothing reads the verdict.
+        """
+        if not self._rules_read_actions:
+            return torch.full_like(actions, -1)
+        legal = self._build_action_masks().gather(1, actions.clamp(min=0).unsqueeze(1)).squeeze(1)
+        return torch.where(legal & (actions >= 0), actions, torch.full_like(actions, -1))
+
+    def _step_interactions(self) -> InteractionSlots:
+        """This step's interactions and actions, as an expression context carries them."""
+        executor = self._action_executor
+        return InteractionSlots(
+            executor.completed_slot,
+            executor.interacted_slot,
+            self.affordance_slots,
+            ActionsTaken(executor.acted_action, self.action_ids),
+        )
 
     def _pre_action_availability(self, actions: torch.Tensor) -> dict[str, torch.Tensor] | None:
         """Snapshot gated affordances before even the generic INTERACT cost can change a read."""
@@ -959,6 +1000,8 @@ class VectorizedHamletEnv:
             meter_name_to_index=self.meter_name_to_index,
             effect_manager=self.effect_manager,
             agent_positions=lambda: self.positions,
+            affordance_layout=lambda: self.affordance_layout,
+            substrate=self.substrate,
         )
 
     def _initialize_affordance_engine(self, num_agents: int) -> None:
@@ -981,6 +1024,9 @@ class VectorizedHamletEnv:
             meter_bounds_min=self.meter_bounds_min,
             meter_bounds_max=self.meter_bounds_max,
             item_manager=self.item_manager or NullItemManager(),
+            agent_positions=lambda: self.positions,
+            affordance_layout=lambda: self.affordance_layout,
+            substrate=self.substrate,
         )
 
     def _build_movement_deltas(self) -> torch.Tensor:
@@ -1478,6 +1524,7 @@ class VectorizedHamletEnv:
         if self._action_predicates or self._disabled_custom_writes:
             write_actions = self._legal_vtc_actions(actions)
         availability = self._pre_action_availability(actions)
+        acted = self._acted_on_entry(actions)
         # The reward program's entry point: which worlds are live, and Phi(s) over the
         # committed entry state when the drive has potential terms.
         self._reward_calculator.begin_step(active_on_entry)
@@ -1486,15 +1533,15 @@ class VectorizedHamletEnv:
         refusals_before = 0
         if self.effect_manager is not None:
             refusals_before = len(self.effect_manager.spawn_refusals)
-        # 1. Execute actions and track successful interactions
-        if availability is None:
-            successful_interactions = self._action_executor._execute_actions(actions)
-        else:
-            successful_interactions = self._action_executor.execute(actions, availability=availability)
-        self._run_vtc_transition_phases(
-            self.vtc_transition_schedule.phase_graph.action_phases,
-            actions=write_actions,
-            active_mask=active_on_entry,
+        # 1. The action phases, with the engine's own steps at their phases: movement opens
+        # MOVEMENT_PHASE and interaction resolution opens INTERACTION_PHASE, each before that
+        # phase's rules and action writes.
+        successful_interactions = self._run_action_phases(
+            actions=actions,
+            write_actions=write_actions,
+            availability=availability,
+            active_on_entry=active_on_entry,
+            acted=acted,
         )
 
         # 2. Apply authored passive meter depletion
@@ -1528,7 +1575,7 @@ class VectorizedHamletEnv:
             self.meters[:, idx] = bars_dict[bar_name]
 
         self._run_vtc_transition_phases(
-            self.vtc_transition_runner.phases_after("apply_threshold_cascades"),
+            self.vtc_transition_runner.phases_after("after_tick"),
             active_mask=active_on_entry,
         )
 
@@ -1636,6 +1683,9 @@ class VectorizedHamletEnv:
 
             frame = Frame(self.num_agents, ())
             namespace = self._profile_namespace
+            # At the step's evaluation `dones` is still the entry mask (terminals run after
+            # it); at reset every world is live. Only a live world's marked value raises.
+            live = ~self.dones
 
             # Evaluate global profile
             global_profile = self.universe.compiled_vfs_profiles.global_profile
@@ -1657,6 +1707,7 @@ class VectorizedHamletEnv:
                     substrate=self.substrate,
                     meter_bounds=self._meter_bounds_by_name,
                     interactions=None,
+                    live=live,
                 )
 
                 self._write_back_profile_expressions("Global-profile", "global_profile", global_profile, updated_vfs)
@@ -1689,14 +1740,14 @@ class VectorizedHamletEnv:
                     substrate=self.substrate,
                     meter_bounds=self._meter_bounds_by_name,
                     interactions=InteractionSlots(
-                        self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots
+                        self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots, None
                     ),
+                    live=live,
                 )
                 self._write_back_profile_expressions("Agent-profile", "agent_profile", agent_profile, updated_agent_vfs)
 
-            # A world whose agent is done is frozen: its history does not advance. At the
-            # step's evaluation `dones` is still the entry mask (terminals run after it).
-            self.vfs_evaluator.commit_instant(bars_dict_vfs, self._current_vfs_state(), live=~self.dones)
+            # A world whose agent is done is frozen: its history does not advance.
+            self.vfs_evaluator.commit_instant(bars_dict_vfs, self._current_vfs_state(), live=live)
 
     def _vfs_draws(self) -> DrawInstant:
         """Draw from the in-reset candidate or accepted per-world identity, never rows."""
@@ -1739,6 +1790,36 @@ class VectorizedHamletEnv:
         context = VFSRandomness.validate_state(state, expected=self._current_vfs_context())
         self.vfs_randomness = VFSRandomness(context=context)
 
+    def _run_action_phases(
+        self,
+        *,
+        actions: torch.Tensor,
+        write_actions: torch.Tensor,
+        availability: Mapping[str, torch.Tensor] | None,
+        active_on_entry: torch.Tensor,
+        acted: torch.Tensor,
+    ) -> dict:
+        """Run the phases that hold the tick's actions, each engine step at its own phase.
+
+        Each run of phases snapshots and commits on its own, so an engine step between two
+        runs reads the committed state and the next run reads what the engine step wrote.
+        ``availability`` is the step-entry snapshot of gated affordances; this step's
+        interaction slots are reset before the first phase, and ``acted`` (the step-entry
+        verdict of ``_acted_on_entry``) recorded.
+        """
+        phases = self.vtc_transition_schedule.phase_graph.action_phases
+        movement_at = phases.index(MOVEMENT_PHASE)
+        interaction_at = phases.index(INTERACTION_PHASE)
+        executor = self._action_executor
+        executor.reset_interactions()
+        executor.acted_action = acted
+        self._run_vtc_transition_phases(phases[:movement_at], actions=write_actions, active_mask=active_on_entry)
+        executor.move(actions)
+        self._run_vtc_transition_phases(phases[movement_at:interaction_at], actions=write_actions, active_mask=active_on_entry)
+        successful_interactions = executor.interact(actions, availability=availability)
+        self._run_vtc_transition_phases(phases[interaction_at:], actions=write_actions, active_mask=active_on_entry)
+        return successful_interactions
+
     def _execute_actions(self, actions: torch.Tensor) -> dict:
         """Execute movement, interaction, and wait actions."""
         self._participation_ingress()
@@ -1748,7 +1829,7 @@ class VectorizedHamletEnv:
         """Apply compiled VFS passive-depletion rules (and any transition rule at that phase)
         to the agents active on entry to this step (``step()`` captures the mask once)."""
         self._run_vtc_transition_phases(
-            ("apply_passive_depletion",),
+            ("tick",),
             active_mask=active_mask,
         )
 
@@ -1756,7 +1837,7 @@ class VectorizedHamletEnv:
         """Apply compiled VFS threshold-cascade rules (and any transition rule at that phase)
         to the agents active on entry to this step."""
         self._run_vtc_transition_phases(
-            ("apply_threshold_cascades",),
+            ("after_tick",),
             active_mask=active_mask,
         )
 
@@ -1773,6 +1854,7 @@ class VectorizedHamletEnv:
             phases,
             VTCTransitionContext(
                 actions=actions,
+                interactions=self._step_interactions(),
                 vfs_state=self._current_vfs_state(),
                 bars_state=self._current_bar_state(),
                 active_mask=active_mask,

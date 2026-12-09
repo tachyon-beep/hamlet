@@ -29,7 +29,7 @@ import yaml
 from pydantic import ValidationError
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
-from townlet.config.transition_rules_config import TransitionRuleWriteConfig
+from townlet.config.rules_config import TransitionRuleWriteConfig
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -149,7 +149,7 @@ def test_occupancy_claim_compositions_are_action_write_only(composition: str) ->
         )
     rule = {
         "id": "claim",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [{"variable_id": "state", "expression": "1.0", "composition": composition}],
     }

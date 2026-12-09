@@ -7,7 +7,7 @@ float batch landed in a bool variable as ``[True, True]``; the VTC programs cast
 expression to the target dtype the same way, so ``additive_delta "1.0"`` on a bool and
 ``overwrite 0.6`` on an ``agent_ref`` compiled green and mangled at step. Both now share
 ``set``'s check, and a write whose expression type-checks against a target of another
-type is a located compile error (``actions.yaml`` / ``transition_rules.yaml`` ``file:line``).
+type is a located compile error (``actions.yaml`` / ``rules.yaml`` ``file:line``).
 
 V12 — ``variable_schema_hash`` ignored ``shape``, ``initial_value_mode``,
 ``initial_value_params`` and ``initial_value``.
@@ -88,7 +88,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "additive_de
         "expression": expression,
         "condition": condition,
         "composition": composition,
-        "phase": "apply_completion_bonuses",
+        "phase": "after_completions",
         "priority": 0,
         "clamp": None,
         "telemetry_label": f"w_{variable_id}",
@@ -110,13 +110,11 @@ def _advance_writes(pack: Path, *writes: dict[str, Any]) -> None:
 def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
     rule = {
         "id": "typed",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [{**write, "effect": None}],
     }
-    (pack / "transition_rules.yaml").write_text(
-        yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}, sort_keys=False)
-    )
+    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
 
 
 def _variable(**fields: Any) -> VariableDef:
@@ -204,7 +202,7 @@ def test_transition_rule_type_mismatch_refuses_at_compile_with_location(tmp_path
 
     message = str(error.value)
     assert expected in message
-    assert "transition_rules.yaml:" in message
+    assert "rules.yaml:" in message
 
 
 def test_typed_writes_still_apply(tmp_path: Path) -> None:

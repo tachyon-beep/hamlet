@@ -67,7 +67,7 @@ WITNESS = CONFIGS / "static_epistemic_access"
 LEVEL = "L0_simple"
 ITEMS = CONFIGS / "test" / "items_smoke"
 ITEMS_LEVEL = "L0_smoke"
-LATE_PHASE = "apply_completion_bonuses"
+LATE_PHASE = "after_completions"
 
 
 # -- pack harness ----------------------------------------------------------------------
@@ -113,7 +113,7 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None, c
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict:
     return {
         "id": "r",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": None,
         "writes": [
             {
@@ -147,7 +147,7 @@ def _pack(
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
+        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
     return pack
 
 
@@ -356,7 +356,7 @@ def test_transition_rule_canonical_and_old_spellings(tmp_path: Path) -> None:
     step("ADVANCE")
     assert _read(env, "acc") == pytest.approx(energy, abs=0.2)  # passive depletion may run before the rule phase
     pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("acc", "target.bar.energy")], name="old")
-    assert "transition_rules.yaml:" in _refused(pack, "write 'bar.energy'")
+    assert "rules.yaml:" in _refused(pack, "write 'bar.energy'")
     pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("energy", "1.0")], name="old_target")
     _refused(pack, "write 'bar.energy'")
 
@@ -661,7 +661,7 @@ def test_effects_refuse_context_bound_functions_by_the_same_predicate(call: str)
 
 
 def test_the_rule_phase_is_named_for_the_family() -> None:
-    assert "apply_transition_rules" in DEFAULT_TRANSITION_PHASES
+    assert "after_effects" in DEFAULT_TRANSITION_PHASES
     assert not any("social" in phase for phase in DEFAULT_TRANSITION_PHASES)
 
 

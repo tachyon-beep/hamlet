@@ -19,6 +19,7 @@ def _payload(**overrides):
         costs={},
         interactions={"on_start": [], "per_tick": [], "on_completion": []},
         available_when="true",
+        requires="true",
         opening_hours=OpeningHoursConfig(enabled=False),
     )
     base.update(overrides)

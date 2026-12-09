@@ -6,6 +6,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: 'true'
+    requires: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -19,6 +20,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: time_in_window(day_phase, 9, 17)
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:
@@ -29,6 +31,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: work_open > 0.5
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:

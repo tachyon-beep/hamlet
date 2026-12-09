@@ -1,11 +1,14 @@
+import pytest
 import torch
 
 from tests.test_townlet.helpers.expression import evaluate_profile
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.vfs.evaluator import VFSEvaluator
+from townlet.vfs.namespace import ACTION_PREDICATE, SPAWN_PREDICATE, TERMINAL_PREDICATE, TRANSITION_WRITE
 from townlet.vfs.profiles import CompiledGlobalProfile, CompiledVariable
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression import ExpressionParser
+from townlet.world.expression.functions import REQUIRES_POSITIONS, unserved_requirement
 
 
 def _profile(expr: str, name: str = "var", var_type: str = "float") -> CompiledGlobalProfile:
@@ -99,30 +102,62 @@ def test_direction_and_the_substrate_metric_use_the_world_row():
     assert torch.equal(res_e["dist_e"], torch.tensor([2.0, 2.0, 0.0]))
 
 
-def test_empty_affordance_returns_inf_false_zero_dir():
-    evaluator = VFSEvaluator(history_spec=None)
-    agent_pos = torch.tensor([[0.0, 0.0]])
+_POSITION_CALLS = (
+    ('distance_to_affordance("Fridge")', "float"),
+    ('in_range("Fridge", 1.0)', "bool"),
+    ('direction_to_affordance("Fridge")', "vecNf"),
+)
 
-    dist_profile = _profile('distance_to_affordance("None")', name="dist")
-    res_d = evaluate_profile(
-        evaluator,
-        dist_profile,
+
+def _evaluate(expr: str, var_type: str, **spatial):
+    profile = _profile(expr, name="probe", var_type=var_type)
+    return evaluate_profile(
+        VFSEvaluator(history_spec=None),
+        profile,
         bars={},
         vfs_state={},
-        marks=set(dist_profile.dependencies),
+        marks=set(profile.dependencies),
         device=torch.device("cpu"),
-        agent_positions=agent_pos,
+        **spatial,
     )
-    assert torch.isinf(res_d["dist"]).all()
 
-    dir_profile = _profile('direction_to_affordance("None")', name="dir")
-    res_dir = evaluate_profile(
-        evaluator,
-        dir_profile,
-        bars={},
-        vfs_state={},
-        marks=set(dir_profile.dependencies),
-        device=torch.device("cpu"),
-        agent_positions=agent_pos,
-    )
-    assert torch.allclose(res_dir["dir"], torch.zeros_like(agent_pos))
+
+@pytest.mark.parametrize(("expr", "var_type"), _POSITION_CALLS)
+@pytest.mark.parametrize("missing", ["agent_positions", "affordance_layout", "substrate"])
+def test_a_position_function_without_its_inputs_raises_naming_the_function(expr: str, var_type: str, missing: str) -> None:
+    """No infinity, false or zero vector stands in for a missing input: the compiler admits a
+    position function only where its site serves all three, so a miss is an engine defect."""
+    spatial = {
+        "agent_positions": torch.tensor([[0.0, 0.0]]),
+        "affordance_layout": AffordanceLayout(torch.tensor([[[1.0, 0.0]]]), {"Fridge": 0}),
+        "substrate": _grid("manhattan"),
+    }
+    spatial[missing] = None
+    label = {"agent_positions": "agent positions", "affordance_layout": "affordance layout", "substrate": "substrate"}[missing]
+    function = expr.split("(")[0]
+    with pytest.raises(RuntimeError, match=rf"'{function}' was evaluated without the {label}"):
+        _evaluate(expr, var_type, **spatial)
+
+
+@pytest.mark.parametrize(("expr", "var_type"), _POSITION_CALLS)
+def test_an_affordance_outside_the_layout_raises_naming_the_function(expr: str, var_type: str) -> None:
+    """The compiler refuses an affordance the level does not deploy (EXPRESSION-AFFORDANCE-UNDEPLOYED,
+    test_substrate_geometry_functions.py); at run time the layout holds every deployed one."""
+    function = expr.split("(")[0]
+    with pytest.raises(RuntimeError, match=rf"'{function}' names affordance 'Fridge', which is not in the level's affordance layout"):
+        _evaluate(
+            expr,
+            var_type,
+            agent_positions=torch.tensor([[0.0, 0.0]]),
+            affordance_layout=AffordanceLayout(torch.tensor([[[1.0, 0.0]]]), {"Sink": 0}),
+            substrate=_grid("manhattan"),
+        )
+
+
+@pytest.mark.parametrize("context", [TERMINAL_PREDICATE, ACTION_PREDICATE, SPAWN_PREDICATE, TRANSITION_WRITE])
+@pytest.mark.parametrize(("expr", "var_type"), _POSITION_CALLS)
+def test_a_site_that_serves_no_positions_refuses_a_position_function(context, expr: str, var_type: str) -> None:
+    """The compile half of the same fact: a site whose read context does not carry positions
+    refuses the call, so it never reaches the raise above."""
+    refusal = unserved_requirement(ExpressionParser().parse(expr), context.carries)
+    assert refusal is not None and refusal.startswith(f"'{expr.split('(')[0]}', which needs {REQUIRES_POSITIONS}")

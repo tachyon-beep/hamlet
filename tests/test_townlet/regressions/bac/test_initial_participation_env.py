@@ -886,7 +886,7 @@ def test_claim_cleanup_cannot_resume_physics(compiled: Any, monkeypatch: Any, wi
     rig.activate()
     calls: list[str] = []
     reset_tick = rig.env.vfs_registry.reset_tick_scoped
-    execute = rig.env._action_executor._execute_actions
+    execute = rig.env._action_executor.move
     reward, service = rig.runtime.reward, rig.runtime.admit_and_service
 
     def observed_reset(draws: Any) -> Any:
@@ -906,7 +906,7 @@ def test_claim_cleanup_cannot_resume_physics(compiled: Any, monkeypatch: Any, wi
         return service(**kwargs)
 
     monkeypatch.setattr(rig.env.vfs_registry, "reset_tick_scoped", observed_reset)
-    monkeypatch.setattr(rig.env._action_executor, "_execute_actions", observed_execute)
+    monkeypatch.setattr(rig.env._action_executor, "move", observed_execute)
     monkeypatch.setattr(rig.runtime, "reward", observed_reward)
     monkeypatch.setattr(rig.runtime, "admit_and_service", observed_service)
     actions = torch.full((len(IDS),), rig.env.action_ids["WAIT"], dtype=torch.long)

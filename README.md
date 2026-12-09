@@ -240,7 +240,7 @@ demonstration pack, is a day clock the agent sees as a sine/cosine pair:
 Access policies decide what the agent reads and observes. They do not make hidden state secret: a
 reward that depends on a hidden value can still leak it. See
 [variables](docs/config-schemas/variables.md), [expressions](docs/config-schemas/expressions.md)
-and [transition rules](docs/config-schemas/transition_rules.md).
+and [transition rules](docs/config-schemas/rules.md).
 
 ### World content
 

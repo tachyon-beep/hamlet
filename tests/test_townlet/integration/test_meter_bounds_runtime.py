@@ -347,7 +347,7 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     cascades, and its `bar.*` writes are raw — nothing between it and terminal
     conditions, rewards, or the observation enforced declared bounds. The
     clamp_and_validate phase runs exactly in that slot (see the step loop's
-    `phases_after("apply_threshold_cascades")`).
+    `phases_after("after_tick")`).
 
     Red before this unit: the meter stays at 5.0 through the phase range.
     """
@@ -358,7 +358,7 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     env.meters[0, energy_idx] = 5.0
 
     env._run_vtc_transition_phases(
-        env.vtc_transition_runner.phases_after("apply_threshold_cascades"),
+        env.vtc_transition_runner.phases_after("after_tick"),
         active_mask=torch.logical_not(env.dones),
     )
 

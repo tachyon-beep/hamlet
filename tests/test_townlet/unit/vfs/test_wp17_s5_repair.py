@@ -69,7 +69,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "overwrite")
         "expression": expression,
         "condition": None,
         "composition": composition,
-        "phase": "apply_completion_bonuses",
+        "phase": "after_completions",
         "priority": 0,
         "clamp": None,
         "telemetry_label": "w",
@@ -79,7 +79,7 @@ def _write(variable_id: str, expression: str, *, composition: str = "overwrite")
 def _rule(variable_id: str, expression: str, *, composition: str = "overwrite") -> dict:
     write = {"variable_id": variable_id, "expression": expression, "composition": composition}
     write.update({"condition": None, "clamp": None, "effect": None})
-    return {"id": "r", "phase": "apply_transition_rules", "condition": None, "writes": [write]}
+    return {"id": "r", "phase": "after_effects", "condition": None, "writes": [write]}
 
 
 def _effect(on_tick: list[dict], *, scope: str = "agent") -> dict:
@@ -118,7 +118,7 @@ def _pack(
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
+        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
     if effects is not None:
         budget = {"global": 1, "agent": 1, "item": 1, "affordance": 0}
         _dump(pack / "effects.yaml", {"effects": {"version": "1.0", "max_active_effects": budget, "effect_definitions": effects}})

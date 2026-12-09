@@ -8,6 +8,7 @@ affordances:
     costs: {}
     costs_per_tick: {money: 0.125}
     available_when: 'true'
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start: []
@@ -19,6 +20,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: 'true'
+    requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:

@@ -35,9 +35,9 @@ from townlet.world.expression import ExpressionParser, read_paths
 
 WITNESS = Path(__file__).resolve().parents[4] / "configs" / "static_epistemic_access"
 LEVEL = "L0_simple"
-EARLY_PHASE = "apply_action_effects"
-LATE_PHASE = "apply_completion_bonuses"
-RULE_PHASE = "apply_transition_rules"
+EARLY_PHASE = "after_interactions"
+LATE_PHASE = "after_completions"
+RULE_PHASE = "after_effects"
 
 
 def _yaml(path: Path) -> dict:
@@ -89,7 +89,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
     advance["writes"] = writes
     _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "transition_rules.yaml", {"transition_rules": {"version": "1.0", "transition_rules": rules}})
+        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
     return pack
 
 

@@ -221,14 +221,14 @@ src/townlet/vfs/vtc.py:*
 # code instead (TokenTypeSchema.slot_bindings, owner_capacity, source_map).
 # ============================================================================
 
-# transition_rules.yaml (hamlet-84cf93a1b9): the DECLARED "(computed)" fields —
+# rules.yaml (hamlet-84cf93a1b9): the DECLARED "(computed)" fields —
 # phase / priority / telemetry_label derive from the rule or from declaration
 # order when omitted. The linter cannot name class-body fields, so the entry is
 # class+rule; these two classes hold exactly those computed fields. The
 # behavioural optionals in the same DTOs (condition, clamp, effect, scope)
 # carry NO default and require an explicit null.
-src/townlet/config/transition_rules_config.py::TransitionRuleWriteConfig:CALL003
-src/townlet/config/transition_rules_config.py::TransitionRuleConfig:CALL003
+src/townlet/config/rules_config.py::TransitionRuleWriteConfig:CALL003
+src/townlet/config/rules_config.py::TransitionRuleConfig:CALL003
 
 # Internal publisher registry (dict[type_name, list[publisher]]) — a container
 # idiom, not a config default.

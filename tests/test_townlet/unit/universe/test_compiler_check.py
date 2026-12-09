@@ -74,7 +74,7 @@ variables:
       expression: hidden + uniform(1.0, 2.0)
       condition: null
       composition: overwrite
-      phase: apply_action_effects
+      phase: after_interactions
       priority: 0
       clamp: null
       telemetry_label: hidden_write""",

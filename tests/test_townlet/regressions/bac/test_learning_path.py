@@ -136,7 +136,7 @@ def _die_early(root: Path) -> None:
 def _die_on_second_tick(root: Path) -> None:
     rule = {
         "id": "end_at_tick_two",
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": "tick >= 1",  # Transition rules read the tick before it advances.
         "writes": [
             {
@@ -149,7 +149,7 @@ def _die_on_second_tick(root: Path) -> None:
             }
         ],
     }
-    (root / "transition_rules.yaml").write_text(yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": [rule]}}))
+    (root / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}))
 
 
 def _beta(population: VectorizedPopulation) -> float:

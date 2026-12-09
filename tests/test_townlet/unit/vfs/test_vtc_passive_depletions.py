@@ -31,7 +31,7 @@ def test_compile_vtc_passive_depletions_emits_rule_metadata() -> None:
     assert rule.expression == "bar.energy - 0.1 + 0.0"
     assert rule.condition is None
     assert rule.composition == "overwrite"
-    assert rule.phase == "apply_passive_depletion"
+    assert rule.phase == "tick"
     assert rule.clamp == (0.0, 1.0)
     assert rule.telemetry_label == "passive_depletion:energy"
     assert rule.passive_rate == 0.1

@@ -6,6 +6,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: 'true'
+    requires: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -19,6 +20,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: 'true'
+    requires: "true"
     opening_hours:
       enabled: true
       schedule:
@@ -32,6 +34,7 @@ affordances:
     interaction_type: instant
     costs: {}
     available_when: 'true'
+    requires: "true"
     opening_hours:
       enabled: true
       schedule:

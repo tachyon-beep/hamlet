@@ -73,7 +73,7 @@ def test_declared_mutation_and_named_reward_consume_the_same_state(tmp_path: Pat
             "expression": "1.0",
             "condition": None,
             "composition": "additive_delta",
-            "phase": "apply_completion_bonuses",
+            "phase": "after_completions",
             "priority": 0,
             "clamp": None,
             "telemetry_label": "advance_score",

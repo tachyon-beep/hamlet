@@ -23,17 +23,32 @@ MeterBounds = Mapping[str, tuple[torch.Tensor, torch.Tensor]]
 
 
 @dataclass(frozen=True)
+class ActionsTaken:
+    """This step's actions, one row per world (S1).
+
+    ``acted`` holds the action id each world acted with this step: chosen, live on entry
+    and legal at entry; -1 otherwise. ``ids`` maps every action name of the level's action
+    space to its id.
+    """
+
+    acted: torch.Tensor
+    ids: Mapping[str, int]
+
+
+@dataclass(frozen=True)
 class InteractionSlots:
     """This step's interactions, one row per world (S1).
 
     ``completed`` and ``interacted`` hold the deployed affordance slot each world's
     interaction completed / succeeded at this step, or -1; ``slots`` maps a deployed
-    affordance name to its slot.
+    affordance name to its slot. ``actions`` is this step's actions where the read context
+    carries them (a transition rule), else None.
     """
 
     completed: torch.Tensor
     interacted: torch.Tensor
     slots: Mapping[str, int]
+    actions: ActionsTaken | None
 
 
 @dataclass
@@ -64,6 +79,8 @@ class ExecutionContext:
                 raise ValueError("Interaction slots require a frame with no row axes")
             self.frame.validate(self.interactions.completed, 0)
             self.frame.validate(self.interactions.interacted, 0)
+            if self.interactions.actions is not None:
+                self.frame.validate(self.interactions.actions.acted, 0)
 
     def get(self, path: str) -> torch.Tensor:
         return self.reads[path][1]

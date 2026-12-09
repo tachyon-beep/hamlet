@@ -78,9 +78,7 @@ def _pack(
 
         _edit_yaml(pack / "actions.yaml", edit_actions)
     if rules is not None:
-        (pack / "transition_rules.yaml").write_text(
-            yaml.safe_dump({"transition_rules": {"version": "1.0", "transition_rules": rules}}, sort_keys=False)
-        )
+        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
     return pack
 
 
@@ -94,7 +92,7 @@ def _action_write(variable_id: str, expression: str, *, condition: str | None = 
         "expression": expression,
         "condition": condition,
         "composition": "additive_delta",
-        "phase": "apply_completion_bonuses",
+        "phase": "after_completions",
         "priority": 0,
         "clamp": None,
         "telemetry_label": f"w_{variable_id}",
@@ -104,7 +102,7 @@ def _action_write(variable_id: str, expression: str, *, condition: str | None = 
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None) -> dict[str, Any]:
     return {
         "id": rule_id,
-        "phase": "apply_transition_rules",
+        "phase": "after_effects",
         "condition": condition,
         "writes": [
             {
@@ -181,7 +179,7 @@ def test_rule_writing_an_agent_value_into_a_global_target_refuses_at_compile(tmp
     )
     message = _refusal(pack)
     assert "[VTC-WRITE-TYPE]" in message
-    assert "transition_rules.yaml:" in message
+    assert "rules.yaml:" in message
     assert "expression 'bar.energy' is agent-shaped" in message
     assert "declared scope 'global', which admits scalar-shaped values" in message
 
@@ -275,7 +273,7 @@ class _Action:
 def test_action_write_admitted_shapes(variable_id: str, expression: str, composition: str, ok: bool) -> None:
     write = _action_write(variable_id, expression)
     write["composition"] = composition
-    write["phase"] = "apply_action_effects"
+    write["phase"] = "after_interactions"
     actions = [_Action([write])]
     if ok:
         assert len(compile_vtc_action_writes(actions, TARGETS).writes) == 1
