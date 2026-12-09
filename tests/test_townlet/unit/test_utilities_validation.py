@@ -263,7 +263,7 @@ def test_assert_meters_in_range_below_zero():
     from unittest.mock import Mock
 
     env = Mock()
-    env.meters = torch.tensor([[1.0, 0.5, -0.1, 0.8]], dtype=torch.float32)
+    env.vfs_registry.agent_state.return_value = torch.tensor([[1.0, 0.5, -0.1, 0.8]], dtype=torch.float32)
 
     with pytest.raises(AssertionError, match="Meters below 0.0 detected"):
         assert_meters_in_range(env)
@@ -274,7 +274,7 @@ def test_assert_meters_in_range_above_one():
     from unittest.mock import Mock
 
     env = Mock()
-    env.meters = torch.tensor([[1.0, 0.5, 1.2, 0.8]], dtype=torch.float32)
+    env.vfs_registry.agent_state.return_value = torch.tensor([[1.0, 0.5, 1.2, 0.8]], dtype=torch.float32)
 
     with pytest.raises(AssertionError, match="Meters above 1.0 detected"):
         assert_meters_in_range(env)

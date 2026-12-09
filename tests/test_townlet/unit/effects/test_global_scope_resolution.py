@@ -10,6 +10,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
@@ -20,6 +21,7 @@ from townlet.vfs.schema import VariableDef
 def _make_registry(num_agents: int = 2) -> VariableRegistry:
     variables = [
         VariableDef(
+            bounds=None,
             id="grid",
             scope="global",
             type="tensor2d",
@@ -30,6 +32,7 @@ def _make_registry(num_agents: int = 2) -> VariableRegistry:
             shape=[3, 3],
         ),
         VariableDef(
+            bounds=None,
             id="mood",
             scope="agent",
             type="scalar",
@@ -39,12 +42,13 @@ def _make_registry(num_agents: int = 2) -> VariableRegistry:
             default=0.0,
         ),
     ]
-    return VariableRegistry(variables=variables, num_agents=num_agents, device=torch.device("cpu"))
+    # The agent's meter energy is registry state beside the global payload.
+    registry, _ = meter_registry({"energy": torch.tensor([0.5, 0.8, 0.0, 0.0])[:num_agents]}, variables=variables)
+    return registry
 
 
 def _make_context(registry: VariableRegistry, target_index: int | None = 1) -> ExecutionContext:
     return ExecutionContext(
-        bars={"energy": torch.tensor([0.5, 0.8])},
         vfs_registry=registry,
         self_index=None,
         target_index=target_index,
@@ -148,6 +152,7 @@ def test_effect_writes_enforce_writable_by(path: str):
     """
     variables = [
         VariableDef(
+            bounds=None,
             id="sealed",
             scope="agent",
             type="scalar",
@@ -159,7 +164,6 @@ def test_effect_writes_enforce_writable_by(path: str):
     ]
     registry = VariableRegistry(variables=variables, num_agents=2, device=torch.device("cpu"))
     context = ExecutionContext(
-        bars={"energy": torch.tensor([0.5, 0.8])},
         vfs_registry=registry,
         self_index=0,
         target_index=1,

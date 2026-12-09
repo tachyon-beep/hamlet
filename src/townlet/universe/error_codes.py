@@ -94,6 +94,7 @@ class ErrorCode(StrEnum):
     UAC_STATIC_WRITE = "UAC-STATIC-WRITE"
     EFFECT_SPAWN_UNKNOWN = "EFFECT-SPAWN-UNKNOWN"
     EFFECT_SPAWN_TARGET = "EFFECT-SPAWN-TARGET"
+    COMMAND_ENTITY = "COMMAND-ENTITY"
     VTC_WRITE_TYPE = "VTC-WRITE-TYPE"
 
     # --- Stages 6-7: shared artifacts and per-level compile ---

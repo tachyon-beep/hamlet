@@ -156,11 +156,12 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
         meter_names=env.meter_name_to_index,
         variables=VFSCompiler().build_runtime_variables(
             raw.variables,
+            meters=raw.levels[LEVEL].bars.meters,
             affordances=[a.name for a in raw.levels[LEVEL].affordances.affordances],
             deployed=raw.levels[LEVEL].curriculum.curriculum.enabled_affordances,
         ),
     ).schema(SpawnPredicateReads.CONTEXT)
-    context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), bars=env.bars, registry=env.vfs_registry, device=env.device)
+    context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), registry=env.vfs_registry, device=env.device)
     served = set(context.reads)
     assert set(schema) == served
     for path in schema:
@@ -174,12 +175,11 @@ def test_agent_scope_read_decides_per_world(tmp_path):
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
     rule = next(rule for rule in env.level.spawn_program.items if rule.item_type == "apple")
-    bars = {name: tensor.clone() for name, tensor in env.bars.items()}
     live = torch.ones(2, dtype=torch.bool)
-    bars["energy"] = torch.tensor([0.9, 0.1])
-    assert env.item_manager._should_spawn_rule(rule, bars=bars, live=live) == [True, False]
-    bars["energy"] = torch.tensor([0.9, 0.6])
-    assert env.item_manager._should_spawn_rule(rule, bars=bars, live=live) == [True, True]
+    env.vfs_registry.set("energy", torch.tensor([0.9, 0.1]), writer="engine")
+    assert env.item_manager._should_spawn_rule(rule, live=live) == [True, False]
+    env.vfs_registry.set("energy", torch.tensor([0.9, 0.6]), writer="engine")
+    assert env.item_manager._should_spawn_rule(rule, live=live) == [True, True]
 
 
 def test_a_done_worlds_marked_predicate_does_not_stop_a_live_worlds_respawn(tmp_path):
@@ -189,17 +189,16 @@ def test_a_done_worlds_marked_predicate_does_not_stop_a_live_worlds_respawn(tmp_
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("done", "live"))
     manager = env.item_manager
-    bars = {name: tensor.clone() for name, tensor in env.bars.items()}
-    bars["energy"] = torch.tensor([0.0, 0.9])
+    env.vfs_registry.set("energy", torch.tensor([0.0, 0.9]), writer="engine")
     tick = env.global_tick + 1
     manager.worlds[1].respawn_timers["apple"] = tick
     before = len(manager.live_items)
-    manager.process_respawns(tick, bars=bars, live=torch.tensor([False, True]))
+    manager.process_respawns(tick, live=torch.tensor([False, True]))
     assert len(manager.live_items) > before  # world 1 spawned
     # The same marked row in a live world raises, naming the predicate and the world.
     manager.worlds[0].respawn_timers["apple"] = tick
     with pytest.raises(ExpressionDomainError, match=r"spawn predicate for apple.*worlds \(0,\)"):
-        manager.process_respawns(tick, bars=bars, live=torch.tensor([True, True]))
+        manager.process_respawns(tick, live=torch.tensor([True, True]))
 
 
 def test_rejected_initial_spawn_retries_on_its_declared_period(tmp_path):

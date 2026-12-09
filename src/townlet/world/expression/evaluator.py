@@ -19,7 +19,14 @@ from townlet.world.expression.ast_nodes import (
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.domain import ExpressionDomainError, KernelResult, Typed, nonfinite_rows, select_poison, union_poison
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS, require_context, rowwise_power
+from townlet.world.expression.functions import (
+    FUNCTION_SPECS,
+    checked_int_arithmetic,
+    checked_int_negation,
+    checked_int_power,
+    require_context,
+    rowwise_power,
+)
 from townlet.world.expression.types import binary_type, branch_rank, element_rank, if_type, unary_type
 
 _BINARY = {
@@ -28,7 +35,6 @@ _BINARY = {
     OperatorType.MUL: operator.mul,
     OperatorType.DIV: operator.truediv,
     OperatorType.MOD: operator.mod,
-    OperatorType.POW: operator.pow,
     OperatorType.EQ: operator.eq,
     OperatorType.NEQ: operator.ne,
     OperatorType.LT: operator.lt,
@@ -38,6 +44,8 @@ _BINARY = {
     OperatorType.AND: operator.and_,
     OperatorType.OR: operator.or_,
 }
+
+_CHECKED_INT = frozenset({OperatorType.ADD, OperatorType.SUB, OperatorType.MUL})
 
 
 def _logical_poison(lhs: Typed, rhs: Typed, *, decided_by: bool) -> torch.Tensor | None:
@@ -121,10 +129,18 @@ class Evaluator(ASTVisitor):
             if node.op == OperatorType.POW and kind == "float":
                 # torch.pow's value depends on the batch on CPU; rowwise_power is row-pure (S1).
                 value = rowwise_power(lhs.value, right)
+            elif node.op == OperatorType.POW:
+                # int ** int is exact: a negative exponent or a power beyond int64 marks its row.
+                value, invalid = checked_int_power(lhs.value, right)
+                poison = union_poison((poison, invalid))
+            elif kind == "int" and node.op in _CHECKED_INT:
+                # Integer +, - and * are exact: a result beyond int64 marks its row.
+                value, invalid = checked_int_arithmetic(node.op, lhs.value, right)
+                poison = union_poison((poison, invalid))
             else:
                 value = _BINARY[node.op](lhs.value, right)
             # A float result that is not finite (overflow, division by zero, inf - inf) is
-            # outside the domain on its row. Integer arithmetic wraps at 64 bits, unmarked.
+            # outside the domain on its row.
             poison = union_poison((poison, nonfinite_rows(value, 0)))
             if node.op in (OperatorType.AND, OperatorType.OR):
                 # An unmarked false operand decides `and` (an unmarked true decides `or`) on its
@@ -137,7 +153,13 @@ class Evaluator(ASTVisitor):
         operand = self.evaluate(node.operand)
         kind = unary_type(node.op, operand.kind)
         assert isinstance(operand.value, torch.Tensor)
-        return Typed(-operand.value if node.op == OperatorType.SUB else ~operand.value, kind, 0, operand.poison)
+        if node.op != OperatorType.SUB:
+            return Typed(~operand.value, kind, 0, operand.poison)
+        if kind != "int":
+            return Typed(-operand.value, kind, 0, operand.poison)
+        # Only int64's minimum has no negation in range: it marks its row.
+        value, invalid = checked_int_negation(operand.value)
+        return Typed(value, kind, 0, union_poison((operand.poison, invalid)))
 
     def visit_function_call(self, node: FunctionCall) -> Typed:
         operands = [self.evaluate(arg) for arg in node.arguments]

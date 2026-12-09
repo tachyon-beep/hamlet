@@ -123,14 +123,14 @@ def test_real_manual_step_uses_actual_roster_and_returns_owned_physical_state(co
     assert rig.env.global_tick == 1
     assert result.observations.shape == (len(ids), rig.env.observation_dim)
     assert "intrinsic_transition" not in result.info
-    before = rig.env.meters.clone(), rig.env.dones.clone(), rig.env.positions.clone()
+    before = rig.env.vfs_registry.agent_state().clone(), rig.env.dones.clone(), rig.env.positions.clone()
     result.observations.fill_(123)
     result.rewards.fill_(123)
     result.dones.fill_(True)
     result.info["step_counts"].fill_(123)
     result.info["positions"].fill_(123)
     result.receipt.step_counts.fill_(123)
-    assert torch.equal(rig.env.meters, before[0])
+    assert torch.equal(rig.env.vfs_registry.agent_state(), before[0])
     assert torch.equal(rig.env.dones, before[1])
     assert torch.equal(rig.env.positions, before[2])
     assert result.receipt.step_counts.tolist() == [1] * len(ids)
@@ -165,7 +165,7 @@ def test_manual_physics_keeps_real_drive_without_creating_a_bank_event(compiled,
     assert program is runtime and runtime.program is rig.env.level.reward_program
     assert kwargs["intrinsic_raw"].shape == (2,)
     assert kwargs["runtime_intrinsic_scale"].shape == (2,)
-    assert kwargs["intrinsic_raw"].dtype == rig.env.meters.dtype
+    assert kwargs["intrinsic_raw"].dtype == rig.env.vfs_registry.agent_state().dtype
     assert kwargs["intrinsic_raw"].device == rig.env.device
     assert torch.equal(kwargs["intrinsic_raw"], torch.zeros(2))
     assert torch.equal(kwargs["runtime_intrinsic_scale"], torch.zeros(2))
@@ -197,7 +197,7 @@ def test_between_vector_retirement_leaves_four_b_effects_and_five_a_effects(comp
     rig.begin(0)
     for tick in range(1, 5):
         assert advance(rig, session).physical_tick == tick
-    before = rig.env.global_tick, rig.env.step_counts.clone(), rig.env.meters.clone()
+    before = rig.env.global_tick, rig.env.step_counts.clone(), rig.env.vfs_registry.agent_state().clone()
     runtime = rig.env._reward_calculator._runtime
     original = runtime.apply
 
@@ -211,7 +211,7 @@ def test_between_vector_retirement_leaves_four_b_effects_and_five_a_effects(comp
     assert receipt.physical_tick == 4
     assert rig.env.global_tick == before[0]
     assert torch.equal(rig.env.step_counts, before[1])
-    assert torch.equal(rig.env.meters, before[2])
+    assert torch.equal(rig.env.vfs_registry.agent_state(), before[2])
     assert rig.env.dones.tolist() == [False, True]
     with pytest.raises(ValueError):
         session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
@@ -748,17 +748,17 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     a_item, b_item = pending_items(scheduler)
     assert [(item.scope, item.entity_id) for item in (a_item, b_item)] == [("agent", 0), ("agent", 1)]
     assert a_item.commands and b_item.commands
-    counts, meters = env.step_counts.clone(), env.meters.clone()
+    counts, meters = env.step_counts.clone(), env.vfs_registry.agent_state().clone()
     receipt = rig.session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
     assert receipt.physical_tick == 4
-    assert env.global_tick == 4 and torch.equal(env.step_counts, counts) and torch.equal(env.meters, meters)
+    assert env.global_tick == 4 and torch.equal(env.step_counts, counts) and torch.equal(env.vfs_registry.agent_state(), meters)
     assert pending_items(scheduler) == (a_item,) and pending_items(scheduler)[0] is a_item
     assert cancellations == [("agent", 1)]
     with pytest.raises(ValueError):
         rig.session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
     result = rig.wait()
     assert result.physical_tick == 5 and result.info["step_counts"].tolist() == [5, 4]
-    assert torch.equal(env.meters[1], meters[1])
+    assert torch.equal(env.vfs_registry.agent_state()[1], meters[1])
     assert env.vfs_registry.get("is_digesting", reader="engine").tolist() == [True, False]
     assert not pending_items(scheduler)
     assert cancellations == [("agent", 1)]

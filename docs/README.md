@@ -40,8 +40,9 @@ says where everything else is and how far to rely on it.
 - **`configs/global_actions.yaml` and `configs/templates/` do not exist.** `actions.yaml` lives at
   pack level.
 - **`substrate.yaml` is called `stratum.yaml`** in real packs.
-- **Each default curriculum level declares its own world.** Grid size and boundaries live in
-  each level's `arena.yaml`; L0_0 and L0_5 deploy fewer affordances and author their own drives.
+- **Default curriculum levels share the pack's world unless they replace it.** Grid size and
+  boundaries live in `arena.yaml`: L1–L3 use the pack-scope one, and L0_0 and L0_5 replace it
+  with their own. L0_0 and L0_5 also deploy fewer affordances and author their own drives.
 
 ## Writing new documents
 

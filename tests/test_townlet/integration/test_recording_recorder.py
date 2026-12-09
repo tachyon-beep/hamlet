@@ -290,7 +290,7 @@ class TestEpisodeRecorder:
                 recorder.record_step(
                     step=i,
                     positions=env.positions[0],
-                    meters=env.meters[0],
+                    meters=env.vfs_registry.agent_state()[0],
                     action=interact_action,
                     reward=total,
                     intrinsic_reward=intrinsic,

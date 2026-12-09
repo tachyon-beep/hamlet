@@ -23,6 +23,7 @@ from townlet.vfs.namespace import (
     ReadContext,
     SpellingError,
     Symbol,
+    SymbolKind,
     bind_reads,
     expression_sources,
     inline_expression_reads,
@@ -42,7 +43,7 @@ from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAcce
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
 from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
-from townlet.world.expression.domain import require_finite_written
+from townlet.world.expression.domain import require_written_in_domain
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
@@ -51,6 +52,7 @@ from townlet.world.expression.functions import (
     REQUIRES_ACTIONS,
     REQUIRES_INTERACTIONS,
     REQUIRES_RANDOM,
+    checked_int_arithmetic,
     unserved_requirement,
 )
 from townlet.world.expression.type_checker import TypeCheckError
@@ -415,6 +417,11 @@ class VTCWriteResult:
     written_meter_rows: dict[str, torch.Tensor]
 
 
+def _meter_names(symbols: Mapping[str, Symbol], state: Mapping[str, torch.Tensor]) -> frozenset[str]:
+    """The meters a program's symbols read as ``bar.<name>``, present in ``state`` under their name."""
+    return frozenset(symbol.name for symbol in symbols.values() if symbol.kind == SymbolKind.METER and symbol.name in state)
+
+
 def _record_written_meter_rows(
     written: dict[str, torch.Tensor], variable_id: str, write_mask: torch.Tensor, bar_names: AbstractSet[str]
 ) -> None:
@@ -467,6 +474,7 @@ def vtc_write_targets(
 ) -> dict[str, VTCWriteTarget]:
     """Every state a VTC write expression may read or write, by bare name, with its expression if it has one."""
     expressions = expression_sources(expression_profiles)
+    meter_names = tuple(meter_names)
     targets = {
         variable.id: VTCWriteTarget(
             VariableScope(variable.scope),
@@ -476,6 +484,7 @@ def vtc_write_targets(
             expression=expressions.pop(variable.id, None),
         )
         for variable in vfs_variables
+        if variable.id not in meter_names
     }
     if expressions:
         raise ValueError(f"Compiled expression variable(s) {sorted(expressions)} have no runtime VFS variable")
@@ -630,6 +639,34 @@ def _element_payload_refusal(
         "every element implicitly. A vector or tensor target takes a constant (it fills every element); to carry a "
         "per-row quantity, declare a scalar variable and write that."
     )
+
+
+_STORING_COMPOSITIONS = frozenset({"overwrite", "last_write_wins", "priority_write", "clamp"})
+_ARITHMETIC_COMPOSITIONS = MappingProxyType({"additive_delta": OperatorType.ADD, "multiplicative_modifier": OperatorType.MUL})
+
+
+def _compose_candidate(
+    composition: str, phase_value: torch.Tensor, expression_value: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """A write's composed value and, for integer storage, the elements whose sum or product
+    leaves int64 (``None`` when nothing can). ``expression_value`` is already storage-typed.
+
+    Integer ``additive_delta`` and ``multiplicative_modifier`` follow the operator rule: exact
+    in int64, outside the domain past it (``checked_int_arithmetic``), never wrapped."""
+    if composition in _STORING_COMPOSITIONS:
+        return expression_value, None
+    if composition == "min":
+        return torch.minimum(phase_value, expression_value), None
+    if composition == "max":
+        return torch.maximum(phase_value, expression_value), None
+    op = _ARITHMETIC_COMPOSITIONS.get(composition)
+    if op is None:
+        raise AssertionError(f"VTC write composition '{composition}' is not a composing write")
+    if not phase_value.is_floating_point():
+        return checked_int_arithmetic(op, phase_value, expression_value)
+    if op == OperatorType.ADD:
+        return phase_value + expression_value, None
+    return phase_value * expression_value, None
 
 
 REFERENCE_WRITE_COMPOSITIONS = frozenset({"overwrite", "claim_if_free"})
@@ -960,7 +997,6 @@ class VTCActionWriteProgram:
         *,
         actions: torch.Tensor,
         vfs_state: Mapping[str, torch.Tensor],
-        bars_state: Mapping[str, torch.Tensor],
         active_mask: torch.Tensor,
         device: torch.device,
         draws: DrawInstant | None,
@@ -980,11 +1016,10 @@ class VTCActionWriteProgram:
             "VTC action writes",
         )
 
-        # Bar names and variable ids are disjoint: the universe compiler's symbol
-        # table refuses the collision (SYMBOL_METER_COLLISION).
+        # A meter is registry state under its name (variable ids and meter names are disjoint:
+        # SYMBOL_METER_COLLISION); a write or read spells it `bar.<name>`.
         updated = {name: value.to(device=device).clone() for name, value in vfs_state.items()}
-        updated.update({bar_name: value.to(device=device).clone() for bar_name, value in bars_state.items()})
-        bar_names = set(bars_state)
+        bar_names = set(_meter_names(self.symbols, updated))
         actions_on_device = actions.to(device=device)
         active_mask_on_device = active_mask.to(device=device)
 
@@ -1118,11 +1153,12 @@ class VTCActionWriteProgram:
         if write.composition == "capacity_claim":
             return self._apply_affordance_capacity_claim(write, phase_value, expression_value, write_mask)
 
-        candidate = self._compose_candidate(write, phase_value, expression_value)
+        candidate, overflow = _compose_candidate(write.composition, phase_value, expression_value)
         broadcast_mask = self._broadcast_agent_mask(write_mask, phase_value, write)
         # The composed value is checked before any clamp, as `clamp(x + y, ...)` would be.
-        require_finite_written(
+        require_written_in_domain(
             candidate,
+            overflow,
             broadcast_mask,
             site=f"action {write.action_name} {write.telemetry_label} {write.composition} write to {write.variable_id}",
         )
@@ -1132,21 +1168,6 @@ class VTCActionWriteProgram:
             return self._apply_priority_write(write, phase_value, candidate, write_mask, priority_state)
 
         return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, broadcast_mask))
-
-    def _compose_candidate(self, write: CompiledVTCActionWrite, phase_value: torch.Tensor, expression_value: torch.Tensor) -> torch.Tensor:
-        # expression_value is already storage-typed (_coerce_expression_tensor).
-        expression = expression_value
-        if write.composition in {"overwrite", "last_write_wins", "priority_write", "clamp"}:
-            return expression
-        if write.composition == "additive_delta":
-            return phase_value + expression
-        if write.composition == "multiplicative_modifier":
-            return phase_value * expression
-        if write.composition == "min":
-            return torch.minimum(phase_value, expression)
-        if write.composition == "max":
-            return torch.maximum(phase_value, expression)
-        raise NotImplementedError(f"VTC action write composition '{write.composition}' is not implemented yet")
 
     @staticmethod
     def _capacity_from_clamp(write: CompiledVTCActionWrite) -> int:
@@ -1389,18 +1410,18 @@ class VTCThresholdCascadeProgram:
     def apply(
         self,
         *,
-        bars_state: Mapping[str, torch.Tensor],
+        state: Mapping[str, torch.Tensor],
         active_mask: torch.Tensor,
         device: torch.device,
         strength_multiplier: float = 1.0,
     ) -> dict[str, torch.Tensor]:
-        """Apply compiled threshold cascades to a bar state snapshot."""
+        """Apply compiled threshold cascades to a state snapshot; only each rule's target changes."""
         if strength_multiplier <= 0:
             raise ValueError("threshold cascade strength_multiplier must be positive")
         if active_mask.dim() != 1:
             raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
 
-        updated = {name: value.to(device=device).clone() for name, value in bars_state.items()}
+        updated = {name: value.to(device=device) for name, value in state.items()}
         active_mask_on_device = active_mask.to(device=device, dtype=torch.bool)
 
         for phase_rules in self._iter_phase_groups(self.rules):
@@ -1462,15 +1483,15 @@ class VTCPassiveDepletionProgram:
     def apply(
         self,
         *,
-        bars_state: Mapping[str, torch.Tensor],
+        state: Mapping[str, torch.Tensor],
         active_mask: torch.Tensor,
         device: torch.device,
     ) -> dict[str, torch.Tensor]:
-        """Apply passive depletion to meter bars using a VTC phase snapshot."""
+        """Apply passive depletion to meters using a VTC phase snapshot; only each rule's target changes."""
         if active_mask.dim() != 1:
             raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
 
-        updated = {name: value.to(device=device).clone() for name, value in bars_state.items()}
+        updated = {name: value.to(device=device) for name, value in state.items()}
         active_mask_on_device = active_mask.to(device=device, dtype=torch.bool)
 
         for phase_rules in self._iter_phase_groups(self.rules):
@@ -1535,11 +1556,11 @@ class VTCBoundsClampProgram:
     def apply(
         self,
         *,
-        bars_state: Mapping[str, torch.Tensor],
+        state: Mapping[str, torch.Tensor],
         device: torch.device,
     ) -> dict[str, torch.Tensor]:
         """Clamp every ruled meter into its declared bounds; touch nothing else."""
-        updated = {name: value.to(device=device).clone() for name, value in bars_state.items()}
+        updated = {name: value.to(device=device) for name, value in state.items()}
         for rule in self.rules:
             if rule.variable_id not in updated:
                 raise KeyError(f"VTC bounds clamp targets unknown bar '{rule.variable_id}'")
@@ -1557,7 +1578,7 @@ class VTCModulationProgram:
     def compute_affordance_multiplier(
         self,
         affordance_name: str,
-        bars_state: Mapping[str, torch.Tensor],
+        state: Mapping[str, torch.Tensor],
         *,
         active_mask: torch.Tensor,
         device: torch.device,
@@ -1566,15 +1587,15 @@ class VTCModulationProgram:
         if active_mask.dim() != 1:
             raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
 
-        bars_on_device = {name: value.to(device=device) for name, value in bars_state.items()}
-        dtype = self._infer_dtype(bars_on_device)
+        state_on_device = {name: value.to(device=device) for name, value in state.items()}
+        dtype = self._infer_dtype(state_on_device)
         active_mask_on_device = active_mask.to(device=device, dtype=torch.bool)
         multiplier = torch.ones(active_mask_on_device.shape, device=device, dtype=dtype)
         matching_rules = tuple(rule for rule in self.rules if rule.target_affordance_id == affordance_name)
 
         for phase_rules in self._iter_phase_groups(matching_rules):
             phase_value = multiplier
-            phase_snapshot = dict(bars_on_device)
+            phase_snapshot = dict(state_on_device)
 
             for rule in phase_rules:
                 if rule.source_variable_id not in phase_snapshot:
@@ -1601,10 +1622,10 @@ class VTCModulationProgram:
         return torch.where(active_mask_on_device, multiplier, torch.zeros_like(multiplier))
 
     @staticmethod
-    def _infer_dtype(bars_state: Mapping[str, torch.Tensor]) -> torch.dtype:
-        if not bars_state:
+    def _infer_dtype(state: Mapping[str, torch.Tensor]) -> torch.dtype:
+        if not state:
             return torch.float32
-        first_bar = next(iter(bars_state.values()))
+        first_bar = next(iter(state.values()))
         return first_bar.dtype if first_bar.is_floating_point() else torch.float32
 
     @staticmethod
@@ -1830,15 +1851,13 @@ class VTCTransitionRuleProgram:
         device: torch.device,
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
-        bars_state: Mapping[str, torch.Tensor] | None = None,
     ) -> VTCWriteResult:
         """Apply compiled transition-rule writes using phase snapshots and masked commits.
 
-        A meter bar is a rule target like an agent variable (``bar.<m>`` resolves to
-        agent-scoped ``scalar`` storage): bars join the snapshot, exactly as in
-        ``VTCActionWriteProgram.apply``, and the result carries every bar and variable.
-        The caller splits them (``_split_vfs_and_bars``) and holds each written meter to its
-        declared bounds at the phase commit (``VTCTransitionRunner._clamp_written_meters``);
+        A meter is a rule target like an agent variable (``bar.<m>`` resolves to its registry
+        row, agent-scoped ``scalar`` storage), exactly as in ``VTCActionWriteProgram.apply``.
+        The caller holds each written meter to its declared bounds at the phase commit
+        (``VTCTransitionRunner._clamp_written_meters``);
         the compiler refuses a meter rule scheduled after ``clamp_and_validate``.
 
         ``draws`` is the instant's counter-based draws (``townlet.vfs.random_draws``); a rule
@@ -1859,12 +1878,10 @@ class VTCTransitionRuleProgram:
             "VTC transition rules",
         )
 
-        bars = {} if bars_state is None else dict(bars_state)
-        # Bar names and variable ids are disjoint: the universe compiler's symbol
-        # table refuses the collision (SYMBOL_METER_COLLISION).
+        # A meter is registry state under its name (variable ids and meter names are disjoint:
+        # SYMBOL_METER_COLLISION); a rule spells it `bar.<name>`.
         updated = {name: value.to(device=device).clone() for name, value in vfs_state.items()}
-        updated.update({bar_name: value.to(device=device).clone() for bar_name, value in bars.items()})
-        bar_names = frozenset(bars)
+        bar_names = _meter_names(self.symbols, updated)
 
         active = active_mask.to(device=device, dtype=torch.bool)
         attempted_targets: set[str] = set()
@@ -2016,34 +2033,16 @@ class VTCTransitionRuleProgram:
         write_mask: torch.Tensor,
         priority_state: dict[str, torch.Tensor],
     ) -> torch.Tensor:
-        candidate = self._compose_candidate(rule, phase_value, expression_value)
+        candidate, overflow = _compose_candidate(rule.composition, phase_value, expression_value)
         # The composed value is checked before any clamp, as `clamp(x + y, ...)` would be.
-        require_finite_written(candidate, write_mask, site=f"rule {rule.rule_id} {rule.composition} write to {rule.variable_id}")
+        require_written_in_domain(
+            candidate, overflow, write_mask, site=f"rule {rule.rule_id} {rule.composition} write to {rule.variable_id}"
+        )
         candidate = self._apply_optional_clamp(rule, candidate)
 
         if rule.composition == "priority_write":
             return self._apply_priority_write(rule, phase_value, candidate, write_mask, priority_state)
         return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, write_mask))
-
-    @staticmethod
-    def _compose_candidate(
-        rule: CompiledVTCTransitionRule,
-        phase_value: torch.Tensor,
-        expression_value: torch.Tensor,
-    ) -> torch.Tensor:
-        # expression_value is already storage-typed (_coerce_expression_tensor).
-        expression = expression_value
-        if rule.composition in {"overwrite", "last_write_wins", "priority_write", "clamp"}:
-            return expression
-        if rule.composition == "additive_delta":
-            return phase_value + expression
-        if rule.composition == "multiplicative_modifier":
-            return phase_value * expression
-        if rule.composition == "min":
-            return torch.minimum(phase_value, expression)
-        if rule.composition == "max":
-            return torch.maximum(phase_value, expression)
-        raise AssertionError(f"VTC transition rule composition '{rule.composition}' is outside RULE_WRITE_COMPOSITIONS")
 
     @staticmethod
     def _apply_optional_clamp(rule: CompiledVTCTransitionRule, value: torch.Tensor) -> torch.Tensor:

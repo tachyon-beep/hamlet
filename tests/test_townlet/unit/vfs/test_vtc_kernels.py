@@ -42,7 +42,7 @@ def test_vtc_generated_hot_paths_do_not_call_expression_interpreter(monkeypatch)
         [{"name": "energy", "recovery": {"natural": 0.0}, "depletion": {"passive": 0.1}, "bounds": {"min": 0.0, "max": 1.0}}]
     )
     passive = passive_program.apply(
-        bars_state={"energy": torch.tensor([0.5, 0.05, 0.9], device=device)},
+        state={"energy": torch.tensor([0.5, 0.05, 0.9], device=device)},
         active_mask=active_mask,
         device=device,
     )
@@ -53,7 +53,7 @@ def test_vtc_generated_hot_paths_do_not_call_expression_interpreter(monkeypatch)
         [{"name": "energy", "recovery": {"natural": 0.0}, "depletion": {"passive": 0.0}, "bounds": {"min": 0.0, "max": 1.0}}],
     )
     cascade = cascade_program.apply(
-        bars_state={
+        state={
             "energy": torch.tensor([1.0, 1.0, 1.0], device=device),
             "satiation": torch.tensor([0.15, 0.5, 0.15], device=device),
         },
@@ -90,9 +90,11 @@ def test_lowered_terminals_do_not_call_expression_interpreter(monkeypatch) -> No
         raise AssertionError("lowered terminal called the expression interpreter")
 
     monkeypatch.setattr(vtc.Evaluator, "evaluate", _raise_if_interpreted)
+    env.vfs_registry.set_engine_value("energy", torch.tensor([0.0, 0.5, 0.0]))
+    env.vfs_registry.set_engine_value("health", torch.tensor([1.0, 0.0, 0.0]))
     decision = env.level.terminal_program.apply(
-        bars={"energy": torch.tensor([0.0, 0.5, 0.0]), "health": torch.tensor([1.0, 0.0, 0.0])},
         registry=env.vfs_registry,
+        meters=env.meter_name_to_index,
         active=torch.tensor([True, True, False]),
     )
     assert decision.winner.tolist() == [0, 1, -1]

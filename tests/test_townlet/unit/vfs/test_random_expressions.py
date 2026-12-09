@@ -181,7 +181,7 @@ def random_universe(tmp_path_factory: pytest.TempPathFactory):
 def _snapshot(env, world: int, obs: torch.Tensor) -> dict[str, Any]:
     return {
         "obs": obs[world].clone(),
-        "meters": env.meters[world].clone(),
+        "meters": env.vfs_registry.agent_state()[world].clone(),
         "position": env.positions[world].clone(),
         "registry": {var_id: _reg(env, var_id)[world].clone() for var_id in env.vfs_registry.variables},
     }
@@ -389,7 +389,14 @@ def test_an_item_spawn_predicate_refuses_a_draw_and_names_the_expression_variabl
         meter_names=["energy"],
         variables=[
             VariableDef(
-                id="g", scope="global", type="scalar", lifetime="episode", default=0.0, readable_by=["engine"], writable_by=["engine"]
+                bounds=None,
+                id="g",
+                scope="global",
+                type="scalar",
+                lifetime="episode",
+                default=0.0,
+                readable_by=["engine"],
+                writable_by=["engine"],
             )
         ],
     )

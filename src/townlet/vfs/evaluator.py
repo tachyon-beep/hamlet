@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.vfs.namespace import Namespace, ReadContext, bind_reads
+from townlet.vfs.namespace import Namespace, ReadContext, bind_reads, state_reads
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
@@ -51,23 +51,23 @@ class VFSEvaluator:
         if self._history is not None and self._history.device != device:
             self._history.to(device)
 
-    def begin_instant(self, bars: dict[str, torch.Tensor], vfs_state: dict[str, torch.Tensor], device: torch.device) -> None:
+    def begin_instant(self, vfs_state: dict[str, torch.Tensor], device: torch.device) -> None:
         """Open one instant. The episode's first instant seeds every history ring from the
         pre-evaluation state: each key's episode-start value (``world/expression/history.py``)."""
         if self._history is None:
             return
         self._prepare_history(device)
         if not self._history.seeded:
-            self._history.seed(bars, vfs_state)
+            self._history.seed(vfs_state)
 
-    def commit_instant(self, bars: dict[str, torch.Tensor], vfs_state: dict[str, torch.Tensor], live: torch.Tensor) -> None:
+    def commit_instant(self, vfs_state: dict[str, torch.Tensor], live: torch.Tensor) -> None:
         """Close one instant: record every history key's committed value in the live worlds.
 
         ``vfs_state`` is the registry after every profile's write-back. A world outside
         ``live`` (its agent is done) keeps its history frozen.
         """
         if self._history is not None:
-            self._history.commit(bars, vfs_state, live)
+            self._history.commit(vfs_state, live)
 
     def reset(self) -> None:
         """Start a new episode: drop all history; the next ``begin_instant`` re-seeds it."""
@@ -77,7 +77,6 @@ class VFSEvaluator:
     def evaluate_global_profile(
         self,
         profile: CompiledGlobalProfile,
-        bars: dict[str, torch.Tensor],
         vfs_state: dict[str, torch.Tensor],
         marks: set[str],
         device: torch.device = torch.device("cpu"),
@@ -97,7 +96,6 @@ class VFSEvaluator:
 
         Args:
             profile: Compiled global profile with variables in topo order
-            bars: Bar state (e.g., {"energy": tensor([batch])})
             vfs_state: Current VFS state (inputs for expressions)
             marks: Variable names to evaluate, plus their in-profile dependencies
             device: PyTorch device
@@ -154,7 +152,7 @@ class VFSEvaluator:
             )
 
         symbols = namespace.entries(read_context)
-        reads = bind_reads(frame, symbols, vfs_state | {f"bar.{name}": value for name, value in bars.items()})
+        reads = bind_reads(frame, symbols, state_reads(symbols, vfs_state))
         context = ExecutionContext(
             frame,
             reads,

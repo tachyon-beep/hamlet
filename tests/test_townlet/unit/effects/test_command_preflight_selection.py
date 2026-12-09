@@ -6,11 +6,11 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
-from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 
 
@@ -32,16 +32,16 @@ def test_stochastic_loop_selects_once_and_reuses_the_exact_context() -> None:
     expected[selected] = 9.0
     ambient = torch.get_rng_state().clone()
     stream = torch.Generator().manual_seed(1)
-    context = ExecutionContext(target_index=0, bars={"energy": torch.full((2,), 3.0)}, rng=stream)
+    context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.full((2,), 3.0)})[0], rng=stream)
     executor.execute(command, context)
-    assert torch.equal(context.bars["energy"], expected)
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), expected)
     assert torch.equal(stream.get_state(), expected_rng)
 
     # A later invocation resolves again; no plan may persist on the executor.
     selected_next = int((torch.rand((), generator=reference) * 1).item())
     expected[selected_next] = 9.0
     executor.execute(command, context)
-    assert torch.equal(context.bars["energy"], expected)
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), expected)
     assert torch.equal(stream.get_state(), reference.get_state())
     assert torch.equal(torch.get_rng_state(), ambient)  # the world stream only, never the process stream
 
@@ -60,9 +60,9 @@ def test_loop_nested_under_compounds_evaluates_collection_once() -> None:
     expected = torch.full((2,), 3.0)
     expected[target] = 9.0
     stream = torch.Generator().manual_seed(1)
-    context = ExecutionContext(target_index=0, bars={"energy": torch.full((2,), 3.0)}, rng=stream)
+    context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.full((2,), 3.0)})[0], rng=stream)
     CommandExecutor().execute(command, context)
-    assert torch.equal(context.bars["energy"], expected)
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), expected)
     assert torch.equal(stream.get_state(), reference.get_state())
 
 
@@ -76,16 +76,18 @@ def test_unselected_branch_does_not_evaluate_stochastic_loop(kind: str) -> None:
     command = command_compiler({"bar.energy": "float"}).compile_command(command)
     torch.manual_seed(1)
     before_rng = torch.get_rng_state().clone()
-    context = ExecutionContext(target_index=0, bars={"energy": torch.full((2,), 3.0)})
+    context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.full((2,), 3.0)})[0])
     CommandExecutor().execute(command, context)
-    assert torch.equal(context.bars["energy"], torch.full((2,), 3.0))
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), torch.full((2,), 3.0))
     assert torch.equal(torch.get_rng_state(), before_rng)
 
 
 def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
-    registry = VariableRegistry(
-        [
+    registry, _ = meter_registry(
+        {"energy": torch.full((2,), 3.0)},
+        variables=[
             VariableDef(
+                bounds=None,
                 id="selector",
                 scope="global",
                 type="scalar",
@@ -95,8 +97,6 @@ def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
                 writable_by=["engine"],
             )
         ],
-        2,
-        torch.device("cpu"),
     )
     command = command_compiler({"selector": "float", "bar.energy": "float"}).compile_command(
         CommandNode(
@@ -107,18 +107,28 @@ def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
             ],
         )
     )
-    context = ExecutionContext(target_index=1, vfs_registry=registry, bars={"energy": torch.full((2,), 3.0)})
+    context = ExecutionContext(target_index=1, vfs_registry=registry)
     CommandExecutor().execute(command, context)
     # Only the bound world sees the sibling write.
     assert registry.get("selector", reader="engine").tolist() == [0.0, 1.0]
-    assert torch.equal(context.bars["energy"], torch.tensor([3.0, 9.0]))
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), torch.tensor([3.0, 9.0]))
 
 
 def test_denied_stochastic_loop_body_precedes_compound_mutation_and_rng() -> None:
-    registry = VariableRegistry(
-        [VariableDef(id="constant", scope="agent", type="scalar", lifetime="episode", default=2.0, readable_by=["engine"], writable_by=[])],
-        2,
-        torch.device("cpu"),
+    registry, _ = meter_registry(
+        {"energy": torch.full((2,), 3.0)},
+        variables=[
+            VariableDef(
+                bounds=None,
+                id="constant",
+                scope="agent",
+                type="scalar",
+                lifetime="episode",
+                default=2.0,
+                readable_by=["engine"],
+                writable_by=[],
+            )
+        ],
     )
     command = command_compiler({"bar.energy": "float", "constant": "float"}).compile_command(
         CommandNode(
@@ -131,10 +141,10 @@ def test_denied_stochastic_loop_body_precedes_compound_mutation_and_rng() -> Non
     )
     torch.manual_seed(1)
     before_rng = torch.get_rng_state().clone()
-    context = ExecutionContext(target_index=1, vfs_registry=registry, bars={"energy": torch.full((2,), 3.0)})
+    context = ExecutionContext(target_index=1, vfs_registry=registry)
     with pytest.raises(PermissionError, match="constant"):
         CommandExecutor().execute(command, context)
-    assert torch.equal(context.bars["energy"], torch.full((2,), 3.0))
+    assert torch.equal(context.vfs_registry.get("energy", reader="engine"), torch.full((2,), 3.0))
     assert torch.equal(registry.get("constant", reader="engine"), torch.full((2,), 2.0))
     assert torch.equal(torch.get_rng_state(), before_rng)
 
@@ -156,11 +166,11 @@ def test_inventory_profile_denial_precedes_first_selected_item_mutation() -> Non
                 )
             ],
         )
-    registry = VariableRegistry([], 2, torch.device("cpu"), items_per_world=2, item_profiles=profiles)
+    registry, _ = meter_registry({"energy": torch.full((2,), 3.0)}, items_per_world=2, item_profiles=profiles)
     for row, profile in enumerate(profiles):
         registry._initialize_item_row(profile, row)
         registry.register_item_instance(row, profile)
-    context = ExecutionContext(vfs_registry=registry, bars={"energy": torch.full((2,), 3.0)}, self_index=0)
+    context = ExecutionContext(vfs_registry=registry, self_index=0)
     context.inventory = SimpleNamespace(
         slots=torch.tensor([[0, 1], [-1, -1]]), items={0: SimpleNamespace(vfs_index=0), 1: SimpleNamespace(vfs_index=1)}
     )

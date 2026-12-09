@@ -39,6 +39,7 @@ class TestRegistryInitialization:
         from townlet.vfs.schema import VariableDef
 
         writable = VariableDef(
+            bounds=None,
             id="low_energy_flag",
             scope="global",
             type="bool",
@@ -48,6 +49,7 @@ class TestRegistryInitialization:
             default=False,
         )
         protected = VariableDef(
+            bounds=None,
             id="action_owned",
             scope="global",
             type="scalar",
@@ -83,6 +85,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="tick_flag",
                 scope="global",
                 type="bool",
@@ -92,6 +95,7 @@ class TestRegistryInitialization:
                 default=False,
             ),
             VariableDef(
+                bounds=None,
                 id="episode_score",
                 scope="agent",
                 type="scalar",
@@ -101,6 +105,7 @@ class TestRegistryInitialization:
                 default=1.0,
             ),
             VariableDef(
+                bounds=None,
                 id="persistent_counter",
                 scope="global",
                 type="scalar",
@@ -142,6 +147,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="time_sin",
                 scope="global",
                 type="scalar",
@@ -170,6 +176,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -198,6 +205,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="position",
                 scope="agent",
                 type="vecNf",
@@ -227,6 +235,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="time_sin",
                 scope="global",
                 type="scalar",
@@ -236,6 +245,7 @@ class TestRegistryInitialization:
                 default=0.0,
             ),
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -245,6 +255,7 @@ class TestRegistryInitialization:
                 default=1.0,
             ),
             VariableDef(
+                bounds=None,
                 id="home_pos",
                 scope="agent",
                 type="vecNf",
@@ -279,6 +290,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -288,6 +300,7 @@ class TestRegistryInitialization:
                 default=1.0,
             ),
             VariableDef(
+                bounds=None,
                 id="energy",  # Duplicate on purpose
                 scope="agent",
                 type="scalar",
@@ -308,6 +321,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="time_sin",
                 scope="global",
                 type="scalar",
@@ -330,6 +344,7 @@ class TestRegistryInitialization:
         from townlet.vfs.schema import VariableDef
 
         bad_variable = VariableDef.model_construct(
+            bounds=None,
             id="grid",
             scope="agent",
             type="vecNf",
@@ -354,6 +369,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -380,6 +396,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -403,6 +420,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -430,6 +448,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -476,6 +495,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -507,6 +527,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="position",
                 scope="agent",
                 type="vecNf",
@@ -538,6 +559,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -563,6 +585,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="position",
                 scope="agent",
                 type="vecNf",
@@ -587,6 +610,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -610,6 +634,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="time_sin",
                 scope="global",
                 type="scalar",
@@ -641,6 +666,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="global_var",
                 scope="global",
                 type="scalar",
@@ -663,6 +689,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="global_vec",
                 scope="global",
                 type="vecNf",
@@ -687,6 +714,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="agent_var",
                 scope="agent",
                 type="scalar",
@@ -709,6 +737,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="agent_vec",
                 scope="agent",
                 type="vecNf",
@@ -742,6 +771,7 @@ class TestRegistryWorldStructureScopes:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="occupied_by",
                 scope="affordance",
                 type="agent_ref",
@@ -769,6 +799,7 @@ class TestRegistryWorldStructureScopes:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="relative_offset",
                 scope="agent",
                 type="vecNf",
@@ -779,6 +810,7 @@ class TestRegistryWorldStructureScopes:
                 default=[0.0, 1.0],
             ),
             VariableDef(
+                bounds=None,
                 id="affordance_slots",
                 scope="affordance",
                 type="tensor2d",
@@ -806,6 +838,7 @@ class TestRegistryWorldStructureScopes:
         from townlet.vfs.schema import VariableDef
 
         variable = VariableDef(
+            bounds=None,
             id="occupied_by",
             scope="affordance",
             type="scalar",
@@ -829,6 +862,7 @@ class TestRegistryVariablesProperty:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",
@@ -838,6 +872,7 @@ class TestRegistryVariablesProperty:
                 default=1.0,
             ),
             VariableDef(
+                bounds=None,
                 id="position",
                 scope="agent",
                 type="vecNf",
@@ -863,6 +898,7 @@ class TestRegistryVariablesProperty:
 
         variables = [
             VariableDef(
+                bounds=None,
                 id="energy",
                 scope="agent",
                 type="scalar",

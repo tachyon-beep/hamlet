@@ -86,7 +86,7 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
                 "dones": dones.clone(),
                 "observations": observations.clone(),
                 "masks": info["successor_action_masks"].clone(),
-                "meters": {name: self.meters[:, index].clone() for name, index in self.meter_name_to_index.items()},
+                "meters": {name: self.vfs_registry.agent_state()[:, index].clone() for name, index in self.meter_name_to_index.items()},
                 "components": {name: value.clone() for name, value in info["reward_components"].items()},
             }
         )

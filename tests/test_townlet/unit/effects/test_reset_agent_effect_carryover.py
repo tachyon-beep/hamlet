@@ -32,7 +32,6 @@ def test_agent_effect_does_not_survive_reset(tmp_path, monkeypatch) -> None:
             target_entity_id=1,
             intensity=1.0,
             current_step=env.global_tick,
-            bars=kwargs["bars"],
             vfs_registry=env.vfs_registry,
         )
         return tick(**kwargs)
@@ -48,8 +47,8 @@ def test_agent_effect_does_not_survive_reset(tmp_path, monkeypatch) -> None:
     assert manager.agent_effects == {}
     assert manager.get_all_active_effects() == []
 
-    before = env.meters[:, energy].clone()
+    before = env.vfs_registry.agent_state()[:, energy].clone()
     step_named_actions(parent, ("WAIT", "WAIT"))
-    delta = env.meters[:, energy] - before
+    delta = env.vfs_registry.agent_state()[:, energy] - before
     assert manager.get_all_active_effects() == []
     torch.testing.assert_close(delta[0], delta[1])

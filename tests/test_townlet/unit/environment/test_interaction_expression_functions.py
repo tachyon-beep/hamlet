@@ -202,7 +202,7 @@ def test_world_zero_interactions_leave_its_peers_bitwise_identical(interaction_u
     for step, (a, b) in enumerate(zip(acting.trace, control.trace, strict=True)):
         for name in WATCHED:
             assert torch.equal(a[name][1:], b[name][1:]), (step, name)
-    assert torch.equal(acting.env.meters[1:], control.env.meters[1:])
+    assert torch.equal(acting.env.vfs_registry.agent_state()[1:], control.env.vfs_registry.agent_state()[1:])
 
 
 @pytest.mark.parametrize(("source", "level"), [(MODEL_PACK, MODEL_LEVEL), (INSTANT_PACK, INSTANT_LEVEL)])
@@ -238,10 +238,12 @@ def test_fraction_is_the_reward_normalisation_bitwise(tmp_path: Path) -> None:
     universe = _universe(MONEY_PACK, MONEY_LEVEL, tmp_path, [_decl("wealth", "scalar", "fraction(bar.money)")])
     env = _world(universe, MONEY_LEVEL)
     column = env.meter_name_to_index["money"]
-    assert (float(env.meter_bounds_min[column]), float(env.meter_bounds_max[column])) == (1.0, 1e6)
+    assert (float(env.vfs_registry.agent_state_bounds[0][column]), float(env.vfs_registry.agent_state_bounds[1][column])) == (1.0, 1e6)
     rngs = [random.Random(f"fraction:{world}") for world in range(N)]
     for _ in range(40):
-        normalised = (env.meters - env.meter_bounds_min) / (env.meter_bounds_max - env.meter_bounds_min)
+        normalised = (env.vfs_registry.agent_state() - env.vfs_registry.agent_state_bounds[0]) / (
+            env.vfs_registry.agent_state_bounds[1] - env.vfs_registry.agent_state_bounds[0]
+        )
         assert torch.equal(_reg(env, "wealth"), normalised[:, column])
         _random_step(env, rngs)
 

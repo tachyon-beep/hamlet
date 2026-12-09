@@ -100,7 +100,6 @@ def test_custom_item_verbs_masking_and_dispatch():
         manager=manager,
         command_executor=executor,
         vfs_registry=vfs_registry,
-        meter_name_to_index={"energy": 0},
         **no_position_reads(manager.num_worlds),
     )
 
@@ -130,7 +129,6 @@ def test_custom_item_verbs_masking_and_dispatch():
         agent_idx=0,
         agent_position=torch.tensor([0, 0]),
         current_tick=0,
-        meters=torch.zeros((2, 1)),
     )
     assert ("LOCAL_CMD", 0) in executor.calls
 
@@ -146,6 +144,5 @@ def test_custom_item_verbs_masking_and_dispatch():
         agent_idx=1,
         agent_position=torch.tensor([2, 2]),
         current_tick=0,
-        meters=torch.zeros((2, 1)),
     )
     assert ("INV_CMD", 1) in executor.calls

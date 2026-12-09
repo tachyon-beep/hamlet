@@ -76,7 +76,7 @@ class _Capture:
         def short_world(env: VectorizedHamletEnv) -> torch.Tensor:
             # Controlled mechanics input: the short world starts near death and ends after one step.
             reset(env)
-            env.meters[env.world_ids.index(SHORT), env.meter_name_to_index["health"]] = 0.001
+            env.vfs_registry.agent_state()[env.world_ids.index(SHORT), env.meter_name_to_index["health"]] = 0.001
             return env._get_observations()
 
         def on_step(env: Any, *args: Any, **kwargs: Any) -> Any:

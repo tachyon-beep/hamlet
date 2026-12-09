@@ -2,6 +2,7 @@
 
 import torch
 
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
@@ -24,9 +25,9 @@ def test_execution_context_bar_access():
         "health": torch.tensor([0.9, 0.7, 1.0]),
     }
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=None,
         target_index=0,
         effect_manager=DummyEffectManager(),
@@ -41,6 +42,7 @@ def test_execution_context_vfs_access():
     """ExecutionContext provides access to VFS variables."""
     variables = [
         VariableDef(
+            bounds=None,
             id="day_count",
             scope="global",
             type="scalar",
@@ -50,6 +52,7 @@ def test_execution_context_vfs_access():
             default=0.0,
         ),
         VariableDef(
+            bounds=None,
             id="motivation",
             scope="agent",
             type="scalar",
@@ -66,7 +69,6 @@ def test_execution_context_vfs_access():
     registry.set("motivation", torch.tensor([1.0, 0.8, 1.2]), writer="engine")
 
     context = ExecutionContext(
-        bars=None,
         vfs_registry=registry,
         self_index=None,
         target_index=0,
@@ -87,9 +89,9 @@ def test_execution_context_target_prefix():
     """ExecutionContext resolves 'target.' prefix."""
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=None,
         target_index=1,  # Target is agent index 1
         effect_manager=DummyEffectManager(),
@@ -105,9 +107,9 @@ def test_execution_context_set_path():
     """ExecutionContext can mutate bar/VFS values."""
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=None,
         target_index=0,
         effect_manager=DummyEffectManager(),
@@ -129,9 +131,9 @@ def test_execution_context_self_prefix_bar():
 
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=2,
         target_index=None,
         effect_manager=DummyEffectManager(),
@@ -149,6 +151,7 @@ def test_execution_context_self_prefix_vfs():
 
     variables = [
         VariableDef(
+            bounds=None,
             id="motivation",
             scope="agent",
             type="scalar",
@@ -162,7 +165,6 @@ def test_execution_context_self_prefix_vfs():
     registry.set("motivation", torch.tensor([1.0, 0.8, 1.2]), writer="engine")
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0, 1.0, 1.0])},
         vfs_registry=registry,
         self_index=1,
         target_index=None,
@@ -186,6 +188,7 @@ def test_execution_context_target_vfs():
 
     variables = [
         VariableDef(
+            bounds=None,
             id="motivation",
             scope="agent",
             type="scalar",
@@ -199,7 +202,6 @@ def test_execution_context_target_vfs():
     registry.set("motivation", torch.tensor([1.0, 0.8, 1.2]), writer="engine")
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0, 1.0, 1.0])},
         vfs_registry=registry,
         self_index=0,
         target_index=2,
@@ -216,6 +218,7 @@ def test_execution_context_set_target_vfs():
     """ExecutionContext can set '' for agent VFS variables."""
     variables = [
         VariableDef(
+            bounds=None,
             id="motivation",
             scope="agent",
             type="scalar",
@@ -229,7 +232,6 @@ def test_execution_context_set_target_vfs():
     registry.set("motivation", torch.tensor([1.0, 0.8, 1.2]), writer="engine")
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0, 1.0, 1.0])},
         vfs_registry=registry,
         self_index=0,
         target_index=1,
@@ -253,7 +255,6 @@ def test_execution_context_item_state_without_a_bound_item_raises():
     import pytest
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0, 0.5, 0.8])},
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -271,9 +272,9 @@ def test_execution_context_bar_not_found_raises():
 
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=1,
         effect_manager=DummyEffectManager(),
@@ -289,7 +290,6 @@ def test_execution_context_vfs_registry_not_set_raises():
     import pytest
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=None,  # Not set!
         self_index=0,
         target_index=0,
@@ -306,7 +306,6 @@ def test_execution_context_invalid_path_raises():
     import pytest
 
     context = ExecutionContext(
-        bars={"energy": torch.tensor([1.0])},
         vfs_registry=None,
         self_index=0,
         target_index=0,
@@ -325,9 +324,9 @@ def test_execution_context_copy():
     """ExecutionContext.copy() creates shallow copy with overrides."""
     bar_storage = {"energy": torch.tensor([1.0, 0.5, 0.8])}
 
+    meter_store, bar_storage = meter_registry(bar_storage)
     context = ExecutionContext(
-        bars=bar_storage,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=1,
         effect_manager=DummyEffectManager(),
@@ -342,5 +341,5 @@ def test_execution_context_copy():
     # Original unchanged
     assert context.self_index == 0
     assert context.target_index == 1
-    # Shared reference to bars
-    assert copied.bars is bar_storage
+    # Shared reference to the registry (the one store, meters included)
+    assert copied.vfs_registry is meter_store

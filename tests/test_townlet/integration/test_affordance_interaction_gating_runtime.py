@@ -108,7 +108,6 @@ def test_engine_refuses_agents_that_cannot_pay(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="cannot pay"):
         env.affordance_engine.apply_instant_interaction(
-            meters=env.meters,
             affordance_name="SLEEP",
             agent_mask=torch.ones(env.num_agents, dtype=torch.bool),
             current_tick=0,

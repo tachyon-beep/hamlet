@@ -47,13 +47,12 @@ def history_key(node: ASTNode) -> str | None:
     return None
 
 
-def history_value(key: str, bars: Mapping[str, torch.Tensor], vfs: Mapping[str, torch.Tensor]) -> torch.Tensor:
-    """The current value of one history key in the engine's bar and registry state."""
+def history_value(key: str, state: Mapping[str, torch.Tensor]) -> torch.Tensor:
+    """The current value of one history key in the registry state (a meter is registry state too)."""
     root, _, name = key.partition(".")
-    sources = {"bar": bars, "vfs": vfs}
-    if root not in sources or name not in sources[root]:
+    if root not in ("bar", "vfs") or name not in state:
         raise KeyError(f"Engine defect: history key '{key}' names no meter or registry variable in the evaluation state")
-    return sources[root][name]
+    return state[name]
 
 
 class TemporalHistory:
@@ -74,12 +73,12 @@ class TemporalHistory:
     def seeded(self) -> bool:
         return bool(self._buffers) or not self.history_spec
 
-    def seed(self, bars: Mapping[str, torch.Tensor], vfs: Mapping[str, torch.Tensor]) -> None:
+    def seed(self, values: Mapping[str, torch.Tensor]) -> None:
         """Fill every ring with each key's pre-evaluation value (the episode-start value)."""
         if self._buffers:
             raise RuntimeError("Engine defect: history seeded twice in one episode; reset() starts an episode")
         for key, depth in self.history_spec.items():
-            value = history_value(key, bars, vfs).to(self.device)
+            value = history_value(key, values).to(self.device)
             if value.dim() != 1:
                 raise RuntimeError(f"Engine defect: history key '{key}' has shape {tuple(value.shape)}; rows must be [N]")
             self._buffers[key] = value.unsqueeze(1).expand(value.shape[0], depth).clone()
@@ -114,19 +113,19 @@ class TemporalHistory:
             self._ema[(key, alpha)] = state
         return alpha * current.to(torch.float32) + (1.0 - alpha) * state
 
-    def commit(self, bars: Mapping[str, torch.Tensor], vfs: Mapping[str, torch.Tensor], live: torch.Tensor) -> None:
+    def commit(self, values: Mapping[str, torch.Tensor], live: torch.Tensor) -> None:
         """Record this instant's committed value of every key, in the live rows only."""
         live = live.to(device=self.device, dtype=torch.bool)
         for key in self.history_spec:
             buffer, cursor = self._ring(key)
-            value = history_value(key, bars, vfs).to(device=self.device, dtype=buffer.dtype)
+            value = history_value(key, values).to(device=self.device, dtype=buffer.dtype)
             if value.shape != live.shape:
                 raise RuntimeError(f"Engine defect: history key '{key}' has shape {tuple(value.shape)}, live mask {tuple(live.shape)}")
             slot = cursor.unsqueeze(1)
             buffer.scatter_(1, slot, torch.where(live, value, buffer.gather(1, slot).squeeze(1)).unsqueeze(1))
             self._cursor[key] = (cursor + live.to(torch.long)) % buffer.shape[1]
         for (key, alpha), state in self._ema.items():
-            current = history_value(key, bars, vfs).to(device=self.device, dtype=torch.float32)
+            current = history_value(key, values).to(device=self.device, dtype=torch.float32)
             self._ema[(key, alpha)] = torch.where(live, alpha * current + (1.0 - alpha) * state, state)
         self._commits += 1
 

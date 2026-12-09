@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import torch
 
+from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.config.world_roster import WorldAcceptedEpisode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 
@@ -404,7 +405,7 @@ def capture_world_snapshot(
     registry = env.runtime_registry
     owned = _freeze(
         {
-            "physical": {name: lane(getattr(env, name), name) for name in PHYSICAL},
+            "physical": {name: lane(env_field(env, name), name) for name in PHYSICAL},
             "affordances": {
                 "last_interaction": env.last_interaction_affordance[row],
                 "layout": {name: lane(position, name) for name, position in env.affordance_layout.items()},

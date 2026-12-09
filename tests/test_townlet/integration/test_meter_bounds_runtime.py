@@ -116,7 +116,7 @@ def test_authored_bounds_max_ceilings_the_meter(tmp_path: Path) -> None:
     step(torch.tensor([_action(env, "INTERACT")]))
 
     # The interaction clamps to 0.5. The same step then depletes another 0.01.
-    assert env.meters[0, energy_idx].item() == pytest.approx(0.49, abs=1e-6)
+    assert env.vfs_registry.agent_state()[0, energy_idx].item() == pytest.approx(0.49, abs=1e-6)
 
 
 def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_path: Path) -> None:
@@ -136,7 +136,7 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
 
     walk_to_affordances(env, step, ("SLEEP",))
     step(torch.tensor([_action(env, "INTERACT")]))
-    after_interact = env.meters[0, energy_idx].item()
+    after_interact = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # SLEEP restores energy; with the ceiling raised the value must be free to exceed 1.0.
     assert after_interact > 1.0, f"ceiling of 2.0 not honoured: energy is {after_interact}"
@@ -144,7 +144,7 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
     wait = _action(env, "WAIT")
     step(torch.tensor([wait]))
     step(torch.tensor([wait]))
-    assert env.meters[0, energy_idx].item() == pytest.approx(after_interact - 0.02, abs=1e-6)
+    assert env.vfs_registry.agent_state()[0, energy_idx].item() == pytest.approx(after_interact - 0.02, abs=1e-6)
 
 
 def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
@@ -171,7 +171,7 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
     step(torch.tensor([_action(env, "WAIT")]))
 
     # 1.8 - 0.01 passive - 0.004 cascade. Measured: unpatched 1.000000, B1-only 1.000000.
-    assert env.meters[0, energy_idx].item() == pytest.approx(1.78584, abs=1e-5)
+    assert env.vfs_registry.agent_state()[0, energy_idx].item() == pytest.approx(1.78584, abs=1e-5)
 
 
 def test_shipped_economy_is_solvent(tmp_path: Path) -> None:
@@ -185,16 +185,16 @@ def test_shipped_economy_is_solvent(tmp_path: Path) -> None:
 
     walk_to_affordances(env, step, ("WORK",))
     step(torch.tensor([_action(env, "INTERACT")]))
-    earned = env.meters[0, money_idx].item()
+    earned = env.vfs_registry.agent_state()[0, money_idx].item()
     assert earned == pytest.approx(22.5)
     step(torch.tensor([_action(env, "WAIT")]))
-    assert env.meters[0, money_idx].item() == pytest.approx(earned)
+    assert env.vfs_registry.agent_state()[0, money_idx].item() == pytest.approx(earned)
     move = next(action.id for action in env.action_space.actions if action.type == "movement" and env.get_action_masks()[0, action.id])
     step(torch.tensor([move]))
-    assert env.meters[0, money_idx].item() == pytest.approx(earned)
+    assert env.vfs_registry.agent_state()[0, money_idx].item() == pytest.approx(earned)
 
     for affordance, cost in (("EAT", 5.0), ("SHOWER", 1.0), ("LAUNDRY", 2.0), ("COOK", 3.0), ("ENTERTAINMENT", 5.0), ("DOCTOR", 20.0)):
-        affordable = env.affordance_engine.can_afford(affordance, env.meters, cost_mode="instant")
+        affordable = env.affordance_engine.can_afford(affordance, env.vfs_registry.agent_state(), cost_mode="instant")
         assert bool(affordable[0].item()), f"{affordance} (${cost}) unaffordable at $22.50"
 
 
@@ -355,11 +355,11 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     energy_idx = env.meter_name_to_index["energy"]
 
     # Simulate a post-cascade write (e.g. a ticking effect's `modify: bar.energy`).
-    env.meters[0, energy_idx] = 5.0
+    env.vfs_registry.agent_state()[0, energy_idx] = 5.0
 
     env._run_vtc_transition_phases(
         env.vtc_transition_runner.phases_after("after_tick"),
         active_mask=torch.logical_not(env.dones),
     )
 
-    assert env.meters[0, energy_idx].item() == pytest.approx(1.0)
+    assert env.vfs_registry.agent_state()[0, energy_idx].item() == pytest.approx(1.0)

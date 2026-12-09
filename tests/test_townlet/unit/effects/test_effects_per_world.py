@@ -21,6 +21,7 @@ import yaml
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances, walk_to_positions
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     build_authored_parent,
     include_end_lane_action,
@@ -119,7 +120,7 @@ def _world_snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -
     snapshot: dict[str, Any] = {
         "obs": obs[world].clone(),
         "reward": float(rewards[world]),
-        "meters": env.meters[world].clone(),
+        "meters": env.vfs_registry.agent_state()[world].clone(),
         "done": bool(env.dones[world]),
         "position": env.positions[world].clone(),
         "registry": {
@@ -271,10 +272,8 @@ def test_each_world_gets_its_own_instance_and_its_own_random_stream(effects_univ
 
 def test_a_spawner_without_a_bound_world_refuses(effects_universe) -> None:
     env, _ = _episode(effects_universe, LEVEL, N)
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="world_proc", target=0, intensity=1.0)
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=env.vfs_registry,
         effect_manager=env.effect_manager,
         write_mask=torch.tensor([True, False, True, True]),
@@ -286,9 +285,8 @@ def test_a_spawner_without_a_bound_world_refuses(effects_universe) -> None:
 
 def test_an_agent_scoped_spawn_into_another_world_is_refused(effects_universe) -> None:
     env, _ = _episode(effects_universe, LEVEL, N)
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="agent_proc", target=2, intensity=1.0)
-    context = ExecutionContext(bars=bars, vfs_registry=env.vfs_registry, effect_manager=env.effect_manager, target_index=0)
+    context = ExecutionContext(vfs_registry=env.vfs_registry, effect_manager=env.effect_manager, target_index=0)
     with pytest.raises(ValueError, match="worlds are independent"):
         CommandExecutor().execute(command, context)
 
@@ -302,9 +300,9 @@ def test_a_for_each_element_outside_the_pipelines_world_is_refused() -> None:
     command = CommandNode(
         type=CommandType.FOR_EACH, collection_expr="1", collection_ast=ExpressionParser().parse("1"), iterator="x", body=[body]
     )
-    bars = {"energy": torch.ones(2)}
+    store, bars = meter_registry({"energy": torch.ones(2)})
     with pytest.raises(ValueError, match="worlds are independent"):
-        CommandExecutor().execute(command, ExecutionContext(bars=bars, target_index=0))
+        CommandExecutor().execute(command, ExecutionContext(vfs_registry=store, target_index=0))
     assert bars["energy"].tolist() == [1.0, 1.0]
 
 
@@ -443,10 +441,6 @@ def items_universe(tmp_path_factory: pytest.TempPathFactory):
     return UniverseCompiler().compile(_items_pack(tmp_path_factory.mktemp("items")), primary_level=ITEMS_LEVEL, use_cache=False)
 
 
-def _bars(env) -> dict[str, torch.Tensor]:
-    return {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
-
-
 def _items_env(universe, num_agents: int = N):
     return _episode(universe, ITEMS_LEVEL, num_agents)
 
@@ -499,12 +493,12 @@ def test_a_bare_bar_write_from_an_item_effect_is_its_items_world_only(items_univ
     env, step = _items_env(items_universe, num_agents=3)
     apple = next(iter(env.item_manager.worlds[0].active.values()))
     energy = env.meter_name_to_index["energy"]
-    before = env.meters[:, energy].clone()
+    before = env.vfs_registry.agent_state()[:, energy].clone()
     env.effect_manager.spawn_effect(
-        "drain", apple.vfs_index, 1.0, env.global_tick, bars=_bars(env), vfs_registry=env.vfs_registry, item_manager=env.item_manager
+        "drain", apple.vfs_index, 1.0, env.global_tick, vfs_registry=env.vfs_registry, item_manager=env.item_manager
     )
     step(torch.full((3,), _action(env, "WAIT"), dtype=torch.long))
-    loss = (before - env.meters[:, energy]).tolist()
+    loss = (before - env.vfs_registry.agent_state()[:, energy]).tolist()
     assert loss[0] == pytest.approx(loss[1] + 0.2, abs=1e-5)
     assert loss[1] == pytest.approx(loss[2], abs=1e-6)
 
@@ -529,7 +523,6 @@ def test_spawn_at_self_from_a_carried_item_is_at_its_holder(items_universe) -> N
         apple.vfs_index,
         1.0,
         env.global_tick,
-        bars=_bars(env),
         vfs_registry=env.vfs_registry,
         item_manager=manager,
         agent_positions=env.positions,
@@ -545,7 +538,7 @@ def test_an_item_effect_outliving_its_item_is_discarded_with_it(items_universe) 
     medkit = next(i for i in manager.worlds[0].active.values() if i.item_type == "medkit")
     medkit.duration_remaining = 2
     env.effect_manager.spawn_effect(
-        "wear_and_tear", medkit.vfs_index, 1.0, env.global_tick, bars=_bars(env), vfs_registry=env.vfs_registry, item_manager=manager
+        "wear_and_tear", medkit.vfs_index, 1.0, env.global_tick, vfs_registry=env.vfs_registry, item_manager=manager
     )
     wait = torch.full((2,), _action(env, "WAIT"), dtype=torch.long)
     for _ in range(5):
@@ -576,7 +569,14 @@ def test_an_item_ref_must_name_a_row_of_its_own_world() -> None:
     registry = VariableRegistry(
         [
             VariableDef(
-                id="ref", scope="agent", type="item_ref", lifetime="episode", default=-1, readable_by=["engine"], writable_by=["engine"]
+                bounds=None,
+                id="ref",
+                scope="agent",
+                type="item_ref",
+                lifetime="episode",
+                default=-1,
+                readable_by=["engine"],
+                writable_by=["engine"],
             )
         ],
         3,

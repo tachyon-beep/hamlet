@@ -194,10 +194,10 @@ class TestMultiTickVsInstant:
             _, step = start_manual_episode(env)
             walk_to_affordances(env, step, ("SLEEP",))
             energy = env.meter_name_to_index["energy"]
-            before = env.meters[0, energy].item()
+            before = env.vfs_registry.agent_state()[0, energy].item()
             for _ in range(ticks):
                 step(torch.tensor([env.action_ids["INTERACT"]], device=env.device))
-            return env.meters[0, energy].item() - before
+            return env.vfs_registry.agent_state()[0, energy].item() - before
 
         instant = energy_gain(env_inst, 1)
         assert instant == pytest.approx(0.5)

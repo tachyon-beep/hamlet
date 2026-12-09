@@ -40,7 +40,7 @@ LEVEL = "L0_simple"
 
 def _ref(var_id: str, scope: str, var_type: str = "agent_ref", lifetime: str = "episode") -> VariableDef:
     return VariableDef(
-        id=var_id, scope=scope, type=var_type, lifetime=lifetime, readable_by=["engine"], writable_by=["engine"], default=None
+        bounds=None, id=var_id, scope=scope, type=var_type, lifetime=lifetime, readable_by=["engine"], writable_by=["engine"], default=None
     )
 
 
@@ -191,7 +191,6 @@ def test_agent_id_and_null_are_the_agent_ref_writes() -> None:
     values = program.apply(
         actions=torch.tensor([3, 0, 3]),
         vfs_state={"buddy": torch.full((3,), -1)},
-        bars_state={},
         active_mask=torch.ones(3, dtype=torch.bool),
         device=torch.device("cpu"),
         draws=None,

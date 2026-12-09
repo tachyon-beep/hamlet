@@ -76,7 +76,6 @@ def test_vtc_affordance_occupancy_claim_if_free_targets_source_affordance_row() 
         actions=torch.tensor([20, 20, 21, 0]),
         # World 1's bed is already held by its agent; the other worlds start free.
         vfs_state={"occupied_by": torch.tensor([free, [1.0, -1.0], free, free])},
-        bars_state={},
         active_mask=torch.tensor([True, True, True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -100,7 +99,6 @@ def test_vtc_affordance_capacity_claim_fills_first_free_slots_without_overalloca
     updated = program.apply(
         actions=torch.tensor([30, 30, 30, 0]),
         vfs_state={"slot_owner": torch.tensor([[bed, [8.0, -1.0]], [bed, [-1.0, -1.0]], [bed, [5.0, 6.0]], [bed, [-1.0, -1.0]]])},
-        bars_state={},
         active_mask=torch.tensor([True, True, True, True]),
         device=torch.device("cpu"),
         draws=None,
@@ -128,7 +126,6 @@ def test_constant_affordance_claim_fills_only_the_claimed_rows_elements() -> Non
     updated = program.apply(
         actions=torch.tensor([20, 20, 0]),
         vfs_state={"owner": initial},
-        bars_state={},
         active_mask=torch.ones(3, dtype=torch.bool),
         device=torch.device("cpu"),
         draws=None,

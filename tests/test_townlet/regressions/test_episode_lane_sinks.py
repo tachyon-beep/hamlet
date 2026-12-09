@@ -66,7 +66,7 @@ def run_lane_runner(
         result = original_reset(population, reservation=reservation, retired_world_ids=retired_world_ids)
         episode += 1
         env = population.env
-        assert env.meters[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
+        assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
 
         def select(q_values, agent_states, action_masks, *, draws):
             eligible = torch.nonzero(~env.dones & ~population.episode_completed, as_tuple=False).flatten()
@@ -100,7 +100,7 @@ def run_lane_runner(
                 "dones": dones.clone(),
                 "actions": actions.clone(),
                 "observations": observations.detach().cpu().clone(),
-                "meters": env.meters.detach().cpu().clone(),
+                "meters": env.vfs_registry.agent_state().detach().cpu().clone(),
                 "layout": env.affordance_positions.detach().cpu().clone(),
                 "rewards": rewards.detach().cpu().clone(),
                 "components": {key: value.detach().cpu().clone() for key, value in info["reward_components"].items()},
@@ -293,7 +293,7 @@ def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp
 
     def mutate_storage(runner):
         result = original(runner)
-        runner.env.meters.add_(0.25)
+        runner.env.vfs_registry.agent_state().add_(0.25)
         return result
 
     # Explicit aliasing control after completion, rather than authored state.
@@ -304,7 +304,7 @@ def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp
     acc = events_for(runner)
     for agent, ending in enumerate((2, 5)):
         expected = ticks[ending - 1]["meters"][agent]
-        assert not torch.equal(expected, runner.env.meters[agent].to(expected.device))
+        assert not torch.equal(expected, runner.env.vfs_registry.agent_state()[agent].to(expected.device))
         for meter_index, name in enumerate(runner.env.bars_config.meter_names):
             event = acc.Scalars(f"agent_{agent}/Meters/{name.capitalize()}")[0]
             assert event.step == ending

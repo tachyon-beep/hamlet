@@ -142,8 +142,8 @@ def test_bars_edit_is_caught(tmp_path: Path) -> None:
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
         idx = base_env.meter_name_to_index["energy"]
-        assert base_env.meters[0, idx].item() == pytest.approx(1.0)
-        assert mut_env.meters[0, idx].item() == pytest.approx(0.5)
+        assert base_env.vfs_registry.agent_state()[0, idx].item() == pytest.approx(1.0)
+        assert mut_env.vfs_registry.agent_state()[0, idx].item() == pytest.approx(0.5)
 
     _six_legs(
         tmp_path,
@@ -171,7 +171,7 @@ def test_affordances_edit_is_caught(tmp_path: Path) -> None:
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
         for env in (base_env, mut_env):
-            meters = env.meters.clone()
+            meters = env.vfs_registry.agent_state().clone()
             meters[:, env.meter_name_to_index["money"]] = 22.5
             assert env.affordance_engine.can_afford("EAT", meters)[0].item() == (env is base_env)
 

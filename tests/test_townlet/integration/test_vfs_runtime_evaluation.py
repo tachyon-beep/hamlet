@@ -51,9 +51,9 @@ def test_mark_and_sweep_evaluates_unexposed_authored_expressions(tmp_path):
     evaluated_vars = []
     original_evaluate = VFSEvaluator.evaluate_global_profile
 
-    def track_evaluation(self, profile, bars, vfs_state, marks=None, device=None, **kwargs):
+    def track_evaluation(self, profile, vfs_state, marks=None, device=None, **kwargs):
         """Track which variables are evaluated."""
-        result = original_evaluate(self, profile, bars, vfs_state, marks, device, **kwargs)
+        result = original_evaluate(self, profile, vfs_state, marks, device, **kwargs)
         if profile is compiled.compiled_vfs_profiles.global_profile:
             evaluated_vars.extend(result.keys())
         return result
@@ -148,4 +148,4 @@ def test_vfs_expressions_access_bars(tmp_path):
         flags = env.vfs_registry.get("low_energy_flag", reader="engine")
         assert flags.dtype == torch.bool and flags.shape == (4,)
         assert flags.tolist() == [action == low for action in actions]
-        assert torch.equal(flags, env.meters[:, env.meter_name_to_index["energy"]] < 0.3)
+        assert torch.equal(flags, env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] < 0.3)

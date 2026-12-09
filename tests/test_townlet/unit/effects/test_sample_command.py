@@ -6,9 +6,12 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.vfs.registry import VariableRegistry
+from townlet.vfs.schema import VariableDef
 from townlet.world.expression.type_checker import TypeCheckError
 
 
@@ -25,16 +28,16 @@ def test_sample_uniform_compiles_and_executes_deterministically(cpu_device):
     )
     compiled = _compile(cmd, schema={"bar.energy": "float"})
 
-    bars_a = {"energy": torch.zeros(3, device=cpu_device)}
-    bars_b = {"energy": torch.zeros(3, device=cpu_device)}
+    store_a, bars_a = meter_registry({"energy": torch.zeros(3, device=cpu_device)})
+    store_b, bars_b = meter_registry({"energy": torch.zeros(3, device=cpu_device)})
 
-    ctx_a = ExecutionContext(bars=bars_a, rng=torch.Generator().manual_seed(123))
-    ctx_b = ExecutionContext(bars=bars_b, rng=torch.Generator().manual_seed(123))
+    ctx_a = ExecutionContext(vfs_registry=store_a, rng=torch.Generator().manual_seed(123))
+    ctx_b = ExecutionContext(vfs_registry=store_b, rng=torch.Generator().manual_seed(123))
 
     executor = CommandExecutor()
-    for world in range(len(next(iter(ctx_a.bars.values())))):
+    for world in range(len(bars_a["energy"])):
         executor.execute(compiled, ctx_a.copy(target_index=world))
-    for world in range(len(next(iter(ctx_b.bars.values())))):
+    for world in range(len(bars_b["energy"])):
         executor.execute(compiled, ctx_b.copy(target_index=world))
 
     assert torch.all((bars_a["energy"] >= 0.0) & (bars_a["energy"] <= 1.0))
@@ -51,9 +54,9 @@ def test_sample_bernoulli_respects_probability(cpu_device):
     )
     compiled = _compile(cmd, schema={"bar.flag": "float"})
 
-    bars = {"flag": torch.zeros(2, device=cpu_device)}
-    ctx = ExecutionContext(bars=bars, rng=torch.Generator().manual_seed(1))
-    for world in range(len(next(iter(ctx.bars.values())))):
+    store, bars = meter_registry({"flag": torch.zeros(2, device=cpu_device)})
+    ctx = ExecutionContext(vfs_registry=store, rng=torch.Generator().manual_seed(1))
+    for world in range(len(bars["flag"])):
         CommandExecutor().execute(compiled, ctx.copy(target_index=world))
 
     assert torch.allclose(bars["flag"], torch.ones_like(bars["flag"]))
@@ -68,13 +71,45 @@ def test_sample_categorical_returns_int_indices(cpu_device):
     )
     compiled = _compile(cmd, schema={"bar.class_id": "int"})
 
-    bars = {"class_id": torch.zeros(1, device=cpu_device, dtype=torch.long)}
-    ctx = ExecutionContext(bars=bars, rng=torch.Generator().manual_seed(7))
-    for world in range(len(next(iter(ctx.bars.values())))):
+    # A meter is a float32 registry row: the sampled index is cast to the store's dtype and stays a whole index.
+    store, bars = meter_registry({"class_id": torch.zeros(1, device=cpu_device)})
+    ctx = ExecutionContext(vfs_registry=store, rng=torch.Generator().manual_seed(7))
+    for world in range(len(bars["class_id"])):
         CommandExecutor().execute(compiled, ctx.copy(target_index=world))
 
-    assert bars["class_id"].dtype == torch.long
-    assert bars["class_id"].item() in (0, 1)
+    assert bars["class_id"].dtype == torch.float32
+    assert bars["class_id"].item() in (0.0, 1.0)
+
+
+def test_sample_categorical_into_a_registry_variable_stores_a_whole_index(cpu_device):
+    """No declared type is an integer scalar, so a categorical sample lands in a float32 registry
+    row; every world's stored value is still one of the category indices, never a fraction."""
+    cmd = CommandNode(
+        type=CommandType.SAMPLE,
+        sample_distribution="categorical",
+        sample_params={"probs": [0.25, 0.0, 0.25, 0.5]},
+        sample_store_path="choice",
+    )
+    compiled = _compile(cmd, schema={"choice": "float"})
+    choice = VariableDef(
+        id="choice",
+        scope="agent",
+        type="scalar",
+        lifetime="episode",
+        default=-1.0,
+        readable_by=["engine"],
+        writable_by=["engine"],
+        bounds=None,
+    )
+    registry = VariableRegistry([choice], 64, cpu_device)
+    ctx = ExecutionContext(vfs_registry=registry, rng=torch.Generator().manual_seed(11))
+    for world in range(64):
+        CommandExecutor().execute(compiled, ctx.copy(target_index=world))
+
+    stored = registry.get("choice", reader="engine")
+    assert stored.dtype == torch.float32
+    assert set(stored.tolist()) <= {0.0, 2.0, 3.0} and len(set(stored.tolist())) > 1  # category 1 has probability 0
+    assert torch.equal(stored, stored.round())
 
 
 def test_sample_missing_param_rejected():

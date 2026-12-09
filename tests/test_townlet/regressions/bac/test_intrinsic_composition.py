@@ -91,7 +91,7 @@ def test_real_composer_applies_runtime_scale_once(
     rig = make_parent(compiled, "icm", scope, selected_policy=controlled_policy(compiled, scope, scale))
     install_raw_two(rig.runtime, scope)
     # Component initial-data control, consumed by genuine reset before either owner seals.
-    rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
+    rig.env.vfs_registry.variables["energy"] = rig.env.vfs_registry.variables["energy"].model_copy(update={"default": 0.8})
     rig.enter()
     real_composer(rig.env, base)
     wait_control(monkeypatch, rig)
@@ -169,13 +169,13 @@ def test_claim_refusal_precedes_first_physical_write(compiled: Any) -> None:
     rig.enter()
     candidate = rig.candidate()
     prepared = rig.population.prepare_vector_step(**candidate)
-    before = (rig.env.global_tick, rig.env._world_revision, rig.env.meters.clone(), rig.env.positions.clone())
+    before = (rig.env.global_tick, rig.env._world_revision, rig.env.vfs_registry.agent_state().clone(), rig.env.positions.clone())
     changed = candidate["actions"].clone()
     changed[0] = (changed[0] + 1) % rig.env.action_dim
     with pytest.raises((ValueError, RuntimeError)):
         rig.env.step(changed, vector_step=prepared)
     assert (rig.env.global_tick, rig.env._world_revision) == before[:2]
-    equal(rig.env.meters, before[2])
+    equal(rig.env.vfs_registry.agent_state(), before[2])
     equal(rig.env.positions, before[3])
     assert rig.population.total_steps == 0
 
@@ -199,14 +199,12 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
     def initialize_effect_state() -> Any:
         original_reset()  # Real base physics/VFS/items initialization, exactly once.
         assert env.world_phase == "resetting"
-        bars = {name: env.meters[:, col] for name, col in env.meter_name_to_index.items()}
         active = manager.spawn_effect(
             effect_id="ate_food",
             target_entity_id=0,
             world=0,
             intensity=1.0,
             current_step=manager.current_step,
-            bars=bars,
             vfs_registry=env.vfs_registry,
             item_manager=env.item_manager,
         )
@@ -224,7 +222,7 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
         pending = tuple(manager.scheduler.pending[due])
         assert pending
         if terminal:
-            env.meters[0, env.meter_name_to_index["health"]] = 0.001
+            env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]] = 0.001
         initialized.append((active, due, pending))
         return env._get_observations()  # Final genuine reading BEFORE reset record/private snapshot.
 
@@ -266,7 +264,7 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
 def test_live_composition_carries_no_engine_bonus(compiled: Any, monkeypatch: Any) -> None:
     rig = make_parent(compiled, "icm", selected_policy=controlled_policy(compiled, "shared", 0.5))
     install_raw_two(rig.runtime, "shared")
-    rig.env.initial_meter_values[rig.env.meter_name_to_index["energy"]] = 0.8
+    rig.env.vfs_registry.variables["energy"] = rig.env.vfs_registry.variables["energy"].model_copy(update={"default": 0.8})
     rig.enter()
     real_composer(rig.env, 0.25)
     wait_control(monkeypatch, rig)
@@ -307,7 +305,7 @@ def test_runtime_binding_is_once_before_world_custody(compiled: Any, phase: str,
     elif phase == "active":
         rig.enter()
     original_runtime, original_claim = rig.env._exploration_runtime, rig.env._claim_vector_step
-    before = (rig.env.global_tick, rig.env._world_revision, rig.env.meters.clone(), rig.env.positions.clone())
+    before = (rig.env.global_tick, rig.env._world_revision, rig.env.vfs_registry.agent_state().clone(), rig.env.positions.clone())
     runtime = foreign.runtime if replacement == "runtime" else rig.runtime
     claim = foreign.population.claim_vector_step if replacement == "callback" else original_claim
     with pytest.raises((ValueError, RuntimeError)):
@@ -315,6 +313,6 @@ def test_runtime_binding_is_once_before_world_custody(compiled: Any, phase: str,
     assert rig.env._exploration_runtime is original_runtime
     assert rig.env._claim_vector_step is original_claim
     assert (rig.env.global_tick, rig.env._world_revision) == before[:2]
-    equal(rig.env.meters, before[2])
+    equal(rig.env.vfs_registry.agent_state(), before[2])
     equal(rig.env.positions, before[3])
     assert rig.population.total_steps == 0

@@ -58,7 +58,7 @@ def _refuse_meter_variable_collisions(
     """Refuse a non-item variable whose id is a meter name, citing both declarations.
 
     Meter bars and registry variables share one runtime state namespace: VTC
-    programs merge ``bars_state`` into ``vfs_state`` by bare name, and a VFS
+    programs hold meters in the registry state by bare name, and a VFS
     expression ``energy`` reads the variable while a VTC expression ``energy``
     reads the bar. Item variables are profile-qualified and never enter that
     namespace, so ``register_variable`` keeps them apart and they are not checked.

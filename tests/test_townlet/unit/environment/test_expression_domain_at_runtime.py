@@ -265,3 +265,102 @@ def test_an_action_write_whose_composition_overflows_raises_at_the_action(tmp_pa
     with pytest.raises(ExpressionDomainError, match=r"action GROW grow additive_delta write to x .*worlds \(1,\)"):
         step(torch.tensor([wait, grow]))
     assert _values(env, "x") == pytest.approx([BIG, BIG])
+
+
+# --- composed writes into integer storage ------------------------------------------------
+
+INT64_MAX = 2**63 - 1
+
+
+def _int_vector(variable_id: str, initial: list[int]) -> dict[str, Any]:
+    declaration = _variable(variable_id, "agent")
+    declaration.update(type="vec2i", initial_value=initial)
+    return declaration
+
+
+def _plant_rows_during_step(env, step, name: str, value: torch.Tensor) -> None:
+    """``_plant_during_step`` with a value per world: the next step's rules read ``value``."""
+    evaluate = env._evaluate_vfs_profiles
+
+    def write_then_evaluate() -> None:
+        env.vfs_registry.set_engine_value(name, value)
+        evaluate()
+
+    env._evaluate_vfs_profiles = write_then_evaluate
+    try:
+        step(torch.tensor([env.action_ids["WAIT"]] * env.num_agents))
+    finally:
+        env._evaluate_vfs_profiles = evaluate
+    assert _values(env, name) == value.tolist()
+
+
+#: (composition, expression, a current row whose composition leaves int64)
+INT_COMPOSITIONS = [("additive_delta", "1", [INT64_MAX, 3]), ("multiplicative_modifier", "2", [2**62, 3])]
+
+
+@pytest.mark.parametrize(("composition", "expression", "overflowing"), INT_COMPOSITIONS)
+def test_an_int_composition_beyond_int64_raises_in_a_live_world_and_a_done_world_keeps_its_value(
+    tmp_path: Path, composition: str, expression: str, overflowing: list[int]
+) -> None:
+    """Integer storage never wraps: a composed result past int64 on a committed row raises at
+    the rule, before any clamp, and nothing is stored. World 0 is done, so its row is not
+    written: its overflowing current value is kept and never raises."""
+    pack = _pack(tmp_path, _int_vector("n", [0, 0]), rules=(_rule("grow", _write("n", expression, composition)),))
+    include_end_lane_action(pack, LEVEL)
+    env, step = _start(pack, ("ends", "lives"))
+    _end_world_0(env, step)
+    wait = env.action_ids["WAIT"]
+
+    _plant_rows_during_step(env, step, "n", torch.tensor([overflowing, [5, 7]]))
+    step(torch.tensor([wait, wait]))
+    composed = [5 + 1, 7 + 1] if composition == "additive_delta" else [5 * 2, 7 * 2]
+    assert _values(env, "n") == [overflowing, composed]
+
+    _plant_rows_during_step(env, step, "n", torch.tensor([[1, 3], overflowing]))
+    with pytest.raises(ExpressionDomainError, match=rf"rule grow {composition} write to n .*worlds \(1,\)"):
+        step(torch.tensor([wait, wait]))
+    assert _values(env, "n") == [[1, 3], overflowing]
+
+
+@pytest.mark.parametrize(
+    ("composition", "expression", "initial", "composed"),
+    [
+        ("additive_delta", "1", [INT64_MAX - 1, -5], [INT64_MAX, -4]),
+        ("additive_delta", "-1", [-INT64_MAX, 0], [-INT64_MAX - 1, -1]),
+        ("multiplicative_modifier", "2", [2**61, -(2**62)], [2**62, -(2**63)]),
+    ],
+)
+def test_an_int_composition_inside_int64_is_exact(
+    tmp_path: Path, composition: str, expression: str, initial: list[int], composed: list[int]
+) -> None:
+    pack = _pack(tmp_path, _int_vector("n", initial), rules=(_rule("grow", _write("n", expression, composition)),))
+    env, step = _start(pack, ("w0",))
+    step(torch.tensor([env.action_ids["WAIT"]]))
+    assert _values(env, "n") == [composed]
+
+
+@pytest.mark.parametrize(
+    ("variable_type", "initial", "expression", "composition", "written"),
+    [
+        ("vec2i", [10, 20], "1", "additive_delta", [11, 21]),
+        ("vec2i", [10, 20], "3", "multiplicative_modifier", [30, 60]),
+        ("vec2f", [10.0, 20.0], "0.5", "additive_delta", [10.5, 20.5]),
+        ("vec2i", [10, 20], "5", "overwrite", [5, 5]),
+    ],
+)
+def test_a_vector_rule_writes_exactly_the_worlds_its_condition_selects(
+    tmp_path: Path, variable_type: str, initial: list[float], expression: str, composition: str, written: list[float]
+) -> None:
+    """A rule's condition is per world: over three worlds with the condition true in worlds 0
+    and 2 only, each selected world's every element is composed and world 1 is untouched,
+    element for element (the write mask follows the world axis, never the element axis)."""
+    vector = _variable("n", "agent")
+    vector.update(type=variable_type, initial_value=initial)
+    pack = _pack(
+        tmp_path, vector, _variable("flag", "agent"), rules=(_rule("grow", _write("n", expression, composition), condition="flag > 0.5"),)
+    )
+    env, step = _start(pack, ("w0", "w1", "w2"))
+    _plant_rows_during_step(env, step, "flag", torch.tensor([1.0, 0.0, 1.0]))
+    assert _values(env, "n") == [initial] * 3
+    step(torch.tensor([env.action_ids["WAIT"]] * 3))
+    assert _values(env, "n") == [written, initial, written]

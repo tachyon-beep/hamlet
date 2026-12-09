@@ -67,15 +67,15 @@ def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path,
     walk_to_positions(env, step, targets)
     apple = env.item_manager.items_in_world(0)[0]
     money = env.meter_name_to_index["money"]
-    before = env.meters[:, money].clone()
+    before = env.vfs_registry.agent_state()[:, money].clone()
     step(action_pair(env, "GET", "WAIT"))
     assert env.item_inventory.get_item(0, 0) == apple.instance_id
-    assert (env.meters[:, money] - before).tolist() == [2.0, 0.0]
+    assert (env.vfs_registry.agent_state()[:, money] - before).tolist() == [2.0, 0.0]
     step(action_pair(env, "DROP_SLOT_0", "WAIT"))
     assert env.item_inventory.get_item(0, 0) is None
     assert apple in env.item_manager.items_at(0, targets[0])
     step(action_pair(env, "WAIT", "WAIT"))
-    assert (env.meters[:, money] - before).tolist() == [5.0, 0.0]
+    assert (env.vfs_registry.agent_state()[:, money] - before).tolist() == [5.0, 0.0]
 
 
 @pytest.mark.parametrize("base", [0.25, 0.0])
@@ -88,7 +88,7 @@ def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, form
     env, step = episode(pack)
     result = step(action_pair(env, "WAIT", "WAIT"))
     assert not result.dones.any()
-    assert env.meters[:, env.meter_name_to_index["health"]].tolist() == [1.0, 1.0]
+    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]].tolist() == [1.0, 1.0]
     assert result.info["reward_components"]["extrinsic"].tolist() == [base, base]
     assert result.rewards.tolist() == [base, base]
 
@@ -108,7 +108,7 @@ def test_authored_recovery_changes_meter_and_published_value(pack: Path, natural
     layout = env.token_spec.compact_layout().get_type("meter")
     slot = next(binding.slot_index for binding in schema.slot_bindings if binding.filler_ref == "health")
     rows = result.observations[:, layout.start : layout.end].reshape(len(WORLDS), layout.capacity, layout.compact_row_width)
-    actual_meter = env.meters[:, env.meter_name_to_index["health"]].tolist()
+    actual_meter = env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]].tolist()
     actual_token = rows[:, slot, layout.dynamic_features.index("value_0")].tolist()
     assert (actual_meter, actual_token) == (expected, expected)
 
@@ -127,7 +127,7 @@ def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceil
         ]
     env, step = episode(pack)
     reading = step(action_pair(env, "WAIT", "WAIT"))
-    assert (env.meters[:, env.meter_name_to_index["money"]] / ceiling).tolist() == [0.125, 0.125]
+    assert (env.vfs_registry.agent_state()[:, env.meter_name_to_index["money"]] / ceiling).tolist() == [0.125, 0.125]
     assert reading.info["reward_components"]["extrinsic"].tolist() == [0.5, 0.5]
 
 
@@ -170,12 +170,12 @@ def test_reported_interaction_accounts_for_the_money_received(pack: Path, second
     env, step = episode(pack)
     walk_to_affordances(env, step, ("energy_station", "energy_station"))
     money = env.meter_name_to_index["money"]
-    before = env.meters[:, money].clone()
+    before = env.vfs_registry.agent_state()[:, money].clone()
     reading = step(action_pair(env, "INTERACT", "WAIT"))
     event = reading.info["successful_interactions"]
     first = "second_station" if reverse_order and second_cell == [1, 1] else "energy_station"
     assert event == {0: first}
-    assert (env.meters[:, money] - before).tolist() == [payouts[event[0]], 0.0]
+    assert (env.vfs_registry.agent_state()[:, money] - before).tolist() == [payouts[event[0]], 0.0]
 
 
 @pytest.mark.parametrize("opens", [0, 2])

@@ -5,6 +5,7 @@ import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
@@ -39,9 +40,12 @@ def _services(
         )
         for name, writers in [("writable", ("engine",)), ("sealed", ())]
     }
-    registry = VariableRegistry(
-        [
+    # Each world's agent carries an energy meter as registry state; `bars` holds its live view.
+    registry, bars = meter_registry(
+        {"energy": torch.full((2,), 3.0)},
+        variables=[
             VariableDef(
+                bounds=None,
                 id=name,
                 scope=scope,
                 type="scalar",
@@ -55,6 +59,7 @@ def _services(
         # Bool storage stays outside the float32 arenas, so an ordinary write rebinds it.
         + [
             VariableDef(
+                bounds=None,
                 id="standalone_flag",
                 scope="global",
                 type="bool",
@@ -64,8 +69,6 @@ def _services(
                 writable_by=["engine"],
             )
         ],
-        num_agents=2,
-        device=torch.device("cpu"),
         items_per_world=max_items,
         item_profiles=profiles,
     )
@@ -141,7 +144,7 @@ def _services(
     )
     sealed = items.spawn_item(0, "sealed", (0, 0), 0)
     assert sealed is not None
-    return manager, registry, items, sealed, {"energy": torch.full((2,), 3.0)}, compiler
+    return manager, registry, items, sealed, bars, compiler
 
 
 def test_fresh_parent_denial_releases_items_positions_and_profile_rows() -> None:
@@ -164,7 +167,6 @@ def test_fresh_parent_denial_releases_items_positions_and_profile_rows() -> None
             0,
             1.0,
             0,
-            bars=bars,
             vfs_registry=registry,
             item_manager=items,
             agent_positions=torch.tensor([[4, 5], [6, 7]]),
@@ -176,7 +178,7 @@ def test_fresh_parent_denial_releases_items_positions_and_profile_rows() -> None
     assert torch.equal(arena, before_arena)
     assert registry.item_vfs_index_to_profile == before_profiles
     assert manager.get_all_active_effects() == []
-    manager.tick(bars, registry, current_step=1, item_manager=items)
+    manager.tick(registry, current_step=1, item_manager=items)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))
     # A failed cascade must leave both free rows and the next public item ID
     # available. No hidden item can consume capacity or retain its profile.
@@ -210,7 +212,7 @@ def test_descendant_denial_restores_published_arenas_and_standalone_aliases() ->
         CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="child", target=sealed.vfs_index, intensity=1.0),
     ]
     with pytest.raises(PermissionError, match="sealed"):
-        manager.spawn_effect("parent", 0, 1.0, 0, bars=bars, vfs_registry=registry, item_manager=items)
+        manager.spawn_effect("parent", 0, 1.0, 0, vfs_registry=registry, item_manager=items)
     for name, tensor in original.items():
         assert registry._storage[name] is tensor
         assert torch.equal(tensor, original_values[name])
@@ -250,7 +252,6 @@ def test_refused_cascade_preserves_next_item_row_after_allocation_and_reuse() ->
             0,
             1.0,
             2,
-            bars=bars,
             vfs_registry=registry,
             item_manager=items,
             agent_positions=torch.tensor([[4, 5], [6, 7]]),

@@ -38,7 +38,7 @@ def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Ten
     execute = env._action_executor.move
 
     def after_unclamped_item_write(actions):
-        env.meters[1, energy] = 1.2
+        env.vfs_registry.agent_state()[1, energy] = 1.2
         return execute(actions)
 
     if world0_action == "move":
@@ -47,7 +47,7 @@ def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Ten
         action = env.action_ids[world0_action]
     with patch.object(env._action_executor, "move", after_unclamped_item_write):
         result = step(torch.tensor([action, env.action_ids["WAIT"]]))
-    return float(env.meters[1, energy]), result.observations[1].clone()
+    return float(env.vfs_registry.agent_state()[1, energy]), result.observations[1].clone()
 
 
 @pytest.mark.parametrize("world0_action", ["INTERACT", "move"])

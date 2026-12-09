@@ -177,7 +177,7 @@ class UniverseCompiler:
 
         from townlet.universe.validation.static_access import validate_static_write_targets
 
-        validate_static_write_targets(raw, source_map)
+        validate_static_write_targets(raw, source_map, checked.target_types())
 
         temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
 
@@ -486,6 +486,7 @@ class UniverseCompiler:
         brain = raw.brain_for_level(level)
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
+            meters=VFSCompiler.meters_in_index_order(raw.environment, level.bars),
             affordances=[affordance.name for affordance in level.affordances.affordances],
             deployed=level.curriculum.curriculum.enabled_affordances,
         )

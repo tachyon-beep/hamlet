@@ -165,11 +165,11 @@ def test_a_command_reads_its_own_row_and_the_value_is_in_that_affordances_row(un
     sleep = env.affordance_layout["SLEEP"][0]
     while not torch.equal(env.positions[0], sleep):
         step(_toward(env, [tuple(sleep.tolist())]))
-    before = float(env.meters[0, energy])
+    before = float(env.vfs_registry.agent_state()[0, energy])
     step(torch.tensor([env.action_ids["INTERACT"]]))
     bars = yaml.safe_load((PACK / "bars.yaml").read_text())["bars"]["meters"]
     passive = next(meter for meter in bars if meter["name"] == "energy")["depletion"]["passive"]
-    assert float(env.meters[0, energy]) == pytest.approx(before - passive + DECLARED["SLEEP"], abs=1e-6)
+    assert float(env.vfs_registry.agent_state()[0, energy]) == pytest.approx(before - passive + DECLARED["SLEEP"], abs=1e-6)
 
 
 def test_under_partial_vision_a_row_is_hidden_exactly_when_its_affordance_is(universe: CompiledUniverse) -> None:
@@ -209,7 +209,7 @@ def _trace(universe: CompiledUniverse, world0_acts: bool) -> list[dict[str, torc
                 "observations": result.observations.clone(),
                 "rewards": result.rewards.clone(),
                 "dones": result.dones.clone(),
-                "meters": env.meters.clone(),
+                "meters": env.vfs_registry.agent_state().clone(),
                 "positions": env.positions.clone(),
                 "yield_amount": env.vfs_registry.get("yield_amount", reader="engine").clone(),
             }

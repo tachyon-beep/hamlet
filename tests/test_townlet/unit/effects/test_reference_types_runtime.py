@@ -18,6 +18,7 @@ from townlet.vfs.schema import VariableDef, VariableScope
 def _registry_with_refs(num_agents: int = 3, max_items: int = 0, item_profiles: dict | None = None) -> VariableRegistry:
     variables = [
         VariableDef(
+            bounds=None,
             id="target",
             scope=VariableScope.AGENT,
             type="agent_ref",
@@ -27,6 +28,7 @@ def _registry_with_refs(num_agents: int = 3, max_items: int = 0, item_profiles: 
             writable_by=["engine"],
         ),
         VariableDef(
+            bounds=None,
             id="held_item",
             scope=VariableScope.AGENT,
             type="item_ref",
@@ -36,6 +38,7 @@ def _registry_with_refs(num_agents: int = 3, max_items: int = 0, item_profiles: 
             writable_by=["engine"],
         ),
         VariableDef(
+            bounds=None,
             id="energy",
             scope=VariableScope.AGENT,
             type="scalar",
@@ -66,16 +69,14 @@ def test_an_agent_ref_into_another_world_is_refused_at_write():
 def test_a_reference_reads_by_its_bare_id_in_its_world():
     registry = _registry_with_refs()
     registry.set("target", torch.tensor([-1, 1, -1]), writer="engine")
-    ctx = ExecutionContext(bars={"energy": torch.ones(3)}, vfs_registry=registry, self_index=1, target_index=None)
+    ctx = ExecutionContext(vfs_registry=registry, self_index=1, target_index=None)
     assert ctx.get_path("target").item() == 1
 
 
 def test_target_vfs_reads_and_sets_target_agent():
-    bars = {"energy": torch.tensor([0.1, 0.6, 0.9])}
     registry = _registry_with_refs()
     registry._storage["energy"] = torch.tensor([0.2, 0.8, 0.5])
     ctx = ExecutionContext(
-        bars=bars,
         vfs_registry=registry,
         self_index=0,
         target_index=2,
@@ -93,10 +94,8 @@ def test_target_vfs_reads_and_sets_target_agent():
 
 
 def test_target_reference_write_updates_target_slot():
-    bars = {"energy": torch.tensor([0.1, 0.6, 0.9])}
     registry = _registry_with_refs()
     ctx = ExecutionContext(
-        bars=bars,
         vfs_registry=registry,
         self_index=0,
         target_index=1,

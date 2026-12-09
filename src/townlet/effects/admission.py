@@ -1,7 +1,7 @@
 """Rollback state for one immediate effect-admission cascade.
 
 This snapshot covers the finite mutation surface of CommandExecutor lifecycle
-commands: bars, ordinary/item VFS writes, affordance availability, effect
+commands: registry (meter, ordinary and item) writes, affordance availability, effect
 admission/reapplication, scheduling/cancellation, item spawning, and torch RNG.
 It shares immutable catalog/compiler objects and retains original runtime
 objects. It is not a transaction for arbitrary callbacks, environment ticks,
@@ -60,7 +60,7 @@ class _TensorMappingState:
         return cls(mapping=mapping, entries=mapping.copy(), values=[(tensor, tensor.detach().clone()) for tensor in mapping.values()])
 
     def restore(self) -> None:
-        # Rebind replaced non-arena variables/bars to their original tensors;
+        # Rebind replaced non-arena variables to their original tensors;
         # in-place copy also repairs all arena views and external aliases.
         self.mapping.clear()
         self.mapping.update(self.entries)
@@ -195,7 +195,7 @@ class _ItemSpawnState:
 class EffectAdmissionSnapshot:
     """Original identities plus copied values; capture once, restore on denial.
 
-    Tensor memory and copy cost are linear in the supplied bars, ordinary VFS,
+    Tensor memory and copy cost are linear in the registry (meters and ordinary VFS),
     and item arena. Container cost is linear in active effects/items and pending
     scheduler entries. No compiled command, catalog, or item definition is copied.
     Callers supply actual runtime managers/registries or explicit None for absent
@@ -213,7 +213,6 @@ class EffectAdmissionSnapshot:
     scheduler: Scheduler
     pending: _ListMappingState[int, ScheduledItem]
     scheduler_tick: int
-    bars: _TensorMappingState | None
     registry: _RegistryState | None
     item_manager: _ItemSpawnState | None
     cpu_rng: torch.Tensor
@@ -226,7 +225,6 @@ class EffectAdmissionSnapshot:
         cls,
         *,
         manager: EffectManager,
-        bars: dict[str, torch.Tensor] | None,
         registry: VariableRegistry | None,
         item_manager: ItemManager | None,
     ) -> EffectAdmissionSnapshot:
@@ -243,7 +241,6 @@ class EffectAdmissionSnapshot:
             scheduler=manager.scheduler,
             pending=_ListMappingState.capture(manager.scheduler.pending),
             scheduler_tick=manager.scheduler.current_tick,
-            bars=None if bars is None else _TensorMappingState.capture(bars),
             registry=None if registry is None else _RegistryState.capture(registry),
             item_manager=None if item_manager is None else _ItemSpawnState.capture(item_manager),
             cpu_rng=torch.get_rng_state(),
@@ -255,8 +252,6 @@ class EffectAdmissionSnapshot:
     def restore(self) -> None:
         """Restore values in place, then recover original mappings/references."""
         with torch.no_grad():
-            if self.bars is not None:
-                self.bars.restore()
             if self.registry is not None:
                 self.registry.restore()
             if self.item_manager is not None:

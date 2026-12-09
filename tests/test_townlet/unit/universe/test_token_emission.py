@@ -373,6 +373,7 @@ def _variable_def(
     initial_value_params: dict[str, float] | None = None,
 ) -> VariableDef:
     return VariableDef(
+        bounds=None,
         id=name,
         semantic_type="custom",
         exposed_to=list(exposed_to),

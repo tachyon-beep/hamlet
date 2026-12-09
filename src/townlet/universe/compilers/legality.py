@@ -15,7 +15,7 @@ from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.raw_configs_v21 import CurriculumLevel
 from townlet.universe.source_map import SourceMap, locate
 from townlet.universe.stages import CompilationStage
-from townlet.vfs.namespace import Symbol, SymbolKind
+from townlet.vfs.namespace import Symbol
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.vtc import expression_uses_draws
@@ -42,7 +42,6 @@ class Predicate:
         *,
         live: torch.Tensor,
         registry: VariableRegistry,
-        bars: Mapping[str, torch.Tensor],
         positions: torch.Tensor,
         layout: AffordanceLayout,
         substrate: SpatialSubstrate,
@@ -50,7 +49,7 @@ class Predicate:
     ) -> torch.Tensor:
         expr = self.expression
         frame = Frame(live.shape[0], ())
-        reads = {read.spelling: (read, self._read(read, registry, bars)) for read in expr.reads}
+        reads = {read.spelling: (read, self._read(read, registry)) for read in expr.reads}
         context = ExecutionContext(
             frame,
             reads,
@@ -66,9 +65,8 @@ class Predicate:
         )
         return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
 
-    def _read(self, read: Symbol, registry: VariableRegistry, bars: Mapping[str, torch.Tensor]) -> torch.Tensor:
-        if read.kind == SymbolKind.METER:
-            return bars[read.name]
+    def _read(self, read: Symbol, registry: VariableRegistry) -> torch.Tensor:
+        """A variable or a meter: both are registry state, read by name."""
         value = registry.get(read.name, reader="engine")
         if read.own_row:
             assert self.affordance_row is not None

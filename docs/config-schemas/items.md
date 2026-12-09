@@ -505,15 +505,22 @@ Items support all Effects commands:
 # Sibling-key grammar: `spawn_effect: <effect_id>` with `target` and
 # `intensity` as sibling keys, not a nested mapping. `CommandConfig` has no `duration`
 # key at all — an effect's own duration is declared on the effect, not the spawn command.
-- spawn_effect: "food_poisoning"
-  target: "self"        # Spawn on agent
+- spawn_effect: "food_poisoning"   # an agent-scoped effect
+  target: "target"      # the acting agent; `self` is the item
   intensity: 1.0
 ```
+
+In an item interaction (`on_pickup`, `on_use`, `on_drop`, local and inventory commands) `self` is
+the item and `target` is the acting agent. Spawn an agent-scoped effect on `target` and an
+item-scoped one on `self`; the other spelling is refused at compile as `[EFFECT-SPAWN-TARGET]`,
+at the command's `file:line`, naming the one to write. `for_each: inventory_items` and
+`for_each: active_effects` read `self` as an agent, so an item interaction refuses them
+(`[COMMAND-ENTITY]`).
 
 **spawn_item**: Spawn new item instance (e.g., broken tool drops scrap)
 ```yaml
 - spawn_item: scrap_metal        # Item type ID, not a nested mapping.
-  position: "target.position"
+  position: "self"      # the item's cell (its holder's, when carried)
 ```
 
 **if**: Conditional execution
@@ -525,7 +532,7 @@ Items support all Effects commands:
         value: "bar.health + 0.5"
     else:
       - spawn_effect: "broken_item"
-        target: "self"
+        target: "target"   # the acting agent
         intensity: 1.0
 ```
 
@@ -799,7 +806,7 @@ declarations:
           then:
             # sibling-key grammar: no `duration` key on CommandConfig
             - spawn_effect: "darkness"
-              target: "self"
+              target: "target"   # the acting agent
               intensity: 1.0
     on_drop: []
 ```
@@ -887,7 +894,7 @@ item_profiles:
           else:
             # sibling-key grammar: no `duration` key on CommandConfig
             - spawn_effect: "empty_medkit"
-              target: "self"
+              target: "target"   # the acting agent
               intensity: 1.0
     on_drop: []
 ```
@@ -1049,7 +1056,7 @@ item_profiles:
             # The effect declaration sets the duration.
             # `target` and `intensity` are both required by `spawn_effect`.
             - spawn_effect: "powered"
-              target: "self"
+              target: "target"   # the acting agent
               intensity: 1.0
             - modify: "item.charges"
               value: "item.charges - 1"

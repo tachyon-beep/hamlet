@@ -383,7 +383,7 @@ def test_validator_and_later_physics_hook_cannot_reuse_reverse_permission(compil
             )
         with pytest.raises(ValueError):
             env.abandon_episode(accepted=request["accepted"], reason="runtime_failure")
-        assert all(value.shape == (env.num_agents,) for value in env.bars.values())
+        assert env.vfs_registry.agent_state().shape == (env.num_agents, len(env.vfs_registry.agent_state_names))
         state["probes"].append(label)
 
     def observe_claim(self: Any, **kwargs: Any) -> int:

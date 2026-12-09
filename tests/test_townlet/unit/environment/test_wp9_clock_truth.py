@@ -105,17 +105,17 @@ def test_opening_hours_gate_the_hour_the_observation_shows(l3_env):
         step(_wait(env))
     assert _observed_hour(env, env._get_observations()) == pytest.approx(8.0, abs=1e-3)
     money = env.meter_name_to_index["money"]
-    before = float(env.meters[0, money])
+    before = float(env.vfs_registry.agent_state()[0, money])
     interact = torch.tensor([env.action_ids["INTERACT"]], device=env.device)
     assert not env.get_action_masks()[0, interact.item()]
     with pytest.raises(ValueError, match="legal in the actual predecessor"):
         step(interact)
-    assert float(env.meters[0, money]) == before and env.time_of_day == 8
+    assert float(env.vfs_registry.agent_state()[0, money]) == before and env.time_of_day == 8
     assert _observed_hour(env, step(_wait(env)).observations) == pytest.approx(9.0, abs=1e-3)
     assert env.get_action_masks()[0, interact.item()]
     result = step(interact)
     assert dict(result.info["successful_interactions"]) == {0: "WORK"}
-    assert float(env.meters[0, money]) > before
+    assert float(env.vfs_registry.agent_state()[0, money]) > before
 
 
 _MM2 = {"kind": "minmax", "min": 0.0, "max": 2.0, "clip": True}
@@ -165,7 +165,7 @@ def expression_env(tmp_path):
 def test_episode_expression_publishes_its_evaluated_value_at_reset(expression_env):
     env = expression_env.env
     obs = expression_env.record.observation
-    energy = env.meters[:, env.meter_name_to_index["energy"]]
+    energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]]
     assert torch.equal(_registry(env, "e_energy"), energy * 2.0)
     assert float(energy[0]) != 0.0  # the declared literal (0.0) would be distinguishable
     presence, lane = _variable_rows(env, obs, agent=0)["e_energy"][:2]

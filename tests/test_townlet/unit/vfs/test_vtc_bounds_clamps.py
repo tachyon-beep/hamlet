@@ -79,7 +79,7 @@ def test_vtc_bounds_clamps_apply_enforces_each_meters_declared_bounds() -> None:
         "unbound_extra": torch.tensor([9.0, 9.0, 9.0], dtype=torch.float32),
     }
 
-    updated = program.apply(bars_state=bars_state, device=torch.device("cpu"))
+    updated = program.apply(state=bars_state, device=torch.device("cpu"))
 
     assert updated["energy"].tolist() == [1.0, 0.0, 0.5]
     assert updated["money"].tolist() == [22.5, 0.0, 999999.0]
@@ -100,8 +100,7 @@ def test_transition_runner_executes_bounds_clamps_in_clamp_and_validate_phase() 
     )
     runner = VTCTransitionRunner(_empty_schedule_with_bounds(program))
     context = VTCTransitionContext(
-        vfs_state={},
-        bars_state={"energy": torch.tensor([1.7, -0.3], dtype=torch.float32)},
+        vfs_state={"energy": torch.tensor([1.7, -0.3], dtype=torch.float32)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),
         draws=VFSRandomness(
@@ -112,8 +111,8 @@ def test_transition_runner_executes_bounds_clamps_in_clamp_and_validate_phase() 
 
     # A phase the rules are not scheduled for leaves the out-of-bounds value alone.
     untouched = runner.run_phases(("tick",), context)
-    assert untouched.bars_state["energy"].tolist() == pytest.approx([1.7, -0.3])
+    assert untouched.vfs_state["energy"].tolist() == pytest.approx([1.7, -0.3])
 
     clamped = runner.run_phases(("clamp_and_validate",), context)
     # Bounds are invariants: they apply to every agent, active or not.
-    assert clamped.bars_state["energy"].tolist() == [1.0, 0.0]
+    assert clamped.vfs_state["energy"].tolist() == [1.0, 0.0]

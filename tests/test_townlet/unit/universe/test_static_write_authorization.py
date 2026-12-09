@@ -65,7 +65,7 @@ def test_all_effect_command_write_forms_are_checked(command):
         max_active_effects={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
     with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map)
+        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map, {})
 
 
 def test_expression_output_requires_engine_writer():
@@ -74,7 +74,7 @@ def test_expression_output_requires_engine_writer():
     raw = _raw()
     raw.variables.declarations[0].expression = "tick"
     with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(raw, raw.source_map)
+        validate_static_write_targets(raw, raw.source_map, {})
 
 
 def test_conditional_action_and_social_writes_are_checked():
@@ -96,7 +96,7 @@ def test_conditional_action_and_social_writes_are_checked():
         )
     ]
     with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(raw, raw.source_map)
+        validate_static_write_targets(raw, raw.source_map, {})
     raw.actions.actions.custom_actions[0].writes = []
     rules = RulesConfig.model_validate(
         {
@@ -122,7 +122,7 @@ def test_conditional_action_and_social_writes_are_checked():
     )
     levels = {name: replace(level, family_values={**level.family_values, "rules": rules}) for name, level in raw.levels.items()}
     with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(replace(raw, levels=levels), raw.source_map)
+        validate_static_write_targets(replace(raw, levels=levels), raw.source_map, {})
 
 
 def test_affordance_and_qualified_item_hook_write_targets_refuse():
@@ -136,7 +136,7 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
         CommandConfig.model_validate({"if": "false", "then": [{"modify": "secret", "value": "3"}], "else": []})
     ]
     with pytest.raises(CompilationError, match="secret.*engine write"):
-        validate_static_write_targets(raw, raw.source_map)
+        validate_static_write_targets(raw, raw.source_map, {})
     level.affordances.affordances[0].interactions["on_start"] = []
     raw.variables.item_profiles.append("locked")
     item_variable = raw.variables.declarations[0].model_copy(update={"scope": "item", "profile": "locked"})
@@ -158,7 +158,7 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
         ],
     )
     with pytest.raises(CompilationError, match="locked:secret.*engine write"):
-        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "items": items}), raw.source_map)
+        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "items": items}), raw.source_map, {})
 
 
 def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
@@ -255,6 +255,6 @@ def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, co
     )
     if denied:
         with pytest.raises(CompilationError, match="secret.*engine write"):
-            validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map)
+            validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map, {})
     else:
-        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map)
+        validate_static_write_targets(replace(raw, family_values={**raw.family_values, "effects": effects}), raw.source_map, {})

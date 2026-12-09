@@ -25,10 +25,10 @@ class TestVectorizedEnvDynamicSizing:
         num_agents = env.num_agents
 
         # Meters tensor should be [num_agents, 4] not [num_agents, 8]
-        assert env.meters.shape == (
+        assert env.vfs_registry.agent_state().shape == (
             num_agents,
             4,
-        ), f"Expected meters tensor shape ({num_agents}, 4) for 4-meter config, got {env.meters.shape}"
+        ), f"Expected meters tensor shape ({num_agents}, 4) for 4-meter config, got {env.vfs_registry.agent_state().shape}"
 
     def test_12meter_meters_tensor_size(self, task001_env_12meter):
         """VectorizedHamletEnv should create [num_agents, 12] meters tensor for 12-meter config."""
@@ -36,10 +36,10 @@ class TestVectorizedEnvDynamicSizing:
         num_agents = env.num_agents
 
         # Meters tensor should be [num_agents, 12] not [num_agents, 8]
-        assert env.meters.shape == (
+        assert env.vfs_registry.agent_state().shape == (
             num_agents,
             12,
-        ), f"Expected meters tensor shape ({num_agents}, 12) for 12-meter config, got {env.meters.shape}"
+        ), f"Expected meters tensor shape ({num_agents}, 12) for 12-meter config, got {env.vfs_registry.agent_state().shape}"
 
     def test_4meter_observation_dim_full_obs(self, task001_env_4meter):
         """VectorizedHamletEnv should compute correct obs_dim for 4-meter full obs config."""

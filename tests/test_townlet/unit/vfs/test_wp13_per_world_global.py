@@ -224,6 +224,7 @@ def test_a_global_expression_still_cannot_read_agent_state(tmp_path: Path) -> No
 
 def _persistent_registry() -> VariableRegistry:
     season = VariableDef(
+        bounds=None,
         id="season",
         scope="global",
         type="vecNf",

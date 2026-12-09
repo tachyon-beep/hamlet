@@ -1,6 +1,6 @@
 """Tests for collection resolution in effects system."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -18,7 +18,6 @@ from townlet.effects.collections import (
 class MockContext:
     """Minimal context for testing collection resolvers."""
 
-    bars: dict[str, torch.Tensor] = field(default_factory=dict)
     self_index: int | None = None
     agent_positions: torch.Tensor | None = None
     substrate: Any = None
@@ -37,13 +36,13 @@ class MockContext:
 
 def test_all_agents_is_the_agents_of_the_pipelines_world():
     """S1: a world holds one agent, so all_agents in world 3 is agent 3 and nothing else."""
-    ctx = MockContext(bars={"energy": torch.zeros(5)}, world=3)
+    ctx = MockContext(world=3)
 
     assert resolve_collection("all_agents", ctx) == [3]
 
 
 def test_all_agents_refuses_a_context_with_no_world():
-    ctx = MockContext(bars={"energy": torch.zeros(5)})
+    ctx = MockContext()
 
     with pytest.raises(ValueError, match="no bound world"):
         resolve_collection("all_agents", ctx)
@@ -53,7 +52,7 @@ def test_nearby_agents_is_not_a_collection():
     """Deleted under S1: another agent is never in an agent's world, so it was always empty."""
     assert "nearby_agents" not in COLLECTION_RESOLVERS
     with pytest.raises(ValueError, match="Unknown collection type"):
-        resolve_collection("nearby_agents", MockContext(bars={"energy": torch.zeros(2)}, self_index=0, world=0))
+        resolve_collection("nearby_agents", MockContext(self_index=0, world=0))
 
 
 # --- inventory_items resolver tests ---
@@ -169,7 +168,7 @@ def test_register_collection_resolver_overwrites_existing():
 
 def test_resolve_collection_rejects_non_positive_max_count():
     """resolve_collection raises for max_count <= 0."""
-    ctx = MockContext(bars={"energy": torch.zeros(4)})
+    ctx = MockContext()
 
     with pytest.raises(ValueError, match="max_count must be positive"):
         resolve_collection("all_agents", ctx, max_count=0)
@@ -177,7 +176,7 @@ def test_resolve_collection_rejects_non_positive_max_count():
 
 def test_resolve_collection_rejects_negative_max_count():
     """resolve_collection raises for negative max_count."""
-    ctx = MockContext(bars={"energy": torch.zeros(4)})
+    ctx = MockContext()
 
     with pytest.raises(ValueError, match="max_count must be positive"):
         resolve_collection("all_agents", ctx, max_count=-1)
@@ -185,7 +184,7 @@ def test_resolve_collection_rejects_negative_max_count():
 
 def test_resolve_collection_raises_for_unknown_type():
     """resolve_collection raises for unknown collection type."""
-    ctx = MockContext(bars={"energy": torch.zeros(4)})
+    ctx = MockContext()
 
     with pytest.raises(ValueError, match="Unknown collection type"):
         resolve_collection("nonexistent_collection", ctx)
@@ -193,7 +192,7 @@ def test_resolve_collection_raises_for_unknown_type():
 
 def test_resolve_collection_raises_for_exceeding_max_count():
     """resolve_collection raises when collection exceeds max_count."""
-    ctx = MockContext(bars={"energy": torch.zeros(100)})
+    ctx = MockContext()
     from unittest.mock import patch
 
     with patch.dict(COLLECTION_RESOLVERS, {"large": lambda **_: list(range(20))}):

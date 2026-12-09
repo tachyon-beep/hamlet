@@ -23,7 +23,7 @@ def test_reward_calculator_routes_reward_phase_through_the_compiled_program(tmp_
         meters = [symbol for symbol in runtime.program.reads if symbol.kind == SymbolKind.METER]
         assert meters
         for symbol in meters:
-            assert torch.equal(context.reads[symbol.spelling][1], env.meters[:, env.meter_name_to_index[symbol.name]])
+            assert torch.equal(context.reads[symbol.spelling][1], env.vfs_registry.agent_state()[:, env.meter_name_to_index[symbol.name]])
         assert torch.count_nonzero(kwargs["intrinsic_raw"]) == 0
         result = apply(runtime, context, **kwargs)
         calls.append(result)

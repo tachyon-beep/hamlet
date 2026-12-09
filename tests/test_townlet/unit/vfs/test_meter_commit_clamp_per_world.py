@@ -106,7 +106,7 @@ def _snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -> dict
     return {
         "obs": obs[world].clone(),
         "reward": rewards[world].clone(),
-        "meters": env.meters[world].clone(),
+        "meters": env.vfs_registry.agent_state()[world].clone(),
         "done": bool(env.dones[world]),
         "position": env.positions[world].clone(),
         "registry": {
@@ -141,7 +141,7 @@ def _run(universe: CompiledUniverse, world0_action: str) -> tuple[list[list[dict
         assert bool(env.get_action_masks()[torch.arange(N), actions].all()), (tick, actions)
         if user_action == "USE_SLOT_0":
             assert apple.instance_id in env.item_manager.worlds[USER].held
-            energy_before_use = float(env.meters[USER, energy])
+            energy_before_use = float(env.vfs_registry.agent_state()[USER, energy])
         result = step(actions)
         trace.append([_snapshot(env, world, result.observations, result.rewards) for world in range(N)])
     return trace, energy_before_use

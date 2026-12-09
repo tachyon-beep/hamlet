@@ -1739,7 +1739,7 @@ class DemoRunner:
                         td_observation = prefix.td_observation
                     prefix = _EpisodePrefix(
                         observations=agent_state.observations.detach().clone(),
-                        meters=self.env.meters.detach().clone(),
+                        meters=self.env.vfs_registry.agent_state().detach().clone(),
                         step_counts=agent_state.survival_times.detach().clone(),
                         completions=tuple(confirmed_completions),
                         native_outcomes=tuple(native_outcomes.values()),
@@ -1785,7 +1785,7 @@ class DemoRunner:
                         self.recorder.record_bound_step(
                             step=step,
                             positions=self.env.positions[0],  # Agent 0 position
-                            meters=self.env.meters[0],  # Agent 0 meters
+                            meters=self.env.vfs_registry.agent_state()[0],  # Agent 0 meters
                             action=(
                                 agent_state.actions[0].item() if hasattr(agent_state.actions[0], "item") else int(agent_state.actions[0])
                             ),

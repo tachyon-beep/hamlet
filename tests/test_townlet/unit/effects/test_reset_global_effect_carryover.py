@@ -35,21 +35,21 @@ def test_global_effect_does_not_survive_reset(tmp_path) -> None:
     manager = env.effect_manager
     money = env.meter_name_to_index["money"]
 
-    initial_money = env.meters[:, money].clone()
+    initial_money = env.vfs_registry.agent_state()[:, money].clone()
     _work(parent)
     live = manager.get_all_active_effects()
     # Control: the episode-N path really spawned and ticked the global effect.
     assert [(e.effect_id, e.scope.value, e.elapsed_ticks) for e in live] == [("business_cycle", "global", 1)]
-    assert not torch.equal(env.meters[:, money], initial_money)
+    assert not torch.equal(env.vfs_registry.agent_state()[:, money], initial_money)
 
     parent.complete()
     parent.enter(batch=1)
     assert manager.get_all_active_effects() == []
-    torch.testing.assert_close(env.meters[:, money], initial_money)
+    torch.testing.assert_close(env.vfs_registry.agent_state()[:, money], initial_money)
 
     step_named_actions(parent, ("WAIT", "WAIT"))
     assert manager.get_all_active_effects() == []
-    torch.testing.assert_close(env.meters[:, money], initial_money)
+    torch.testing.assert_close(env.vfs_registry.agent_state()[:, money], initial_money)
     assert initial_money.tolist() == [1000.0, 1000.0]
 
 

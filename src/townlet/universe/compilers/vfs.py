@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
+from townlet.config.bars_v2_config import BarsV2Config, MeterConfig
+from townlet.config.environment_config import EnvironmentConfig as EnvConfigV21
 from townlet.config.items_config import ItemsAppearanceConfig
 from townlet.config.variables_config import VariableDeclaration, VariablesConfig
 from townlet.universe.compiled import CompiledVFSProfiles
@@ -74,7 +76,28 @@ def _engine_tick_variable_def() -> VariableDef:
         writable_by=["engine"],
         # float32 storage is integer-exact to 2^24; persistent-lifetime counters are
         # hamlet-0268336cd1's question, not this variable's contract.
+        bounds=None,
         description="Engine-written step counter — the one temporal primitive (token-obs design ruling 6).",
+    )
+
+
+def meter_variable_def(meter: MeterConfig) -> VariableDef:
+    """One ``bars`` meter as registry state: an agent scalar carrying its declared bounds.
+
+    Its initial value is the bar's, re-initialised by every episode reset. It is not exposed
+    as a variable (the ``meter`` token carries it) and is still spelled ``bar.<name>``.
+    """
+    return VariableDef(
+        id=meter.name,
+        scope=VariableScope.AGENT,
+        type="scalar",
+        default=float(meter.initial),
+        lifetime="episode",
+        readable_by=["agent", "engine"],
+        writable_by=["engine"],
+        exposed_to=[],
+        bounds=(float(meter.bounds.min), float(meter.bounds.max)),
+        description=None,
     )
 
 
@@ -107,15 +130,29 @@ class VFSCompiler:
             },
         )
 
+    @staticmethod
+    def meters_in_index_order(environment: EnvConfigV21, bars: BarsV2Config) -> tuple[MeterConfig, ...]:
+        """The level's meters in the compiled meter index order (the environment vocabulary's order).
+
+        Stage 3 refuses any disagreement between the two vocabularies, so every name has a bar.
+        """
+        by_name = {meter.name: meter for meter in bars.meters}
+        return tuple(by_name[meter.name] for meter in environment.environment.meters)
+
     def build_runtime_variables(
-        self, config: VariablesConfig, *, affordances: Sequence[str], deployed: Collection[str]
+        self, config: VariablesConfig, *, meters: Sequence[MeterConfig], affordances: Sequence[str], deployed: Collection[str]
     ) -> tuple[VariableDef, ...]:
         """Lower each authored registry variable exactly once, with its declared static access policy.
 
+        ``meters`` are the level's ``bars`` meters in compiled meter-index order
+        (``meters_in_index_order``): each is registered as a bounded agent scalar, in that order,
+        ahead of the authored variables (``meter_variable_def``), so the agent state roster is the
+        meter index every positional consumer reads.
         ``affordances`` is the level's affordance roster in slot order and ``deployed`` the ones
         it deploys: a per-affordance initial value lowers onto the level's own rows."""
         return (
             _engine_tick_variable_def(),
+            *(meter_variable_def(meter) for meter in meters),
             *(
                 self._variable_to_definition(variable, affordances=affordances, deployed=deployed)
                 for variable in config.declarations
@@ -150,6 +187,7 @@ class VFSCompiler:
             normalization=variable.normalization,
             exposed_to=list(variable.exposed_to),
             semantic_type=variable.semantic_type,
+            bounds=None,
             description=variable.description,
         )
 

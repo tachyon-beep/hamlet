@@ -129,7 +129,7 @@ def _snapshot(env: VectorizedHamletEnv, rows: slice) -> tuple:
         for world in indices
         for item in env.item_manager.items_in_world(world)
     )
-    tensors = (env._get_observations(), env.meters, env.positions, env._velocity, env.item_inventory.slots)
+    tensors = (env._get_observations(), env.vfs_registry.agent_state(), env.positions, env._velocity, env.item_inventory.slots)
     return tuple(value[rows].clone() for value in tensors), items
 
 
@@ -170,7 +170,7 @@ def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path
     assert not rewards[:2].any()
     _assert_snapshot(env, slice(0, 2), frozen)
     if name in {"USE_SLOT_0", "POLISH", "TOUCH"}:
-        assert env.meters[2:, env.meter_name_to_index["money"]].tolist() == [1.0, 1.0]
+        assert env.vfs_registry.agent_state()[2:, env.meter_name_to_index["money"]].tolist() == [1.0, 1.0]
     if name == "GET":
         assert (env.item_inventory.slots[2:] != -1).all()
     if name == "DROP_SLOT_0":
@@ -212,14 +212,14 @@ def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path
     assert env._velocity[:2].ne(0).any(dim=1).all()
     frozen = _snapshot(env, slice(0, 2))
     live_before = env.positions[2:].clone()
-    health_before = env.meters[:, env.meter_name_to_index["health"]].clone()
+    health_before = env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]].clone()
     following = _movement_names(env)
     if not inactive_move:
         following[:2] = ["WAIT", "WAIT"]
     _, _, _, info = _step(env, advance, following)
     assert not info["newly_terminal"].any()
     assert env.positions[2:].ne(live_before).any(dim=1).all()
-    torch.testing.assert_close(env.meters[2:, env.meter_name_to_index["health"]], health_before[2:] - 0.1)
+    torch.testing.assert_close(env.vfs_registry.agent_state()[2:, env.meter_name_to_index["health"]], health_before[2:] - 0.1)
     _assert_snapshot(env, slice(0, 2), frozen)
 
 
@@ -237,7 +237,7 @@ def test_terminal_causing_item_action_executes_once(tmp_path: Path, name: str) -
     elif name == "DROP_SLOT_0":
         assert (env.item_inventory.slots == -1).all()
     else:
-        assert env.meters[:, env.meter_name_to_index["money"]].tolist() == [1.0] * 4
+        assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["money"]].tolist() == [1.0] * 4
     frozen = _snapshot(env, slice(0, 2))
     _step(env, advance, [action, action, "WAIT", "WAIT"])
     _assert_snapshot(env, slice(0, 2), frozen)

@@ -332,10 +332,10 @@ def test_clamp_wall_legality_in_each_lane(tmp_path, spec, dim, axis, lo, hi, neg
         # Cardinal directions are exactly tangent. Diagonals toward the wall are blocked.
         ids = [env.action_ids[f"MOVE_{i}_2"] for i in (2, 6, 1, 3)]
         assert env.get_action_masks()[:, ids].tolist() == [[True, True, True, False], [True, True, False, True]]
-    meters = env.meters.clone()
+    meters = env.vfs_registry.agent_state().clone()
     with pytest.raises(ValueError, match="legal in the actual predecessor"):
         step(torch.tensor([neg, pos]))
-    assert torch.equal(env.meters, meters)
+    assert torch.equal(env.vfs_registry.agent_state(), meters)
 
 
 @pytest.mark.parametrize("mode", ["clamp", "sticky"])
@@ -413,10 +413,10 @@ def test_sticky_mask_and_execution_in_each_lane(tmp_path, spec, dim, negative, p
     step(torch.tensor([pos, neg]))
     assert (env.positions[:, 0] - before[:, 0]).tolist() == pytest.approx([stride, -stride], abs=1e-6)
     step(torch.tensor([neg, pos]))
-    meters = env.meters.clone()
+    meters = env.vfs_registry.agent_state().clone()
     with pytest.raises(ValueError, match="legal in the actual predecessor"):
         step(torch.tensor([neg, pos]))
-    assert torch.equal(env.meters, meters)
+    assert torch.equal(env.vfs_registry.agent_state(), meters)
 
 
 @pytest.mark.parametrize("mode", ["sticky", "clamp"])

@@ -96,8 +96,8 @@ class AdmissionWitness:
         for coordinate, _ in self.current:
             agent = coordinate[2]
             active_agents.add(agent)
-            energy = float(env.meters[agent, env.meter_name_to_index["energy"]])
-            health = float(env.meters[agent, env.meter_name_to_index["health"]])
+            energy = float(env.vfs_registry.agent_state()[agent, env.meter_name_to_index["energy"]])
+            health = float(env.vfs_registry.agent_state()[agent, env.meter_name_to_index["health"]])
             authored_terminal = bool(state.info["newly_terminal"][agent])
             raw_weighted = self.current_normalized[coordinate] * 0.1
             modifier = 0.0 if 0.0 <= energy < 0.2 else 1.0

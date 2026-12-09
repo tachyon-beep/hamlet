@@ -218,7 +218,13 @@ def test_private_reward_and_state_match_across_real_updates(monkeypatch, tmp_pat
                 row = ids.index(TARGET)
                 initial = local_bank(rig, TARGET)
                 initial_physical = _freeze(
-                    (rig.record.observation[row], rig.env.positions[row], rig.env.meters[row], rig.env.dones[row], rig.env.step_counts[row])
+                    (
+                        rig.record.observation[row],
+                        rig.env.positions[row],
+                        rig.env.vfs_registry.agent_state()[row],
+                        rig.env.dones[row],
+                        rig.env.step_counts[row],
+                    )
                 )
                 q_initial = _freeze(rig.population.q_network.state_dict())
                 trace, peer_actions = run_steps(
@@ -401,9 +407,7 @@ def test_private_updates_after_world_owned_delayed_draw(tmp_path, monkeypatch, f
                 mgr = env.effect_manager
                 for lane in range(len(roster)):
                     if lane != row or active:
-                        effect = mgr.spawn_effect(
-                            "ate_food", lane, 1.0, env.global_tick, bars=env._current_bar_state(), vfs_registry=env.vfs_registry, world=lane
-                        )
+                        effect = mgr.spawn_effect("ate_food", lane, 1.0, env.global_tick, vfs_registry=env.vfs_registry, world=lane)
                         assert effect is not None and not effect.observable
                 assert len(env.item_manager.items_in_world(row)) == 1
                 before = local_bank(rig, TARGET)

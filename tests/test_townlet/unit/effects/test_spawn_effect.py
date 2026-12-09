@@ -48,7 +48,6 @@ def test_spawn_effect_definition_scope_is_runtime_authority(scope, store_name, s
     manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="scoped", target="self", intensity=1.0)
     context = ExecutionContext(
-        bars={},
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -96,9 +95,7 @@ def test_spawn_effect_with_self_target():
     )
 
     # Create context with effect_manager
-    bars = {"health": torch.tensor([1.0, 0.8])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -145,9 +142,7 @@ def test_spawn_effect_with_target():
         intensity=1.0,
     )
 
-    bars = {"health": torch.tensor([1.0, 0.8])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=None,
         self_index=0,
         target_index=1,  # Target agent 1
@@ -192,9 +187,7 @@ def test_spawn_effect_cascade_depth_limit():
         intensity=1.0,
     )
 
-    bars = {"health": torch.tensor([1.0])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -232,9 +225,7 @@ def test_spawn_effect_passes_spawn_depth_unchanged():
         intensity=1.0,
     )
 
-    bars = {"health": torch.tensor([1.0])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -277,9 +268,7 @@ def test_spawn_effect_uses_catalog_duration():
         intensity=1.0,
     )
 
-    bars = {"health": torch.tensor([1.0, 0.8])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=None,
         self_index=0,
         target_index=None,
@@ -321,9 +310,7 @@ def test_spawn_effect_pipeline_requires_explicit_target_and_intensity():
     manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
     executor = CommandExecutor()
 
-    bars = {"health": torch.tensor([1.0, 0.8])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=None,
         self_index=1,
         target_index=None,
@@ -374,13 +361,18 @@ def test_spawn_effect_evaluates_target_expression_when_not_literal():
 
     # An agent_ref holds its own world's agent or null; the registry refuses any other (S1).
     slot = VariableDef(
-        id="slot", scope="agent", type="agent_ref", lifetime="episode", default=-1, readable_by=["engine"], writable_by=["engine"]
+        bounds=None,
+        id="slot",
+        scope="agent",
+        type="agent_ref",
+        lifetime="episode",
+        default=-1,
+        readable_by=["engine"],
+        writable_by=["engine"],
     )
     registry = VariableRegistry([slot], 3, torch.device("cpu"))
     registry.set("slot", torch.tensor([0, 1, 2]), writer="engine")
-    bars = {"health": torch.tensor([1.0, 0.9, 0.7])}
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=registry,
         self_index=2,
         target_index=2,

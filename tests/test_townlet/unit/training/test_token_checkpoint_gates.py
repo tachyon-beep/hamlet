@@ -137,7 +137,7 @@ class TestAttachStampsTokenHashes:
         for field in (
             "primary_level",
             "action_dim",
-            "meter_count",
+            "agent_state_names",
             "observation_schema_hash",
             "drive_hash",
             "curriculum_hash",

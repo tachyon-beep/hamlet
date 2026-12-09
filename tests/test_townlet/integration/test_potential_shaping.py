@@ -27,6 +27,7 @@ import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
+from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.rewards import RewardRuntime
@@ -191,14 +192,14 @@ def test_shaping_follows_the_level_learner_gamma(tmp_path):
 PHI = "bar.fuel + 0.5 * progress"
 
 
-def _goal_pack(root: Path) -> Path:
+def _goal_pack(root: Path, phi: str = PHI) -> Path:
     pack = _copy(GOAL, root / "source")
     level = pack / "levels" / GOAL_LEVEL
     _edit(
         level / "drive.yaml",
         lambda drive: drive["drive"].update(
             extrinsic=[term for term in drive["drive"]["extrinsic"] if term.get("terminal") == "goal"],
-            shaping=[{"id": "phi", "kind": "potential", "value": PHI}],
+            shaping=[{"id": "phi", "kind": "potential", "value": phi}],
         ),
     )
     _edit(level / "terminals.yaml", lambda terminals: terminals["terminals"].update(conditions=terminals["terminals"]["conditions"][:1]))
@@ -228,7 +229,7 @@ def _goal_pack(root: Path) -> Path:
 
 def _phi_goal(env) -> torch.Tensor:
     """Phi over the env's current state, read independently, with the evaluator's float32 operations."""
-    fuel = env.meters[:, env.meter_name_to_index["fuel"]].clone()
+    fuel = env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].clone()
     progress = env.vfs_registry.get("progress", reader="engine").clone()
     return fuel + torch.tensor(0.5).reshape(1) * progress
 
@@ -334,5 +335,40 @@ def test_a_truncated_transition_is_stored_live_with_the_real_successor_potential
     assert phi_cut.item() == 1.5  # fuel 1, progress 1: Phi(s_T) is not 0
     assert replay.rewards[cut_row] == gamma * phi_cut - entry[1]
     assert replay.rewards[cut_row] != -entry[1]  # what a terminal would pay
-    fuel = env.meters[0, env.meter_name_to_index["fuel"]]
+    fuel = env.vfs_registry.agent_state()[0, env.meter_name_to_index["fuel"]]
     assert replay.rewards[goal_row] == (1.0 + 0.25 * fuel) + (-entry[0])
+
+
+# -- Phi(s') := 0 is never evaluated -------------------------------------------------------
+# Phi = log(bar.fuel) is outside its domain exactly where the lethal fuel bound fires: the
+# terminal state's Phi is defined as 0, so a world that dies at fuel 0 must not raise.
+
+
+def test_a_potential_undefined_at_the_terminal_state_pays_minus_its_entry(tmp_path):
+    """World 0 drains its fuel and dies (log(0) is undefined there, Phi(s') := 0), world 1 lives:
+    the step succeeds, world 0 pays -Phi(s) and world 1 gamma * Phi(s') - Phi(s)."""
+    parent = start_pack_parent(_goal_pack(tmp_path, phi="log(bar.fuel)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
+    env = parent.env
+    gamma = env.level.reward_program.gamma
+    fuel = env.meter_name_to_index["fuel"]
+    entry = torch.log(env.vfs_registry.agent_state()[:, fuel].clone())
+    assert torch.isfinite(entry).all()
+    state = step_named_actions(parent, ("EMPTY", "ADVANCE"))
+    winners = state.info["terminal"]
+    assert int(winners[0]) >= 0 and env.level.terminal_program.to_plain()[int(winners[0])]["origin"] == "lowered"
+    assert int(winners[1]) < 0
+    assert env.vfs_registry.agent_state()[0, fuel].item() == 0.0
+    successor = torch.log(env.vfs_registry.agent_state()[1, fuel])
+    paid = state.info["reward_components"]["shaping"]
+    assert torch.equal(paid[0], (-entry[0]).double())
+    assert torch.equal(paid[1], (gamma * successor - entry[1]).double())
+    # The dead world is inactive on the next entry: its Phi(s) is not evaluated either.
+    step_named_actions(parent, ("WAIT", "WAIT"))
+
+
+def test_a_live_potential_outside_its_domain_still_raises_naming_the_term(tmp_path):
+    """Phi = log(bar.fuel - 3.5) is defined at entry (fuel 4) and undefined after one tick of
+    depletion (fuel 3). World 0 terminates on that tick and is not read; world 1 is live and raises."""
+    parent = start_pack_parent(_goal_pack(tmp_path, phi="log(bar.fuel - 3.5)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
+    with pytest.raises(NonFiniteRewardError, match="drive term 'phi' lane 1: drive:phi:value is outside its domain"):
+        step_named_actions(parent, ("EMPTY", "WAIT"))

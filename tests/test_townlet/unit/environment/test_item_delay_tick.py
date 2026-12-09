@@ -14,7 +14,7 @@ class DummyItemHandler:
     def __init__(self, scheduler: Scheduler):
         self.scheduler = scheduler
 
-    def handle_use_slot_action(self, *, agent_idx: int, slot_idx: int, current_tick: int, meters):
+    def handle_use_slot_action(self, *, agent_idx: int, slot_idx: int, current_tick: int):
         # Schedule a delayed no-op command to observe base_tick
         cmd = CommandNode(type=CommandType.DELAY, delay_ticks_ast=None, delay_commands=[])
         # Emulate executor scheduling with explicit base_tick/current_tick
@@ -38,7 +38,6 @@ def test_item_delay_uses_current_tick(cpu_device):
             )()
             self.step_counts = torch.tensor([5], device=cpu_device)  # simulate tick 5
             self.positions = torch.zeros((1, 2), device=cpu_device)
-            self.meters = torch.zeros((1, 1), device=cpu_device)
             self.num_agents = 1
             self._movement_deltas = torch.zeros((1, 2), device=cpu_device)
             self.device = cpu_device
@@ -58,7 +57,6 @@ def test_item_delay_uses_current_tick(cpu_device):
                         agent_idx=int(agent_idx.item()),
                         slot_idx=0,
                         current_tick=int(self.step_counts[agent_idx].item()),
-                        meters=self.meters,
                     )
 
     env = DummyEnv()

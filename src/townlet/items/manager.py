@@ -6,7 +6,7 @@ import hashlib
 import logging
 import math
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -67,18 +67,17 @@ class SpawnPredicateReads:
         cls,
         *,
         frame: Frame,
-        bars: Mapping[str, torch.Tensor],
-        registry: VariableRegistry | None,
+        registry: VariableRegistry,
         device: torch.device,
     ) -> ExprExecutionContext:
-        """The runtime evaluation context: every variable of an admitted scope, by bare id, and the meters."""
+        """The runtime evaluation context: every variable of an admitted scope, by bare id, and the meters
+        (registry state spelled ``bar.<m>``)."""
         values: dict[str, torch.Tensor] = {}
-        if registry is not None:
-            for variable_id, variable in registry.variables.items():
-                if VariableScope(variable.scope) in cls.CONTEXT.variable_scopes:
-                    values[variable_id] = registry.get(variable_id, reader="engine")
-        ns = cls.namespace(meter_names=bars, variables=() if registry is None else registry.variables.values())
-        values.update({f"bar.{name}": value for name, value in bars.items()})
+        for variable_id, variable in registry.variables.items():
+            if VariableScope(variable.scope) in cls.CONTEXT.variable_scopes:
+                values[variable_id] = registry.get(variable_id, reader="engine")
+        ns = cls.namespace(meter_names=registry.agent_state_names, variables=registry.variables.values())
+        values.update({f"bar.{name}": registry.get(name, reader="engine") for name in registry.agent_state_names})
         return ExprExecutionContext(
             frame,
             bind_reads(frame, ns.entries(cls.CONTEXT), values),
@@ -635,7 +634,6 @@ class ItemManager:
         self,
         rule: Any,
         *,
-        bars: dict[str, torch.Tensor] | None,
         live: torch.Tensor,
     ) -> list[bool]:
         """The rule's spawn predicate per world, in the `SpawnPredicateReads` context.
@@ -650,11 +648,11 @@ class ItemManager:
                 raise RuntimeError("Spawn condition provided without compiled AST. Run UniverseCompiler before using spawn conditions.")
             return [True] * self.num_worlds
 
-        if bars is None:
-            raise RuntimeError("Spawn conditions require bar context; pass bars when invoking spawn routines")
+        if self.vfs_registry is None:
+            raise RuntimeError("Spawn conditions read registry state; this item manager has no VFS registry")
 
         frame = Frame(self.num_worlds, ())
-        context = SpawnPredicateReads.context(frame=frame, bars=bars, registry=self.vfs_registry, device=self.device)
+        context = SpawnPredicateReads.context(frame=frame, registry=self.vfs_registry, device=self.device)
         values = Evaluator(frame, context).settled_live(rule.when_ast, site=f"spawn predicate for {rule.item_type}", live=live)
         if tuple(values.shape) != (self.num_worlds,):
             raise RuntimeError(
@@ -788,8 +786,6 @@ class ItemManager:
         self,
         appearance_config: ItemsAppearanceConfig,
         current_tick: int,
-        *,
-        bars: dict[str, torch.Tensor] | None = None,
     ) -> None:
         """Spawn every world's level-start items from the level's spawn rules.
 
@@ -820,7 +816,7 @@ class ItemManager:
                         self.worlds[world].pending_initial_rules.add(index)
                     continue
                 if spawn_ok is None:
-                    spawn_ok = self._should_spawn_rule(rule, bars=bars, live=live)
+                    spawn_ok = self._should_spawn_rule(rule, live=live)
                 if not spawn_ok[world]:
                     self._arm_respawn_timer(world, rule, current_tick)
                     continue
@@ -851,7 +847,6 @@ class ItemManager:
         self,
         current_tick: int,
         *,
-        bars: dict[str, torch.Tensor] | None = None,
         live: torch.Tensor,
     ) -> None:
         """Process every live world's item respawns from its own timers.
@@ -868,14 +863,13 @@ class ItemManager:
         predicate: dict[int, list[bool]] = {}
         for world in range(self.num_worlds):
             if world in live_worlds:
-                self._process_world_respawns(world, current_tick, bars=bars, predicate=predicate, live=live)
+                self._process_world_respawns(world, current_tick, predicate=predicate, live=live)
 
     def _process_world_respawns(
         self,
         world: int,
         current_tick: int,
         *,
-        bars: dict[str, torch.Tensor] | None,
         predicate: dict[int, list[bool]],
         live: torch.Tensor,
     ) -> None:
@@ -892,7 +886,7 @@ class ItemManager:
                 state.pending_initial_rules.remove(index)
                 continue
             if id(initial_rule) not in predicate:
-                predicate[id(initial_rule)] = self._should_spawn_rule(initial_rule, bars=bars, live=live)
+                predicate[id(initial_rule)] = self._should_spawn_rule(initial_rule, live=live)
             if predicate[id(initial_rule)][world]:
                 self._spawn_initial_batch(world, initial_rule, current_tick)
                 state.pending_initial_rules.remove(index)
@@ -928,7 +922,7 @@ class ItemManager:
                 continue
 
             if id(rule) not in predicate:
-                predicate[id(rule)] = self._should_spawn_rule(rule, bars=bars, live=live)
+                predicate[id(rule)] = self._should_spawn_rule(rule, live=live)
             if not predicate[id(rule)][world]:
                 self._arm_respawn_timer(world, rule, current_tick)
                 continue

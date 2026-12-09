@@ -17,6 +17,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.universe.compiler import UniverseCompiler
@@ -796,7 +797,7 @@ def completed_snapshot(owners, accepted):
                 reason="cap",
                 survival_time=int(owners.counts[row]),
                 final_observation=owners.current_obs[row].detach().cpu().clone(),
-                final_meters=env.meters[row].detach().cpu().clone(),
+                final_meters=env.vfs_registry.agent_state()[row].detach().cpu().clone(),
             ),
             batch_episode=accepted.batch_episode,
             planned_horizon=owners.episode_horizon,
@@ -1136,7 +1137,7 @@ def test_native_restore_rejects_unearned_cadence_or_ledger_before_publication(co
     before = {
         "phase": env.world_phase,
         "cursors": dict(env.accepted_episode_seqs),
-        "physical": {name: getattr(env, name).clone() for name in ("positions", "meters", "dones", "step_counts")},
+        "physical": {name: env_field(env, name).clone() for name in ("positions", "meters", "dones", "step_counts")},
         "ledger": destination.ledger,
     }
     preparations, installations = [], []
@@ -1171,4 +1172,4 @@ def test_native_restore_rejects_unearned_cadence_or_ledger_before_publication(co
         assert env.world_phase == before["phase"]
         assert dict(env.accepted_episode_seqs) == before["cursors"]
         for name, original in before["physical"].items():
-            assert_nested_equal(getattr(env, name), original)
+            assert_nested_equal(env_field(env, name), original)

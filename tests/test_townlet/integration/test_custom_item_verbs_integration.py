@@ -58,9 +58,9 @@ def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path, monkeypatch):
     local_id = env.action_space.get_action_by_name(local_action).id
     assert bool(masks[0, local_id].item()) is True
 
-    before = env.meters[0, energy_idx].item()
+    before = env.vfs_registry.agent_state()[0, energy_idx].item()
     step(torch.tensor([local_id], device=env.device))
-    after = env.meters[0, energy_idx].item()
+    after = env.vfs_registry.agent_state()[0, energy_idx].item()
     assert after < before
 
     step(torch.tensor([env.action_ids["GET"]], device=env.device))
@@ -68,7 +68,7 @@ def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path, monkeypatch):
     inventory_id = env.action_space.get_action_by_name(inventory_action).id
     assert bool(masks[0, inventory_id].item()) is True
 
-    before = env.meters[0, energy_idx].item()
+    before = env.vfs_registry.agent_state()[0, energy_idx].item()
     step(torch.tensor([inventory_id], device=env.device))
-    after = env.meters[0, energy_idx].item()
+    after = env.vfs_registry.agent_state()[0, energy_idx].item()
     assert after < before

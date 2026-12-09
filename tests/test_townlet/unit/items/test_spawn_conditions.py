@@ -5,6 +5,7 @@ import torch
 
 from tests.test_townlet._fixtures.declaration_docs import yaml_document
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
+from tests.test_townlet.helpers.meter_registry import meter_def, meter_registry
 from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.vfs.registry import VariableRegistry
@@ -19,6 +20,12 @@ def _compile_when(rule: ItemAppearanceRuleConfig, schema: dict[str, str]) -> Non
     ast = parser.parse(rule.when or "")
     assert checker.check(ast) == "bool"
     rule.when_ast = ast
+
+
+class _NoItemState:
+    """An item profile with no declared state."""
+
+    variables: tuple = ()
 
 
 def _appearance(items):
@@ -42,20 +49,23 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
     rule = appearance.items[0]
     _compile_when(rule, {"bar.energy": "float"})
 
+    # Spawn predicates read the energy meter from registry state.
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
+        vfs_registry=registry,
     )
 
-    low_bars = {"energy": torch.tensor([0.25])}
-    manager.spawn_initial_items(appearance, current_tick=0, bars=low_bars)
+    registry.set("energy", torch.tensor([0.25]), writer="engine")
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
-    high_bars = {"energy": torch.tensor([0.75])}
-    manager.spawn_initial_items(appearance, current_tick=0, bars=high_bars)
+    registry.set("energy", torch.tensor([0.75]), writer="engine")
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
 
@@ -77,23 +87,26 @@ def test_process_respawns_respects_condition() -> None:
     rule = appearance.items[0]
     _compile_when(rule, {"bar.energy": "float"})
 
+    # Spawn predicates read the energy meter from registry state.
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
+        vfs_registry=registry,
     )
     manager.set_appearance_config(appearance)
 
     manager.worlds[0].respawn_timers["apple"] = 0
-    low_bars = {"energy": torch.tensor([0.1])}
-    manager.process_respawns(current_tick=0, bars=low_bars, live=torch.ones(manager.num_worlds, dtype=torch.bool))
+    registry.set("energy", torch.tensor([0.1]), writer="engine")
+    manager.process_respawns(current_tick=0, live=torch.ones(manager.num_worlds, dtype=torch.bool))
     assert len(manager.worlds[0].active) == 0
 
     manager.worlds[0].respawn_timers["apple"] = 0
-    high_bars = {"energy": torch.tensor([1.0])}
-    manager.process_respawns(current_tick=0, bars=high_bars, live=torch.ones(manager.num_worlds, dtype=torch.bool))
+    registry.set("energy", torch.tensor([1.0]), writer="engine")
+    manager.process_respawns(current_tick=0, live=torch.ones(manager.num_worlds, dtype=torch.bool))
     assert len(manager.worlds[0].active) == 1
 
 
@@ -119,7 +132,9 @@ def test_vfs_condition_gates_spawn() -> None:
 
     registry = VariableRegistry(
         variables=[
+            meter_def("energy"),
             VariableDef(
+                bounds=None,
                 id="is_raining",
                 scope=VariableScope.GLOBAL,
                 type="bool",
@@ -127,7 +142,7 @@ def test_vfs_condition_gates_spawn() -> None:
                 readable_by=["engine"],
                 writable_by=["engine"],
                 default=False,
-            )
+            ),
         ],
         num_agents=2,
         device=torch.device("cpu"),
@@ -143,16 +158,16 @@ def test_vfs_condition_gates_spawn() -> None:
         device="cpu",
         vfs_registry=registry,
     )
-    bars = {"energy": torch.tensor([0.9, 0.9])}
+    registry.set("energy", torch.tensor([0.9, 0.9]), writer="engine")
 
     # False -> no spawn
     registry._storage["is_raining"] = torch.tensor([False] * registry.num_worlds)
-    manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
     # True -> spawn
     registry._storage["is_raining"] = torch.tensor([True] * registry.num_worlds)
-    manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
 
@@ -178,7 +193,9 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
 
     registry = VariableRegistry(
         variables=[
+            meter_def("energy"),
             VariableDef(
+                bounds=None,
                 id="is_raining",
                 scope=VariableScope.GLOBAL,
                 type="bool",
@@ -188,6 +205,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
                 default=False,
             ),
             VariableDef(
+                bounds=None,
                 id="tick",
                 scope=VariableScope.GLOBAL,
                 type="scalar",
@@ -211,17 +229,17 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
         device="cpu",
         vfs_registry=registry,
     )
-    bars = {"energy": torch.tensor([1.0])}
+    registry.set("energy", torch.tensor([1.0]), writer="engine")
 
     # tick low -> no spawn
     registry._storage["is_raining"] = torch.tensor([True] * registry.num_worlds)
     registry._storage["tick"] = torch.tensor([3.0])
-    manager.spawn_initial_items(appearance, current_tick=3, bars=bars)
+    manager.spawn_initial_items(appearance, current_tick=3)
     assert len(manager.worlds[0].active) == 0
 
     # tick high and raining -> spawn
     registry._storage["tick"] = torch.tensor([6.0])
-    manager.spawn_initial_items(appearance, current_tick=6, bars=bars)
+    manager.spawn_initial_items(appearance, current_tick=6)
     assert len(manager.worlds[0].active) == 1
 
 
@@ -242,17 +260,20 @@ def test_comparison_variants_evaluate_per_world() -> None:
     rule = appearance.items[0]
     _compile_when(rule, {"bar.energy": "float"})
 
+    # Spawn predicates read the energy meter from registry state.
+    registry, _ = meter_registry({"energy": torch.zeros(2)}, items_per_world=5, item_profiles={"food": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(2),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
+        vfs_registry=registry,
     )
 
     # Mixed batch: world 0 is below threshold, world 1 meets it (>= is inclusive).
-    bars = {"energy": torch.tensor([0.4, 0.5])}
-    manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
+    registry.set("energy", torch.tensor([0.4, 0.5]), writer="engine")
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert len(manager.worlds[0].active) == 0
     assert len(manager.worlds[1].active) == 1
 
@@ -282,17 +303,20 @@ def test_missing_ast_raises_runtime_error() -> None:
         ]
     )
 
+    # Spawn predicates read the energy meter from registry state.
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
+        vfs_registry=registry,
     )
-    bars = {"energy": torch.tensor([0.9])}
+    registry.set("energy", torch.tensor([0.9]), writer="engine")
 
     with pytest.raises(RuntimeError, match="compiled AST"):
-        manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
+        manager.spawn_initial_items(appearance, current_tick=0)
 
 
 def test_equality_and_inequality_operators() -> None:
@@ -318,7 +342,9 @@ def test_equality_and_inequality_operators() -> None:
 
     registry = VariableRegistry(
         variables=[
+            meter_def("energy"),
             VariableDef(
+                bounds=None,
                 id="mode",
                 scope=VariableScope.GLOBAL,
                 type="scalar",
@@ -326,7 +352,7 @@ def test_equality_and_inequality_operators() -> None:
                 readable_by=["engine"],
                 writable_by=["engine"],
                 default=0,
-            )
+            ),
         ],
         num_agents=1,
         device=torch.device("cpu"),
@@ -342,16 +368,16 @@ def test_equality_and_inequality_operators() -> None:
         device="cpu",
         vfs_registry=registry,
     )
-    bars = {"energy": torch.tensor([1.0])}
+    registry.set("energy", torch.tensor([1.0]), writer="engine")
 
     # mode=0 -> no spawn
     registry._storage["mode"] = torch.tensor([0])
-    manager.spawn_initial_items(appearance_eq, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_eq, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
     # mode=1 -> spawn
     registry._storage["mode"] = torch.tensor([1])
-    manager.spawn_initial_items(appearance_eq, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_eq, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
     # Test != operator
@@ -371,12 +397,12 @@ def test_equality_and_inequality_operators() -> None:
 
     # mode=0 -> no spawn
     registry._storage["mode"] = torch.tensor([0])
-    manager.spawn_initial_items(appearance_neq, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_neq, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
     # mode=2 -> spawn
     registry._storage["mode"] = torch.tensor([2])
-    manager.spawn_initial_items(appearance_neq, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_neq, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
 
@@ -403,7 +429,9 @@ def test_or_and_not_boolean_operators() -> None:
 
     registry = VariableRegistry(
         variables=[
+            meter_def("energy"),
             VariableDef(
+                bounds=None,
                 id="is_day",
                 scope=VariableScope.GLOBAL,
                 type="bool",
@@ -413,6 +441,7 @@ def test_or_and_not_boolean_operators() -> None:
                 default=False,
             ),
             VariableDef(
+                bounds=None,
                 id="is_special",
                 scope=VariableScope.GLOBAL,
                 type="bool",
@@ -436,17 +465,17 @@ def test_or_and_not_boolean_operators() -> None:
         device="cpu",
         vfs_registry=registry,
     )
-    bars = {"energy": torch.tensor([1.0])}
+    registry.set("energy", torch.tensor([1.0]), writer="engine")
 
     # Both false -> no spawn
     registry._storage["is_day"] = torch.tensor([False])
     registry._storage["is_special"] = torch.tensor([False])
-    manager.spawn_initial_items(appearance_or, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_or, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
     # One true -> spawn
     registry._storage["is_day"] = torch.tensor([True])
-    manager.spawn_initial_items(appearance_or, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_or, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
     # Test NOT operator
@@ -466,12 +495,12 @@ def test_or_and_not_boolean_operators() -> None:
 
     # is_day=True -> no spawn (because NOT)
     registry._storage["is_day"] = torch.tensor([True])
-    manager.spawn_initial_items(appearance_not, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_not, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
     # is_day=False -> spawn
     registry._storage["is_day"] = torch.tensor([False])
-    manager.spawn_initial_items(appearance_not, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance_not, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
 
@@ -493,22 +522,25 @@ def test_less_than_operators() -> None:
     rule_lt = appearance_lt.items[0]
     _compile_when(rule_lt, {"bar.energy": "float"})
 
+    # Spawn predicates read the energy meter from registry state.
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
+        vfs_registry=registry,
     )
 
     # Above threshold -> no spawn
-    bars_high = {"energy": torch.tensor([0.5])}
-    manager.spawn_initial_items(appearance_lt, current_tick=0, bars=bars_high)
+    registry.set("energy", torch.tensor([0.5]), writer="engine")
+    manager.spawn_initial_items(appearance_lt, current_tick=0)
     assert len(manager.worlds[0].active) == 0
 
     # Below threshold -> spawn
-    bars_low = {"energy": torch.tensor([0.2])}
-    manager.spawn_initial_items(appearance_lt, current_tick=0, bars=bars_low)
+    registry.set("energy", torch.tensor([0.2]), writer="engine")
+    manager.spawn_initial_items(appearance_lt, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
     # Test <= operator
@@ -527,8 +559,8 @@ def test_less_than_operators() -> None:
     _compile_when(rule_lte, {"bar.energy": "float"})
 
     # Equal to threshold -> spawn
-    bars_equal = {"energy": torch.tensor([0.3])}
-    manager.spawn_initial_items(appearance_lte, current_tick=0, bars=bars_equal)
+    registry.set("energy", torch.tensor([0.3]), writer="engine")
+    manager.spawn_initial_items(appearance_lte, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
 
@@ -548,17 +580,20 @@ def test_unconditional_spawn_has_no_overhead() -> None:
         ]
     )
 
+    # Spawn predicates read the energy meter from registry state.
+    registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
     manager = make_item_manager(
         catalog=catalog,
         world_context=item_world_context(1),
         substrate=make_grid2d_substrate(width=3, height=3),
         items_per_world=5,
         device="cpu",
+        vfs_registry=registry,
     )
-    bars = {"energy": torch.tensor([0.5])}
+    registry.set("energy", torch.tensor([0.5]), writer="engine")
 
     # Should spawn without evaluating any conditions
-    manager.spawn_initial_items(appearance, current_tick=0, bars=bars)
+    manager.spawn_initial_items(appearance, current_tick=0)
     assert len(manager.worlds[0].active) == 1
 
     # Verify when and when_ast are None

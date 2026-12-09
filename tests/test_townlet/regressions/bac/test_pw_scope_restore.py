@@ -301,7 +301,7 @@ class Rig:
                     reason="checkpoint",
                     survival_time=int(self.env.step_counts[index]),
                     final_observation=self.observation[index],
-                    final_meters=self.env.meters[index],
+                    final_meters=self.env.vfs_registry.agent_state()[index],
                 ),
                 batch_episode=self.accepted.batch_episode,
                 planned_horizon=100,

@@ -77,9 +77,8 @@ def test_switch_bodies_run_in_an_interaction(tmp_path: Path) -> None:
 
 def test_switch_bodies_run_in_an_effect(tmp_path: Path) -> None:
     env, step = _env(_pack(tmp_path, effects=[_effect("agent", [SWITCH])]), num_agents=2)
-    bars = {name: env.meters[:, index] for name, index in env.meter_name_to_index.items()}
     env.effect_manager.spawn_effect(
-        "agent_probe", 0, 1.0, env.global_tick, bars=bars, vfs_registry=env.vfs_registry, item_manager=env.item_manager, world=0
+        "agent_probe", 0, 1.0, env.global_tick, vfs_registry=env.vfs_registry, item_manager=env.item_manager, world=0
     )
     step(torch.full((2,), env.action_ids["WAIT"]))
     assert _public_state(env) == [1.0, 0.0]

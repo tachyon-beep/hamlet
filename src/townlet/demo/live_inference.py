@@ -810,7 +810,7 @@ class LiveInferenceServer:
         # Get final meter states for death certificate (dynamic from config)
         final_meters = {}
         for meter_name, idx in env.meter_name_to_index.items():
-            final_meters[meter_name] = float(env.meters[0, idx].item())
+            final_meters[meter_name] = float(env.vfs_registry.agent_state()[0, idx].item())
 
         # Get agent age and progress toward the viewer's episode cap for death certificate
         agent_age = int(env.step_counts[0].item())
@@ -880,7 +880,7 @@ class LiveInferenceServer:
         # Use meter_name_to_index to support configs with varying meter sets
         meters = {}
         for meter_name, idx in self.env.meter_name_to_index.items():
-            meters[meter_name] = self.env.meters[0, idx].item()
+            meters[meter_name] = self.env.vfs_registry.agent_state()[0, idx].item()
 
         # Convert Q-values to list for JSON serialization (enforce full action space)
         q_values_list = q_values.cpu().tolist()

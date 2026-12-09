@@ -50,7 +50,7 @@ def _quarantined_snapshot(env):
         "ids": env.world_ids,
         "cursors": dict(env.accepted_episode_seqs),
         "positions": env.positions.clone(),
-        "meters": env.meters.clone(),
+        "meters": env.vfs_registry.agent_state().clone(),
         "dones": env.dones.clone(),
         "steps": env.step_counts.clone(),
         "tick": env.global_tick,

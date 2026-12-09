@@ -285,7 +285,7 @@ def test_v3_world0_differential(tmp_path: Path, num_agents: int) -> None:
                     "obs": obs[1:].clone(),
                     "rewards": rewards[1:].clone(),
                     "dones": dones[1:].clone(),
-                    "meters": env.meters[1:].clone(),
+                    "meters": env.vfs_registry.agent_state()[1:].clone(),
                     **{name: _reg(env, name)[1:] for name in env.vfs_registry.variables if _reg(env, name).dim() >= 1},
                 }
             )

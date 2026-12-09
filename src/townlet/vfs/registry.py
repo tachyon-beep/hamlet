@@ -31,7 +31,7 @@ import torch
 
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.random_draws import DrawInstant
-from townlet.vfs.schema import VariableDef, VariableScope
+from townlet.vfs.schema import VariableDef, VariableScope, agent_state_roster
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
 from townlet.vfs.storage_dtype import BATCH_ROW_REFERENCE_TYPES, storage_dtype
 
@@ -186,8 +186,17 @@ class VariableRegistry:
         self._expected_dtypes: dict[str, torch.dtype] = {}
         self._scope_arenas: dict[str, ScopeArena] = {}
         self._arena_backed: dict[str, str] = {}  # variable id -> arena scope key
+        # The agent state roster: every bounded agent-scope scalar, in declaration order.
+        # It leads the agent arena, so its stacked [num_agents, K] view is one slice.
+        self.agent_state_names: tuple[str, ...] = agent_state_roster(self._definitions.values())
         self._initialize_scope_arenas()
         self._initialize_storage()
+        roster_bounds = [self._definitions[name].bounds for name in self.agent_state_names]
+        # Each roster variable's declared (low, high), as float32 tensors aligned with agent_state().
+        self.agent_state_bounds: tuple[torch.Tensor, torch.Tensor] = (
+            torch.tensor([bound[0] for bound in roster_bounds if bound is not None], dtype=torch.float32, device=self.device),
+            torch.tensor([bound[1] for bound in roster_bounds if bound is not None], dtype=torch.float32, device=self.device),
+        )
 
         # Initialize item-scoped storage
         self.item_vfs: torch.Tensor | None = None
@@ -277,7 +286,10 @@ class VariableRegistry:
         """Allocate the global/agent arenas from the declarations."""
         layouts: dict[str, dict[str, tuple[int, int]]] = {"global": {}, "agent": {}}
         offsets = {"global": 0, "agent": 0}
-        for var_id, var_def in self._definitions.items():
+        roster = set(self.agent_state_names)
+        ordered = [*self.agent_state_names, *(var_id for var_id in self._definitions if var_id not in roster)]
+        for var_id in ordered:
+            var_def = self._definitions[var_id]
             scope_key = self._arena_scope_key(var_def)
             if scope_key is None:
                 continue
@@ -291,6 +303,14 @@ class VariableRegistry:
                 tensor=torch.zeros((rows[scope_key], offsets[scope_key]), dtype=torch.float32, device=self.device),
                 index=layouts[scope_key],
             )
+
+    def agent_state(self) -> torch.Tensor:
+        """The agent state roster stacked, ``[num_agents, len(agent_state_names)]``: a live VIEW.
+
+        Column ``k`` is ``agent_state_names[k]``. Reads see the registry's current values and an
+        in-place write lands in the registry, as a write through ``set_engine_value`` would.
+        """
+        return self._scope_arenas["agent"].tensor[:, : len(self.agent_state_names)]
 
     def _arena_storage_view(self, var_id: str, shape: torch.Size) -> torch.Tensor:
         """The arena-backed storage tensor for one variable: a VIEW, never a copy.

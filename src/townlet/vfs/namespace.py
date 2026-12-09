@@ -436,11 +436,18 @@ class Namespace:
         the level's meters, and every item profile's state.
 
         The compiler and the environment both build a command pipeline's namespace
-        through this one constructor, from the same compiled products.
+        through this one constructor, from the same compiled products. A meter is registry
+        state too, but its one spelling is ``bar.<name>``: the roster's entry for it is not
+        served as a bare variable.
         """
+        meter_names = tuple(meters)
         return cls(
-            variables=[(variable.id, variable.scope, variable.type, tuple(variable.shape or ())) for variable in variables],
-            meters=meters,
+            variables=[
+                (variable.id, variable.scope, variable.type, tuple(variable.shape or ()))
+                for variable in variables
+                if variable.id not in meter_names
+            ],
+            meters=meter_names,
             item_profiles={
                 name: {variable.name: variable.type for variable in profile.variables} for name, profile in item_profiles.items()
             },
@@ -628,6 +635,18 @@ class Namespace:
         if in_context:
             return in_context[0]
         return candidates[0] if candidates else None
+
+
+def state_reads(symbols: Mapping[str, Symbol], state: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    """Registry state keyed by the spelling each symbol reads it by.
+
+    A variable is read by its bare id. A meter is registry state like any other variable,
+    stored under its name, and read as ``bar.<name>``."""
+    values = dict(state)
+    for spelling, symbol in symbols.items():
+        if symbol.kind == SymbolKind.METER and symbol.name in state:
+            values[spelling] = state[symbol.name]
+    return values
 
 
 def bind_reads(frame: Frame, symbols: Mapping[str, Symbol], values: Mapping[str, torch.Tensor]) -> dict[str, tuple[Symbol, torch.Tensor]]:

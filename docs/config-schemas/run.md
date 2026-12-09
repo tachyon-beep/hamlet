@@ -52,6 +52,7 @@ recording index stores locators relative to that namespace so replay can find
 old and new recordings even when the sink moves. Use that namespace as the
 recordings base directory for playback or export.
 
-TensorBoard HParams have their own application `schema_version` (2) and
+TensorBoard HParams have their own application `schema_version`
+(`HPARAMS_SCHEMA_VERSION` in `src/townlet/demo/effective_telemetry.py`) and
 include the resume-gated family hashes. An optional family that was not
 declared is stamped as `absent`.

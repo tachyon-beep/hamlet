@@ -69,20 +69,6 @@ def _switch_operand(value: Any, device: torch.device) -> torch.Tensor | str:
     raise ValueError(f"Unsupported switch value type: {type(value).__name__}")
 
 
-def _check_bars_materialised(bars: dict[str, torch.Tensor], before: dict[str, torch.Tensor]) -> None:
-    """Every bar is still the tensor it was and carries no broadcast stride.
-
-    A command writes into a bar in place; one that rebinds the bar (to an expanded
-    view, in review-2026-10-24 effects F1) would make the next per-agent write land on
-    every agent. Checked after every command so a view can never survive one.
-    """
-    for name, tensor in bars.items():
-        if name in before and tensor is not before[name]:
-            raise RuntimeError(f"Bar '{name}' was rebound by a command; writes must copy into the existing tensor")
-        if any(stride == 0 and size > 1 for stride, size in zip(tensor.stride(), tensor.shape, strict=True)):
-            raise RuntimeError(f"Bar '{name}' is a broadcast view (stride {tuple(tensor.stride())}); a bar must own its rows")
-
-
 class CommandExecutor:
     """Execute effect commands against runtime context.
 
@@ -105,9 +91,7 @@ class CommandExecutor:
             NotImplementedError: For unimplemented command types
         """
         self._preflight_command(command, context)
-        bars_before = dict(context.bars)
         self._dispatch(command, context)
-        _check_bars_materialised(context.bars, bars_before)
 
     def _dispatch(self, command: CommandNode, context: ExecutionContext) -> None:
         if command.type == CommandType.MODIFY:
@@ -283,7 +267,6 @@ class CommandExecutor:
                 target_entity_id=target_idx,
                 intensity=command.intensity,
                 current_step=context.effect_manager.current_step,
-                bars=context.bars,
                 vfs_registry=context.vfs_registry,
                 spawn_depth=context.spawn_depth,  # manager increments for the spawned effect's on_spawn
                 agent_positions=context.agent_positions,
@@ -678,10 +661,10 @@ class CommandExecutor:
         selection = slice(world, world + 1)
         frame = Frame(1, ())
         registry = context.vfs_registry
-        device = next(iter(context.bars.values())).device if context.bars else torch.device("cpu")
+        device = torch.device("cpu") if registry is None else registry.device
         namespace = Namespace.of_registry(
             () if registry is None else registry.variables.values(),
-            meters=context.bars,
+            meters=() if registry is None else registry.agent_state_names,
             item_profiles={} if registry is None else registry.item_profiles,
         )
         read_context: ReadContext
@@ -692,8 +675,10 @@ class CommandExecutor:
         else:
             read_context = INTERACTION_PIPELINE
         item = context.bound_item()
-        values = {f"bar.{name}": value[selection] for name, value in context.bars.items()}
+        values: dict[str, torch.Tensor] = {}
         if registry is not None:
+            for name in registry.agent_state_names:
+                values[f"bar.{name}"] = registry.get(name, reader="engine")[selection]
             for name, variable in registry.variables.items():
                 if variable.scope in read_context.variable_scopes:
                     value = registry.get(name, reader="engine")[selection]

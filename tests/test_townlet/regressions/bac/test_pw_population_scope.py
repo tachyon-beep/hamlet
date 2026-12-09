@@ -80,7 +80,7 @@ def _mixed_survival(monkeypatch: pytest.MonkeyPatch) -> None:
         original(env)
         # Named initial condition, before reset/accepted-reading publication.
         row = env.world_ids.index(IDS[0])
-        env.meters[row, env.meter_name_to_index["health"]] = 0.001
+        env.vfs_registry.agent_state()[row, env.meter_name_to_index["health"]] = 0.001
         return env._get_observations()
 
     monkeypatch.setattr(VectorizedHamletEnv, "_reset_world_state", reset)

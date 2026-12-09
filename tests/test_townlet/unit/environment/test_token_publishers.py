@@ -207,6 +207,7 @@ def _sig(seed: float) -> tuple[float, ...]:
 def _var(name: str, *, scope: str = "global", normalization=_BOUNDED, dims: int | None = None, default=0.0) -> VariableDef:
     is_vector = dims is not None and dims > 1
     return VariableDef(
+        bounds=None,
         id=name,
         scope=scope,
         type="vecNf" if is_vector else "scalar",
@@ -1021,6 +1022,7 @@ class TestEffectTokenPublisher:
 def _engine_only_agent_var(name: str, *, default: float = 0.0) -> VariableDef:
     """Private per-agent state: readable by the engine only and exposed to nobody."""
     return VariableDef(
+        bounds=None,
         id=name,
         scope=VariableScope.AGENT,
         type="scalar",
@@ -1616,6 +1618,7 @@ class TestTokenObservationEncoder:
 @pytest.mark.parametrize("readers,reason", [(["engine"], PermissionError), (["engine", "agent"], ValueError)])
 def test_registry_publisher_refuses_hidden_constructed_bindings_before_gather_plan(readers, reason):
     variable = VariableDef(
+        bounds=None,
         id="temp",
         scope="global",
         type="scalar",

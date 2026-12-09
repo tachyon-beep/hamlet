@@ -49,7 +49,7 @@ def test_vtc_threshold_cascades_sum_target_penalties_from_phase_snapshot() -> No
     )
 
     updated = program.apply(
-        bars_state={
+        state={
             "energy": torch.tensor([1.0, 1.0, 1.0]),
             "satiation": torch.tensor([0.15, 0.5, 0.15]),
             "mood": torch.tensor([0.1, 0.1, 0.1]),

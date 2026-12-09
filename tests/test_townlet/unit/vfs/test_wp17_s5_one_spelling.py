@@ -164,7 +164,7 @@ def _read(env: VectorizedHamletEnv, name: str) -> list:
 
 
 def _meter(env: VectorizedHamletEnv, name: str) -> list:
-    return env.meters[:, env.meter_name_to_index[name]].tolist()
+    return env.vfs_registry.agent_state()[:, env.meter_name_to_index[name]].tolist()
 
 
 def _refused(pack: Path, *needles: str, level: str = LEVEL) -> str:
@@ -438,8 +438,7 @@ def test_item_hook_canonical_spellings_write_the_item_and_the_agent(tmp_path: Pa
     )
     before = registry.read_item("medical", "durability", row, reader="engine")
     health = _meter(env, "health")
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
-    context = EffectContext(bars=bars, vfs_registry=registry, self_index=row, target_index=1, self_is_item=True)
+    context = EffectContext(vfs_registry=registry, self_index=row, target_index=1, self_is_item=True)
     for command in compiled.compiled_on_use:
         CommandExecutor().execute(command, context)
     assert registry.read_item("medical", "durability", row, reader="engine") == pytest.approx(float(before) - 10.0)
@@ -475,7 +474,6 @@ def test_effect_runtime_reads_and_writes_this_worlds_rows(tmp_path: Path) -> Non
             [CommandConfig(modify="acc", value="acc + bar.energy"), CommandConfig(modify="world_acc", value="world_acc + 2.0")]
         )
     )
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     energy = _meter(env, "energy")
 
     class _Effect:
@@ -484,7 +482,7 @@ def test_effect_runtime_reads_and_writes_this_worlds_rows(tmp_path: Path) -> Non
         elapsed_ticks = 0
         duration_remaining = 1
 
-    context = EffectContext(bars=bars, vfs_registry=env.vfs_registry, effect=_Effect())
+    context = EffectContext(vfs_registry=env.vfs_registry, effect=_Effect())
     for command in commands:
         CommandExecutor().execute(command, context)
     assert _read(env, "acc") == pytest.approx([0.0, energy[1]])
@@ -513,6 +511,7 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
         .build_symbols(
             variables=VFSCompiler().build_runtime_variables(
                 raw.variables,
+                meters=raw.levels[ITEMS_LEVEL].bars.meters,
                 affordances=[a.name for a in raw.levels[ITEMS_LEVEL].affordances.affordances],
                 deployed=raw.levels[ITEMS_LEVEL].curriculum.curriculum.enabled_affordances,
             ),
@@ -539,7 +538,6 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
     env, _ = _episode(universe, ITEMS_LEVEL)
     registry = env.vfs_registry
     row = next(index for index, profile in registry.item_vfs_index_to_profile.items() if profile == "medical")
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
 
     class _Effect:
         world = registry.item_world(row)
@@ -547,7 +545,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
         elapsed_ticks = 0
         duration_remaining = 1
 
-    context = EffectContext(bars=bars, vfs_registry=registry, self_index=row, target_index=row, self_is_item=True, target_is_item=True)
+    context = EffectContext(vfs_registry=registry, self_index=row, target_index=row, self_is_item=True, target_is_item=True)
     context.effect = _Effect()
     runtime = CommandExecutor()._make_eval_context(context, context.effect)
     schema = symbols_for_level(universe, ITEMS_LEVEL).namespace.schema(EFFECT_PIPELINE.with_item(ANY_ITEM))
@@ -566,8 +564,7 @@ def test_spawn_predicate_canonical_spelling_compiles_and_old_refuses(tmp_path: P
     universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and bar.energy >= 0.0"), ITEMS_LEVEL)
     rule = universe.get_level(ITEMS_LEVEL).spawn_program.items[0]
     env, _ = _episode(universe, ITEMS_LEVEL)
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
-    context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), bars=bars, registry=env.vfs_registry, device=torch.device("cpu"))
+    context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), registry=env.vfs_registry, device=torch.device("cpu"))
     assert Evaluator(context.frame, context).settled(rule.when_ast).tolist() == [True, True]
     shutil.rmtree(tmp_path / "items")
     _refused(_items_pack(tmp_path, [], spawn_when="vfs.tick >= 0.0"), "write 'tick'", level=ITEMS_LEVEL)

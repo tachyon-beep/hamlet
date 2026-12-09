@@ -77,7 +77,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-POPULATION_CHECKPOINT_FORMAT_VERSION = 18
+POPULATION_CHECKPOINT_FORMAT_VERSION = 19  # 19: universe_metadata names the agent state roster.
 # 1.1.0: reward telemetry carries the composition component.
 TELEMETRY_SCHEMA_VERSION = "1.4.0"
 POPULATION_CHECKPOINT_KEYS = frozenset(
@@ -100,8 +100,7 @@ POPULATION_CHECKPOINT_KEYS = frozenset(
 )
 POPULATION_UNIVERSE_METADATA_KEYS = frozenset(
     {
-        "meter_count",
-        "meter_names",
+        "agent_state_names",
         "version",
         "obs_dim",
         "observation_schema_hash",
@@ -1894,7 +1893,7 @@ class VectorizedPopulation(PopulationManager):
             reason=reason,
             survival_time=survival_time,
             final_observation=self.current_obs[agent_idx].detach().cpu().clone(),
-            final_meters=self.env.meters[agent_idx].detach().cpu().clone(),
+            final_meters=self.env.vfs_registry.agent_state()[agent_idx].detach().cpu().clone(),
             terminal=terminal,
             terminal_outcome=terminal_outcome,
         )
@@ -2412,8 +2411,7 @@ class VectorizedPopulation(PopulationManager):
             "total_steps": self.total_steps,
             "exploration_state": self._checkpoint_exploration_state(failed_diagnostic=failed_diagnostic),
             "universe_metadata": {
-                "meter_count": bars_config.meter_count,
-                "meter_names": bars_config.meter_names,
+                "agent_state_names": list(self.env.vfs_registry.agent_state_names),
                 "version": bars_config.version,
                 "obs_dim": self.env.observation_dim,
                 "observation_schema_hash": self.env.level.observation_schema_hash,
@@ -2863,28 +2861,15 @@ class VectorizedPopulation(PopulationManager):
                 "The action ABI changed; retrain or load the exact compiled level."
             )
         bars_config = self.env.bars_config
-        checkpoint_meter_count = self._require_nonnegative_int("universe_metadata.meter_count", metadata["meter_count"])
-        current_meter_count = bars_config.meter_count
-        if checkpoint_meter_count != current_meter_count:
+        checkpoint_state_names = metadata["agent_state_names"]
+        current_state_names = list(self.env.vfs_registry.agent_state_names)
+        if type(checkpoint_state_names) is not list or any(type(name) is not str for name in checkpoint_state_names):
+            raise ValueError("Population universe_metadata.agent_state_names must be a list of strings.")
+        if checkpoint_state_names != current_state_names:
             raise ValueError(
-                f"Checkpoint meter count mismatch: checkpoint has {checkpoint_meter_count} meters, "
-                f"but current environment has {current_meter_count} meters. "
-                f"Cannot load checkpoint trained on different universe configuration."
-            )
-
-        checkpoint_meter_names = metadata["meter_names"]
-        if type(checkpoint_meter_names) is not type(bars_config.meter_names) or not isinstance(checkpoint_meter_names, (list, tuple)):
-            raise ValueError(
-                "Population universe_metadata.meter_names type mismatch: "
-                f"checkpoint={type(checkpoint_meter_names).__name__}, current={type(bars_config.meter_names).__name__}."
-            )
-        if any(not isinstance(name, str) for name in checkpoint_meter_names):
-            raise ValueError("Population universe_metadata.meter_names entries must be strings.")
-        if checkpoint_meter_names != bars_config.meter_names:
-            raise ValueError(
-                "Checkpoint meter names mismatch: "
-                f"checkpoint={checkpoint_meter_names!r}, current={bars_config.meter_names!r}. "
-                "Cannot load checkpoint trained on a different meter layout."
+                "Checkpoint agent state roster mismatch: "
+                f"checkpoint={checkpoint_state_names!r}, current={current_state_names!r}. "
+                "Cannot load checkpoint trained on a different agent state layout."
             )
 
         checkpoint_bars_version = metadata["version"]

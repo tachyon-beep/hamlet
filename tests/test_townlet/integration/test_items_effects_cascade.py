@@ -51,7 +51,7 @@ def _pickup(universe):
     targets[0] = torch.tensor(apple.position)
     walk_to_positions(env, step, targets)
     health = env.meter_name_to_index["health"]
-    before = env.meters[:, health].clone()
+    before = env.vfs_registry.agent_state()[:, health].clone()
     step(torch.tensor([env.action_ids["GET"], env.action_ids["WAIT"]]))
     return env, step, apple, before
 
@@ -66,8 +66,8 @@ def test_item_pickup_spawns_effect(universe):
 def test_effect_modifies_bars_triggers_cascade(universe):
     env, step, _, before = _pickup(universe)
     step(torch.full((2,), env.action_ids["WAIT"]))
-    energy = env.meters[:, env.meter_name_to_index["energy"]]
-    health = env.meters[:, env.meter_name_to_index["health"]]
+    energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]]
+    health = env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]]
     assert energy[0] < 0.5 < energy[1]
     assert health[0] < before[0] and health[1] == before[1]
 
@@ -77,12 +77,12 @@ def test_full_chain_item_to_cascade(universe):
     assert apple.instance_id in env.item_manager.worlds[0].held
     health_idx = env.meter_name_to_index["health"]
     step(torch.full((2,), env.action_ids["WAIT"]))
-    before = env.meters[:, health_idx].clone()
+    before = env.vfs_registry.agent_state()[:, health_idx].clone()
     result = step(torch.full((2,), env.action_ids["WAIT"]))
     assert result.observations.shape == (2, env.token_spec.total_dims)
     assert torch.isfinite(result.observations).all()
-    assert env.meters[0, health_idx] < before[0]
-    assert env.meters[1, health_idx] == before[1]
+    assert env.vfs_registry.agent_state()[0, health_idx] < before[0]
+    assert env.vfs_registry.agent_state()[1, health_idx] == before[1]
 
 
 def test_pickup_cascade_publishes_each_worlds_current_health(universe):
@@ -94,7 +94,7 @@ def test_pickup_cascade_publishes_each_worlds_current_health(universe):
     last = before
     for _ in range(2):
         result = step(torch.full((2,), env.action_ids["WAIT"]))
-        current = env.meters[:, health_column].clone()
+        current = env.vfs_registry.agent_state()[:, health_column].clone()
         assert current[0] < last[0] and current[1] == before[1]
         rows = result.observations[:, layout.start : layout.end].reshape(2, layout.capacity, layout.compact_row_width)
         # The pack declares minmax health on [0, 1], so its published value equals raw health.

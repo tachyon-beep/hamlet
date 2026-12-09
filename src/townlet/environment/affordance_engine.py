@@ -20,7 +20,7 @@ Status: Ready for integration with vectorized_env.py
 """
 
 from collections.abc import Callable, Mapping
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import torch
 
@@ -31,6 +31,9 @@ from townlet.environment.action_executor import clamp_rows
 from townlet.environment.null_managers import NullItemManager
 from townlet.substrate.base import SpatialSubstrate
 from townlet.world.affordance_layout import AffordanceLayout
+
+if TYPE_CHECKING:
+    from townlet.vfs.registry import VariableRegistry
 
 
 class AffordanceEngine:
@@ -47,15 +50,13 @@ class AffordanceEngine:
         num_agents: int,
         device: torch.device,
         meter_name_to_idx: dict[str, int],
+        vfs_registry: VariableRegistry,
         modulation_program: Any | None = None,
-        vfs_registry: Any | None = None,  # NEW: VFS registry for Effects
         command_executor: CommandExecutor | None = None,  # NEW: Effects executor
         effect_manager: Any | None = None,  # NEW: EffectManager required for Effects commands
         item_manager: Any | None = None,  # NEW: ItemManager required for spawn_item
         *,
         programs: Mapping[str, CompiledAffordance],
-        meter_bounds_min: torch.Tensor,
-        meter_bounds_max: torch.Tensor,
         agent_positions: Callable[[], torch.Tensor],
         affordance_layout: Callable[[], AffordanceLayout],
         substrate: SpatialSubstrate,
@@ -67,13 +68,12 @@ class AffordanceEngine:
             affordance_config: Tuple of affordances from compiled universe (v2.1 runtime form)
             num_agents: Number of agents in parallel
             device: torch.device for GPU/CPU
-            meter_name_to_idx: Mapping of meter names to indices (from bars_config)
+            meter_name_to_idx: Each meter's column in the registry's agent state roster
+            vfs_registry: The registry: the engine reads and writes meters (the agent state,
+                with its declared bounds) and every other variable in it, in place
             modulation_program: Compiled VTC modulation program for affordance effectiveness
-            vfs_registry: VFS registry for Effects system (optional)
             programs: Lowered interaction programs keyed by affordance id
             command_executor: Effects command executor (optional)
-            meter_bounds_min: Declared per-meter floors, shape [meter_count]. Required.
-            meter_bounds_max: Declared per-meter ceilings, shape [meter_count]. Required.
             agent_positions: The env's agent positions, read when a command runs (after this
                 step's movement)
             affordance_layout: The env's affordance layout, read when a command runs
@@ -84,8 +84,6 @@ class AffordanceEngine:
         self.affordance_layout = affordance_layout
         self.substrate = substrate
         self.device = device
-        self.meter_bounds_min = meter_bounds_min
-        self.meter_bounds_max = meter_bounds_max
 
         invalid_affordance_types = sorted(
             {type(affordance).__name__ for affordance in affordance_config if not isinstance(affordance, AffordanceParamConfig)}
@@ -96,7 +94,7 @@ class AffordanceEngine:
 
         self.meter_name_to_idx = meter_name_to_idx
         self.modulation_program = modulation_program
-        self.vfs_registry = vfs_registry  # NEW
+        self.vfs_registry = vfs_registry
         self.command_executor = command_executor  # NEW
         self.effect_manager = effect_manager or NullEffectManager()
         self.item_manager = item_manager or NullItemManager()
@@ -124,14 +122,13 @@ class AffordanceEngine:
 
     def apply_instant_interaction(
         self,
-        meters: torch.Tensor,
         affordance_name: str,
         agent_mask: torch.Tensor,
         *,
         current_tick: int,
-    ) -> torch.Tensor:
+    ) -> None:
         """
-        Apply instant affordance interaction.
+        Apply instant affordance interaction to the registry's agent state, in place.
 
         Affordability is a PRECONDITION, not an option. The caller gates on
         :meth:`can_afford` and this method asserts it, so the gate and the
@@ -139,15 +136,11 @@ class AffordanceEngine:
         made the safe behaviour opt-in and every production caller left it off.
 
         Args:
-            meters: [num_agents, meter_count] current meter values
             affordance_name: Name of affordance (e.g., "Shower")
             agent_mask: [num_agents] bool mask of agents to apply to
             current_tick: Current global tick. REQUIRED and deliberately without a
                 default — it seeds the effect command RNG and anchors the scheduler,
                 so a missing value silently degrades to tick 0 with no error.
-
-        Returns:
-            updated_meters: [num_agents, meter_count] after effects applied
 
         Raises:
             ValueError: Unknown affordance, wrong interaction type, or any masked
@@ -163,8 +156,7 @@ class AffordanceEngine:
                 "not instant. Use apply_vtc_multi_tick_effects instead."
             )
 
-        # Clone meters to avoid modifying input
-        updated_meters = meters.clone()
+        meters = self.vfs_registry.agent_state()
 
         # Affordability is asserted, never silently narrowed. Narrowing the mask here
         # would let the caller record a completed interaction the engine declined.
@@ -182,23 +174,20 @@ class AffordanceEngine:
         multipliers = self._compute_affordance_multiplier(affordance.name, meters, agent_mask)
         for meter_name, amount in affordance.costs.items():
             meter_idx = self._get_meter_idx(meter_name, f"affordance '{affordance_name}' cost")
-            updated_meters[agent_mask, meter_idx] -= amount * multipliers[agent_mask]
+            meters[agent_mask, meter_idx] -= amount * multipliers[agent_mask]
 
         # Execute compiled Effects commands (on_start stage for instant affordances)
-        updated_meters = self._execute_affordance_effects(
+        self._execute_affordance_effects(
             affordance_name,
             "on_start",
             agent_mask,
-            updated_meters,
             multipliers=multipliers,
             current_tick=current_tick,
         )
 
         # Apply declared meter bounds to the interacting rows only. This ceiling takes
         # effect before passive depletion, unlike the end-of-transition clamp.
-        updated_meters = clamp_rows(updated_meters, agent_mask, self.meter_bounds_min, self.meter_bounds_max)
-
-        return updated_meters
+        meters.copy_(clamp_rows(meters, agent_mask, *self.vfs_registry.agent_state_bounds))
 
     def _compute_affordance_multiplier(self, affordance_name: str, meters: torch.Tensor, agent_mask: torch.Tensor) -> torch.Tensor:
         """Compute modulation multiplier for a given affordance based on bar values."""
@@ -224,28 +213,24 @@ class AffordanceEngine:
     def apply_vtc_multi_tick_effects(
         self,
         *,
-        meters: torch.Tensor,
         affordance_name: str,
         current_tick: int,
         agent_mask: torch.Tensor,
         completion_mask: torch.Tensor,
-    ) -> torch.Tensor:
+    ) -> None:
         """
-        Apply VTC-selected multi-tick affordance effects for a single tick.
+        Apply VTC-selected multi-tick affordance effects for a single tick, to the
+        registry's agent state in place.
 
         Args:
-            meters: [num_agents, 8] current meter values
             affordance_name: Name of affordance (e.g., "Bed", "Job")
             current_tick: Current tick number selected by VTC [0, duration_ticks-1]
             agent_mask: [num_agents] bool mask of agents to apply to
             completion_mask: [num_agents] bool mask of agents completed by the VTC rule
-
-        Returns:
-            updated_meters: [num_agents, 8] after VTC-selected effects are applied
         """
         affordance = self.affordance_map.get(affordance_name)
         if affordance is None:
-            return meters
+            return
 
         if affordance.interaction_type != "multi_tick":
             raise ValueError(
@@ -256,8 +241,7 @@ class AffordanceEngine:
         if completion_mask.shape != agent_mask.shape:
             raise ValueError(f"completion_mask shape {tuple(completion_mask.shape)} must match agent_mask shape {tuple(agent_mask.shape)}")
 
-        # Clone meters
-        updated_meters = meters.clone()
+        meters = self.vfs_registry.agent_state()
         agent_mask = agent_mask.to(device=meters.device, dtype=torch.bool)
         completion_mask = completion_mask.to(device=meters.device, dtype=torch.bool)
 
@@ -272,32 +256,28 @@ class AffordanceEngine:
         multipliers = self._compute_affordance_multiplier(affordance.name, meters, agent_mask)
         for meter_name, amount in affordance.costs_per_tick.items():
             meter_idx = self._get_meter_idx(meter_name, f"affordance '{affordance_name}' per-tick cost")
-            updated_meters[agent_mask, meter_idx] -= amount * multipliers[agent_mask]
+            meters[agent_mask, meter_idx] -= amount * multipliers[agent_mask]
 
         # Execute compiled Effects commands (per_tick stage)
-        updated_meters = self._execute_affordance_effects(
+        self._execute_affordance_effects(
             affordance_name,
             "per_tick",
             agent_mask,
-            updated_meters,
             multipliers=multipliers,
             current_tick=current_tick,
         )
 
         if completion_mask.any():
-            updated_meters = self._execute_affordance_effects(
+            self._execute_affordance_effects(
                 affordance_name,
                 "on_completion",
                 completion_mask,
-                updated_meters,
                 multipliers=multipliers,
                 current_tick=current_tick,
             )
 
         # Clamp the interacting agents' meters to their DECLARED per-meter bounds (WS-1(e)).
-        updated_meters = clamp_rows(updated_meters, agent_mask | completion_mask, self.meter_bounds_min, self.meter_bounds_max)
-
-        return updated_meters
+        meters.copy_(clamp_rows(meters, agent_mask | completion_mask, *self.vfs_registry.agent_state_bounds))
 
     def can_afford(self, affordance_name: str, meters: torch.Tensor, *, cost_mode: str = "instant") -> torch.Tensor:
         """Which agents can pay EVERY declared cost of this affordance.
@@ -399,37 +379,35 @@ class AffordanceEngine:
         affordance_name: str,
         stage: str,
         agent_mask: torch.Tensor,
-        meters: torch.Tensor,
         multipliers: torch.Tensor | None = None,
         current_tick: int | None = None,
-    ) -> torch.Tensor:
-        """Execute pre-compiled Effects commands for affordance lifecycle stage.
+    ) -> None:
+        """Execute pre-compiled Effects commands for affordance lifecycle stage, in place.
+
+        Commands read and write the registry; the meter deltas the stage makes are then
+        scaled by the modulation multipliers.
 
         Args:
             affordance_name: Affordance name
             stage: Lifecycle stage (on_start, per_tick, on_completion, etc.)
             agent_mask: Boolean mask of agents interacting [batch]
-            meters: Current meter values [batch, num_meters]
             multipliers: Modulation multipliers to scale effect deltas [batch]
-
-        Returns:
-            Updated meters tensor [batch, num_meters]
         """
         if self.command_executor is None:
-            return meters  # No Effects support, return unchanged
+            return  # No Effects support
 
         if affordance_name not in self.compiled_affordances:
-            return meters  # No compiled Effects, return unchanged
+            return  # No compiled Effects
 
         compiled = self.compiled_affordances[affordance_name]
         commands = getattr(compiled, stage)
 
         if not commands:
-            return meters  # No commands for this stage
+            return  # No commands for this stage
 
         # Execute commands for each agent in mask
-        updated_meters = meters.clone()
-        pre_effect_meters = updated_meters.clone()
+        meters = self.vfs_registry.agent_state()
+        pre_effect_meters = meters.clone()
         if multipliers is None:
             multipliers = torch.ones(
                 meters.shape[0],
@@ -442,11 +420,7 @@ class AffordanceEngine:
                 multipliers[inactive] = 0.0
 
         for agent_idx in torch.where(agent_mask)[0]:
-            # Build bars dict (same pattern as ItemActionHandler)
-            bars_dict = {name: updated_meters[:, idx] for name, idx in self.meter_name_to_idx.items()}
-
             context = ExecutionContext(
-                bars=bars_dict,
                 vfs_registry=self.vfs_registry,
                 self_index=None,  # Affordances don't have self yet
                 target_index=agent_idx.item(),
@@ -463,15 +437,9 @@ class AffordanceEngine:
             for command in commands:
                 self.command_executor.execute(command, context)
 
-            # Sync meters back from bars dict
-            for meter_name, meter_idx in self.meter_name_to_idx.items():
-                updated_meters[:, meter_idx] = bars_dict[meter_name]
-
         # Scale effect deltas by modulation multipliers
-        deltas = updated_meters - pre_effect_meters
-        updated_meters = pre_effect_meters + deltas * multipliers.unsqueeze(1)
-
-        return updated_meters
+        deltas = meters - pre_effect_meters
+        meters.copy_(pre_effect_meters + deltas * multipliers.unsqueeze(1))
 
 
 class NullEffectManager:

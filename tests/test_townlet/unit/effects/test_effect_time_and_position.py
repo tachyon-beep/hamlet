@@ -73,13 +73,11 @@ def _env(pack: Path, num_agents: int):
 
 
 def _spawn(env, effect_id: str, target: int = 0, *, world: int | None = None) -> None:
-    bars = {name: env.meters[:, idx] for name, idx in env.meter_name_to_index.items()}
     env.effect_manager.spawn_effect(
         effect_id,
         target_entity_id=target,
         intensity=1.0,
         current_step=env.global_tick,
-        bars=bars,
         vfs_registry=env.vfs_registry,
         world=world,
     )
@@ -126,9 +124,9 @@ def test_distance_to_affordance_evaluates_per_agent_in_an_effect(tmp_path: Path)
     health = env.meter_name_to_index["health"]
     _spawn_in_every_world(env, "pull")
 
-    before = env.meters[:, health].clone()
+    before = env.vfs_registry.agent_state()[:, health].clone()
     _wait(env, step)
-    loss = before - env.meters[:, health]
+    loss = before - env.vfs_registry.agent_state()[:, health]
 
     assert (loss[0] - loss[1]).item() == pytest.approx(0.06, abs=1e-5)
     assert (loss[2] - loss[1]).item() == pytest.approx(0.02, abs=1e-5)
@@ -145,9 +143,9 @@ def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:
     health = env.meter_name_to_index["health"]
     _spawn_in_every_world(env, "near_food")
 
-    before = env.meters[:, health].clone()
+    before = env.vfs_registry.agent_state()[:, health].clone()
     _wait(env, step)
-    loss = before - env.meters[:, health]
+    loss = before - env.vfs_registry.agent_state()[:, health]
 
     assert (loss[1] - loss[0]).item() == pytest.approx(0.1, abs=1e-5)
 

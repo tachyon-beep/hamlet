@@ -18,6 +18,7 @@ import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_symbols
 from tests.test_townlet._fixtures.lifecycle_programs import make_affordance_engine
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.config.affordances_v2_config import (
     AffordanceParamConfig,
     OpeningHoursConfig,
@@ -27,20 +28,21 @@ from townlet.effects.executor import CommandExecutor
 from townlet.vfs import vtc
 
 
-def _bounds_kwargs(meter_name_to_idx, device=None):
-    """Declared meter bounds for engines whose meters are all unit-interval.
+def _store_kwargs(meter_name_to_idx, device=None, *, num_agents):
+    """A registry holding unit-interval meters, the engine's one store.
 
-    Since WS-1(e) the engine clamps to declared per-meter bounds rather than a
-    hardcoded [0, 1], so every construction site must supply them. These fixtures
-    all use unit-interval meters; a test that needs a different ceiling (e.g. a
-    money-like meter) should build its own tensors rather than widen this helper.
+    The engine reads and writes meters (and their declared bounds) in the registry. These
+    fixtures all use unit-interval meters; a test that needs a different ceiling (e.g. a
+    money-like meter) should build its own registry rather than widen this helper.
     """
-    count = len(meter_name_to_idx)
     resolved = device or torch.device("cpu")
-    return {
-        "meter_bounds_min": torch.zeros(count, device=resolved),
-        "meter_bounds_max": torch.ones(count, device=resolved),
-    }
+    names = sorted(meter_name_to_idx, key=meter_name_to_idx.__getitem__)
+    registry, _ = meter_registry(
+        {name: torch.zeros(num_agents) for name in names},
+        bounds=dict.fromkeys(names, (0.0, 1.0)),
+        device=resolved,
+    )
+    return {"vfs_registry": registry}
 
 
 def make_opening_hours(hours: tuple[int, int]) -> OpeningHoursConfig:
@@ -133,7 +135,7 @@ class TestAffordanceQueries:
                 num_agents=1,
                 device=cpu_device,
                 meter_name_to_idx=bars_config.meter_name_to_index,
-                **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+                **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=1),
             )
 
     def test_get_num_affordances(self, cpu_device, affordance_engine_components):
@@ -144,7 +146,7 @@ class TestAffordanceQueries:
             num_agents=1,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=1),
         )
 
         # Synthetic fixture defines 7 affordances
@@ -158,7 +160,7 @@ class TestAffordanceQueries:
             num_agents=1,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=1),
         )
 
         action_map = engine.get_affordance_action_map()
@@ -189,7 +191,7 @@ class TestAffordabilityChecking:
             num_agents=4,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=4),
         )
 
         # Create meter tensors (4 agents)
@@ -211,7 +213,7 @@ class TestAffordabilityChecking:
             num_agents=4,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=4),
         )
 
         # Create meter tensors
@@ -234,7 +236,7 @@ class TestAffordabilityChecking:
             num_agents=4,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=4),
         )
 
         # All agents have plenty of money
@@ -254,7 +256,7 @@ class TestAffordabilityChecking:
             num_agents=4,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=4),
         )
 
         # Varied money levels
@@ -280,7 +282,7 @@ class TestCostQueries:
             num_agents=1,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=1),
         )
 
         # Shower and FastFood are instant affordances.
@@ -298,7 +300,7 @@ class TestCostQueries:
             num_agents=1,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=1),
         )
 
         # Bed requires 5 ticks
@@ -317,7 +319,7 @@ class TestCostQueries:
             num_agents=1,
             device=cpu_device,
             meter_name_to_idx=bars_config.meter_name_to_index,
-            **_bounds_kwargs(bars_config.meter_name_to_index, cpu_device),
+            **_store_kwargs(bars_config.meter_name_to_index, cpu_device, num_agents=1),
         )
 
         with pytest.raises(ValueError, match="Unknown affordance"):
@@ -330,7 +332,7 @@ class TestDictCostAffordances:
     def _build_engine(self, affordances: tuple, cpu_device):
         meter_map = {"energy": 0, "money": 1}
         return make_affordance_engine(
-            affordances, num_agents=1, device=cpu_device, meter_name_to_idx=meter_map, **_bounds_kwargs(meter_map, cpu_device)
+            affordances, num_agents=1, device=cpu_device, meter_name_to_idx=meter_map, **_store_kwargs(meter_map, cpu_device, num_agents=1)
         )
 
     def test_apply_instant_interaction_handles_dict_costs(self, cpu_device):
@@ -340,10 +342,11 @@ class TestDictCostAffordances:
             costs={"energy": 0.2, "money": 0.1},
         )
         engine = self._build_engine((affordance,), cpu_device)
-        meters = torch.tensor([[1.0, 0.5]], device=cpu_device)
+        engine.vfs_registry.agent_state().copy_(torch.tensor([[1.0, 0.5]], device=cpu_device))
         mask = torch.tensor([True], device=cpu_device)
 
-        updated = engine.apply_instant_interaction(meters, "Eat", mask, current_tick=0)
+        engine.apply_instant_interaction("Eat", mask, current_tick=0)
+        updated = engine.vfs_registry.agent_state()
 
         assert torch.isclose(updated[0, 0], torch.tensor(0.8, device=cpu_device))  # energy
         assert torch.isclose(updated[0, 1], torch.tensor(0.4, device=cpu_device))  # money
@@ -363,11 +366,11 @@ class TestDictCostAffordances:
             costs={"energy": 0.2, "money": 0.1},
         )
         engine = self._build_engine((affordance,), cpu_device)
-        meters = torch.tensor([[0.05, 0.5]], device=cpu_device)  # energy 0.05 < 0.2
+        engine.vfs_registry.agent_state().copy_(torch.tensor([[0.05, 0.5]], device=cpu_device))  # energy 0.05 < 0.2
         mask = torch.tensor([True], device=cpu_device)
 
         with pytest.raises(ValueError, match="cannot pay"):
-            engine.apply_instant_interaction(meters, "Eat", mask, current_tick=0)
+            engine.apply_instant_interaction("Eat", mask, current_tick=0)
 
     def test_can_afford_with_dict_costs(self, cpu_device):
         affordance = _affordance(
@@ -390,16 +393,16 @@ class TestDictCostAffordances:
             costs_per_tick={"money": 0.1},
         )
         engine = self._build_engine((affordance,), cpu_device)
-        meters = torch.tensor([[1.0, 1.0]], device=cpu_device)
+        engine.vfs_registry.agent_state().copy_(torch.tensor([[1.0, 1.0]], device=cpu_device))
         mask = torch.tensor([True], device=cpu_device)
 
-        updated = engine.apply_vtc_multi_tick_effects(
-            meters=meters,
+        engine.apply_vtc_multi_tick_effects(
             affordance_name="Train",
             current_tick=0,
             agent_mask=mask,
             completion_mask=torch.tensor([False], device=cpu_device),
         )
+        updated = engine.vfs_registry.agent_state()
 
         assert torch.isclose(updated[0, 1], torch.tensor(0.9, device=cpu_device))
 
@@ -449,7 +452,6 @@ def test_affordance_engine_executes_effects_commands():
         num_agents=2,
         device=torch.device("cpu"),
         meter_name_to_idx=meter_name_to_idx,
-        **_bounds_kwargs(meter_name_to_idx, torch.device("cpu")),
         modulation_program=None,
         vfs_registry=mock_registry,
         command_symbols=command_symbols(schema),
@@ -493,33 +495,33 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
         num_agents=1,
         device=torch.device("cpu"),
         meter_name_to_idx={"energy": 0, "health": 1},
-        **_bounds_kwargs({"energy": 0, "health": 1}, torch.device("cpu")),
+        **_store_kwargs({"energy": 0, "health": 1}, torch.device("cpu"), num_agents=1),
         command_symbols=command_symbols({"bar.energy": "float", "bar.health": "float"}),
         command_executor=CommandExecutor(),
     )
 
-    meters = torch.tensor([[0.0, 0.0]], dtype=torch.float32)
+    engine.vfs_registry.agent_state().copy_(torch.tensor([[0.0, 0.0]], dtype=torch.float32))
     mask = torch.tensor([True])
     not_complete = torch.tensor([False])
     complete = torch.tensor([True])
 
-    first_tick = engine.apply_vtc_multi_tick_effects(
-        meters=meters,
+    engine.apply_vtc_multi_tick_effects(
         affordance_name="REST",
         current_tick=0,
         agent_mask=mask,
         completion_mask=not_complete,
     )
+    first_tick = engine.vfs_registry.agent_state().clone()
     assert first_tick[0, 0].item() == pytest.approx(0.1)
     assert first_tick[0, 1].item() == pytest.approx(0.0)
 
-    final_tick = engine.apply_vtc_multi_tick_effects(
-        meters=first_tick,
+    engine.apply_vtc_multi_tick_effects(
         affordance_name="REST",
         current_tick=1,
         agent_mask=mask,
         completion_mask=complete,
     )
+    final_tick = engine.vfs_registry.agent_state()
     assert final_tick[0, 0].item() == pytest.approx(0.2)
     assert final_tick[0, 1].item() == pytest.approx(0.2)
 
@@ -565,15 +567,15 @@ def test_affordance_effects_apply_modulation_multiplier():
         num_agents=1,
         device=torch.device("cpu"),
         meter_name_to_idx={"energy": 0},
-        **_bounds_kwargs({"energy": 0}, torch.device("cpu")),
+        **_store_kwargs({"energy": 0}, torch.device("cpu"), num_agents=1),
         modulation_program=modulation_program,
-        vfs_registry=None,
         command_symbols=command_symbols(schema),
         command_executor=CommandExecutor(),
     )
 
-    meters = torch.tensor([[0.0]], dtype=torch.float32)
-    updated = engine.apply_instant_interaction(meters, "TEST_AFFORDANCE", torch.tensor([True]), current_tick=0)
+    engine.vfs_registry.agent_state().copy_(torch.tensor([[0.0]], dtype=torch.float32))
+    engine.apply_instant_interaction("TEST_AFFORDANCE", torch.tensor([True]), current_tick=0)
+    updated = engine.vfs_registry.agent_state()
 
     # Interaction delta is 0.4 but should be scaled by multiplier (0.5 at energy=0.0)
     assert updated[0, 0].item() == pytest.approx(0.2)
@@ -619,15 +621,15 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
         num_agents=1,
         device=torch.device("cpu"),
         meter_name_to_idx={"energy": 0},
-        **_bounds_kwargs({"energy": 0}, torch.device("cpu")),
+        **_store_kwargs({"energy": 0}, torch.device("cpu"), num_agents=1),
         modulation_program=modulation_program,
-        vfs_registry=None,
         command_symbols=command_symbols({"bar.energy": "float"}),
         command_executor=CommandExecutor(),
     )
 
-    meters = torch.tensor([[0.0]], dtype=torch.float32)
-    updated = engine.apply_instant_interaction(meters, "TEST_AFFORDANCE", torch.tensor([True]), current_tick=0)
+    engine.vfs_registry.agent_state().copy_(torch.tensor([[0.0]], dtype=torch.float32))
+    engine.apply_instant_interaction("TEST_AFFORDANCE", torch.tensor([True]), current_tick=0)
+    updated = engine.vfs_registry.agent_state()
 
     assert updated[0, 0].item() == pytest.approx(0.2)
 
@@ -655,18 +657,17 @@ def test_get_meter_idx_validation_raises_on_unknown_meter():
         num_agents=1,
         device=torch.device("cpu"),
         meter_name_to_idx={"energy": 0, "health": 1},
-        **_bounds_kwargs({"energy": 0, "health": 1}, torch.device("cpu")),
+        **_store_kwargs({"energy": 0, "health": 1}, torch.device("cpu"), num_agents=1),
         modulation_program=None,
-        vfs_registry=None,
         command_symbols=command_symbols({}),
         command_executor=CommandExecutor(),
     )
 
-    meters = torch.tensor([[1.0, 1.0]], dtype=torch.float32)
+    engine.vfs_registry.agent_state().copy_(torch.tensor([[1.0, 1.0]], dtype=torch.float32))
 
     # Trying to apply this affordance should raise KeyError with context
     with pytest.raises(KeyError) as excinfo:
-        engine.apply_instant_interaction(meters, "BadMeterAffordance", torch.tensor([True]), current_tick=0)
+        engine.apply_instant_interaction("BadMeterAffordance", torch.tensor([True]), current_tick=0)
 
     error_msg = str(excinfo.value)
     # Should mention the unknown meter

@@ -26,9 +26,9 @@ In a second terminal, run `npm run dev` from `frontend/` and open the URL printe
 
 ## Resume and branch
 
-Repeat the launch command with the same metrics database, checkpoint root, roster and configuration to continue from the latest publication. The run declaration beside the database supplies the persistent run ID. Keep the declaration, database, checkpoint files and their SHA-256 sidecars together when moving a run.
+Repeat the launch command with the same metrics database, checkpoint root, roster and configuration to continue from the latest publication. The run declaration beside the database supplies the persistent run ID. Keep the declaration, database, checkpoint files and their SHA-256 sidecars together when moving a run, along with the recording index beside the database when recording is enabled; replay needs it.
 
-The checkpoint filename contains a positive publication sequence. The payload records the next training episode and the save reason. A periodic save and a final save can share an episode boundary while having distinct sequences. The runner selects the greatest numeric sequence inside the selected run, checks its digest and validates its source and boundary before restoring the learner for a fresh episode.
+The checkpoint filename contains a positive publication sequence. The payload records the next training episode and the save reason. A periodic save and a final save can share an episode boundary while having distinct sequences. The runner selects the greatest numeric sequence inside the selected run, checks its digest and validates its source and boundary before restoring the learner for a fresh episode. To go back to an earlier publication instead, add `--rewind-to-sequence N`: the runner resumes from sequence N and discards every later checkpoint, metrics row, recording and TensorBoard event. `training.log` keeps every launch.
 
 ## Find the artifacts
 
@@ -38,6 +38,7 @@ For the command above, the run directory contains these paths. The directory suf
 runs/l1-demo/
 ├── metrics.db
 ├── metrics.db.run.json
+├── training.log
 ├── config_snapshot/
 ├── checkpoints/
 │   └── run-<digest>/
@@ -48,7 +49,7 @@ runs/l1-demo/
         └── events.out.tfevents...
 ```
 
-When recording is enabled, the recorder writes below the same run’s checkpoint directory. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
+When recording is enabled, the recorder writes to `checkpoints/run-<digest>/<output_dir>/run-<digest>/lane-0/`, where `<output_dir>` is the run’s `recording.output_dir`, and indexes the recordings in `metrics.db.recordings.sqlite3` beside the database. Each writer lock sits at its normal path when its directory already exists. Otherwise it is a hidden `.townlet-<hash>.lock` in the nearest existing parent directory, and it stays there for the run. Locks hold only the writer’s PID. If the viewer reports no checkpoints, check the selected metrics database and checkpoint root and confirm that training has published a file with its sidecar. If the WebSocket port is occupied, choose an available port with `--inference-port` and point the frontend at that port. Press Ctrl+C in the supervisor terminal to request shutdown.
 
 ## Security
 

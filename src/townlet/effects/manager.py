@@ -169,7 +169,6 @@ class EffectManager:
         target_entity_id: int,
         intensity: float,
         current_step: int,
-        bars: dict[str, torch.Tensor] | None = None,
         vfs_registry: Any | None = None,
         spawn_depth: int = 0,
         agent_positions: torch.Tensor | None = None,
@@ -192,7 +191,6 @@ class EffectManager:
             target_entity_id: Entity to attach effect to (agent/item/affordance index)
             intensity: Effect intensity multiplier
             current_step: Current environment step
-            bars: Current meter values (for on_spawn command execution)
             vfs_registry: VFS registry (for on_spawn command execution)
             spawn_depth: Current cascade depth (for on_spawn command execution)
             agent_positions: Agent positions [num_agents, position_dim] (spatial reads, spawn_item origins)
@@ -234,7 +232,6 @@ class EffectManager:
         owns_transaction = (
             not self._admission_transaction_active
             and self.command_executor is not None
-            and bars is not None
             and any(self._has_immediate_spawn(pipeline) for pipeline in pipelines)
         )
         snapshot = None
@@ -247,7 +244,6 @@ class EffectManager:
                 snapshot_item_manager = None
             snapshot = EffectAdmissionSnapshot.capture(
                 manager=self,
-                bars=bars,
                 registry=vfs_registry,
                 item_manager=snapshot_item_manager,
             )
@@ -259,7 +255,6 @@ class EffectManager:
                 world,
                 intensity,
                 current_step,
-                bars,
                 vfs_registry,
                 spawn_depth,
                 item_manager,
@@ -364,7 +359,6 @@ class EffectManager:
         world: int,
         intensity: float,
         current_step: int,
-        bars: dict[str, torch.Tensor] | None,
         vfs_registry: Any | None,
         spawn_depth: int,
         item_manager: Any | None,
@@ -418,11 +412,10 @@ class EffectManager:
         # the existing effect, and item writes must use the attached row's profile.
         interrupt_context = None
         spawn_context = None
-        if self.command_executor is not None and bars is not None:
+        if self.command_executor is not None:
             if (merging or replacing) and existing is not None and effect_def.on_interrupt:
                 interrupt_context = self._lifecycle_context(
                     existing,
-                    bars=bars,
                     vfs_registry=vfs_registry,
                     item_manager=item_manager,
                     spawn_depth=spawn_depth,
@@ -434,7 +427,6 @@ class EffectManager:
             if not merging and effect_def.on_spawn:
                 spawn_context = self._lifecycle_context(
                     active,
-                    bars=bars,
                     vfs_registry=vfs_registry,
                     item_manager=item_manager,
                     spawn_depth=spawn_depth + 1,
@@ -471,7 +463,6 @@ class EffectManager:
         self,
         effect: ActiveEffect,
         *,
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         item_manager: Any | None,
         spawn_depth: int,
@@ -494,7 +485,6 @@ class EffectManager:
             entity_id = effect.target_entity_id
         is_item = scope == EffectScope.ITEM
         return ExecutionContext(
-            bars=bars,
             vfs_registry=vfs_registry,
             self_index=entity_id,
             target_index=entity_id,
@@ -617,7 +607,6 @@ class EffectManager:
 
     def tick(
         self,
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         current_step: int,
         item_manager: Any | None = None,
@@ -633,7 +622,6 @@ class EffectManager:
         if command_executor is configured.
 
         Args:
-            bars: Current meter values
             vfs_registry: VFS registry
             current_step: Current environment step
             item_manager: ItemManager for spawn_item commands (optional)
@@ -657,11 +645,11 @@ class EffectManager:
         # Execute any scheduled commands due at this tick before on_tick handlers
         if self.scheduler:
             due_items = self.scheduler.advance(current_step)
-            self._execute_scheduled_items(due_items, bars, vfs_registry, item_manager, spatial, live)
+            self._execute_scheduled_items(due_items, vfs_registry, item_manager, spatial, live)
 
         for store in (self.global_effects, self.agent_effects, self.item_effects, self.affordance_effects):
             for effects in list(store.values()):
-                self._tick_scope_collection(effects, bars, vfs_registry, item_manager, spatial, live)
+                self._tick_scope_collection(effects, vfs_registry, item_manager, spatial, live)
 
         # Drain any zero-delay commands scheduled during this tick
         if self.scheduler:
@@ -669,12 +657,11 @@ class EffectManager:
                 pending_now = self.scheduler.drain_due()
                 if not pending_now:
                     break
-                self._execute_scheduled_items(pending_now, bars, vfs_registry, item_manager, spatial, live)
+                self._execute_scheduled_items(pending_now, vfs_registry, item_manager, spatial, live)
 
     def _tick_scope_collection(
         self,
         effects: list[ActiveEffect],
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         item_manager: Any | None,
         spatial: _Spatial,
@@ -682,14 +669,13 @@ class EffectManager:
     ) -> None:
         """Tick and naturally despawn one scope collection in reverse removal order."""
         for effect in reversed(effects.copy()):
-            self._tick_effect(effect, bars, vfs_registry, item_manager, spatial, live)
+            self._tick_effect(effect, vfs_registry, item_manager, spatial, live)
             if effect.duration_remaining <= 0:
-                self._despawn_effect(effect, bars, vfs_registry, item_manager, spatial, interrupt_reason=None, write_mask=live)
+                self._despawn_effect(effect, vfs_registry, item_manager, spatial, interrupt_reason=None, write_mask=live)
 
     def _execute_scheduled_items(
         self,
         scheduled_items: list[Any],
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         item_manager: Any | None,
         spatial: _Spatial,
@@ -734,7 +720,6 @@ class EffectManager:
                 self_is_item = True
 
             ctx = ExecutionContext(
-                bars=bars,
                 vfs_registry=vfs_registry,
                 self_index=self_index,
                 target_index=target_index,
@@ -764,7 +749,6 @@ class EffectManager:
     def _tick_effect(
         self,
         effect: ActiveEffect,
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         item_manager: Any | None,
         spatial: _Spatial,
@@ -778,7 +762,6 @@ class EffectManager:
             if compiled.on_tick and self.command_executor:
                 context = self._lifecycle_context(
                     effect,
-                    bars=bars,
                     vfs_registry=vfs_registry,
                     item_manager=item_manager,
                     spawn_depth=0,  # Reset depth for top-level tick
@@ -797,7 +780,6 @@ class EffectManager:
     def _despawn_effect(
         self,
         effect: ActiveEffect,
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         item_manager: Any | None,
         spatial: _Spatial,
@@ -814,7 +796,6 @@ class EffectManager:
             if compiled.on_despawn and self.command_executor:
                 context = self._lifecycle_context(
                     effect,
-                    bars=bars,
                     vfs_registry=vfs_registry,
                     item_manager=item_manager,
                     spawn_depth=0,
@@ -848,7 +829,6 @@ class EffectManager:
     def cancel_effect(
         self,
         instance_id: EffectInstanceId,
-        bars: dict[str, torch.Tensor],
         vfs_registry: Any | None,
         current_step: int,
         item_manager: Any | None = None,
@@ -872,7 +852,6 @@ class EffectManager:
         if compiled and compiled.on_interrupt and self.command_executor:
             context = self._lifecycle_context(
                 target_effect,
-                bars=bars,
                 vfs_registry=vfs_registry,
                 item_manager=item_manager or NullItemManager(),
                 spawn_depth=0,

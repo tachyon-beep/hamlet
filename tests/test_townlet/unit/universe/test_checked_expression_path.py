@@ -125,11 +125,19 @@ def test_compiler_and_artifact_load_parse_only_through_check_expr(tmp_path, monk
     _with_expression(pack, "action", "bar.energy > 0.0")
     _with_expression(pack, "rule", "bar.energy > 0.0")
 
-    # Identity verification must use the same nested item binding as fresh lowering.
+    # Identity verification must use the same nested item binding as fresh lowering. The loop
+    # lives in an agent-scoped effect the affordance spawns: `inventory_items` is resolved from
+    # `self` as an agent, which an affordance interaction does not bind (refused there at compile).
+    effects_path = pack / "effects.yaml"
+    effects = yaml.safe_load(effects_path.read_text())
+    effects["effects"]["effect_definitions"][0]["on_spawn"].append(
+        {"for_each": "inventory_items", "as": "member", "do": [{"modify": "bar.energy", "value": "bar.energy + item.freshness"}]}
+    )
+    effects_path.write_text(yaml.safe_dump(effects, sort_keys=False))
     path = pack / SITES["affordance"]
     affordances = yaml.safe_load(path.read_text())
     affordances["affordances"]["affordances"][0]["interactions"]["on_start"].append(
-        {"for_each": "inventory_items", "as": "member", "do": [{"modify": "bar.energy", "value": "bar.energy + item.freshness"}]}
+        {"spawn_effect": "ate_food", "target": "target", "intensity": 1.0}
     )
     path.write_text(yaml.safe_dump(affordances, sort_keys=False))
 

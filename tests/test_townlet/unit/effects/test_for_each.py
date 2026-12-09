@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.collections import MAX_COLLECTION_SIZE
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -54,9 +55,9 @@ def test_for_each_all_agents():
     command = compiler.compile_command(command)
 
     bars = {"energy": torch.tensor([0.2, 0.3, 0.4])}
+    meter_store, bars = meter_registry(bars)
     context = ExecutionContext(
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
@@ -82,9 +83,9 @@ def test_for_each_unknown_collection_raises():
         body=[],
     )
     bars = {"energy": torch.tensor([0.2])}
+    meter_store, bars = meter_registry(bars)
     context = ExecutionContext(
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
@@ -120,9 +121,9 @@ def test_for_each_collection_expression_executes():
     command = compiler.compile_command(command)
 
     bars = {"energy": torch.tensor([0.0, 5.0])}
+    meter_store, bars = meter_registry(bars)
     context = ExecutionContext(
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
@@ -147,9 +148,9 @@ def test_for_each_empty_collection_noop():
     command = command_compiler({"bar.health": "float"}).compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.6])}
+    meter_store, bars = meter_registry(bars)
     context = ExecutionContext(
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
@@ -176,9 +177,9 @@ def test_for_each_iteration_cap_raises():
     )
 
     bars = {"energy": torch.zeros(MAX_COLLECTION_SIZE + 1)}  # exceed collection cap
+    meter_store, bars = meter_registry(bars)
     context = ExecutionContext(
-        bars=bars,
-        vfs_registry=None,
+        vfs_registry=meter_store,
         self_index=0,
         target_index=None,
         effect_manager=DummyEffectManager(),
@@ -212,7 +213,6 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
     compiler = command_compiler(schema, item=True)
     command = compiler.compile_command(command)
 
-    bars = {"health": torch.tensor([0.5, 0.5, 0.5])}
     # Inventory slots: agent 0 has items 2 and -1 (empty)
     inventory = DummyInventory(slots=torch.tensor([[2, -1], [-1, -1]], dtype=torch.long))
 
@@ -225,6 +225,9 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
 
     # Mock VFS registry for item durability values indexed by item_id
     class DummyVFS:
+        device = torch.device("cpu")
+        agent_state_names = ()  # no meters: the loop writes item state only
+
         def __init__(self):
             self.values = {"durability": torch.tensor([5.0, 6.0, 7.0])}
             self.variables = {}
@@ -256,7 +259,6 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
     vfs = DummyVFS()
 
     context = ExecutionContext(
-        bars=bars,
         vfs_registry=vfs,
         self_index=0,
         target_index=None,

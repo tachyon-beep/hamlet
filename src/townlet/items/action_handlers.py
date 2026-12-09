@@ -35,7 +35,6 @@ class ItemActionHandler:
         manager: ItemManager,
         command_executor: CommandExecutor,
         vfs_registry: VariableRegistry,
-        meter_name_to_index: dict[str, int],
         effect_manager: Any | None = None,
         *,
         agent_positions: Callable[[], torch.Tensor],
@@ -48,7 +47,6 @@ class ItemActionHandler:
             manager: ItemManager instance (its `inventory` is the one this handler moves items in)
             command_executor: CommandExecutor for Effects
             vfs_registry: VFS registry for Effects context
-            meter_name_to_index: Bar name to index mapping
             agent_positions: The env's current agent positions, read when a command runs
                 (after this step's movement; a carried item is at its holder's position, e.g.
                 `spawn_item position: self`)
@@ -59,7 +57,6 @@ class ItemActionHandler:
         self.inventory: InventoryState = manager.inventory
         self.command_executor = command_executor
         self.vfs_registry = vfs_registry
-        self.meter_name_to_index = meter_name_to_index
         self.effect_manager = effect_manager or NullEffectManager()
         self.agent_positions = agent_positions
         self.affordance_layout = affordance_layout
@@ -74,7 +71,6 @@ class ItemActionHandler:
         item_type: str,
         agent_idx: int,
         interaction: Literal["on_pickup", "on_use", "on_drop"],
-        meters: torch.Tensor,  # [batch, num_meters] - passed from environment
         item_vfs_index: int | None = None,  # NEW: Item's VFS index for self-modification
         current_tick: int | None = None,
     ) -> None:
@@ -84,7 +80,6 @@ class ItemActionHandler:
             item_type: Item type ID (e.g., "apple")
             agent_idx: Agent performing interaction
             interaction: Which interaction type to execute
-            meters: Current meters tensor from environment
             item_vfs_index: Item's VFS index for self-modification (NEW)
         """
         # Find compiled item type
@@ -111,12 +106,10 @@ class ItemActionHandler:
 
         # Build ExecutionContext targeting the agent
         # Pattern: Same as affordance Effects execution
-        bars_dict = {name: meters[:, idx] for name, idx in self.meter_name_to_index.items()}
 
         # Context mapping for item interactions: the agent performing the action is the
         # world's agent (bare variables, `bar.<m>`); the item is bound (`item.<x>`).
         context = ExecutionContext(
-            bars=bars_dict,
             vfs_registry=self.vfs_registry,
             self_index=item_vfs_index,  # NEW: Pass item's vfs_index
             target_index=agent_idx,  # Agent is the target
@@ -139,7 +132,6 @@ class ItemActionHandler:
         agent_idx: int,
         agent_position: torch.Tensor,  # [position_dim]
         current_tick: int,
-        meters: torch.Tensor,  # [batch, num_meters]
     ) -> bool:
         """Handle GET action (pickup item at agent position).
 
@@ -147,7 +139,6 @@ class ItemActionHandler:
             agent_idx: Agent index
             agent_position: Agent position tensor
             current_tick: Current tick
-            meters: Current meters tensor from environment
 
         Returns:
             True if item picked up, False otherwise
@@ -172,7 +163,6 @@ class ItemActionHandler:
                 item_type=item.item_type,
                 agent_idx=agent_idx,
                 interaction="on_pickup",
-                meters=meters,
                 item_vfs_index=item.vfs_index,  # NEW: Pass vfs_index
                 current_tick=current_tick,
             )
@@ -184,7 +174,6 @@ class ItemActionHandler:
         agent_idx: int,
         slot_idx: int,
         current_tick: int,
-        meters: torch.Tensor,  # [batch, num_meters]
     ) -> bool:
         """Handle USE_SLOT_N action (use item in inventory slot).
 
@@ -192,7 +181,6 @@ class ItemActionHandler:
             agent_idx: Agent index
             slot_idx: Inventory slot index (0-based)
             current_tick: Current tick
-            meters: Current meters tensor from environment
 
         Returns:
             True if item used, False if slot empty
@@ -215,7 +203,6 @@ class ItemActionHandler:
             item_type=item.item_type,
             agent_idx=agent_idx,
             interaction="on_use",
-            meters=meters,
             item_vfs_index=item.vfs_index,  # NEW: Pass vfs_index
             current_tick=current_tick,
         )
@@ -228,16 +215,13 @@ class ItemActionHandler:
         *,
         agent_idx: int,
         item: Any,
-        meters: torch.Tensor,
         current_tick: int,
     ) -> None:
         """Execute a list of compiled commands for a custom verb."""
         if not commands:
             return
 
-        bars_dict = {name: meters[:, idx] for name, idx in self.meter_name_to_index.items()}
         context = ExecutionContext(
-            bars=bars_dict,
             vfs_registry=self.vfs_registry,
             self_index=item.vfs_index,
             target_index=agent_idx,
@@ -291,7 +275,6 @@ class ItemActionHandler:
         agent_idx: int,
         agent_position: torch.Tensor,
         current_tick: int,
-        meters: torch.Tensor,
     ) -> bool:
         """Execute a custom item verb if available."""
         spec = self.custom_action_specs.get(action_name)
@@ -318,7 +301,7 @@ class ItemActionHandler:
             if item_obj is None:
                 return False
             commands = compiled.compiled_inventory_commands.get(command_name, [])
-            self._execute_commands(commands, agent_idx=agent_idx, item=item_obj, meters=meters, current_tick=current_tick)
+            self._execute_commands(commands, agent_idx=agent_idx, item=item_obj, current_tick=current_tick)
             return True
 
         # local scope: a matching item of this agent's world at its position
@@ -327,7 +310,7 @@ class ItemActionHandler:
         if item_obj is None:
             return False
         commands = compiled.compiled_local_commands.get(command_name, [])
-        self._execute_commands(commands, agent_idx=agent_idx, item=item_obj, meters=meters, current_tick=current_tick)
+        self._execute_commands(commands, agent_idx=agent_idx, item=item_obj, current_tick=current_tick)
         return True
 
     def handle_drop_slot_action(
@@ -336,7 +319,6 @@ class ItemActionHandler:
         slot_idx: int,
         agent_position: torch.Tensor,  # [position_dim]
         current_tick: int,
-        meters: torch.Tensor,
     ) -> bool:
         """Handle DROP_SLOT_N action (drop item from inventory).
 
@@ -372,7 +354,6 @@ class ItemActionHandler:
             item_type=item.item_type,
             agent_idx=agent_idx,
             interaction="on_drop",
-            meters=meters,
             item_vfs_index=item.vfs_index,
             current_tick=current_tick,
         )

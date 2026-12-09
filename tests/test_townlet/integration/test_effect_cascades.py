@@ -1,5 +1,6 @@
 import torch
 
+from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
@@ -49,7 +50,7 @@ def test_poison_spawns_nausea_cascade():
     manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
 
     # Spawn poison effect manually
-    bars = {"health": torch.tensor([1.0])}
+    meter_store, bars = meter_registry({"health": torch.tensor([1.0])})
     manager.spawn_effect(
         effect_id="poison",
         target_entity_id=0,
@@ -63,7 +64,7 @@ def test_poison_spawns_nausea_cascade():
     assert manager.agent_effects[0][0].effect_id == "poison"
 
     # Tick manager (should execute poison's on_tick, spawning nausea)
-    manager.tick(bars=bars, vfs_registry=None, current_step=1)
+    manager.tick(vfs_registry=meter_store, current_step=1)
 
     # Verify nausea was spawned
     assert 0 in manager.agent_effects

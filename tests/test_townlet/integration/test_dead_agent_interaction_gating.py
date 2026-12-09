@@ -77,9 +77,9 @@ def _env_with_one_dead_agent(universe, *, level: str, affordance: str):
 def test_a_dead_agent_is_not_charged_the_interaction_cost(universe):
     env, _ = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
     energy = env.meter_name_to_index["energy"]
-    before = env.meters[:, energy].clone()
+    before = env.vfs_registry.agent_state()[:, energy].clone()
     env._action_executor._execute_actions(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long))
-    after = env.meters[:, energy]
+    after = env.vfs_registry.agent_state()[:, energy]
     assert after[0].item() < before[0].item(), "vacuity: live agent was not charged"
     assert after[1].item() == pytest.approx(before[1].item()), "dead agent was charged the interaction cost"
 
@@ -87,18 +87,18 @@ def test_a_dead_agent_is_not_charged_the_interaction_cost(universe):
 def test_a_dead_agent_does_not_complete_an_instant_interaction(universe):
     env, step = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
     money = env.meter_name_to_index["money"]
-    before = env.meters[1, money].item()
+    before = env.vfs_registry.agent_state()[1, money].item()
     info = step(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long)).info
     assert info["successful_interactions"].get(0) == "WORK", "vacuity: live agent did not interact"
     assert 1 not in info["successful_interactions"], "dead agent completed an interaction"
-    assert env.meters[1, money].item() == pytest.approx(before), "dead agent was paid"
+    assert env.vfs_registry.agent_state()[1, money].item() == pytest.approx(before), "dead agent was paid"
     assert env._action_executor.completed_slot.tolist() == [env.affordance_slots["WORK"], -1], "dead agent recorded a completion"
 
 
 def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_universe):
     env, _ = _env_with_one_dead_agent(multi_tick_universe, level=L3_LEVEL, affordance="SLEEP")
     energy = env.meter_name_to_index["energy"]
-    before = env.meters[:, energy].clone()
+    before = env.vfs_registry.agent_state()[:, energy].clone()
     interact = torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long)
     progress_after_first_tick = None
     for tick in range(3):
@@ -108,7 +108,7 @@ def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_u
         if tick == 0:
             progress_after_first_tick = int(env.interaction_progress[0].item())
     assert progress_after_first_tick is not None and progress_after_first_tick >= 1, "vacuity: live agent made no multi-tick progress"
-    delta_dead = env.meters[1, energy].item() - before[1].item()
+    delta_dead = env.vfs_registry.agent_state()[1, energy].item() - before[1].item()
     assert delta_dead == pytest.approx(0.0), "dead agent paid for a multi-tick interaction"
     assert env.interaction_progress[1].item() == 0, "dead agent made multi-tick progress"
 

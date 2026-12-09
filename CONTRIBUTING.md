@@ -8,7 +8,8 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Setting up
 
 You need Python 3.14 or newer and [uv](https://github.com/astral-sh/uv). A CUDA GPU is optional.
-The viewer in `frontend/` also needs Node.js 20.19 or newer (Vite 7).
+The viewer in `frontend/` also needs Node.js, in a version its Vite release accepts; see
+[frontend/README.md](frontend/README.md#prerequisites).
 
 ```bash
 git clone https://github.com/tachyon-beep/hamlet

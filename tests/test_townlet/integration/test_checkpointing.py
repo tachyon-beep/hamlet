@@ -265,7 +265,9 @@ class TestEnvironmentCheckpointing:
             with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),) * 5):
                 for _ in range(5):
                     parent.population.step_population(parent.env)
-                    readings.append((parent.env.positions.clone(), parent.env.meters.clone(), parent.env.step_counts.clone()))
+                    readings.append(
+                        (parent.env.positions.clone(), parent.env.vfs_registry.agent_state().clone(), parent.env.step_counts.clone())
+                    )
             return readings
 
         expected = physical_trace(source)
@@ -569,7 +571,7 @@ class TestCheckpointRoundTrip:
         target.restore_completed(checkpoint)
         target.enter(batch=1)
         assert torch.equal(target.env.positions, source.env.positions)
-        assert torch.equal(target.env.meters, source.env.meters)
+        assert torch.equal(target.env.vfs_registry.agent_state(), source.env.vfs_registry.agent_state())
         assert torch.equal(target.record.observation, source.record.observation)
 
 
@@ -589,20 +591,21 @@ class TestVariableMeterCheckpoints:
         state = four_meter.completed_transport()["population_state"]
         assert state["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
         metadata = state["universe_metadata"]
-        assert metadata["meter_count"] == 4
         assert metadata["observation_schema_hash"] == four_meter.env.level.observation_schema_hash
-        assert list(metadata["meter_names"]) == ["energy", "health", "money", "mood"]
+        # The agent state roster replaces the meter count and names: here, the four meters in index order.
+        assert metadata["agent_state_names"] == ["energy", "health", "money", "mood"]
+        assert "meter_count" not in metadata and "meter_names" not in metadata
 
-    def test_loading_checkpoint_validates_meter_count(self, four_meter, tmp_path):
+    def test_loading_checkpoint_validates_agent_state_roster(self, four_meter, tmp_path):
         checkpoint = four_meter.completed_transport()
         target = build_authored_parent(four_meter.env.config_pack_path, four_meter.env.world_ids, level_name=four_meter.env.level_name)
-        assert checkpoint["population_state"]["universe_metadata"]["meter_count"] == 4
+        assert len(checkpoint["population_state"]["universe_metadata"]["agent_state_names"]) == 4
         other = build_authored_parent(_copy_pack(tmp_path, "eight-meter"), tuple(f"meter-{i}" for i in range(8)))
         assert other.env.bars_config.meter_count == 8
         with pytest.raises(ValueError, match="observation_schema_hash mismatch"):
             other.population.validate_native_checkpoint_data(checkpoint["population_state"], mode="completed_boundary")
-        checkpoint["population_state"]["universe_metadata"]["meter_count"] = 8
-        with pytest.raises(ValueError, match="meter count mismatch"):
+        checkpoint["population_state"]["universe_metadata"]["agent_state_names"] = list(other.env.vfs_registry.agent_state_names)
+        with pytest.raises(ValueError, match="agent state roster mismatch"):
             target.restore_completed(checkpoint)
         assert target.env.world_phase == "fresh-bound"
 
@@ -611,7 +614,7 @@ class TestVariableMeterCheckpoints:
         target = build_authored_parent(four_meter.env.config_pack_path, four_meter.env.world_ids, level_name=four_meter.env.level_name)
         target.restore_completed(checkpoint)
         target.enter(batch=1)
-        assert target.env.meters.shape == (len(four_meter.env.world_ids), 4)
+        assert target.env.vfs_registry.agent_state().shape == (len(four_meter.env.world_ids), 4)
         assert target.record.observation.shape[-1] == four_meter.env.observation_dim
 
     @pytest.mark.parametrize(
