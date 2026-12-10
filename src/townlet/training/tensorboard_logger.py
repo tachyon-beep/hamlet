@@ -573,28 +573,6 @@ class TensorBoardLogger:
         for action, count in action_counts.items():
             self.writer.add_scalar(f"{prefix}CustomActions/{action}", count, episode)
 
-    def log_modifier_effects(
-        self,
-        episode: int,
-        modifier_values: dict[str, float],
-        agent_id: str = "agent_0",
-    ):
-        """Log DAC modifier effects (context-sensitive reward adjustments).
-
-        MED-10: Added support for logging modifier values from DAC modifiers.
-
-        Args:
-            episode: Current episode
-            modifier_values: Dict of modifier_name -> multiplier_value
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
-        """
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
-
-        for modifier_name, value in modifier_values.items():
-            self.writer.add_scalar(f"{prefix}Modifiers/{modifier_name}", value, episode)
-
     def log_reward_component_means(
         self, *, step: int, components: Mapping[str, torch.Tensor], intrinsic_weight: torch.Tensor | None
     ) -> None:

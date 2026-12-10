@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-RewardMetric = Literal["extrinsic", "intrinsic", "shaping", "composition", "total"]
+RewardMetric = Literal["extrinsic", "intrinsic", "shaping", "total"]
 
 
 class EvaluationConfig(BaseModel):

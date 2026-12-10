@@ -74,8 +74,9 @@ class TestRunnerRecordingIntegration:
                 "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
+                "lane": 0,
                 "compression": "lz4",
-                "criteria": {"periodic": {"enabled": True, "interval": 1}},
+                "criteria": {"periodic": {"interval": 1}},
             }
 
         config_dir = config_pack_factory(modifier=modifier)
@@ -505,10 +506,10 @@ class TestDatabaseDefensiveChecks:
             db.insert_affordance_visits(1, {"Bed": {"Hospital": 3}})
 
         with pytest.raises(RuntimeError, match="Database connection is closed"):
-            db.get_recording(1)
+            db.get_scoped_recording(run_id="closed", episode_id=1, lane=0)
 
         with pytest.raises(RuntimeError, match="Database connection is closed"):
-            db.list_recordings()
+            db.list_scoped_recordings(run_id="closed", lane=0)
 
     def test_database_close_is_idempotent(self, tmp_path):
         """Database close() should be idempotent - safe to call multiple times."""

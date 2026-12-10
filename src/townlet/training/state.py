@@ -7,31 +7,7 @@ for validation, and hot path (training loop) using PyTorch tensors.
 
 from __future__ import annotations
 
-from typing import Any, TypedDict
-
 import torch
-
-
-# LOW-10: TypedDict for environment info dict structure
-class EnvInfoDict(TypedDict, total=False):
-    """
-    Structure for environment info dict returned by step().
-
-    TypedDict with total=False means all fields are optional.
-    This documents expected fields without enforcing strict validation
-    (since different environments may return different fields).
-
-    Common fields:
-        - terminal_reason: str - Why episode ended ("death", "timeout", "success")
-        - affordance_visited: str - Last affordance interacted with
-        - meter_levels: dict[str, float] - Final meter values at episode end
-        - custom_metrics: dict[str, Any] - Environment-specific data
-    """
-
-    terminal_reason: str
-    affordance_visited: str
-    meter_levels: dict[str, float]
-    custom_metrics: dict[str, Any]
 
 
 class BatchedAgentState:
@@ -65,7 +41,7 @@ class BatchedAgentState:
         intrinsic_rewards: torch.Tensor,  # [batch]
         survival_times: torch.Tensor,  # [batch]
         device: torch.device,
-        info: dict | None = None,  # Environment info dict (see EnvInfoDict for structure)
+        info: dict | None = None,  # Environment info dict
     ):
         """
         Construct batched agent state.
@@ -73,7 +49,6 @@ class BatchedAgentState:
         All tensors must be on the same device.
         No validation in __init__ for performance (hot path).
 
-        LOW-10: info dict structure documented in EnvInfoDict TypedDict.
         HIGH-09: Removed curriculum_difficulties field (dead code - never populated).
         """
         self.observations = observations

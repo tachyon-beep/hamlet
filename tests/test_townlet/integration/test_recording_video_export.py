@@ -315,6 +315,26 @@ def _make_export_database(tmp_path: Path):
     return path
 
 
+@pytest.mark.parametrize("batch", [False, True])
+def test_export_of_an_unrecorded_lane_names_the_recorded_lanes(tmp_path: Path, monkeypatch, caplog, batch: bool) -> None:
+    """A run records only its declared lane; asking for another refuses and says which lanes exist (#107)."""
+    from unittest.mock import Mock
+
+    from townlet.recording import video_export
+
+    database_path = _make_export_database(tmp_path)
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
+    renderer = Mock()
+    monkeypatch.setattr(video_export, "EpisodeVideoRenderer", renderer)
+    if batch:
+        assert video_export.batch_export_videos(database_path, tmp_path, tmp_path / "videos", run_id="replay-test", lane=1) == 0
+    else:
+        assert not video_export.export_episode_video(1, database_path, tmp_path, tmp_path / "video.mp4", run_id="replay-test", lane=1)
+    renderer.assert_not_called()
+    assert "recorded no episodes of lane 1; it recorded lanes [0]" in caplog.text
+    assert "run.envelope.recording.lane" in caplog.text
+
+
 def _watch_read_only_queries(monkeypatch):
     from townlet.demo.database import DemoDatabase
 
@@ -370,6 +390,7 @@ def test_real_two_recording_batch_closes_query_and_each_loaded_reader_before_nex
     monkeypatch.setattr(ReplayManager, "load_episode", observe_load)
     monkeypatch.setattr(video_export, "EpisodeVideoRenderer", FastRenderer)
     monkeypatch.setattr(video_export, "_encode_video_ffmpeg", fast_encode)
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
     assert (
         video_export.batch_export_videos(database_path, tmp_path, tmp_path / "videos", reason="periodic", run_id="replay-test", lane=0) == 2
     )
@@ -395,6 +416,7 @@ def test_real_export_releases_reader_custody_on_load_failure(tmp_path: Path, mon
     from townlet.recording.replay import ReplayManager
 
     database_path = _make_export_database(tmp_path)
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
     all_closed = _watch_read_only_queries(monkeypatch)
     recording_path = tmp_path / "episode_000001.msgpack.lz4"
     if failure == "missing_file":
@@ -428,6 +450,7 @@ def test_real_batch_query_exception_closes_query_owner(tmp_path: Path, monkeypat
     from townlet.recording.replay import ReplayManager
 
     database_path = _make_export_database(tmp_path)
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
     all_closed = _watch_read_only_queries(monkeypatch)
     original_list = ReplayManager.list_recordings
 

@@ -29,7 +29,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 from townlet.training.tensorboard_logger import TensorBoardLogger
 
 
-def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=False):
+def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=False, recorded_lane=0):
     def configure(data):
         data["run"]["identity"]["worlds"] = lanes
         data["curriculum"]["episode"]["time_limit"] = horizon
@@ -43,7 +43,8 @@ def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=Fal
             "output_dir": "recordings",
             "max_queue_size": 10,
             "compression": "none",
-            "criteria": {"periodic": {"enabled": True, "interval": 1}},
+            "criteria": {"periodic": {"interval": 1}},
+            "lane": recorded_lane,
         }
 
     return DemoRunner(
@@ -56,12 +57,12 @@ def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=Fal
     )
 
 
-def _read_outputs(runner):
+def _read_outputs(runner, *, recorded_lane=0):
     with closing(DemoDatabase(runner.db_path)) as observed:
         return (
             observed.get_system_state("training_status"),
             observed.get_latest_episodes(),
-            observed.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0),
+            observed.list_scoped_recordings(run_id=runner.training_run.run_id, lane=recorded_lane),
         )
 
 
@@ -232,7 +233,6 @@ def test_run_reports_bound_receipts_when_interrupted_publication_collides(tmp_pa
     drain = caught.value.__cause__
     assert isinstance(drain, RecordingDrainError)
     assert drain.run_id == runner.training_run.run_id
-    assert not drain.unbound_sequences
     assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in drain.resolved_receipts] == [
         (0, 0, 0, "failed"),
         (1, 0, 0, "failed"),
@@ -269,7 +269,6 @@ def test_run_refuses_incomplete_recording_after_capture_admission_fails(tmp_path
     drain = caught.value.__cause__
     assert isinstance(drain, RecordingDrainError)
     assert drain.run_id == runner.training_run.run_id
-    assert not drain.unbound_sequences
     assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in drain.resolved_receipts] == [
         (0, 0, 0, "failed"),
         (1, 0, 0, "failed"),
@@ -363,6 +362,35 @@ def test_run_keeps_a_previously_terminal_lane_when_a_peer_fails(tmp_path, config
     for lane, row in enumerate(payload["lanes"]):
         assert row["native_completion"] is (lane == terminal_lane)
         assert row["completion_reason"] == (completion.reason if lane == terminal_lane else "failure")
+
+
+@pytest.mark.parametrize("terminal_lane", [0, 1])
+def test_failed_episode_records_the_declared_lane(tmp_path, config_pack_factory, monkeypatch, terminal_lane):
+    """On the failure path the recording is the declared lane's ending, the metrics row lane 0's (#107)."""
+    runner = _make_runner(tmp_path, config_pack_factory, lanes=2, horizon=30, recorded_lane=1)
+    real_step = VectorizedPopulation.step_population
+    original = RuntimeError("surviving peer failed on the next tick")
+    natural = []
+
+    def step(population, env):
+        if natural:
+            raise original
+        state = real_step(population, env)
+        if state.info["episode_completions"]:
+            natural.extend(state.info["episode_completions"])
+        return state
+
+    _force_meter_depletion(monkeypatch, lane=terminal_lane, tick=9)
+    monkeypatch.setattr(VectorizedPopulation, "step_population", step)
+    with pytest.raises(RuntimeError) as caught:
+        runner.run()
+    assert caught.value is original
+    status, metrics, rows = _read_outputs(runner, recorded_lane=1)
+    _, _, lane_zero_rows = _read_outputs(runner, recorded_lane=0)
+    assert status == "failed" and lane_zero_rows == []
+    assert metrics[0]["completion_reason"] == ("authored_terminal" if terminal_lane == 0 else "failure")
+    _assert_recorded(runner, rows, reason="authored_terminal" if terminal_lane == 1 else "failure", steps=9)
+    assert Path(rows[0]["file_path"]).parent.name == "lane-1"
 
 
 def test_run_finishes_and_records_an_ordinary_episode(tmp_path, config_pack_factory):

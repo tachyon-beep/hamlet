@@ -589,7 +589,7 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
         process.join(timeout=60)
         assert process.exitcode is not None and process.exitcode > 0
         assert "Missing checksum file" in capfd.readouterr().err
-        assert (tmp_path / "qvalues_inference.log").is_file()
+        assert not (tmp_path / "qvalues_inference.log").exists()
         compare_draws()
     finally:
         server.stop()
@@ -620,7 +620,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
     admit_training_run(db_path, world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
 
     def serve():
-        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, on_ready=lambda port: None)
+        serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), on_ready=lambda port: None)
 
     # Control leg: serve() completes normally WITH a successful startup — no shutdown.
     async def _serve_started(self: uvicorn.Server) -> None:

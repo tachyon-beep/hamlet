@@ -307,9 +307,9 @@ class TestRequiredArtifactContract:
 
         from townlet.recording.recorder import EpisodeRecorder
 
-        declared = signature(EpisodeRecorder.record_step).parameters
+        declared = signature(EpisodeRecorder.record_bound_step).parameters
         for name in ("extrinsic_reward", "shaping_reward"):
-            assert name in declared, f"record_step requires {name}"
+            assert name in declared, f"record_bound_step requires {name}"
             assert declared[name].default is Parameter.empty
 
     def test_recording_format_has_one_current_constant(self):

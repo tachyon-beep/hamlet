@@ -26,9 +26,14 @@ Townlet is research software meant to run on your own machine. Keep these limits
 - **Config packs.** YAML is parsed with PyYAML's safe loader and validated against strict schemas.
   A config pack can still make training consume a lot of memory or compute, so review packs from
   others before running them.
-- **Network server.** The live inference server, which the viewer connects to, listens on all
-  interfaces (`0.0.0.0`) with no authentication or encryption. Run it on a trusted network or
-  behind a firewall, and do not expose it to the internet.
+- **Network server.** The live inference server, which the viewer connects to, has no
+  authentication or encryption. It listens on loopback (`127.0.0.1`) unless you pass `--host`
+  (`--inference-host` for `scripts/run_demo.py`). One origin list governs both CORS and the
+  WebSocket handshake: the frontend dev server's localhost origins plus any you add with
+  `--allow-origin` (`--inference-allow-origin`). A browser page from any other origin is refused
+  when it opens `/ws` (close code 1008). A client that sends no `Origin` header, such as a script,
+  is admitted, so anything that can reach the port can still drive the server. Widen the host only
+  on a trusted network or behind a firewall, and do not expose the server to the internet.
 - **Variable access policies.** `readable_by`, `writable_by` and `exposed_to` control what an
   agent can read and observe. They are not a confidentiality mechanism: rewards and other
   values derived from hidden state can still reveal it.

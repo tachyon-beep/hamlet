@@ -1,21 +1,28 @@
 """TokenSpec — the compiled token artifact and its pure derivations (unit 3, Task 6).
 
 Spec: docs/design/2026-08-22-token-observation-representation-design.md §§1–2.
-Nothing here is wired into the compiler yet (Task 7); every input is a synthetic declaration.
+Most inputs are synthetic declarations; the presence-layout proof also reads a shipped level's
+reset observation, because "an absent row reads 0" is a property of the live publishers.
 """
 
 from __future__ import annotations
 
+import functools
 import math
+from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
 from typing import get_args
 
 import pytest
+import torch
 
+from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from tests.test_townlet.helpers.token_widths import fixed_width_for
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.effects.affordance_identity import AffordanceMeterWrite
+from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import (
     _VARIABLE_TYPE_DTYPE,
     AFFORDANCE_EFFECT_ENTRY_WIDTH,
@@ -161,6 +168,28 @@ def _token_spec(types: tuple[TokenTypeSchema, ...], *, encoding_version: str = "
         transport_version=TOKEN_TRANSPORT_VERSION,
         encoding_version=encoding_version,
     )
+
+
+@dataclass(frozen=True)
+class _LevelObservation:
+    spec: TokenSpec
+    tensor: torch.Tensor
+    deployed_affordance_slots: frozenset[int]
+
+
+@functools.cache
+def _l0_0_reset_observation() -> _LevelObservation:
+    """The reset observation of the shipped L0_0 level, two worlds, published by the live encoder."""
+    level_name = "L0_0_minimal"
+    universe = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level_name, use_cache=False)
+    level = universe.get_level(level_name)
+    affordance_type = level.token_spec.get_type("affordance")
+    assert affordance_type is not None
+    enabled = set(level.curriculum.curriculum.enabled_affordances)
+    deployed = frozenset(binding.slot_index for binding in affordance_type.slot_bindings if binding.filler_ref in enabled)
+    env = create_world_environment(universe, level=level_name, worlds=("w0", "w1"), device="cpu")
+    observation, _ = start_manual_episode(env)
+    return _LevelObservation(spec=level.token_spec, tensor=observation, deployed_affordance_slots=deployed)
 
 
 def _write(meter_name: str, form: int, delta: float | None) -> AffordanceMeterWrite:
@@ -760,16 +789,50 @@ class TestTokenSpecArtifact:
 
     def test_row_layout_presence_leads_each_row(self):
         spec = self._spec()
+        compact = spec.compact_layout()
+        # Every type, including the zero-capacity ones `row_layout()` never yields, leads its
+        # compact row with presence, and presence scatters to column 0 of the fixed row.
+        assert [t.type_name for t in compact.types] == list(TOKEN_TYPE_ROSTER)
+        for type_layout in compact.types:
+            assert type_layout.dynamic_features[0] == "presence", type_layout.type_name
+            assert type_layout.dynamic_features.count("presence") == 1, type_layout.type_name
+            assert type_layout.fixed_scatter_indices[0] == 0, type_layout.type_name
+
         layout = spec.row_layout()
         offset = 0
         for type_name, slot, start, end in layout:
             assert start == offset
-            type_layout = spec.compact_layout().get_type(type_name)
+            type_layout = compact.get_type(type_name)
             assert type_layout is not None
             assert end - start == type_layout.compact_row_width
             offset = end
             assert slot >= 0
         assert offset == spec.total_dims
+
+        # A real observation: column 0 of every row is presence, and an absent row reads 0.
+        observation = _l0_0_reset_observation()
+        level_spec = observation.spec
+        assert observation.tensor.shape[1] == level_spec.total_dims
+        present_rows = absent_rows = 0
+        for type_name, slot, start, end in level_spec.row_layout():
+            rows = observation.tensor[:, start:end]
+            presence = rows[:, 0]
+            assert bool(((presence == 0.0) | (presence == 1.0)).all()), (type_name, slot, presence.tolist())
+            absent = presence == 0.0
+            assert bool((rows[absent] == 0.0).all()), (type_name, slot, rows[absent].tolist())
+            present_rows += int((~absent).sum())
+            absent_rows += int(absent.sum())
+        assert present_rows > 0 and absent_rows > 0
+
+        # L0_0 deploys SLEEP only; the pack's other affordances keep a slot whose row is absent.
+        affordance_rows = {slot: (start, end) for type_name, slot, start, end in level_spec.row_layout() if type_name == "affordance"}
+        deployed = observation.deployed_affordance_slots
+        assert deployed and set(affordance_rows) - deployed
+        for slot, (start, end) in affordance_rows.items():
+            expected = 1.0 if slot in deployed else 0.0
+            assert observation.tensor[:, start].tolist() == [expected] * observation.tensor.shape[0], slot
+            if slot not in deployed:
+                assert bool((observation.tensor[:, start:end] == 0.0).all()), slot
 
     def test_types_must_follow_roster_order(self):
         with pytest.raises(ValueError, match="roster order"):

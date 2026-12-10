@@ -99,8 +99,9 @@ def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interr
         "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
+        "lane": 0,
         "compression": "lz4",
-        "criteria": {"periodic": {"enabled": True, "interval": interval}},
+        "criteria": {"periodic": {"interval": interval}},
     }
     path.write_text(yaml.safe_dump(authored, sort_keys=False))
     holder: dict[str, Any] = {"episode": -1}
@@ -340,7 +341,7 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
 
     # Periodic selection is reported from the executing run envelope.
     assert telemetry["settings"]["run"]["envelope"]["recording"]["criteria"] == {
-        "periodic": {"enabled": True, "interval": observed.interval},
+        "periodic": {"interval": observed.interval},
     }
 
     # Malformed sink controls refuse: each tampered receipt names its sink; damaged bytes never export.

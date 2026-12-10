@@ -52,7 +52,6 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
     try:
         assert db.conn.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
         episode_columns = {row[1]: row for row in db.conn.execute("PRAGMA table_xinfo(episodes)")}
-        recording_columns = {row[1]: row for row in db.conn.execute("PRAGMA table_xinfo(episode_recordings)")}
         for name, declared in (
             ("batch_episode_steps", "INTEGER"),
             ("live_agent_transitions", "INTEGER"),
@@ -60,8 +59,6 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
             ("shaping_reward", "REAL"),
         ):
             assert episode_columns[name][2:5] == (declared, 1, None)
-        assert recording_columns["completion_reason"][2:5] == ("TEXT", 1, None)
-        assert recording_columns["shaping_reward"][2:5] == ("REAL", 1, None)
         db.insert_episode(
             episode_id=0,
             timestamp=1.0,
@@ -166,26 +163,6 @@ _SUPPORTED_COLUMNS = {
         ("novelty_value", "REAL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
-    "episode_recordings": (
-        ("episode_id", "INTEGER PRIMARY KEY"),
-        ("file_path", "TEXT NOT NULL"),
-        ("timestamp", "REAL NOT NULL"),
-        ("survival_steps", "INTEGER NOT NULL"),
-        ("completion_reason", "TEXT NOT NULL"),
-        ("terminal_id", "TEXT"),
-        ("terminal_outcome", "TEXT"),
-        ("total_reward", "REAL NOT NULL"),
-        ("extrinsic_reward", "REAL NOT NULL"),
-        ("intrinsic_reward", "REAL NOT NULL"),
-        ("shaping_reward", "REAL NOT NULL"),
-        ("composition_reward", "REAL NOT NULL"),
-        ("curriculum_stage", "INTEGER NOT NULL"),
-        ("epsilon", "REAL NOT NULL"),
-        ("intrinsic_weight", "REAL NOT NULL"),
-        ("recording_reason", "TEXT NOT NULL"),
-        ("file_size_bytes", "INTEGER"),
-        ("compressed_size_bytes", "INTEGER"),
-    ),
 }
 _EXPECTED_COLUMNS = {
     table: tuple(
@@ -325,6 +302,8 @@ def test_detected_external_change_refuses_real_open_and_preserves_injected_state
 
 def test_all_fresh_tables_match_full_trusted_column_specification(tmp_path: Path) -> None:
     with DemoDatabase(tmp_path / "fresh.db") as db:
+        tables = {row[0] for row in db.conn.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        assert tables == set(_EXPECTED_COLUMNS), "The fresh schema holds exactly the trusted tables (no legacy recording table)"
         for table, expected in _EXPECTED_COLUMNS.items():
             assert tuple(tuple(row) for row in db.conn.execute(f'PRAGMA table_xinfo("{table}")')) == expected
 

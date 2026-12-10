@@ -271,6 +271,9 @@ def test_ordinary_two_episode_files_index_sql_and_tb_match_actual_eligible_ledge
         assert payload["metadata"] == queued["metadata"]
         assert payload["steps"] == queued["steps"]
         _assert_payload_ledger(payload, run.ticks, run.runner.env.action_ids)
+        # The level has no temporal mechanics, so frames carry no clock or progress, not 00:00 / 0% (#104).
+        assert not run.runner.env.enable_temporal_mechanics
+        assert all(frame["time_of_day"] is None and frame["interaction_progress"] is None for frame in payload["steps"])
         # The runner records its own level's arena (the two-size probe covers a non-8x8 level).
         assert payload["metadata"]["substrate"]["sizes"] == [axis.size for axis in run.runner.level.arena.arena.axes] == [8, 8]
         observed = [item for item in run.ticks if item["episode"] == episode]
@@ -393,7 +396,6 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
     finally:
         await server.shutdown()
         assert server.replay_manager is not None
-        assert server._qvalue_log_file is None
 
 
 @pytest.mark.asyncio
@@ -486,20 +488,18 @@ def _publish_replay_copy(run: PersistedRun, root: Path, compressed: bytes, metad
     target.write_bytes(compressed)
     db_path = root / "demo.db"
     with DemoDatabase(db_path) as database:
-        with database.recording_publication(run_id=run_id, episode_id=0, lane=0, legacy=False) as generation:
+        with database.recording_publication(run_id=run_id, episode_id=0, lane=0) as generation:
             database.insert_scoped_recording(
                 run_id=run_id,
                 lane=0,
                 sequence=run.recordings[0]["sequence"],
                 generation=generation,
                 file_path=str(relative),
-                legacy_file_path=None,
                 codec="lz4",
                 file_sha256=hashlib.sha256(compressed).hexdigest(),
                 frame_count=metadata["survival_steps"],
                 final_done=bool(run.recordings[0]["final_done"]),
                 metadata=EpisodeMetadata(**metadata),
-                legacy=False,
                 reason="periodic",
                 file_size=len(lz4.frame.decompress(compressed)),
                 compressed_size=len(compressed),

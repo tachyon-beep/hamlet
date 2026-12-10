@@ -285,7 +285,8 @@ def test_viewer_exits_with_its_parent(tmp_path):
     parent = (
         "import os, sys\n"
         "from townlet.demo.inference_worker import InferenceSession\n"
-        f"session = InferenceSession({str(tmp_path / 'checkpoints')!r}, {str(pack)!r}, {LEVEL!r}, 1, 0, {str(tmp_path / 'run.db')!r})\n"
+        f"session = InferenceSession({str(tmp_path / 'checkpoints')!r}, {str(pack)!r}, {LEVEL!r}, 1, 0, {str(tmp_path / 'run.db')!r},\n"
+        "    host='127.0.0.1', extra_origins=())\n"
         "session.start()\n"
         "print(session.process.pid, flush=True)\n"
         "session.wait_ready(600)\n"

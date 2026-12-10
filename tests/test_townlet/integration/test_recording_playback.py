@@ -4,6 +4,7 @@ Tests for playback system.
 Tests loading and replaying recorded episodes through the inference server.
 """
 
+import json
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
@@ -12,6 +13,7 @@ import lz4.frame
 import msgpack
 
 from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.environment.reward_ledger import derive_composition
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
 
@@ -91,21 +93,15 @@ class TestReplayLoading:
             file_path = recordings_dir / "episode_000100.msgpack.lz4"
             file_path.write_bytes(compressed)
 
-            # Insert into database
-            db.insert_recording(
-                episode_id=100,
-                file_path=str(file_path.relative_to(tmpdir_path)),
-                metadata=metadata,
-                reason="periodic_100",
-                file_size=len(serialized),
-                compressed_size=len(compressed),
-            )
+            # Publish through the scoped recording index
+            index_fixture(db, file_path, root=tmpdir_path, run_id="replay-test", lane=0, reason="periodic")
 
             # Query and verify
-            recording = db.get_recording(100)
+            recording = db.get_scoped_recording(run_id="replay-test", episode_id=100, lane=0)
             assert recording is not None
             assert recording["episode_id"] == 100
-            assert recording["survival_steps"] == 50
+            assert recording["frame_count"] == 50
+            assert json.loads(recording["metadata_json"])["survival_steps"] == 50
 
             # Close database to prevent resource warnings
             db.close()

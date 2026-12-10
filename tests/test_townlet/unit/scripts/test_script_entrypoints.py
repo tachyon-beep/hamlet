@@ -70,3 +70,44 @@ def test_run_demo_forwards_explicit_rewind(tmp_path, monkeypatch):
     assert result.value.code == 0
     assert received["rewind_to_sequence"] == 3
     assert received["metrics_db"] == metrics and received["checkpoint_dir"] == str(checkpoints)
+
+
+def test_run_demo_serves_the_viewer_on_loopback_unless_told_otherwise(tmp_path, monkeypatch):
+    """#111: the training launcher keeps the viewer on loopback; widening host or origins is explicit."""
+    import json
+    from types import SimpleNamespace
+
+    import pytest
+
+    from scripts import run_demo
+
+    roster = tmp_path / "roster.json"
+    roster.write_text(json.dumps({"schema": "world-roster-v1", "world_ids": ["cli-world"]}))
+    required = [
+        "run_demo.py",
+        "--world-roster",
+        str(roster),
+        "--config",
+        str(ROOT / "configs/test/effects_smoke"),
+        "--level",
+        "L0_effects",
+        "--inference-port",
+        "8766",
+    ]
+    received: list[dict] = []
+
+    def server(**kwargs):
+        received.append(kwargs)
+        return SimpleNamespace(start=lambda: None)
+
+    monkeypatch.setattr(run_demo, "UnifiedServer", server)
+    monkeypatch.setattr(run_demo.signal, "signal", lambda *_: None)
+    for argv in (required, [*required, "--inference-host", "0.0.0.0", "--inference-allow-origin", "http://viewer.lan:5173"]):
+        monkeypatch.setattr(sys, "argv", argv)
+        with pytest.raises(SystemExit) as result:
+            run_demo.main()
+        assert result.value.code == 0
+    assert [(kwargs["inference_host"], kwargs["inference_extra_origins"]) for kwargs in received] == [
+        ("127.0.0.1", ()),
+        ("0.0.0.0", ("http://viewer.lan:5173",)),
+    ]

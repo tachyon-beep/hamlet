@@ -3,7 +3,7 @@
 from pathlib import PurePosixPath
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 
 class RunIdentityConfig(BaseModel):
@@ -15,11 +15,13 @@ class RunIdentityConfig(BaseModel):
 
 
 class RecordingPeriodicCriterionConfig(BaseModel):
-    """Record every episode whose id is a multiple of ``interval`` while ``enabled``."""
+    """Record every episode whose id is a multiple of ``interval``.
+
+    Enabling the recorder is the only switch: an enabled recorder always selects by its criterion.
+    """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    enabled: StrictBool = Field(description="Select episodes periodically.")
     interval: StrictInt = Field(gt=0, description="Record episodes whose id is a multiple of this interval.")
 
 
@@ -41,6 +43,10 @@ class RecordingConfig(BaseModel):
     max_queue_size: int = Field(gt=0, description="Queue size for recording writer.")
     compression: Literal["lz4", "none"] = Field(description="Encoding for recorded MessagePack episodes.")
     criteria: RecordingCriteriaConfig | None = Field(description="Episode selection criteria; required when recording is enabled.")
+    lane: StrictInt = Field(
+        ge=0,
+        description="The world of the batch whose episodes are recorded: its index in the run's world roster (< run.identity.worlds).",
+    )
 
     @field_validator("output_dir")
     @classmethod
@@ -85,3 +91,14 @@ class RunConfig(BaseModel):
 
     identity: RunIdentityConfig
     envelope: RunEnvelopeConfig
+
+    @model_validator(mode="after")
+    def validate_recorded_lane_is_a_world(self) -> RunConfig:
+        """The recorded lane names one of the run's worlds."""
+        recording = self.envelope.recording
+        if recording is not None and recording.lane >= self.identity.worlds:
+            raise ValueError(
+                f"run.envelope.recording.lane {recording.lane} is not a world of this run "
+                f"(run.identity.worlds is {self.identity.worlds}; lanes are 0..{self.identity.worlds - 1})"
+            )
+        return self

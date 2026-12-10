@@ -87,6 +87,7 @@ def _append_recording_typo(pack: Path) -> range:
         "      max_queue_size: 1000",
         "      compression: lz4",
         "      criteria: null",
+        "      lane: 0",
         "      typo_key_that_should_refuse: 1",
     ]
     lines[anchor : anchor + 1] = patch

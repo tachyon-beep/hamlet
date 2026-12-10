@@ -25,7 +25,7 @@ from townlet.recording.receipts import LEGACY_RECORDING_RUN, RecordingPublicatio
 from townlet.training.episode import CompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
 
-DEMO_SCHEMA_VERSION = 8  # Episode terminal identity.
+DEMO_SCHEMA_VERSION = 9  # The legacy episode_recordings table is deleted.
 CHECKPOINT_FRONTIER_KEY = "checkpoint_frontier"
 RUN_SINK_ENVELOPE_KEY = "run_sink_envelope"
 DEMO_FAMILY_SUFFIXES = ("", "-wal", "-shm", "-journal")
@@ -213,11 +213,8 @@ def _validate_recording_row(row, *, require_current_metadata: bool):
         type(row[key]) is not int or row[key] < 0 for key in ("index_id", "episode_id", "lane", "sequence", "generation", "frame_count")
     ):
         raise ValueError("Recording index has an invalid integer identity/count")
-    if row["run_id"] == LEGACY_RECORDING_RUN:
-        if row["lane"] != 0 or row["generation"] <= 0:
-            raise ValueError("Legacy recording history requires lane zero and a positive generation")
-    elif row["generation"] != 0:
-        raise ValueError("Scoped recording history requires generation zero")
+    if row["generation"] != 0:
+        raise ValueError("Recording history requires generation zero")
     if not isinstance(row["recording_reason"], str) or not row["recording_reason"]:
         raise ValueError("Recording index requires a selection reason")
     for key in ("file_size_bytes", "compressed_size_bytes"):
@@ -290,26 +287,6 @@ DEMO_TABLE_COLUMNS = {
         ("novelty_value", "REAL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
-    "episode_recordings": (
-        ("episode_id", "INTEGER PRIMARY KEY"),
-        ("file_path", "TEXT NOT NULL"),
-        ("timestamp", "REAL NOT NULL"),
-        ("survival_steps", "INTEGER NOT NULL"),
-        ("completion_reason", "TEXT NOT NULL"),
-        ("terminal_id", "TEXT"),
-        ("terminal_outcome", "TEXT"),
-        ("total_reward", "REAL NOT NULL"),
-        ("extrinsic_reward", "REAL NOT NULL"),
-        ("intrinsic_reward", "REAL NOT NULL"),
-        ("shaping_reward", "REAL NOT NULL"),
-        ("composition_reward", "REAL NOT NULL"),
-        ("curriculum_stage", "INTEGER NOT NULL"),
-        ("epsilon", "REAL NOT NULL"),
-        ("intrinsic_weight", "REAL NOT NULL"),
-        ("recording_reason", "TEXT NOT NULL"),
-        ("file_size_bytes", "INTEGER"),
-        ("compressed_size_bytes", "INTEGER"),
-    ),
 }
 DEMO_EXPECTED_COLUMNS: dict[str, tuple[Column, ...]] = {
     table: tuple(
@@ -364,29 +341,6 @@ DEMO_SCHEMA_DDL = """
                 value TEXT NOT NULL
             );
 
-            CREATE TABLE episode_recordings (
-                episode_id INTEGER PRIMARY KEY,
-                file_path TEXT NOT NULL,
-                timestamp REAL NOT NULL,
-                survival_steps INTEGER NOT NULL,
-                completion_reason TEXT NOT NULL,
-                terminal_id TEXT,
-                terminal_outcome TEXT,
-                total_reward REAL NOT NULL,
-                extrinsic_reward REAL NOT NULL,
-                intrinsic_reward REAL NOT NULL,
-                shaping_reward REAL NOT NULL,
-                composition_reward REAL NOT NULL,
-                curriculum_stage INTEGER NOT NULL,
-                epsilon REAL NOT NULL,
-                intrinsic_weight REAL NOT NULL,
-                recording_reason TEXT NOT NULL,
-                file_size_bytes INTEGER,
-                compressed_size_bytes INTEGER
-            );
-            CREATE INDEX idx_recordings_stage ON episode_recordings(curriculum_stage);
-            CREATE INDEX idx_recordings_reason ON episode_recordings(recording_reason);
-            CREATE INDEX idx_recordings_reward ON episode_recordings(total_reward);
         """
 
 
@@ -500,7 +454,7 @@ def _discard_unbound_index(path: Path) -> None:
         member.unlink(missing_ok=True)
 
 
-_METRIC_EPISODE_TABLES = ("affordance_visits", "position_heatmap", "episode_recordings", "episodes")
+_METRIC_EPISODE_TABLES = ("affordance_visits", "position_heatmap", "episodes")
 _OWNED_BATCH_CUT = "substr(key,1,?)=? AND CAST(substr(key,?) AS INTEGER)>=?"
 
 
@@ -718,8 +672,10 @@ def _live_reader(path: Path) -> Iterator[sqlite3.Connection]:
             raise ValueError("Live WAL family changed identity during observation")
 
 
-def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int) -> list[dict[str, Any]]:
+def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None) -> list[dict[str, Any]]:
     """Read one admitted recording index without opening a writable sink.
+
+    ``lane=None`` reads every lane the run recorded.
 
     Stopped families are copied and fingerprinted. Live observation requires
     existing SQLite WAL families and pins read transactions while validating ownership.
@@ -728,7 +684,7 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int) -> lis
     """
     metrics = Path(metrics_path).absolute()
     live = Path(str(metrics) + "-wal").exists()
-    query = "SELECT * FROM recordings WHERE run_id=? AND lane=? ORDER BY episode_id,generation,index_id"
+    query = "SELECT * FROM recordings WHERE run_id=?1 AND (?2 IS NULL OR lane=?2) ORDER BY lane,episode_id,generation,index_id"
 
     def selected(connection: sqlite3.Connection, binding: dict[str, str]) -> list[dict[str, Any]]:
         _inspect_recording_connection(connection, binding, require_current_metadata=False)
@@ -1171,130 +1127,6 @@ class DemoDatabase:
         """
         raise NotImplementedError("Position heatmap retrieval will be implemented in Task 5.")
 
-    @_locked
-    def insert_recording(
-        self,
-        episode_id: int,
-        file_path: str,
-        metadata,  # EpisodeMetadata type hint would require import
-        reason: str,
-        file_size: int,
-        compressed_size: int,
-    ):
-        """Insert recording metadata into database.
-
-        Args:
-            episode_id: Episode number
-            file_path: Path to recording file
-            metadata: EpisodeMetadata instance
-            reason: Recording reason (e.g., 'periodic', 'stage_transition')
-            file_size: Uncompressed file size in bytes
-            compressed_size: Compressed file size in bytes
-
-        Raises:
-            RuntimeError: If database connection is closed
-        """
-        self._ensure_open()
-        self.conn.execute(
-            """INSERT OR REPLACE INTO episode_recordings
-               (episode_id, file_path, timestamp, survival_steps, completion_reason, terminal_id, terminal_outcome, total_reward,
-                extrinsic_reward, intrinsic_reward, shaping_reward, composition_reward, curriculum_stage, epsilon,
-                intrinsic_weight, recording_reason, file_size_bytes, compressed_size_bytes)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                episode_id,
-                file_path,
-                metadata.timestamp,
-                metadata.survival_steps,
-                metadata.completion_reason,
-                metadata.terminal_id,
-                metadata.terminal_outcome,
-                metadata.total_reward,
-                metadata.extrinsic_reward,
-                metadata.intrinsic_reward,
-                metadata.shaping_reward,
-                metadata.composition_reward,
-                metadata.curriculum_stage,
-                metadata.epsilon,
-                metadata.intrinsic_weight,
-                reason,
-                file_size,
-                compressed_size,
-            ),
-        )
-        self.conn.commit()
-
-    @_locked
-    def get_recording(self, episode_id: int) -> dict[str, Any] | None:
-        """Get recording metadata by episode_id.
-
-        Args:
-            episode_id: Episode number
-
-        Returns:
-            Recording metadata dict or None if not found
-
-        Raises:
-            RuntimeError: If database connection is closed
-        """
-        self._ensure_open()
-        cursor = self.conn.execute(
-            "SELECT * FROM episode_recordings WHERE episode_id = ?",
-            (episode_id,),
-        )
-        row = cursor.fetchone()
-        return dict(row) if row else None
-
-    @_locked
-    def list_recordings(
-        self,
-        stage: int | None = None,
-        reason: str | None = None,
-        min_reward: float | None = None,
-        max_reward: float | None = None,
-        limit: int = 100,
-    ) -> list[dict[str, Any]]:
-        """List recordings with optional filters.
-
-        Args:
-            stage: Filter by curriculum stage
-            reason: Filter by recording reason
-            min_reward: Filter by minimum total reward
-            max_reward: Filter by maximum total reward
-            limit: Maximum number of recordings to return
-
-        Returns:
-            List of recording metadata dicts, ordered by episode_id DESC
-
-        Raises:
-            RuntimeError: If database connection is closed
-        """
-        self._ensure_open()
-        query = "SELECT * FROM episode_recordings WHERE 1=1"
-        params: list[int | str | float] = []
-
-        if stage is not None:
-            query += " AND curriculum_stage = ?"
-            params.append(stage)
-
-        if reason is not None:
-            query += " AND recording_reason = ?"
-            params.append(reason)
-
-        if min_reward is not None:
-            query += " AND total_reward >= ?"
-            params.append(min_reward)
-
-        if max_reward is not None:
-            query += " AND total_reward <= ?"
-            params.append(max_reward)
-
-        query += " ORDER BY episode_id DESC LIMIT ?"
-        params.append(limit)
-
-        cursor = self.conn.execute(query, params)
-        return [dict(row) for row in cursor.fetchall()]
-
     @property
     def owned_family_paths(self):
         with self._lock:
@@ -1378,32 +1210,24 @@ class DemoDatabase:
             raise
 
     @contextmanager
-    def recording_publication(self, *, run_id: str, episode_id: int, lane: int, legacy: bool) -> Iterator[int]:
+    def recording_publication(self, *, run_id: str, episode_id: int, lane: int) -> Iterator[int]:
         with self._lock:
             try:
                 if not isinstance(run_id, str) or not run_id or type(episode_id) is not int or episode_id < 0:
                     raise ValueError("Recording publication requires exact run and episode identity")
-                if type(lane) is not int or lane < 0 or type(legacy) is not bool or legacy != (run_id == LEGACY_RECORDING_RUN):
-                    raise ValueError("Recording publication requires a valid lane and visibility role")
-                if legacy and lane != 0:
-                    raise ValueError("Legacy publication requires lane zero")
+                if run_id == LEGACY_RECORDING_RUN:
+                    raise ValueError("Recording publication cannot use the reserved run identity")
+                if type(lane) is not int or lane < 0:
+                    raise ValueError("Recording publication requires a valid lane")
                 connection = self._ensure_recording_index()
-                if legacy:
-                    maximum = connection.execute(
-                        "SELECT MAX(generation) FROM recordings WHERE run_id=? AND episode_id=? AND lane=?", (run_id, episode_id, lane)
-                    ).fetchone()[0]
-                    generation = 1
-                    if maximum is not None:
-                        generation = maximum + 1
-                else:
-                    generation = 0
-                    if (
-                        connection.execute(
-                            "SELECT index_id FROM recordings WHERE run_id=? AND episode_id=? AND lane=?", (run_id, episode_id, lane)
-                        ).fetchone()
-                        is not None
-                    ):
-                        raise ValueError("Scoped recording identity already has an immutable publication")
+                generation = 0
+                if (
+                    connection.execute(
+                        "SELECT index_id FROM recordings WHERE run_id=? AND episode_id=? AND lane=?", (run_id, episode_id, lane)
+                    ).fetchone()
+                    is not None
+                ):
+                    raise ValueError("Scoped recording identity already has an immutable publication")
             except Exception as error:
                 raise RecordingPublicationError(
                     phase="admission",
@@ -1432,27 +1256,24 @@ class DemoDatabase:
         sequence,
         generation,
         file_path,
-        legacy_file_path,
         file_sha256,
         codec,
         frame_count,
         final_done,
         metadata,
-        legacy,
         reason,
         file_size,
         compressed_size,
     ):
-        """Commit a qualified immutable row; legacy capture also retains its old index.
+        """Commit a qualified immutable row to the recording index.
 
-        Two SQLite families cannot promise cross-file WAL atomicity. Success is
-        returned only after both required commits and readback. Any partial
+        Success is returned only after the commit and its readback. A failed
         commit is an explicit recorder failure whose run/ticket/path remain
         available for reconciliation; it is never downgraded to file-only.
         """
         self._ensure_open()
-        if type(legacy) is not bool or legacy != (run_id == LEGACY_RECORDING_RUN) or (legacy and lane != 0):
-            raise ValueError("Recording scope does not match its legacy visibility role")
+        if run_id == LEGACY_RECORDING_RUN:
+            raise ValueError("Recording publication cannot use the reserved run identity")
         row = {
             "index_id": 0,
             "run_id": run_id,
@@ -1479,69 +1300,18 @@ class DemoDatabase:
             "metadata_json": json.dumps(asdict(metadata), sort_keys=True, separators=(",", ":"), allow_nan=False),
         }
         _validate_recording_row(row, require_current_metadata=True)
-        if legacy:
-            if (
-                not isinstance(legacy_file_path, str)
-                or not legacy_file_path
-                or Path(legacy_file_path).is_absolute()
-                or ".." in Path(legacy_file_path).parts
-            ):
-                raise ValueError("Legacy publication requires its explicit original relative alias locator")
-        elif legacy_file_path is not None:
-            raise ValueError("Scoped publication cannot supply a legacy alias locator")
         if self.conn.in_transaction:
             raise RuntimeError("Recording commit cannot take ownership of a pending metric transaction")
         connection = self._ensure_recording_index()
         identity = (run_id, metadata.episode_id, lane, generation)
         if self._publication_stack and self._publication_stack[-1] != identity:
             raise ValueError("Recording insertion differs from its enclosing publication context")
-        if legacy:
-            maximum = connection.execute(
-                "SELECT MAX(generation) FROM recordings WHERE run_id=? AND episode_id=? AND lane=?", (run_id, metadata.episode_id, lane)
-            ).fetchone()[0]
-            expected_generation = 1
-            if maximum is not None:
-                expected_generation = maximum + 1
-            if generation != expected_generation:
-                raise ValueError("Legacy generation differs from the next committed history generation")
         columns = tuple(key for key in row if key != "index_id")
-        legacy_row = None
-        phase = "canonical"
-        canonical_state = index_state = "not_attempted"
+        phase = "index"
+        index_state = "not_attempted"
         index_id = None
         try:
-            if legacy:
-                canonical_state = "unconfirmed"
-                legacy_row = {
-                    "episode_id": metadata.episode_id,
-                    "file_path": legacy_file_path,
-                    "timestamp": metadata.timestamp,
-                    "survival_steps": metadata.survival_steps,
-                    "completion_reason": metadata.completion_reason,
-                    "terminal_id": metadata.terminal_id,
-                    "terminal_outcome": metadata.terminal_outcome,
-                    "total_reward": metadata.total_reward,
-                    "extrinsic_reward": metadata.extrinsic_reward,
-                    "intrinsic_reward": metadata.intrinsic_reward,
-                    "shaping_reward": metadata.shaping_reward,
-                    "composition_reward": metadata.composition_reward,
-                    "curriculum_stage": metadata.curriculum_stage,
-                    "epsilon": metadata.epsilon,
-                    "intrinsic_weight": metadata.intrinsic_weight,
-                    "recording_reason": reason,
-                    "file_size_bytes": file_size,
-                    "compressed_size_bytes": compressed_size,
-                }
-                self.conn.execute(
-                    f"INSERT OR REPLACE INTO episode_recordings ({','.join(legacy_row)}) VALUES ({','.join('?' for _ in legacy_row)})",
-                    tuple(legacy_row.values()),
-                )
-                self.conn.commit()
-                canonical = self.conn.execute("SELECT * FROM episode_recordings WHERE episode_id=?", (metadata.episode_id,)).fetchone()
-                if canonical is None or dict(canonical) != legacy_row:
-                    raise RuntimeError("Committed canonical recording readback differs from publication metadata")
-                canonical_state = "confirmed"
-            phase, index_state = "index", "unconfirmed"
+            index_state = "unconfirmed"
             cursor = connection.execute(
                 f"INSERT INTO recordings ({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})",
                 tuple(row[key] for key in columns),
@@ -1573,7 +1343,7 @@ class DemoDatabase:
                 generation=generation,
                 index_id=index_id,
                 alias_state="not_attempted",
-                canonical_state=canonical_state,
+                canonical_state="not_attempted",
                 index_state=index_state,
             ) from error
         return index_id

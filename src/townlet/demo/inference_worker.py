@@ -14,7 +14,7 @@ import logging
 import multiprocessing
 import os
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from multiprocessing.connection import Connection
 from multiprocessing.process import BaseProcess
 from pathlib import Path
@@ -29,9 +29,14 @@ def serve_live_viewer(
     total_episodes: int,
     port: int,
     source_db_path: Path,
+    host: str,
+    extra_origins: Sequence[str],
     on_ready: Callable[[int], None],
 ) -> None:
-    """Build and serve the viewer in this process; call ``on_ready`` with the bound port once it listens."""
+    """Build and serve the viewer on ``host``; call ``on_ready`` with the bound port once it listens.
+
+    ``extra_origins`` are browser origins allowed by CORS besides the frontend dev server's.
+    """
     import uvicorn
 
     from townlet.demo.live_inference import LiveInferenceServer
@@ -48,8 +53,9 @@ def serve_live_viewer(
         world_roster=source_run.world_roster,
         source_run_id=source_run.run_id,
         source_db_path=source_db_path,
+        extra_origins=extra_origins,
     )
-    server = uvicorn.Server(uvicorn.Config(viewer.app, host="0.0.0.0", port=port, log_level="warning"))
+    server = uvicorn.Server(uvicorn.Config(viewer.app, host=host, port=port, log_level="warning"))
 
     async def serve() -> None:
         serving = asyncio.create_task(server.serve())
@@ -65,7 +71,7 @@ def serve_live_viewer(
     asyncio.run(serve())
 
 
-def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, Path]) -> None:
+def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, Path, str, tuple[str, ...]]) -> None:
     def exit_with_parent() -> None:
         try:
             connection.recv()
@@ -84,8 +90,28 @@ def _child_main(connection: Connection, args: tuple[Path, Path, str, int, int, P
 class InferenceSession:
     """Parent handle on one spawned viewer child: ``start``, ``wait_ready``, ``close``."""
 
-    def __init__(self, checkpoint_dir: Path, config_dir: Path, level_name: str, total_episodes: int, port: int, source_db_path: Path):
-        self._args = (Path(checkpoint_dir), Path(config_dir), level_name, total_episodes, port, Path(source_db_path))
+    def __init__(
+        self,
+        checkpoint_dir: Path,
+        config_dir: Path,
+        level_name: str,
+        total_episodes: int,
+        port: int,
+        source_db_path: Path,
+        *,
+        host: str,
+        extra_origins: Sequence[str],
+    ):
+        self._args = (
+            Path(checkpoint_dir),
+            Path(config_dir),
+            level_name,
+            total_episodes,
+            port,
+            Path(source_db_path),
+            host,
+            tuple(extra_origins),
+        )
         self.process: BaseProcess | None = None
         self._connection: Connection | None = None
         self._closed = False

@@ -7,7 +7,6 @@ import os
 import shutil
 import signal
 import sqlite3
-import threading
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
@@ -49,8 +48,9 @@ def _pack(tmp_path, family, *, recording=False, declared=20, interval=2):
             "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 1000,
+            "lane": 0,
             "compression": "lz4",
-            "criteria": {"periodic": {"enabled": True, "interval": 1}},
+            "criteria": {"periodic": {"interval": 1}},
         }
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
     path = level / "learner.yaml"
@@ -331,33 +331,23 @@ def test_second_writer_is_refused(tmp_path, monkeypatch):
     pack = _pack(tmp_path, "feedforward")
     runner = _runner(pack, tmp_path / "run", 2)
     contender = _runner(pack, tmp_path / "run", 2)
-    active, finish = threading.Event(), threading.Event()
     run = runner._run_training
-    errors = []
+    refused = []
 
+    # The contender runs from inside the held run, where both writer locks are
+    # held by construction: no thread, no timed wait. flock is per open file
+    # description, so the same process is refused exactly as another would be.
     def hold():
-        active.set()
-        assert finish.wait(15)
-        run()
-
-    def drive():
-        try:
-            runner.run()
-        except BaseException as error:
-            errors.append(error)
-
-    monkeypatch.setattr(runner, "_run_training", hold)
-    thread = threading.Thread(target=drive)
-    thread.start()
-    try:
-        assert active.wait(15)
         with contender, pytest.raises(BlockingIOError, match=f"pid {os.getpid()}"):
             contender.run()
-    finally:
-        finish.set()
-        thread.join(30)
-    assert not thread.is_alive()
-    assert not errors
+        refused.append(True)
+        run()
+
+    monkeypatch.setattr(runner, "_run_training", hold)
+    with runner:
+        runner.run()
+    assert refused == [True]
+    assert runner.current_episode == 2
 
 
 def _output_tree(root):
