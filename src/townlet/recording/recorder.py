@@ -23,7 +23,6 @@ from townlet.recording.data_structures import (
     validate_recording_episode,
 )
 from townlet.recording.receipts import (
-    LEGACY_RECORDING_RUN,
     RecordingDrainError,
     RecordingPublicationError,
     RecordingReceipt,
@@ -62,8 +61,8 @@ class EpisodeRecorder:
     """
 
     def __init__(self, config: RecordingConfig, output_dir: Path, database, curriculum, *, run_id, lane, locator_root):
-        if not isinstance(run_id, str) or not run_id or run_id == LEGACY_RECORDING_RUN:
-            raise ValueError("A recorder requires a nonempty, nonreserved exact run ID")
+        if not isinstance(run_id, str) or not run_id:
+            raise ValueError("A recorder requires a nonempty exact run ID")
         if type(lane) is not int or lane < 0:
             raise ValueError("Recording lane must be a nonnegative integer")
         self.config, self.database, self.curriculum = config, database, curriculum
@@ -352,10 +351,7 @@ class RecordingWriter:
                     phase="admission",
                     cause=error,
                     path=self._publication_path,
-                    legacy_alias_path=None,
-                    generation=None,
                     index_id=None,
-                    alias_state="not_attempted",
                     canonical_state="not_attempted",
                     index_state="not_attempted",
                 )
@@ -380,12 +376,12 @@ class RecordingWriter:
 
     def _write_episode(self, metadata: EpisodeMetadata):
         phase = "admission"
-        generation, index_id = None, None
+        index_id = None
         canonical_state = index_state = "not_attempted"
         try:
             with ExitStack() as guards:
                 if self.database is not None:
-                    generation = guards.enter_context(
+                    guards.enter_context(
                         self.database.recording_publication(run_id=self.run_id, episode_id=metadata.episode_id, lane=self.lane)
                     )
                 phase = "artifact"
@@ -405,7 +401,6 @@ class RecordingWriter:
                         run_id=self.run_id,
                         lane=self.lane,
                         sequence=self._end_sequence,
-                        generation=generation,
                         file_path=str(final_path.relative_to(self.recordings_root)),
                         file_sha256=hashlib.sha256(compressed).hexdigest(),
                         codec=self.codec.value,
@@ -439,18 +434,13 @@ class RecordingWriter:
                 # A cleanup group must remain whole: its primary observations
                 # are retained without discarding any publication/release cause.
                 canonical_state, index_state = observation.canonical_state, observation.index_state
-                if observation.generation is not None:
-                    generation = observation.generation
                 if observation.index_id is not None:
                     index_id = observation.index_id
             raise RecordingPublicationError(
                 phase=phase,
                 cause=cause,
                 path=self._publication_path,
-                legacy_alias_path=None,
-                generation=generation,
                 index_id=index_id,
-                alias_state="not_attempted",
                 canonical_state=canonical_state,
                 index_state=index_state,
             ) from error

@@ -7,39 +7,41 @@ Below, `RUN_ID` is the training run ID and `RECORDINGS_ROOT` is that run's check
 
 ### 1. Start Inference Server with Replay Support
 
-Replay mode has no command-line flag. Start the viewer from Python with `run_server`, passing a
-database and a recordings directory. The paths below follow the run layout in
-[UNIFIED_SERVER_USAGE.md](UNIFIED_SERVER_USAGE.md):
+Replay needs no extra flag. Every viewer launch names the run's metrics database
+(`--source-db` for `python -m townlet.demo.live_inference`; `run_demo.py` and the unified server
+pass their own). That database records where the run's recordings live: its run sink binding
+admits the run's recording roots, and the recording index locates every recording relative to the
+run's checkpoint namespace (`checkpoints/run-<digest>/`). A run trained with
+`run.envelope.recording` enabled is therefore replayable from any launch that serves it:
 
-```python
-from townlet.demo.live_inference import run_server
-
-run_server(
-    "runs/l1-demo/checkpoints",  # checkpoint root (live inference mode)
-    port=8766,
-    step_delay=0.2,  # 5 steps/sec
-    config_dir="configs/default_curriculum",
-    level_name="L1_full_observability",
-    source_db_path="runs/l1-demo/metrics.db",
-    db_path="runs/l1-demo/metrics.db",  # enables replay
-    recordings_dir="runs/l1-demo/checkpoints/run-<digest>",  # checkpoint run namespace
-)
+```bash
+python -m townlet.demo.live_inference \
+    --checkpoint-dir runs/l1-demo/checkpoints \
+    --source-db runs/l1-demo/metrics.db \
+    --config configs/default_curriculum --level L1_full_observability
 ```
 
-For recordings made during training, `recordings_dir` is the run's checkpoint namespace
-(`checkpoints/run-<digest>/`), wherever the recording sink was configured to write.
+Every admitted root shares that one base, so the list covers recordings from every root the run
+has written to (a resumed run may have moved `output_dir`).
 
 ### 2. Connect Frontend
 
 ```bash
 cd frontend
 npm run dev
-# Open http://localhost:5173
+# Open http://127.0.0.1:5173 (the dev server listens on loopback only)
 ```
+
+The viewer's **Recordings** panel lists the served run's recordings, loads one, steps or plays
+it, and returns to live inference with **Exit replay**.
 
 ## WebSocket Protocol
 
 ### List Available Recordings
+
+The list covers every lane the served run recorded (a run records the world declared by
+`run.envelope.recording.lane`; a resumed run may have recorded another), newest episode first.
+Each row carries its `run_id` and `lane`.
 
 ```javascript
 // Request
@@ -50,7 +52,7 @@ npm run dev
     "reason": "periodic", // Optional: filter by recording reason
     "min_reward": 100.0,      // Optional: minimum reward
     "max_reward": 500.0,      // Optional: maximum reward
-    "limit": 50               // Optional: max results (default 100)
+    "limit": 50               // Optional: max results, a positive integer (default 100)
   }
 }
 
@@ -59,6 +61,8 @@ npm run dev
   "type": "recordings_list",
   "recordings": [
     {
+      "run_id": "run-…",
+      "lane": 0,
       "episode_id": 100,
       "survival_steps": 50,
       "total_reward": 123.4,
@@ -76,16 +80,24 @@ npm run dev
 
 ### Load Replay
 
+A recording is selected by run, lane and episode, as a `recordings_list` row names them. All
+three are required. The viewer replays only the run it serves; a lane the run never recorded is
+refused with a message naming the lanes it did record.
+
 ```javascript
 // Request
 {
   "command": "load_replay",
+  "run_id": "run-…",
+  "lane": 0,
   "episode_id": 100
 }
 
 // Response
 {
   "type": "replay_loaded",
+  "run_id": "run-…",
+  "lane": 0,
   "episode_id": 100,
   "metadata": {
     "survival_steps": 50,
@@ -98,6 +110,10 @@ npm run dev
 ```
 
 ### Playback Controls
+
+The frame on screen is the replay's current step. `step` advances one frame and shows it;
+`play` advances one frame per step delay. Stepping or playing past the last frame sends
+`replay_finished`; `reset` returns to the first frame.
 
 ```javascript
 // Play
@@ -247,6 +263,8 @@ ws.send(JSON.stringify({
 // 2. Load specific episode
 ws.send(JSON.stringify({
   command: "load_replay",
+  run_id: row.run_id,  // from a recordings_list row
+  lane: row.lane,
   episode_id: 500
 }));
 
@@ -267,6 +285,8 @@ ws.send(JSON.stringify({
 // Load episode 100
 ws.send(JSON.stringify({
   command: "load_replay",
+  run_id: row.run_id,  // from a recordings_list row
+  lane: row.lane,
   episode_id: 100
 }));
 
@@ -278,6 +298,8 @@ ws.send(JSON.stringify({
 // Later, load episode 200 for comparison
 ws.send(JSON.stringify({
   command: "load_replay",
+  run_id: row.run_id,  // from a recordings_list row
+  lane: row.lane,
   episode_id: 200
 }));
 ```
@@ -304,9 +326,12 @@ ws.send(JSON.stringify({
   `metadata.substrate`, the full description of the recorded level. It
   includes walls and axis order for grids and direction and magnitude bins for
   continuous 2-D movement. Grid coordinates are integers and continuous
-  coordinates preserve the runtime's float32 values. `metadata.meter_names`
-  follows the compiled meter index. Video export draws rank-2 grid recordings,
-  including walls, and labels their bars with those names.
+  coordinates preserve the runtime's float32 values.
+- Recording format 7 stores the agent state roster: `metadata.state_names` lists
+  the stored agent-scope variables in declaration order, and `metadata.state_bounds`
+  gives each one's bounds (null when unbounded); each frame's `state` follows that
+  order. Video export draws rank-2 grid recordings, including walls; a bounded
+  variable is drawn as a bar spanning its bounds, an unbounded one as its value.
 - Listing, replay and video export refuse formats 4 and older. The live server
   replays a recording only when its full substrate description matches the
   served arena. Rank-2 grids are drawn, aspatial recordings show meters without
@@ -337,14 +362,15 @@ The inference server supports two modes:
 1. **Live Inference Mode** (default): Runs agent on latest checkpoint
 2. **Replay Mode**: Streams recorded episodes
 
-Loading a replay (`load_replay`) pauses live inference and enters replay mode. The
-`refresh_checkpoint` command returns the server to live inference: it loads the latest
-checkpoint if a newer one exists, otherwise it keeps the installed one. It then unloads the
-replay and broadcasts `mode_changed`. Live inference stays paused until a client sends `play`.
+Loading a replay (`load_replay`) pauses live inference, lets an open live episode finish, and
+enters replay mode. Two commands return the server to live inference. `leave_replay` unloads the
+replay. `refresh_checkpoint` also loads the latest checkpoint if a newer one exists, otherwise it
+keeps the installed one. Either way the server broadcasts `mode_changed` and resumes playing live
+inference. `leave_replay` outside replay mode is an error.
 
 ```javascript
 // Request
-{ "command": "refresh_checkpoint" }
+{ "command": "leave_replay" }   // or { "command": "refresh_checkpoint" }
 
 // Broadcast (preceded by model_loaded when a newer checkpoint was installed)
 {
@@ -358,18 +384,20 @@ replay and broadcasts `mode_changed`. Live inference stays paused until a client
 The live `connected` message reports the current `mode`.
 
 A command the server cannot accept (an unknown `command`, a missing or empty `command`, invalid
-arguments, a frame that is not a JSON object) is answered on the same connection with
+arguments, a binary frame, a frame that is not a JSON object) is answered on the same connection with
 `{"type": "error", "command": <the command or null>, "message": ...}`. The connection stays open.
 
 ## Troubleshooting
 
-### "Replay not available (no database)"
+### "Replay is not available"
 
-The server was started without `db_path` and `recordings_dir`. Restart it with both (see Quick Start).
+The message says why. Either the viewer was built without the run's metrics database (pass
+`--source-db`), or the run bound no recording root because it was trained without
+`run.envelope.recording`.
 
-### "Recording not found"
+### "Run … recorded no episodes on lane …"
 
-Episode wasn't recorded or database is stale. List recordings to see available episodes:
+The run recorded other lanes; the message names them. List recordings to see what was recorded:
 
 ```javascript
 ws.send(JSON.stringify({
@@ -426,13 +454,10 @@ ws.send(JSON.stringify({
 
 ## Frontend Integration
 
-The existing Vue frontend automatically handles replay mode:
-
-- Grid visualization shows walls, agent position, and affordances
-- Meters display agent state
-- Q-values shown if recorded
-- Temporal mechanics (day/night cycle, interaction progress) displayed
-- **No code changes needed** - replay uses same state_update format!
+The Vue frontend's **Recordings** panel drives this protocol: it lists recordings (run, lane,
+episode, steps, reward, reason), loads one, steps, plays, pauses or restarts it, and leaves replay.
+Replay frames use the live `state_update` format, so the existing grid, meters, Q-values and
+temporal displays render them unchanged.
 
 ## Performance
 

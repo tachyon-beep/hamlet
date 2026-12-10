@@ -12,7 +12,7 @@ from tests.test_townlet.regressions.bac.test_exploration_routing import IDS, _pa
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.inference_worker import serve_live_viewer
 from townlet.demo.live_inference import LiveInferenceServer
-from townlet.demo.run_identity import admit_training_run, read_training_run, run_identity_path
+from townlet.demo.run_identity import publish_training_run, read_training_run, run_identity_path, stage_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.training.checkpoint_utils import load_checkpoint_for_mode, persist_checkpoint_digest
 from townlet.training.load_modes import publications, run_directory, select_latest_checkpoint
@@ -158,12 +158,22 @@ def test_run_admission_is_atomic_and_read_only_for_viewers(tmp_path):
         read_training_run(db)
     assert not db.parent.exists()
     roster = WorldRosterDeclaration(IDS)
+
+    def stage_and_publish(_):
+        run = stage_training_run(db, world_roster=roster)
+        try:
+            publish_training_run(db, run)
+        except ValueError as error:  # A racing publisher won; this stage must not overwrite it.
+            assert "declaration changed" in str(error)
+            return None
+        return run
+
     with ThreadPoolExecutor(max_workers=4) as pool:
-        records = list(pool.map(lambda _: admit_training_run(db, world_roster=roster), range(8)))
-    assert len({record.run_id for record in records}) == 1
+        records = [record for record in pool.map(stage_and_publish, range(8)) if record is not None]
+    assert records and len({record.run_id for record in records}) == 1
     assert read_training_run(db) == records[0]
     stamp = run_identity_path(db).read_bytes()
     with pytest.raises(ValueError, match="roster"):
-        admit_training_run(db, world_roster=WorldRosterDeclaration(tuple(reversed(IDS))))
+        stage_training_run(db, world_roster=WorldRosterDeclaration(tuple(reversed(IDS))))
     assert run_identity_path(db).read_bytes() == stamp
     assert not db.exists()

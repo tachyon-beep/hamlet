@@ -79,6 +79,7 @@ from townlet.training.load_modes import (
     select_latest_checkpoint,
 )
 from townlet.training.native_rng import NativeRNGState
+from townlet.training.telemetry import DriveTelemetry, EpisodeScalars, EpisodeTelemetry, episode_scalars
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
 from townlet.universe.compiled import CompiledUniverse
 
@@ -107,6 +108,10 @@ class _EpisodePrefix:
     clocks: ClockLedger
     survival_by_agent: Mapping[str, int]
     td_observation: tuple[int, float] | None
+    # The population's immutable telemetry value as of this prefix (a reference, not a copy).
+    telemetry: EpisodeTelemetry
+    # The runner's per-term drive sums over this prefix's ticks (immutable).
+    drive: DriveTelemetry
 
 
 def _raise_with_secondary_failure(primary: BaseException, secondary: BaseException) -> NoReturn:
@@ -312,6 +317,7 @@ class DemoRunner:
         self._committed_checkpoint_sequence: int | None = None
         self._loaded_model: _LoadedModel | None = None
         self._final_checkpoint_episode: int | None = None
+        self._last_episode_scalars: EpisodeScalars | None = None
 
         self.training_run: TrainingRun
         self.on_outputs_preflight: Callable[[], None] | None = None
@@ -1238,7 +1244,10 @@ class DemoRunner:
             assert self.population is not None
             self.population.runtime_registry.record_owned_batch(value, survival_by_agent=prefix.survival_by_agent)
 
-        for publish in (self.db.insert_owned_batch, record_tensorboard, record_registry):
+        def record_telemetry(value: OwnedSinkBatch) -> None:
+            self._publish_episode_telemetry(prefix, participating=tuple(lane.lane_index for lane in value.lanes))
+
+        for publish in (self.db.insert_owned_batch, record_tensorboard, record_registry, record_telemetry):
             try:
                 publish(batch)
             except BaseException as error:
@@ -1247,6 +1256,27 @@ class DemoRunner:
             _raise_with_secondary_failure(failures[0], BaseExceptionGroup("Other owned batch sink failures", failures[1:]))
         if failures:
             raise failures[0]
+
+    def _publish_episode_telemetry(self, prefix: _EpisodePrefix, *, participating: tuple[int, ...]) -> None:
+        """Publish the BAC telemetry the prefix saw, in one device read."""
+        assert self.population is not None
+        lanes = torch.zeros(self.population.num_agents, dtype=torch.bool)
+        lanes[list(participating)] = True
+        scalars = episode_scalars(prefix.telemetry, prefix.drive, participating_lanes=lanes)
+        for event in prefix.native_outcomes:
+            agent_id = self.population.agent_ids[event.outcome.agent_idx]
+            # The softmax entropy of the policy's Q at the lane's last eligible predecessor.
+            scalars.by_episode[f"{agent_id}/Episode/Policy_Entropy"] = event.policy_entropy
+        self._last_episode_scalars = scalars
+        # TODO(extension: telemetry-sql-sink): TensorBoard is the only sink; a queryable one (a SQL
+        # table beside the owned batch) is wanted once parsing event files becomes painful. Keep
+        # `episode_scalars` the single read and these tag names stable so a second sink is additive.
+        self.tb_logger.log_episode_telemetry(
+            scalars=scalars,
+            episode=self.current_episode,
+            optimizer_updates=prefix.clocks.optimizer_updates,
+            predictor_minibatches=prefix.clocks.predictor_consumed_minibatches,
+        )
 
     def _lane_rewards(self, prefix: _EpisodePrefix, lane: int) -> tuple[float, float, float, float, float]:
         event = next((outcome for outcome in prefix.native_outcomes if outcome.outcome.agent_idx == lane), None)
@@ -1523,7 +1553,6 @@ class DemoRunner:
             device=device,
             obs_dim=obs_dim,
             action_dim=action_dim,
-            tb_logger=None,
             learner_config=level.learner,
             run_config=run,
             brain_config=level.brain,
@@ -1599,7 +1628,6 @@ class DemoRunner:
         effective_telemetry = encode_effective_telemetry(level, policy, level_name=self.level_name, hparams=self.hparams)
         self._truncate_training_outputs(terminal_status=None)
         self._open_training_outputs()
-        self.population.tb_logger = self.tb_logger
 
         # Initialize episode recorder if enabled.
         if self._recording_output is not None:
@@ -1706,6 +1734,16 @@ class DemoRunner:
                 confirmed_completions: list[EpisodeCompletion | None] = [None] * num_agents
                 native_outcomes: dict[int, LaneOutcome] = {}
                 alive_agents = torch.ones(num_agents, dtype=torch.bool, device=self.env.device)
+                reward_program = level.reward_program
+                drive = DriveTelemetry.empty(
+                    term_ids=tuple(term.id for term in reward_program.terms),
+                    term_ledgers=tuple(term.ledger for term in reward_program.terms),
+                    term_kinds=tuple(term.kind for term in reward_program.terms),
+                    potential_ids=tuple(term.id for term in reward_program.potentials),
+                    curiosity=reward_program.intrinsic != "none",
+                    num_agents=num_agents,
+                    device=self.env.device,
+                )
 
                 shutdown_cut = False
                 for step in range(max_steps):
@@ -1743,6 +1781,15 @@ class DemoRunner:
                     active_on_entry = agent_state.info["active_on_entry"]
                     components = agent_state.info["reward_components"]
                     episode_intrinsic_scales = torch.where(active_on_entry, components["runtime_intrinsic_scale"], episode_intrinsic_scales)
+                    reward_terms = agent_state.info["reward_terms"]
+                    drive = drive.record(
+                        eligible=active_on_entry,
+                        contributions=reward_terms["terms"],
+                        fired=reward_terms["fired"],
+                        potentials=reward_terms["potentials"],
+                        intrinsic_weight=agent_state.info["intrinsic_weight"],
+                        novelty=components["provider_intrinsic_raw"],
+                    )
                     batch_episode_steps += 1
                     episode_live_agent_transitions += int(active_on_entry.sum().item())
 
@@ -1801,6 +1848,8 @@ class DemoRunner:
                         clocks=clocks,
                         survival_by_agent=MappingProxyType({}),
                         td_observation=td_observation,
+                        telemetry=self.population.episode_telemetry,
+                        drive=drive,
                     )
                     registry = self.population.runtime_registry
                     # The registry publishes survival on native ending. During a live lane
@@ -1925,7 +1974,8 @@ class DemoRunner:
                         ),
                     )
                     raise
-                prefix = replace(prefix, clocks=self.population.clock_ledger)
+                self.population.finish_episode_telemetry()
+                prefix = replace(prefix, clocks=self.population.clock_ledger, telemetry=self.population.episode_telemetry)
                 stages, epsilon_value = initial_stages, entry_epsilon
                 display = stages, epsilon_value
                 owned_attempted = True
@@ -1969,15 +2019,6 @@ class DemoRunner:
                     affordance_transitions={from_aff: dict(to_affs) for from_aff, to_affs in affordance_transitions[0].items()},
                     observation_schema_hash=level.observation_schema_hash,
                 )
-
-                # Phase 2 - Training metrics (if training occurred this episode)
-                training_metrics = self.population.get_training_metrics()
-                if prefix.td_observation is not None and prefix.td_observation[0] == prefix.clocks.optimizer_updates:
-                    self.tb_logger.log_training_step(
-                        step=prefix.td_observation[0],
-                        td_error=prefix.td_observation[1],
-                        loss=training_metrics["loss"],
-                    )
 
                 # Phase 3 - Meter dynamics and affordance usage
                 # Columns of the registry's agent state roster (stored agent scalars, declaration order)
@@ -2064,10 +2105,11 @@ class DemoRunner:
                         f"Composition: {composition_reward:.2f}"
                     )
                     logger.info(f"Exploration:    ε: {epsilon_value:.3f} | Intrinsic Weight: {intrinsic_weight_value:.3f}")
-                    if training_metrics["training_step"] > 0:
+                    learner = self._last_episode_scalars.by_update_clock if self._last_episode_scalars is not None else {}
+                    if training_metrics["training_step"] > 0 and "Learner/Loss_Mean" in learner:
                         logger.info(
                             f"Training:       Steps: {training_metrics['training_step']} | "
-                            f"Loss: {training_metrics['loss']:.4f} | TD Error: {training_metrics['td_error']:.4f}"
+                            f"Loss: {learner['Learner/Loss_Mean']:.4f} | TD Error: {learner['Learner/TD_Abs_Mean']:.4f}"
                         )
                     if final_meter_values:
                         # Build dynamic meter summary (supports variable meter counts)

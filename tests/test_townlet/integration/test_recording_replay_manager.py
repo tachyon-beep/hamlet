@@ -538,7 +538,6 @@ class TestReplayManager:
 
             replay.reset()
             assert replay.get_current_step_index() == 0
-            assert replay.playing is False
             # Close database to prevent resource warnings
             db.close()
 
@@ -836,8 +835,7 @@ def test_invalid_recording_refuses_before_installing_replay_state(tmp_path: Path
         replay = ReplayManager(db, tmp_path, run_id="replay-test", lane=0)
         assert replay.load_episode(7)
         replay.seek(1)
-        replay.playing = True
-        installed = (replay.episode_id, replay.metadata, replay.steps, replay.affordances, replay.current_step_index, replay.playing)
+        installed = (replay.episode_id, replay.metadata, replay.steps, replay.affordances, replay.current_step_index)
         _invalidate_recording(payload, control)
         serialized = msgpack.packb(payload, use_bin_type=True)
         compressed = lz4.frame.compress(serialized)
@@ -857,5 +855,4 @@ def test_invalid_recording_refuses_before_installing_replay_state(tmp_path: Path
             replay.steps,
             replay.affordances,
             replay.current_step_index,
-            replay.playing,
         ) == installed

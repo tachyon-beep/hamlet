@@ -494,9 +494,6 @@ class TestDatabaseDefensiveChecks:
             )
 
         with pytest.raises(RuntimeError, match="Database connection is closed"):
-            db.get_latest_episodes()
-
-        with pytest.raises(RuntimeError, match="Database connection is closed"):
             db.set_system_state("test_key", "test_value")
 
         with pytest.raises(RuntimeError, match="Database connection is closed"):

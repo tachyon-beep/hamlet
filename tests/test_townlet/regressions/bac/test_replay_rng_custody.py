@@ -1125,9 +1125,10 @@ def test_peer_retirement_across_replay_restore(factory, route, monkeypatch):
             prepared = destination.prepare_serialized(state, expected_obs_dim=None, lineage=None)
             destination.load_prepared(prepared, lineage=None)
     else:
+        # The peer is an unrelated participant: its retirement between prepare and install does not stale
+        # the destination's own prepared token.
         prepared = destination.prepare_serialized(state, expected_obs_dim=None, lineage=None)
-        with pytest.raises(ValueError, match="membership changed"):
-            destination.load_prepared(prepared, lineage=None)
+        destination.load_prepared(prepared, lineage=None)
     gc.collect()
     assert reference() is None
     _assert_same_transport(state, destination.serialize())

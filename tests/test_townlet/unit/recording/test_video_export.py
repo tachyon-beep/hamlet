@@ -22,6 +22,7 @@ import numpy as np
 import pytest
 
 from tests.test_townlet.utils.builders import make_recording_grid
+from tests.test_townlet.utils.demo_db import recording_index_path
 
 
 @pytest.fixture(autouse=True)
@@ -766,7 +767,7 @@ def test_real_format_four_row_refuses_with_version_diagnostic(tmp_path, caplog, 
     artifact.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
     with DemoDatabase(metrics) as db:
         index_fixture(db, artifact, root=tmp_path, run_id=run_id, lane=0, reason="periodic")
-        index = db.owned_family_paths[1]
+        index = recording_index_path(db)
 
     # Format 4 used the same index DDL, but stored grid_extent instead of substrate and meter_names.
     payload["version"] = 4

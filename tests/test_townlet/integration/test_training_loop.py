@@ -17,6 +17,13 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 
 
+def _last_update_loss(population) -> float:
+    """The loss of the population's last optimizer update in this batch episode (episode telemetry)."""
+    learner = population.episode_telemetry.learner
+    assert learner.last is not None, "the batch episode made no optimizer update"
+    return float(learner.last[learner.fields.index("loss")])
+
+
 def _learner(tmp_path, *, recurrent=False):
     pack = copy_authored_config(tmp_path / "learner", lifespan=16, num_agents=2)
     level = pack / "levels" / LEVEL_NAME / "learner.yaml"
@@ -70,7 +77,7 @@ class TestMaskedLossIntegration:
                 _episode(parent, batch, ticks=3)
         assert pop.training_step_counter > 0
         assert any(mask.any() and not mask.all() for mask in masks)
-        assert torch.isfinite(torch.tensor([pop.last_loss, pop.last_td_error])).all()
+        assert torch.isfinite(torch.tensor([_last_update_loss(pop), pop.last_td_error])).all()
 
     def test_action_masking_enforced_in_q_values(self, tmp_path):
         parent = _learner(tmp_path)
@@ -166,4 +173,5 @@ class TestMultiEpisodeTraining:
             final = pop.q_network(probe)
         assert pop.training_step_counter > 0
         assert torch.isfinite(final).all() and not torch.allclose(initial, final)
-        assert pop.last_q_values_mean is not None and pop.last_loss is not None
+        learner = pop.episode_telemetry.learner
+        assert learner.last is not None and torch.isfinite(learner.last).all()

@@ -192,33 +192,3 @@ export function formatReward(reward, decimals = 1) {
   const formatted = reward.toFixed(decimals)
   return reward > 0 ? `+${formatted}` : formatted
 }
-
-/**
- * Format number with commas for readability
- * @param {number} num - Number to format
- * @returns {string} Formatted number with commas
- */
-export function formatNumber(num) {
-  return num.toLocaleString('en-US')
-}
-
-/**
- * Format training metric with appropriate precision
- * @param {number} value - Metric value
- * @param {string} type - Metric type ('reward', 'length', 'loss', 'epsilon')
- * @returns {string} Formatted metric
- */
-export function formatTrainingMetric(value, type) {
-  switch (type) {
-    case 'reward':
-      return value.toFixed(2)
-    case 'length':
-      return value.toFixed(1)
-    case 'loss':
-      return value.toFixed(4)
-    case 'epsilon':
-      return value.toFixed(3)
-    default:
-      return value.toString()
-  }
-}

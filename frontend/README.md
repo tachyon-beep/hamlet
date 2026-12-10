@@ -8,8 +8,7 @@ connects over WebSocket to a Townlet inference server and shows:
 - the agent's meters, rendered from the metadata the server sends for the compiled universe
   (bounds, lethal limits, cascades) rather than from meter names;
 - per-step and projected reward, time of day on temporal levels, and interaction progress;
-- training telemetry: novelty heatmap, intrinsic reward, survival trend, action and
-  affordance usage, critical events and per-episode death certificates.
+- action and affordance usage, critical events and per-episode death certificates.
 
 ## Prerequisites
 
@@ -26,9 +25,8 @@ npm ci
 npm run dev
 ```
 
-The dev server listens on port 5173 on all interfaces (`vite.config.js`), so open
-<http://localhost:5173>. When the viewer is opened from another machine it still works: it
-connects to the host that served the page.
+The dev server listens on port 5173 on loopback only (`vite.config.js`), like the backend it
+talks to, so open <http://127.0.0.1:5173>. It connects to the host that served the page.
 
 ## Connecting to the backend
 
@@ -61,6 +59,12 @@ uv run python -m townlet.demo.live_inference \
 
 `--port` defaults to 8766. `--step-delay` (seconds between steps, default 0.2) and `--episodes`
 are optional.
+
+**Replaying recorded episodes.** The **Recordings** panel lists the served run's recorded episodes
+(lane, episode, steps, reward), loads one, plays, pauses, steps or restarts it, and **Exit replay**
+returns to live inference. Any backend above serves the recordings of a run trained with
+`run.envelope.recording` enabled; the run's metrics database tells it where they are. See
+[the replay guide](../docs/manual/REPLAY_USAGE.md).
 
 ## npm scripts
 

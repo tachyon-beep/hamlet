@@ -20,6 +20,7 @@ from tests.test_townlet._fixtures.declaration_docs import editable_level_documen
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack, prioritize_level
+from tests.test_townlet.utils.demo_db import latest_episodes, owned_batch
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -291,11 +292,11 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
     import msgpack
     from tensorboard.compat.proto.types_pb2 import DT_DOUBLE
 
+    from tests.test_townlet.helpers.reward_ledger import reconcile
     from tests.test_townlet.regressions.test_episode_lane_sinks import chart_value, events_for
     from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.database import DemoDatabase
     from townlet.demo.runner import DemoRunner
-    from townlet.environment.reward_ledger import reconcile
 
     def drive(d: dict[str, Any]) -> None:
         # 2**24 + x rounds to 2**24 in float32 for 0 <= x <= 1, so the delivered reward drops the intrinsic term.
@@ -472,7 +473,7 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
     assert caught.value is interruption
     assert caught.value.__cause__ is None
     with DemoDatabase(db) as reopened:
-        (episode,) = reopened.get_latest_episodes()
+        (episode,) = latest_episodes(reopened, limit=100)
     assert episode["completion_reason"] == "shutdown"
     assert episode["survival_time"] == 100
     assert episode["total_reward"] == 100 * torch.tensor(0.1).item()
@@ -541,7 +542,7 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
     ) as runner:
         runner.run()
     with DemoDatabase(db_path) as database:
-        (row,) = database.get_latest_episodes()
+        (row,) = latest_episodes(database, limit=100)
         (recording,) = database.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0)
     frame = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / recording["file_path"]).read_bytes()), raw=False)["steps"][0]
     assert frame["composition_reward"] == -1.0  # The stored frame uses the exact scalar ledger.
@@ -645,7 +646,7 @@ def test_reward_cancellation_keeps_replay_and_all_episode_sinks_exactly_equal(re
         runner.run()
 
     with DemoDatabase(runner.db_path) as database:
-        (episode,) = database.get_latest_episodes()
+        (episode,) = latest_episodes(database, limit=100)
         (recording,) = database.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0)
     decoded = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / recording["file_path"]).read_bytes()), raw=False)
     steps = decoded["steps"]
@@ -698,8 +699,8 @@ def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs
     assert runner.current_episode == 0
     with DemoDatabase(runner.db_path) as database:
         assert database.get_system_state("training_status") == "failed"
-        assert database.get_latest_episodes() == []
-        assert database.get_owned_batch(0) is None
+        assert latest_episodes(database, limit=100) == []
+        assert owned_batch(database, 0) is None
         assert database.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0) == []
     assert runner.recorder is not None
     assert not list(runner.recorder.output_dir.rglob("*.lz4"))
@@ -708,7 +709,8 @@ def test_nonfinite_reward_fails_run_without_committing_open_episode(recorded_vfs
     assert select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id) is None
     tags = events_for(runner).Tags()
     assert not tags["scalars"]
-    assert not any(tag.startswith("Owned/Batch") or "/Episode/" in tag or "/Rewards/" in tag for tag in tags["tensors"])
+    telemetry = ("Owned/Batch", "Drive/", "Learner/", "Brain/", "Replay/", "Curiosity/")
+    assert not any(tag.startswith(telemetry) or "/Episode/" in tag for tag in tags["tensors"])
 
 
 @pytest.mark.asyncio

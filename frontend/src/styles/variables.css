@@ -84,7 +84,6 @@
   /* Z-index */
   --z-index-base: 1;
   --z-index-dropdown: 10;
-  --z-index-tooltip: 50;
   --z-index-modal: 100;
   --z-index-toast: 1000;
 

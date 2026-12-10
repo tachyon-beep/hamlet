@@ -6,8 +6,6 @@ from contextlib import contextmanager
 from unittest.mock import Mock, patch
 
 import pytest
-import torch
-import torch.nn as nn
 from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64
 from tensorboard.util.tensor_util import make_ndarray
 
@@ -22,12 +20,16 @@ def logger_with_writer(temp_dir, *, auto_close: bool = True, **logger_kwargs):
         writer = Mock()
         writer_cls.return_value = writer
         log_dir = logger_kwargs.pop("log_dir", temp_dir)
+        logger_kwargs.setdefault("flush_every", 10)
         logger = TensorBoardLogger(segment=0, log_dir=log_dir, **logger_kwargs)
         try:
             yield logger, writer, writer_cls
         finally:
             if auto_close:
                 logger.close()
+
+
+_DISPLAY = {"curriculum_stage": 1, "epsilon": 0.0, "intrinsic_weight": 0.0, "agent_id": "agent_0"}
 
 
 def _chart_writes(writer):
@@ -53,17 +55,15 @@ def test_logger_initialization_creates_directory(temp_test_dir):
 
 
 def test_logger_initialization_respects_custom_flags(temp_test_dir):
-    with logger_with_writer(
-        temp_test_dir,
-        flush_every=20,
-        log_gradients=True,
-        log_histograms=False,
-    ) as (logger, _, _):
+    with logger_with_writer(temp_test_dir, flush_every=20) as (logger, _, _):
         assert logger.flush_every == 20
-        assert logger.log_gradients is True
-        assert logger.log_histograms is False
         assert logger.episodes_logged == 0
-        assert logger.last_flush_episode == 0
+
+
+@pytest.mark.parametrize("flush_every", [0, -1, 1.5, True])
+def test_logger_refuses_a_flush_interval_that_is_not_a_positive_integer(temp_test_dir, flush_every):
+    with pytest.raises(ValueError, match="flush_every"), logger_with_writer(temp_test_dir, flush_every=flush_every):
+        pass
 
 
 @pytest.mark.parametrize(
@@ -81,6 +81,10 @@ def test_log_episode_intrinsic_ratio(temp_test_dir, total_reward, intrinsic_rewa
             extrinsic_reward=total_reward - intrinsic_reward,
             shaping_reward=0.0,
             composition_reward=0.0,
+            curriculum_stage=1,
+            epsilon=0.0,
+            intrinsic_weight=0.0,
+            agent_id="agent_0",
         )
 
     ratio_calls = [(step, dtype, value) for tag, step, dtype, value in _chart_writes(writer) if tag.endswith("/Intrinsic_Ratio")]
@@ -98,6 +102,10 @@ def test_log_episode_triggers_auto_flush(temp_test_dir):
             intrinsic_reward=0.0,
             shaping_reward=0.0,
             composition_reward=0.0,
+            curriculum_stage=1,
+            epsilon=0.0,
+            intrinsic_weight=0.0,
+            agent_id="agent_0",
         )
         assert writer.flush.call_count == 0
         logger.log_episode(
@@ -108,6 +116,10 @@ def test_log_episode_triggers_auto_flush(temp_test_dir):
             intrinsic_reward=0.0,
             shaping_reward=0.0,
             composition_reward=0.0,
+            curriculum_stage=1,
+            epsilon=0.0,
+            intrinsic_weight=0.0,
+            agent_id="agent_0",
         )
         writer.flush.assert_called_once()
         logger.close()
@@ -152,18 +164,6 @@ def test_log_curriculum_transitions_handles_add_text(temp_test_dir, has_add_text
         assert not any("Transition" in call[0][0] for call in writer.add_scalar.call_args_list if len(call[0]) > 0)
 
 
-@pytest.mark.parametrize("has_optimizer", [True, False], ids=["with_optimizer", "without_optimizer"])
-def test_log_network_stats_learning_rate_branch(temp_test_dir, has_optimizer):
-    with logger_with_writer(temp_test_dir, log_histograms=True) as (logger, writer, _):
-        q_network = nn.Sequential(nn.Linear(10, 5))
-        optimizer = torch.optim.Adam(q_network.parameters(), lr=0.00025) if has_optimizer else None
-
-        logger.log_network_stats(episode=7, q_network=q_network, optimizer=optimizer)
-
-    lr_calls = [call for call in writer.add_scalar.call_args_list if "Learning_Rate" in call[0][0]]
-    assert bool(lr_calls) is has_optimizer
-
-
 def test_log_multi_agent_episode_counts_agents(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, _, _):
         logger.log_multi_agent_episode(
@@ -178,6 +178,9 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
                     "intrinsic_reward": 1.0,
                     "shaping_reward": 1.0,
                     "composition_reward": 0.0,
+                    "curriculum_stage": 0,
+                    "epsilon": 0.0,
+                    "intrinsic_weight": 0.0,
                 },
                 {
                     "agent_id": "agent_1",
@@ -188,6 +191,9 @@ def test_log_multi_agent_episode_counts_agents(temp_test_dir):
                     "intrinsic_reward": 2.0,
                     "shaping_reward": 0.0,
                     "composition_reward": 0.0,
+                    "curriculum_stage": 0,
+                    "epsilon": 0.0,
+                    "intrinsic_weight": 0.0,
                 },
             ],
         )
@@ -300,32 +306,16 @@ def test_canonical_episode_includes_the_delivery_residual_and_emits_zero_shaping
         assert shaping == ("lane-0/Episode/Shaping_Reward", 3, DT_DOUBLE, 0.0)
 
 
-def test_log_training_step_logs_histograms(temp_test_dir):
-    with logger_with_writer(temp_test_dir, log_histograms=True) as (logger, writer, _):
-        q_values = torch.tensor([1.0, 2.0, 3.0])
-        logger.log_training_step(step=1000, td_error=0.5, q_values=q_values, loss=0.3, rnd_prediction_error=0.1)
-        assert writer.add_histogram.call_count == 1
-        scalar_tags = {call[0][0] for call in writer.add_scalar.call_args_list}
-        for suffix in ("Training/TD_Error", "Training/Loss", "Training/RND_Error", "Training/Q_Mean", "Training/Q_Std"):
-            assert any(tag.endswith(suffix) for tag in scalar_tags)
-
-
 def test_log_meters_emits_expected_scalars(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_state(episode=10, step=5, state={"health": 0.8, "energy": 0.6})
+        logger.log_state(episode=10, step=5, state={"health": 0.8, "energy": 0.6}, agent_id="agent_0")
     assert len(writer.add_scalar.call_args_list) == 2
 
 
 def test_log_affordance_usage_logs_each_entry(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_affordance_usage(episode=3, affordance_counts={"Bed": 4, "Shower": 2})
+        logger.log_affordance_usage(episode=3, affordance_counts={"Bed": 4, "Shower": 2}, agent_id="agent_0")
     assert len(writer.add_scalar.call_args_list) == 2
-
-
-def test_log_custom_metric_delegates_to_writer(temp_test_dir):
-    with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_custom_metric(tag="Debug/Test", value=12.34, step=500)
-    writer.add_scalar.assert_called_once_with("agent_0/Debug/Test", 12.34, 500)
 
 
 def test_flush_invokes_writer_flush(temp_test_dir):
@@ -348,36 +338,16 @@ def test_context_manager_closes_logger(temp_test_dir):
         writer_cls.return_value = writer
         from townlet.training.tensorboard_logger import TensorBoardLogger
 
-        with TensorBoardLogger(segment=0, log_dir=temp_test_dir) as logger:
+        with TensorBoardLogger(segment=0, log_dir=temp_test_dir, flush_every=10) as logger:
             assert logger is not None
 
         assert writer.flush.call_count >= 1
         writer.close.assert_called_once()
 
 
-def test_log_network_stats_with_gradients(temp_test_dir):
-    with logger_with_writer(temp_test_dir, log_gradients=True) as (logger, writer, _):
-        q_network = nn.Sequential(nn.Linear(4, 2))
-        data = torch.randn(3, 4)
-        q_network(data).sum().backward()
-        logger.log_network_stats(episode=9, q_network=q_network)
-
-    grad_calls = [call for call in writer.add_scalar.call_args_list if "Gradients/Total_Norm" in call[0][0]]
-    assert len(grad_calls) == 1
-
-
-def test_log_network_stats_early_return_when_disabled(temp_test_dir):
-    with logger_with_writer(temp_test_dir, log_histograms=False, log_gradients=False) as (logger, writer, _):
-        q_network = nn.Sequential(nn.Linear(4, 2))
-        logger.log_network_stats(episode=9, q_network=q_network)
-
-    assert writer.add_scalar.call_count == 0
-    assert writer.add_histogram.call_count == 0
-
-
 def test_log_episode_requires_and_reconciles_composition_before_writing(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        rewards = {"total_reward": 2.0, "extrinsic_reward": 5.0, "intrinsic_reward": 0.0, "shaping_reward": 0.0}
+        rewards = {"total_reward": 2.0, "extrinsic_reward": 5.0, "intrinsic_reward": 0.0, "shaping_reward": 0.0, **_DISPLAY}
         with pytest.raises(ValueError, match="composition"):
             logger.log_episode(episode=1, survival_time=1, composition_reward=0.0, **rewards)
         with pytest.raises(TypeError, match="composition_reward"):
@@ -387,11 +357,27 @@ def test_log_episode_requires_and_reconciles_composition_before_writing(temp_tes
         assert ("agent_0/Episode/Composition_Reward", 1, DT_DOUBLE, -3.0) in _chart_writes(writer)
 
 
-def test_tensorboard_exposes_only_the_production_step_reward_logger():
+def test_tensorboard_has_no_per_tick_or_last_update_training_publishers():
     from townlet.training.tensorboard_logger import TensorBoardLogger
 
-    assert hasattr(TensorBoardLogger, "log_reward_component_means")
-    assert not hasattr(TensorBoardLogger, "log_reward_components")
+    for removed in (
+        "log_reward_component_means",
+        "log_reward_components",
+        "log_training_step",
+        "log_network_stats",
+        "log_custom_metric",
+    ):
+        assert not hasattr(TensorBoardLogger, removed), removed
+
+
+@pytest.mark.parametrize("agent_id", ["", "   "])
+def test_agent_scoped_charts_refuse_an_empty_agent_id(temp_test_dir, agent_id):
+    with logger_with_writer(temp_test_dir) as (logger, writer, _):
+        with pytest.raises(ValueError, match="agent_id"):
+            logger.log_state(episode=1, step=1, state={"energy": 0.5}, agent_id=agent_id)
+        with pytest.raises(ValueError, match="agent_id"):
+            logger.log_affordance_usage(episode=1, affordance_counts={"Bed": 1}, agent_id=agent_id)
+    assert writer.add_scalar.call_count == 0
 
 
 def test_episode_charts_reject_a_wrong_residual_at_cancellation_scale(temp_test_dir):
@@ -415,7 +401,7 @@ def test_segment_rotation_respects_the_episode_boundary(tmp_path):
 
     from townlet.training.tensorboard_logger import TensorBoardLogger
 
-    with TensorBoardLogger(tmp_path, segment=2) as logger:
+    with TensorBoardLogger(tmp_path, segment=2, flush_every=10) as logger:
         logger.begin_episode()
         logger.writer.add_scalar("tick", 7, 7)
         with pytest.raises(RuntimeError, match="open episode"):
@@ -441,7 +427,7 @@ def test_in_stream_hparams_have_no_subrun(tmp_path):
 
     from townlet.training.tensorboard_logger import TensorBoardLogger
 
-    with TensorBoardLogger(tmp_path, segment=0) as logger:
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
         logger.log_in_stream_hparams(hparams={"lr": 0.01}, metrics={"final_reward": 10.0}, step=2)
     [path] = tmp_path.iterdir()
     assert path.is_file()

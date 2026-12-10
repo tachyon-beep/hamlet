@@ -21,7 +21,6 @@ from townlet.recording.data_structures import (
     require_recording_format,
     validate_recording_episode,
 )
-from townlet.recording.receipts import LEGACY_RECORDING_RUN
 
 if TYPE_CHECKING:
     from townlet.demo.database import DemoDatabase
@@ -58,8 +57,6 @@ class ReplayManager:
         """
         if not isinstance(run_id, str) or not run_id or type(lane) is not int or lane < 0:
             raise ValueError("Replay requires a run identity and a nonnegative lane")
-        if run_id == LEGACY_RECORDING_RUN:
-            raise ValueError("Replay cannot select a generation for the reserved run identity")
         self.run_id = run_id
         self.lane = lane
         self.database = database
@@ -75,7 +72,6 @@ class ReplayManager:
         self.steps: list[dict] = []
         self.affordances: dict = {}
         self.current_step_index: int = 0
-        self.playing: bool = False
 
     def _recording_rows(self, *, episode_id: int | None) -> list[dict[str, Any]]:
         if not isinstance(self.database, Path):
@@ -132,7 +128,6 @@ class ReplayManager:
         self.steps = episode_data["steps"]
         self.affordances = episode_data["affordances"]
         self.current_step_index = 0
-        self.playing = False
         logger.info(
             f"Loaded episode {episode_id}: {len(self.steps)} steps, "
             f"survival={self.metadata['survival_steps']}, "
@@ -252,7 +247,6 @@ class ReplayManager:
     def reset(self):
         """Reset replay to beginning."""
         self.current_step_index = 0
-        self.playing = False
 
     def unload(self):
         """Unload current episode and clear state."""
@@ -261,7 +255,6 @@ class ReplayManager:
         self.steps = []
         self.affordances = {}
         self.current_step_index = 0
-        self.playing = False
 
     def list_recordings(
         self,

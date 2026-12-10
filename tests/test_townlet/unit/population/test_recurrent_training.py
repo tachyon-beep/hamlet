@@ -10,6 +10,13 @@ from townlet.population.vectorized import TELEMETRY_SCHEMA_VERSION
 from townlet.training.sequential_replay_buffer import SequentialReplayBuffer
 
 
+def _last_update_loss(population) -> float:
+    """The loss of the population's last optimizer update in this batch episode (episode telemetry)."""
+    learner = population.episode_telemetry.learner
+    assert learner.last is not None, "the batch episode made no optimizer update"
+    return float(learner.last[learner.fields.index("loss")])
+
+
 def _parent(tmp_path, *, worlds=2, sequence=4):
     return make_lane_population(
         tmp_path / "pack",
@@ -95,7 +102,7 @@ class TestRecurrentTraining:
             parent.complete()
         assert isinstance(pop.replay_buffer, SequentialReplayBuffer)
         assert len(pop.replay_buffer) == 16 and pop.training_step_counter > 0
-        assert pop.last_training_step > 0 and torch.isfinite(torch.tensor(pop.last_loss))
+        assert pop.last_training_step > 0 and torch.isfinite(torch.tensor(_last_update_loss(pop)))
 
 
 class TestAdaptiveIntrinsicExplorationIntegration:
@@ -164,5 +171,5 @@ class TestSnapshotAndMetrics:
             _advance(parent, 5)
             parent.complete()
         metrics = parent.population.get_training_metrics()
-        assert {"td_error", "loss", "q_values_mean", "training_step"} <= metrics.keys()
+        assert metrics.keys() == {"td_error", "training_step"}
         assert parent.population.training_step_counter > 0

@@ -19,7 +19,6 @@ def index_fixture(db: DemoDatabase, path: Path, *, root: Path, run_id: str, lane
         run_id=run_id,
         lane=lane,
         sequence=metadata.episode_id,
-        generation=0,
         file_path=str(path.relative_to(root)),
         codec="lz4",
         file_sha256=hashlib.sha256(compressed).hexdigest(),

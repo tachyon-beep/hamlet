@@ -6,7 +6,10 @@ evaluation declaration plus named overrides, through the same serving owner
 the live viewer uses. Each episode is one population reset (recurrent memory fresh once per
 episode), then one decision per tick until every world's episode has ended or the declared
 cap is reached. Under S1 every world is an independent sample, so survival, reward
-components and end reason are reported per world and summarized over all of them.
+components and end reason are reported per world and summarized over all of them. Each
+world's reward is also broken down by drive term id (``reward_terms``): every extrinsic and
+shaping term (potential terms included) from the same per-step term contributions the
+reward program delivered, plus the weighted intrinsic term.
 
 It runs in the calling process and seeds that process's RNG from the view seed: call it
 from its own process (``scripts/evaluate_policy.py``), never beside a trainer. It makes no
@@ -29,7 +32,8 @@ from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.training.checkpoint_utils import load_checkpoint_publication
 
-EVALUATION_SCHEMA = "policy-evaluation-v5"
+# v6: per-world ``reward_terms`` (reward by drive term id) beside ``reward_components``.
+EVALUATION_SCHEMA = "policy-evaluation-v6"
 QUALIFICATION = "measurement of one checkpoint under one declared view; not a learning-quality claim"
 
 
@@ -37,12 +41,15 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
     """One evaluation episode; one record per world."""
     start = server._begin_served_episode()
     env = server.env
-    assert env is not None
+    assert env is not None and server.compiled_universe is not None
+    # The reward program the server is serving: its terms name the per-step term rows.
+    program = server.compiled_universe.get_level(server.level_name).reward_program
     worlds = env.num_agents
     alive = torch.ones(worlds, dtype=torch.bool)
     survival = torch.zeros(worlds, dtype=torch.long)
     reward_rows: list[list[float]] = [[] for _ in range(worlds)]
     component_rows: list[dict[str, list[float]]] = [{} for _ in range(worlds)]
+    term_rows: list[list[list[float]]] = [[[] for _ in program.terms] for _ in range(worlds)]
     try:
         while alive.any() and int(survival.max()) < server.evaluation_view.episode_cap:
             _, _, rewards, dones, info = server._served_decision()
@@ -57,6 +64,10 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
                 readings = values.tolist()
                 for lane in entries:
                     component_rows[lane].setdefault(name, []).append(readings[lane])
+            # The reward program's own per-term contributions for this step ([T, N]).
+            for term, row in enumerate(info["reward_terms"]["terms"].tolist()):
+                for lane in entries:
+                    term_rows[lane][term].append(row[lane])
             alive &= ~dones.detach().cpu().bool()
     finally:
         server._abandon_served_episode()
@@ -66,6 +77,10 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
         total = accumulate(reward_rows[index])
         components = {name: accumulate(values) for name, values in component_rows[index].items()}
         components["composition"] = derive_composition(total, components["extrinsic"], components["intrinsic"], components["shaping"])
+        terms: dict[str, Any] = {"extrinsic": {}, "shaping": {}}
+        for declared, values in zip(program.terms, term_rows[index], strict=True):
+            terms[declared.ledger][declared.id] = accumulate(values)
+        terms["intrinsic"] = components["intrinsic"]
         records.append(
             {
                 "episode": start["episode"],
@@ -75,6 +90,7 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
                 "end_reason": "max_steps" if alive[index] else "done",
                 "total_reward": total,
                 "reward_components": components,
+                "reward_terms": terms,
                 "metric_reward": total if metric == "total" else components[metric],
                 "curriculum_stage": start["telemetry"]["agents"][index]["curriculum_stage"],
             }

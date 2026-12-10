@@ -100,8 +100,8 @@ class TestDatabaseContextManager:
                 # Database should be open inside context
                 assert not db._closed
                 # Verify we can use it
-                episodes = db.get_latest_episodes(limit=10)
-                assert isinstance(episodes, list)
+                db.set_system_state("context", "open")
+                assert db.get_system_state("context") == "open"
 
             # Database should be closed after exiting context
             # Note: We can't check db._closed here since db is out of scope

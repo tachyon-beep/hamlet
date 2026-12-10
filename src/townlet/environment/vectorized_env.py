@@ -592,6 +592,8 @@ class VectorizedHamletEnv:
         self.global_tick: int = 0  # HIGH-01: Track global time independently of agent 0
         self.intrinsic_weights = torch.ones(self.num_agents, dtype=torch.float32, device=self.device)  # Default: 1.0 (full exploration)
         self._last_reward_components: dict[str, torch.Tensor] = {}
+        # Per-term drive telemetry of the last step (RewardStep.terms/fired/potentials); not a ledger.
+        self._last_reward_terms: dict[str, torch.Tensor] = {}
 
         # Items + affordance engine wiring (depends on meters, vfs_registry,
         # effect_manager, command_executor — all set above).
@@ -1586,6 +1588,7 @@ class VectorizedHamletEnv:
             "positions": self.positions.clone(),
             "successful_interactions": successful_interactions,  # {agent_idx: affordance_name}
             "reward_components": self._last_reward_components,  # the drive ledger
+            "reward_terms": self._last_reward_terms,  # per-term telemetry, not part of the ledger
             "intrinsic_weight": self.intrinsic_weights,  # the authored intrinsic weight
             # Effect spawns this step refused at `max_active_effects`, each naming its world.
             "effect_spawn_refusals": (

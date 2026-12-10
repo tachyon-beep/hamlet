@@ -8,6 +8,7 @@ import torch
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 from tensorboard.util.tensor_util import make_ndarray
 
+from tests.test_townlet.utils.demo_db import owned_batch
 from townlet.demo.database import DemoDatabase
 from townlet.population import runtime_registry
 from townlet.training.clock_ledger import ClockLedger
@@ -87,7 +88,7 @@ def test_owned_sink_reconciliation(tmp_path):
         ClockLedger(vector_ticks=5, eligible_transitions=7, optimizer_updates=3, completed_batch_episodes=1),
     )
     log_path = tmp_path / "events"
-    with DemoDatabase(tmp_path / "metrics.db") as db, TensorBoardLogger(log_path, segment=0) as tensorboard:
+    with DemoDatabase(tmp_path / "metrics.db") as db, TensorBoardLogger(log_path, segment=0, flush_every=10) as tensorboard:
         registry.record_owned_batch(batch, survival_by_agent=_registry_survival(registry, len(batch.lanes)))
         db.insert_owned_batch(batch)
         displays = tuple(
@@ -117,7 +118,7 @@ def test_owned_sink_reconciliation(tmp_path):
             )
             for index, (world, survival, reason) in enumerate([(worlds[0], 2, "authored_terminal"), (worlds[1], 5, "budget")])
         ]
-        sql = db.get_owned_batch(0)
+        sql = owned_batch(db, 0)
         tb = _event_payload(events, 0)
         reg = registry.get_owned_batch(0)
         runtime_registry.verify_owned_sink_reconciliation(batch, sql=sql, tensorboard=tb, registry=reg)
@@ -171,14 +172,14 @@ def test_owned_sink_terminal_keeps_confirmed_prefix(tmp_path, status, suffix_rea
         ClockLedger(vector_ticks=2, eligible_transitions=2, completed_batch_episodes=int(native)),
     )
     log_path = tmp_path / "events"
-    with DemoDatabase(tmp_path / "metrics.db") as db, TensorBoardLogger(log_path, segment=0) as tensorboard:
+    with DemoDatabase(tmp_path / "metrics.db") as db, TensorBoardLogger(log_path, segment=0, flush_every=10) as tensorboard:
         for batch in (prefix, suffix):
             registry.record_owned_batch(batch, survival_by_agent=_registry_survival(registry, len(batch.lanes)))
             db.insert_owned_batch(batch)
             tensorboard.log_owned_batch(batch, episode_metrics=None)
             tensorboard.flush()
             number = batch.batch_episode
-            sql = db.get_owned_batch(number)
+            sql = owned_batch(db, number)
             tb = _event_payload(EventAccumulator(str(log_path)).Reload(), number)
             reg = registry.get_owned_batch(number)
             runtime_registry.verify_owned_sink_reconciliation(batch, sql=sql, tensorboard=tb, registry=reg)
@@ -188,7 +189,7 @@ def test_owned_sink_terminal_keeps_confirmed_prefix(tmp_path, status, suffix_rea
         db.close_training(status=status)
         assert db.confirmed_training_status == status
         registry.record_owned_terminal(status=db.confirmed_training_status)
-    with TensorBoardLogger(log_path, segment=0) as terminal_publisher:
+    with TensorBoardLogger(log_path, segment=0, flush_every=10) as terminal_publisher:
         terminal_publisher.log_owned_terminal(status=status, batch_episode=1)
     events = EventAccumulator(str(log_path)).Reload()
     (event,) = events.Tensors("Owned/Terminal_Status/text_summary")
@@ -200,18 +201,15 @@ def test_owned_sink_terminal_keeps_confirmed_prefix(tmp_path, status, suffix_rea
 
 @pytest.mark.parametrize("td_error", [0.5, 1.9999999360571385e38, 5e38], ids=["modest", "large-finite", "wide-finite"])
 def test_x04_td_metric_round_trips_tensorboard(tmp_path, td_error):
-    with TensorBoardLogger(tmp_path, segment=0) as logger:
-        logger.log_training_step(step=3, td_error=td_error)
+    from townlet.training.telemetry import EpisodeScalars
+
+    scalars = EpisodeScalars(by_update_clock={"Learner/TD_Abs_Mean": td_error}, by_predictor_clock={}, by_episode={})
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
+        logger.log_episode_telemetry(scalars=scalars, episode=1, optimizer_updates=3, predictor_minibatches=0)
     events = EventAccumulator(str(tmp_path)).Reload()
-    tag = "agent_0/Training/TD_Error"
-    if tag in events.Tags()["tensors"]:
-        (event,) = events.Tensors(tag)
-        value = make_ndarray(event.tensor_proto).item()
-    else:
-        (event,) = events.Scalars(tag)
-        value = event.value
+    (event,) = events.Tensors("Learner/TD_Abs_Mean")
     assert event.step == 3
-    assert value == pytest.approx(td_error, rel=2e-6)
+    assert make_ndarray(event.tensor_proto).item() == td_error
 
 
 @pytest.mark.parametrize("run_id", [b"byte-id", "\ud800", " "])
@@ -241,7 +239,7 @@ def test_owned_clock_preserves_wide_integer_tensor(tmp_path):
         [("world", 1, True, "checkpoint")],
         ClockLedger(vector_ticks=1, eligible_transitions=1, optimizer_updates=wide),
     )
-    with TensorBoardLogger(tmp_path, segment=0) as logger:
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
         logger.log_owned_batch(batch, episode_metrics=None)
     events = EventAccumulator(str(tmp_path)).Reload()
     (event,) = events.Tensors("Owned/optimizer_updates")
@@ -258,7 +256,7 @@ def test_owned_clock_bounds_reject_before_tensorboard_publication(tmp_path):
         [("world", 1, True, "budget")],
         ClockLedger(vector_ticks=1, eligible_transitions=1, optimizer_updates=1),
     )
-    with TensorBoardLogger(tmp_path, segment=0) as logger:
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
         with pytest.raises(ValueError, match="TensorBoard event step"):
             logger.log_owned_batch(replace(batch, td_optimizer_update=2**63), episode_metrics=None)
     assert not EventAccumulator(str(tmp_path)).Reload().Tags()["tensors"]
@@ -267,7 +265,7 @@ def test_owned_clock_bounds_reject_before_tensorboard_publication(tmp_path):
 def test_owned_episode_projection_refuses_wrong_agent_before_writing(tmp_path):
     batch = _owned_batch(0, [("world", 1, True, "budget")], ClockLedger(vector_ticks=1, eligible_transitions=1))
     wrong = OwnedEpisodeDisplay(agent_id="agent_1", curriculum_stage=2, epsilon=0.125, intrinsic_weight=0.25)
-    with TensorBoardLogger(tmp_path, segment=0) as logger:
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
         with pytest.raises(ValueError, match="agent IDs"):
             logger.log_owned_batch(batch, episode_metrics=(wrong,))
     tags = EventAccumulator(str(tmp_path)).Reload().Tags()
@@ -282,7 +280,7 @@ def test_owned_public_projection_persists_exact_counts_and_wide_rewards(tmp_path
     )
     batch = replace(batch, lanes=(lane,))
     metrics = (OwnedEpisodeDisplay(agent_id="agent_0", curriculum_stage=3, epsilon=0.125, intrinsic_weight=0.25),)
-    with TensorBoardLogger(tmp_path, segment=0) as logger:
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
         logger.log_owned_batch(batch, episode_metrics=metrics)
     events = EventAccumulator(str(tmp_path)).Reload()
     expected = {

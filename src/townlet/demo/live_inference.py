@@ -22,6 +22,7 @@ from townlet.config.exploration_policy import ExplorationRuntime, build_explorat
 from townlet.config.world_roster import WorldRosterDeclaration, validate_world_snapshot
 from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
+from townlet.demo.database import read_recording_roots, read_scoped_recordings
 from townlet.demo.evaluation_view import DecisionStream, EvaluationRunView, ServingCuriosity, configure_policy, resolve_evaluation_view
 from townlet.demo.presentation import build_meter_metadata, presentation_payload
 from townlet.demo.run_identity import read_training_run
@@ -43,7 +44,7 @@ from townlet.training.checkpoint_utils import (
     validate_demo_continuation_fields,
     validate_demo_world_boundary,
 )
-from townlet.training.load_modes import CheckpointRef, check_run_id, load_changed_checkpoint
+from townlet.training.load_modes import CheckpointRef, check_run_id, load_changed_checkpoint, run_directory
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -77,7 +78,17 @@ def _json_kind(value: object) -> str:
         return "a number"
     if isinstance(value, str):
         return "a string"
+    if isinstance(value, dict):
+        return "an object"
     return "an array"
+
+
+def frame_text(message: Mapping[str, Any]) -> str:
+    """The text of one received WebSocket frame, refusing a binary frame."""
+    text = message.get("text")
+    if not isinstance(text, str):
+        raise WebSocketCommandError(None, "WebSocket frames must be text carrying a JSON object; binary frames are not accepted.")
+    return text
 
 
 def parse_command(text: str) -> dict[str, Any]:
@@ -89,6 +100,42 @@ def parse_command(text: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise WebSocketCommandError(None, f"WebSocket payload must be a JSON object, got {_json_kind(data)}.")
     return data
+
+
+def _index_argument(command: str, data: Mapping[str, Any], key: str) -> int:
+    """A required nonnegative integer argument of a replay command."""
+    value = data.get(key)
+    if type(value) is not int or value < 0:
+        raise WebSocketCommandError(command, f"{command} requires a nonnegative integer {key!r}, got {json.dumps(value)}.")
+    return value
+
+
+_RECORDING_FILTERS = ("stage", "reason", "min_reward", "max_reward", "limit")
+
+
+def _recording_filters(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate ``list_recordings`` filters; every filter is optional, and ``limit`` lists 100 rows unless given."""
+    command = "list_recordings"
+    filters = data.get("filters", {})
+    if not isinstance(filters, dict):
+        raise WebSocketCommandError(command, f"list_recordings 'filters' must be an object, got {_json_kind(filters)}.")
+    unknown = sorted(set(filters) - set(_RECORDING_FILTERS))
+    if unknown:
+        raise WebSocketCommandError(command, f"list_recordings has no filter {unknown[0]!r}; filters are {', '.join(_RECORDING_FILTERS)}.")
+    stage, reason = filters.get("stage"), filters.get("reason")
+    if stage is not None and type(stage) is not int:
+        raise WebSocketCommandError(command, f"list_recordings filter 'stage' must be an integer, got {_json_kind(stage)}.")
+    if reason is not None and not isinstance(reason, str):
+        raise WebSocketCommandError(command, f"list_recordings filter 'reason' must be a string, got {_json_kind(reason)}.")
+    for key in ("min_reward", "max_reward"):
+        bound = filters.get(key)
+        if bound is not None and (isinstance(bound, bool) or not isinstance(bound, int | float)):
+            raise WebSocketCommandError(command, f"list_recordings filter {key!r} must be a number, got {_json_kind(bound)}.")
+    limit = filters.get("limit", 100)
+    if type(limit) is not int or limit <= 0:
+        raise WebSocketCommandError(command, "list_recordings filter 'limit' must be a positive integer.")
+    selected = {"stage": stage, "reason": reason, "limit": limit}
+    return {**selected, "min_reward": filters.get("min_reward"), "max_reward": filters.get("max_reward")}
 
 
 @dataclass(slots=True)
@@ -132,8 +179,6 @@ class LiveInferenceServer:
         step_delay: float = 0.2,
         total_episodes: int = 5000,  # Expected total episodes in training run
         config_dir: Path | str | None = None,  # Config pack directory
-        db_path: Path | str | None = None,  # Optional database path for replay
-        recordings_dir: Path | str | None = None,  # Optional recordings directory for replay
         *,
         world_roster: WorldRosterDeclaration,
         source_run_id: str,
@@ -151,8 +196,8 @@ class LiveInferenceServer:
             step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
             total_episodes: Expected total episodes for training run (for progress gauge)
             config_dir: Optional config pack directory
-            db_path: Optional database path for replay mode
-            recordings_dir: Optional recordings directory for replay mode
+            source_db_path: The run's metrics database. Replay reads the run's recording index and
+                its admitted recording roots from it; without it replay is unavailable.
             extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
         """
         self.allowed_origins = viewer_origins(extra_origins)
@@ -216,16 +261,13 @@ class LiveInferenceServer:
         # Checkpoint auto-update mode
         self.auto_checkpoint_mode = False  # If true, automatically check for new checkpoints after each episode
 
-        # Replay mode
+        # Replay mode. A replay is selected by run, lane and episode from the source run's recording
+        # index; ``replay_manager`` is the loaded replay's lane, ``None`` until one is loaded.
         self.mode: str = "inference"  # "inference" or "replay"
         self.replay_manager: ReplayManager | None = None
         self.replay_playing: bool = False
-
-        if (db_path is None) != (recordings_dir is None):
-            raise ValueError("Replay mode requires both db_path and recordings_dir, or neither.")
-        if db_path is not None and recordings_dir is not None:
-            self.replay_manager = ReplayManager(Path(db_path), Path(recordings_dir), run_id=self.source_run_id, lane=0)
-            logger.info(f"Replay mode initialized: db={db_path}, recordings={recordings_dir}")
+        self._replay_task: asyncio.Task[None] | None = None
+        self._inference_task: asyncio.Task[None] | None = None
 
         @asynccontextmanager
         async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -532,7 +574,6 @@ class LiveInferenceServer:
             {
                 "type": "connected",
                 "message": "Connected to live inference server",
-                "available_models": [],
                 "mode": self.mode,
                 "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
                 "checkpoint_episode": self.current_checkpoint_episode,
@@ -549,9 +590,12 @@ class LiveInferenceServer:
         try:
             # Handle incoming commands
             while True:
-                text = await websocket.receive_text()
+                message = await websocket.receive()
+                if message["type"] == "websocket.disconnect":
+                    logger.info("Client disconnected")
+                    break
                 try:
-                    await self._handle_command(websocket, parse_command(text))
+                    await self._handle_command(websocket, parse_command(frame_text(message)))
                 except WebSocketCommandError as error:
                     await websocket.send_json({"type": "error", "command": error.command, "message": str(error)})
         except WebSocketDisconnect:
@@ -578,17 +622,17 @@ class LiveInferenceServer:
         elif command == "replay_control":
             await self._handle_replay_control(websocket, data)
 
+        elif command == "leave_replay":
+            if self.mode != "replay":
+                raise WebSocketCommandError(command, "No replay is loaded; the viewer is already serving live inference.")
+            await self._leave_replay()
+
         # Live inference mode commands
         elif command == "play":
             if self.mode == "replay":
-                self.replay_playing = True
-                asyncio.create_task(self._run_replay_loop())
-                logger.info("Started replay playback")
+                self._start_replay()
             else:
-                if not self.is_running:
-                    self.is_running = True
-                    asyncio.create_task(self._run_inference_loop())
-                    logger.info("Started inference loop")
+                self._start_inference()
 
         elif command == "pause":
             if self.mode == "replay":
@@ -601,7 +645,7 @@ class LiveInferenceServer:
         elif command == "step":
             # Run a single step
             if self.mode == "replay":
-                asyncio.create_task(self._replay_single_step())
+                await self._replay_single_step()
             else:
                 if not self.is_running:
                     asyncio.create_task(self._run_single_episode())
@@ -652,7 +696,7 @@ class LiveInferenceServer:
             raise WebSocketCommandError(command, f"Unknown WebSocket command {command!r}.")
 
     async def _leave_replay(self) -> None:
-        """Return from replay to live inference, paused, serving the installed checkpoint."""
+        """Return from replay to live inference, serving the installed checkpoint, and resume playing it."""
         self.replay_playing = False
         if self.replay_manager is not None:
             self.replay_manager.unload()
@@ -666,6 +710,21 @@ class LiveInferenceServer:
                 "checkpoint_episode": self.current_checkpoint_episode,
             }
         )
+        self._start_inference()
+
+    def _start_inference(self) -> None:
+        """Play live inference; a loop still winding down from a pause carries on rather than a second one starting."""
+        self.is_running = True
+        if self._inference_task is None or self._inference_task.done():
+            self._inference_task = asyncio.create_task(self._run_inference_loop())
+            logger.info("Started inference loop")
+
+    def _start_replay(self) -> None:
+        """Play the loaded replay; a loop still winding down from a pause carries on rather than a second one starting."""
+        self.replay_playing = True
+        if self._replay_task is None or self._replay_task.done():
+            self._replay_task = asyncio.create_task(self._run_replay_loop())
+            logger.info("Started replay playback")
 
     async def _run_inference_loop(self):
         """Main inference loop - runs episodes continuously."""
@@ -1049,166 +1108,180 @@ class LiveInferenceServer:
         # Remove dead clients
         self.clients -= dead_clients
 
-    async def _handle_load_replay(self, websocket: WebSocket, data: dict):
-        """Handle load_replay command."""
-        if not self.replay_manager:
-            await websocket.send_json({"type": "error", "message": "Replay not available (no database)"})
-            return
+    def _require_replay_source(self, command: str) -> tuple[Path, Path]:
+        """The run's metrics database and the base its recording locators are relative to.
 
-        episode_id = data.get("episode_id")
-        if episode_id is None:
-            await websocket.send_json({"type": "error", "message": "Missing episode_id"})
-            return
+        The source database's run sink binding names the run's admitted recording roots. Every
+        root is a locator under the run's checkpoint namespace, and every recording index row's
+        ``file_path`` is relative to that namespace, so one base serves all of the run's roots.
+        Read per request: a run still training may bind its first root after the viewer starts.
+        """
+        if self.source_db_path is None:
+            raise WebSocketCommandError(
+                command,
+                "Replay is not available: this viewer was launched without the run's metrics database "
+                "(--source-db), which records where the run's recordings live.",
+            )
+        try:
+            roots = read_recording_roots(self.source_db_path)
+        except (OSError, ValueError) as error:
+            raise WebSocketCommandError(command, f"Replay is not available: {error}") from None
+        if not roots:
+            raise WebSocketCommandError(
+                command,
+                f"Replay is not available: run {self.source_run_id!r} has no recording root in {self.source_db_path}; "
+                "it was trained without run.envelope.recording.",
+            )
+        return self.source_db_path, run_directory(self.checkpoint_dir.absolute(), self.source_run_id)
+
+    def _replay_lane(self, source: tuple[Path, Path], lane: int) -> ReplayManager:
+        """A replay reader for one recorded lane of the served run."""
+        database, recordings = source
+        return ReplayManager(database, recordings, run_id=self.source_run_id, lane=lane)
+
+    def _recorded_lanes(self, source: tuple[Path, Path]) -> list[int]:
+        """The lanes the served run recorded, from its recording index."""
+        return sorted({row["lane"] for row in read_scoped_recordings(source[0], run_id=self.source_run_id, lane=None)})
+
+    async def _handle_load_replay(self, websocket: WebSocket, data: dict):
+        """Load one recording, selected by run, lane and episode, and enter replay mode."""
+        command = "load_replay"
+        run_id = data.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
+            raise WebSocketCommandError(command, f"load_replay requires the recording's 'run_id' string, got {_json_kind(run_id)}.")
+        lane = _index_argument(command, data, "lane")
+        episode_id = _index_argument(command, data, "episode_id")
+        if run_id != self.source_run_id:
+            raise WebSocketCommandError(
+                command, f"This viewer serves run {self.source_run_id!r}; it cannot replay a recording of run {run_id!r}."
+            )
+        source = self._require_replay_source(command)
+        replay = self._replay_lane(source, lane)
 
         # Keep the installed view and playback running until validation succeeds.
         try:
-            candidate = self.replay_manager.read_episode(episode_id)
+            candidate = replay.read_episode(episode_id)
         except UnsupportedRecordingFormatError as exc:
-            await websocket.send_json({"type": "error", "message": str(exc)})
-            return
+            raise WebSocketCommandError(command, str(exc)) from None
         if candidate is None:
-            await websocket.send_json({"type": "error", "message": f"Failed to load episode {episode_id}"})
-            return
+            try:
+                lanes: list[int] | None = self._recorded_lanes(source)
+            except OSError, ValueError:
+                lanes = None  # The reader's own refusal has been logged.
+            if lanes is not None and lane not in lanes:
+                raise WebSocketCommandError(
+                    command,
+                    f"Run {run_id!r} recorded no episodes on lane {lane}; it recorded lanes {lanes}. "
+                    "A run records only the world declared by run.envelope.recording.lane.",
+                )
+            raise WebSocketCommandError(command, f"Failed to load episode {episode_id} of lane {lane}")
         recorded = candidate["metadata"]["substrate"]
         served = self._build_substrate_metadata()
         if recorded != served:
-            await websocket.send_json(
+            raise WebSocketCommandError(command, f"Episode {episode_id} arena {recorded} does not match the served arena {served}.")
+
+        # A paused live episode runs on to its end: let it finish before the first replay frame,
+        # so no live frame follows the replay onto the clients.
+        self.is_running = False
+        async with self._episode_lock:
+            replay.install(episode_id, candidate)
+            self.replay_manager = replay
+            self.replay_playing = False
+            self.mode = "replay"
+            metadata = candidate["metadata"]
+            await self._broadcast_to_clients(
                 {
-                    "type": "error",
-                    "message": f"Episode {episode_id} arena {recorded} does not match the served arena {served}.",
+                    "type": "replay_loaded",
+                    "run_id": run_id,
+                    "lane": lane,
+                    "episode_id": episode_id,
+                    "metadata": {
+                        "survival_steps": metadata["survival_steps"],
+                        "total_reward": metadata["total_reward"],
+                        "extrinsic_reward": metadata["extrinsic_reward"],
+                        "intrinsic_reward": metadata["intrinsic_reward"],
+                        "shaping_reward": metadata["shaping_reward"],
+                        "composition_reward": metadata["composition_reward"],
+                        "completion_reason": metadata["completion_reason"],
+                        "terminal_id": metadata["terminal_id"],
+                        "terminal_outcome": metadata["terminal_outcome"],
+                        "curriculum_stage": metadata["curriculum_stage"],
+                        "timestamp": metadata["timestamp"],
+                    },
+                    "total_steps": replay.get_total_steps(),
                 }
             )
-            return
-        self.replay_manager.install(episode_id, candidate)
-
-        metadata = self.replay_manager.get_metadata()
-        if metadata is None:
-            await websocket.send_json({"type": "error", "message": "Failed to load episode metadata"})
-            return
-        self.is_running = False
-        self.replay_playing = False
-        self.mode = "replay"
-
-        # Send confirmation
-
-        await self._broadcast_to_clients(
-            {
-                "type": "replay_loaded",
-                "episode_id": episode_id,
-                "metadata": {
-                    "survival_steps": metadata["survival_steps"],
-                    "total_reward": metadata["total_reward"],
-                    "extrinsic_reward": metadata["extrinsic_reward"],
-                    "intrinsic_reward": metadata["intrinsic_reward"],
-                    "shaping_reward": metadata["shaping_reward"],
-                    "composition_reward": metadata["composition_reward"],
-                    "completion_reason": metadata["completion_reason"],
-                    "terminal_id": metadata["terminal_id"],
-                    "terminal_outcome": metadata["terminal_outcome"],
-                    "curriculum_stage": metadata["curriculum_stage"],
-                    "timestamp": metadata["timestamp"],
-                },
-                "total_steps": self.replay_manager.get_total_steps(),
-            }
-        )
-
-        # Send first step
-        await self._send_replay_step()
-        logger.info(f"Loaded replay: episode {episode_id}")
+            # Send first step
+            await self._send_replay_step()
+        logger.info("Loaded replay: run %r, lane %d, episode %d", run_id, lane, episode_id)
 
     async def _handle_list_recordings(self, websocket: WebSocket, data: dict):
-        """Handle list_recordings command."""
-        if not self.replay_manager:
-            await websocket.send_json({"type": "error", "message": "Replay not available (no database)"})
-            return
-
-        # Extract filters
-        filters = data.get("filters", {})
-        stage = filters.get("stage")
-        reason = filters.get("reason")
-        min_reward = filters.get("min_reward")
-        max_reward = filters.get("max_reward")
-        limit = filters.get("limit", 100)
-
-        # Query recordings
+        """List the served run's recordings on every lane it recorded, newest episode first."""
+        command = "list_recordings"
+        filters = _recording_filters(data)
+        source = self._require_replay_source(command)
         try:
-            recordings = self.replay_manager.list_recordings(
-                stage=stage,
-                reason=reason,
-                min_reward=min_reward,
-                max_reward=max_reward,
-                limit=limit,
-            )
+            lanes = self._recorded_lanes(source)
+            recordings = [row for lane in lanes for row in self._replay_lane(source, lane).list_recordings(**filters)]
         except UnsupportedRecordingFormatError as exc:
-            await websocket.send_json({"type": "error", "message": str(exc)})
-            return
+            raise WebSocketCommandError(command, str(exc)) from None
         except (OSError, ValueError) as exc:
             logger.warning("Could not list selected recordings: %s", exc)
-            await websocket.send_json({"type": "error", "message": "Selected recording history could not be verified"})
-            return
-
-        # Send response
-        await websocket.send_json(
-            {
-                "type": "recordings_list",
-                "recordings": recordings,
-            }
-        )
+            raise WebSocketCommandError(command, "Selected recording history could not be verified") from None
+        recordings.sort(key=lambda row: (-row["episode_id"], row["lane"]))
+        await websocket.send_json({"type": "recordings_list", "recordings": recordings[: filters["limit"]]})
 
     async def _handle_replay_control(self, websocket: WebSocket, data: dict):
         """Handle replay_control command."""
-        if not self.replay_manager or not self.replay_manager.is_loaded():
-            await websocket.send_json({"type": "error", "message": "No replay loaded"})
-            return
-
+        command = "replay_control"
         action = data.get("action")
+        if action not in ("play", "pause", "step", "seek"):
+            raise WebSocketCommandError(
+                command, f"replay_control 'action' must be one of play, pause, step or seek, got {json.dumps(action)}."
+            )
+        if action == "seek":
+            seek_step = _index_argument(command, data, "seek_step")
+        if self.replay_manager is None or not self.replay_manager.is_loaded():
+            raise WebSocketCommandError(command, "No replay loaded")
 
         if action == "play":
-            self.replay_playing = True
-            asyncio.create_task(self._run_replay_loop())
-
+            self._start_replay()
         elif action == "pause":
             self.replay_playing = False
-
         elif action == "step":
-            asyncio.create_task(self._replay_single_step())
-
-        elif action == "seek":
-            seek_step = data.get("seek_step")
-            if seek_step is not None:
-                success = self.replay_manager.seek(seek_step)
-                if success:
-                    await self._send_replay_step()
-                else:
-                    await websocket.send_json({"type": "error", "message": f"Invalid seek step: {seek_step}"})
+            await self._replay_single_step()
+        else:
+            if not self.replay_manager.seek(seek_step):
+                total = self.replay_manager.get_total_steps()
+                raise WebSocketCommandError(command, f"Invalid seek step {seek_step}: the replay has steps 0..{total - 1}.")
+            await self._send_replay_step()
 
     async def _run_replay_loop(self):
-        """Main replay loop - streams steps continuously."""
+        """Advance the loaded replay one recorded frame per step delay; the frame on screen is the current one."""
         logger.info("Replay loop started")
 
-        while self.replay_playing and self.replay_manager and not self.replay_manager.is_at_end():
+        while self.replay_playing and self.replay_manager is not None and self.replay_manager.next_step() is not None:
             await self._send_replay_step()
-            self.replay_manager.next_step()
             await asyncio.sleep(self.step_delay)
 
         # End of replay (an unloaded replay has no end to announce)
-        if self.replay_manager and self.replay_manager.is_loaded() and self.replay_manager.is_at_end():
-            await self._broadcast_to_clients(
-                {
-                    "type": "replay_finished",
-                    "episode_id": self.replay_manager.episode_id,
-                }
-            )
-            self.replay_playing = False
-            logger.info("Replay finished")
+        if self.replay_manager is not None and self.replay_manager.is_loaded() and self.replay_manager.is_at_end():
+            await self._announce_replay_finished()
 
     async def _replay_single_step(self):
-        """Send a single replay step."""
-        if not self.replay_manager or not self.replay_manager.is_loaded():
+        """Advance the loaded replay one frame and show it; stepping past the last frame finishes the replay."""
+        if self.replay_manager is None or not self.replay_manager.is_loaded():
             return
+        if self.replay_manager.next_step() is not None:
+            await self._send_replay_step()
+        else:
+            await self._announce_replay_finished()
 
-        await self._send_replay_step()
-        self.replay_manager.next_step()
+    async def _announce_replay_finished(self) -> None:
+        assert self.replay_manager is not None
+        self.replay_playing = False
+        await self._broadcast_to_clients({"type": "replay_finished", "episode_id": self.replay_manager.episode_id})
+        logger.info("Replay finished")
 
     async def _send_replay_step(self):
         """Send current replay step to all clients."""
@@ -1277,15 +1350,13 @@ def run_server(
     total_episodes: int = 5000,
     config_dir: str | None = None,
     level_name: str | None = None,
-    db_path: str | None = None,
-    recordings_dir: str | None = None,
     *,
     source_db_path: Path | str,
     viewer_overrides: Mapping[str, object] | None = None,
     host: str = LOOPBACK_HOST,
     extra_origins: Sequence[str] = (),
 ):
-    """Run live inference server with optional replay support.
+    """Run live inference server; replay serves the recordings ``source_db_path`` binds.
 
     Args:
         checkpoint_dir: Directory containing training checkpoints
@@ -1294,8 +1365,7 @@ def run_server(
         total_episodes: Expected total training episodes
         config_dir: Config directory (compiled universe source)
         level_name: Explicit curriculum level to run
-        db_path: Optional database path for replay mode
-        recordings_dir: Optional recordings directory for replay mode
+        source_db_path: The run's metrics database (checkpoint identity, recording index and roots)
         host: Interface to listen on; loopback unless a caller explicitly asks for another
         extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
     """
@@ -1320,8 +1390,6 @@ def run_server(
         step_delay=step_delay,
         total_episodes=total_episodes,
         config_dir=config_dir,
-        db_path=db_path,
-        recordings_dir=recordings_dir,
         extra_origins=extra_origins,
     )
 

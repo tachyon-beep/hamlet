@@ -266,13 +266,19 @@ class ExplorationServiceReceipt:
     optimizer_updates: int
     mandatory_service_updates: int
     last_loss: float
+    # Sums over this call's updates of host losses each update already read (telemetry only):
+    # the objective, and ICM's unweighted inverse cross-entropy and forward error.
+    loss_sum: float
+    inverse_loss_sum: float
+    forward_loss_sum: float
 
     def __post_init__(self) -> None:
         if self.provider not in STRATEGIES:
             raise ValueError("invalid exploration receipt provider")
         for name in ("admitted_rows", "consumed_rows", "dropped_rows", "pending_rows", "optimizer_updates", "mandatory_service_updates"):
             _number(getattr(self, name), name, True, 0)
-        _number(self.last_loss, "last_loss", False, 0)
+        for name in ("last_loss", "loss_sum", "inverse_loss_sum", "forward_loss_sum"):
+            _number(getattr(self, name), name, False, 0)
         if self.mandatory_service_updates > self.optimizer_updates:
             raise ValueError("mandatory_service_updates exceeds optimizer_updates")
 
@@ -649,6 +655,14 @@ class ExplorationRuntime:
     @_runtime_operation
     def admit_and_service(self, *, context: IntrinsicTransitionContext, stamp: Any, accepted: Any) -> Any:
         return self._bank_call("admit_and_service", context=context, stamp=stamp, accepted=accepted)
+
+    def reward_readings(self) -> dict[str, dict[str, float]]:
+        """Each backend's last host state readings (telemetry), as of its last reward computation."""
+        return self._bank.reward_readings
+
+    def last_service_losses(self) -> tuple[float, int, float, float, int]:
+        """Telemetry of the last ``admit_and_service``: loss sum and the updates it covers, ICM inverse and forward sums and ICM updates."""
+        return self._bank.last_service_losses
 
     @contextmanager
     def completion_preflight(self) -> Iterator[None]:

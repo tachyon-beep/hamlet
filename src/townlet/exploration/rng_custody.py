@@ -362,7 +362,6 @@ class _Operation:
     kinds: list[str]
     pins: list[object]
     devices: set[int]
-    issued: list[RNGCurrentToken]
     reported: list[BaseException]
 
 
@@ -370,7 +369,9 @@ class _Operation:
 class _Current:
     participant: RNGParticipant
     operation: RNGOperation
-    generation: int
+    # The participant's own membership record at issue. It is replaced exactly when that participant is unregistered,
+    # retired, re-registered or enrolled onto a new device set; other participants' membership never touches it.
+    member: _Member
     revision: int
     currency: int
 
@@ -1168,7 +1169,6 @@ class AmbientRNGDomain:
                 [owner],
                 set(devices),
                 [],
-                [],
             )
             self._operations[operation] = record
             self._local.operation = operation
@@ -1178,7 +1178,8 @@ class AmbientRNGDomain:
             failures = []
             try:
                 if completion is not None and completion.install_token is not None:
-                    # Idle entry drains weak retirements after admission's last device plan.
+                    # Recheck the guarded token at idle entry: its own membership may have moved since
+                    # admission's last device plan (enrollment) or another operation may have completed.
                     # No body has run, and a standalone record has no prior child's barriers.
                     reason = self._stale_token_reason(self._tokens[completion.install_token], operation)
                     if reason is not None:
@@ -1196,20 +1197,7 @@ class AmbientRNGDomain:
                 del self._operations[operation]
                 self._local.operation = None
                 record.pins.clear()
-                before_retirement = self._generation
                 self._collect_retired()
-                if not failures:
-                    for token in record.issued:
-                        issued = self._tokens.get(token)
-                        if (
-                            issued is not None
-                            and issued.operation is operation
-                            and issued.currency == self._currency
-                            and issued.generation == before_retirement
-                        ):
-                            # Finalize only this operation's still-current work
-                            # after its own idle weak-membership bookkeeping.
-                            issued.generation = self._generation
             self._raise(failures)
 
     def current_token(self, *, participant: RNGParticipant, operation: RNGOperation) -> RNGCurrentToken:
@@ -1217,17 +1205,22 @@ class AmbientRNGDomain:
         with self._lock:
             self._usable()
             self._not_busy()
-            self._member(participant)
+            member = self._member(participant)
             record = self._authenticate(operation)
             if participant not in record.participants:
                 raise ValueError("RNG owner did not enter this operation")
             token = object.__new__(RNGCurrentToken)
-            self._tokens[token] = _Current(participant, operation, self._generation, self._revision, self._currency)
-            record.issued.append(token)
+            self._tokens[token] = _Current(participant, operation, member, self._revision, self._currency)
             return token
 
     def _stale_token_reason(self, expected: _Current, operation: RNGOperation | None) -> str | None:
-        if expected.generation != self._generation:
+        # A prepared token is stale iff its own participant's membership changed (unregistered, retired, re-registered
+        # or enrolled onto a new device set), an operation other than the issuing one completed since issue, or
+        # nested ordinary work moved the currency. Unrelated participants joining or retiring do not stale it.
+        # Uncustodied ambient draws (raw library RNG outside any operation, e.g. an unrelated nn.Linear built
+        # between prepare and install) are out of contract. The old whole-domain rule refused one only when a
+        # registration happened to accompany it; catching them needs an ambient fingerprint, not membership.
+        if self._members.get(expected.participant) is not expected.member:
             return "RNG preparation membership changed"
         revision = expected.revision
         if expected.operation is not operation:

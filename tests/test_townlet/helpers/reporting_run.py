@@ -5,9 +5,10 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from tests.test_townlet.helpers.run_declaration import declare_training_run
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, controlled_action_schedule, copy_authored_config
 from townlet.config.world_roster import WorldRosterDeclaration
-from townlet.demo.run_identity import admit_training_run, run_identity_path
+from townlet.demo.run_identity import run_identity_path
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import publish_next_checkpoint
@@ -18,7 +19,7 @@ REPORTING_ROSTER = WorldRosterDeclaration(("short-world", "continuing-world"))
 def publish_reporting_boundary(run_dir: Path, lifetimes: tuple[tuple[int, int], ...]) -> Path:
     """Drive real completions off-side, keeping the reporting database under the test's sole custody."""
     db_path = run_dir / "demo.db"
-    selected = admit_training_run(db_path, world_roster=REPORTING_ROSTER)
+    selected = declare_training_run(db_path, world_roster=REPORTING_ROSTER)
     actions = iter(
         tuple("END_LANE" if tick == end else "WAIT" for end in lengths) for lengths in lifetimes for tick in range(1, max(lengths) + 1)
     )

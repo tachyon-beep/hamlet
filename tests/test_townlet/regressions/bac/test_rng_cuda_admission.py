@@ -443,6 +443,102 @@ def test_actual_expansion_keeps_participant_owner_and_invalidates_token(domain: 
     domain.unregister(participant=participant)
 
 
+@pytest.mark.parametrize("change", ["register", "unregister", "retire", "enroll"])
+def test_unrelated_membership_change_keeps_prepared_token_current(domain: Any, cuda: CUDASeam, change: str) -> None:
+    # A prepared token is stale iff its own participant's membership changed; another participant joining,
+    # leaving, being collected or enrolling devices between preparation and installation does not stale it.
+    owner = Owner()
+    participant = register(domain, owner, (0,))
+    peer: Owner | None = None if change == "register" else Owner()
+    peer_participant = None if peer is None else register(domain, peer, ())
+    token = prepare_token(domain, participant)
+    generation = domain.status()[0]
+    if change == "register":
+        peer = Owner()
+        peer_participant = register(domain, peer, ())
+    elif change == "unregister":
+        domain.unregister(participant=peer_participant)
+    elif change == "retire":
+        alive = weakref.ref(peer)
+        peer = None
+        gc.collect()
+        assert alive() is None
+    else:
+        with domain.admission(lineage=None) as gate:
+            gate.enroll(participant=peer_participant, cuda_devices=(1,))
+    validate_token(domain, participant, token)
+    # The domain did observe this peer's membership change inside the window. A process-wide collection may
+    # retire other tests' garbage too, so the generation is only required to have moved.
+    assert domain.status()[0] > generation
+    if change in ("unregister", "retire"):
+        assert peer_participant not in domain._members
+    elif change == "register":
+        assert domain._members[peer_participant].cuda_devices == ()
+    else:
+        assert domain._members[peer_participant].cuda_devices == (1,)
+    if change in ("register", "enroll"):
+        domain.unregister(participant=peer_participant)
+    domain.unregister(participant=participant)
+
+
+@pytest.mark.parametrize("change", ["unregister", "reregister", "retire", "adopt", "enroll"])
+def test_own_membership_change_refuses_prepared_token(domain: Any, cuda: CUDASeam, change: str) -> None:
+    owner, witness = Owner(), Owner()
+    participant = register(domain, owner, (0,))
+    witness_participant = register(domain, witness, ())
+    token = prepare_token(domain, participant)
+    expected = "^RNG participant is foreign or no longer registered$"
+    replacement: Any = None
+    if change == "unregister":
+        domain.unregister(participant=participant)
+    elif change == "reregister":
+        domain.unregister(participant=participant)
+        replacement = register(domain, owner, (0,))
+    elif change == "retire":
+        alive = weakref.ref(owner)
+        del owner
+        gc.collect()
+        assert alive() is None
+    elif change == "adopt":
+        successor = Owner()
+        replacement = domain._adopt(
+            participant=participant,
+            previous_owner=owner,
+            owner=successor,
+            cuda_devices=(0,),
+            entrypoints=frozenset({"parent", "ordinary", "prepare", "validate", "install"}),
+        )
+    else:
+        with domain.admission(lineage=None) as gate:
+            gate.enroll(participant=participant, cuda_devices=(1,))
+        # The participant is still registered and enters its own install; only its membership record moved.
+        with pytest.raises(ValueError, match="^RNG preparation membership changed$"):
+            validate_token(domain, participant, token)
+    if change != "enroll":
+        # Validate under an unaffected participant's operation so the refusal is the token check's own.
+        with domain.operation(participant=witness_participant, operation_kind="install", lineage=None) as operation:
+            with pytest.raises(ValueError, match=expected):
+                domain.validate_current(token=token, operation=operation)
+    for live in (replacement, participant if change == "enroll" else None, witness_participant):
+        if live is not None:
+            domain.unregister(participant=live)
+
+
+def test_current_token_is_refused_under_another_participants_operation(domain: Any) -> None:
+    owner, other = Owner(), Owner()
+    participant, other_participant = register(domain, owner, ()), register(domain, other, ())
+    token = prepare_token(domain, participant)
+    with domain.operation(participant=other_participant, operation_kind="install", lineage=None) as operation:
+        # The token is current, but its participant has not entered this operation.
+        with pytest.raises(ValueError, match="^RNG preparation membership changed$"):
+            domain.validate_current(token=token, operation=operation)
+        # Once the participant joins the same lineage, the same token validates: only the entry check refused.
+        with domain.operation(participant=participant, operation_kind="validate", lineage=operation) as nested:
+            domain.validate_current(token=token, operation=nested)
+    domain.unregister(participant=participant)
+    domain.unregister(participant=other_participant)
+
+
 @pytest.mark.parametrize("devices", [(1, 0), (0, 0), (-1,), (True,), [0], (3,)])
 def test_invalid_enrollment_is_atomic(domain: Any, cuda: CUDASeam, devices: Any) -> None:
     owner = Owner()
@@ -2007,7 +2103,6 @@ def guard_state(domain: Any) -> tuple[Any, ...]:
                 tuple(operation.kinds),
                 tuple(id(pin) for pin in operation.pins),
                 tuple(sorted(operation.devices)),
-                tuple(id(token) for token in operation.issued),
                 tuple(id(error) for error in operation.reported),
             )
             for key, operation in domain._operations.items()
@@ -2018,7 +2113,7 @@ def guard_state(domain: Any) -> tuple[Any, ...]:
                 id(current),
                 id(current.participant),
                 id(current.operation),
-                current.generation,
+                id(current.member),
                 current.revision,
                 current.currency,
             )
@@ -2950,21 +3045,25 @@ def test_cold_import_probe_faults(tmp_path: Path, fault: str) -> None:
     _run_cold_import_probe(tmp_path, "preflight_" + fault, "core")
 
 
-def test_released_install_entry_retirement_skips_body_and_barriers(domain: Any, cuda: CUDASeam) -> None:
-    owner, peer = Owner(), Owner()
+def test_released_install_entry_own_enrollment_skips_body_and_barriers(domain: Any, cuda: CUDASeam) -> None:
+    owner = Owner()
     participant = register(domain, owner, (0, 1))
-    register(domain, peer, ())
     token = prepare_token(domain, participant)
     invocation = domain.device_invocation(participant=participant, operation_kind="install", lineage=None, cuda_devices=(0, 1))
     domain._guard_released_install(invocation, token)
     start = domain._generation, domain._revision, domain._currency
+    with domain.admission(lineage=None) as gate:
+        gate.enroll(participant=participant, cuda_devices=(2,))
+    assert domain._members[participant].cuda_devices == (0, 1, 2)
+    # Generation counts every drained retirement in the process, so only its movement is pinned.
+    enrolled = domain._generation
+    assert enrolled > start[0] and (domain._revision, domain._currency) == (start[1], start[2])
     cuda.calls.clear()
-    del peer
-    with pytest.raises(ValueError, match="membership changed"):
+    with pytest.raises(ValueError, match="^RNG preparation membership changed$"):
         with invocation:
             pytest.fail("stale guarded install entered its body")
     assert syncs(cuda) == []
-    assert (domain._generation, domain._revision, domain._currency) == tuple(n + 1 for n in start)
+    assert domain._generation >= enrolled and (domain._revision, domain._currency) == (start[1] + 1, start[2] + 1)
 
     fresh = prepare_token(domain, participant)
     invocation = domain.device_invocation(participant=participant, operation_kind="install", lineage=None, cuda_devices=(0, 1))
@@ -2973,6 +3072,29 @@ def test_released_install_entry_retirement_skips_body_and_barriers(domain: Any, 
     with invocation as operation:
         domain.validate_current(token=fresh, operation=operation)
     assert syncs(cuda) == [0, 1]
+
+
+def test_released_install_entry_survives_unrelated_retirement(domain: Any, cuda: CUDASeam) -> None:
+    owner, peer = Owner(), Owner()
+    participant = register(domain, owner, (0, 1))
+    peer_participant = register(domain, peer, ())
+    peer_alive = weakref.ref(peer)
+    token = prepare_token(domain, participant)
+    invocation = domain.device_invocation(participant=participant, operation_kind="install", lineage=None, cuda_devices=(0, 1))
+    domain._guard_released_install(invocation, token)
+    start = domain._generation, domain._revision, domain._currency
+    cuda.calls.clear()
+    del peer
+    assert peer_alive() is None
+    entered = False
+    with invocation as operation:
+        entered = True
+        # Idle entry drained the peer's retirement; the token's own participant is untouched.
+        assert domain._generation > start[0] and peer_participant not in domain._members
+        domain.validate_current(token=token, operation=operation)
+    assert entered
+    assert syncs(cuda) == [0, 1]
+    domain.unregister(participant=participant)
 
 
 def test_released_install_guard_is_single_use_bound_to_participant_and_kind(domain: Any, cuda: CUDASeam) -> None:

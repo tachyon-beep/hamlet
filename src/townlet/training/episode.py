@@ -216,8 +216,3 @@ def freeze_lane_outcome(event: LaneOutcome) -> FrozenLaneOutcome:
         }
     payload = json.dumps(state, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
     return FrozenLaneOutcome(payload=payload, fingerprint=hashlib.sha256(payload).hexdigest())
-
-
-def lane_outcome_fingerprint(event: LaneOutcome) -> str:
-    """Shared fingerprint definition for completion producers and sinks."""
-    return freeze_lane_outcome(event).fingerprint

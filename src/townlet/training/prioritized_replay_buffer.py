@@ -778,6 +778,9 @@ class PrioritizedReplayBuffer(ReplayCustody):
             "occupancy_ratio": self.size_current / self.capacity if self.capacity > 0 else 0.0,
             "memory_bytes": memory_bytes,
             "device": str(self.device),
+            "beta": self.beta,
+            "max_priority": self.max_priority,
+            "priority_mean": float(self.priorities[: self.size_current].mean()) if self.size_current else 0.0,
         }
 
     @replay_local(mutation=False, ordinary_serialization=True)

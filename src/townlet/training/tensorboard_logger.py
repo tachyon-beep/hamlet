@@ -5,9 +5,8 @@ support for scalar metrics, histograms, and custom visualizations.
 
 Integration:
     - Designed to work alongside existing DemoDatabase
-    - Minimal overhead (~1ms per log call)
     - Automatic flush every N episodes
-    - Safe for multi-agent scenarios
+    - BAC telemetry arrives as one scalar set per batch episode (see ``training/telemetry.py``)
 """
 
 import json
@@ -17,7 +16,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, get_args
 
-import torch
 from tensorboard.compat.proto.summary_pb2 import Summary  # type: ignore[import-untyped]
 from tensorboard.compat.proto.tensor_pb2 import TensorProto  # type: ignore[import-untyped]
 from tensorboard.compat.proto.types_pb2 import DT_DOUBLE, DT_INT64  # type: ignore[import-untyped]
@@ -28,6 +26,7 @@ from torch.utils.tensorboard.summary import hparams as hparams_summaries
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.training.episode import CompletionReason
+from townlet.training.telemetry import EpisodeScalars
 from townlet.training.tensorboard_segments import event_segment_suffix
 
 _TENSORBOARD_MAX_STEP = (1 << 63) - 1
@@ -68,6 +67,12 @@ class OwnedEpisodeDisplay:
     intrinsic_weight: float
 
 
+def _agent_prefix(agent_id: str) -> str:
+    if not isinstance(agent_id, str) or not agent_id.strip():
+        raise ValueError("agent_id must be a nonempty string")
+    return f"{agent_id}/"
+
+
 class _EpisodeEvents:
     """The one point events reach the event file: an open episode's events wait for its commit."""
 
@@ -91,51 +96,18 @@ class TensorBoardLogger:
     Between ``begin_episode`` and ``commit_episode`` every event is held in memory, so an
     episode that is discarded, or cut by a kill, leaves nothing in the event files.
 
-    Tracks per-episode and per-step metrics for:
-    - Survival time and rewards
-    - Learning progress (Q-values, TD error, losses)
-    - Exploration metrics (epsilon, intrinsic weight, RND errors)
-    - Curriculum progression
-    - Meter dynamics (agent health, resource management)
-    - Network gradients and weights
-
-    Example:
-        >>> logger = TensorBoardLogger(log_dir="runs/experiment_1", segment=0)
-        >>> logger.log_episode(
-        ...     episode=100,
-        ...     survival_time=250,
-        ...     total_reward=42.5,
-        ...     extrinsic_reward=40.0,
-        ...     intrinsic_reward=2.5,
-        ...     shaping_reward=0.0,
-        ...     composition_reward=0.0,
-        ...     curriculum_stage=3
-        ... )
-        >>> logger.log_training_step(
-        ...     step=1000,
-        ...     td_error=0.5,
-        ...     q_values=torch.tensor([1.0, 2.0, 3.0])
-        ... )
-        >>> logger.close()
+    Tracks per-episode metrics for survival and rewards, exploration, curriculum progression,
+    the agent state roster, and the BAC telemetry of each batch episode (learner, replay, curiosity,
+    drive terms and brain).
     """
 
-    def __init__(
-        self,
-        log_dir: Path | str,
-        flush_every: int = 10,
-        log_gradients: bool = False,
-        log_histograms: bool = True,
-        *,
-        segment: int,
-    ):
+    def __init__(self, log_dir: Path | str, *, flush_every: int, segment: int):
         """Initialize TensorBoard logger.
 
         Args:
             log_dir: Directory for TensorBoard logs (e.g., "runs/exp_name")
+            flush_every: Flush to disk every N episode logs
             segment: Sequence of the checkpoint before this event file (zero for the initial segment).
-            flush_every: Flush to disk every N episodes (default: 10)
-            log_gradients: Log gradient norms (can be expensive)
-            log_histograms: Log weight/activation distributions
         """
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
@@ -143,12 +115,9 @@ class TensorBoardLogger:
         _owned_event_step(segment)
         self.writer = SummaryWriter(str(self.log_dir), filename_suffix=event_segment_suffix(segment))
         self._attach_episode_buffer()
+        if type(flush_every) is not int or flush_every < 1:
+            raise ValueError("flush_every must be a positive integer")
         self.flush_every = flush_every
-        self.log_gradients = log_gradients
-        self.log_histograms = log_histograms
-
-        # Track last flush
-        self.last_flush_episode = 0
         self.episodes_logged = 0
 
     def _attach_episode_buffer(self) -> None:
@@ -229,10 +198,10 @@ class TensorBoardLogger:
         intrinsic_reward: float,
         shaping_reward: float,
         composition_reward: float,
-        curriculum_stage: int = 1,
-        epsilon: float = 0.0,
-        intrinsic_weight: float = 0.0,
-        agent_id: str = "agent_0",
+        curriculum_stage: int,
+        epsilon: float,
+        intrinsic_weight: float,
+        agent_id: str,
     ):
         """Log per-episode metrics.
 
@@ -247,11 +216,9 @@ class TensorBoardLogger:
             curriculum_stage: Curriculum stage the episode was played at
             epsilon: Exploration rate
             intrinsic_weight: Intrinsic motivation weight
-            agent_id: Agent identifier for multi-agent scenarios (defaults to "agent_0" if empty)
+            agent_id: Agent identifier
         """
-        # LOW-08: Provide default for empty agent_id to prevent malformed metric paths
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
+        prefix = _agent_prefix(agent_id)
 
         scalars: dict[str, int | float] = {
             "Episode/Survival_Time": _episode_count(survival_time, "survival_time", 0),
@@ -280,7 +247,6 @@ class TensorBoardLogger:
         # Auto-flush
         if self.episodes_logged % self.flush_every == 0:
             self.writer.flush()
-            self.last_flush_episode = episode
 
     def log_multi_agent_episode(self, episode: int, agents: list[dict[str, Any]]) -> None:
         """Validate the complete canonical batch before publishing any agent outcome.
@@ -301,6 +267,9 @@ class TensorBoardLogger:
             "shaping_reward",
             "composition_reward",
             "completion_reason",
+            "curriculum_stage",
+            "epsilon",
+            "intrinsic_weight",
         )
         for data in agents:
             if not isinstance(data, dict):
@@ -322,9 +291,9 @@ class TensorBoardLogger:
                 "intrinsic_reward": _finite_episode_metric(data["intrinsic_reward"], "intrinsic_reward"),
                 "shaping_reward": _finite_episode_metric(data["shaping_reward"], "shaping_reward"),
                 "composition_reward": _finite_episode_metric(data["composition_reward"], "composition_reward"),
-                "curriculum_stage": _episode_count(data.get("curriculum_stage", 1), "curriculum_stage", 0),
-                "epsilon": _finite_episode_metric(data.get("epsilon", 0.0), "epsilon"),
-                "intrinsic_weight": _finite_episode_metric(data.get("intrinsic_weight", 0.0), "intrinsic_weight"),
+                "curriculum_stage": _episode_count(data["curriculum_stage"], "curriculum_stage", 0),
+                "epsilon": _finite_episode_metric(data["epsilon"], "epsilon"),
+                "intrinsic_weight": _finite_episode_metric(data["intrinsic_weight"], "intrinsic_weight"),
             }
             require_composition(
                 metrics["total_reward"],
@@ -420,55 +389,39 @@ class TensorBoardLogger:
             if hasattr(self.writer, "add_text"):
                 self.writer.add_text(prefix + "Transition", summary, episode)
 
-    def log_training_step(
-        self,
-        step: int,
-        td_error: float | None = None,
-        q_values: torch.Tensor | None = None,
-        loss: float | None = None,
-        rnd_prediction_error: float | None = None,
-        agent_id: str = "agent_0",
-    ):
-        """Log per-training-step metrics.
+    def log_episode_telemetry(self, *, scalars: EpisodeScalars, episode: int, optimizer_updates: int, predictor_minibatches: int) -> None:
+        """Publish one batch episode's BAC telemetry, each family on its own step axis.
 
-        Args:
-            step: Global training step
-            td_error: Temporal difference error
-            q_values: Q-value tensor for current state
-            loss: Training loss (MSE for DQN)
-            rnd_prediction_error: RND novelty detection error
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
+        ``Learner/*`` and ``Brain/*`` sit on the cumulative optimizer-update clock, and
+        ``Curiosity/Predictor_*`` on the cumulative predictor-minibatch clock; each is present only
+        when its clock advanced during the episode, so both axes stay strictly increasing. Every
+        other tag sits on the batch episode.
+
+        These are diagnostics, not a ledger: a non-finite reading (an infinite float32 loss, say)
+        is published as it is, never refused, so telemetry cannot fail a run that training
+        survives. Only a value that is not a number, or a bad step, refuses, before any write.
         """
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
-
-        if td_error is not None:
-            self.writer.add_scalar(
-                f"{prefix}Training/TD_Error",
-                _finite_episode_metric(td_error, "td_error"),
-                step,
-                new_style=True,
-                double_precision=True,
-            )
-
-        if loss is not None:
-            self.writer.add_scalar(f"{prefix}Training/Loss", loss, step)
-
-        if rnd_prediction_error is not None:
-            self.writer.add_scalar(f"{prefix}Training/RND_Error", rnd_prediction_error, step)
-
-        if q_values is not None and self.log_histograms:
-            self.writer.add_histogram(f"{prefix}Training/Q_Values", q_values, step)
-            self.writer.add_scalar(f"{prefix}Training/Q_Mean", q_values.mean().item(), step)
-            self.writer.add_scalar(f"{prefix}Training/Q_Std", q_values.std().item(), step)
+        axes = (
+            (optimizer_updates, scalars.by_update_clock),
+            (predictor_minibatches, scalars.by_predictor_clock),
+            (episode, scalars.by_episode),
+        )
+        for step, values in axes:
+            if values:
+                _owned_event_step(step)
+            for tag, value in values.items():
+                if type(value) not in (int, float):
+                    raise ValueError(f"Telemetry {tag} must be an int or float")
+        for step, values in axes:
+            if values:
+                self._write_exact_scalars(step, values)
 
     def log_state(
         self,
         episode: int,
         step: int,
         state: dict[str, float],
-        agent_id: str = "agent_0",
+        agent_id: str,
     ):
         """Log the agent state roster (each stored agent scalar, in declaration order).
 
@@ -476,11 +429,9 @@ class TensorBoardLogger:
             episode: Current episode
             step: Step within episode
             state: Dict of variable id -> value
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
+            agent_id: Agent identifier
         """
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
+        prefix = _agent_prefix(agent_id)
 
         # HIGH-06: Use larger multiplier (10000) to prevent collision when episodes > 1000 steps
         # L3 config has 1440-step episodes, so 1000 multiplier causes non-monotonic x-axis
@@ -489,66 +440,20 @@ class TensorBoardLogger:
         for name, value in state.items():
             self.writer.add_scalar(f"{prefix}State/{name}", value, global_step)
 
-    def log_network_stats(
-        self,
-        episode: int,
-        q_network: torch.nn.Module,
-        target_network: torch.nn.Module | None = None,
-        optimizer: torch.optim.Optimizer | None = None,
-        agent_id: str = "agent_0",
-    ):
-        """Log network weights, gradients, and optimizer state.
-
-        Args:
-            episode: Current episode
-            q_network: Main Q-network
-            target_network: Target network (for DQN)
-            optimizer: Optimizer instance
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
-        """
-        if not self.log_histograms and not self.log_gradients:
-            return
-
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
-
-        # Log weight distributions
-        if self.log_histograms:
-            for name, param in q_network.named_parameters():
-                clean_name = name.replace(".", "/")
-                self.writer.add_histogram(f"{prefix}Weights/{clean_name}", param.data, episode)
-
-        # Log gradient norms
-        if self.log_gradients:
-            total_norm = 0.0
-            for param in q_network.parameters():
-                if param.grad is not None:
-                    total_norm += param.grad.data.norm(2).item() ** 2
-            total_norm = total_norm**0.5
-            self.writer.add_scalar(f"{prefix}Gradients/Total_Norm", total_norm, episode)
-
-        # Log learning rate
-        if optimizer is not None:
-            lr = optimizer.param_groups[0]["lr"]
-            self.writer.add_scalar(f"{prefix}Training/Learning_Rate", lr, episode)
-
     def log_affordance_usage(
         self,
         episode: int,
         affordance_counts: dict[str, int],
-        agent_id: str = "agent_0",
+        agent_id: str,
     ):
         """Log affordance usage statistics.
 
         Args:
             episode: Current episode
             affordance_counts: Dict of affordance_name -> visit_count
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
+            agent_id: Agent identifier
         """
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
+        prefix = _agent_prefix(agent_id)
 
         for affordance, count in affordance_counts.items():
             self.writer.add_scalar(f"{prefix}Affordances/{affordance}", count, episode)
@@ -557,55 +462,19 @@ class TensorBoardLogger:
         self,
         episode: int,
         action_counts: dict[str, int],
-        agent_id: str = "agent_0",
+        agent_id: str,
     ):
         """Log custom action usage statistics (REST, MEDITATE, etc.).
 
         Args:
             episode: Current episode
             action_counts: Dict of action_name -> use_count
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
+            agent_id: Agent identifier
         """
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
+        prefix = _agent_prefix(agent_id)
 
         for action, count in action_counts.items():
             self.writer.add_scalar(f"{prefix}CustomActions/{action}", count, episode)
-
-    def log_reward_component_means(
-        self, *, step: int, components: Mapping[str, torch.Tensor], intrinsic_weight: torch.Tensor | None
-    ) -> None:
-        """Publish the per-step batch means without rounding the reward ledger to float32."""
-        scalars = {
-            f"agent_0/Rewards/{name.capitalize()}_Mean": components[name].mean(dtype=torch.float64).item()
-            for name in ("extrinsic", "intrinsic", "shaping", "composition")
-        }
-        if "intrinsic_raw" in components:
-            scalars["agent_0/Rewards/Intrinsic_Raw_Mean"] = components["intrinsic_raw"].mean(dtype=torch.float64).item()
-        if intrinsic_weight is not None:
-            scalars["agent_0/Rewards/Intrinsic_Weight_Mean"] = intrinsic_weight.mean(dtype=torch.float64).item()
-        self._write_exact_scalars(step, scalars)
-
-    def log_custom_metric(
-        self,
-        tag: str,
-        value: float,
-        step: int,
-        agent_id: str = "agent_0",
-    ):
-        """Log custom metric (catch-all for experiments).
-
-        Args:
-            tag: Metric name (e.g., "Debug/StateEntropy")
-            value: Metric value
-            step: X-axis value (episode or global step)
-            agent_id: Agent identifier (defaults to "agent_0" if empty)
-        """
-        # LOW-08: Provide default for empty agent_id
-        agent_id = agent_id or "agent_0"
-        prefix = f"{agent_id}/" if agent_id else ""
-        self.writer.add_scalar(f"{prefix}{tag}", value, step)
 
     def log_in_stream_hparams(self, *, hparams: dict[str, Any], metrics: dict[str, float], step: int) -> None:
         """Publish HParams and their metrics in the current boundary's segment."""

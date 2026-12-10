@@ -986,37 +986,6 @@ class TestRewardComponentWiring:
         assert buffer.retained_transitions == 1
         torch.testing.assert_close(buffer.rewards[:1], state.rewards)
 
-    def test_tensorboard_reward_means_keep_double_precision(self, reward_parent, tmp_path):
-        from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-        from tensorboard.compat.proto.types_pb2 import DT_DOUBLE
-        from tensorboard.util.tensor_util import make_ndarray
-
-        from townlet.training.tensorboard_logger import TensorBoardLogger
-
-        population = reward_parent.population
-        log_dir = tmp_path / "tb_logs"
-        components = {
-            "extrinsic": torch.tensor([2**25, 2**25], dtype=torch.float64),
-            "intrinsic": torch.zeros(2, dtype=torch.float64),
-            "shaping": torch.zeros(2, dtype=torch.float64),
-            "composition": torch.tensor([1 - 2**25, 1 - 2**25], dtype=torch.float64),
-        }
-        logger = TensorBoardLogger(segment=0, log_dir=log_dir)
-        population.tb_logger = logger
-        try:
-            population._log_reward_components(components, intrinsic_weight=None)
-        finally:
-            logger.close()
-
-        events = EventAccumulator(str(log_dir)).Reload()
-        recorded = {}
-        for name in components:
-            tag = f"agent_0/Rewards/{name.capitalize()}_Mean"
-            (event,) = events.Tensors(tag)
-            assert event.tensor_proto.dtype == DT_DOUBLE
-            recorded[name] = make_ndarray(event.tensor_proto).item()
-        assert sum(recorded.values()) == 1.0
-
     def test_episode_container_has_transition_keys(self, reward_parent):
         episode = reward_parent.population._new_episode_container()
         assert {

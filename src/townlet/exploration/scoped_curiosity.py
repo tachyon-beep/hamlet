@@ -311,6 +311,35 @@ def _same_outcome(left: LaneOutcome, right: LaneOutcome) -> bool:
     return True
 
 
+_NO_SERVICE_LOSSES: tuple[float, int, float, float, int] = (0.0, 0, 0.0, 0.0, 0)
+
+
+def _backend_readings(strategy: str, backend: Any) -> dict[str, float]:
+    """Host readings of a backend's state, taken inside a closure that already runs (telemetry only).
+
+    Every value is a host scalar the backend already holds; the adaptive gate is recomputed on
+    the committed host history with the backend's own decision rule. Nothing here draws RNG or
+    reads the device.
+    """
+    if strategy == "rnd":
+        return {"RND/Novelty_RMS": backend.reward_rms.scale}
+    if strategy == "adaptive_rnd":
+        history = list(backend.survival_history)
+        readings = {
+            "RND/Novelty_RMS": backend.rnd.reward_rms.scale,
+            "Adaptive/Gate_Open_Frac": float(backend._history_decision(history)),
+            "Adaptive/Window_Fill_Frac": len(history) / backend.survival_window,
+        }
+        if len(history) == backend.survival_window:
+            values = torch.tensor(history, dtype=torch.float32)
+            readings["Adaptive/Survival_Mean"] = values.mean().item()
+            readings["Adaptive/Survival_Variance_Mean"] = values.var().item() if len(history) > 1 else 0.0
+        return readings
+    if strategy == "count_based":
+        return {"Count/Table_Size": float(len(backend._counts)), "Count/Evictions_Count": float(backend.eviction_count)}
+    return {}
+
+
 class CuriosityBank:
     # Restore staging copies __dict__; these execution/lifetime facts cannot be staged.
     __slots__ = ("_entered", "_lineage", "_completion_uncertain", "_installation_active", "__dict__", "__weakref__")
@@ -359,6 +388,14 @@ class CuriosityBank:
         self.mutation_revision = 0
         self._observations = 0
         self._publications = 0
+        # Telemetry of the last admit_and_service call, read from the backend receipts the
+        # service closures return: (loss sum, updates it covers, ICM inverse sum, ICM forward sum,
+        # ICM updates). A replayed or already-serviced call returns cached receipts and reports
+        # zero here: its updates ran, and were observed, before this call.
+        self.last_service_losses: tuple[float, int, float, float, int] = _NO_SERVICE_LOSSES
+        # Last host readings of each backend's state (keyed by its world, or by the scope when shared), taken
+        # inside the existing reward ``compute`` closure. Transient telemetry; never checkpointed.
+        self.reward_readings: dict[str, dict[str, float]] = {}
         self._completion_payload: dict[str, Any] = {}
         self._completion_outcomes: tuple[LaneOutcome, ...] = ()
         self._completion_values: dict[str, tuple[list[float], float]] = {}
@@ -716,7 +753,7 @@ class CuriosityBank:
                 groups = []
         for group in groups:
 
-            def compute(backend: Any) -> tuple[torch.Tensor, float]:
+            def compute(backend: Any) -> tuple[torch.Tensor, float, dict[str, float]]:
                 if self.policy.strategy == "icm":
                     novelty = backend.compute_transition_novelty(self._row_context(content, group), update_stats=update_stats)
                 else:
@@ -731,10 +768,15 @@ class CuriosityBank:
                     raise RuntimeError("provider returned invalid reward")
                 if not bool(torch.isfinite(novelty).all()) or not bool(torch.isfinite(torch.tensor(scale))):
                     raise NonFiniteRewardError("provider returned nonfinite novelty or intrinsic scale")
-                return novelty, scale
+                return novelty, scale, _backend_readings(self.policy.strategy, backend)
 
-            values, weight = self._call(accepted.world_ids[group[0]], compute)
+            values, weight, readings = self._call(accepted.world_ids[group[0]], compute)
             raw[group], scales[group] = values, weight
+            # One entry per backend: its world under per_world, the one shared backend otherwise.
+            backend_key: str = self.scope
+            if self.scope == "per_world":
+                backend_key = accepted.world_ids[group[0]]
+            self.reward_readings = {**self.reward_readings, backend_key: readings}
         self._publications += 1
         result = CuriosityReward(raw, scales, content["active"], stamp.event_ids, self.scope)
         pending.update(context=content, update_stats=update_stats, reward=result)
@@ -756,6 +798,7 @@ class CuriosityBank:
         self, *, context: IntrinsicTransitionContext, stamp: CuriosityStepStamp, accepted: WorldAcceptedEpisode
     ) -> tuple[WorldServiceReceipt, ...]:
         content = self._context(context, stamp, accepted)
+        self.last_service_losses = _NO_SERVICE_LOSSES
         pending = self._pending
         assert pending is not None
         if self._replay(content, stamp, "service"):
@@ -781,6 +824,7 @@ class CuriosityBank:
             else:
                 groups = []
         receipts = []
+        losses = _NO_SERVICE_LOSSES
         self._publications += 1
         for group in groups:
             world = accepted.world_ids[group[0]]
@@ -813,6 +857,14 @@ class CuriosityBank:
                     return backend.admit_and_service(payload, vector_tick=context.vector_tick)
 
                 receipt = self._call(world, service)
+                split = self.policy.strategy == "icm"
+                losses = (
+                    losses[0] + receipt.loss_sum,
+                    losses[1] + receipt.optimizer_updates,
+                    losses[2] + (receipt.inverse_loss_sum if split else 0.0),
+                    losses[3] + (receipt.forward_loss_sum if split else 0.0),
+                    losses[4] + (receipt.optimizer_updates if split else 0),
+                )
                 if self.policy.strategy == "icm":
                     values = {key: getattr(receipt, key) for key in values}
                 else:
@@ -835,6 +887,7 @@ class CuriosityBank:
                         event_id=stamp.event_ids[index], content=self._local_content(content, index), receipt=item
                     )
         pending.update(receipts=tuple(receipts), serviced=True)
+        self.last_service_losses = losses
         self.mutation_revision += 1
         return tuple(receipts)
 

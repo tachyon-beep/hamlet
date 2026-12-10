@@ -141,8 +141,8 @@ effects:
       # Lifecycle command pipelines
       on_spawn: CommandConfig[]      # Execute when effect spawned
       on_tick: CommandConfig[]       # Execute each step while active
-      on_despawn: CommandConfig[]    # Execute before removal
-      on_interrupt: CommandConfig[]  # Execute on forced removal
+      on_despawn: CommandConfig[]    # Execute on natural expiration, before removal
+      on_interrupt: CommandConfig[]  # Execute when a replace/merge reapplication interrupts it
 ```
 
 **Required Fields**:
@@ -332,7 +332,7 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 - `renew` policy resets `duration_remaining` to `duration`
 - `merge` policy does NOT affect duration (only intensity)
 - `stack` creates new instance with own duration
-- `replace` despawns old (ending its duration) and spawns new
+- `replace` interrupts the old instance (its `on_interrupt` runs, not `on_despawn`) and spawns a new one with full duration
 
 ---
 
@@ -461,14 +461,14 @@ on_tick:
 
 ##### `replace` - Clear Old, Spawn New
 
-**Behavior**: Despawn existing instance (execute `on_despawn`), spawn new instance (execute `on_spawn`)
+**Behavior**: Cancel the existing instance's delayed work, interrupt it (execute its `on_interrupt`; `on_despawn` does not run), remove it, then spawn a new instance (execute `on_spawn`)
 
 ```yaml
 reapply_policy: replace
 
 # Timeline:
 # Tick 1: spawn_effect("currently_eating", duration=10) → Instance A
-# Tick 5: spawn_effect("currently_eating", duration=10) → Instance A despawned, Instance B spawned
+# Tick 5: spawn_effect("currently_eating", duration=10) → Instance A interrupted and removed, Instance B spawned
 # Result: Only newest instance exists
 ```
 
@@ -479,9 +479,8 @@ reapply_policy: replace
 
 **Performance**: O(1) - always single instance
 
-**Command Execution**: Old effect's `on_despawn` executes, new effect's `on_spawn` executes
-
-**Important**: Despawn is explicit (not silent) - useful for cleanup logic
+**Command Execution**: Old effect's `on_interrupt` executes, new effect's `on_spawn` executes. The old
+effect's `on_despawn` does not run: put cleanup that must also run on replacement in `on_interrupt`.
 
 ---
 
@@ -590,12 +589,13 @@ on_despawn:
     value: false
 ```
 
-Command pipeline executed **immediately** before effect removed from active effects.
+Command pipeline executed **immediately** before an expiring effect is removed from active effects.
 
-**Execution Triggers**:
-1. `duration_remaining` reaches 0 (natural expiration)
-2. `reapply_policy: replace` triggered (old effect replaced)
-3. Entity destroyed (cleanup on death/removal)
+**Execution Trigger**: natural expiration only — `duration_remaining` reaches 0 during the tick.
+Nothing else runs it:
+- `reapply_policy: replace` runs the old instance's `on_interrupt` instead.
+- The episode reset and an item leaving its row are hard clears: neither `on_despawn` nor
+  `on_interrupt` runs (see `duration` above).
 
 **Typical Uses**:
 - Cleanup flags (`is_buffed = false`)
@@ -607,7 +607,8 @@ Command pipeline executed **immediately** before effect removed from active effe
 
 **Empty List**: Valid pattern for effects with no cleanup logic
 
-**Important**: `on_despawn` executes even if effect interrupted (unlike some game engines that only execute on natural expiration)
+**Important**: `on_despawn` does **not** execute when an effect is interrupted. Cleanup that must run on
+every removal belongs in both `on_despawn` and `on_interrupt`.
 
 ---
 
@@ -622,16 +623,19 @@ on_interrupt:
     value: true
 ```
 
-Command pipeline executed when effect **forcibly removed** before natural expiration.
+Command pipeline executed when a reapplication interrupts an active instance.
 
 **Execution Triggers**:
-- Manual despawn via API (future feature)
-- Entity death/removal while effect active
-- Effect cancelled by game mechanic
+- `reapply_policy: replace` — the old instance is interrupted, then removed
+- `reapply_policy: merge` — the existing instance is interrupted and kept, with the summed intensity
+
+There is no cancel command, and entity death or removal does not run it (the episode reset and an
+item leaving its row are hard clears). Ending an effect early by writing its remaining duration
+(writing 0 removes it at the end of the tick) is planned with #90; it is not declarable today.
 
 **Difference from on_despawn**:
-- `on_despawn`: Executes for ALL removals (natural + forced)
-- `on_interrupt`: Executes ONLY for forced removals
+- `on_despawn`: Executes ONLY on natural expiration
+- `on_interrupt`: Executes ONLY when a `replace` or `merge` reapplication interrupts the instance
 
 **Typical Uses**:
 - Different cleanup for interrupted vs completed effects
@@ -1732,7 +1736,7 @@ value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 **Use `replace` when**:
 - Only one instance should exist (current action)
 - Old effect should be interrupted (state transition)
-- Want explicit on_despawn for old effect
+- Want the old effect's `on_interrupt` to run as it is replaced
 
 ### Performance Optimization
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_townlet.utils.demo_db import owned_batch
 from townlet.demo import database
 
 
@@ -26,9 +27,9 @@ def test_frontier_and_truncation_share_one_transaction(tmp_path):
         db.set_checkpoint_frontier(sequence=2, next_episode=2)
         for _ in range(2):
             db.truncate_from(sequence=1, next_episode=2)
-        assert db.get_owned_batch(1) == {"batch_episode": 1}
-        assert db.get_owned_batch(2) is None
-        assert db.get_owned_batch(12) is None
+        assert owned_batch(db, 1) == {"batch_episode": 1}
+        assert owned_batch(db, 2) is None
+        assert owned_batch(db, 12) is None
         assert db.get_system_state("training_status") == "running"
         assert [row[0] for row in db.conn.execute("SELECT episode_id FROM affordance_visits")] == [1]
     assert database.read_checkpoint_frontier(path) == database.CheckpointFrontier(sequence=1, next_episode=2)

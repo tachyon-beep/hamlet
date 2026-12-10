@@ -12,7 +12,7 @@ import torch
 
 from townlet.curriculum.completion import CURRICULUM_STATE_VERSION
 from townlet.curriculum.static import StaticCurriculum
-from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome, lane_outcome_fingerprint, lane_outcome_state
+from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome, lane_outcome_state
 
 
 def curriculum(*, lanes=1):
@@ -572,11 +572,11 @@ def test_shared_fingerprint_preserves_empty_shapes_dtype_contents_and_ownership(
     )
     expected = lane_outcome_state(event)
     frozen = freeze_lane_outcome(event)
-    assert frozen.fingerprint == lane_outcome_fingerprint(event)
+    assert frozen.fingerprint == freeze_lane_outcome(event).fingerprint
     event.outcome.final_observation.fill_(1)
     assert_same(lane_outcome_state(frozen.to_outcome()), expected)
     if event.outcome.final_observation.numel():
-        assert frozen.fingerprint != lane_outcome_fingerprint(event)
+        assert frozen.fingerprint != freeze_lane_outcome(event).fingerprint
 
 
 @pytest.mark.parametrize("change", ["world", "sequence", "batch"])
@@ -738,7 +738,7 @@ def measure_completion_acknowledgement(use_latest_ack):
             manager.validate_checkpoint_state(saved)
             committed = {row["identity"]: row["fingerprint"] for row in saved["completion"]["last_commit"]}
             assert len(committed) == 2
-            assert all(committed[(batch, lane)] == lane_outcome_fingerprint(event) for lane, event in enumerate(events))
+            assert all(committed[(batch, lane)] == freeze_lane_outcome(event).fingerprint for lane, event in enumerate(events))
     live_seconds = perf_counter() - start
     saved = manager.checkpoint_state()
     restored = curriculum(lanes=2)
@@ -803,7 +803,7 @@ def test_codec_preserves_nonzero_complex_scalar_and_noncontiguous_logical_readin
     frozen = freeze_lane_outcome(event)
     assert_same(lane_outcome_state(frozen.to_outcome()), expected)
     contiguous = replace(event, outcome=replace(event.outcome, final_observation=reading.contiguous(), final_state=reading.contiguous()))
-    assert lane_outcome_fingerprint(contiguous) == frozen.fingerprint
+    assert freeze_lane_outcome(contiguous).fingerprint == frozen.fingerprint
     event.outcome.final_observation.zero_()
     assert_same(lane_outcome_state(frozen.to_outcome()), expected)
 

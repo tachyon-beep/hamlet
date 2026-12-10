@@ -524,11 +524,22 @@ async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, m
     import json
 
     from townlet.config.world_roster import WorldRosterDeclaration
+    from townlet.demo.database import DemoDatabase
     from townlet.demo.live_inference import LiveInferenceServer
+    from townlet.demo.run_identity import TrainingRun, run_identity_path
+    from townlet.training.load_modes import run_directory
 
     pack = Path(__file__).resolve().parents[3] / "configs/test/effects_smoke"
-    database = _make_export_database(tmp_path)
-    selected = tmp_path / "episode_000002.msgpack.lz4"
+    roster = WorldRosterDeclaration(("replay-world",))
+    # The viewer finds the run's recordings through its metrics database: the sink binding admits
+    # the recording root, and index locators are relative to the run's checkpoint namespace.
+    namespace = run_directory((tmp_path / "checkpoints").absolute(), "replay-test")
+    namespace.mkdir(parents=True)
+    database = _make_export_database(namespace)
+    with DemoDatabase(database) as db:
+        db.bind_run_sink_envelope({"recording": None, "output_subdir": "replay-test"}, recording_roots={Path("recordings")})
+    run_identity_path(database).write_bytes(TrainingRun("replay-test", roster).encode())
+    selected = namespace / "episode_000002.msgpack.lz4"
     monkeypatch.chdir(tmp_path)
     server = LiveInferenceServer(
         tmp_path / "checkpoints",
@@ -536,9 +547,8 @@ async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, m
         config_dir=pack,
         step_delay=4,
         source_run_id="replay-test",
-        world_roster=WorldRosterDeclaration(("replay-world",)),
-        db_path=database,
-        recordings_dir=tmp_path,
+        world_roster=roster,
+        source_db_path=database,
     )
     original = selected.read_bytes()
     incoming, outgoing = asyncio.Queue(), asyncio.Queue()
@@ -556,20 +566,22 @@ async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, m
     try:
         assert (await asyncio.wait_for(outgoing.get(), timeout=10))["type"] == "websocket.accept"
         assert (await receive())["type"] == "connected"
-        send(command="load_replay", episode_id=1)
+        send(command="load_replay", run_id="replay-test", lane=0, episode_id=1)
         assert (await receive())["type"] == "replay_loaded"
         assert (await receive())["step"] == 0
         selected.write_bytes(original + b"corrupt")
         send(command="replay_control", action="play")
-        assert (await receive())["step"] == 0
-        send(command="load_replay", episode_id=2)
+        # Play advances from the frame on screen (#112): the next frame is step 1.
+        frame = await receive()
+        assert (frame["episode_id"], frame["step"]) == (1, 1)
+        send(command="load_replay", run_id="replay-test", lane=0, episode_id=2)
         assert (await receive())["type"] == "error"
         assert server.mode == "replay" and server.replay_playing and not server.is_running
         assert server.replay_manager.episode_id == 1
-        frame = await receive()
-        assert (frame["episode_id"], frame["step"]) == (1, 1)
+        # The refused load left the prior playback running on to its end.
+        assert await receive() == {"type": "replay_finished", "episode_id": 1}
         selected.write_bytes(original)
-        send(command="load_replay", episode_id=2)
+        send(command="load_replay", run_id="replay-test", lane=0, episode_id=2)
         assert (await receive())["episode_id"] == 2
         assert (await receive())["episode_id"] == 2
         assert not server.replay_playing and server.replay_manager.episode_id == 2

@@ -45,13 +45,6 @@ def read_training_run(db_path: Path) -> TrainingRun:
     return result
 
 
-def admit_training_run(db_path: Path, *, world_roster: WorldRosterDeclaration) -> TrainingRun:
-    """Create a run once, publishing only a complete declaration to readers."""
-    if not run_identity_path(db_path).exists() and not db_path.exists():
-        _create_declaration(db_path, TrainingRun(uuid4().hex, world_roster))
-    return _validate_training_run(db_path, world_roster)
-
-
 def stage_training_run(db_path: Path, *, world_roster: WorldRosterDeclaration) -> TrainingRun:
     """Select an existing declaration or propose a new one without publishing it."""
     if not run_identity_path(db_path).exists() and not db_path.exists():

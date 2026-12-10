@@ -182,6 +182,15 @@ class TokenSetEncoder(nn.Module):
             del rows
         return torch.cat(embedded_parts, dim=1), torch.cat(presence_parts, dim=1)
 
+    def presence(self, obs: torch.Tensor) -> torch.Tensor:
+        """The bool presence mask [batch, N_total] of the mixed token set, without encoding."""
+        batch_size = obs.shape[0]
+        parts = []
+        for layout in self._layouts:
+            dynamic_rows = obs[:, layout.start : layout.end].view(batch_size, layout.capacity, layout.compact_row_width)
+            parts.append(self.input_assembler.expand_type(layout.type_name, dynamic_rows)[:, :, 0] > 0.5)
+        return torch.cat(parts, dim=1)
+
     def _encode_rows(self, type_name: str, payload: torch.Tensor) -> torch.Tensor:
         """Project one type's rows, injecting its slot embedding where it binds to content."""
         encoder = self.encoders[type_name]
@@ -352,6 +361,44 @@ class QNetwork(nn.Module):
                 width, advantage.hidden, activation=advantage.activation, layer_norm=head.layer_norm, dropout=0.0
             )
             self.advantage_stream = nn.Sequential(*layers, nn.Linear(out_width, action_dim))
+
+    def telemetry_groups(self) -> tuple[tuple[str, tuple[nn.Parameter, ...]], ...]:
+        """Name every parameter by brain slot, for gradient and weight norms.
+
+        The slots ``Encoder``, ``Memory`` and ``Head`` partition the parameters. Finer groups
+        follow the slot they refine: ``Encoder/<token type>`` (row encoder, type embedding and
+        any slot embedding) and ``Encoder/Aggregator`` for a token-set encoder, and
+        ``Head/Value`` and ``Head/Advantage`` for a dueling head.
+        """
+
+        def parameters(*modules: nn.Module | nn.Parameter | None) -> tuple[nn.Parameter, ...]:
+            found: list[nn.Parameter] = []
+            for module in modules:
+                if isinstance(module, nn.Parameter):
+                    found.append(module)
+                elif module is not None:
+                    found.extend(module.parameters())
+            return tuple(found)
+
+        groups: list[tuple[str, tuple[nn.Parameter, ...]]] = [("Encoder", parameters(*self._frame_layers))]
+        if self.encoder is not None:
+            encoder = self.encoder
+            for type_name in encoder.token_type_names:
+                slots = None
+                if encoder.slot_embeddings is not None and type_name in encoder.slot_embeddings:
+                    slots = encoder.slot_embeddings[type_name]
+                groups.append((f"Encoder/{type_name}", parameters(encoder.encoders[type_name], encoder.type_embeddings[type_name], slots)))
+            if encoder.q_proj is not None:
+                groups.append(("Encoder/Aggregator", parameters(encoder.q_proj, encoder.k_proj, encoder.v_proj, encoder.out_proj)))
+        if self.lstm is not None:
+            groups.append(("Memory", parameters(self.lstm)))
+        if self.value_stream is not None:
+            groups.append(("Head", parameters(self.value_stream, self.advantage_stream)))
+            groups.append(("Head/Value", parameters(self.value_stream)))
+            groups.append(("Head/Advantage", parameters(self.advantage_stream)))
+        else:
+            groups.append(("Head", parameters(*self._q_layers)))
+        return tuple(groups)
 
     def _register_numbered_layers(self, layers: list[nn.Module], *, start: int) -> tuple[nn.Module, ...]:
         for index, layer in enumerate(layers, start=start):

@@ -1,18 +1,5 @@
 <template>
   <div v-if="props.grid" class="grid-container">
-    <!-- ✅ Heat map toggle with keyboard accessibility -->
-    <button
-      v-if="Object.keys(props.heatMap).length > 0"
-      @click="toggleHeatMap"
-      class="heat-map-toggle"
-      :class="{ active: showHeatMap }"
-      :aria-label="`${showHeatMap ? 'Hide' : 'Show'} heat map showing position visit frequency. Keyboard shortcut: H`"
-      :aria-pressed="showHeatMap"
-      title="Toggle heat map (Keyboard: H)"
-    >
-      {{ showHeatMap ? 'Hide' : 'Show' }} Heat Map
-    </button>
-
     <!-- ✅ SVG with role and comprehensive aria-label -->
     <svg
       :viewBox="`0 0 ${props.grid.width * cellSize} ${props.grid.height * cellSize}`"
@@ -33,22 +20,7 @@
         />
       </g>
 
-      <!-- Heat map overlay (position visit frequency) -->
-      <g v-if="showHeatMap && Object.keys(props.heatMap).length > 0" class="heat-map-layer">
-        <rect
-          v-for="(intensity, key) in props.heatMap"
-          :key="`heat-${key}`"
-          :x="getHeatX(key) * cellSize"
-          :y="getHeatY(key) * cellSize"
-          :width="cellSize"
-          :height="cellSize"
-          :fill="getHeatColor(intensity)"
-          :opacity="0.6"
-          class="heat-map-cell"
-        />
-      </g>
-
-      <!-- Walls sit above the heat map, which represents visits to floor cells. -->
+      <!-- Walls -->
       <rect
         v-for="[x, y] in props.grid.blocked"
         :key="`wall-${x}-${y}`"
@@ -132,7 +104,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { CELL_SIZE } from '../utils/constants'
 import { affordanceGlyph } from '../utils/formatting'
 import { useSimulationStore } from '../stores/simulation'
@@ -142,10 +114,6 @@ const props = defineProps({
   grid: {
     type: [Object, null],
     required: true
-  },
-  heatMap: {
-    type: Object,
-    default: () => ({})
   },
   substrate: {
     type: [Object, null],
@@ -194,8 +162,6 @@ watch(() => props.grid?.agents, (newAgents) => {
 // ✅ Use imported constant
 const cellSize = CELL_SIZE
 
-const showHeatMap = ref(true) // Show heat map by default
-
 // Get trail positions for an agent (excluding current position)
 function getAgentTrail(agentId) {
   const trail = agentTrails.value[agentId]
@@ -209,35 +175,8 @@ const gridAriaLabel = computed(() => {
   const agentCount = validAgents.value.length
   const affordanceCount = props.grid.affordances.length
   const wallCount = props.grid.blocked.length
-  const heatMapStatus = showHeatMap.value ? 'Heat map is visible showing agent movement patterns' : 'Heat map is hidden'
 
-  return `${props.grid.width} by ${props.grid.height} simulation grid. ${wallCount} blocked cells. ${agentCount} agent${agentCount !== 1 ? 's' : ''} visible. ${affordanceCount} affordance${affordanceCount !== 1 ? 's' : ''} available: ${props.grid.affordances.map(a => a.type).join(', ')}. ${heatMapStatus}.`
-})
-
-// ✅ Toggle heat map function
-function toggleHeatMap() {
-  showHeatMap.value = !showHeatMap.value
-}
-
-// ✅ Keyboard shortcut handler
-function handleKeyPress(event) {
-  // H key toggles heat map
-  if (event.key === 'h' || event.key === 'H') {
-    // Only trigger if not typing in an input
-    if (event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
-      toggleHeatMap()
-      event.preventDefault()
-    }
-  }
-}
-
-// ✅ Add/remove keyboard listener
-onMounted(() => {
-  window.addEventListener('keydown', handleKeyPress)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyPress)
+  return `${props.grid.width} by ${props.grid.height} simulation grid. ${wallCount} blocked cells. ${agentCount} agent${agentCount !== 1 ? 's' : ''} visible. ${affordanceCount} affordance${affordanceCount !== 1 ? 's' : ''} available: ${props.grid.affordances.map(a => a.type).join(', ')}.`
 })
 
 // Declared icon (payload, else presentation.yaml) or the name-derived abbreviation —
@@ -245,38 +184,6 @@ onUnmounted(() => {
 const store = useSimulationStore()
 function getAffordanceGlyph(affordance) {
   return affordanceGlyph(affordance.type, store.presentation, affordance.icon)
-}
-
-// Heat map helpers
-function getHeatX(key) {
-  const [x] = key.split(',').map(Number)
-  return x
-}
-
-function getHeatY(key) {
-  const [, y] = key.split(',').map(Number)
-  return y
-}
-
-function getHeatColor(intensity) {
-  // Intensity is 0-1, map to color gradient: blue → cyan → yellow → red
-  if (intensity < 0.25) {
-    // Blue to cyan
-    const t = intensity / 0.25
-    return `rgb(${Math.round(0 + t * 0)}, ${Math.round(100 + t * 150)}, ${Math.round(255 - t * 55)})`
-  } else if (intensity < 0.5) {
-    // Cyan to green
-    const t = (intensity - 0.25) / 0.25
-    return `rgb(${Math.round(0 + t * 0)}, ${Math.round(250 - t * 50)}, ${Math.round(200 - t * 200)})`
-  } else if (intensity < 0.75) {
-    // Green to yellow
-    const t = (intensity - 0.5) / 0.25
-    return `rgb(${Math.round(0 + t * 255)}, ${Math.round(200 + t * 55)}, ${Math.round(0)})`
-  } else {
-    // Yellow to red
-    const t = (intensity - 0.75) / 0.25
-    return `rgb(${Math.round(255)}, ${Math.round(255 - t * 255)}, ${Math.round(0)})`
-  }
 }
 </script>
 
@@ -290,34 +197,6 @@ function getHeatColor(intensity) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-
-.heat-map-toggle {
-  position: absolute;
-  top: var(--spacing-sm);
-  right: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--color-bg-tertiary);
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-interactive-disabled);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-  transition: all var(--transition-base);
-  z-index: var(--z-index-dropdown);
-}
-
-.heat-map-toggle:hover {
-  background: var(--color-interactive-disabled);
-  color: var(--color-text-primary);
-  border-color: var(--color-text-tertiary);
-}
-
-.heat-map-toggle.active {
-  background: var(--color-success);
-  color: white;
-  border-color: var(--color-interactive-hover);
 }
 
 /* ✅ Mobile-first: responsive grid sizing */
@@ -355,11 +234,6 @@ function getHeatColor(intensity) {
 
 .grid-unrendered {
   color: var(--color-text-secondary);
-}
-
-.heat-map-cell {
-  pointer-events: none;
-  transition: opacity var(--transition-base);
 }
 
 .affordance {

@@ -2,7 +2,7 @@ import pytest
 
 
 def test_reward_reconciliation_scales_with_terms_even_when_delivered_is_zero():
-    from townlet.environment.reward_ledger import reconcile
+    from tests.test_townlet.helpers.reward_ledger import reconcile
 
     reconcile(0.0, 2**28, 1.0, 0.0, -(2**28))
     with pytest.raises(ValueError, match="Reward ledger"):

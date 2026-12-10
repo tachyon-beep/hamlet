@@ -286,12 +286,7 @@ def test_ordinary_two_episode_files_index_sql_and_tb_match_actual_eligible_ledge
         assert row["batch_episode_steps"] == 5
         assert row["live_agent_transitions"] == 7
         assert row["completion_reason"] == recording["completion_reason"] == "authored_terminal"
-        assert (recording["run_id"], recording["lane"], recording["episode_id"], recording["generation"]) == (
-            run.runner.training_run.run_id,
-            0,
-            episode,
-            0,
-        )
+        assert (recording["run_id"], recording["lane"], recording["episode_id"]) == (run.runner.training_run.run_id, 0, episode)
         assert json.loads(recording["metadata_json"]) == payload["metadata"]
         assert recording["final_done"] == int(payload["steps"][-1]["done"])
         assert recording["codec"] == "lz4"
@@ -351,8 +346,7 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
         step_delay=0.01,
         total_episodes=2,
         config_dir=run.runner.config_dir,
-        db_path=run.runner.db_path,
-        recordings_dir=run.runner.recordings_root,
+        source_db_path=run.runner.db_path,
     )
     client = Transport()
     server.clients.add(client)
@@ -360,7 +354,7 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
         await server.startup()
         for episode in (0, 1, 0):
             payload = run.payloads[episode]
-            await server._handle_load_replay(client, {"episode_id": episode})
+            await server._handle_load_replay(client, {"run_id": server.source_run_id, "lane": 0, "episode_id": episode})
             loaded = client.messages[-2]
             assert loaded["type"] == "replay_loaded" and loaded["total_steps"] == 2
             assert loaded["metadata"]["completion_reason"] == "authored_terminal"
@@ -488,12 +482,11 @@ def _publish_replay_copy(run: PersistedRun, root: Path, compressed: bytes, metad
     target.write_bytes(compressed)
     db_path = root / "demo.db"
     with DemoDatabase(db_path) as database:
-        with database.recording_publication(run_id=run_id, episode_id=0, lane=0) as generation:
+        with database.recording_publication(run_id=run_id, episode_id=0, lane=0):
             database.insert_scoped_recording(
                 run_id=run_id,
                 lane=0,
                 sequence=run.recordings[0]["sequence"],
-                generation=generation,
                 file_path=str(relative),
                 codec="lz4",
                 file_sha256=hashlib.sha256(compressed).hexdigest(),

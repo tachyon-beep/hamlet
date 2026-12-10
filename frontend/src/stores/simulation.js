@@ -29,15 +29,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const cumulativeReward = ref(0)
   const lastAction = ref(null)
 
-  // Training-specific state
-  const isTraining = ref(false)
-  const totalEpisodes = ref(0)
   const trainingMetrics = ref({
-    avgReward5: 0,
-    avgLength5: 0,
-    avgLoss5: 0,
     epsilon: 1.0,
-    bufferSize: 0,
   })
 
   // Checkpoint progress (for inference mode)
@@ -66,9 +59,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     return byName
   })
 
-  // Heat map (position visit frequencies)
-  const heatMap = ref({})
-
   // History
   const episodeHistory = ref([])
   const maxHistoryLength = 10
@@ -77,14 +67,14 @@ export const useSimulationStore = defineStore('simulation', () => {
   const deathCertificates = ref([])
   let nextCertId = 0
 
-  // Available models
-  const availableModels = ref([])
-
-  // RND metrics (for Phase 3 visualization)
-  const rndMetrics = ref(null)
-
-  // Affordance transition data (for garden path visualization)
-  const transitionData = ref(null)
+  // Replay screen. serverMode is the server's mode ('inference' or 'replay'); `mode` above is
+  // the connection mode and is reused on reconnect, so the two stay separate.
+  const serverMode = ref('inference')
+  const recordings = ref([])  // recordings_list rows: run_id, lane, episode_id, metadata
+  const recordingsListed = ref(false)
+  const replay = ref(null)  // { runId, lane, episodeId, totalSteps, currentStep, finished } while replaying
+  const replayPlaying = ref(false)
+  const lastError = ref(null)  // { command, message } from the server's last error frame
 
   // Q-values and affordance stats (for agent behavior panel)
   const actionLabels = ref({})  // Dynamic action labels (received at connection time)
@@ -178,13 +168,6 @@ export const useSimulationStore = defineStore('simulation', () => {
       // Clear ephemeral UI data on new connection
       deathCertificates.value = []
       nextCertId = 0
-
-      // Auto-start simulation (no manual play button needed)
-      // Wait for next tick to ensure WebSocket is fully ready
-      setTimeout(() => {
-        console.log('Auto-starting simulation...')
-        sendCommand('play')
-      }, 100)
     }
 
     ws.value.onclose = () => {
@@ -253,7 +236,16 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     switch (message.type) {
       case 'connected':
-        availableModels.value = message.available_models || []
+        serverMode.value = message.mode
+        lastError.value = null
+        if (message.mode === 'replay') {
+          // Another viewer is replaying; its frames name the episode.
+          replay.value = { runId: null, lane: null, episodeId: null, totalSteps: null, currentStep: null, finished: false }
+        } else {
+          replay.value = null
+          // Live inference plays as soon as a viewer connects (no manual play button).
+          sendCommand('play')
+        }
         // Capture dynamic action labels (static for session)
         if (message.action_names) {
           actionNames.value = message.action_names
@@ -279,18 +271,6 @@ export const useSimulationStore = defineStore('simulation', () => {
         presentation.value = message.presentation ?? null
         break
 
-      case 'training_status':
-        isTraining.value = message.is_training
-        currentEpisode.value = message.current_episode || 0
-        totalEpisodes.value = message.total_episodes || 0
-        break
-
-      case 'training_started':
-        isTraining.value = true
-        totalEpisodes.value = message.num_episodes
-        console.log(`Training started: ${message.num_episodes} episodes`)
-        break
-
       case 'episode_start':
         console.log(`[EPISODE_START] Episode ${message.episode} starting`)
         currentEpisode.value = message.episode
@@ -312,19 +292,51 @@ export const useSimulationStore = defineStore('simulation', () => {
 
       case 'state_update':
         updateState(message)
+        if (message.replay_metadata && replay.value) {
+          replay.value = {
+            ...replay.value,
+            episodeId: message.episode_id,
+            totalSteps: message.replay_metadata.total_steps,
+            currentStep: message.replay_metadata.current_step,
+          }
+        }
         break
 
-      case 'episode_complete':
-        handleEpisodeComplete(message)
+      case 'recordings_list':
+        recordings.value = message.recordings
+        recordingsListed.value = true
+        lastError.value = null
+        break
+
+      case 'replay_loaded':
+        serverMode.value = 'replay'
+        replay.value = {
+          runId: message.run_id,
+          lane: message.lane,
+          episodeId: message.episode_id,
+          totalSteps: message.total_steps,
+          currentStep: 0,
+          finished: false,
+        }
+        replayPlaying.value = false
+        lastError.value = null
+        break
+
+      case 'replay_finished':
+        replayPlaying.value = false
+        if (replay.value) replay.value = { ...replay.value, finished: true }
+        break
+
+      case 'mode_changed':
+        serverMode.value = message.mode
+        if (message.mode !== 'replay') {
+          replay.value = null
+          replayPlaying.value = false
+        }
         break
 
       case 'episode_end':
         handleEpisodeEnd(message)
-        break
-
-      case 'training_complete':
-        isTraining.value = false
-        console.log('Training complete!', message)
         break
 
       case 'model_loaded':
@@ -346,16 +358,9 @@ export const useSimulationStore = defineStore('simulation', () => {
         console.log(`Auto checkpoint mode ${message.enabled ? 'enabled' : 'disabled'}`)
         break
 
-      case 'paused':
-        console.log('Training paused')
-        break
-
-      case 'resumed':
-        console.log('Training resumed')
-        break
-
       case 'error':
         console.error('Server error:', message.message)
+        lastError.value = { command: message.command ?? null, message: message.message }
         break
 
       default:
@@ -371,21 +376,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     affordances.value = message.grid ? message.grid.affordances : message.affordances
     lastAction.value = message.last_action
     agentMeters.value = message.agent_meters
-
-    // Handle heat map data
-    if (message.heat_map) {
-      heatMap.value = message.heat_map
-    }
-
-    // Handle RND metrics (Phase 3)
-    if (message.rnd_metrics) {
-      rndMetrics.value = message.rnd_metrics
-    }
-
-    // Handle affordance transition data (garden path)
-    if (message.affordance_graph) {
-      transitionData.value = message.affordance_graph
-    }
 
     // Handle Q-values and affordance stats (agent behavior panel)
     if (message.q_values) {
@@ -420,32 +410,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
     if (message.total_episodes !== undefined) {
       checkpointTotalEpisodes.value = message.total_episodes
-    }
-  }
-
-  function handleEpisodeComplete(message) {
-    console.log(`Episode ${message.episode} complete: ${message.length} steps, reward: ${message.reward}`)
-
-    // Update training metrics
-    trainingMetrics.value = {
-      avgReward5: message.avg_reward_5 || 0,
-      avgLength5: message.avg_length_5 || 0,
-      avgLoss5: message.avg_loss_5 || 0,
-      epsilon: message.epsilon || 0,
-      bufferSize: message.buffer_size || 0,
-    }
-
-    // Add to history
-    episodeHistory.value.push({
-      episode: message.episode,
-      steps: message.length,
-      reward: message.reward,
-      loss: message.loss,
-    })
-
-    // Keep only last N episodes
-    if (episodeHistory.value.length > maxHistoryLength) {
-      episodeHistory.value = episodeHistory.value.slice(-maxHistoryLength)
     }
   }
 
@@ -551,14 +515,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     }))
   }
 
-  // Auto-plays on connect, no need for play/pause/step/reset controls
+  // Live inference auto-plays on connect; replay has its own controls below
 
   function setSpeed(speed) {
     sendCommand('set_speed', { speed })
-  }
-
-  function loadModel(modelName) {
-    sendCommand('load_model', { model: modelName })
   }
 
   function refreshCheckpoint() {
@@ -569,21 +529,40 @@ export const useSimulationStore = defineStore('simulation', () => {
     sendCommand('toggle_auto_checkpoint')
   }
 
-  // Training commands
-  function startTraining(numEpisodes = 100, batchSize = 32, bufferCapacity = 10000, showEvery = 5, stepDelay = 0.2) {
-    if (!ws.value || !isConnected.value) {
-      console.error('WebSocket not connected')
-      return
-    }
+  // Replay commands (protocol: docs/manual/REPLAY_USAGE.md)
+  function listRecordings() {
+    sendCommand('list_recordings')
+  }
 
-    ws.value.send(JSON.stringify({
-      command: 'start_training',
-      num_episodes: numEpisodes,
-      batch_size: batchSize,
-      buffer_capacity: bufferCapacity,
-      show_every: showEvery,
-      step_delay: stepDelay,
-    }))
+  function loadReplay(row) {
+    sendCommand('load_replay', { run_id: row.run_id, lane: row.lane, episode_id: row.episode_id })
+  }
+
+  function playReplay() {
+    sendCommand('play')
+    replayPlaying.value = true
+  }
+
+  function pauseReplay() {
+    sendCommand('pause')
+    replayPlaying.value = false
+  }
+
+  function stepReplay() {
+    sendCommand('step')
+  }
+
+  function restartReplay() {
+    sendCommand('reset')
+    if (replay.value) replay.value = { ...replay.value, finished: false }
+  }
+
+  function leaveReplay() {
+    sendCommand('leave_replay')
+  }
+
+  function dismissError() {
+    lastError.value = null
   }
 
   function setZoom(zoom) {
@@ -611,13 +590,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     meterMetaByName,
     presentation,
     handleMessage,
-    heatMap,
     episodeHistory,
     deathCertificates,
-    availableModels,
     averageSurvivalTime,
-    rndMetrics,
-    transitionData,
     actionLabels,
     actionNames,
     qValues,
@@ -630,15 +605,20 @@ export const useSimulationStore = defineStore('simulation', () => {
     lifetimeProgress,
     stepReward,
 
-    // Training state
-    isTraining,
-    totalEpisodes,
     trainingMetrics,
 
     // Checkpoint progress
     checkpointEpisode,
     checkpointTotalEpisodes,
     autoCheckpointMode,
+
+    // Replay screen
+    serverMode,
+    recordings,
+    recordingsListed,
+    replay,
+    replayPlaying,
+    lastError,
 
     // Actions
     checkServerAvailability,
@@ -647,9 +627,15 @@ export const useSimulationStore = defineStore('simulation', () => {
     sendCommand,
     setSpeed,
     setZoom,
-    loadModel,
     refreshCheckpoint,
     toggleAutoCheckpoint,
-    startTraining,
+    listRecordings,
+    loadReplay,
+    playReplay,
+    pauseReplay,
+    stepReplay,
+    restartReplay,
+    leaveReplay,
+    dismissError,
   }
 })

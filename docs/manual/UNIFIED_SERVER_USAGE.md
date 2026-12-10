@@ -53,5 +53,6 @@ When recording is enabled, the recorder writes to `checkpoints/run-<digest>/<out
 
 ## Security
 
-The inference server listens on all interfaces with no authentication. Run it on a trusted
-network. See [SECURITY.md](../../SECURITY.md).
+The inference server has no authentication. It listens on loopback (`127.0.0.1`) unless you pass
+`--inference-host`, and the frontend dev server also binds loopback only. Widen the host only on a
+trusted network. See [SECURITY.md](../../SECURITY.md).

@@ -18,6 +18,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from numbers import Real
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -70,6 +71,13 @@ from townlet.training.sequential_replay_buffer import (
     SequentialReplayBuffer,
 )
 from townlet.training.state import BatchedAgentState
+from townlet.training.telemetry import (
+    EMPTY_EPISODE_TELEMETRY,
+    CuriosityTelemetry,
+    EpisodeTelemetry,
+    HiddenResetTelemetry,
+    ReplayTelemetry,
+)
 from townlet.training.transfer import ParameterPolicy, StateDisposition, StatePolicy, TransferArtifact, TransferReport, prepare_transfer
 
 if TYPE_CHECKING:
@@ -265,7 +273,6 @@ class VectorizedPopulation(PopulationManager):
         run_config: RunConfig,
         obs_dim: int,
         action_dim: int,
-        tb_logger=None,
     ):
         self._initialize(
             env,
@@ -278,7 +285,6 @@ class VectorizedPopulation(PopulationManager):
             run_config,
             obs_dim,
             action_dim,
-            tb_logger,
             None,
         )
 
@@ -296,7 +302,6 @@ class VectorizedPopulation(PopulationManager):
         run_config: RunConfig,
         obs_dim: int,
         action_dim: int,
-        tb_logger: Any,
         current_vector_tick: int,
     ) -> VectorizedPopulation:
         """Construct the selected learner with explicit owned replay policy and clock."""
@@ -313,7 +318,6 @@ class VectorizedPopulation(PopulationManager):
             run_config,
             obs_dim,
             action_dim,
-            tb_logger,
             setup,
         )
         return population
@@ -330,7 +334,6 @@ class VectorizedPopulation(PopulationManager):
         run_config: RunConfig,
         obs_dim: int,
         action_dim: int,
-        tb_logger: Any,
         replay_setup: _ReplaySetup | None,
     ) -> None:
         """
@@ -347,7 +350,6 @@ class VectorizedPopulation(PopulationManager):
             brain_config: Network slots
             learner_config: Learner declarations including replay and update policy
             run_config: Run declarations including replay seed and annealing horizon
-            tb_logger: Optional TensorBoard logger
         """
         # The compiled brain configuration is mandatory runtime input.
         if brain_config is None:
@@ -373,7 +375,6 @@ class VectorizedPopulation(PopulationManager):
         self.agent_ids = agent_ids
         self.num_agents = len(agent_ids)
         self.device = device
-        self.tb_logger = tb_logger
         self.brain_config = brain_config
 
         self.learner_config = learner_config
@@ -389,12 +390,11 @@ class VectorizedPopulation(PopulationManager):
         # Wire exploration module to environment for intrinsic reward computation
         self.env.set_exploration_runtime(exploration=exploration, claim_vector_step=self.claim_vector_step)
 
-        # Training metrics (for TensorBoard logging)
+        # The owned receipt's last-update TD reading, and this batch episode's telemetry.
         self.last_td_error = 0.0
-        self.last_loss = 0.0
-        self.last_q_values_mean = 0.0
         self.last_training_step = 0
-        self.last_rnd_loss = 0.0  # RND predictor loss (for monitoring intrinsic exploration)
+        self._episode_telemetry: EpisodeTelemetry = EMPTY_EPISODE_TELEMETRY
+        self._last_learner_batch: ReplayBatch | None = None
 
         # Q-network (shared across all agents for now)
         # Store params needed for network building helper
@@ -768,6 +768,7 @@ class VectorizedPopulation(PopulationManager):
             if signature != self._last_readiness:
                 _logger.info("Replay not ready: %s (retained=%d, sampleable=%d)", *signature)
             self._last_readiness = signature
+            self._record_replay(False, signature, None)
             return
         self._last_readiness = signature
         batch = self.replay_buffer.sample_batch(request, lineage=None)
@@ -777,18 +778,91 @@ class VectorizedPopulation(PopulationManager):
             self._update(batch)
         finally:
             self.q_network.eval()
-        self._log_network_histograms()
+        self._record_replay(readiness.ready, signature, batch)
+
+    def _record_replay(self, ready: bool, signature: tuple[ReadinessReason, int, int], batch: ReplayBatch | None) -> None:
+        """Host readings of the replay at this training tick; PER adds the sampled batch's weights."""
+        stats = self.replay_buffer.stats()
+        readings: dict[str, int | float] = {
+            "Size": stats["size"],
+            "Occupancy": stats["occupancy_ratio"],
+            "Sampleable": signature[2],
+            "Ready": int(ready),
+        }
+        if "num_episodes" in stats:
+            readings["Episodes"] = stats["num_episodes"]
+        for name, key in (("Beta", "beta"), ("Max_Priority", "max_priority"), ("Priority_Mean", "priority_mean")):
+            if key in stats:
+                readings[name] = stats[key]
+        previous = self._episode_telemetry.replay
+        replay = ReplayTelemetry(
+            readings=MappingProxyType(readings),
+            weight_sum=previous.weight_sum,
+            weight_min=previous.weight_min,
+            draw_ratio_sum=previous.draw_ratio_sum,
+            sampled_updates=previous.sampled_updates,
+        )
+        if batch is not None and self.use_per:
+            sampling = batch.sampling
+            weights = sampling.weights
+            low = float(weights.min())
+            replay = replace(
+                replay,
+                weight_sum=replay.weight_sum + float(weights.mean()),
+                weight_min=low if replay.weight_min is None else min(replay.weight_min, low),
+                draw_ratio_sum=replay.draw_ratio_sum + float((sampling.conditional_draw_probabilities * sampling.population_size).mean()),
+                sampled_updates=replay.sampled_updates + 1,
+            )
+        self._episode_telemetry = replace(self._episode_telemetry, replay=replay)
+
+    @property
+    def episode_telemetry(self) -> EpisodeTelemetry:
+        """This batch episode's telemetry so far: an immutable value, safe to keep as a snapshot."""
+        return self._episode_telemetry
+
+    def finish_episode_telemetry(self) -> None:
+        """Token-set diagnostics on this episode's last learner batch, with the networks the episode left.
+
+        Called once the batch episode is committed. Both networks are in eval mode outside an
+        update and the token encoder has no dropout, so this reads no RNG; it changes no state
+        but the episode's telemetry value.
+        """
+        batch = self._last_learner_batch
+        if not self.is_token_native or batch is None:
+            return
+        observations, successors = batch.observations, batch.next_observations
+        if observations.dim() == 3:
+            real = torch.arange(observations.shape[1], device=observations.device)[None, :] < batch.lengths[:, None]
+            observations, successors = observations[real], successors[real]
+        online, target = cast(QNetwork, self.q_network), cast(QNetwork, self.target_network)
+        with torch.no_grad():
+            pooled_online = online.pooled_embedding(observations)
+            pooled_target = target.pooled_embedding(observations)
+            cosine = torch.nn.functional.cosine_similarity(pooled_online, pooled_target, dim=-1, eps=1e-8)
+            encoder = online.token_set_encoder
+            flips = (encoder.presence(observations) ^ encoder.presence(successors)).sum(dim=1)
+            token = {
+                "Pooled_Norm": pooled_online.norm(dim=-1).mean().double(),
+                "Online_Target_Cosine": cosine.mean().double(),
+                "Presence_Flips_Mean": flips.double().mean(),
+            }
+        self._episode_telemetry = replace(self._episode_telemetry, token=MappingProxyType(token))
 
     def _update(self, batch: ReplayBatch) -> None:
         update = self._learner.update(batch, parameter_updates=self._optimizer_parameter_updates)
+        self._last_learner_batch = batch
         self._optimizer_parameter_updates = update.parameter_updates
         self.training_step_counter += 1
         self._clock_ledger = self._clock_ledger.advance(optimizer_updates=1)
         if self.scheduler is not None:
             self.scheduler.step()
-        self._learner.sync_target(updates=self.training_step_counter)
-        self.last_td_error, self.last_loss, self.last_q_values_mean = update.td_mean, update.loss.item(), update.q_mean
+        synced = self._learner.sync_target(updates=self.training_step_counter)
+        self.last_td_error = update.td_mean
         self.last_training_step = self.total_steps
+        learner = self._episode_telemetry.learner.record(
+            update.stat_fields, update.stats, target_synced=synced, learning_rate=float(self.optimizer.param_groups[0]["lr"])
+        )
+        self._episode_telemetry = self._episode_telemetry.with_learner(learner)
         if self.use_per:
             if self.is_recurrent:
                 cast(SequentialReplayBuffer, self.replay_buffer).update_priorities(batch.unit_ids, update.errors, loss_mask=batch.loss_mask)
@@ -1470,6 +1544,8 @@ class VectorizedPopulation(PopulationManager):
             raise ValueError("A batch episode identity cannot be reused")
         ids, sequences = self._next_world_binding
         self._owned_episode = index, planned_horizon, ids, sequences
+        self._episode_telemetry = EMPTY_EPISODE_TELEMETRY
+        self._last_learner_batch = None
         self._next_world_binding = None
         self._owned_reset_pending = True
         self._begun_batch_ids.add(index)
@@ -1671,43 +1747,6 @@ class VectorizedPopulation(PopulationManager):
         }
 
     # ------------------------------------------------------------------ #
-    # TensorBoard logging helper (POP-002 DRY)
-    # ------------------------------------------------------------------ #
-    def _log_network_histograms(self) -> None:
-        """Log network weight/gradient histograms to TensorBoard.
-
-        Called during training to monitor parameter distributions.
-        Only logs every 100 steps to avoid performance overhead.
-        """
-        if self.tb_logger is None or self.total_steps % 100 != 0:
-            return
-        for name, param in self.q_network.named_parameters():
-            self.tb_logger.writer.add_histogram(f"Network/Weights/{name}", param.data, self.total_steps)
-            if param.grad is not None:
-                self.tb_logger.writer.add_histogram(f"Network/Gradients/{name}", param.grad, self.total_steps)
-
-    def _log_reward_components(
-        self,
-        components: dict[str, torch.Tensor],
-        intrinsic_weight: torch.Tensor | None,
-    ) -> None:
-        """Log reward component means to TensorBoard.
-
-        Args:
-            components: DAC reward components dict with keys:
-                - "extrinsic": Extrinsic (environment) rewards
-                - "intrinsic": Intrinsic (exploration) rewards after modifiers
-                - "shaping": Shaping bonus rewards
-                - "composition": What normalize and clip changed
-                - "intrinsic_raw": (optional) Intrinsic before modifiers
-            intrinsic_weight: Effective intrinsic weight after modifiers
-        """
-        if self.tb_logger is None:
-            return
-
-        self.tb_logger.log_reward_component_means(step=self.total_steps, components=components, intrinsic_weight=intrinsic_weight)
-
-    # ------------------------------------------------------------------ #
     # Network building helper (POP-001 DRY)
     # ------------------------------------------------------------------ #
     def _build_network(
@@ -1768,6 +1807,12 @@ class VectorizedPopulation(PopulationManager):
 
         assert self.rollout_hidden is not None, "rollout_hidden is seeded in __init__ for recurrent populations"
         h, c = self.rollout_hidden
+        hidden = self._episode_telemetry.hidden
+        norm = torch.linalg.vector_norm(h[:, agent_idx, :]).double()
+        self._episode_telemetry = replace(
+            self._episode_telemetry,
+            hidden=HiddenResetTelemetry(resets=hidden.resets + 1, norm_sum=norm if hidden.norm_sum is None else hidden.norm_sum + norm),
+        )
         # In-place zeroing is deliberate and safe: every producer of rollout_hidden
         # runs under torch.no_grad(), so there is no autograd graph to corrupt.
         # Do not "fix" this into a clone.
@@ -2175,7 +2220,6 @@ class VectorizedPopulation(PopulationManager):
         active_on_entry = info["active_on_entry"]
         newly_terminal = info["newly_terminal"]
         components = info["reward_components"]
-        intrinsic_weight = info["intrinsic_weight"]
         if self._owned_episode is not None:
             # Lanes start together or are retired at reset, and never reactivate.
             # Thus the eligible rows of every lane form a contiguous prefix.
@@ -2239,9 +2283,6 @@ class VectorizedPopulation(PopulationManager):
         for row, scale in enumerate(components["runtime_intrinsic_scale"]):
             self.runtime_registry.set_intrinsic_weight(agent_idx=row, weight=scale)
 
-        if self.tb_logger is not None:
-            self._log_reward_components(components=components, intrinsic_weight=intrinsic_weight)
-
         if self.is_recurrent:
             for agent_idx in torch.nonzero(active_on_entry, as_tuple=False).flatten().tolist():
                 episode = self.current_episodes[agent_idx]
@@ -2273,7 +2314,22 @@ class VectorizedPopulation(PopulationManager):
         )
         self._service_receipts = receipts
         self._clock_ledger = replacement
-        self.last_rnd_loss = receipts[-1].last_loss if receipts else 0.0
+        loss_sum, loss_updates, inverse_sum, forward_sum, split_updates = self.exploration.last_service_losses()
+        curiosity = self._episode_telemetry.curiosity
+        updates = sum(receipt.optimizer_updates for receipt in receipts)
+        self._episode_telemetry = replace(
+            self._episode_telemetry,
+            curiosity=CuriosityTelemetry(
+                optimizer_updates=curiosity.optimizer_updates + updates,
+                overflow_updates=curiosity.overflow_updates + sum(receipt.mandatory_service_updates for receipt in receipts),
+                loss_sum=curiosity.loss_sum + loss_sum,
+                loss_updates=curiosity.loss_updates + loss_updates,
+                inverse_loss_sum=curiosity.inverse_loss_sum + inverse_sum,
+                forward_loss_sum=curiosity.forward_loss_sum + forward_sum,
+                split_updates=curiosity.split_updates + split_updates,
+                readings=MappingProxyType(dict(self.exploration.reward_readings())),
+            ),
+        )
         self._vector_stage = "serviced"
         # Preserve the existing advancement cut; allocate/validate before either publication.
         replacement = self._clock_ledger.advance(vector_ticks=1, eligible_transitions=int(active_on_entry.sum().item()))
@@ -2366,8 +2422,6 @@ class VectorizedPopulation(PopulationManager):
         """
         return {
             "td_error": self.last_td_error,
-            "loss": self.last_loss,
-            "q_values_mean": self.last_q_values_mean,
             "training_step": self.last_training_step,
         }
 
@@ -3550,7 +3604,9 @@ class VectorizedPopulation(PopulationManager):
                     self._optimizer_parameter_updates = counts
                     self._optimizer_update_origin = {"lifetime_updates": self.clock_ledger.optimizer_updates, "curiosity_epoch": epoch}
                     self.training_step_counter = self.last_training_step = 0
-                    self.last_td_error = self.last_loss = self.last_q_values_mean = self.last_rnd_loss = 0.0
+                    self.last_td_error = 0.0
+                    self._episode_telemetry = EMPTY_EPISODE_TELEMETRY
+                    self._last_learner_batch = None
                     self.rollout_hidden, self.current_episodes = hidden, episodes
                     self.last_selected_q_values = None
                 with torch.no_grad():

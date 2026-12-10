@@ -139,6 +139,14 @@ only learner algorithm. It may select vanilla or Double DQN targets.
   constructor still uses NumPy-global sampling for successive draws.
 - Curiosity configuration comes from the drive. Private providers keep lane-local state,
   seeds and service clocks. Evaluation uses its declared protocol without modifying training.
+- Every BAC operation publishes batch-aggregate telemetry once per batch episode
+  (`training/telemetry.py`): the learner update (loss, TD, Q, pre-clip gradient norm and clip
+  fraction, learning rate, target copies), per-slot gradient and weight norms (`QNetwork.telemetry_groups()`),
+  dueling streams, token-set diagnostics, LSTM reset norms, replay state, curiosity service
+  and provider state, and each drive term. Values accumulate on the device without host
+  syncs, RNG draws or mode changes, are held as immutable snapshots on the runner's episode
+  prefix, and are read once at publication. TensorBoard is the only sink; the tag table and
+  step axes are in [TENSORBOARD_INTEGRATION.md](../manual/TENSORBOARD_INTEGRATION.md).
 
 ### Owned lane outcomes and global clocks
 

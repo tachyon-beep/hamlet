@@ -28,9 +28,9 @@ import yaml
 from websockets.sync.client import ClientConnection, connect
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.run_declaration import declare_training_run
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
-from townlet.demo.run_identity import admit_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.demo.unified_server import UnifiedServer
 from townlet.population.vectorized import VectorizedPopulation
@@ -221,7 +221,7 @@ def test_training_serving_interleaving_isolated(tmp_path, monkeypatch, family):
     alone = _train(pack, tmp_path / "alone", monkeypatch, lambda count, ref: None)
 
     served_root = tmp_path / "served"
-    admit_training_run(served_root / "run.db", world_roster=ROSTER)
+    declare_training_run(served_root / "run.db", world_roster=ROSTER)
     server = UnifiedServer(
         config_dir=str(pack),
         level_name=LEVEL,
@@ -259,7 +259,7 @@ def test_stop_reaps_a_viewer_that_is_still_building(tmp_path, monkeypatch):
     """stop() terminates and joins the child at once, whatever state its startup is in."""
     monkeypatch.chdir(tmp_path)
     pack = _pack(tmp_path, "feedforward")
-    admit_training_run(tmp_path / "run.db", world_roster=ROSTER)
+    declare_training_run(tmp_path / "run.db", world_roster=ROSTER)
     server = UnifiedServer(
         config_dir=str(pack),
         level_name=LEVEL,
@@ -281,7 +281,7 @@ def test_stop_reaps_a_viewer_that_is_still_building(tmp_path, monkeypatch):
 def test_viewer_exits_with_its_parent(tmp_path):
     """A viewer child whose parent dies (pipe EOF) exits instead of serving on as an orphan."""
     pack = _pack(tmp_path, "feedforward")
-    admit_training_run(tmp_path / "run.db", world_roster=ROSTER)
+    declare_training_run(tmp_path / "run.db", world_roster=ROSTER)
     parent = (
         "import os, sys\n"
         "from townlet.demo.inference_worker import InferenceSession\n"
@@ -313,7 +313,7 @@ def test_direct_execution_draws_from_its_own_process(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     pack = _pack(tmp_path, "feedforward")
-    run = admit_training_run(tmp_path / "run.db", world_roster=ROSTER)
+    run = declare_training_run(tmp_path / "run.db", world_roster=ROSTER)
     viewer = LiveInferenceServer(
         tmp_path / "checkpoints",
         config_dir=pack,

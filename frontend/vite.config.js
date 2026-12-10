@@ -5,7 +5,9 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   plugins: [vue()],
   server: {
-    host: '0.0.0.0',
+    // Loopback only, like the viewer backend (townlet.demo.viewer_access.LOOPBACK_HOST);
+    // its CORS allow-list names this origin (FRONTEND_DEV_ORIGINS).
+    host: '127.0.0.1',
     port: 5173,
     // No proxy needed - WebSocket connects directly to live inference server on port 8766
   },
