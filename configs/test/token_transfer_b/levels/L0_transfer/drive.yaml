@@ -3,7 +3,7 @@ drive:
   - id: alive
     kind: step
     when: 'true'
-    value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'
+    value: '0.01 + 0.5 * energy + 0.5 * health'
   shaping:
   - id: approach_bed
     kind: step

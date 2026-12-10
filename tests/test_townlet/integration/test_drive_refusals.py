@@ -66,23 +66,23 @@ _KEY = f"levels/{MODEL_LEVEL}/drive:"
         (_shaping(1, value="one_hot(1, 3)"), "DRIVE-TERM", "shaping[1].value", "is vecNf, not numeric"),
         (_shaping(1, when="1.0"), "DRIVE-TERM", "shaping[1].when", "is float, not bool"),
         # 2. a refused reference names the spelling to use
-        (_shaping(1, value="energy"), "DRIVE-TERM", "shaping[1].value", "write 'bar.energy'"),
+        (_shaping(1, value="bar.energy"), "DRIVE-TERM", "shaping[1].value", "write 'energy'"),
         (_shaping(1, value="global.deficit_energy"), "DRIVE-TERM", "shaping[1].value", "write 'deficit_energy'"),
         # 3. history, item state and affordance state are not readable from a term
-        (_shaping(1, value="delta(bar.energy)"), "DRIVE-TERM", "shaping[1].value", "Declare the quantity as a global or agent"),
+        (_shaping(1, value="delta(energy)"), "DRIVE-TERM", "shaping[1].value", "Declare the quantity as a global or agent"),
         (_shaping(1, value="item.freshness"), "DRIVE-TERM", "shaping[1].value", "'item.freshness' is not a reference"),
         # 8. a gate that folds to false can never pay
         (_shaping(1, when="1 > 2"), "DRIVE-TERM", "shaping[1].when", "always false, so it can never pay"),
-        # 11. fraction() reads a meter's declared bounds, so its argument is a meter
-        (_shaping(1, value="fraction(deficit_energy)"), "EXPRESSION-FRACTION-METER", "shaping[1].value", "other than a meter"),
+        # 11. fraction() reads a variable's declared bounds, so its argument declares bounds
+        (_shaping(1, value="fraction(deficit_energy)"), "EXPRESSION-FRACTION-UNBOUNDED", "shaping[1].value", "declares bounds: null"),
         # the intrinsic weight is a numeric term like any other
-        (lambda d: d["intrinsic"].update(weight="bar.energy > 0.2"), "DRIVE-TERM", "intrinsic.weight", "is bool, not numeric"),
-        (lambda d: d["intrinsic"].update(weight="bar.nosuch"), "DRIVE-TERM", "intrinsic.weight", "'bar.nosuch' is not a reference"),
+        (lambda d: d["intrinsic"].update(weight="energy > 0.2"), "DRIVE-TERM", "intrinsic.weight", "is bool, not numeric"),
+        (lambda d: d["intrinsic"].update(weight="bar.nosuch"), "DRIVE-TERM", "intrinsic.weight", "'nosuch' names no variable"),
     ],
     ids=[
         "vector-value",
         "numeric-gate",
-        "bare-meter",
+        "retired-meter-root",
         "scope-prefix",
         "history",
         "item",
@@ -113,6 +113,7 @@ def test_affordance_scope_read_is_refused_at_its_term(tmp_path):
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 0.0,
         }
     )
@@ -141,17 +142,12 @@ def test_position_function_on_an_aspatial_level_is_refused(tmp_path):
 
 @pytest.mark.parametrize(
     ("field", "text"),
-    [
-        ("value", 'distance_to_affordance("SHOWER")'),
-        ("when", 'in_range("SHOWER", 1.0)'),
-        ("value", 'gather(direction_to_affordance("SHOWER"), 0)'),
-        ("when", 'completed("SHOWER")'),
-        ("when", 'interacted("SHOWER")'),
-    ],
-    ids=["distance", "in_range", "direction", "completed", "interacted"],
+    [("value", 'distance_to_affordance("SHOWER")'), ("value", 'gather(direction_to_affordance("SHOWER"), 0)')],
+    ids=["distance", "direction"],
 )
-def test_undeployed_affordance_is_refused(tmp_path, field, text):
-    """10. L0_5 declares SHOWER (the pack's affordances) but deploys only SLEEP, EAT, WORK and DOCTOR."""
+def test_undeployed_affordance_is_refused_where_it_is_measured(tmp_path, field, text):
+    """10. L0_5 declares SHOWER (the pack's affordances) but deploys only SLEEP, EAT, WORK and DOCTOR:
+    SHOWER has no position there to measure to."""
     level = "L0_5_dual_resource"
     term = {"id": "shower", "kind": "step", "when": "true", "value": "0.1", field: text}
     path, issues = _refusals(tmp_path, CURRICULUM, level, f"levels/{level}/drive.yaml", lambda d: d["shaping"].append(term))
@@ -160,16 +156,28 @@ def test_undeployed_affordance_is_refused(tmp_path, field, text):
     assert _located_line(path, issue).startswith(f"{field}:")
 
 
+@pytest.mark.parametrize("text", ['in_range("SHOWER", 1.0)', 'completed("SHOWER")', 'interacted("SHOWER")'])
+def test_undeployed_affordance_predicate_compiles(tmp_path, text):
+    """Nothing is in range of SHOWER at L0_5 and nobody interacts with it, so the predicate reads false there."""
+    level = "L0_5_dual_resource"
+    copy = shutil.copytree(CURRICULUM, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    path = copy / f"levels/{level}/drive.yaml"
+    document = yaml.safe_load(path.read_text())
+    document["drive"]["shaping"].append({"id": "shower", "kind": "step", "when": text, "value": "0.1"})
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    UniverseCompiler().compile(copy, primary_level=level, use_cache=False, write_cache=False)
+
+
 def test_pack_scope_drive_is_checked_against_every_level_that_inherits_it(tmp_path):
     """L1, L2 and L3 deploy SHOWER; L0_5, made to inherit the pack drive here, does not."""
     copy = shutil.copytree(CURRICULUM, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     (copy / "levels" / "L0_5_dual_resource" / "drive.yaml").unlink()
-    term = {"id": "showered", "kind": "step", "when": 'completed("SHOWER")', "value": "0.1"}
+    term = {"id": "toward_shower", "kind": "step", "when": "true", "value": 'distance_to_affordance("SHOWER") * 0.01'}
     path, issues = _refusals(tmp_path / "edited", copy, "L1_full_observability", "drive.yaml", lambda d: d["shaping"].append(term))
     refused = [issue for issue in issues if issue.code == "EXPRESSION-AFFORDANCE-UNDEPLOYED"]
     assert [issue.message.partition(":")[0] for issue in refused] == ["levels/L0_5_dual_resource/drive"]
-    assert "drive:shaping[2].when" in refused[0].message
-    assert _located_line(path, refused[0]) == 'when: completed("SHOWER")'
+    assert "drive:shaping[2].value" in refused[0].message
+    assert _located_line(path, refused[0]) == 'value: distance_to_affordance("SHOWER") * 0.01'
 
 
 # -- potential terms ---------------------------------------------------------------------
@@ -194,7 +202,7 @@ _POTENTIAL = {"id": "toward_eat", "kind": "potential", "value": '-distance_to_af
             "DRIVE-TERM",
             "calls 'interacted', which needs this step's interactions on the context, which a drive potential",
         ),
-        ("bar.energy > 0.5", "DRIVE-TERM", "is bool, not numeric"),
+        ("energy > 0.5", "DRIVE-TERM", "is bool, not numeric"),
     ],
     ids=["uniform", "normal_dist", "completed", "interacted", "bool"],
 )

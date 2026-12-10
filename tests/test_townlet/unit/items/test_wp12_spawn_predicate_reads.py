@@ -41,6 +41,7 @@ def _global(identifier: str, *, initial: float = 0.0, expression: str | None = N
         "lifetime": lifetime,
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial,
     }
     if expression is not None:
@@ -91,13 +92,13 @@ SEASON = _global("season", initial=1.0)
 @pytest.mark.parametrize(
     ("when", "extra", "temporal", "needle"),
     [
-        pytest.param("env.has_food", (), False, "is not a reference", id="r13-env-prefix-agent-bool"),
-        pytest.param("env.season > 0.5", (SEASON,), False, "is not a reference", id="r13-env-prefix-global"),
+        pytest.param("env.has_food", (), False, "write 'has_food'", id="r13-env-prefix-agent-bool"),
+        pytest.param("env.season > 0.5", (SEASON,), False, "write 'season'", id="r13-env-prefix-global"),
         pytest.param("vfs.season > 0.5", (SEASON,), False, "write 'season'", id="vfs-prefix-global"),
-        pytest.param("energy > 0.5", (), False, "write 'bar.energy'", id="r13-bare-meter"),
+        pytest.param("bar.energy > 0.5", (), False, "write 'energy'", id="r13-retired-meter-root"),
         pytest.param("agent.vfs.has_food", (), False, "write 'has_food'", id="agent-vfs-prefix"),
-        pytest.param("temporal.is_night", (), True, "is not a reference", id="r13b-is-night"),
-        pytest.param("temporal.time_of_day < 12.0", (), True, "is not a reference", id="r13b-time-of-day"),
+        pytest.param("temporal.is_night", (), True, "The engine's one clock is 'tick'", id="r13b-is-night"),
+        pytest.param("temporal.time_of_day < 12.0", (), True, "The engine's one clock is 'tick'", id="r13b-time-of-day"),
         pytest.param("vfs.tick > 5", (), True, "write 'tick'", id="vfs-tick"),
         pytest.param("freshness > 0.5", (), False, "names no variable", id="item-scope-variable"),
         pytest.param("lag(tick, 1) > 5.0", (), False, "temporal history", id="history-operator"),
@@ -129,7 +130,7 @@ def test_non_bool_predicate_refuses_with_file_line(tmp_path):
     [
         pytest.param("season > 0.5", (SEASON,), APPLES_AT_RESET, id="r13-vfs-global-true"),
         pytest.param("season < 0.5", (SEASON,), 0, id="r13-vfs-global-false"),
-        pytest.param("bar.energy > 0.5", (), APPLES_AT_RESET, id="meter"),
+        pytest.param("energy > 0.5", (), APPLES_AT_RESET, id="meter"),
         pytest.param("not has_food", (), APPLES_AT_RESET, id="agent-scope-variable"),
         pytest.param("tick < 1.0", (), APPLES_AT_RESET, id="engine-clock"),
     ],
@@ -153,10 +154,9 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
 
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(pack))
     schema = SpawnPredicateReads.namespace(
-        meter_names=env.meter_name_to_index,
         variables=VFSCompiler().build_runtime_variables(
             raw.variables,
-            meters=raw.levels[LEVEL].bars.meters,
+            meters=[meter.name for meter in raw.levels[LEVEL].bars.meters],
             affordances=[a.name for a in raw.levels[LEVEL].affordances.affordances],
             deployed=raw.levels[LEVEL].curriculum.curriculum.enabled_affordances,
         ),
@@ -171,7 +171,7 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
 
 def test_agent_scope_read_decides_per_world(tmp_path):
     """S1: each world's spawn follows its own agent's value; there is no all-worlds reduction."""
-    pack = _pack(tmp_path, "bar.energy > 0.5")
+    pack = _pack(tmp_path, "energy > 0.5")
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
     rule = next(rule for rule in env.level.spawn_program.items if rule.item_type == "apple")
@@ -183,9 +183,9 @@ def test_agent_scope_read_decides_per_world(tmp_path):
 
 
 def test_a_done_worlds_marked_predicate_does_not_stop_a_live_worlds_respawn(tmp_path):
-    """S1: world 0 is done and its frozen energy puts `1.0 / bar.energy` outside the domain;
+    """S1: world 0 is done and its frozen energy puts `1.0 / energy` outside the domain;
     world 1 is live and due a respawn. Only a live world's marked value raises."""
-    pack = _pack(tmp_path, "1.0 / bar.energy > 0.5")
+    pack = _pack(tmp_path, "1.0 / energy > 0.5")
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("done", "live"))
     manager = env.item_manager

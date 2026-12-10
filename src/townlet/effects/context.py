@@ -148,7 +148,7 @@ class ExecutionContext:
     def _reference(self, path: str) -> Reference:
         reference = parse_reference(path)
         if reference is None:
-            raise ValueError(f"'{path}' is not a reference spelling (a bare name, 'bar.<meter>' or 'item.<name>')")
+            raise ValueError(f"'{path}' is not a reference spelling (a bare name or 'item.<name>')")
         return reference
 
     def _registry(self) -> VariableRegistry:
@@ -187,7 +187,7 @@ class ExecutionContext:
         """The value ``path`` names in this pipeline's world, resolved through the one reference grammar.
 
         A bare global or affordance variable is this world's row; a bare agent variable
-        and ``bar.<m>`` are this world's agent's row; ``item.<x>`` is the bound item's
+        (a meter among them) is this world's agent's row; ``item.<x>`` is the bound item's
         state.
         """
         reference = self._reference(path)

@@ -145,7 +145,7 @@ def test_load_rejects_affordance_binding_tampering_even_with_recomputed_hashes(
 
 def test_load_rejects_effect_catalog_tampering_used_by_affordance(compiled_token_payload: dict[str, Any]) -> None:
     payload = deepcopy(compiled_token_payload)
-    payload["compiled_effect_catalog"]["effects"]["business_cycle"]["on_tick"][0]["path"] = "bar.energy"
+    payload["compiled_effect_catalog"]["effects"]["business_cycle"]["on_tick"][0]["path"] = "energy"
 
     with pytest.raises(ValueError, match=r"compiled_effect_catalog.*on_tick.*disagrees with its declaration"):
         CompiledUniverse.from_dict(payload)
@@ -401,7 +401,7 @@ def test_load_refuses_bidirectional_ordinary_policy_disagreement(static_access_p
     variable = (
         next(v for v in _level(payload)["vfs_variables"] if v["id"] == "hidden")
         if side == "registry"
-        else payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]
+        else next(v for v in payload["compiled_vfs_profiles"]["agent_profile"]["variables"] if v["name"] == "hidden")
     )
     variable[field] = ["engine", "agent"] if field == "readable_by" else ["engine"]
     with pytest.raises(ValueError, match=r"vfs_variables|compiled_vfs_profiles"):
@@ -495,7 +495,7 @@ def test_load_refuses_same_entity_profile_dimension_disagreement(tmp_path: Path,
     variable = (
         next(v for v in _level(payload)["vfs_variables"] if v["id"] == "vector")
         if side == "registry"
-        else payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]
+        else next(v for v in payload["compiled_vfs_profiles"]["agent_profile"]["variables"] if v["name"] == "vector")
     )
     variable["dims"] = 3
     variable["default" if side == "registry" else "initial_value"] = [1.0, 2.0, 3.0]
@@ -514,7 +514,7 @@ def test_load_refuses_same_entity_profile_tensor_shape_disagreement(tmp_path: Pa
     variable = (
         next(v for v in _level(payload)["vfs_variables"] if v["id"] == "matrix")
         if side == "registry"
-        else payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]
+        else next(v for v in payload["compiled_vfs_profiles"]["agent_profile"]["variables"] if v["name"] == "matrix")
     )
     variable["shape"] = [2, 3]
     with pytest.raises(ValueError, match=r"(?:vfs_variables|compiled_vfs_profiles).*shape"):
@@ -538,7 +538,10 @@ def test_load_accepts_scalar_expression_spelling_and_lowered_tensor_initializer(
     assert next(v for v in _level(payload)["vfs_variables"] if v["id"] == "number")["type"] == "scalar"
     assert payload["compiled_vfs_profiles"]["global_profile"]["variables"][0]["type"] == "float"
     assert next(v for v in _level(payload)["vfs_variables"] if v["id"] == "matrix")["initial_value_mode"] is None
-    assert payload["compiled_vfs_profiles"]["agent_profile"]["variables"][0]["initial_value_mode"] == "zeros"
+    assert (
+        next(v for v in payload["compiled_vfs_profiles"]["agent_profile"]["variables"] if v["name"] == "matrix")["initial_value_mode"]
+        == "zeros"
+    )
     CompiledUniverse.from_dict(payload)
 
 

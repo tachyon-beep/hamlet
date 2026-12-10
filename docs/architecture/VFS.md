@@ -14,6 +14,9 @@
 > proximity or changing world state.
 > The dated architecture and audit caveats below are historical where they describe those
 > removed authoring languages; they do not supply alternative supported payloads.
+> A meter is an ordinary variable: a bounded `agent` scalar in the `variables` declaration,
+> read and written by its bare id (`bars` keeps only its rates, cascades and lethal flags).
+> The `bar.<m>` spelling named in the dated notes below is refused at compile.
 
 **Document Type**: Design Specification + Integration Specification  
 **Status**: Phase 1 Complete; observation path fully VFS-driven in production (shadow migration finished, old path deleted); VTC partially unified (Phase 2.x)  
@@ -284,7 +287,8 @@ A **variable** is stored state. It may represent a survival meter, position, tim
 A variable is one entry in the pack's `variables.declarations`
 (`townlet.config.variables_config.VariableDeclaration`, `extra="forbid"`; contract in
 `docs/config-schemas/variables.md`). Every entry declares `id`, `scope`, `type`, `lifetime`,
-`semantic_type`, an initializer, and `readable_by` / `writable_by` / `exposed_to`. An exposed
+`semantic_type`, an initializer, `bounds` (`[low, high]` on a stored numeric scalar of any scope, or `null`),
+and `readable_by` / `writable_by` / `exposed_to`. An exposed
 variable also declares `normalization`:
 
 ```yaml
@@ -294,6 +298,7 @@ variable also declares `normalization`:
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: 1.0
+  bounds: null
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
   exposed_to: ["agent"]
@@ -304,12 +309,13 @@ variable also declares `normalization`:
 Notes against the design-era shape this replaced:
 - The access vocabulary is closed: readers `engine`/`agent`, writer `engine` (or none), exposure
   `agent`. Role names such as `bac` or `vtc` fail validation.
-- There is no `range` field. Bounds come from a write's `clamp` and from the exposure
-  normalization.
+- There is no `range` field. A stored scalar's range is its `bounds`; a write's `clamp`
+  and the exposure normalization are separate.
 - A variable id must be an expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not a keyword such
-  as `true`/`false`/`and`), may not equal a meter name (`SYMBOL_METER_COLLISION`), and may not
-  take a reserved engine name (`tick`, `agent_id`, `self`, `target`, `intensity`,
-  `elapsed_ticks`, `duration_remaining`). That is why this example is not called `energy`.
+  as `true`/`false`/`and`), must be unique in the roster (a meter is a variable, so this
+  example is not called `energy` beside the `energy` meter), and may not take a reserved engine
+  name (`tick`, `agent_id`, `self`, `target`, `intensity`, `elapsed_ticks`,
+  `duration_remaining`).
 
 Future versions could extend metadata so variables describe more of their causal role. This is
 a proposal: `metadata` is not a field today and fails at parse.
@@ -347,7 +353,8 @@ block. Example (compiles as an entry in `default_curriculum`'s roster):
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: 0.0
-  expression: "max(1.0 - bar.energy, 1.0 - bar.satiation)"
+  bounds: null
+  expression: "max(1.0 - energy, 1.0 - satiation)"
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
   exposed_to: ["agent"]
@@ -542,6 +549,7 @@ perception model) or a signal other agents read:
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: 1.0
+  bounds: null
   readable_by: ["engine"]
   writable_by: ["engine"]
   exposed_to: []
@@ -552,6 +560,7 @@ perception model) or a signal other agents read:
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: 1.0
+  bounds: null
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
   exposed_to: ["agent"]
@@ -563,6 +572,7 @@ perception model) or a signal other agents read:
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: 0.0
+  bounds: null
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
   exposed_to: ["agent"]
@@ -945,7 +955,8 @@ of a pack's `variables.declarations`:
   writable_by: ["engine"]
   exposed_to: ["agent"]
   initial_value: 0.0
-  expression: "bar.energy"
+  bounds: null
+  expression: "energy"
   normalization:
     kind: "minmax"
     min: 0.0
@@ -963,7 +974,8 @@ of a pack's `variables.declarations`:
   writable_by: ["engine"]
   exposed_to: []
   initial_value: 0.0
-  expression: "bar.money"
+  bounds: null
+  expression: "money"
   normalization: null
 ```
 
@@ -999,6 +1011,7 @@ variable; there is no separate `source_variable` mapping):
   writable_by: ["engine"]
   exposed_to: ["agent"]
   initial_value: 0.0
+  bounds: null
   expression: "tick % 24"
   normalization:
     kind: "cyclical_sin_cos"
@@ -1013,7 +1026,8 @@ variable; there is no separate `source_variable` mapping):
   writable_by: ["engine"]
   exposed_to: ["agent"]
   initial_value: 0.0
-  expression: "bar.money"
+  bounds: null
+  expression: "money"
   normalization:
     kind: "log_scaled"
     min: 0.0
@@ -1090,13 +1104,13 @@ Key points:
 
 Every `WriteSpec` (`townlet.vfs.schema.WriteSpec`, `extra="forbid"`) declares all of the
 fields below; none has a default, so "no condition" and "no clamp" are written as `null`. A
-meter target is spelled `bar.<name>`, and a variable target by its bare id. A write runs only
+target, a meter included, is spelled by its bare variable id. A write runs only
 for the agent that selected the action, so the action mask is not part of the condition.
 `additive_delta` expressions are deltas, not post-update values:
 
 ```yaml
 writes:
-  - variable_id: "bar.energy"
+  - variable_id: "energy"
     expression: "-0.005"
     condition: null
     composition: "additive_delta"
@@ -1110,7 +1124,7 @@ Fields:
 
 | Field | Purpose |
 | --- | --- |
-| `variable_id` | Target: a variable's bare id, or `bar.<name>` for a meter |
+| `variable_id` | Target: a variable's bare id (a meter is a variable) |
 | `expression` | Safe DSL expression |
 | `condition` | Predicate gating the write, or `null` |
 | `composition` | How to combine with other writes (a reference target admits only `overwrite` and `claim_if_free`) |
@@ -1271,11 +1285,11 @@ tick's action writes, effect writes and transition-rule writes. A transition wri
 reads an expression variable sees the previous tick's value (`variables.md`, "Transition
 phases and evaluation order").
 
-`clamp_and_validate` carries compiled bounds rules (`hamlet-f46e2b381a`): one
-`bounds_clamp:<meter>` rule per declared meter, sourced from `bars.*.bounds`, compiled into
-`VTCBoundsClampProgram`, hashed into `transition_graph_hash`, and dispatched by
+`clamp_and_validate` carries compiled bounds rules: one `bounds_clamp:<variable>` rule per
+bounded variable (every variable that declares `bounds: [low, high]`, meters first), compiled
+into `VTCBoundsClampProgram`, hashed into `transition_graph_hash`, and dispatched by
 `VTCTransitionRunner` at the already-scheduled slot after the effect-manager tick. It is the
-end-of-transition invariant net — before it, an effect's `bar.*` write could carry a meter
+end-of-transition invariant net — before it, an effect's write could carry a bounded variable
 past its declared bounds into terminal/reward/observation reads. The per-write clamps
 (`action_executor`, `affordance_engine`, and the per-rule VTC clamps) clamp only the rows of
 the worlds where the write occurred. The per-write clamp takes effect before later
@@ -1318,7 +1332,7 @@ The remaining Phase 2 compiler work should complete:
 Input YAML, a custom action in the pack's `actions` declaration
 (`townlet.config.actions_config.CustomActionConfig`; `comfort` is an illustrative agent-scope
 variable the pack would declare). The action reads `comfort`; the compiler derives that from
-the expressions, and the meters are written as `bar.energy` and `bar.mood`.
+the expressions, and the meters are written as `energy` and `mood`.
 Include `REST_IN_BED` in `curriculum.enabled_actions.custom` on each level where it is available.
 
 ```yaml
@@ -1326,7 +1340,7 @@ custom_actions:
   - name: "REST_IN_BED"
     description: "Recover energy and mood, scaled by comfort"
     writes:
-      - variable_id: "bar.energy"
+      - variable_id: "energy"
         expression: "0.3 * comfort"
         condition: null
         composition: "additive_delta"
@@ -1334,7 +1348,7 @@ custom_actions:
         priority: 0
         clamp: [0.0, 1.0]
         telemetry_label: "rest_energy"
-      - variable_id: "bar.mood"
+      - variable_id: "mood"
         expression: "0.1 * comfort"
         condition: null
         composition: "additive_delta"
@@ -1351,15 +1365,15 @@ illustrative, not the registry API):
 ```python
 def execute_REST_IN_BED(snapshot, chose_action: Tensor):
     comfort = snapshot["comfort"]          # derived read
-    energy = snapshot["bar.energy"]
-    mood = snapshot["bar.mood"]
+    energy = snapshot["energy"]
+    mood = snapshot["mood"]
 
     # additive_delta, only for agents whose selected action is REST_IN_BED
     new_energy = torch.where(chose_action, energy + 0.3 * comfort, energy).clamp(0.0, 1.0)
     new_mood = torch.where(chose_action, mood + 0.1 * comfort, mood).clamp(0.0, 1.0)
 
     # committed together at the end of after_interactions
-    return {"bar.energy": new_energy, "bar.mood": new_mood}
+    return {"energy": new_energy, "mood": new_mood}
 ```
 
 ### 11.7 Phase 2 milestone plan
@@ -1492,7 +1506,7 @@ Passive depletion:
   phase: "tick"
   condition: null
   writes:
-    - variable_id: "bar.energy"
+    - variable_id: "energy"
       expression: "-0.005"
       composition: "additive_delta"
       condition: null
@@ -1505,10 +1519,10 @@ Threshold cascade:
 ```yaml
 - id: "low_satiation_hits_energy"
   phase: "after_tick"
-  condition: "bar.satiation < 0.2"
+  condition: "satiation < 0.2"
   writes:
-    - variable_id: "bar.energy"
-      expression: "-0.015 * ((0.2 - bar.satiation) / 0.2)"
+    - variable_id: "energy"
+      expression: "-0.015 * ((0.2 - satiation) / 0.2)"
       composition: "additive_delta"
       condition: null
       clamp: [0.0, 1.0]
@@ -1526,6 +1540,7 @@ in the pack's `variables.declarations`:
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: false
+  bounds: null
   expression: "time_in_window(tick, 9, 18)"
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
@@ -1547,11 +1562,11 @@ The 12.3 examples use the shipped grammar. The rule: every consumer (variable ex
 rules, effects, affordance and item interactions, item spawn predicates) resolves references
 through one resolver, `townlet.vfs.namespace.Namespace`, fed by the compiler's symbol table,
 whose type schema and the runtime contexts share one grammar
-(`townlet.world.expression.references`). A variable is its bare id, read in this world by its
-declared scope; a meter is `bar.<name>`; the bound item's state is `item.<name>`. The engine
+(`townlet.world.expression.references`). A variable, a meter included, is its bare id, read in
+this world by its declared scope; the bound item's state is `item.<name>`. The engine
 provides `tick` everywhere and `agent_id` in transition writes and rules; an active effect binds
 `intensity`, `elapsed_ticks` and `duration_remaining`. Every other spelling refuses at compile,
-naming the one to write. `tick` is a registry global like any other: it is no dependency edge
+naming the one to write (`bar.energy`, `env.energy` and `vfs.energy` name `energy`). `tick` is a registry global like any other: it is no dependency edge
 (`ENGINE_TICK`, `vfs/namespace.py`). Canonical table: `docs/config-schemas/variables.md`
 ("One spelling per reference").
 
@@ -1653,7 +1668,7 @@ custom_actions:
         priority: 0
         clamp: null
         telemetry_label: "ambulance_claim"
-      - variable_id: "bar.money"
+      - variable_id: "money"
         expression: "-ambulance_cost"
         condition: null
         composition: "additive_delta"
@@ -1661,7 +1676,7 @@ custom_actions:
         priority: 0
         clamp: null
         telemetry_label: "ambulance_cost"
-      - variable_id: "bar.health"
+      - variable_id: "health"
         expression: "0.25"
         condition: null
         composition: "additive_delta"
@@ -1734,7 +1749,7 @@ A changes B only if a norm applies
 The design-era `RelationshipSpec` proposal (a `rules:` list whose entries carried `kind:` and
 `reads:`) shipped as the `rules` declaration. It has no `kind`, because there is one
 rule family, and no `reads`, because reads are derived. A threshold relationship between two
-meters (this rule reads `bar.health`, writes `bar.mood` with a delta, and runs in the
+meters (this rule reads `health`, writes `mood` with a delta, and runs in the
 threshold-cascade phase):
 
 ```yaml
@@ -1743,11 +1758,11 @@ rules:
   rules:
     - id: "low_health_hits_mood"
       phase: "after_tick"
-      condition: "bar.health < 0.2"
+      condition: "health < 0.2"
       writes:
-        - variable_id: "bar.mood"
+        - variable_id: "mood"
           effect: null
-          expression: "-0.010 * ((0.2 - bar.health) / 0.2)"
+          expression: "-0.010 * ((0.2 - health) / 0.2)"
           composition: "additive_delta"
           condition: null
           clamp: [0.0, 1.0]
@@ -1777,7 +1792,7 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-A rule gated on meters (the condition reads them as `bar.health` and `bar.mood`; one spelling
+A rule gated on meters (the condition reads them as `health` and `mood`; one spelling
 per reference, VFS round-2 S5):
 
 *Illustrative names: `public_reputation`, `chosen_action`, `CALL_AMBULANCE` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `CALL_AMBULANCE` is an identifier like any other, not an action literal).*
@@ -1788,7 +1803,7 @@ rules:
   rules:
     - id: "ambulance_abuse_social_penalty"
       phase: "after_effects"
-      condition: "chosen_action == CALL_AMBULANCE and bar.health >= 0.7 and bar.mood >= 0.8"
+      condition: "chosen_action == CALL_AMBULANCE and health >= 0.7 and mood >= 0.8"
       writes:
         - variable_id: "public_reputation"
           effect: "reputation_delta"
@@ -1840,6 +1855,7 @@ A need can be modelled as an ordinary variable with an abstract name. In the shi
   lifetime: "episode"
   semantic_type: "custom"
   initial_value: 0.0
+  bounds: null
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
   exposed_to: ["agent"]
@@ -2615,7 +2631,7 @@ Condensed from the archived implementation overview
 caveats bound in:
 
 **Add authored state:** use the canonical `variables.declarations` roster with explicit
-`id`, `scope`, `type`, `lifetime`, `semantic_type`, `exposed_to` and initialization.
+`id`, `scope`, `type`, `lifetime`, `semantic_type`, `bounds`, `exposed_to` and initialization.
 Add `expression` for supported global/agent derived state, and `profile` for item state.
 Declare `readable_by` (`[engine]` or `[engine, agent]`) and `writable_by`
 (`[engine]` or `[]`) explicitly. Exposure requires agent-read permission.

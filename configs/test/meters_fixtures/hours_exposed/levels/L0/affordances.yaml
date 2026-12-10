@@ -13,7 +13,7 @@ affordances:
       - {start: 9, end: 17}
     interactions:
       on_start:
-      - {modify: bar.money, value: bar.money + 0.25}
+      - {modify: money, value: money + 0.25}
       per_tick: []
       on_completion: []
   - name: WORK_WHEN
@@ -24,7 +24,7 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.money, value: bar.money + 0.25}
+      - {modify: money, value: money + 0.25}
       per_tick: []
       on_completion: []
   - name: WORK_EXPOSED
@@ -35,7 +35,7 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.money, value: bar.money + 0.25}
+      - {modify: money, value: money + 0.25}
       per_tick: []
       on_completion: []
   modulations: []

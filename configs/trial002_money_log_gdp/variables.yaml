@@ -2,6 +2,54 @@ variables:
   version: '1.0'
   item_profiles: []
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical energy for movement and actions
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Basic well-being; recover at doctor
+  - id: money
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1000.0
+    bounds: [1.0, 1000000.0]
+    normalization: {kind: log_scaled, clip: true, min: 1.0, max: 1000000.0}
+    description: Aggregate economic output, log-scaled, cycling with the business cycle
+  - id: sustenance
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Food and nutrition for maintaining energy
   - id: deficit_energy
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -9,15 +57,11 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     initial_value: 0.0
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
     description: How far below target energy (0.0 = at/above target)
+    bounds: null
   - id: time_since_last_sleep
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -25,12 +69,8 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     initial_value: 0.0
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 100.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
     description: Timesteps since last SLEEP action
+    bounds: null

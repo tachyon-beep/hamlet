@@ -2,25 +2,63 @@ variables:
   version: '1.0'
   item_profiles: []
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.5
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical energy for movement and actions
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.3
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Basic well-being; recover at doctor
+  - id: money
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.5
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Economic resource for purchasing
+  - id: sustenance
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Food and nutrition for maintaining energy
   - id: yield_amount
     description: What each affordance yields when used; each affordance's command reads its own row.
     scope: affordance
     type: scalar
     lifetime: episode
     semantic_type: custom
-    readable_by:
-    - engine
-    - agent
-    writable_by:
-    - engine
-    exposed_to:
-    - agent
-    initial_value:
-      SLEEP: 0.2
-      WORK: 0.4
-      DOCTOR: 0.6
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
-      clip: true
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    initial_value: {SLEEP: 0.2, WORK: 0.4, DOCTOR: 0.6}
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
+    bounds: null

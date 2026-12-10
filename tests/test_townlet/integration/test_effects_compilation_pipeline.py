@@ -31,17 +31,17 @@ class TestEffectsCompilationPipeline:
                     "observable": True,
                     "on_spawn": [
                         {
-                            "modify": "bar.health",
-                            "value": "bar.health + 0.1 * bar.energy",
+                            "modify": "health",
+                            "value": "health + 0.1 * energy",
                         }
                     ],
                     "on_tick": [
                         {
-                            "if": "bar.health < 0.5",
+                            "if": "health < 0.5",
                             "then": [
                                 {
-                                    "modify": "bar.health",
-                                    "value": "bar.health + 0.2",
+                                    "modify": "health",
+                                    "value": "health + 0.2",
                                 }
                             ],
                             "else": [],
@@ -92,8 +92,8 @@ class TestEffectsCompilationPipeline:
                     "observable": True,
                     "on_spawn": [
                         {
-                            "modify": "bar.health",
-                            "value": "bar.health + 0.1 +",  # Syntax error
+                            "modify": "health",
+                            "value": "health + 0.1 +",  # Syntax error
                         }
                     ],
                     "on_tick": [],

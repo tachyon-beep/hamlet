@@ -8,6 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.training.replay_contract import validate_successor_masks
 
@@ -51,26 +52,30 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     )
     _write(
         pack / "variables.yaml",
-        {
-            "variables": {
-                "version": "1.0",
-                "item_profiles": ["default_item"],
-                "declarations": [
-                    {
-                        "id": "quality",
-                        "scope": "item",
-                        "profile": "default_item",
-                        "type": "scalar",
-                        "lifetime": "episode",
-                        "semantic_type": "custom",
-                        "exposed_to": [],
-                        "readable_by": ["engine", "agent"],
-                        "writable_by": ["engine"],
-                        "initial_value": 1.0,
-                    }
-                ],
-            }
-        },
+        keep_pack_meters(
+            pack,
+            {
+                "variables": {
+                    "version": "1.0",
+                    "item_profiles": ["default_item"],
+                    "declarations": [
+                        {
+                            "id": "quality",
+                            "scope": "item",
+                            "profile": "default_item",
+                            "type": "scalar",
+                            "lifetime": "episode",
+                            "semantic_type": "custom",
+                            "exposed_to": [],
+                            "readable_by": ["engine", "agent"],
+                            "writable_by": ["engine"],
+                            "bounds": None,
+                            "initial_value": 1.0,
+                        }
+                    ],
+                }
+            },
+        ),
     )
     level = pack / "levels" / "L0"
     _write(
@@ -100,7 +105,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
                             "condition": "tick >= where(agent_id == 0, 1.0, 3.0)",
                             "writes": [
                                 {
-                                    "variable_id": "bar.energy",
+                                    "variable_id": "energy",
                                     "expression": "0.0",
                                     "composition": "overwrite",
                                     "condition": None,

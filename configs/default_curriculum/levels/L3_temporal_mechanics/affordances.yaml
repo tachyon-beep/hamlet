@@ -15,10 +15,10 @@ affordances:
         end: 22
     interactions:
       on_start:
-      - modify: bar.satiation
-        value: bar.satiation + 0.4
-      - modify: bar.mood
-        value: bar.mood + 0.05
+      - modify: satiation
+        value: satiation + 0.4
+      - modify: mood
+        value: mood + 0.05
       per_tick: []
       on_completion: []
   - name: SLEEP
@@ -31,10 +31,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.8
-      - modify: bar.mood
-        value: bar.mood + 0.1
+      - modify: energy
+        value: energy + 0.8
+      - modify: mood
+        value: mood + 0.1
       per_tick: []
       on_completion: []
   - name: WORK
@@ -51,8 +51,8 @@ affordances:
         end: 17
     interactions:
       on_start:
-      - modify: bar.money
-        value: bar.money + 22.5
+      - modify: money
+        value: money + 22.5
       per_tick: []
       on_completion: []
   - name: SHOWER
@@ -66,10 +66,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.hygiene
-        value: bar.hygiene + 0.5
-      - modify: bar.mood
-        value: bar.mood + 0.1
+      - modify: hygiene
+        value: hygiene + 0.5
+      - modify: mood
+        value: mood + 0.1
       per_tick: []
       on_completion: []
   - name: EXERCISE
@@ -83,10 +83,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.fitness
-        value: bar.fitness + 0.15
-      - modify: bar.mood
-        value: bar.mood + 0.05
+      - modify: fitness
+        value: fitness + 0.15
+      - modify: mood
+        value: mood + 0.05
       per_tick: []
       on_completion: []
   - name: SOCIALIZE
@@ -99,10 +99,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.social
-        value: bar.social + 0.3
-      - modify: bar.mood
-        value: bar.mood + 0.15
+      - modify: social
+        value: social + 0.3
+      - modify: mood
+        value: mood + 0.15
       per_tick: []
       on_completion: []
   - name: MEDITATE
@@ -115,8 +115,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.mood
-        value: bar.mood + 0.2
+      - modify: mood
+        value: mood + 0.2
       per_tick: []
       on_completion: []
   - name: DRINK_WATER
@@ -129,8 +129,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.satiation
-        value: bar.satiation + 0.1
+      - modify: satiation
+        value: satiation + 0.1
       per_tick: []
       on_completion: []
   - name: BRUSH_TEETH
@@ -143,8 +143,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.hygiene
-        value: bar.hygiene + 0.1
+      - modify: hygiene
+        value: hygiene + 0.1
       per_tick: []
       on_completion: []
   - name: LAUNDRY
@@ -158,8 +158,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.hygiene
-        value: bar.hygiene + 0.2
+      - modify: hygiene
+        value: hygiene + 0.2
       per_tick: []
       on_completion: []
   - name: COOK
@@ -173,10 +173,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.satiation
-        value: bar.satiation + 0.5
-      - modify: bar.mood
-        value: bar.mood + 0.1
+      - modify: satiation
+        value: satiation + 0.5
+      - modify: mood
+        value: mood + 0.1
       per_tick: []
       on_completion: []
   - name: CLEAN_HOUSE
@@ -189,10 +189,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.hygiene
-        value: bar.hygiene + 0.25
-      - modify: bar.mood
-        value: bar.mood + 0.05
+      - modify: hygiene
+        value: hygiene + 0.25
+      - modify: mood
+        value: mood + 0.05
       per_tick: []
       on_completion: []
   - name: ENTERTAINMENT
@@ -206,8 +206,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.mood
-        value: bar.mood + 0.25
+      - modify: mood
+        value: mood + 0.25
       per_tick: []
       on_completion: []
   - name: DOCTOR
@@ -224,8 +224,8 @@ affordances:
         end: 18
     interactions:
       on_start:
-      - modify: bar.health
-        value: bar.health + 0.4
+      - modify: health
+        value: health + 0.4
       per_tick: []
       on_completion: []
   modulations:

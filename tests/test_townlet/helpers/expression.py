@@ -35,10 +35,11 @@ def expression_context(
     device=torch.device("cpu"),
     schema=None,
     substrate=None,
-    meter_bounds=None,
+    variable_bounds=None,
     interactions=None,
 ):
-    values = vfs | {f"bar.{k}": v for k, v in bars.items()} | {f"temporal.{k}": v for k, v in temporal.items()}
+    # A meter is a variable read by its bare id, like any other.
+    values = vfs | dict(bars) | dict(temporal)
     values |= {f"item.{k}": v for k, v in (item_state or {}).items()}
     reads = {}
     for name, value in values.items():
@@ -57,7 +58,7 @@ def expression_context(
         rng,
         draws,
         substrate=substrate,
-        meter_bounds=meter_bounds,
+        variable_bounds=variable_bounds,
         interactions=interactions,
     )
 
@@ -67,7 +68,7 @@ def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
 
     A fixture that reads no positions, affordance geometry, meter bounds or interactions passes none.
     """
-    for served in ("agent_positions", "affordance_layout", "substrate", "meter_bounds", "interactions"):
+    for served in ("agent_positions", "affordance_layout", "substrate", "variable_bounds", "interactions"):
         kwargs.setdefault(served, None)
     draws = kwargs.get("draws")
     positions = kwargs.get("agent_positions")
@@ -82,9 +83,10 @@ def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
         declared[v.name] = (v.type, tuple(v.shape or ()))
     for name, value in vfs_state.items():
         declared.setdefault(name, (fixture_kind(value, value.ndim - 1), tuple(value.shape[1:])))
+    for name, value in bars.items():
+        declared.setdefault(name, (fixture_kind(value, value.ndim - 1), tuple(value.shape[1:])))
     namespace = Namespace(
         variables=[(name, VariableScope.GLOBAL, kind, shape) for name, (kind, shape) in declared.items()],
-        meters=bars,
         item_profiles={},
     )
     return evaluator.evaluate_global_profile(

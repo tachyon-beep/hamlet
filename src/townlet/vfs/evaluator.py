@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.vfs.namespace import Namespace, ReadContext, bind_reads, state_reads
+from townlet.vfs.namespace import Namespace, ReadContext, bind_reads
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.storage_dtype import storage_dtype, to_storage_dtype
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import ExecutionContext, InteractionSlots, MeterBounds
+from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import EVERY_REQUIREMENT, REQUIRES_RANDOM, unserved_requirement
@@ -41,7 +41,7 @@ class VFSEvaluator:
         """Initialize VFS evaluator.
 
         Args:
-            history_spec: The compiled history ring depth per key (``bar.*`` / ``vfs.*``), or
+            history_spec: The compiled history ring depth per key (``vfs.<id>``), or
                 None when no expression reads history
         """
         self.history_spec = dict(history_spec) if history_spec else {}
@@ -88,7 +88,7 @@ class VFSEvaluator:
         namespace: Namespace,
         read_context: ReadContext,
         substrate: SpatialSubstrate | None,
-        meter_bounds: MeterBounds | None,
+        variable_bounds: VariableBounds | None,
         interactions: InteractionSlots | None,
         live: torch.Tensor,
     ) -> dict[str, torch.Tensor]:
@@ -105,13 +105,13 @@ class VFSEvaluator:
             substrate: the level substrate, whose declared metric and boundary the affordance
                 geometry functions measure with; a position function evaluated without any of
                 the three raises naming the function
-            meter_bounds: each meter's declared bounds, for ``fraction``
+            variable_bounds: each bounded variable's declared bounds, for ``fraction``
             interactions: this step's interaction slots, for ``completed`` / ``interacted``
                 (None for a profile whose context does not carry them)
             live: ``[worlds]`` bool, the worlds whose agent is not done. A value outside its
                 domain raises only in a live world. A done world is still evaluated, and its
-                frozen state may put a value outside the domain (``1.0 / delta(bar.x)`` over a
-                frozen meter): that row keeps its current value from ``vfs_state``, so a
+                frozen state may put a value outside the domain (``1.0 / delta(x)`` over a
+                frozen variable): that row keeps its current value from ``vfs_state``, so a
                 marked value is never stored or published
             draws: this instant's counter-based draws (``townlet.vfs.random_draws``); each
                 variable draws from its own sites (``var:<id>``), one value per world row.
@@ -152,7 +152,7 @@ class VFSEvaluator:
             )
 
         symbols = namespace.entries(read_context)
-        reads = bind_reads(frame, symbols, state_reads(symbols, vfs_state))
+        reads = bind_reads(frame, symbols, vfs_state)
         context = ExecutionContext(
             frame,
             reads,
@@ -163,7 +163,7 @@ class VFSEvaluator:
             None,
             None,
             substrate=substrate,
-            meter_bounds=meter_bounds,
+            variable_bounds=variable_bounds,
             interactions=interactions,
         )
         evaluator = Evaluator(frame, context)

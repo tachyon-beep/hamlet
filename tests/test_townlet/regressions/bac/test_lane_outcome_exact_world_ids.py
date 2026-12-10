@@ -49,7 +49,7 @@ def _outcome(world_id: Any) -> LaneOutcome:
             reason="cap",
             survival_time=1,
             final_observation=torch.tensor([[1.0, -2.0]], dtype=torch.float32, device="cpu"),
-            final_meters=torch.tensor([3.0, 4.0], dtype=torch.float64, device="cpu"),
+            final_state=torch.tensor([3.0, 4.0], dtype=torch.float64, device="cpu"),
         ),
         batch_episode=0,
         planned_horizon=2,
@@ -77,7 +77,7 @@ def _assert_envelope(actual: LaneOutcome, expected: LaneOutcome) -> None:
     assert actual.outcome.agent_idx == expected.outcome.agent_idx
     assert actual.outcome.reason == expected.outcome.reason
     assert actual.outcome.survival_time == expected.outcome.survival_time
-    for name in ("final_observation", "final_meters"):
+    for name in ("final_observation", "final_state"):
         actual_reading = getattr(actual.outcome, name)
         expected_reading = getattr(expected.outcome, name)
         assert actual_reading.device.type == "cpu"
@@ -91,7 +91,7 @@ def test_valid_ordinary_completion_control() -> None:
     event = _outcome("world-A")
     assert event.outcome.survival_time > 0
     assert event.planned_horizon >= event.outcome.survival_time
-    for reading in (event.outcome.final_observation, event.outcome.final_meters):
+    for reading in (event.outcome.final_observation, event.outcome.final_state):
         assert reading.device.type == "cpu"
         assert reading.layout == torch.strided
         assert torch.isfinite(reading).all().item()

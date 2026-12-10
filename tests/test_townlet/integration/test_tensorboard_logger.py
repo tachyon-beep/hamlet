@@ -663,14 +663,14 @@ class TestMeterLogging:
             "hygiene": 0.85,
         }
 
-        logger.log_meters(
+        logger.log_state(
             episode=10,
             step=50,
-            meters=meters,
+            state=meters,
             agent_id="agent_0",
         )
 
-        # Should log 8 scalar metrics with "agent_0/Meters/" prefix
+        # Should log 8 scalar metrics with "agent_0/State/" prefix
         # Global step should be 10*1000 + 50 = 10050
 
         logger.close()
@@ -684,10 +684,10 @@ class TestMeterLogging:
             "energy": 0.6,
         }
 
-        logger.log_meters(
+        logger.log_state(
             episode=5,
             step=20,
-            meters=meters,
+            state=meters,
         )
 
         # Should use "agent_0/" prefix (default)
@@ -698,10 +698,10 @@ class TestMeterLogging:
         """Test logging empty meter dict (edge case)."""
         logger = TensorBoardLogger(segment=0, log_dir=tmp_path / "logs")
 
-        logger.log_meters(
+        logger.log_state(
             episode=10,
             step=50,
-            meters={},
+            state={},
         )
 
         # Should not crash

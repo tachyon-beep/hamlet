@@ -24,9 +24,9 @@ def test_sample_uniform_compiles_and_executes_deterministically(cpu_device):
         type=CommandType.SAMPLE,
         sample_distribution="uniform",
         sample_params={"min": 0.0, "max": 1.0},
-        sample_store_path="bar.energy",
+        sample_store_path="energy",
     )
-    compiled = _compile(cmd, schema={"bar.energy": "float"})
+    compiled = _compile(cmd, schema={"energy": "float"})
 
     store_a, bars_a = meter_registry({"energy": torch.zeros(3, device=cpu_device)})
     store_b, bars_b = meter_registry({"energy": torch.zeros(3, device=cpu_device)})
@@ -50,9 +50,9 @@ def test_sample_bernoulli_respects_probability(cpu_device):
         type=CommandType.SAMPLE,
         sample_distribution="bernoulli",
         sample_params={"p": 1.0},
-        sample_store_path="bar.flag",
+        sample_store_path="flag",
     )
-    compiled = _compile(cmd, schema={"bar.flag": "float"})
+    compiled = _compile(cmd, schema={"flag": "float"})
 
     store, bars = meter_registry({"flag": torch.zeros(2, device=cpu_device)})
     ctx = ExecutionContext(vfs_registry=store, rng=torch.Generator().manual_seed(1))
@@ -67,9 +67,9 @@ def test_sample_categorical_returns_int_indices(cpu_device):
         type=CommandType.SAMPLE,
         sample_distribution="categorical",
         sample_params={"probs": [0.1, 0.9]},
-        sample_store_path="bar.class_id",
+        sample_store_path="class_id",
     )
-    compiled = _compile(cmd, schema={"bar.class_id": "int"})
+    compiled = _compile(cmd, schema={"class_id": "int"})
 
     # A meter is a float32 registry row: the sampled index is cast to the store's dtype and stays a whole index.
     store, bars = meter_registry({"class_id": torch.zeros(1, device=cpu_device)})
@@ -92,6 +92,7 @@ def test_sample_categorical_into_a_registry_variable_stores_a_whole_index(cpu_de
     )
     compiled = _compile(cmd, schema={"choice": "float"})
     choice = VariableDef(
+        computed=False,
         id="choice",
         scope="agent",
         type="scalar",
@@ -117,8 +118,8 @@ def test_sample_missing_param_rejected():
         type=CommandType.SAMPLE,
         sample_distribution="uniform",
         sample_params={"min": 0.0},  # missing max
-        sample_store_path="bar.energy",
+        sample_store_path="energy",
     )
-    compiler = command_compiler({"bar.energy": "float"})
+    compiler = command_compiler({"energy": "float"})
     with pytest.raises(TypeCheckError):
         compiler.compile_command(cmd)

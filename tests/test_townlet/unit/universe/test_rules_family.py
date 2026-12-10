@@ -84,9 +84,9 @@ def test_each_level_takes_its_own_rules_or_the_packs(tmp_path: Path) -> None:
     pack = tmp_path / "curriculum"
     shutil.copytree(CONFIGS / "default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
     bump = _rule("pack_rest", 1.0)
-    bump["writes"][0]["variable_id"] = "bar.energy"
+    bump["writes"][0]["variable_id"] = "energy"
     own = _rule("level_rest", 1.0)
-    own["writes"][0]["variable_id"] = "bar.energy"
+    own["writes"][0]["variable_id"] = "energy"
     (pack / "rules.yaml").write_text(_declaration(bump))
     (pack / "levels" / "L0_0_minimal" / "rules.yaml").write_text(_declaration(own))
     assert _rule_ids(pack, "L1_full_observability") == ("pack_rest",)

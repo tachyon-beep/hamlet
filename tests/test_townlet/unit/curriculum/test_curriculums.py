@@ -32,7 +32,7 @@ def completion(lane, batch, steps, horizon, entropy, reward, reason="cap"):
             reason=reason,
             survival_time=steps,
             final_observation=torch.tensor([float(lane), float(batch)], dtype=torch.float64),
-            final_meters=torch.tensor([float(steps), float(horizon)], dtype=torch.float32),
+            final_state=torch.tensor([float(steps), float(horizon)], dtype=torch.float32),
         ),
         batch_episode=batch,
         planned_horizon=horizon,
@@ -154,7 +154,7 @@ class TestCurrentCompletionControls:
         assert_owned_equal(curriculum.checkpoint_state(), before)
         assert curriculum.transition_events == []
         event.outcome.final_observation.add_(99)
-        event.outcome.final_meters.add_(99)
+        event.outcome.final_state.add_(99)
         curriculum.commit_prepared_episode_outcomes(prepared)
         after = curriculum.checkpoint_state()
         assert_owned_equal(after["completion"]["metrics"][0]["event"], expected)

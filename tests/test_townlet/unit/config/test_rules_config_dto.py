@@ -168,9 +168,9 @@ class TestRulesConfig:
         """The DTO's compiler-facing dump must be accepted verbatim by the VTC compiler."""
         config = RulesConfig(**_config_payload())
         targets = {
-            "reputation": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None),
-            "chosen_action": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None),
-            "was_observed": VTCWriteTarget(VariableScope.AGENT, "bool", (), meter=False, expression=None),
+            "reputation": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None),
+            "chosen_action": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None),
+            "was_observed": VTCWriteTarget(VariableScope.AGENT, "bool", (), bounds=None, expression=None),
         }
         program = compile_vtc_transition_rules(config.rule_sources(), targets)
         assert len(program.rules) == 1

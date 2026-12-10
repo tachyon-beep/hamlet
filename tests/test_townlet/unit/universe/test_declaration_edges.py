@@ -49,7 +49,7 @@ def test_merged_array_validation_points_to_original_field(pack: Path, invalid_fr
     data = yaml.safe_load(source.read_text())["bars"]
     paths = [source, directory / "z_bars.yml"]
     fragments = [{**data, "meters": data["meters"][:1]}, {"version": data["version"], "meters": data["meters"][1:]}]
-    fragments[invalid_fragment]["meters"][0]["initial"] = "oops"
+    fragments[invalid_fragment]["meters"][0]["depletion"]["passive"] = "oops"
     for path, fragment in zip(paths, fragments, strict=True):
         path.write_text(yaml.safe_dump({"bars": fragment}, sort_keys=False))
     invalid = paths[invalid_fragment]
@@ -71,6 +71,7 @@ def test_registry_collision_across_scopes_names_both_origins(pack: Path) -> None
         "type": "scalar",
         "lifetime": "episode",
         "semantic_type": "custom",
+        "bounds": None,
         "initial_value": 0.0,
         "exposed_to": [],
     }
@@ -102,6 +103,7 @@ def test_variable_identity_preserves_profile_and_identifier_components(
             "type": "scalar",
             "lifetime": "episode",
             "semantic_type": "custom",
+            "bounds": None,
             "initial_value": 0.0,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
@@ -150,6 +152,7 @@ def test_clock_diagnostic_distinguishes_ordinary_variable_from_item_identity(pac
             "type": "scalar",
             "lifetime": "episode",
             "semantic_type": "custom",
+            "bounds": None,
             "initial_value": 0.0,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
@@ -180,6 +183,7 @@ def test_duplicate_item_variable_preserves_both_origins(pack: Path, fragmented: 
         "type": "scalar",
         "lifetime": "episode",
         "semantic_type": "custom",
+        "bounds": None,
         "initial_value": 0.0,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
@@ -314,6 +318,7 @@ def test_clock_reference_selects_global_identity_among_profiles_and_clocks(pack:
             "type": "scalar",
             "lifetime": "episode",
             "semantic_type": "custom",
+            "bounds": None,
             "initial_value": 0.0,
             "exposed_to": [],
         }

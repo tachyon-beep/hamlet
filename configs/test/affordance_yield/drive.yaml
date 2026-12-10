@@ -3,7 +3,7 @@ drive:
   - id: alive
     kind: step
     when: 'true'
-    value: bar.energy
+    value: energy
   shaping: []
   intrinsic:
     strategy: none

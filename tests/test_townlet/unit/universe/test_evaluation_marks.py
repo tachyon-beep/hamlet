@@ -3,6 +3,7 @@
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.vfs import VFSCompiler
@@ -18,6 +19,7 @@ def _variable(identifier, *, scope="global", expression=None, initial_value=0.0,
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial_value,
         **({"expression": expression} if expression is not None else {}),
     }
@@ -33,7 +35,9 @@ def _config(declarations):
 
 def _compile(tmp_path, declarations):
     directory = prepare_config_dir(tmp_path)
-    (directory / "variables.yaml").write_text(yaml.safe_dump({"variables": _config(declarations).model_dump(mode="json")}))
+    (directory / "variables.yaml").write_text(
+        yaml.safe_dump(keep_pack_meters(directory, {"variables": _config(declarations).model_dump(mode="json")}))
+    )
     return UniverseCompiler().compile(directory, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
 
 
@@ -43,7 +47,7 @@ def test_expression_variables_are_marked_without_auxiliary_inputs(tmp_path):
         [
             _variable("base", initial_value=1.0),
             _variable("derived", expression="base + 1.0"),
-            _variable("flag", scope="agent", type="bool", expression="bar.energy < 0.2", initial_value=False),
+            _variable("flag", scope="agent", type="bool", expression="energy < 0.2", initial_value=False),
         ],
     )
     assert universe.vfs_evaluation_marks == {"global": {"derived"}, "agent": {"flag"}}

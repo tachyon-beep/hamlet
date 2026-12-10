@@ -59,8 +59,8 @@ def test_world0s_action_does_not_clamp_world1(universe, world0_action: str) -> N
 
 
 def test_an_agents_own_cost_is_clamped_in_its_row_at_once(universe) -> None:
-    from townlet.environment.action_executor import clamp_rows
+    from townlet.vfs.bounds import clamp_where
 
     meters = torch.tensor([[1.5, -0.5], [1.5, -0.5]])
-    out = clamp_rows(meters, torch.tensor([True, False]), torch.tensor([0.0, 0.0]), torch.tensor([1.0, 1.0]))
+    out = clamp_where(meters, torch.tensor([True, False]), torch.tensor([0.0, 0.0]), torch.tensor([1.0, 1.0]))
     assert out.tolist() == [[1.0, 0.0], [1.5, -0.5]]

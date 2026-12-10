@@ -10,6 +10,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, controlled_action_schedule
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -21,11 +22,7 @@ def _pack(tmp_path: Path, declarations: list[dict]) -> Path:
     pack = tmp_path / "world"
     shutil.copytree(Path("configs/simple"), pack)
     # These tests explicitly author a complete canonical catalog, independent of
-    # whatever variables the demonstration happens to contain.
-    for filename in ("variables.yaml",):
-        path = pack / filename
-        if path.exists():
-            path.unlink()
+    # whatever variables the demonstration happens to contain, beyond the meters its bars drive.
     payload = {
         "variables": {
             "version": "1.0",
@@ -33,6 +30,8 @@ def _pack(tmp_path: Path, declarations: list[dict]) -> Path:
             "declarations": declarations,
         }
     }
+    payload = keep_pack_meters(pack, payload)
+    (pack / "variables.yaml").unlink()
     (pack / "concepts").mkdir()
     (pack / "concepts/state.yml").write_text(yaml.safe_dump(payload, sort_keys=False))
     return pack
@@ -47,6 +46,7 @@ def _variable(identifier: str, *, scope: str = "global", lifetime: str = "episod
         "type": "scalar",
         "lifetime": lifetime,
         "semantic_type": "custom",
+        "bounds": None,
         "initial_value": initial,
         "exposed_to": [],
     }

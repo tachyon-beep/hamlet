@@ -40,7 +40,7 @@ class EpisodeCompletion:
     reason: CompletionReason
     survival_time: int
     final_observation: torch.Tensor
-    final_meters: torch.Tensor
+    final_state: torch.Tensor
     terminal: str | None
     terminal_outcome: TerminalOutcome | None
 
@@ -61,7 +61,7 @@ class LaneEnding:
     reason: CompletionReason
     survival_time: int
     final_observation: torch.Tensor
-    final_meters: torch.Tensor
+    final_state: torch.Tensor
     terminal: str | None
     terminal_outcome: TerminalOutcome | None
 
@@ -112,7 +112,7 @@ class LaneOutcome:
             replace(
                 self.outcome,
                 final_observation=self.outcome.final_observation.detach().cpu().clone(),
-                final_meters=self.outcome.final_meters.detach().cpu().clone(),
+                final_state=self.outcome.final_state.detach().cpu().clone(),
             ),
         )
 
@@ -127,7 +127,7 @@ def lane_outcome_from_state(state: dict[str, Any]) -> LaneOutcome:
     for name in ("agent_idx", "survival_time"):
         if type(completion[name]) is not int or completion[name] < (1 if name == "survival_time" else 0):
             raise ValueError(f"Invalid completion {name}")
-    for name in ("final_observation", "final_meters"):
+    for name in ("final_observation", "final_state"):
         reading = completion[name]
         if not isinstance(reading, torch.Tensor) or reading.layout != torch.strided or not torch.isfinite(reading).all().item():
             raise ValueError("Completion readings must be finite dense tensors")
@@ -182,7 +182,7 @@ class FrozenLaneOutcome:
             raise ValueError("Invalid frozen outcome fingerprint")
         try:
             state = json.loads(self.payload)
-            for name in ("final_observation", "final_meters"):
+            for name in ("final_observation", "final_state"):
                 reading = state["outcome"][name]
                 if not isinstance(reading, dict) or set(reading) != {"dtype", "shape", "data"}:
                     raise ValueError("Invalid encoded tensor")
@@ -205,7 +205,7 @@ class FrozenLaneOutcome:
 def freeze_lane_outcome(event: LaneOutcome) -> FrozenLaneOutcome:
     """Pin identity, every scalar, and dtype/shape/raw bytes of both readings."""
     state = lane_outcome_state(event)
-    for name in ("final_observation", "final_meters"):
+    for name in ("final_observation", "final_state"):
         reading = state["outcome"][name].contiguous()
         if str(reading.dtype) not in _READING_DTYPES:
             raise ValueError("Unsupported completion reading dtype")

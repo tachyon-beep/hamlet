@@ -21,7 +21,7 @@ from townlet.config.drive_config import (
 from townlet.universe.declarations import DeclarationLoader
 
 _NONE = {"strategy": "none"}
-_ALIVE = {"id": "alive", "kind": "step", "when": "true", "value": "0.01 + 0.5 * bar.energy"}
+_ALIVE = {"id": "alive", "kind": "step", "when": "true", "value": "0.01 + 0.5 * energy"}
 
 
 @pytest.mark.parametrize(
@@ -105,7 +105,7 @@ class TestPotentialTerm:
         ):
             DriveConfig.model_validate({"extrinsic": [self._PHI], "shaping": [], "intrinsic": _NONE})
 
-    @pytest.mark.parametrize("when", ["true", "bar.energy > 0.5"])
+    @pytest.mark.parametrize("when", ["true", "energy > 0.5"])
     def test_potential_has_no_when(self, when):
         """Even `when: 'true'`: a gate belongs inside Phi, which stays a function of state."""
         with pytest.raises(ValidationError, match="a potential term has no `when`"):

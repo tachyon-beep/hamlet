@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,7 +19,7 @@ from townlet.world.expression.ast_nodes import (
     Variable,
     read_paths,
 )
-from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_POSITIONS, SHAPE_AGENT_ROWS, SHAPE_DRAW
+from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_POSITIONS, SHAPE_AGENT_ROWS, SHAPE_DRAW, FunctionFacts
 from townlet.world.expression.parser import BracketIndexError, ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
@@ -121,6 +121,17 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
 _PARSER = ExpressionParser()
 
 
+def _with_item_bounds(facts: FunctionFacts, profiles: frozenset[str] | None) -> FunctionFacts:
+    """``facts`` with the bound item's state as bounded reads (``item.<name>``) where every profile the
+    item can have (every declared profile when chosen at run time) bounds it."""
+    candidates = sorted(facts.item_bounds if profiles is None else profiles)
+    if not candidates:
+        return facts
+    first, *rest = (facts.item_bounds[profile] for profile in candidates)
+    shared = {f"item.{name}": bound for name, bound in first.items() if all(name in other for other in rest)}
+    return replace(facts, bounds={**facts.bounds, **shared})
+
+
 def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Namespace) -> Expr:
     """Parse and prove the authored tree. Never inline or rewrite it here."""
     try:
@@ -138,6 +149,8 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
     for path in sorted(refused):
         problems.append((None, f"is refused: {namespace.refusal(path, context)}"))
     facts = namespace.function_facts
+    if facts is not None and context.item is not None:
+        facts = _with_item_bounds(facts, context.item.profiles)
     for call in calls:
         spec = FUNCTION_SPECS.get(call.function_name)
         if spec is None:

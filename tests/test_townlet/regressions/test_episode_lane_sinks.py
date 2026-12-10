@@ -57,7 +57,7 @@ def run_lane_runner(
     if real_dac:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
         drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"]["weight"] = "where(bar.energy >= 0.2, 0.5, 0.0)"
+        drive["drive"]["intrinsic"]["weight"] = "where(energy >= 0.2, 0.5, 0.0)"
         drive["drive"]["shaping"][0]["value"] = 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 100.0), 0.0, 0.01)'
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     else:
@@ -196,7 +196,7 @@ def test_ordinary_runner_db_tb_curriculum_and_snapshots_match_two_episode_ledger
     final_episode = [item for item in ticks if item["episode"] == 1]
     for agent, ending in enumerate(end_ticks):
         completion = runner.population.episode_completions[agent]
-        assert torch.equal(completion.final_meters, final_episode[ending - 1]["meters"][agent])
+        assert torch.equal(completion.final_state, final_episode[ending - 1]["meters"][agent])
         assert torch.equal(completion.final_observation, final_episode[ending - 1]["observations"][agent])
         usage = Counter(int(item["actions"][agent]) for item in final_episode if bool(item["active"][agent]))
         assert usage[runner.env.action_ids["END_LANE"]] == 1
@@ -322,7 +322,7 @@ def test_declared_recording_lane_records_that_world(tmp_path: Path) -> None:
     for frame, tick in zip(payload["steps"], observed, strict=True):
         assert frame["action"] == int(tick["actions"][1])
         assert frame["done"] == bool(tick["dones"][1])
-        assert frame["meters"] == pytest.approx(tick["meters"][1].tolist())
+        assert frame["state"] == pytest.approx(tick["meters"][1].tolist())
         assert frame["reward"] == pytest.approx(float(tick["rewards"][1]), rel=1e-5, abs=1e-6)
     # The metrics episodes row is still world 0's.
     with closing(sqlite3.connect(runner.db_path)) as connection:
@@ -346,8 +346,8 @@ def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp
     for agent, ending in enumerate((2, 5)):
         expected = ticks[ending - 1]["meters"][agent]
         assert not torch.equal(expected, runner.env.vfs_registry.agent_state()[agent].to(expected.device))
-        for meter_index, name in enumerate(runner.env.bars_config.meter_names):
-            event = acc.Scalars(f"agent_{agent}/Meters/{name.capitalize()}")[0]
+        for meter_index, name in enumerate(runner.env.vfs_registry.agent_state_names):
+            event = acc.Scalars(f"agent_{agent}/State/{name}")[0]
             assert event.step == ending
             assert event.value == pytest.approx(float(expected[meter_index]))
 

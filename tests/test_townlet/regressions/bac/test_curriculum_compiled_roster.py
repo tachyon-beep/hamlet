@@ -1,4 +1,4 @@
-"""Real authored compilation keeps the selected bar roster in its own products."""
+"""Real authored compilation keeps the selected meter roster in its own products."""
 
 import hashlib
 import json
@@ -36,21 +36,37 @@ def compile_pack(pack, *, level="L0_test", cache=False):
 
 
 def roster(compiled):
-    return tuple(meter.name for meter in compiled.get_level(compiled.metadata.primary_level).bars.meters)
+    return tuple(meter.name for meter in compiled.get_level(compiled.metadata.primary_level).meter_declarations)
 
 
-def test_actual_selected_level_roster_uses_its_declared_order(pack):
-    environment = yaml.safe_load((pack / "environment.yaml").read_text())
-    metadata_order = tuple(meter["name"] for meter in environment["environment"]["meters"])
+def reverse_meter_declarations(pack):
+    """Reverse the meters' order in the variables declaration, leaving every other variable in place."""
+
+    def update(payload):
+        declarations = payload["variables"]["declarations"]
+        slots = [index for index, declaration in enumerate(declarations) if declaration["bounds"] is not None]
+        meters = [declarations[index] for index in slots]
+        for index, meter in zip(slots, reversed(meters), strict=True):
+            declarations[index] = meter
+
+    edit(pack / "variables.yaml", update)
+
+
+def test_the_roster_is_the_variable_declaration_order_whatever_order_bars_lists(pack):
+    declared = tuple(
+        variable["id"]
+        for variable in yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"]
+        if variable["bounds"] is not None
+    )
     edit(pack / "levels/L1_attention/bars.yaml", lambda p: p["bars"]["meters"].reverse())
     first = compile_pack(pack)
     selected = compile_pack(pack, level="L1_attention")
-    expected = roster(selected)
-    assert expected == tuple(reversed(roster(first)))
+    assert roster(first) == roster(selected) == declared
     assert selected.metadata.primary_level == "L1_attention"
-    assert tuple(m.name for m in selected.get_level("L1_attention").meter_declarations) == expected
-    assert tuple(m.name for m in selected.get_level("L1_attention").meter_metadata.meters) == metadata_order
-    assert selected.metadata.meter_names == metadata_order
+    assert tuple(m.name for m in selected.get_level("L1_attention").meter_metadata.meters) == declared
+    assert selected.metadata.meter_names == declared
+    reverse_meter_declarations(pack)
+    assert roster(compile_pack(pack, level="L1_attention")) == tuple(reversed(declared))
 
 
 def test_arbitrary_authored_names_are_not_replaced_by_global_defaults(pack):
@@ -190,7 +206,7 @@ def test_authored_compile_preserves_cache_recovery(pack, cache_state):
 
 def test_authored_roster_edit_moves_cache_fingerprint_not_run_policy(pack):
     first = compile_pack(pack, cache=True)
-    edit(pack / "levels/L0_test/bars.yaml", lambda p: p["bars"]["meters"].reverse())
+    reverse_meter_declarations(pack)
     second = compile_pack(pack, cache=True)
     assert roster(second) == tuple(reversed(roster(first)))
     assert first.get_level("L0_test").learner_hash == second.get_level("L0_test").learner_hash

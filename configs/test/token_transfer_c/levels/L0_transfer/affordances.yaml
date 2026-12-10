@@ -10,10 +10,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.1
-      - modify: bar.health
-        value: bar.health + 0.0
+      - modify: energy
+        value: energy + 0.1
+      - modify: health
+        value: health + 0.0
       per_tick: []
       on_completion: []
   - name: FOOD
@@ -25,10 +25,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.2
-      - modify: bar.health
-        value: bar.health + 0.0
+      - modify: energy
+        value: energy + 0.2
+      - modify: health
+        value: health + 0.0
       per_tick: []
       on_completion: []
   modulations: []

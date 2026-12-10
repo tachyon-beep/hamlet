@@ -12,7 +12,7 @@ from pathlib import Path
 import lz4.frame
 import msgpack
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.environment.reward_ledger import derive_composition
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
@@ -50,7 +50,8 @@ class TestReplayLoading:
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3), "Job": (5, 6)},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={"Bed": 5, "Job": 3},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -64,7 +65,7 @@ class TestReplayLoading:
                 RecordedStep(
                     step=i,
                     position=(3 + i % 2, 4),
-                    meters=(1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3),
+                    state=(1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3),
                     action=i % 6,
                     reward=1.0,
                     intrinsic_reward=0.1,
@@ -128,7 +129,8 @@ class TestReplayLoading:
                 timestamp=time.time(),
                 affordance_layout={"Bed": (1, 2)},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={"Bed": 2},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -142,7 +144,7 @@ class TestReplayLoading:
                 RecordedStep(
                     step=i,
                     position=(2, 3),
-                    meters=(0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
+                    state=(0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
                     action=0,
                     reward=1.0,
                     intrinsic_reward=0.05,

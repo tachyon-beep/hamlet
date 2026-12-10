@@ -73,6 +73,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type_ == "bool" else 0.0,
     }
     declaration.update(extra)
@@ -386,9 +387,9 @@ def test_a_tick_lifetime_random_expression_compiles_but_a_rule_reading_it_refuse
 
 def test_an_item_spawn_predicate_refuses_a_draw_and_names_the_expression_variable_route() -> None:
     namespace = SpawnPredicateReads.namespace(
-        meter_names=["energy"],
         variables=[
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="g",
                 scope="global",
@@ -410,6 +411,7 @@ def test_an_item_spawn_predicate_refuses_a_draw_and_names_the_expression_variabl
 
 def _profile(expression: str) -> CompiledGlobalProfile:
     variable = CompiledVariable(
+        bounds=None,
         readable_by=("engine", "agent"),
         writable_by=("engine",),
         name="x",
@@ -446,10 +448,11 @@ def test_the_profile_evaluator_refuses_to_sample_without_the_world_streams() -> 
 
 
 def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
-    targets = {"g": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), meter=False, expression=None)}
+    targets = {"g": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), bounds=None, expression=None)}
     program = compile_vtc_transition_rules([_rule("r", "g", "uniform(0.0, 1.0)")], targets)
     with pytest.raises(RuntimeError, match="Engine defect: VTC transition rules ran without the instant's draws"):
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
+            variable_bounds={},
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
@@ -458,6 +461,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         )
     with pytest.raises(RuntimeError, match="draws for 3 worlds, not 2"):
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
+            variable_bounds={},
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

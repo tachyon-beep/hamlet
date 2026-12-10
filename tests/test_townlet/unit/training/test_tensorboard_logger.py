@@ -312,7 +312,7 @@ def test_log_training_step_logs_histograms(temp_test_dir):
 
 def test_log_meters_emits_expected_scalars(temp_test_dir):
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
-        logger.log_meters(episode=10, step=5, meters={"health": 0.8, "energy": 0.6})
+        logger.log_state(episode=10, step=5, state={"health": 0.8, "energy": 0.6})
     assert len(writer.add_scalar.call_args_list) == 2
 
 

@@ -1,22 +1,6 @@
 environment:
   version: "1.0"
 
-  meters:
-    - name: energy
-      description: "Energy for actions"
-      range_type:
-        kind: minmax
-        clip: true
-    - name: health
-      description: "Health state"
-      range_type:
-        kind: minmax
-        clip: true
-    - name: mood
-      description: "Mood state"
-      range_type:
-        kind: minmax
-        clip: true
 
   affordances:
     - name: EAT

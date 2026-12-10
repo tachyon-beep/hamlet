@@ -57,6 +57,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", **extra: o
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": -1 if type.endswith("_ref") else 0.0,
     }
     declaration.update(extra)
@@ -180,7 +181,7 @@ def test_item_state_may_reuse_a_reserved_name(tmp_path: Path) -> None:
 
 def test_the_namespace_refuses_a_reserved_variable_id() -> None:
     with pytest.raises(ValueError, match="reserved"):
-        Namespace(variables=[("intensity", "agent", "scalar", ())], meters=[], item_profiles={})
+        Namespace(variables=[("intensity", "agent", "scalar", ())], item_profiles={})
 
 
 @pytest.mark.parametrize("entity", sorted(ENTITY_NAMES))
@@ -228,7 +229,7 @@ def _items_pack(tmp_path: Path, apple_on_pickup: list[dict], *, effects: list[di
 @pytest.mark.parametrize(
     "command",
     [
-        {"modify": "bar.energy", "value": "bar.energy + item.durability * 0.001"},
+        {"modify": "energy", "value": "energy + item.durability * 0.001"},
         {"modify": "item.durability", "value": "1.0"},
     ],
     ids=["read", "write"],
@@ -259,7 +260,6 @@ def test_an_item_scoped_effect_reads_only_state_every_profile_declares(tmp_path:
 def test_the_item_binding_is_the_intersection_with_one_type() -> None:
     namespace = Namespace(
         variables=[],
-        meters=[],
         item_profiles={"a": {"x": "scalar", "y": "scalar", "z": "scalar"}, "b": {"x": "scalar", "y": "bool"}},
     )
     assert set(namespace.item_state(ANY_ITEM)) == {"x"}
@@ -271,7 +271,7 @@ def test_the_item_binding_is_the_intersection_with_one_type() -> None:
 
 
 def test_tick_resolves_as_the_engine_name_in_every_context() -> None:
-    namespace = Namespace(variables=[("tick", "global", "scalar", ())], meters=[], item_profiles={})
+    namespace = Namespace(variables=[("tick", "global", "scalar", ())], item_profiles={})
     for context in (TRANSITION_WRITE, INTERACTION_PIPELINE, EFFECT_PIPELINE):
         assert namespace.resolve("tick", context).kind == SymbolKind.ENGINE
         with pytest.raises(SpellingError, match="'tick', the engine name, which is no state a write can change"):
@@ -329,19 +329,19 @@ def test_delay_in_an_interaction_refuses_on_a_timeless_substrate(tmp_path: Path)
 def test_delay_in_an_item_hook_refuses_on_a_timeless_substrate(tmp_path: Path) -> None:
     stratum = _yaml(ITEMS / "stratum.yaml")
     assert stratum["stratum"]["temporal_support"] != "enabled"
-    pack = _items_pack(tmp_path, [{"delay": "1", "do": [{"modify": "bar.energy", "value": "bar.energy + 0.1"}]}])
+    pack = _items_pack(tmp_path, [{"delay": "1", "do": [{"modify": "energy", "value": "energy + 0.1"}]}])
     assert "delay command not allowed when time is disabled" in str(_refusal(pack, ITEMS_LEVEL))
 
 
-# -- P3: refusal lines and the bare meter target -------------------------------------------
+# -- P3: refusal lines and the retired meter target -----------------------------------------
 
 
 def test_a_nested_interaction_refusal_cites_the_nested_command(tmp_path: Path) -> None:
     pack = _pack(
         tmp_path,
         sleep_on_start=[
-            {"modify": "bar.energy", "value": "bar.energy + 0.1"},
-            {"if": "bar.energy > 0.5", "then": [{"modify": "public_state", "value": "vfs.public_state + 1.0"}], "else": []},
+            {"modify": "energy", "value": "energy + 0.1"},
+            {"if": "energy > 0.5", "then": [{"modify": "public_state", "value": "vfs.public_state + 1.0"}], "else": []},
         ],
     )
     (issue,) = _refusal(pack).issues
@@ -352,13 +352,13 @@ def test_a_nested_interaction_refusal_cites_the_nested_command(tmp_path: Path) -
 
 def test_an_effect_refusal_cites_the_command(tmp_path: Path) -> None:
     pack = _pack(
-        tmp_path, effects=[_effect([{"modify": "bar.energy", "value": "0.5"}, {"modify": "public_state", "value": "vfs.public_state"}])]
+        tmp_path, effects=[_effect([{"modify": "energy", "value": "0.5"}, {"modify": "public_state", "value": "vfs.public_state"}])]
     )
     (issue,) = _refusal(pack).issues
     assert "on_tick[1]" in issue.message
     assert issue.location == f"{pack / 'effects.yaml'}:{_line_of(pack / 'effects.yaml', 'value: vfs.public_state')}"
 
 
-def test_a_bare_meter_interaction_target_names_the_meter_spelling(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, sleep_on_start=[{"modify": "energy", "value": "1.0"}])
-    assert "write 'bar.energy'" in str(_refusal(pack))
+def test_a_retired_meter_interaction_target_names_the_bare_id(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, sleep_on_start=[{"modify": "bar.energy", "value": "1.0"}])
+    assert "write 'energy'" in str(_refusal(pack))

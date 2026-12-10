@@ -158,7 +158,7 @@ class TestItemAppearanceRuleConfigValidation:
             spawn_count=2,
             schedule=_schedule(type="periodic", period=5),
             placement=_placement(mode="random"),
-            when="bar.energy > 0.2",
+            when="energy > 0.2",
         )
         assert rule.spawn_count == 2
         assert rule.schedule.period == 5

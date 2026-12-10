@@ -4,6 +4,66 @@ variables:
   - garment_stats
   - default_item
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.5
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Energy
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Health
+  - id: comfort
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Thermal comfort; the world drives this down while it is cold
+  - id: insulation_worn
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Insulation currently worn by this agent (sourced from the garment's item VFS)
+  - id: cold_bite
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Magnitude of cold that landed on this agent on the last world tick
   - id: world_temp
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -13,6 +73,7 @@ variables:
     semantic_type: custom
     exposed_to: []
     initial_value: 1.0
+    bounds: null
   - id: season_clock
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -22,6 +83,7 @@ variables:
     semantic_type: custom
     exposed_to: []
     initial_value: 0.0
+    bounds: null
   - id: winter_ticks
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -31,6 +93,7 @@ variables:
     semantic_type: custom
     exposed_to: []
     initial_value: 0.0
+    bounds: null
   - id: position
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -39,10 +102,9 @@ variables:
     lifetime: tick
     semantic_type: custom
     exposed_to: []
-    initial_value:
-    - 0.0
-    - 0.0
+    initial_value: [0.0, 0.0]
     description: Normalized agent position in [0, 1]^2 range
+    bounds: null
   - id: insulation
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -53,3 +115,4 @@ variables:
     exposed_to: []
     profile: garment_stats
     initial_value: 0.6
+    bounds: null

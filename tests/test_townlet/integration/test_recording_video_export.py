@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
 
@@ -35,7 +35,7 @@ class TestVideoRenderer:
         step_data = {
             "step": 0,
             "position": [3, 4],
-            "meters": [0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6],
+            "state": [0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6],
             "action": 2,
             "reward": 1.0,
             "intrinsic_reward": 0.1,
@@ -48,7 +48,8 @@ class TestVideoRenderer:
             "total_reward": 50.0,
             "curriculum_stage": 2,
             "substrate": make_recording_grid([8, 8]),
-            "meter_names": TEST_METER_NAMES,
+            "state_names": TEST_METER_NAMES,
+            "state_bounds": TEST_METER_BOUNDS,
         }
         affordances = {
             "Bed": [2, 3],
@@ -67,7 +68,7 @@ class TestVideoRenderer:
         step_data = {
             "step": 10,
             "position": [4, 4],
-            "meters": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+            "state": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
             "action": 0,
             "reward": 1.0,
             "intrinsic_reward": 0.05,
@@ -81,7 +82,8 @@ class TestVideoRenderer:
             "total_reward": 30.0,
             "curriculum_stage": 1,
             "substrate": make_recording_grid([8, 8]),
-            "meter_names": TEST_METER_NAMES,
+            "state_names": TEST_METER_NAMES,
+            "state_bounds": TEST_METER_BOUNDS,
         }
 
         frame = renderer.render_frame(step_data, metadata, {})
@@ -98,7 +100,7 @@ class TestVideoRenderer:
         step_data = {
             "step": 20,
             "position": [3, 3],
-            "meters": [0.7, 0.6, 0.5, 0.4, 0.8, 0.7, 0.6, 0.5],
+            "state": [0.7, 0.6, 0.5, 0.4, 0.8, 0.7, 0.6, 0.5],
             "action": 4,
             "reward": 1.0,
             "intrinsic_reward": 0.0,
@@ -114,7 +116,8 @@ class TestVideoRenderer:
             "total_reward": 40.0,
             "curriculum_stage": 3,
             "substrate": make_recording_grid([8, 8]),
-            "meter_names": TEST_METER_NAMES,
+            "state_names": TEST_METER_NAMES,
+            "state_bounds": TEST_METER_BOUNDS,
         }
 
         affordances = {"CoffeeShop": [1, 1]}
@@ -134,7 +137,7 @@ class TestVideoRenderer:
             step_data = {
                 "step": i,
                 "position": [i % 8, i % 8],
-                "meters": [0.5] * 8,
+                "state": [0.5] * 8,
                 "action": i % 6,
                 "reward": 1.0,
                 "intrinsic_reward": 0.0,
@@ -148,7 +151,8 @@ class TestVideoRenderer:
                 "total_reward": 10.0,
                 "curriculum_stage": 1,
                 "substrate": make_recording_grid([8, 8]),
-                "meter_names": TEST_METER_NAMES,
+                "state_names": TEST_METER_NAMES,
+                "state_bounds": TEST_METER_BOUNDS,
             }
 
             frame = renderer.render_frame(step_data, metadata, {})
@@ -210,7 +214,8 @@ class TestVideoExport:
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3)},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={"Bed": 2},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -224,7 +229,7 @@ class TestVideoExport:
                 RecordedStep(
                     step=i,
                     position=(3 + i % 2, 4),
-                    meters=(0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6),
+                    state=(0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6),
                     action=i % 6,
                     reward=1.0,
                     intrinsic_reward=0.0,
@@ -572,3 +577,43 @@ async def test_websocket_refused_recording_load_keeps_prior_playback(tmp_path, m
         incoming.put_nowait({"type": "websocket.disconnect", "code": 1000})
         await endpoint
         await server.shutdown()
+
+
+def test_meter_bars_span_each_variables_declared_bounds(monkeypatch):
+    """A bar spans its variable's [low, high]; an unbounded lane shows its value as text, with no bar."""
+    from townlet.recording.video_renderer import EpisodeVideoRenderer
+
+    renderer = EpisodeVideoRenderer(width=8, height=8, dpi=20, style="dark")
+    drawn = []
+    original = renderer._render_meters
+
+    def spy(ax, *args):
+        drawn.append(ax)
+        return original(ax, *args)
+
+    monkeypatch.setattr(renderer, "_render_meters", spy)
+    step_data = {
+        "step": 0,
+        "position": [3, 4],
+        "state": [6.0, 5.0, 3.5],
+        "action": 2,
+        "reward": 1.0,
+        "intrinsic_reward": 0.1,
+        "done": False,
+        "q_values": None,
+    }
+    metadata = {
+        "episode_id": 1,
+        "survival_steps": 1,
+        "total_reward": 1.0,
+        "curriculum_stage": 0,
+        "substrate": make_recording_grid([8, 8]),
+        "state_names": ["charge", "debt", "count"],
+        "state_bounds": [[0.0, 12.0], [-10.0, 10.0], None],
+    }
+    renderer.render_frame(step_data, metadata, {})
+    (ax,) = drawn
+    widths = [patch.get_width() for patch in ax.patches]
+    # Background then value bar for each bounded lane: 6 of [0, 12] is half, 5 of [-10, 10] three quarters.
+    assert widths == [1.0, 0.5, 1.0, 0.75]
+    assert "3.5" in [text.get_text() for text in ax.texts]

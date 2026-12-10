@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from townlet.config.actions_config import CustomActionConfig
-from townlet.config.environment_config import AffordanceDefinition, MeterConfig
+from townlet.config.environment_config import AffordanceDefinition
 from townlet.config.items_config import ItemTypeConfig
 from townlet.config.variables_config import VariableDeclaration
 
@@ -21,25 +21,13 @@ def _duplicate(message: str) -> CompilationMessage:
 
 @dataclass
 class UniverseSymbolTable:
-    """Stores registered entities for cross-stage validation.
+    """Stores registered entities for cross-stage validation. A meter is a variable."""
 
-    Meter bars and non-item variables share one runtime state namespace (the VTC
-    holds meters in the registry state by bare name), so the collision between
-    them is refused where both vocabularies are first visible together:
-    ``validation.references.build_symbol_table``, which also holds the two origins.
-    """
-
-    meters: dict[str, MeterConfig] = field(default_factory=dict)
     affordances: dict[str, AffordanceDefinition] = field(default_factory=dict)
     variables: dict[str, VariableDeclaration] = field(default_factory=dict)
     item_variables: dict[tuple[str, str], VariableDeclaration] = field(default_factory=dict)
     actions: dict[str, CustomActionConfig] = field(default_factory=dict)
     items: dict[str, ItemTypeConfig] = field(default_factory=dict)
-
-    def register_meter(self, config: MeterConfig) -> None:
-        if config.name in self.meters:
-            raise CompilationError(CompilationStage.SYMBOLS.label, [_duplicate(f"Duplicate meter '{config.name}' detected.")])
-        self.meters[config.name] = config
 
     def register_variable(self, config: VariableDeclaration) -> None:
         identifier = config.id

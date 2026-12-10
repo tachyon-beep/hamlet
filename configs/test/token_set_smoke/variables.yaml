@@ -2,6 +2,102 @@ variables:
   version: '1.0'
   item_profiles: []
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical energy for movement and actions
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical health, death at 0
+  - id: satiation
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Hunger level, affects health cascade
+  - id: hygiene
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Cleanliness, affects mood and social
+  - id: money
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.0
+    bounds: [0.0, 999999.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 999999.0}
+    description: Economic resource for purchasing
+  - id: fitness
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.5
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical conditioning from exercise
+  - id: mood
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Mental state, affects energy cascade
+  - id: social
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Social connection level
   - id: deficit_energy
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -9,15 +105,11 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     initial_value: 0.0
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
     description: How far below target energy (0.0 = at/above target)
+    bounds: null
   - id: time_since_last_eat
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -25,15 +117,11 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     initial_value: 0.0
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 100.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
     description: Timesteps since last EAT action
+    bounds: null
   - id: need_tokens
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -41,18 +129,12 @@ variables:
     type: tensor2d
     lifetime: episode
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     initial_value_mode: zeros
-    shape:
-    - 4
-    - 3
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
-      clip: true
-    description: 'Flattened variable-element token rows: 4 tokens x 3 features.'
+    shape: [4, 3]
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
+    description: "Flattened variable-element token rows: 4 tokens x 3 features."
+    bounds: null
   - id: position
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -61,8 +143,7 @@ variables:
     lifetime: tick
     semantic_type: custom
     exposed_to: []
-    initial_value:
-    - 0.0
-    - 0.0
+    initial_value: [0.0, 0.0]
     description: Normalized agent position (2D) in [0, 1]^2 range
     dims: 2
+    bounds: null

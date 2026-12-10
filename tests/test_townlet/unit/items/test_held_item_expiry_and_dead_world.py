@@ -46,7 +46,7 @@ def _medkit_episode(tmp_path, monkeypatch, duration):
     medkit = next(item for item in document["items"]["item_types"] if item["id"] == "medkit")
     medkit["duration"] = duration
     # A held item can end one world's episode without touching the other lane.
-    medkit["interactions"]["on_use"].append({"modify": "bar.energy", "value": "0.0"})
+    medkit["interactions"]["on_use"].append({"modify": "energy", "value": "0.0"})
     catalog.write_text(yaml.safe_dump(document, sort_keys=False))
     env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device="cpu")
     place_agents_at_origin(env, monkeypatch)

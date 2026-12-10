@@ -36,11 +36,11 @@ def test_pipeline_order_is_the_documented_sequence() -> None:
 def test_symbol_table_errors_cite_the_enum_label() -> None:
     table = UniverseSymbolTable()
 
-    class _Meter:
-        name = "energy"
+    class _Affordance:
+        name = "Bed"
 
-    table.register_meter(_Meter())
+    table.register_affordance(_Affordance())
     with pytest.raises(CompilationError) as excinfo:
-        table.register_meter(_Meter())
+        table.register_affordance(_Affordance())
 
     assert CompilationStage.SYMBOLS.label in str(excinfo.value)

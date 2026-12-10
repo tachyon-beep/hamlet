@@ -361,6 +361,7 @@ def test_spawn_effect_evaluates_target_expression_when_not_literal():
 
     # An agent_ref holds its own world's agent or null; the registry refuses any other (S1).
     slot = VariableDef(
+        computed=False,
         bounds=None,
         id="slot",
         scope="agent",

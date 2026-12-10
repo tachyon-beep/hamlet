@@ -92,11 +92,19 @@ def _located_line(pack: Path, error: CompilationError, code: ErrorCode) -> str:
 def _agent_variable(identifier: str, kind: str, initial: object, expression: str | None = None) -> str:
     text = (
         f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
-        f"    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n"
+        f"    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     )
     if expression is not None:
         text += f"    expression: {expression}\n"
     return text
+
+
+def _append_declaration(pack: Path, declaration: str) -> None:
+    """Append one declaration (YAML list-item text) after the pack's meters."""
+    path = pack / "variables.yaml"
+    payload = yaml.safe_load(path.read_text())
+    payload["variables"]["declarations"] += yaml.safe_load(declaration)
+    path.write_text(yaml.safe_dump(payload, sort_keys=False))
 
 
 def _declare(pack: Path, *declarations: str) -> None:
@@ -248,9 +256,9 @@ def _meters_after_one_wait(pack: Path) -> dict[str, float]:
 
 @pytest.mark.parametrize("phase", ["tick", "after_tick", "before_movement"])
 def test_d3_meter_rule_overshoot_does_not_drive_the_cascades(tmp_path: Path, phase: str) -> None:
-    """`bar.satiation += -5` before the cascades: the cascades read the clamped 0.0, not -4.x."""
-    unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("bar.satiation", "-5.0")]}]
-    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("bar.satiation", "-5.0", clamp=[0.0, 1.0])]}]
+    """`satiation += -5` before the cascades: the cascades read the clamped 0.0, not -4.x."""
+    unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
+    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0", clamp=[0.0, 1.0])]}]
     delta_unclamped = _meters_after_one_wait(_rules_pack(tmp_path, unclamped, "unclamped"))
     delta_clamped = _meters_after_one_wait(_rules_pack(tmp_path, clamped, "clamped"))
     assert delta_unclamped == pytest.approx(delta_clamped, abs=1e-7)
@@ -266,13 +274,13 @@ def test_d3_a_later_rule_reads_the_clamped_meter(tmp_path: Path) -> None:
                 "id": "drain",
                 "phase": "after_tick",
                 "condition": None,
-                "writes": [_write("bar.satiation", "-5.0", clamp=clamp)],
+                "writes": [_write("satiation", "-5.0", clamp=clamp)],
             },
             {
                 "id": "mood_from_satiation",
                 "phase": "after_effects",
                 "condition": None,
-                "writes": [_write("bar.mood", "bar.satiation * 0.01")],
+                "writes": [_write("mood", "satiation * 0.01")],
             },
         ]
 
@@ -289,7 +297,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
             "id": "observe",
             "phase": "after_interactions",
             "condition": None,
-            "writes": [_write("seen_satiation", "bar.satiation", composition="overwrite")],
+            "writes": [_write("seen_satiation", "satiation", composition="overwrite")],
         }
     ]
     pack = _rules_pack(tmp_path, rules, "action_write")
@@ -304,6 +312,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 9.0,
         }
     )
@@ -316,7 +325,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
             "description": "overshoot satiation",
             "writes": [
                 {
-                    "variable_id": "bar.satiation",
+                    "variable_id": "satiation",
                     "expression": "-5.0",
                     "condition": None,
                     "composition": "additive_delta",
@@ -351,13 +360,13 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
     baseline_pack = _rules_pack(tmp_path, [], "baseline")
     (baseline_pack / "rules.yaml").unlink()
     cancelling = [
-        {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("bar.satiation", "0.8")]},
-        {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("bar.satiation", "-0.8")]},
+        {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
+        {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
     ]
     pack = _rules_pack(tmp_path, cancelling, "cancelling")
-    bars = yaml.safe_load((pack / "bars.yaml").read_text())
-    (satiation,) = [meter for meter in bars["bars"]["meters"] if meter["name"] == "satiation"]
-    assert satiation["initial"] == satiation["bounds"]["max"] == 1.0  # at the upper bound, or the test is vacuous
+    variables = yaml.safe_load((pack / "variables.yaml").read_text())
+    (satiation,) = [variable for variable in variables["variables"]["declarations"] if variable["id"] == "satiation"]
+    assert satiation["initial_value"] == satiation["bounds"][1] == 1.0  # at the upper bound, or the test is vacuous
     baseline = _meters_after_one_wait(baseline_pack)
     cancelled = _meters_after_one_wait(pack)
     assert cancelled["satiation"] == pytest.approx(baseline["satiation"], abs=1e-6)
@@ -432,7 +441,7 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
 ASPATIAL = ("test/action_space/aspatial", "L0")
 _ASPATIAL_VARIABLE = (
     "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
-    "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n"
+    "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     "    expression: '{expression}'\n"
 )
 
@@ -442,7 +451,7 @@ _ASPATIAL_VARIABLE = (
     [
         ("scalar", 0.0, 'distance_to_affordance("Bed")'),
         ("bool", "false", 'in_range("Bed", 1.0)'),
-        ("scalar", 0.0, 'bar.energy + distance_to_affordance("Bed")'),
+        ("scalar", 0.0, 'energy + distance_to_affordance("Bed")'),
     ],
 )
 def test_aspatial_position_function_in_a_variable_refuses_at_its_expression(
@@ -450,7 +459,7 @@ def test_aspatial_position_function_in_a_variable_refuses_at_its_expression(
 ) -> None:
     pack = _pack(tmp_path, ASPATIAL[0])
     declaration = _ASPATIAL_VARIABLE.format(kind=kind, initial=initial, expression=expression.replace("'", "''"))
-    _edit(pack, "variables.yaml", "  declarations: []", "  declarations:\n" + declaration)
+    _append_declaration(pack, declaration)
     error = _refused(pack, ASPATIAL[1], ErrorCode.EXPRESSION_POSITION_ASPATIAL, "variables.yaml")
     assert "the substrate is aspatial" in str(error)
     assert _located_line(pack, error, ErrorCode.EXPRESSION_POSITION_ASPATIAL).startswith("expression:")
@@ -458,7 +467,7 @@ def test_aspatial_position_function_in_a_variable_refuses_at_its_expression(
 
 def test_aspatial_position_function_in_an_interaction_refuses_at_its_command(tmp_path: Path) -> None:
     pack = _pack(tmp_path, ASPATIAL[0])
-    _edit(pack, "levels/L0/affordances.yaml", "value: bar.energy + 0.1", "value: 'bar.energy + distance_to_affordance(\"Bed\")'")
+    _edit(pack, "levels/L0/affordances.yaml", "value: energy + 0.1", "value: 'energy + distance_to_affordance(\"Bed\")'")
     error = _refused(pack, ASPATIAL[1], ErrorCode.EXPRESSION_POSITION_ASPATIAL, "affordances.yaml")
     assert "distance_to_affordance" in str(error)
     assert _located_line(pack, error, ErrorCode.EXPRESSION_POSITION_ASPATIAL).startswith("value:")
@@ -466,8 +475,8 @@ def test_aspatial_position_function_in_an_interaction_refuses_at_its_command(tmp
 
 def test_aspatial_positive_control_non_positional_expressions_compile_and_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, ASPATIAL[0])
-    declaration = _ASPATIAL_VARIABLE.format(kind="scalar", initial=0.0, expression="bar.energy * 2.0")
-    _edit(pack, "variables.yaml", "  declarations: []", "  declarations:\n" + declaration)
+    declaration = _ASPATIAL_VARIABLE.format(kind="scalar", initial=0.0, expression="energy * 2.0")
+    _append_declaration(pack, declaration)
     _step(*_env(_compile(pack, ASPATIAL[1]), ASPATIAL[1]))
 
 
@@ -484,9 +493,9 @@ def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> No
 
 def test_p3b_drive_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, "drive.yaml", "weight: 'where(bar.energy >= 0.2", "weight: 'where(bar.nosuch >= 0.2")
+    _edit(pack, "drive.yaml", "weight: 'where(energy >= 0.2", "weight: 'where(nosuch >= 0.2")
     error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "drive.yaml")
-    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: 'where(bar.nosuch >= 0.2, 1.0, 0.0)'"
+    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: 'where(nosuch >= 0.2, 1.0, 0.0)'"
 
 
 def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(tmp_path: Path) -> None:
@@ -565,7 +574,7 @@ def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_doe
 def _ref_variable(identifier: str, kind: str, scope: str, lifetime: str) -> str:
     return (
         f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n    semantic_type: custom\n"
-        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: null\n"
+        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: null\n    bounds: null\n"
     )
 
 

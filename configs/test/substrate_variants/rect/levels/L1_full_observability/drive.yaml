@@ -3,7 +3,7 @@ drive:
   - id: alive
     kind: step
     when: 'true'
-    value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'
+    value: '0.01 + 0.5 * energy + 0.5 * health'
   shaping:
   - id: approach_eat
     kind: step
@@ -16,7 +16,7 @@ drive:
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    weight: 'where(bar.energy >= 0.2, 1.0, 0.0)'
+    weight: 'where(energy >= 0.2, 1.0, 0.0)'
     scope: shared
     initial_weight: 1.0
     rnd_config:

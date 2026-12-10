@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -22,23 +23,14 @@ def _item_variable(profile: str, identifier: str, initial: float) -> dict:
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial,
     }
 
 
 def _write_variables(pack: Path, profiles: list[str], declarations: list[dict]) -> None:
-    (pack / "variables.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "variables": {
-                    "version": "1.0",
-                    "item_profiles": profiles,
-                    "declarations": declarations,
-                }
-            },
-            sort_keys=False,
-        )
-    )
+    payload = {"variables": {"version": "1.0", "item_profiles": profiles, "declarations": declarations}}
+    (pack / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(pack, payload), sort_keys=False))
 
 
 def _item(identifier: str, profile: str) -> dict:
@@ -121,6 +113,7 @@ def test_compiler_handles_empty_item_profile_inventory(tmp_path: Path) -> None:
                 "lifetime": "persistent",
                 "semantic_type": "custom",
                 "exposed_to": [],
+                "bounds": None,
                 "initial_value": 0.0,
             }
         ],

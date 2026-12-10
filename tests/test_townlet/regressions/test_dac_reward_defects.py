@@ -91,6 +91,7 @@ def _engine_scalar(variable_id: str, initial_value: float) -> dict[str, Any]:
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial_value,
         "description": "constant reward input",
     }
@@ -109,22 +110,7 @@ def test_a_variable_scaled_term_pays_its_authored_branch(tmp_path: Path, value: 
     assert _act(env, step, "WAIT").rewards.tolist() == [expected]
 
 
-@pytest.mark.parametrize(
-    "bonus",
-    [
-        _term("approach_sleep", 'clamp(1.0 * (1.0 - distance_to_affordance("SLEEP") / 4.0), 0.0, 1.0)'),
-        _term("completed_sleep", "1.0", when='completed("SLEEP")'),
-    ],
-    ids=lambda bonus: bonus["id"],
-)
-def test_shaping_on_an_affordance_the_level_does_not_deploy_is_refused(tmp_path: Path, bonus: dict[str, Any]) -> None:
-    """SLEEP is in the pack vocabulary but not in this level's enabled_affordances: the bonus could never pay."""
-
-    def drive(d: dict[str, Any]) -> None:
-        _constant_drive(d)
-        d["shaping"] = [bonus]
-
-    pack = _pack(tmp_path, drive=drive)
+def _undeploy_sleep(pack: Path) -> Path:
     training_path = pack / "levels" / LEVEL / "curriculum.yaml"
     training = yaml.safe_load(training_path.read_text())
     training["curriculum"]["enabled_affordances"].remove("SLEEP")
@@ -133,11 +119,32 @@ def test_shaping_on_an_affordance_the_level_does_not_deploy_is_refused(tmp_path:
     arena = yaml.safe_load(arena_path.read_text())
     del arena["arena"]["placement"]["affordances"]["SLEEP"]
     arena_path.write_text(yaml.safe_dump(arena, sort_keys=False))
+    return pack
 
-    message = _refusal(pack)
+
+def test_approach_shaping_on_an_affordance_the_level_does_not_deploy_is_refused(tmp_path: Path) -> None:
+    """SLEEP is in the pack vocabulary but not in this level's enabled_affordances: it has no distance to close."""
+    bonus = _term("approach_sleep", 'clamp(1.0 * (1.0 - distance_to_affordance("SLEEP") / 4.0), 0.0, 1.0)')
+
+    def drive(d: dict[str, Any]) -> None:
+        _constant_drive(d)
+        d["shaping"] = [bonus]
+
+    message = _refusal(_undeploy_sleep(_pack(tmp_path, drive=drive)))
     assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in message
     assert "does not deploy 'SLEEP'" in message
     assert "drive:shaping[0]" in message
+
+
+def test_a_completion_bonus_on_an_affordance_the_level_does_not_deploy_never_pays(tmp_path: Path) -> None:
+    """Nobody completes an affordance the level does not deploy, so `completed("SLEEP")` reads false there."""
+
+    def drive(d: dict[str, Any]) -> None:
+        _constant_drive(d)
+        d["shaping"] = [_term("completed_sleep", "1.0", when='completed("SLEEP")')]
+
+    env, step = _start(_undeploy_sleep(_pack(tmp_path, drive=drive)))
+    assert _act(env, step, "WAIT").rewards.tolist() == [1.0] * env.num_agents
 
 
 def test_composition_component_is_zero_when_the_sum_is_exact(tmp_path: Path) -> None:
@@ -247,11 +254,11 @@ def _edited_drive(tmp_path: Path, source: Path, level: str, edit: Edit) -> str:
 @pytest.mark.parametrize(
     ("spelling", "hint"),
     [
-        ("energy", "'bar.energy'"),
+        ("bar.energy", "write 'energy'"),
         ("global.level", "'level'"),
         ("nonesuch", "'nonesuch' names no variable"),
     ],
-    ids=["bare-meter", "qualified", "unknown"],
+    ids=["retired-meter-root", "qualified", "unknown"],
 )
 def test_misspelt_term_reference_names_the_spelling_to_use(tmp_path: Path, spelling: str, hint: str) -> None:
     def drive(d: dict[str, Any]) -> None:

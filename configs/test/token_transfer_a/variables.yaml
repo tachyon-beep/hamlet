@@ -3,6 +3,30 @@ variables:
   item_profiles:
   - default_item
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Energy
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.9
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Health
   - id: threat_level
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -10,12 +34,8 @@ variables:
     type: scalar
     lifetime: tick
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     initial_value: 0.0
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 1.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
     description: Bounded scalar that binds a variable_element token slot
+    bounds: null

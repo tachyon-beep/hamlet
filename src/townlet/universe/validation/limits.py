@@ -31,12 +31,13 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
     errors = CompilationErrorCollector(stage=CompilationStage.LIMITS.label)
     experiment_dir = Path(experiment_dir)
 
-    env_meter_names = {meter.name for meter in raw.environment.environment.meters}
+    # A meter is a declared variable that some level's bars drives; it is located at the variables.
+    env_meter_names = {meter.name for level in raw.levels.values() for meter in level.bars.meters}
     env_affordance_names = {aff.name for aff in raw.environment.environment.affordances}
     env_variables = raw.variables.declarations
 
     checks = [
-        (len(env_meter_names), MAX_METERS, "environment", "meters"),
+        (len(env_meter_names), MAX_METERS, "variables", "meters"),
         (len(env_affordance_names), MAX_AFFORDANCES, "environment", "affordances"),
         (len(raw.actions.actions.custom_actions), MAX_ACTIONS, "actions", "actions"),
         (len(env_variables), MAX_VARIABLES, "variables", "declarations"),

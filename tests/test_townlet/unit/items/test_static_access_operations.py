@@ -18,7 +18,14 @@ from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 def _manager() -> ItemManager:
     variables = [
         CompiledVariable(
-            name=name, type="float", lifetime="episode", readable_by=("engine",), writable_by=writers, exposed_to=(), initial_value=2.0
+            bounds=None,
+            name=name,
+            type="float",
+            lifetime="episode",
+            readable_by=("engine",),
+            writable_by=writers,
+            exposed_to=(),
+            initial_value=2.0,
         )
         for name, writers in [("allowed", ("engine",)), ("constant", ())]
     ]
@@ -102,11 +109,11 @@ def test_compound_spawn_denial_precedes_sibling_mutation() -> None:
     from townlet.effects.schema import CommandNode, CommandType
 
     manager = _manager()
-    command = command_compiler({"bar.energy": "float"}).compile_command(
+    command = command_compiler({"energy": "float"}).compile_command(
         CommandNode(
             type=CommandType.PARALLEL,
             parallel_commands=[
-                CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="9.0"),
+                CommandNode(type=CommandType.MODIFY, path="energy", value_expr="9.0"),
                 CommandNode(
                     type=CommandType.SPAWN_ITEM,
                     item_type="object",

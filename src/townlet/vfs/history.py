@@ -62,7 +62,7 @@ def same_instant_refs(node: ASTNode) -> set[str]:
     if isinstance(node, Variable):
         return {node.name}
     if isinstance(node, PathAccess):
-        return set()  # a meter (``bar.x``) or item state (``item.x``): never a profile variable
+        return set()  # item state (``item.x``): never a profile variable
     if isinstance(node, FunctionCall) and node.function_name == "lag":
         return set().union(*(same_instant_refs(argument) for argument in node.arguments[1:]))
     return set().union(*(same_instant_refs(child) for child in _children(node)))
@@ -81,7 +81,7 @@ def expression_history(node: ASTNode) -> dict[str, int]:
     """The ring depth each history key read by one checked expression needs.
 
     A temporal operator reads the past of a NAMED value: a variable (``vfs.<id>``, the
-    clock ``vfs.tick``) or a meter (``bar.<meter>``). A computed argument has no ring to
+    clock ``vfs.tick``). A computed argument has no ring to
     read, so it refuses with the fix: declare the computation as its own variable.
     """
     requirements: dict[str, int] = {}
@@ -101,7 +101,7 @@ def collect_history_requirements(
     """Every history key either profile reads, with the deepest ring any read needs.
 
     Keys are one namespace across both profiles (a variable id is unique in the
-    registry; a meter or the clock read by both profiles shares one ring), and every
+    registry; a variable or the clock read by both profiles shares one ring), and every
     key's rows are worlds, ``[N]``: a global is per world (S1) and a world holds one agent.
     """
     requirements: dict[str, int] = {}

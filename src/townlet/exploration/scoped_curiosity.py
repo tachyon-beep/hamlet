@@ -305,7 +305,7 @@ def _same_outcome(left: LaneOutcome, right: LaneOutcome) -> bool:
     ):
         if not _same(getattr(left, field), getattr(right, field)):
             return False
-    for field in ("agent_idx", "reason", "survival_time", "final_observation", "final_meters"):
+    for field in ("agent_idx", "reason", "survival_time", "final_observation", "final_state"):
         if not _same(getattr(left.outcome, field), getattr(right.outcome, field)):
             return False
     return True
@@ -899,7 +899,7 @@ class CuriosityBank:
         outcome_bytes = sum(
             value.numel() * value.element_size()
             for event in outcomes
-            for value in (event.outcome.final_observation, event.outcome.final_meters)
+            for value in (event.outcome.final_observation, event.outcome.final_state)
         )
         if self._prepared is not None:
             prepared = self._prepared

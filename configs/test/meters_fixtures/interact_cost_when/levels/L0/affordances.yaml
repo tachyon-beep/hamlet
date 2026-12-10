@@ -5,12 +5,12 @@ affordances:
   - name: MINE
     interaction_type: instant
     costs: {energy: 0.125}
-    available_when: bar.energy >= 0.25
+    available_when: energy >= 0.25
     requires: "true"
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.gold, value: bar.gold + 1.0}
+      - {modify: gold, value: gold + 1.0}
       per_tick: []
       on_completion: []
   - name: INVEST
@@ -21,7 +21,7 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.gold, value: bar.gold * 1.5}
+      - {modify: gold, value: gold * 1.5}
       per_tick: []
       on_completion: []
   - name: NAP
@@ -32,7 +32,7 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.energy, value: bar.energy + 0.5}
+      - {modify: energy, value: energy + 0.5}
       per_tick: []
       on_completion: []
   modulations: []

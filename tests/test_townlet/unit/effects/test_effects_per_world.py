@@ -64,6 +64,7 @@ def _declaration(var_id: str, *, scope: str = "global", lifetime: str = "episode
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
 
@@ -190,11 +191,11 @@ WORLD_PROC = _effect(
     [
         {"modify": "g", "value": "g + 1.0"},
         {"modify": "g_rand", "value": "uniform(0.0, 1.0)"},
-        {"modify": "bar.money", "value": "bar.money + 0.01"},
+        {"modify": "money", "value": "money + 0.01"},
         {
             "for_each": "all_agents",
             "do": [
-                {"modify": "bar.health", "value": "bar.health - 0.002"},
+                {"modify": "health", "value": "health - 0.002"},
                 {"modify": "mood", "value": "mood + 1.0"},
             ],
         },
@@ -208,7 +209,7 @@ AGENT_PROC = _effect(
     "agent",
     [
         {"modify": "g_agent", "value": "g_agent + 1.0"},
-        {"modify": "bar.money", "value": "bar.money - 0.001"},
+        {"modify": "money", "value": "money - 0.001"},
         {"for_each": "all_agents", "do": [{"modify": "mood", "value": "mood + 10.0"}]},
     ],
 )
@@ -294,9 +295,7 @@ def test_an_agent_scoped_spawn_into_another_world_is_refused(effects_universe) -
 def test_a_for_each_element_outside_the_pipelines_world_is_refused() -> None:
     from townlet.world.expression.parser import ExpressionParser
 
-    body = command_compiler({"bar.energy": "float"}).compile_command(
-        CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="0.0")
-    )
+    body = command_compiler({"energy": "float"}).compile_command(CommandNode(type=CommandType.MODIFY, path="energy", value_expr="0.0"))
     command = CommandNode(
         type=CommandType.FOR_EACH, collection_expr="1", collection_ast=ExpressionParser().parse("1"), iterator="x", body=[body]
     )
@@ -418,7 +417,7 @@ def _items_pack(tmp_path: Path) -> Path:
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     effects = _yaml(pack / "effects.yaml")
     effects["effects"]["effect_definitions"] += [
-        _effect("drain", "item", [{"modify": "bar.energy", "value": "bar.energy - 0.2"}], duration=3),
+        _effect("drain", "item", [{"modify": "energy", "value": "energy - 0.2"}], duration=3),
         _effect("drop_coin", "item", [], on_spawn=[{"spawn_item": "coin", "position": "self", "quantity": 1}], duration=1),
     ]
     effects["effects"]["max_active_effects"]["item"] = 4
@@ -563,12 +562,20 @@ def test_an_item_ref_must_name_a_row_of_its_own_world() -> None:
     from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 
     other = CompiledVariable(
-        name="other", type="item_ref", exposed_to=(), lifetime="episode", readable_by=("engine",), writable_by=("engine",), initial_value=-1
+        bounds=None,
+        name="other",
+        type="item_ref",
+        exposed_to=(),
+        lifetime="episode",
+        readable_by=("engine",),
+        writable_by=("engine",),
+        initial_value=-1,
     )
     profile = CompiledItemProfile(profile_name="p", variables=[other])
     registry = VariableRegistry(
         [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="ref",
                 scope="agent",

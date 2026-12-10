@@ -19,6 +19,7 @@ from townlet.vfs.schema import VariableDef
 def meter_def(name: str, *, initial: float = 0.0, bounds: tuple[float, float] = (0.0, 1.0)) -> VariableDef:
     """A meter as the compiler registers it: an agent scalar carrying its bounds."""
     return VariableDef(
+        computed=False,
         id=name,
         scope="agent",
         type="scalar",

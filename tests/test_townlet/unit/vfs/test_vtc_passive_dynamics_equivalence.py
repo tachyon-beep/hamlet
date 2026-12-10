@@ -9,7 +9,8 @@ import torch
 
 from tests.test_townlet._fixtures.declaration_docs import level_document_path, yaml_document
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.bars_v2_config import BarsV2Config
+from townlet.config.bars_v2_config import BarsV2Config, ResolvedMeter, resolve_meters
+from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.vfs.vtc import compile_vtc_modulations, compile_vtc_passive_depletions, compile_vtc_threshold_cascades
 
 LEVEL_NAMES = (
@@ -27,21 +28,29 @@ def _level_dir(level_name: str) -> Path:
     return LEVELS_ROOT / level_name
 
 
+def _level_meters(level_name: str) -> tuple[BarsV2Config, tuple[ResolvedMeter, ...]]:
+    """The level's bars and its meters resolved onto the pack's variables (their bounds)."""
+    raw = RawConfigsV21.from_experiment_dir(LEVELS_ROOT.parent)
+    bars = raw.levels[level_name].bars
+    return bars, resolve_meters(bars, raw.variables.declarations)
+
+
 def _sample_bar_state(bars: BarsV2Config) -> dict[str, torch.Tensor]:
     return {meter.name: torch.roll(SAMPLE_BAR_VALUES, shifts=index).clone() for index, meter in enumerate(bars.meters)}
 
 
 def _expected_meter_dynamics(
     bars: BarsV2Config,
+    meters: tuple[ResolvedMeter, ...],
     bars_state: dict[str, torch.Tensor],
 ) -> dict[str, torch.Tensor]:
     updated = {name: value.clone() for name, value in bars_state.items()}
 
-    for meter in bars.meters:
+    for meter in meters:
         updated[meter.name] = torch.clamp(
             updated[meter.name] - meter.depletion.passive + meter.recovery.natural,
-            min=meter.bounds.min,
-            max=meter.bounds.max,
+            min=meter.low,
+            max=meter.high,
         )
 
     phase_snapshot = {name: value.clone() for name, value in updated.items()}
@@ -57,8 +66,8 @@ def _expected_meter_dynamics(
                 -strength * ((threshold - source) / threshold),
                 torch.zeros_like(source),
             )
-        bounds = next(meter.bounds for meter in bars.meters if meter.name == cascade.target)
-        updated[cascade.target] = torch.clamp(updated[cascade.target] + delta, min=bounds.min, max=bounds.max)
+        target = next(meter for meter in meters if meter.name == cascade.target)
+        updated[cascade.target] = torch.clamp(updated[cascade.target] + delta, min=target.low, max=target.high)
 
     return updated
 
@@ -94,21 +103,21 @@ def _legacy_affordance_multiplier(
 @pytest.mark.parametrize("level_name", LEVEL_NAMES)
 def test_vtc_passive_dynamics_match_authored_rates_and_bounds(level_name: str) -> None:
     """Compare the compiled program with the per-level recovery, drain and cascade arithmetic."""
-    bars = BarsV2Config.model_validate(yaml_document(level_document_path(_level_dir(level_name), "bars.yaml"))["bars"])
+    bars, meters = _level_meters(level_name)
     initial = _sample_bar_state(bars)
     active_mask = torch.ones(SAMPLE_BAR_VALUES.shape, dtype=torch.bool)
 
-    depleted = compile_vtc_passive_depletions(bars.meters).apply(
+    depleted = compile_vtc_passive_depletions(meters).apply(
         state=initial,
         active_mask=active_mask,
         device=torch.device("cpu"),
     )
-    actual = compile_vtc_threshold_cascades(bars.cascades, bars.meters).apply(
+    actual = compile_vtc_threshold_cascades(bars.cascades, meters).apply(
         state=depleted,
         active_mask=active_mask,
         device=torch.device("cpu"),
     )
-    expected = _expected_meter_dynamics(bars, initial)
+    expected = _expected_meter_dynamics(bars, meters, initial)
 
     for meter in bars.meters:
         assert torch.allclose(actual[meter.name], expected[meter.name], atol=1e-6), f"{level_name} {meter.name}"

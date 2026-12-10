@@ -72,6 +72,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     declaration.update(extra)

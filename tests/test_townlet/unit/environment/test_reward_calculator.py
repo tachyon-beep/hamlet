@@ -4,7 +4,6 @@ import torch
 
 from tests.test_townlet.integration.test_intrinsic_exploration import make_intrinsic_parent, wait_steps
 from townlet.universe.compilers.rewards import RewardRuntime
-from townlet.vfs.namespace import SymbolKind
 
 
 def test_reward_calculator_routes_reward_phase_through_the_compiled_program(tmp_path, monkeypatch):
@@ -20,7 +19,7 @@ def test_reward_calculator_routes_reward_phase_through_the_compiled_program(tmp_
         # Every world enters the episode's first step live.
         assert kwargs["active"].tolist() == [True] * env.num_agents
         # The program reads the env's raw meter columns; normalisation is the program's own.
-        meters = [symbol for symbol in runtime.program.reads if symbol.kind == SymbolKind.METER]
+        meters = [symbol for symbol in runtime.program.reads if symbol.name in env.meter_name_to_index]
         assert meters
         for symbol in meters:
             assert torch.equal(context.reads[symbol.spelling][1], env.vfs_registry.agent_state()[:, env.meter_name_to_index[symbol.name]])

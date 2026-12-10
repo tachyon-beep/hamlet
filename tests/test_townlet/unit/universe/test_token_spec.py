@@ -968,6 +968,7 @@ def _compiled_item_profiles(profile_name: str, var_name: str, var_type: str) -> 
         writable_by=["engine"],
         exposed_to=["agent"],
         type=var_type,
+        bounds=None,
         initial_value=0.0,
         normalization=_minmax(),
     )

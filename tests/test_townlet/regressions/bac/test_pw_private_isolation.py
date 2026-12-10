@@ -172,6 +172,7 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
                 "lifetime": "tick",
                 "semantic_type": "custom",
                 "exposed_to": ["agent"],
+                "bounds": None,
                 "initial_value": 0.0,
                 "expression": "uniform()",
                 "normalization": {"kind": "minmax", "min": 0.0, "max": 1.0, "clip": True},
@@ -186,7 +187,7 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
         effects = yaml.safe_load(Path("configs/reference/model_pack/effects.yaml").read_text())["effects"]
         effects["effect_definitions"][0].update(
             observable=False,
-            on_spawn=[{"delay": "2", "do": [{"modify": "bar.energy", "value": "0.85 + 0.1 * uniform()"}]}],
+            on_spawn=[{"delay": "2", "do": [{"modify": "energy", "value": "0.85 + 0.1 * uniform()"}]}],
             on_tick=[],
             on_despawn=[],
         )

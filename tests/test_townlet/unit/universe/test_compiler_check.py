@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters_text
 from townlet.universe.__main__ import main
 from townlet.universe.behavior_check import _bitwise, _matching_groups
 
@@ -49,7 +50,10 @@ def test_check_unreachable_terminal_is_advisory(tmp_path, capsys):
 def test_check_distinguishes_a_random_write_to_hidden_state(tmp_path, capsys):
     pack = tmp_path / "hidden_write"
     shutil.copytree(FIXTURE, pack)
-    (pack / "variables.yaml").write_text("""
+    (pack / "variables.yaml").write_text(
+        keep_pack_meters_text(
+            pack,
+            """
 variables:
   version: '1.0'
   item_profiles: []
@@ -63,7 +67,10 @@ variables:
     semantic_type: custom
     exposed_to: []
     initial_value: 0.0
-""")
+    bounds: null
+""",
+        )
+    )
     actions = pack / "actions.yaml"
     actions.write_text(
         actions.read_text().replace(

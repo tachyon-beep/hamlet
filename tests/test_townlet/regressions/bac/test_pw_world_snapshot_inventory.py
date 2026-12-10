@@ -42,9 +42,9 @@ def build_profile(profile, compiled, tmp_path, *, end_lane=False):
     if profile == "history-ema":
         variables = target / "variables.yaml"
         authored_variables = variables.read_text()
-        expression = "where(delta(bar.energy) > 0.0, 0.0, lag(time_since_last_sleep, 1) + 1.0)"
+        expression = "where(delta(energy) > 0.0, 0.0, lag(time_since_last_sleep, 1) + 1.0)"
         assert authored_variables.count(expression) == 1
-        variables.write_text(authored_variables.replace(expression, f"where(ema(bar.energy, 0.5) >= 0.0, {expression}, 0.0)"))
+        variables.write_text(authored_variables.replace(expression, f"where(ema(energy, 0.5) >= 0.0, {expression}, 0.0)"))
     return UniverseCompiler().compile(target, primary_level="L5_multi_agent", use_cache=False)
 
 
@@ -112,7 +112,7 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
     env = rig.env
     row = 2
     history_present = profile in ("history", "history-ema")
-    ema_keys = frozenset({("bar.energy", 0.5)}) if profile == "history-ema" else frozenset()
+    ema_keys = frozenset({("vfs.energy", 0.5)}) if profile == "history-ema" else frozenset()
     expected = api.SnapshotInventory(
         items=profile == "items", effects=True, history=history_present, curiosity_scope=scope, ema_keys=ema_keys
     )
@@ -230,7 +230,7 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
             assert snap.owned["history"]["cursor"][key] == reading(history._cursor[key][row])
         for storage in (history._buffers, history._cursor):
             with monkeypatch.context() as patch:
-                patch.delitem(storage, "bar.energy")
+                patch.delitem(storage, "vfs.energy")
                 with pytest.raises(ValueError, match="expression history"):
                     api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
         assert snap.owned["history"]["ema"].keys() == ema_keys
@@ -240,8 +240,8 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
                 patch.delitem(history._ema, key)
                 with pytest.raises(ValueError, match="expression history EMA"):
                     api.capture_world_snapshot(env, row=row, step_result=step, world_ids=env.world_ids, inventory=expected)
-        live_ring = history._buffers["bar.energy"][row]
-        retained = snap.owned["history"]["ring"]["bar.energy"]
+        live_ring = history._buffers["vfs.energy"][row]
+        retained = snap.owned["history"]["ring"]["vfs.energy"]
         live_ring.add_(0.125)
         assert retained != reading(live_ring)
     else:

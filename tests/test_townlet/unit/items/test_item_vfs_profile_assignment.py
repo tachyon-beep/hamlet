@@ -61,6 +61,7 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
         profile_name="food_stats",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="calories",
@@ -72,6 +73,7 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="freshness",
@@ -89,6 +91,7 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
         profile_name="weapon_stats",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="damage",
@@ -100,6 +103,7 @@ def test_item_manager_assigns_vfs_profile_on_spawn():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="durability",
@@ -187,6 +191,7 @@ def test_item_manager_preserves_vfs_profile_across_operations():
         profile_name="consumable_stats",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="charges",
@@ -198,6 +203,7 @@ def test_item_manager_preserves_vfs_profile_across_operations():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="potency",

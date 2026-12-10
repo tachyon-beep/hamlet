@@ -101,12 +101,16 @@ def evaluators(n, rows, width):
             None,
             DrawInstant(world_keys, CPU).stream("parity", frame.shape),
             substrate=None if rows else SUBSTRATE,
-            meter_bounds=None,
+            variable_bounds=None,
             interactions=None,
         )
         return Evaluator(frame, context)
 
     return run(slice(None)), [run(slice(i, i + 1)) for i in range(n)]
+
+
+BOUNDS = {"live_float": (-4.0, 4.0), "fixed_float": (-4.0, 4.0), "positive_float": (0.0, 2.0)}
+"""The float reads that declare bounds, so ``fraction`` has generated cases where a context serves them."""
 
 
 def function_facts(width):
@@ -119,6 +123,8 @@ def function_facts(width):
             for prefix in ("live", "fixed")
             for kind in (*VectorTypes, "tensor1d", "tensor2d")
         },
+        BOUNDS,
+        {},
     )
     symbols = {name: Symbol(SymbolKind.VARIABLE, name, kind, VariableScope.GLOBAL, True, 0, False) for name, kind in SCHEMA.items()}
     return facts, symbols
@@ -446,7 +452,7 @@ def test_a_context_without_the_affordance_layout_raises_naming_the_function(sour
     """No infinity, false or zero vector stands in for a layout the site did not serve."""
     frame = Frame(3, ())
     context = ExecutionContext(
-        frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None, substrate=SUBSTRATE, meter_bounds=None, interactions=None
+        frame, {}, CPU, torch.zeros((1, 2)), None, None, None, None, substrate=SUBSTRATE, variable_bounds=None, interactions=None
     )
     with pytest.raises(RuntimeError, match=rf"'{source.split('(')[0]}' was evaluated without the affordance layout"):
         Evaluator(frame, context).evaluate(PARSER.parse(source))
@@ -519,7 +525,8 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     def declaration(name, kind, value):
         shape = list(value.shape[1:])
         return VariableDef(
-            bounds=None,
+            computed=False,
+            bounds=BOUNDS.get(name) if kind == "float" else None,
             id=name,
             scope="agent",
             type="scalar" if kind == "float" else kind,
@@ -538,7 +545,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     registry, bars = meter_registry({"branch": torch.full((n,), -1.0)}, variables=schema)
     for name, (_, value) in inputs.items():
         registry.set(name, value, writer="engine")
-    namespace = Namespace.of_registry(schema, meters=bars, item_profiles={})
+    namespace = Namespace.of_registry(registry.variables.values(), item_profiles={})
     bound = bind_reads(frame, namespace.entries(INTERACTION_PIPELINE), {name: value for name, (_, value) in inputs.items()})
     positions, layout = source.context.agent_positions, source.context.affordance_layout
     executor = CommandExecutor()
@@ -566,7 +573,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
     def modify(path, value):
         return CommandNode(type=CommandType.MODIFY, path=path, value_ast=value)
 
-    yes, no = (modify("bar.branch", Constant(v)) for v in (1.0, 0.0))
+    yes, no = (modify("branch", Constant(v)) for v in (1.0, 0.0))
     seen = set()
     for name, expr, kind in cases(TypeChecker(SCHEMA), INTERACTION_PIPELINE.carries, width):
         key = (name, type(expr), kind)
@@ -584,7 +591,7 @@ def test_generated_pipeline_boundary_agrees_with_each_batched_world():
             None,
             PipelineDraws(seeds),
             substrate=SUBSTRATE,
-            meter_bounds=None,
+            variable_bounds=registry.variable_bounds,
             interactions=None,
         )
         expected = Evaluator(frame, context).settled(node)
@@ -629,7 +636,6 @@ def test_tensornd_selection_requires_matching_declared_element_ranks():
             ("a", "global", "tensorNd", (2, 2)),
             ("b", "global", "tensorNd", (2, 2, 2)),
         ],
-        meters=(),
         item_profiles={},
     )
     for text in ("if true then a else b", "where(true, a, b)", "masked_set(a, b, true)"):

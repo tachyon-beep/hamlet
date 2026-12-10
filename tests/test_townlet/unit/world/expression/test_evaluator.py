@@ -108,8 +108,8 @@ def test_evaluate_path_access_bar():
     )
     evaluator = Evaluator(ctx.frame, ctx)
 
-    # bar.energy
-    node = PathAccess(segments=("bar", "energy"))
+    # energy
+    node = PathAccess(segments=("energy",))
     result = evaluator.settled(node)
 
     assert torch.equal(result, torch.tensor([0.5, 0.8]))
@@ -147,8 +147,8 @@ def test_evaluate_variable():
     evaluator = Evaluator(ctx.frame, ctx)
 
     # Variable name should resolve via context.get()
-    # In this case, "bar.health" stored in bars
-    node = Variable(name="bar.health")
+    # In this case, "health" stored in bars
+    node = Variable(name="health")
     result = evaluator.settled(node)
 
     assert torch.equal(result, torch.tensor([0.9, 1.0]))
@@ -255,10 +255,10 @@ def test_evaluate_if_then_else_vectorized():
     )
     evaluator = Evaluator(ctx.frame, ctx)
 
-    # if bar.energy < 0.2 then 1 else 0
+    # if energy < 0.2 then 1 else 0
     node = IfThenElse(
         condition=BinaryOp(
-            left=PathAccess(segments=("bar", "energy")),
+            left=PathAccess(segments=("energy",)),
             op=OperatorType.LT,
             right=Constant(value=0.2),
         ),
@@ -287,10 +287,10 @@ def test_full_integration_if_then_else():
     )
     evaluator = Evaluator(ctx.frame, ctx)
 
-    # if bar.energy < 0.2 then 10 * (0.2 - bar.energy) else 0
+    # if energy < 0.2 then 10 * (0.2 - energy) else 0
     node = IfThenElse(
         condition=BinaryOp(
-            left=PathAccess(segments=("bar", "energy")),
+            left=PathAccess(segments=("energy",)),
             op=OperatorType.LT,
             right=Constant(value=0.2),
         ),
@@ -300,7 +300,7 @@ def test_full_integration_if_then_else():
             right=BinaryOp(
                 left=Constant(value=0.2),
                 op=OperatorType.SUB,
-                right=PathAccess(segments=("bar", "energy")),
+                right=PathAccess(segments=("energy",)),
             ),
         ),
         false_branch=Constant(value=0.0),

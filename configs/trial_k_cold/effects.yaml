@@ -53,21 +53,21 @@ effects:
                 # insulation the wearer carries, which is declared on the item.
                 # Boundary case 5 (over-mitigation): clamped at 0, never inverted
                 # into a gain.
-                - if: "1.0 - bar.insulation_worn > 0.0"
+                - if: "1.0 - insulation_worn > 0.0"
                   then:
-                    - modify: bar.cold_bite
-                      value: "0.1 * (1.0 - bar.insulation_worn)"
+                    - modify: cold_bite
+                      value: "0.1 * (1.0 - insulation_worn)"
                   else:
-                    - modify: bar.cold_bite
+                    - modify: cold_bite
                       value: "0.0"
-                - modify: bar.comfort
-                  value: "bar.comfort - bar.cold_bite"
+                - modify: comfort
+                  value: "comfort - cold_bite"
           else:
             # Warm side: the pressure is ABSENT, exactly.
             - for_each: all_agents
               as: a
               do:
-                - modify: bar.cold_bite
+                - modify: cold_bite
                   value: "0.0"
 
       on_despawn: []

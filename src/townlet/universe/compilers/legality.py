@@ -60,13 +60,13 @@ class Predicate:
             None,
             draws().stream(self.site, frame.shape) if self.uses_draws else None,
             substrate=substrate,
-            meter_bounds=None,
+            variable_bounds=registry.variable_bounds,
             interactions=None,
         )
         return Evaluator(frame, context).settled_live(expr.ast, site=self.site, live=live)
 
     def _read(self, read: Symbol, registry: VariableRegistry) -> torch.Tensor:
-        """A variable or a meter: both are registry state, read by name."""
+        """A registry variable, read by name (a meter is one)."""
         value = registry.get(read.name, reader="engine")
         if read.own_row:
             assert self.affordance_row is not None
@@ -118,7 +118,7 @@ def lower_legality(
             # context offers history. A read-free scalar here is constant.
             frame = Frame(1, ())
             context = ExecutionContext(
-                frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+                frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
             )
             try:
                 value = Evaluator(frame, context).settled(expr.ast)

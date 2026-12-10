@@ -16,7 +16,7 @@ from townlet.training.episode import CompletionReason, require_terminal_ending
 
 RecordedPosition = tuple[int | float, ...]
 
-RECORDING_FORMAT_VERSION = 6
+RECORDING_FORMAT_VERSION = 7
 _SUBSTRATE_ADAPTER: TypeAdapter[SubstrateDescription] = TypeAdapter(Annotated[SubstrateDescription, Field(discriminator="kind")])
 
 
@@ -116,7 +116,7 @@ class RecordedStep:
 
     step: int
     position: RecordedPosition
-    meters: tuple[float, ...]
+    state: tuple[float, ...]  # The agent state roster (stored agent scalars), in state_names order.
     action: int
     reward: float
     extrinsic_reward: float
@@ -134,9 +134,9 @@ class RecordedStep:
         _count(self.step, "step")
         _count(self.action, "action")
         _position(self.position)
-        if not isinstance(self.meters, (tuple, list)) or not self.meters:
-            raise ValueError("Recording meters must be a nonempty sequence")
-        for value in self.meters:
+        if not isinstance(self.state, (tuple, list)) or not self.state:
+            raise ValueError("Recording state must be a nonempty sequence")
+        for value in self.state:
             finite_recording_reward(value)
         if type(self.done) is not bool:
             raise ValueError("Recording done must be bool")
@@ -184,7 +184,10 @@ class EpisodeMetadata:
     timestamp: float
     affordance_layout: dict[str, RecordedPosition]
     substrate: SubstrateDescription
-    meter_names: tuple[str, ...]  # In recorded frame-lane order.
+    state_names: tuple[str, ...]  # The agent state roster, in recorded frame-lane order.
+    # Each state lane's declared (low, high), or None for an unbounded variable: a recording renders
+    # without its pack.
+    state_bounds: tuple[tuple[float, float] | None, ...]
     affordance_visits: dict[str, int]
     custom_action_uses: dict[str, int]
 
@@ -202,13 +205,14 @@ class EpisodeMetadata:
             finite_recording_reward(value)
         layout = validate_affordance_layout(self.affordance_layout)
         if (
-            not isinstance(self.meter_names, (list, tuple))
-            or not self.meter_names
-            or any(type(name) is not str or not name for name in self.meter_names)
-            or len(set(self.meter_names)) != len(self.meter_names)
+            not isinstance(self.state_names, (list, tuple))
+            or not self.state_names
+            or any(type(name) is not str or not name for name in self.state_names)
+            or len(set(self.state_names)) != len(self.state_names)
         ):
-            raise ValueError("Recording meter names must be a nonempty sequence of distinct names")
-        object.__setattr__(self, "meter_names", tuple(self.meter_names))
+            raise ValueError("Recording state names must be a nonempty sequence of distinct names")
+        object.__setattr__(self, "state_names", tuple(self.state_names))
+        object.__setattr__(self, "state_bounds", _state_bounds(self.state_bounds, len(self.state_names)))
         substrate = _validate_substrate(self.substrate)
         for position in layout.values():
             _validate_position_kind(position, substrate)
@@ -218,6 +222,26 @@ class EpisodeMetadata:
         object.__setattr__(self, "affordance_layout", layout)
         object.__setattr__(self, "affordance_visits", dict(self.affordance_visits))
         object.__setattr__(self, "custom_action_uses", dict(self.custom_action_uses))
+
+
+def _state_bounds(bounds: object, width: int) -> tuple[tuple[float, float] | None, ...]:
+    """One entry per state lane: None (unbounded), or an ordered pair of finite numbers."""
+    if not isinstance(bounds, (list, tuple)) or len(bounds) != width:
+        raise ValueError("Recording state bounds must give one entry per state name")
+    lanes: list[tuple[float, float] | None] = []
+    for entry in bounds:
+        if entry is None:
+            lanes.append(None)
+            continue
+        if (
+            not isinstance(entry, (list, tuple))
+            or len(entry) != 2
+            or any(isinstance(bound, bool) or not isinstance(bound, (int, float)) or not math.isfinite(bound) for bound in entry)
+            or not entry[0] < entry[1]
+        ):
+            raise ValueError("Recording state bounds must be null or an ordered pair of finite numbers")
+        lanes.append((float(entry[0]), float(entry[1])))
+    return tuple(lanes)
 
 
 def _require_fields(data: object, model: type) -> dict:
@@ -230,7 +254,7 @@ def deserialize_step(data: dict) -> RecordedStep:
     """Deserialize the exact current shape without mutating the caller's payload."""
     candidate = _require_fields(data, RecordedStep)
     candidate["position"] = _position(candidate["position"])
-    for key in ("meters", "q_values", "action_masks"):
+    for key in ("state", "q_values", "action_masks"):
         if candidate[key] is not None:
             if not isinstance(candidate[key], (list, tuple)):
                 raise ValueError(f"Recording {key} must be a sequence")
@@ -310,8 +334,8 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
         raise ValueError("Recording frame indices or position dimensions disagree")
     if any(len(position) != rank for position in layout.values()):
         raise ValueError("Recording frame and affordance position dimensions disagree")
-    if any(len(step.meters) != len(metadata.meter_names) for step in steps):
-        raise ValueError("Recording frame meter count differs from its meter names")
+    if any(len(step.state) != len(metadata.state_names) for step in steps):
+        raise ValueError("Recording frame state width differs from its state names")
     substrate = metadata.substrate
     for step in steps:
         _validate_position_kind(step.position, substrate)

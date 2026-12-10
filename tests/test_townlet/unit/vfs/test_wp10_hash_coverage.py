@@ -13,9 +13,10 @@ Two things now carry that identity, and this file pins both plus what "canonical
   dependency set) and ``variable_schema_hash`` binds ``semantic_type``, ``exposed_to`` and the
   complete normalization.
 - ``variables_hash`` is the sixth pack hash: the canonical CONTENT of the discovered
-  declaration — declarations sorted by identity, role lists sorted — so where the author put
-  a declaration, and in what order, is transport. Declaration order IS semantic for a flat
-  reader's slot layout, and ``layout_hash`` is where that lives.
+  declaration — role lists sorted, declarations in their merged order. Which file holds a
+  declaration is transport, but declaration order is semantic: it orders the agent state
+  roster (every stored agent scalar) and the meters, and a flat reader's slot layout
+  (``layout_hash``).
 """
 
 from __future__ import annotations
@@ -104,6 +105,7 @@ def _declaration(var_id: str, **extra: Any) -> dict[str, Any]:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     declaration.update(extra)
@@ -217,12 +219,13 @@ def test_moving_the_declaration_to_another_file_moves_nothing(tmp_path: Path) ->
     assert _moved(_compile(base_pack), _compile(moved_pack)) == set()
 
 
-def test_hidden_declaration_moved_into_an_earlier_fragment_moves_nothing(tmp_path: Path) -> None:
+def test_hidden_declaration_moved_into_an_earlier_fragment_moves_variables_identity(tmp_path: Path) -> None:
     """Collection fragments merge in sorted-path order, so this reorders `declarations`.
 
-    No fact about any variable changed, so nothing the gate compares may move — not
-    `variables_hash` (sorted by identity), not `vfs_hash` (its variable and expression terms
-    sort too; a hidden variable binds no token slot).
+    `hidden_score` is a stored agent scalar: leading the merged roster moves it to the front of
+    the agent state roster, which a checkpoint records as its state. Declaration order is
+    identity, so `variables_hash` moves; nothing else the gate compares does (a hidden variable
+    binds no token slot).
     """
     base_pack = _pack(tmp_path, "base")
     split_pack = _pack(tmp_path, "split")
@@ -235,14 +238,12 @@ def test_hidden_declaration_moved_into_an_earlier_fragment_moves_nothing(tmp_pat
     fragment = {"variables": {"version": "1.0", "declarations": [hidden]}}
     (split_pack / "aaa_more_state.yaml").write_text(yaml.safe_dump(fragment, sort_keys=False))
 
-    assert _moved(_compile(base_pack), _compile(split_pack)) == set()
+    assert _moved(_compile(base_pack), _compile(split_pack)) == {"variables_hash"}
 
 
-def test_exposed_declaration_reorder_is_layout_not_variables_identity(tmp_path: Path) -> None:
-    """Order IS semantic for a flat reader — a variable-element slot is bound in declaration order
-    — and `layout_hash` is the contract that carries it. `variables_hash` does not duplicate it.
-    A token-set brain does not compare `layout_hash`, and correctly resumes across a pure
-    reorder: slot permutation is entity variation a token net absorbs by design."""
+def test_exposed_declaration_reorder_moves_layout_and_variables_identity(tmp_path: Path) -> None:
+    """Order is semantic: a flat reader binds variable-element slots in declaration order
+    (`layout_hash`), and the agent state roster follows it (`variables_hash`)."""
     base_pack = _pack(tmp_path, "base")
     reordered_pack = _pack(tmp_path, "reordered")
     # The witness exposes one variable; a permutation needs two. `bonus` binds a second
@@ -257,8 +258,8 @@ def test_exposed_declaration_reorder_is_layout_not_variables_identity(tmp_path: 
     base, reordered = _compile(base_pack), _compile(reordered_pack)
     moved = _moved(base, reordered)
     assert "layout_hash" in moved, f"the exposed permutation no longer moves the flat layout; moved={sorted(moved)}"
-    assert "variables_hash" not in moved
-    assert moved <= {"layout_hash", "vfs_hash"}, f"moved={sorted(moved)}"
+    assert "variables_hash" in moved
+    assert moved <= {"layout_hash", "variables_hash", "vfs_hash"}, f"moved={sorted(moved)}"
 
 
 def test_role_order_and_expression_whitespace_are_spelling(tmp_path: Path) -> None:

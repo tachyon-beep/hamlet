@@ -1162,7 +1162,7 @@ def reading_phase(compiled: Any, phase: str) -> ComponentPopulation:
             reason="cap",
             survival_time=1,
             final_observation=observations[0].detach().cpu().clone(),
-            final_meters=rig.env.vfs_registry.agent_state()[0].detach().cpu().clone(),
+            final_state=rig.env.vfs_registry.agent_state()[0].detach().cpu().clone(),
         ),
         batch_episode=rig.accepted.batch_episode,
         planned_horizon=1,

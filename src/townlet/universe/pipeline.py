@@ -13,7 +13,6 @@ from townlet.universe.dto import UniverseMetadata
 class SharedCompilerArtifacts:
     """Shared artifacts reused while compiling every curriculum level."""
 
-    bar_schema: dict[str, str]
     compiled_vfs_profiles: CompiledVFSProfiles
     effect_metadata: EffectCatalog | None
     vfs_history_spec: dict[str, int]

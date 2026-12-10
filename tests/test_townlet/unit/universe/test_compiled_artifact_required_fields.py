@@ -344,7 +344,7 @@ def test_artifact_refuses_dropped_spawn_predicate(compile_universe, tmp_path):
     shutil.copytree(Path("configs/reference/model_pack"), pack, ignore=shutil.ignore_patterns(".compiled"))
     placement = pack / "levels/L0_demo/items.yaml"
     document = yaml.safe_load(placement.read_text())
-    document["items_appearance"]["items"][0]["when"] = "bar.energy > 0.0"
+    document["items_appearance"]["items"][0]["when"] = "energy > 0.0"
     placement.write_text(yaml.safe_dump(document))
     payload = compile_universe(pack).to_dict()
     level = payload["all_levels"]["L0_demo"]
@@ -443,7 +443,7 @@ def test_artifact_refuses_dropped_runtime_action_condition(compile_universe, tmp
     actions = pack / "actions.yaml"
     document = yaml.safe_load(actions.read_text())
     action = next(action for action in document["actions"]["custom_actions"] if action["name"] == "END_LANE")
-    action["writes"][0]["condition"] = "bar.energy > 0.0"
+    action["writes"][0]["condition"] = "energy > 0.0"
     actions.write_text(yaml.safe_dump(document))
     payload = compile_universe(pack).to_dict()
     level = payload["all_levels"]["L0_test"]

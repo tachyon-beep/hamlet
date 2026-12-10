@@ -1231,7 +1231,7 @@ class LiveInferenceServer:
                 position=step_data["position"],
                 affordance_layout=affordances,
                 last_action=step_data["action"],
-                meters=dict(zip(metadata["meter_names"], step_data["meters"], strict=True)),
+                meters=dict(zip(metadata["state_names"], step_data["state"], strict=True)),
                 q_values=step_data["q_values"] or [],
                 action_masks=step_data["action_masks"] or [],
                 step=step_data["step"],

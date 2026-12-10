@@ -54,6 +54,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None) 
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     if expression is not None:

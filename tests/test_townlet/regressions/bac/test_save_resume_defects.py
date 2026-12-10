@@ -233,7 +233,10 @@ def test_description_only_edits_do_not_refuse_resume(tmp_path: Path) -> None:
 
     edit("brain.yaml", lambda data: data["brain"].update(description="reworded brain"))
     edit("experiment.yaml", lambda data: data["experiment"]["metadata"].update(description="reworded experiment"))
-    edit("variables.yaml", lambda data: data["variables"]["declarations"][1].update(description="reworded variable"))
+    edit(
+        "variables.yaml",
+        lambda data: next(d for d in data["variables"]["declarations"] if d["id"] == "position").update(description="reworded variable"),
+    )
 
     after = _run(root, pack, 6).compiled
 

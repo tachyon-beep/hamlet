@@ -19,7 +19,7 @@
 **When to Read**: Authoring any "state changes every tick when ..." mechanic — decay, accumulation, social traces (trust damage, reputation, sanctions), wear — or debugging why a rule does or does not fire
 
 **AI-Friendly Summary**:
-The `rules` declaration (conventionally `<config_pack>/rules.yaml`, or `levels/<level>/rules.yaml` for one level) is the authoring surface for VTC transition rules. Each rule declares a `phase`, an optional `condition`, and one or more writes to `global`, `agent` or `affordance` VFS variables or to meters (`bar.<name>`), executed by `env.step` at the declared phase (canonically `after_effects`). The declaration is validated at load by a no-defaults DTO (`townlet.config.rules_config.RulesConfig`, `extra="forbid"`): unknown or typo'd keys fail at parse, and the behavioural fields `condition`, `clamp`, `effect` must be set explicitly (`null` included). What a rule reads is derived from its ASTs at compile (`CompiledVTCTransitionRule.reads`); masking follows the target variable's declared scope, never an authored annotation; telemetry identifies a rule by its `id`.
+The `rules` declaration (conventionally `<config_pack>/rules.yaml`, or `levels/<level>/rules.yaml` for one level) is the authoring surface for VTC transition rules. Each rule declares a `phase`, an optional `condition`, and one or more writes to `global`, `agent` or `affordance` VFS variables (a meter is an `agent` variable), executed by `env.step` at the declared phase (canonically `after_effects`). The declaration is validated at load by a no-defaults DTO (`townlet.config.rules_config.RulesConfig`, `extra="forbid"`): unknown or typo'd keys fail at parse, and the behavioural fields `condition`, `clamp`, `effect` must be set explicitly (`null` included). What a rule reads is derived from its ASTs at compile (`CompiledVTCTransitionRule.reads`); masking follows the target variable's declared scope, never an authored annotation; telemetry identifies a rule by its `id`.
 
 **Reading Strategy**:
 - **Quick Reference**: "Field Reference" below
@@ -63,13 +63,13 @@ rules:
 ```
 
 The compiler derives this rule's reads as `("chosen_action", "was_observed")` — the
-variables its condition names (the expression is a literal). A rule reads a variable by its
-bare id and a meter as `bar.<name>` (one spelling per reference, VFS round-2 S5; a write's
-`variable_id` naming a meter is `bar.<name>` too, and the rule commits to the meter exactly as
-an action write does: masked by its world's activity, clamped by the write's `clamp`, then held
-to the meter's declared bounds when its phase commits, so no later phase, cascade or effect reads
+variables its condition names (the expression is a literal). A rule reads a variable, a meter
+included, by its bare id (one spelling per reference; a write's `variable_id`
+names a meter by its id too, and a write to a bounded variable commits exactly as an action
+write does: masked by its world's activity, clamped by the write's `clamp`, then held to the
+variable's declared `bounds` when its phase commits, so no later phase, cascade or effect reads
 it out of bounds; `clamp_and_validate` re-asserts the bounds at the end of the transition); reads resolve to storage names through the
-one resolver, an old spelling (`vfs.x`, `self.vfs.x`, `target.bar.m`, a bare meter name)
+one resolver, an old spelling (`bar.x`, `vfs.x`, `self.vfs.x`, `target.bar.m`)
 refuses naming the one to write, and an expression naming nothing declared refuses, so a rule
 cannot claim to read what does not exist.
 When a rule reads an *expression* variable, the compiler inlines that variable's expression
@@ -84,7 +84,7 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | field | required | notes |
 |---|---|---|
 | `id` | yes | unique across the fragments of one `rules` declaration; the telemetry label is `id:effect` (or `id:variable_id` when `effect` is null) |
-| `phase` | yes | canonically `after_effects`; writes inherit it; any phase in the closed graph is admitted, except that a write to a meter must run at `clamp_and_validate` or earlier (a meter write is held to its bounds at its phase commit, and the end-of-transition bounds invariant runs there) |
+| `phase` | yes | canonically `after_effects`; writes inherit it; any phase in the closed graph is admitted, except that a write to a bounded variable (a meter, or any `bounds: [low, high]` variable) must run at `clamp_and_validate` or earlier (it is held to its bounds at its phase commit, and the end-of-transition bounds invariant runs there) |
 | `condition` | yes, nullable | rule-level gate; `null` = unconditional |
 | `writes` | yes, non-empty | see below |
 | `priority` | no (computed) | defaults to declaration order |
@@ -93,7 +93,7 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 
 | field | required | notes |
 |---|---|---|
-| `variable_id` | yes | a declared VFS variable by its bare id, or a meter as `bar.<name>` (compile-time checked) |
+| `variable_id` | yes | a declared VFS variable, a meter included, by its bare id (compile-time checked) |
 | `expression` | yes | `additive_delta` expressions are deltas, not post-update values |
 | `composition` | yes | `WriteSpec`'s vocabulary minus the action-only occupancy claims: `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `clamp`, `priority_write`, `last_write_wins`; `claim_if_free`/`capacity_claim` fail at parse |
 | `condition` | yes, nullable | ANDed with the rule condition |
@@ -103,15 +103,16 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 
 ### What a rule reads
 
-A rule reads what an action write reads (variables by their declared scope, meters as
-`bar.<name>`, `agent_id`, random draws), plus this step's actions and interactions:
+A rule reads what an action write reads (variables, meters included, by their declared scope,
+`agent_id`, random draws), plus this step's actions and interactions:
 
 - `acted("NAME")` is true in a world whose chosen action this step was `NAME`, where the
   world was live on entry and `NAME` was legal at entry (the step-entry action mask). An
   action chosen while illegal does not count. `NAME` must be an action of the level's
   action space; any other name is refused at compile, listing the actions.
-- `interacted("NAME")` and `completed("NAME")` read this step's interaction with a deployed
-  affordance. Interactions resolve at `resolve_affordance_access_and_occupancy`, so a rule at
+- `interacted("NAME")` and `completed("NAME")` read this step's interaction with the named
+  affordance; on a level that does not deploy it (`curriculum.enabled_affordances`) they compile
+  and read false. Interactions resolve at `resolve_affordance_access_and_occupancy`, so a rule at
   an earlier phase reads none of this step's.
 
 These functions are agent-shaped, one value per world's agent: a rule writing a `global` or
@@ -128,8 +129,8 @@ These functions are agent-shaped, one value per world's agent: a rule writing a 
   declaration fields: ['social_residue', 'version']` at the document's `file:line`. It is not
   an alias.
 - Omitting `condition`/`clamp`/`effect` → load error; write `null` to mean "none".
-- `variable_id` naming no declared variable or meter → compile error (`UAC-STATIC-WRITE`, "... names no
-  variable, meter or item state a transition write or rule can read"), at the rule's `file:line`.
+- `variable_id` naming no declared variable → compile error (`UAC-STATIC-WRITE`, "... names no
+  variable or item state a transition write or rule can read"), at the rule's `file:line`.
 - An expression or condition naming an undeclared variable → compile error (`VTC-WRITE-TYPE`,
   unknown identifier).
 - The removed write-level `target` role annotation and `scope` masking annotation → load

@@ -11,16 +11,19 @@ for the runtime VFS profile pipeline.
 import math
 from collections.abc import Iterable
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 __all__ = [
     "NormalizationSpec",
     "WriteSpec",
     "VariableDef",
     "VariableScope",
+    "Bounds",
     "agent_state_roster",
+    "check_bounds",
     "variable_element_shape",
 ]
 
@@ -54,6 +57,56 @@ class VariableScope(StrEnum):
     AGENT = "agent"  # Per-agent state ([batch, ...])
     ITEM = "item"  # Per-item state ([max_items, ...])
     AFFORDANCE = "affordance"  # Per-affordance-instance state ([num_affordances, ...])
+
+
+_NORMALIZATION_PARAMETERS: dict[str, tuple[str, ...]] = {
+    "none": (),
+    "minmax": ("min", "max", "clip"),
+    "zscore": ("mean", "std"),
+    "cyclical_sin_cos": ("period",),
+    "one_hot": ("categories",),
+    "binary": ("threshold",),
+    "log_scaled": ("min", "max", "clip"),
+    "rank_scaled": (),
+    "masked_value": ("mask_value", "fill_value"),
+}
+"""The parameters each normalization kind takes; any other parameter on it refuses."""
+
+
+def _numeric_bound_pair(value: Any) -> Any:
+    """Bounds are two numbers: a string or a bool in either place refuses rather than coercing."""
+    if isinstance(value, list | tuple) and any(isinstance(bound, bool | str) for bound in value):
+        raise ValueError(f"bounds {list(value)!r} must be two numbers [low, high]")
+    return value
+
+
+Bounds = Annotated[tuple[float, float], BeforeValidator(_numeric_bound_pair)]
+"""An inclusive ``[low, high]`` pair of numbers; ``check_bounds`` holds the rest of the contract."""
+
+
+def check_bounds(var_id: str, bounds: tuple[float, float]) -> None:
+    """The one bounds contract: an ordered pair that stays finite and distinct in float32 storage.
+
+    A bounded variable is stored, clamped and scaled (``fraction``) in float32, so each bound and
+    the span ``high - low`` must be finite there, and the two must not round to one value.
+    """
+    low, high = bounds
+    if not (math.isfinite(low) and math.isfinite(high)):
+        raise ValueError(f"Variable '{var_id}' bounds [{low}, {high}] must be finite")
+    if not low < high:
+        raise ValueError(f"Variable '{var_id}' bounds [{low}, {high}] must be ordered, low < high")
+    with np.errstate(over="ignore"):
+        low32, high32 = np.float32(low), np.float32(high)
+        span32 = high32 - low32
+    if not (np.isfinite(low32) and np.isfinite(high32)):
+        raise ValueError(
+            f"Variable '{var_id}' bounds [{low}, {high}] overflow float32 storage; "
+            f"each bound must lie within ±{float(np.finfo(np.float32).max):.4g}"
+        )
+    if not np.isfinite(span32):
+        raise ValueError(f"Variable '{var_id}' bounds [{low}, {high}] span {high - low:.4g}, which overflows float32; narrow them")
+    if not low32 < high32:
+        raise ValueError(f"Variable '{var_id}' bounds [{low}, {high}] collapse to one value in float32 storage; widen them")
 
 
 class NormalizationSpec(BaseModel):
@@ -156,18 +209,21 @@ class NormalizationSpec(BaseModel):
 
     @model_validator(mode="after")
     def validate_normalization_params(self) -> NormalizationSpec:
-        """Validate that required parameters are present for each kind."""
+        """Validate that each kind carries its own parameters, and only those."""
+        allowed = _NORMALIZATION_PARAMETERS[self.kind]
+        parameters = [name for name in type(self).model_fields if name != "kind"]
+        stray = [name for name in parameters if name not in allowed and getattr(self, name) is not None]
+        if stray:
+            raise ValueError(
+                f"{self.kind} normalization does not take {', '.join(repr(name) for name in stray)}; "
+                f"{self.kind} accepts {', '.join(allowed) or 'no parameters'}. Remove the parameter(s) it does not take."
+            )
         range_based = self.kind in {"minmax", "log_scaled"}
         if range_based and self.clip is None:
             raise ValueError(
                 f"{self.kind} normalization requires an explicit 'clip' parameter (true or false).\n"
                 "  Rule: clamping is a declared choice, never inferred. Declare clip: false for pure\n"
                 "  scaling, or clip: true to clamp into [min, max] first."
-            )
-        if not range_based and self.clip is not None:
-            raise ValueError(
-                f"{self.kind} normalization does not accept a 'clip' parameter — it has no range to clamp against.\n"
-                "  Rule: clip applies only to minmax and log_scaled."
             )
 
         if self.kind == "minmax":
@@ -237,7 +293,7 @@ class WriteSpec(BaseModel):
     Examples:
         # Simple constant
         WriteSpec(
-            variable_id="bar.energy",
+            variable_id="energy",
             expression="-0.005",
             condition=None,
             composition="additive_delta",
@@ -249,8 +305,8 @@ class WriteSpec(BaseModel):
 
         # Complex expression
         WriteSpec(
-            variable_id="bar.money",
-            expression="bar.money + 10.0",
+            variable_id="money",
+            expression="money + 10.0",
             condition=None,
             composition="overwrite",
             phase="after_interactions",
@@ -347,15 +403,15 @@ class VariableDef(BaseModel):
     Examples:
         # Scalar variable
         VariableDef(
-    model_config = ConfigDict(extra="forbid")
-
-    id="energy",
+            id="energy",
             scope="agent",
             type="scalar",
             lifetime="episode",
             readable_by=["agent", "engine"],
             writable_by=["engine"],
             default=1.0,
+            bounds=(0.0, 1.0),
+            computed=False,
         )
 
         # Vector variable
@@ -368,6 +424,8 @@ class VariableDef(BaseModel):
             readable_by=["agent", "engine"],
             writable_by=["engine"],
             default=[0.0, 0.0],
+            bounds=None,
+            computed=False,
         )
     """
 
@@ -449,10 +507,17 @@ class VariableDef(BaseModel):
         description="Normalization specification applied when exposing this variable",
     )
 
-    bounds: tuple[float, float] | None = Field(
+    bounds: Bounds | None = Field(
         description=(
-            "Inclusive (low, high) value bounds of a numeric scalar, or None for an unbounded variable. "
-            "Compiled, not authored: a meter's come from its bars declaration."
+            "Inclusive (low, high) value bounds of a numeric scalar, or None for an unbounded variable, "
+            "as the variable's declaration authors them."
+        ),
+    )
+
+    computed: bool = Field(
+        description=(
+            "True when an expression recomputes the value every tick. A computed variable is never "
+            "clamped and is not in the agent state roster; every other variable is stored."
         ),
     )
 
@@ -474,9 +539,9 @@ class VariableDef(BaseModel):
             return self
         if self.type != "scalar":
             raise ValueError(f"Variable '{self.id}' of type '{self.type}' cannot carry bounds; only a scalar can")
-        low, high = self.bounds
-        if not (math.isfinite(low) and math.isfinite(high)) or low > high:
-            raise ValueError(f"Variable '{self.id}' bounds {self.bounds} must be finite with low <= high")
+        if self.computed:
+            raise ValueError(f"Variable '{self.id}' is computed by an expression and cannot carry bounds; only stored state is clamped")
+        check_bounds(self.id, self.bounds)
         return self
 
     @model_validator(mode="after")
@@ -511,12 +576,13 @@ class VariableDef(BaseModel):
 
 
 def agent_state_roster(definitions: Iterable[VariableDef]) -> tuple[str, ...]:
-    """The agent state roster: every bounded agent-scope scalar, in definition order.
+    """The agent state roster: every stored (not computed) agent-scope scalar, in declaration order.
 
-    The registry stacks it as ``agent_state()``; a checkpoint records it as its state identity.
+    The registry stacks it as ``agent_state()``; recording and checkpoints record it as the state.
+    Bounded or not makes no difference: an unbounded column clamps to (-inf, inf).
     """
     return tuple(
         definition.id
         for definition in definitions
-        if definition.bounds is not None and VariableScope(definition.scope) == VariableScope.AGENT and definition.type == "scalar"
+        if not definition.computed and VariableScope(definition.scope) == VariableScope.AGENT and definition.type == "scalar"
     )

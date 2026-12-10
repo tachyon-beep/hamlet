@@ -6,10 +6,11 @@ curriculum time limit remains a truncation. A terminal that fires on the cap ste
 takes precedence over the cap.
 
 ```yaml
+# doc-guard: in configs/test/terminal_goal
 terminals:
   conditions:
     - {id: goal, when: "progress >= 3.0", outcome: success}
-    - {id: out_of_fuel, when: "bar.fuel <= 0.0", outcome: failure}
+    - {id: out_of_fuel, when: "fuel <= 0.0", outcome: failure}
 ```
 
 The declaration is an optional singleton and cannot be split across files. Declare
@@ -21,8 +22,8 @@ be nonempty when present. Each entry requires a unique identifier matching
 
 ## Reads and timing
 
-A terminal reads its world's global and agent variables by bare id and raw meters
-as `bar.<name>`. It reads stored expression variables after they have been updated
+A terminal reads its world's global and agent variables, raw meters included, by bare id.
+It reads stored expression variables after they have been updated
 for this tick. It cannot read `item.x` because there is no bound item. To end an
 episode on an item fact, write that fact to an agent variable from an item hook.
 Temporal, position and draw functions belong in an expression variable that the
@@ -40,7 +41,8 @@ meter value. For example, three subtractions of `0.1` from `0.3` can leave about
 ## Precedence and payment
 
 Lethal flags in [bars](bars.md) lower to failure terminals named
-`<meter>_lethal_min` or `<meter>_lethal_max`, in meter order and with min before
+`<meter>_lethal_min` or `<meter>_lethal_max`, in meter order (the meters' variable
+declaration order) and with min before
 max. They are checked before the authored list. You cannot reuse a lowered id.
 Several conditions can hold on the same step. All are reported, but the first
 is recorded and paid. An authored condition on a lethal bound is allowed and
@@ -56,10 +58,15 @@ in the return, and the shaping would then reward or punish where the agent dies
 `kind: terminal` terms that name it:
 
 ```yaml
+# doc-guard: in configs/test/terminal_goal
 drive:
   extrinsic:
-  - {id: arrived, kind: terminal, terminal: goal, when: 'true', value: '1.0 + 0.25 * bar.fuel'}
-  - {id: stranded, kind: terminal, terminal: out_of_fuel, when: 'true', value: '-1.0'}
+  - {id: alive, kind: step, when: 'true', value: '(-0.01)'}
+  - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: '1.0 + 0.25 * fuel'}
+  - {id: out_of_fuel_reward, kind: terminal, terminal: out_of_fuel, when: 'true', value: '-1.0'}
+  shaping: []
+  intrinsic:
+    strategy: none
 ```
 
 Every authored terminal needs at least one such term; author `value: '0.0'` to pay

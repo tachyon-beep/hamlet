@@ -16,6 +16,7 @@ def test_vfs_evaluator_evaluates_expressions_in_topo_order():
 
     variables = [
         CompiledVariable(
+            bounds=None,
             readable_by=("engine", "agent"),
             writable_by=("engine",),
             name="a",
@@ -27,6 +28,7 @@ def test_vfs_evaluator_evaluates_expressions_in_topo_order():
             exposed_to=("agent",),
         ),
         CompiledVariable(
+            bounds=None,
             readable_by=("engine", "agent"),
             writable_by=("engine",),
             name="b",
@@ -71,6 +73,7 @@ def test_vfs_evaluator_mark_and_sweep_evaluates_marks_only_when_independent():
 
     variables = [
         CompiledVariable(
+            bounds=None,
             readable_by=("engine", "agent"),
             writable_by=("engine",),
             name="observed",
@@ -82,6 +85,7 @@ def test_vfs_evaluator_mark_and_sweep_evaluates_marks_only_when_independent():
             exposed_to=("agent",),
         ),
         CompiledVariable(
+            bounds=None,
             readable_by=("engine", "agent"),
             writable_by=("engine",),
             name="unobserved",
@@ -121,17 +125,19 @@ def test_vfs_evaluator_mark_and_sweep_recomputes_dependencies():
 
     variables = [
         CompiledVariable(
+            bounds=None,
             readable_by=("engine", "agent"),
             writable_by=("engine",),
             name="a",
             lifetime="episode",
             type="float",
-            ast=parser.parse("bar.energy + 1"),
+            ast=parser.parse("energy + 1"),
             initial_value=None,
             result_type="float",
             exposed_to=("agent",),
         ),
         CompiledVariable(
+            bounds=None,
             readable_by=("engine", "agent"),
             writable_by=("engine",),
             name="b",
@@ -162,8 +168,8 @@ def test_vfs_evaluator_mark_and_sweep_recomputes_dependencies():
         device=torch.device("cpu"),
     )
 
-    assert result["a"].item() == pytest.approx(4.0)  # bar.energy + 1
-    assert result["b"].item() == pytest.approx(8.0)  # (bar.energy + 1) * 2
+    assert result["a"].item() == pytest.approx(4.0)  # energy + 1
+    assert result["b"].item() == pytest.approx(8.0)  # (energy + 1) * 2
 
 
 def test_vfs_evaluator_mark_and_sweep_rejects_unknown_marks():
@@ -171,6 +177,7 @@ def test_vfs_evaluator_mark_and_sweep_rejects_unknown_marks():
     profile = CompiledGlobalProfile(
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="observed",

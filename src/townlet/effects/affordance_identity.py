@@ -14,7 +14,7 @@ from townlet.effects.command_context import loop_body_context
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.numeric import require_float32
 from townlet.vfs.namespace import AFFORDANCE_PIPELINE, ANY_ITEM, EFFECT_PIPELINE, ReadContext
-from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, PathAccess
+from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, PathAccess, Variable
 from townlet.world.expression.checked import Expr
 
 EFFECT_LIFECYCLE_STAGES = ("on_spawn", "on_tick", "on_despawn", "on_interrupt")
@@ -129,8 +129,11 @@ def extract_affordance_meter_writes(
     effect_catalog: EffectCatalog | None,
     read_effect: EffectCommandReader,
     read_value: MeterExpressionReader,
+    meters: frozenset[str],
 ) -> tuple[AffordanceMeterWrite, ...]:
     """Extract every reachable meter write without aggregating declarations.
+
+    ``meters`` are the level's meter ids: a write whose target is one of them is a meter write.
 
     Walk only the resolved command trees, before any expression inlining. Costs
     are inserted at the lifecycle points where the runtime applies them. Spawned
@@ -150,6 +153,7 @@ def extract_affordance_meter_writes(
                 effect_catalog,
                 affordance.name,
                 stage,
+                meters,
                 path=stage,
                 context=AFFORDANCE_PIPELINE,
                 source="interaction",
@@ -204,6 +208,7 @@ def _meter_writes(
     effect_catalog: EffectCatalog | None,
     affordance_name: str,
     stage: AffordanceLifecycleStage,
+    meters: frozenset[str],
     *,
     path: str,
     context: ReadContext,
@@ -216,7 +221,7 @@ def _meter_writes(
         origin = f"{path}[{index}]"
         if command.type == CommandType.MODIFY:
             assert command.path is not None and command.value_expr is not None
-            meter_target = _meter_target(command.path, affordance_name, stage)
+            meter_target = _meter_target(command.path, meters)
             if meter_target is not None:
                 meter_name, target = meter_target
                 effect_id = None
@@ -236,11 +241,11 @@ def _meter_writes(
             continue
         if command.type == CommandType.SPAWN_EFFECT:
             yield from _spawned_effect_writes(
-                command, read_value, read_effect, effect_catalog, affordance_name, stage, effect_path=effect_path
+                command, read_value, read_effect, effect_catalog, affordance_name, stage, meters, effect_path=effect_path
             )
             continue
         if command.type == CommandType.SAMPLE:
-            meter_target = _meter_target(command.sample_store_path, affordance_name, stage)
+            meter_target = _meter_target(command.sample_store_path, meters)
             if meter_target is not None:
                 meter_name, target = meter_target
                 yield AffordanceMeterWrite(meter_name, -1, None, stage, source, target, spawned_effect)
@@ -273,6 +278,7 @@ def _meter_writes(
                 effect_catalog,
                 affordance_name,
                 stage,
+                meters,
                 path=f"{origin}.{suffix}",
                 context=child_context,
                 source=source,
@@ -289,6 +295,7 @@ def _spawned_effect_writes(
     effect_catalog: EffectCatalog | None,
     affordance_name: str,
     stage: AffordanceLifecycleStage,
+    meters: frozenset[str],
     *,
     effect_path: tuple[str, ...],
 ) -> Iterable[AffordanceMeterWrite]:
@@ -331,6 +338,7 @@ def _spawned_effect_writes(
             effect_catalog,
             affordance_name,
             stage,
+            meters,
             path=effect_stage,
             context=context,
             source=_effect_source(effect_stage),
@@ -382,21 +390,13 @@ def _effect_source(stage: str) -> AffordanceWriteSource:
     return cast(AffordanceWriteSource, source)
 
 
-def _meter_target(path: str | None, affordance_name: str, stage: str) -> tuple[str, AffordanceWriteTarget] | None:
-    if path is None:
+def _meter_target(path: str | None, meters: frozenset[str]) -> tuple[str, AffordanceWriteTarget] | None:
+    # A meter write targets a meter variable by its bare id: the world's one agent (S1), which is
+    # the interacting agent the `target` lane names. The `self` and `all` lanes have no spelling
+    # left and stay zero until the lanes are cut from the payload.
+    if path is None or path not in meters:
         return None
-    # One spelling per reference (VFS round-2 S5): a meter write is `bar.<m>`, the world's one
-    # agent (S1), which is the interacting agent the `target` lane names. The `self` and `all`
-    # lanes have no spelling left and stay zero until the lanes are cut from the payload.
-    if not path.startswith("bar."):
-        return None
-    meter_name = path.removeprefix("bar.")
-    if not meter_name or "." in meter_name:
-        raise AffordanceIdentityError(
-            affordance_name,
-            f"Affordance {affordance_name!r} stage {stage!r}: meter write path {path!r} does not identify exactly one meter",
-        )
-    return meter_name, "target"
+    return path, "target"
 
 
 def _affine_delta(
@@ -435,6 +435,8 @@ def _require_finite_affine(delta: float, *, affordance_name: str, stage: str, pa
 
 
 def _is_path(node: object, path: str) -> bool:
+    if isinstance(node, Variable):
+        return node.name == path
     return isinstance(node, PathAccess) and node.segments == tuple(path.split("."))
 
 

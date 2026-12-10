@@ -373,6 +373,7 @@ def _variable_def(
     initial_value_params: dict[str, float] | None = None,
 ) -> VariableDef:
     return VariableDef(
+        computed=False,
         bounds=None,
         id=name,
         semantic_type="custom",
@@ -506,28 +507,32 @@ class TestMeanCensusAdvisoryWiring:
 
     @staticmethod
     def _wide_bars(count: int):
-        from townlet.config.bars_v2_config import (
-            BarsV2Config,
-            MeterBoundsConfig,
-            MeterConfig,
-            MeterDepletionConfig,
-            MeterRecoveryConfig,
-        )
+        """``count`` meters, each a bounded agent variable in [0, 1] with no dynamics."""
+        from townlet.config.bars_v2_config import MeterDepletionConfig, MeterRecoveryConfig, ResolvedMeter
+        from townlet.config.variables_config import VariableDeclaration, VariablesConfig
 
-        return BarsV2Config(
-            version="1.0",
-            meters=[
-                MeterConfig(
-                    name=f"m{i}",
-                    initial=1.0,
-                    depletion=MeterDepletionConfig(passive=0.0, move=0.0, interact=0.0),
-                    recovery=MeterRecoveryConfig(natural=0.0),
-                    bounds=MeterBoundsConfig(min=0.0, max=1.0, lethal_min=False, lethal_max=False),
+        depletion = MeterDepletionConfig(passive=0.0, move=0.0, interact=0.0)
+        recovery = MeterRecoveryConfig(natural=0.0)
+        meters = tuple(ResolvedMeter(f"m{i}", 1.0, 0.0, 1.0, depletion, recovery, lethal_min=False, lethal_max=False) for i in range(count))
+        variables = VariablesConfig.model_construct(
+            declarations=[
+                VariableDeclaration(
+                    id=meter.name,
+                    scope="agent",
+                    type="scalar",
+                    lifetime="episode",
+                    semantic_type="custom",
+                    readable_by=["engine", "agent"],
+                    writable_by=["engine"],
+                    exposed_to=["agent"],
+                    initial_value=1.0,
+                    bounds=(0.0, 1.0),
+                    normalization={"kind": "minmax", "clip": True, "min": 0.0, "max": 1.0},
                 )
-                for i in range(count)
-            ],
-            cascades=[],
+                for meter in meters
+            ]
         )
+        return meters, variables
 
     @staticmethod
     def _token_set_mean_brain():
@@ -541,29 +546,13 @@ class TestMeanCensusAdvisoryWiring:
 
     def _build(self, l1_universe, bars, brain):
         from townlet.config.affordances_v2_config import AffordancesV2Config
-        from townlet.config.environment_config import MeterConfig as EnvironmentMeterConfig
 
-        environment = l1_universe.environment.model_copy(
-            update={
-                "environment": l1_universe.environment.environment.model_copy(
-                    update={
-                        "meters": [
-                            EnvironmentMeterConfig(
-                                name=meter.name,
-                                description=meter.name,
-                                range_type={"kind": "minmax", "clip": True},
-                            )
-                            for meter in bars.meters
-                        ]
-                    }
-                )
-            }
-        )
+        meters, variables = bars
         from townlet.universe.source_map import SourceMap
 
         compiler = ObservationCompiler()
         source_map = SourceMap()
-        meter_declarations = compiler.compile_meter_declarations(environment, bars, level_name="L1", source_map=source_map)
+        meter_declarations = compiler.compile_meter_declarations(meters, variables, level_name="L1", source_map=source_map)
         return compiler.build_token_spec(
             l1_universe.get_level(l1_universe.metadata.primary_level).substrate,
             meter_declarations,

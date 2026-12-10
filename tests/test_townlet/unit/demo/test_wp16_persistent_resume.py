@@ -38,6 +38,7 @@ def _variable(var_id: str, *, scope: str, lifetime: str, initial_value: float) -
         "lifetime": lifetime,
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial_value,
     }
 
@@ -76,7 +77,7 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
                     _advance("season", "1.0"),
                     _advance(EPISODE, "1.0"),
                     # Agent-shaped, so the per-agent rows genuinely differ from one another.
-                    _advance("standing", "0.25 + bar.energy * 0.0"),
+                    _advance("standing", "0.25 + energy * 0.0"),
                 ],
             }
         ],

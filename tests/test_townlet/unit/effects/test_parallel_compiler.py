@@ -13,11 +13,11 @@ def _modify(path: str, value_expr: str) -> CommandNode:
 
 def test_parallel_allows_disjoint_writes():
     """Parallel compiles when branches write different targets."""
-    branch1 = _modify("bar.a", "1.0")
-    branch2 = _modify("bar.b", "2.0")
+    branch1 = _modify("a", "1.0")
+    branch2 = _modify("b", "2.0")
     node = CommandNode(type=CommandType.PARALLEL, parallel_commands=[branch1, branch2])
 
-    schema = {"bar.a": "float", "bar.b": "float"}
+    schema = {"a": "float", "b": "float"}
     compiler = command_compiler(schema)
 
     compiled = compiler.compile_command(node)
@@ -26,11 +26,11 @@ def test_parallel_allows_disjoint_writes():
 
 def test_parallel_rejects_conflicting_writes():
     """Parallel rejects branches writing the same target."""
-    branch1 = _modify("bar.a", "1.0")
-    branch2 = _modify("bar.a", "2.0")
+    branch1 = _modify("a", "1.0")
+    branch2 = _modify("a", "2.0")
     node = CommandNode(type=CommandType.PARALLEL, parallel_commands=[branch1, branch2])
 
-    schema = {"bar.a": "float"}
+    schema = {"a": "float"}
     compiler = command_compiler(schema)
 
     with pytest.raises(TypeCheckError, match="same targets"):

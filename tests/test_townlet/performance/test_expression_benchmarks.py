@@ -23,7 +23,7 @@ class TestExpressionBenchmarks:
 
     def test_parse_simple_expression(self, benchmark, parser):
         """Benchmark parsing simple expression."""
-        expr = "bar.energy + 0.3"
+        expr = "energy + 0.3"
 
         result = benchmark(parser.parse, expr)
 
@@ -31,7 +31,7 @@ class TestExpressionBenchmarks:
 
     def test_evaluate_simple_expression(self, benchmark, parser):
         """Benchmark evaluating simple expression."""
-        expr = "bar.energy + 0.3"
+        expr = "energy + 0.3"
         ast = parser.parse(expr)
 
         bars = {"energy": torch.tensor([0.5, 0.6])}
@@ -51,7 +51,7 @@ class TestExpressionBenchmarks:
 
     def test_evaluate_complex_expression(self, benchmark, parser):
         """Benchmark evaluating complex expression."""
-        expr = "(bar.energy + 0.3) * (1.0 - bar.satiation)"
+        expr = "(energy + 0.3) * (1.0 - satiation)"
         ast = parser.parse(expr)
 
         bars = {
@@ -75,7 +75,7 @@ class TestExpressionBenchmarks:
 
     def test_batch_expression_evaluation(self, benchmark, parser):
         """Benchmark batch expression evaluation (100 agents)."""
-        expr = "bar.energy + 0.3"
+        expr = "energy + 0.3"
         ast = parser.parse(expr)
 
         batch_size = 100

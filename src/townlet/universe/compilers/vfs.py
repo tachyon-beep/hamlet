@@ -5,8 +5,6 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
-from townlet.config.bars_v2_config import BarsV2Config, MeterConfig
-from townlet.config.environment_config import EnvironmentConfig as EnvConfigV21
 from townlet.config.items_config import ItemsAppearanceConfig
 from townlet.config.variables_config import VariableDeclaration, VariablesConfig
 from townlet.universe.compiled import CompiledVFSProfiles
@@ -46,14 +44,25 @@ def _literal_tensor_default(mode: str, shape: list[int], *, var_id: str) -> list
 
 
 #: What a row the level declares but neither deploys nor names in the mapping holds: padding.
-#: Its affordance is never placed, its commands never run and its token is absent.
+#: Its affordance is never placed, its commands never run and its token is absent. A bounded
+#: variable's padding is this value held to its bounds, so every row starts inside them.
 UNDEPLOYED_AFFORDANCE_ROW = 0.0
 
 
-def per_affordance_rows(var_id: str, initial: Mapping[str, float], *, affordances: Sequence[str], deployed: Collection[str]) -> list[float]:
+def per_affordance_rows(
+    var_id: str,
+    initial: Mapping[str, float],
+    *,
+    affordances: Sequence[str],
+    deployed: Collection[str],
+    bounds: tuple[float, float] | None,
+) -> list[float]:
     """Lower a per-affordance initial value onto one level's affordance slots, in slot order.
 
     The compiler's semantic check has already refused a deployed affordance with no key."""
+    padding = UNDEPLOYED_AFFORDANCE_ROW
+    if bounds is not None:
+        padding = min(max(UNDEPLOYED_AFFORDANCE_ROW, bounds[0]), bounds[1])
     rows: list[float] = []
     for name in affordances:
         if name in initial:
@@ -61,7 +70,7 @@ def per_affordance_rows(var_id: str, initial: Mapping[str, float], *, affordance
         elif name in deployed:
             raise ValueError(f"Variable '{var_id}' names no initial value for deployed affordance '{name}'")
         else:
-            rows.append(UNDEPLOYED_AFFORDANCE_ROW)
+            rows.append(padding)
     return rows
 
 
@@ -77,27 +86,8 @@ def _engine_tick_variable_def() -> VariableDef:
         # float32 storage is integer-exact to 2^24; persistent-lifetime counters are
         # hamlet-0268336cd1's question, not this variable's contract.
         bounds=None,
+        computed=False,
         description="Engine-written step counter — the one temporal primitive (token-obs design ruling 6).",
-    )
-
-
-def meter_variable_def(meter: MeterConfig) -> VariableDef:
-    """One ``bars`` meter as registry state: an agent scalar carrying its declared bounds.
-
-    Its initial value is the bar's, re-initialised by every episode reset. It is not exposed
-    as a variable (the ``meter`` token carries it) and is still spelled ``bar.<name>``.
-    """
-    return VariableDef(
-        id=meter.name,
-        scope=VariableScope.AGENT,
-        type="scalar",
-        default=float(meter.initial),
-        lifetime="episode",
-        readable_by=["agent", "engine"],
-        writable_by=["engine"],
-        exposed_to=[],
-        bounds=(float(meter.bounds.min), float(meter.bounds.max)),
-        description=None,
     )
 
 
@@ -107,7 +97,6 @@ class VFSCompiler:
     def compile_profiles(
         self,
         config: VariablesConfig,
-        bar_schema: dict[str, str],
         checked: Mapping[str, Expr],
     ) -> CompiledVFSProfiles:
         """Lower one canonical roster into internal expression and item products."""
@@ -125,50 +114,41 @@ class VFSCompiler:
         return CompiledVFSProfiles(
             global_profile=(compiler.lower_profile(globals_, bound) if globals_ else None),
             agent_profile=(compiler.lower_profile(agents, bound) if agents else None),
-            item_profiles={
-                name: compiler.compile_item_profile(name, config.for_item_profile(name), bar_schema) for name in config.item_profiles
-            },
+            item_profiles={name: compiler.compile_item_profile(name, config.for_item_profile(name)) for name in config.item_profiles},
         )
 
-    @staticmethod
-    def meters_in_index_order(environment: EnvConfigV21, bars: BarsV2Config) -> tuple[MeterConfig, ...]:
-        """The level's meters in the compiled meter index order (the environment vocabulary's order).
-
-        Stage 3 refuses any disagreement between the two vocabularies, so every name has a bar.
-        """
-        by_name = {meter.name: meter for meter in bars.meters}
-        return tuple(by_name[meter.name] for meter in environment.environment.meters)
-
     def build_runtime_variables(
-        self, config: VariablesConfig, *, meters: Sequence[MeterConfig], affordances: Sequence[str], deployed: Collection[str]
+        self, config: VariablesConfig, *, meters: Sequence[str], affordances: Sequence[str], deployed: Collection[str]
     ) -> tuple[VariableDef, ...]:
-        """Lower each authored registry variable exactly once, with its declared static access policy.
+        """Lower each authored registry variable exactly once, in declaration order, with its declared static access policy.
 
-        ``meters`` are the level's ``bars`` meters in compiled meter-index order
-        (``meters_in_index_order``): each is registered as a bounded agent scalar, in that order,
-        ahead of the authored variables (``meter_variable_def``), so the agent state roster is the
-        meter index every positional consumer reads.
-        ``affordances`` is the level's affordance roster in slot order and ``deployed`` the ones
-        it deploys: a per-affordance initial value lowers onto the level's own rows."""
+        Declaration order is semantic: it orders the agent state roster (every stored agent scalar,
+        ``agent_state_roster``). ``meters`` are the level's meter ids (``resolve_meters``); a meter is
+        published by the ``meter`` token, not as a ``variable_element``, so its compiled definition
+        carries no exposure. ``affordances`` is the level's affordance roster in slot order and
+        ``deployed`` the ones it deploys: a per-affordance initial value lowers onto the level's own rows."""
+        meter_ids = frozenset(meters)
         return (
             _engine_tick_variable_def(),
-            *(meter_variable_def(meter) for meter in meters),
             *(
-                self._variable_to_definition(variable, affordances=affordances, deployed=deployed)
+                self._variable_to_definition(
+                    variable, affordances=affordances, deployed=deployed, exposed_to=() if variable.id in meter_ids else variable.exposed_to
+                )
                 for variable in config.declarations
                 if variable.scope != VariableScope.ITEM
             ),
         )
 
     def _variable_to_definition(
-        self, variable: VariableDeclaration, *, affordances: Sequence[str], deployed: Collection[str]
+        self, variable: VariableDeclaration, *, affordances: Sequence[str], deployed: Collection[str], exposed_to: Sequence[str]
     ) -> VariableDef:
+        """One declaration as a validated runtime definition; ``exposed_to`` is the exposure it is lowered with."""
         mode = variable.initial_value_mode
         params = variable.initial_value_params
         default = variable.initial_value
         if isinstance(default, dict):
-            default = per_affordance_rows(variable.id, default, affordances=affordances, deployed=deployed)
-        if variable.exposed_to and mode in _DETERMINISTIC_TENSOR_INITIALIZERS:
+            default = per_affordance_rows(variable.id, default, affordances=affordances, deployed=deployed, bounds=variable.bounds)
+        if exposed_to and mode in _DETERMINISTIC_TENSOR_INITIALIZERS:
             assert variable.shape is not None
             default = _literal_tensor_default(mode, variable.shape, var_id=variable.id)
             mode, params = None, None
@@ -185,9 +165,10 @@ class VFSCompiler:
             initial_value_mode=mode,
             initial_value_params=params,
             normalization=variable.normalization,
-            exposed_to=list(variable.exposed_to),
+            exposed_to=list(exposed_to),
             semantic_type=variable.semantic_type,
-            bounds=None,
+            bounds=variable.bounds,
+            computed=variable.expression is not None,
             description=variable.description,
         )
 

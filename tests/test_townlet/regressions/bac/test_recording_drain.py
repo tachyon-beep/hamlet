@@ -21,7 +21,7 @@ import msgpack
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.demo.database import DEMO_SCHEMA_VERSION, RECORDING_BINDING_KEY, DemoDatabase, inspect_recording_index
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
@@ -160,7 +160,7 @@ def _capture_args(step, done):
     return dict(
         step=step,
         positions=torch.tensor([step, 0]),
-        meters=torch.tensor([0.5] * 8),
+        state=torch.tensor([0.5] * 8),
         action=0,
         reward=1.0,
         extrinsic_reward=0.5,
@@ -194,7 +194,8 @@ def _metadata(episode):
         timestamp=1.0,
         affordance_layout={},
         substrate=make_recording_grid([8, 8]),
-        meter_names=TEST_METER_NAMES,
+        state_names=TEST_METER_NAMES,
+        state_bounds=TEST_METER_BOUNDS,
         affordance_visits={},
         custom_action_uses={},
     )

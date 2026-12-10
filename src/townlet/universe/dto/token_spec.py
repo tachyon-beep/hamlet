@@ -33,6 +33,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, Literal, get_args
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.bars_v2_config import METER_NORMALIZATION_KINDS
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.config.stratum_config import MAX_POSITION_RANK
@@ -225,13 +226,8 @@ DESCRIPTOR_BLOCK_WIDTH: Final[int] = len(DESCRIPTOR_BLOCK_FEATURES)
 # --------------------------------------------------------------------------- payload schemas
 
 #: The meter surface is deliberately narrower than the general VFS vocabulary: every
-#: member is bounded and fits VALUE_BLOCK_WIDTH.
-METER_NORMALIZATION_KIND_VOCABULARY: Final[tuple[str, ...]] = (
-    "minmax",
-    "log_scaled",
-    "cyclical_sin_cos",
-    "binary",
-)
+#: member is bounded and fits VALUE_BLOCK_WIDTH (``METER_NORMALIZATION_KINDS``, one vocabulary).
+METER_NORMALIZATION_KIND_VOCABULARY: Final[tuple[str, ...]] = METER_NORMALIZATION_KINDS
 
 #: Meter declared-parameter signature (spec §1 "identity = declared payload, applied
 #: recursively"): what an affordance effect entry carries for its TARGET, and what the meter
@@ -517,33 +513,37 @@ class MeterDeclaration:
     def subject(self) -> TokenSubject:
         return TokenSubject("meter", self.name, None)
 
+    @property
+    def variable_subject(self) -> TokenSubject:
+        """The meter's variable declaration, which owns its initial value, bounds and normalization."""
+        return TokenSubject("variable", self.name, None)
+
     def __post_init__(self) -> None:
+        # The bars entry owns the dynamics; the variable declaration owns the state. Each refusal
+        # names the declaration that has to change.
         try:
-            self._check_declaration()
+            self._check_dynamics()
+        except ValueError as exc:
+            raise TokenSpecRefusalError(ErrorCode.TOKEN_SPEC, self.subject, str(exc), related=None) from exc
+        try:
+            self._check_state()
         except TokenSpecRefusalError:
             raise
         except ValueError as exc:
-            raise TokenSpecRefusalError(ErrorCode.TOKEN_SPEC, self.subject, str(exc), related=None) from exc
+            raise TokenSpecRefusalError(ErrorCode.TOKEN_SPEC, self.variable_subject, str(exc), related=None) from exc
 
-    def _check_declaration(self) -> None:
-        authored_values = {
-            "initial": self.initial,
-            "min": self.min,
-            "max": self.max,
-            "passive_depletion": self.passive_depletion,
-            "move_depletion": self.move_depletion,
-            "interact_depletion": self.interact_depletion,
-            "natural_recovery": self.natural_recovery,
-        }
+    def _check_dynamics(self) -> None:
         for field_name, value in (
-            ("initial", self.initial),
-            ("min", self.min),
-            ("max", self.max),
             ("passive_depletion", self.passive_depletion),
             ("move_depletion", self.move_depletion),
             ("interact_depletion", self.interact_depletion),
             ("natural_recovery", self.natural_recovery),
         ):
+            object.__setattr__(self, field_name, require_float32(value, field=f"Meter '{self.name}' {field_name}"))
+
+    def _check_state(self) -> None:
+        authored_values = {"initial": self.initial, "min": self.min, "max": self.max}
+        for field_name, value in authored_values.items():
             runtime_value = require_float32(value, field=f"Meter '{self.name}' {field_name}")
             object.__setattr__(self, field_name, runtime_value)
 
@@ -562,7 +562,7 @@ class MeterDeclaration:
                 f"to a bound in float32: {authored_values['initial']!r} -> {initial!r}"
             )
 
-        spec = require_exposure_normalization(self.subject, self.normalization)
+        spec = require_exposure_normalization(self.variable_subject, self.normalization)
         if spec.kind not in METER_NORMALIZATION_KIND_VOCABULARY:
             raise ValueError(
                 f"Meter '{self.name}': normalization kind {spec.kind!r} is not in the bounded "
@@ -580,7 +580,7 @@ class MeterDeclaration:
             if normalized_min != self.min or normalized_max != self.max:
                 raise ValueError(
                     f"Meter '{self.name}': normalization bounds ({spec.min}, {spec.max}) do not match "
-                    f"the declared bars bounds ({self.min}, {self.max})"
+                    f"its declared bounds ({self.min}, {self.max})"
                 )
         elif spec.kind == "cyclical_sin_cos":
             assert spec.period is not None
@@ -2005,6 +2005,7 @@ def affordance_meter_writes(
     commands_by_hook: Mapping[str, Sequence[CommandNode]],
     read_effect: EffectCommandReader,
     read_value: MeterExpressionReader,
+    meters: frozenset[str],
 ) -> tuple[AffordanceMeterWrite, ...]:
     try:
         return extract_affordance_meter_writes(
@@ -2013,6 +2014,7 @@ def affordance_meter_writes(
             effect_catalog=compiled_effect_catalog,
             read_effect=read_effect,
             read_value=read_value,
+            meters=meters,
         )
     except AffordanceIdentityError as exc:
         raise TokenSpecRefusalError(

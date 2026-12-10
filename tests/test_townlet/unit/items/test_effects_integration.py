@@ -18,8 +18,7 @@ def test_item_interactions_are_compiled():
 
     # The namespace by item profile, as Namespace.of_registry builds it from the compiled roster
     namespace = Namespace(
-        variables=[("has_food", "agent", "bool", ())],
-        meters=["energy", "health", "money"],
+        variables=[("has_food", "agent", "bool", ()), *((meter, "agent", "scalar", ()) for meter in ("energy", "health", "money"))],
         item_profiles={"food": {"freshness": "scalar"}, "medical": {"durability": "scalar"}, "currency": {}},
     )
 
@@ -38,12 +37,12 @@ def test_item_interactions_are_compiled():
     assert coin_type.compiled_on_pickup is not None, "on_pickup not compiled"
     assert len(coin_type.compiled_on_pickup) == 1
     assert coin_type.compiled_on_pickup[0].type == CommandType.MODIFY
-    assert coin_type.compiled_on_pickup[0].path == "bar.money"
+    assert coin_type.compiled_on_pickup[0].path == "money"
     assert coin_type.compiled_on_pickup[0].value_ast is not None, "AST not compiled"
 
     # Verify apple on_use commands compiled
     apple_type = next(t for t in manager.compiled_item_types if t.id == "apple")
     assert apple_type.compiled_on_use is not None
     assert len(apple_type.compiled_on_use) == 1
-    assert apple_type.compiled_on_use[0].path == "bar.energy"
+    assert apple_type.compiled_on_use[0].path == "energy"
     assert apple_type.compiled_on_use[0].value_ast is not None

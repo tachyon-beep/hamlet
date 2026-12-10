@@ -1494,7 +1494,7 @@ class VectorizedPopulation(PopulationManager):
             completion.survival_time,
         )
         digest = hashlib.sha256(repr(scalars).encode("utf-8"))
-        for reading in (completion.final_observation, completion.final_meters):
+        for reading in (completion.final_observation, completion.final_state):
             digest.update(str((reading.dtype, tuple(reading.shape))).encode("utf-8"))
             digest.update(reading.detach().cpu().contiguous().numpy().tobytes())
         return digest.hexdigest()
@@ -1893,7 +1893,7 @@ class VectorizedPopulation(PopulationManager):
             reason=reason,
             survival_time=survival_time,
             final_observation=self.current_obs[agent_idx].detach().cpu().clone(),
-            final_meters=self.env.vfs_registry.agent_state()[agent_idx].detach().cpu().clone(),
+            final_state=self.env.vfs_registry.agent_state()[agent_idx].detach().cpu().clone(),
             terminal=terminal,
             terminal_outcome=terminal_outcome,
         )

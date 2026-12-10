@@ -188,7 +188,7 @@ def test_run_finishes_only_the_confirmed_prefix(tmp_path, config_pack_factory, m
     for lane, outcome in enumerate(runner.episode_termination):
         assert (outcome.batch_episode, outcome.agent_idx, outcome.survival_time, outcome.reason) == (0, lane, 1, reason)
         assert outcome.world_id == f"failure-test-world-{lane}"
-        torch.testing.assert_close(outcome.final_meters, meters[0][lane])
+        torch.testing.assert_close(outcome.final_state, meters[0][lane])
 
     observed_status, metrics, rows = _read_outputs(runner)
     assert observed_status == status
@@ -339,7 +339,7 @@ def test_run_keeps_a_previously_terminal_lane_when_a_peer_fails(tmp_path, config
     ((completion, event),) = natural
     assert runner.episode_termination[terminal_lane].reason == completion.reason
     assert runner.episode_termination[1 - terminal_lane].reason == "failure"
-    torch.testing.assert_close(runner.episode_termination[terminal_lane].final_meters, completion.final_meters)
+    torch.testing.assert_close(runner.episode_termination[terminal_lane].final_state, completion.final_state)
     assert runner.population.clock_ledger.completed_batch_episodes == 0
     status, metrics, rows = _read_outputs(runner)
     expected_recording_reason = completion.reason if terminal_lane == 0 else "failure"
@@ -474,7 +474,7 @@ def test_healthy_budget_endings_survive_later_run_failure(tmp_path, config_pack_
         assert ending.agent_idx == event.outcome.agent_idx
         assert ending.reason == event.outcome.reason
         assert ending.survival_time == event.outcome.survival_time == steps[ending.agent_idx]
-        torch.testing.assert_close(ending.final_meters, event.outcome.final_meters)
+        torch.testing.assert_close(ending.final_state, event.outcome.final_state)
         torch.testing.assert_close(ending.final_observation, event.outcome.final_observation)
 
     status, metrics, rows = _read_outputs(runner)

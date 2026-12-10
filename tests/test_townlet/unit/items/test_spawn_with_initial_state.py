@@ -33,6 +33,7 @@ def test_spawn_item_with_initial_state():
         profile_name="weapon",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="durability",
@@ -44,6 +45,7 @@ def test_spawn_item_with_initial_state():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="quality",
@@ -127,6 +129,7 @@ def test_spawn_item_without_initial_state_uses_defaults():
         profile_name="weapon",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="durability",

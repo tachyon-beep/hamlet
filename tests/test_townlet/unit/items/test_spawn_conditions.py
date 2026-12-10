@@ -41,14 +41,14 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
-                "when": "bar.energy > 0.5",
+                "when": "energy > 0.5",
                 "schedule": None,
             }
         ]
     )
 
     rule = appearance.items[0]
-    _compile_when(rule, {"bar.energy": "float"})
+    _compile_when(rule, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
     registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
@@ -80,13 +80,13 @@ def test_process_respawns_respects_condition() -> None:
                 "spawn_count": 1,
                 "schedule": {"type": "periodic", "period": 1},
                 "placement": {"mode": "random"},
-                "when": "bar.energy > 0.5",
+                "when": "energy > 0.5",
             }
         ]
     )
 
     rule = appearance.items[0]
-    _compile_when(rule, {"bar.energy": "float"})
+    _compile_when(rule, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
     registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
@@ -127,7 +127,7 @@ def test_vfs_condition_gates_spawn() -> None:
     )
 
     rule = appearance.items[0]
-    _compile_when(rule, {"is_raining": "bool", "bar.energy": "float"})
+    _compile_when(rule, {"is_raining": "bool", "energy": "float"})
 
     class _DummyProfile:
         variables: tuple = ()
@@ -136,6 +136,7 @@ def test_vfs_condition_gates_spawn() -> None:
         variables=[
             meter_def("energy"),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="is_raining",
                 scope=VariableScope.GLOBAL,
@@ -189,7 +190,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
     )
 
     rule = appearance.items[0]
-    _compile_when(rule, {"is_raining": "bool", "tick": "float", "bar.energy": "float"})
+    _compile_when(rule, {"is_raining": "bool", "tick": "float", "energy": "float"})
 
     class _DummyProfile:
         variables: tuple = ()
@@ -198,6 +199,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
         variables=[
             meter_def("energy"),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="is_raining",
                 scope=VariableScope.GLOBAL,
@@ -208,6 +210,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
                 default=False,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="tick",
                 scope=VariableScope.GLOBAL,
@@ -255,14 +258,14 @@ def test_comparison_variants_evaluate_per_world() -> None:
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
-                "when": "bar.energy >= 0.5",
+                "when": "energy >= 0.5",
                 "schedule": None,
             }
         ]
     )
 
     rule = appearance.items[0]
-    _compile_when(rule, {"bar.energy": "float"})
+    _compile_when(rule, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
     registry, _ = meter_registry({"energy": torch.zeros(2)}, items_per_world=5, item_profiles={"food": _NoItemState()})
@@ -292,7 +295,7 @@ def test_unknown_symbol_rejected_at_compile_time() -> None:
     )
 
     with pytest.raises(TypeCheckError):
-        _compile_when(rule, {"bar.energy": "float"})
+        _compile_when(rule, {"energy": "float"})
 
 
 def test_missing_ast_raises_runtime_error() -> None:
@@ -303,7 +306,7 @@ def test_missing_ast_raises_runtime_error() -> None:
                 item_type="apple",
                 spawn_count=1,
                 placement={"mode": "random"},
-                when="bar.energy > 0.5",
+                when="energy > 0.5",
                 schedule=None,
             )
         ]
@@ -342,7 +345,7 @@ def test_equality_and_inequality_operators() -> None:
         ]
     )
     rule_eq = appearance_eq.items[0]
-    _compile_when(rule_eq, {"mode": "float", "bar.energy": "float"})
+    _compile_when(rule_eq, {"mode": "float", "energy": "float"})
 
     class _DummyProfile:
         variables: tuple = ()
@@ -351,6 +354,7 @@ def test_equality_and_inequality_operators() -> None:
         variables=[
             meter_def("energy"),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="mode",
                 scope=VariableScope.GLOBAL,
@@ -401,7 +405,7 @@ def test_equality_and_inequality_operators() -> None:
         ]
     )
     rule_neq = appearance_neq.items[0]
-    _compile_when(rule_neq, {"mode": "float", "bar.energy": "float"})
+    _compile_when(rule_neq, {"mode": "float", "energy": "float"})
 
     # mode=0 -> no spawn
     registry._storage["mode"] = torch.tensor([0])
@@ -431,7 +435,7 @@ def test_or_and_not_boolean_operators() -> None:
         ]
     )
     rule_or = appearance_or.items[0]
-    _compile_when(rule_or, {"is_day": "bool", "is_special": "bool", "bar.energy": "float"})
+    _compile_when(rule_or, {"is_day": "bool", "is_special": "bool", "energy": "float"})
 
     class _DummyProfile:
         variables: tuple = ()
@@ -440,6 +444,7 @@ def test_or_and_not_boolean_operators() -> None:
         variables=[
             meter_def("energy"),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="is_day",
                 scope=VariableScope.GLOBAL,
@@ -450,6 +455,7 @@ def test_or_and_not_boolean_operators() -> None:
                 default=False,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="is_special",
                 scope=VariableScope.GLOBAL,
@@ -501,7 +507,7 @@ def test_or_and_not_boolean_operators() -> None:
         ]
     )
     rule_not = appearance_not.items[0]
-    _compile_when(rule_not, {"is_day": "bool", "bar.energy": "float"})
+    _compile_when(rule_not, {"is_day": "bool", "energy": "float"})
 
     # is_day=True -> no spawn (because NOT)
     registry._storage["is_day"] = torch.tensor([True])
@@ -525,13 +531,13 @@ def test_less_than_operators() -> None:
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
-                "when": "bar.energy < 0.3",
+                "when": "energy < 0.3",
                 "schedule": None,
             }
         ]
     )
     rule_lt = appearance_lt.items[0]
-    _compile_when(rule_lt, {"bar.energy": "float"})
+    _compile_when(rule_lt, {"energy": "float"})
 
     # Spawn predicates read the energy meter from registry state.
     registry, _ = meter_registry({"energy": torch.zeros(1)}, items_per_world=5, item_profiles={"food": _NoItemState()})
@@ -562,13 +568,13 @@ def test_less_than_operators() -> None:
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
-                "when": "bar.energy <= 0.3",
+                "when": "energy <= 0.3",
                 "schedule": None,
             }
         ]
     )
     rule_lte = appearance_lte.items[0]
-    _compile_when(rule_lte, {"bar.energy": "float"})
+    _compile_when(rule_lte, {"energy": "float"})
 
     # Equal to threshold -> spawn
     registry.set("energy", torch.tensor([0.3]), writer="engine")

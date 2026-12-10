@@ -116,9 +116,7 @@ def test_tick_compiles_in_an_effect_and_reads_the_engine_tick(tmp_path: Path) ->
 
 def test_distance_to_affordance_evaluates_per_agent_in_an_effect(tmp_path: Path) -> None:
     """FOOD is at (3, 3) on a manhattan grid: agents at distance 6, 0 and 2 lose 0.01 per cell."""
-    effect = _effect(
-        "pull", scope="agent", on_tick=[{"modify": "bar.health", "value": 'bar.health - 0.01 * distance_to_affordance("FOOD")'}]
-    )
+    effect = _effect("pull", scope="agent", on_tick=[{"modify": "health", "value": 'health - 0.01 * distance_to_affordance("FOOD")'}])
     env, step = _env(_pack(tmp_path, effect), num_agents=3)
     walk_to_positions(env, step, torch.tensor([[0, 0], [3, 3], [1, 3]], dtype=env.positions.dtype))
     health = env.meter_name_to_index["health"]
@@ -136,7 +134,7 @@ def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:
     effect = _effect(
         "near_food",
         scope="agent",
-        on_tick=[{"modify": "bar.health", "value": 'bar.health - (if in_range("FOOD", 2.0) then 0.1 else 0.0)'}],
+        on_tick=[{"modify": "health", "value": 'health - (if in_range("FOOD", 2.0) then 0.1 else 0.0)'}],
     )
     env, step = _env(_pack(tmp_path, effect), num_agents=2)
     walk_to_positions(env, step, torch.tensor([[0, 0], [3, 2]], dtype=env.positions.dtype))
@@ -153,25 +151,25 @@ def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:
 # -- probe_d.py Z: temporal history refuses at compile ------------------------------------
 
 
-@pytest.mark.parametrize("expression", ["bar.health - 0.1 * lag(bar.energy, 1)", "bar.health - 0.001 * delta(bar.energy)"])
+@pytest.mark.parametrize("expression", ["health - 0.1 * lag(energy, 1)", "health - 0.001 * delta(energy)"])
 def test_history_functions_refuse_at_compile_in_an_effect(tmp_path: Path, expression: str) -> None:
-    pack = _pack(tmp_path, _effect("hist", scope="agent", on_tick=[{"modify": "bar.health", "value": expression}]))
+    pack = _pack(tmp_path, _effect("hist", scope="agent", on_tick=[{"modify": "health", "value": expression}]))
 
     with pytest.raises(CompilationError, match="which an effect pipeline does not carry"):
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
 def test_history_refusal_reaches_nested_expressions_and_bodies() -> None:
-    schema = {"bar.health": "float", "bar.energy": "float"}
+    schema = {"health": "float", "energy": "float"}
     nested = CommandNode(
         type=CommandType.MODIFY,
-        path="bar.health",
-        value_expr="if bar.health > 0.5 then clamp(ema(bar.energy, 0.5), 0.0, 1.0) else 0.0",
+        path="health",
+        value_expr="if health > 0.5 then clamp(ema(energy, 0.5), 0.0, 1.0) else 0.0",
     )
     in_body = CommandNode(
         type=CommandType.FOR_EACH,
         collection="all_agents",
-        body=[CommandNode(type=CommandType.MODIFY, path="bar.health", value_expr="bar.health - delta(bar.energy)")],
+        body=[CommandNode(type=CommandType.MODIFY, path="health", value_expr="health - delta(energy)")],
     )
 
     for node in (nested, in_body):

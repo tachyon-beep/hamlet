@@ -5,6 +5,42 @@ variables:
   - medical
   - currency
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical energy
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Physical health
+  - id: money
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.0
+    bounds: [0.0, 100.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
+    description: Currency
   - id: position
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -13,10 +49,9 @@ variables:
     lifetime: tick
     semantic_type: custom
     exposed_to: []
-    initial_value:
-    - 0.0
-    - 0.0
+    initial_value: [0.0, 0.0]
     description: Normalized agent position in [0, 1]^2 range
+    bounds: null
   - id: has_food
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -27,6 +62,7 @@ variables:
     exposed_to: []
     initial_value: false
     description: Agent has picked up food (set by on_pickup Effects)
+    bounds: null
   - id: freshness
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -37,6 +73,7 @@ variables:
     exposed_to: []
     profile: food
     initial_value: 100.0
+    bounds: null
   - id: durability
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -44,15 +81,11 @@ variables:
     type: scalar
     lifetime: episode
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
     profile: medical
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 100.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
     initial_value: 100.0
+    bounds: null
   - id: condition
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -64,6 +97,7 @@ variables:
     profile: food
     initial_value: 100.0
     description: Wear state every item profile declares, so an item-scoped effect (whose item is chosen at run time) can read it
+    bounds: null
   - id: condition
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -75,6 +109,7 @@ variables:
     profile: medical
     initial_value: 100.0
     description: Wear state every item profile declares, so an item-scoped effect (whose item is chosen at run time) can read it
+    bounds: null
   - id: condition
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -86,3 +121,4 @@ variables:
     profile: currency
     initial_value: 100.0
     description: Wear state every item profile declares, so an item-scoped effect (whose item is chosen at run time) can read it
+    bounds: null

@@ -186,11 +186,16 @@ items_appearance:
 ### Items Catalog Schema
 
 ```yaml
+# doc-guard: skip
 items:
   version: "1.0"
 
   item_types:
     - id: "apple"
+      name: "Apple"
+      icon: "🍎"
+      tags: [food]
+      exclusive: true
       vfs_profile: "food"
       description: "Restores energy when consumed"
       duration: null        # Permanent (doesn't expire)
@@ -198,11 +203,15 @@ items:
       interactions:
         on_pickup: []
         on_use:
-          - modify: "bar.energy"
-            value: "bar.energy + 0.3"
+          - modify: "energy"
+            value: "energy + 0.3"
         on_drop: []
 
     - id: "medkit"
+      name: "Medkit"
+      icon: "💊"
+      tags: [medical]
+      exclusive: true
       vfs_profile: "medical"
       description: "Restores health, degrades with use"
       duration: 100         # Despawns after 100 ticks
@@ -210,8 +219,8 @@ items:
       interactions:
         on_pickup: []
         on_use:
-          - modify: "bar.health"
-            value: "bar.health + 0.5"
+          - modify: "health"
+            value: "health + 0.5"
           - modify: "item.durability"
             value: "item.durability - 10"
         on_drop: []
@@ -291,7 +300,7 @@ items_appearance:
 | `spawn_count` | int | yes | Number to spawn at level start (0 = don't spawn). A `scripted` rule must declare `0`: its script places its items |
 | `placement` | object | yes | Where items go; one of the placement modes below |
 | `schedule` | object \| null | yes | When items respawn; one of the schedule modes below, or `null` for the level-start batch only. A `scripted` rule must declare `null`: its script is its timing |
-| `when` | string \| null | no (null) | Boolean expression gating spawn (e.g., `bar.energy > 0.5`) |
+| `when` | string \| null | no (null) | Boolean expression gating spawn (e.g., `energy > 0.5`) |
 | `max_total` | int \| null | no (null) | Maximum total spawns for this rule (caps all attempts) |
 
 Each placement `mode` and schedule `type` carries **exactly** its own fields, all required.
@@ -346,30 +355,33 @@ wrap uses the shortest per-axis displacement, so items within reach across a sea
 ### Spawn Condition Examples
 
 ```yaml
-# Weather-dependent spawn
-items:
+# doc-guard: skip
+items_appearance:
+  version: "1.0"
+  items:
+  # Weather-dependent spawn
   - item_type: "rain_boots"
     spawn_count: 2
     placement: {mode: random}
     schedule: {type: periodic, period: 50}
     when: "is_raining"
 
-# Time-gated spawn: the engine clock is the global variable `tick`
+  # Time-gated spawn: the engine clock is `tick`
   - item_type: "night_flower"
     spawn_count: 1
     placement: {mode: random}
     schedule: null
     when: "tick % 1000 > 500"  # Only after halfway through the day
 
-# State-based gate with boolean logic
+  # State-based gate with boolean logic
   - item_type: "health_potion"
     spawn_count: 3
     placement: {mode: random}
     schedule: {type: periodic, period: 25}
-    when: "(bar.energy < 0.4) and danger_level >= 3"
+    when: "(energy < 0.4) and danger_level >= 3"
 ```
 
-Supported symbols (one spelling per reference, VFS round-2 S5): `bar.<meter>`, and the bare id of every global- or agent-scope registry variable, including the engine clock `tick`. There is no `temporal.*` namespace; `env.*`, `vfs.<id>`, `agent.vfs.<id>` and a bare meter name are refused at compile with the spelling to write; derive an hour or a season as a declared global expression variable and read it by its bare id. A pure expression variable a predicate reads is inlined, so the predicate sees it evaluated on the current state; a context-bound `tick`-lifetime one (its expression calls a history operator) refuses, because tick state resets before spawns run. A history operator (`lag`, `delta`, ...) in a predicate refuses at compile: a spawn keeps no history. An agent-scope read is the value of the world's own agent (world `w` holds agent `w`), so each world spawns or not on its own values. Predicates evaluate after the instant's expressions (at `reset()` and on every respawn), so an expression variable reads its evaluated value, never its declared literal. All standard comparison operators and boolean logic (`and`, `or`, `not`) are available via the expression language.
+Supported symbols (one spelling per reference): the bare id of every global- or agent-scope registry variable (meters included), and the engine clock `tick`. There is no `temporal.*` namespace; `bar.<id>`, `env.*`, `vfs.<id>` and `agent.vfs.<id>` are refused at compile with the spelling to write; derive an hour or a season as a declared global expression variable and read it by its bare id. A pure expression variable a predicate reads is inlined, so the predicate sees it evaluated on the current state; a context-bound `tick`-lifetime one (its expression calls a history operator) refuses, because tick state resets before spawns run. A history operator (`lag`, `delta`, ...) in a predicate refuses at compile: a spawn keeps no history. An agent-scope read is the value of the world's own agent (world `w` holds agent `w`), so each world spawns or not on its own values. Predicates evaluate after the instant's expressions (at `reset()` and on every respawn), so an expression variable reads its evaluated value, never its declared literal. All standard comparison operators and boolean logic (`and`, `or`, `not`) are available via the expression language.
 
 ### Advanced Spawn Rules Examples
 
@@ -459,16 +471,24 @@ Notes:
 
 **Catalog** (`configs/my_experiment/items.yaml`):
 ```yaml
+# doc-guard: skip
 items:
   version: "1.0"
   item_types:
     - id: "apple"
+      name: "Apple"
+      icon: "🍎"
+      tags: [food]
+      exclusive: true
       vfs_profile: "food"
       interactions:
+        on_pickup: []
         on_use:
-          - modify: "bar.energy"
-            value: "bar.energy + 0.3"
-  # ... other settings
+          - modify: "energy"
+            value: "energy + 0.3"
+        on_drop: []
+  max_items_per_agent: 3
+  max_items_in_world: 10
 ```
 
 **L0 Appearance** (`configs/my_experiment/levels/L0_minimal/items.yaml`):
@@ -520,9 +540,9 @@ All item interactions use Effects command language. Commands are compiled at Uni
 
 ### Context Mapping
 
-An item interaction has two entities: the world's agent (S1: one per world) and the item.
+An item interaction has two entities: the world's agent (per-world isolation: one per world) and the item.
 
-- The agent: meters as `bar.<name>`, agent and global variables by bare id
+- The agent: agent and global variables (meters included) by bare id
 - The item: its state as `item.<name>`, from its item type's `vfs_profile` only (a name another
   profile declares refuses at compile, naming the profiles that declare it)
 - `target.`/`self.` qualifiers and `vfs.` prefixes are refused at compile, naming the spelling to write
@@ -533,8 +553,9 @@ Items support all Effects commands:
 
 **modify**: Mutate bar or VFS variable
 ```yaml
-- modify: "bar.energy"
-  value: "bar.energy + 0.3"
+# doc-guard: skip
+- modify: "energy"
+  value: "energy + 0.3"
 
 - modify: "item.durability"
   value: "item.durability - 10"
@@ -565,15 +586,15 @@ at the command's `file:line`, naming the one to write. `for_each: inventory_item
 
 **if**: Conditional execution
 ```yaml
-- if:
-    condition: "item.durability > 0"
-    then:
-      - modify: "bar.health"
-        value: "bar.health + 0.5"
-    else:
-      - spawn_effect: "broken_item"
-        target: "target"   # the acting agent
-        intensity: 1.0
+# doc-guard: skip
+- if: "item.durability > 0"
+  then:
+    - modify: "health"
+      value: "health + 0.5"
+  else:
+    - spawn_effect: "broken_item"
+      target: "target"   # the acting agent
+      intensity: 1.0
 ```
 
 See `docs/config-schemas/effects.md` for complete Effects command reference.
@@ -589,6 +610,7 @@ Items use VFS profiles to store persistent state. Each item instance has a uniqu
 **Scope**: Pack-scope [canonical variable declaration](variables.md).
 
 ```yaml
+# doc-guard: skip
 variables:
   version: '1.0'
   item_profiles: [durable]
@@ -599,7 +621,10 @@ variables:
     type: scalar
     lifetime: episode
     semantic_type: custom
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 100.0
+    bounds: [0.0, 100.0]             # a stored numeric scalar of any scope may be bounded
     exposed_to: [agent]
     normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
 ```
@@ -613,12 +638,13 @@ variable model as registry state.
 
 **In item interactions** (on_pickup, on_use, on_drop):
 ```yaml
+# doc-guard: skip
 # Read item state
-- if:
-    condition: "item.durability > 0"
-    then:
-      - modify: "bar.health"
-        value: "bar.health + 0.5"
+- if: "item.durability > 0"
+  then:
+    - modify: "health"
+      value: "health + 0.5"
+  else: []
 
 # Modify item state
 - modify: "item.durability"
@@ -801,7 +827,12 @@ When inventory full, GET action fails:
 
 **Catalog**:
 ```yaml
+# doc-guard: skip
 - id: "apple"
+  name: "Apple"
+  icon: "🍎"
+  tags: [food]
+  exclusive: true
   vfs_profile: "food"
   description: "Fresh apple, restores energy"
   duration: null        # Permanent until consumed
@@ -809,10 +840,9 @@ When inventory full, GET action fails:
   interactions:
     on_pickup: []       # No effect on pickup
     on_use:
-      - modify: "bar.energy"
-        value: "bar.energy + 0.3"
-      # Note: To actually remove from inventory, need custom consume logic
-      # Phase 1-3: Items remain in inventory after use
+      - modify: "energy"
+        value: "energy + 0.3"
+      # The item stays in the inventory after use; no command removes it
     on_drop: []
 ```
 
@@ -826,6 +856,7 @@ When inventory full, GET action fails:
 
 **Canonical item state** (within the `variables` declaration):
 ```yaml
+# doc-guard: skip
 item_profiles: [food]
 declarations:
   - id: freshness
@@ -834,7 +865,10 @@ declarations:
     type: scalar
     lifetime: episode
     semantic_type: custom
+    readable_by: [engine, agent]
+    writable_by: [engine]
     initial_value: 1.0
+    bounds: [0.0, 1.0]
     exposed_to: []
     description: "Food freshness (1.0 = fresh, 0.0 = spoiled)"
 ```
@@ -845,7 +879,12 @@ declarations:
 
 **Catalog**:
 ```yaml
+# doc-guard: skip
 - id: "torch"
+  name: "Torch"
+  icon: "🔥"
+  tags: [tool]
+  exclusive: true
   vfs_profile: "durable"
   description: "Light source, degrades with use"
   duration: 200         # Burns out after 200 ticks
@@ -855,15 +894,15 @@ declarations:
     on_use:
       - modify: "item.durability"
         value: "item.durability - 5"
-      - modify: "bar.mood"
-        value: "bar.mood + 0.1"  # Light improves mood
-      - if:
-          condition: "item.durability <= 0"
-          then:
-            # sibling-key grammar: no `duration` key on CommandConfig
-            - spawn_effect: "darkness"
-              target: "target"   # the acting agent
-              intensity: 1.0
+      - modify: "mood"
+        value: "mood + 0.1"  # Light improves mood
+      - if: "item.durability <= 0"
+        then:
+          # sibling-key grammar: no `duration` key on CommandConfig
+          - spawn_effect: "darkness"
+            target: "target"   # the acting agent
+            intensity: 1.0
+        else: []
     on_drop: []
 ```
 
@@ -895,15 +934,20 @@ item_profiles:
 
 **Catalog**:
 ```yaml
+# doc-guard: skip
 - id: "coin"
+  name: "Coin"
+  icon: "🪙"
+  tags: [currency]
+  exclusive: true
   vfs_profile: "currency"
   description: "Gold coin, adds money on pickup"
   duration: null        # Permanent
   cooldown: null
   interactions:
     on_pickup:
-      - modify: "bar.money"
-        value: "bar.money + 0.1"  # Add 10 currency units
+      - modify: "money"
+        value: "money + 0.1"  # Add 10 currency units
     on_use: []          # No use action (consumed on pickup)
     on_drop: []
 ```
@@ -932,7 +976,12 @@ item_profiles:
 
 **Catalog**:
 ```yaml
+# doc-guard: skip
 - id: "medkit"
+  name: "Medkit"
+  icon: "💊"
+  tags: [medical]
+  exclusive: true
   vfs_profile: "medical"
   description: "Medical kit with limited charges"
   duration: 100         # Expires after 100 ticks
@@ -940,18 +989,17 @@ item_profiles:
   interactions:
     on_pickup: []
     on_use:
-      - if:
-          condition: "item.charges > 0"
-          then:
-            - modify: "bar.health"
-              value: "bar.health + 0.5"
-            - modify: "item.charges"
-              value: "item.charges - 1"
-          else:
-            # sibling-key grammar: no `duration` key on CommandConfig
-            - spawn_effect: "empty_medkit"
-              target: "target"   # the acting agent
-              intensity: 1.0
+      - if: "item.charges > 0"
+        then:
+          - modify: "health"
+            value: "health + 0.5"
+          - modify: "item.charges"
+            value: "item.charges - 1"
+        else:
+          # sibling-key grammar: no `duration` key on CommandConfig
+          - spawn_effect: "empty_medkit"
+            target: "target"   # the acting agent
+            intensity: 1.0
     on_drop: []
 ```
 
@@ -983,7 +1031,12 @@ item_profiles:
 
 **Catalog**:
 ```yaml
+# doc-guard: skip
 - id: "fresh_bread"
+  name: "Fresh bread"
+  icon: "🍞"
+  tags: [food]
+  exclusive: true
   vfs_profile: "perishable"
   description: "Fresh bread, spoils over time"
   duration: 50          # Spoils after 50 ticks
@@ -991,18 +1044,17 @@ item_profiles:
   interactions:
     on_pickup: []
     on_use:
-      - if:
-          condition: "item.freshness > 0.5"
-          then:
-            - modify: "bar.satiation"
-              value: "bar.satiation + 0.4"
-            - modify: "bar.mood"
-              value: "bar.mood + 0.1"  # Fresh bread tastes good
-          else:
-            - modify: "bar.satiation"
-              value: "bar.satiation + 0.2"  # Less filling when stale
-            - modify: "bar.health"
-              value: "bar.health - 0.1"  # Spoiled food hurts health
+      - if: "item.freshness > 0.5"
+        then:
+          - modify: "satiation"
+            value: "satiation + 0.4"
+          - modify: "mood"
+            value: "mood + 0.1"  # Fresh bread tastes good
+        else:
+          - modify: "satiation"
+            value: "satiation + 0.2"  # Less filling when stale
+          - modify: "health"
+            value: "health - 0.1"  # Spoiled food hurts health
       - modify: "item.freshness"
         value: "item.freshness - 0.2"  # Degrades with each use
     on_drop: []
@@ -1075,59 +1127,70 @@ item_profiles:
 
 **Use Case**: Coins, quest items that auto-consume
 ```yaml
-- id: "coin"
-  interactions:
-    on_pickup:
-      - modify: "bar.money"
-        value: "bar.money + 0.1"
-    on_use: []    # No use action needed
+# doc-guard: skip
+# A coin's interactions
+interactions:
+  on_pickup:
+    - modify: "money"
+      value: "money + 0.1"
+  on_use: []    # No use action needed
+  on_drop: []
 ```
 
 ### Pattern: Durability Degradation
 
 **Use Case**: Tools, weapons, armor
 ```yaml
-- id: "pickaxe"
-  interactions:
-    on_use:
-      - modify: "item.durability"
-        value: "item.durability - 5"
-      - if:
-          condition: "item.durability > 0"
-          then:
-            - modify: "bar.resources"
-              value: "bar.resources + 0.1"
+# doc-guard: skip
+# A pickaxe's interactions (its profile declares `durability`)
+interactions:
+  on_pickup: []
+  on_use:
+    - modify: "item.durability"
+      value: "item.durability - 5"
+    - if: "item.durability > 0"
+      then:
+        - modify: "resources"
+          value: "resources + 0.1"
+      else: []
+  on_drop: []
 ```
 
 ### Pattern: Charge Consumption
 
 **Use Case**: Batteries, medical kits, scrolls
 ```yaml
-- id: "battery"
-  interactions:
-    on_use:
-      - if:
-          condition: "item.charges > 0"
-          then:
-            # The effect declaration sets the duration.
-            # `target` and `intensity` are both required by `spawn_effect`.
-            - spawn_effect: "powered"
-              target: "target"   # the acting agent
-              intensity: 1.0
-            - modify: "item.charges"
-              value: "item.charges - 1"
+# doc-guard: skip
+# A battery's interactions (its profile declares `charges`)
+interactions:
+  on_pickup: []
+  on_use:
+    - if: "item.charges > 0"
+      then:
+        # The effect declaration sets the duration.
+        # `target` and `intensity` are both required by `spawn_effect`.
+        - spawn_effect: "powered"
+          target: "target"   # the acting agent
+          intensity: 1.0
+        - modify: "item.charges"
+          value: "item.charges - 1"
+      else: []
+  on_drop: []
 ```
 
 ### Pattern: Quality-Based Effects
 
 **Use Case**: High-quality items more effective
 ```yaml
-- id: "potion"
-  interactions:
-    on_use:
-      - modify: "bar.health"
-        value: "bar.health + (0.3 * item.quality)"
-      # Quality 1.0 = +0.3, Quality 0.5 = +0.15
+# doc-guard: skip
+# A potion's interactions (its profile declares `quality`)
+interactions:
+  on_pickup: []
+  on_use:
+    - modify: "health"
+      value: "health + (0.3 * item.quality)"
+    # Quality 1.0 = +0.3, Quality 0.5 = +0.15
+  on_drop: []
 ```
 
 ### Pattern: Temporary Spawn with No Respawn

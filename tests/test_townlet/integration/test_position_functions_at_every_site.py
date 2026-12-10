@@ -96,6 +96,7 @@ def _probe(name: str, expression: str | None = None) -> dict[str, Any]:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": UNSET,
     }
     if expression is not None:

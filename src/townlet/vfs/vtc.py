@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field, fields
 from types import MappingProxyType
 from typing import Any, Protocol, cast
@@ -23,7 +22,6 @@ from townlet.vfs.namespace import (
     ReadContext,
     SpellingError,
     Symbol,
-    SymbolKind,
     bind_reads,
     expression_sources,
     inline_expression_reads,
@@ -42,7 +40,7 @@ from townlet.vfs.transition_graph import INTERACTION_PHASE, TransitionPhaseGraph
 from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
 from townlet.world.expression.checked import Expr, Origin, check_expr
-from townlet.world.expression.context import ExecutionContext, InteractionSlots
+from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
 from townlet.world.expression.domain import require_written_in_domain
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
@@ -91,7 +89,7 @@ class VTCThresholdCascadeSource(Protocol):
 
 
 class VTCPassiveDepletionSource(Protocol):
-    """Minimal meter shape needed by the VTC passive-depletion compiler."""
+    """Minimal meter shape needed by the VTC passive-depletion compiler (``ResolvedMeter``)."""
 
     @property
     def name(self) -> str: ...
@@ -103,7 +101,10 @@ class VTCPassiveDepletionSource(Protocol):
     def recovery(self) -> Any: ...
 
     @property
-    def bounds(self) -> Any: ...
+    def low(self) -> float: ...
+
+    @property
+    def high(self) -> float: ...
 
 
 class VTCModulationSource(Protocol):
@@ -365,10 +366,10 @@ class CompiledVTCTransitionRule:
     """How many draws the rule-level condition makes; they lead the combined condition and are
     keyed on the rule (``rule:<id>:condition``), so every write of the rule sees the same ones."""
     reads: tuple[str, ...] = field(metadata={"identity": False})
-    """The ids of the variables (and meter bars) the expression and condition read, sorted.
+    """The ids of the variables the expression and condition read, sorted.
 
     Derived from the two ASTs at compile time, never authored (VFS round-2 S8): each read
-    (``x`` for a variable, ``bar.x`` for a meter) resolves through the one resolver
+    resolves through the one resolver
     (``townlet.vfs.namespace``) to its storage name. The ASTs are already identity, so
     this is not hashed."""
 
@@ -407,27 +408,18 @@ class VTCWriteResult:
     """A snapshot plus selected write targets, before composition or equality.
 
     ``attempted_targets`` names every target whose write fired in any world.
-    ``written_meter_rows`` holds, per meter written, the worlds whose write fired: the rows
-    the phase commit holds to the meter's bounds (S1: a world that did not write is never
-    clamped by another world's write).
+    ``written_rows`` holds, per target written, the cells whose write fired, in the target's own
+    shape: the phase commit holds a bounded variable's to its declared bounds there (per-world
+    isolation: a world that did not write is never clamped by another world's write).
     """
 
     values: dict[str, torch.Tensor]
     attempted_targets: frozenset[str]
-    written_meter_rows: dict[str, torch.Tensor]
+    written_rows: dict[str, torch.Tensor]
 
 
-def _meter_names(symbols: Mapping[str, Symbol], state: Mapping[str, torch.Tensor]) -> frozenset[str]:
-    """The meters a program's symbols read as ``bar.<name>``, present in ``state`` under their name."""
-    return frozenset(symbol.name for symbol in symbols.values() if symbol.kind == SymbolKind.METER and symbol.name in state)
-
-
-def _record_written_meter_rows(
-    written: dict[str, torch.Tensor], variable_id: str, write_mask: torch.Tensor, bar_names: AbstractSet[str]
-) -> None:
-    """OR one effect's fired rows into its meter's written rows (a meter is one row per world)."""
-    if variable_id not in bar_names:
-        return
+def _record_written_rows(written: dict[str, torch.Tensor], variable_id: str, write_mask: torch.Tensor) -> None:
+    """OR one effect's fired rows into its target's written rows."""
     rows = write_mask.to(dtype=torch.bool)
     if variable_id in written:
         rows = rows | written[variable_id]
@@ -454,49 +446,43 @@ class VTCWriteRefusal:
 class VTCWriteTarget:
     """Declared identity of one state an authored write may name.
 
-    ``type`` is the declared VFS type (``scalar``, ``bool``, ``agent_ref``, ...); a
-    meter bar is agent-scoped ``scalar`` storage with ``meter=True``, spelled
-    ``bar.<name>`` by every write and read (``townlet.vfs.namespace``).
+    ``type`` is the declared VFS type (``scalar``, ``bool``, ``agent_ref``, ...); ``bounds``
+    is a bounded variable's declared ``(low, high)``, None for an unbounded one.
     """
 
     scope: VariableScope
     type: str
     shape: tuple[int, ...]
-    meter: bool
+    bounds: tuple[float, float] | None
     expression: ExpressionSource | None
     """The variable's compiled expression as a write reads it; None for storage (VFS round-2 S4)."""
 
 
 def vtc_write_targets(
     vfs_variables: Iterable[VariableDef],
-    meter_names: Iterable[str],
     expression_profiles: Sequence[CompiledGlobalProfile | None],
 ) -> dict[str, VTCWriteTarget]:
     """Every state a VTC write expression may read or write, by bare name, with its expression if it has one."""
     expressions = expression_sources(expression_profiles)
-    meter_names = tuple(meter_names)
     targets = {
         variable.id: VTCWriteTarget(
             VariableScope(variable.scope),
             variable.type,
             tuple(variable.shape or ()),
-            meter=False,
+            bounds=variable.bounds,
             expression=expressions.pop(variable.id, None),
         )
         for variable in vfs_variables
-        if variable.id not in meter_names
     }
     if expressions:
         raise ValueError(f"Compiled expression variable(s) {sorted(expressions)} have no runtime VFS variable")
-    targets.update({name: VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=True, expression=None) for name in meter_names})
     return targets
 
 
 def _write_namespace(targets: Mapping[str, VTCWriteTarget]) -> Namespace:
     """The one resolver (VFS round-2 S5) over every state a transition write may read or write."""
     return Namespace(
-        variables=[(name, target.scope, target.type, target.shape) for name, target in targets.items() if not target.meter],
-        meters=[name for name, target in targets.items() if target.meter],
+        variables=[(name, target.scope, target.type, target.shape) for name, target in targets.items()],
         item_profiles={},
     )
 
@@ -504,8 +490,8 @@ def _write_namespace(targets: Mapping[str, VTCWriteTarget]) -> Namespace:
 def _resolve_write_target(variable_id: str, namespace: Namespace, prefix: str) -> tuple[str, None] | tuple[None, str]:
     """The storage name a write's authored target spells, or why the spelling refuses.
 
-    A write target is a reference like any read: a variable by its bare id, a meter as
-    ``bar.<name>``. An engine name (``agent_id``) is no state.
+    A write target is a reference like any read: a variable by its bare id. An engine
+    name (``agent_id``) is no state.
     """
     try:
         symbol = namespace.resolve_write(variable_id, TRANSITION_WRITE)
@@ -522,8 +508,8 @@ def _generated_float(value: float) -> ASTNode:
     return Constant(value)
 
 
-def _meter_read(name: str) -> PathAccess:
-    return PathAccess(("bar", name))
+def _variable_read(name: str) -> Variable:
+    return Variable(name)
 
 
 def _check_write_expression(text: str, key: str, namespace: Namespace, checked: Mapping[str, Expr] | None, context: ReadContext) -> Expr:
@@ -879,7 +865,7 @@ def _constant_value(ast: ASTNode) -> int:
     assert _is_constant(ast), "only a constant folds at compile time"
     frame = Frame(1, ())
     context = ExecutionContext(
-        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
     )
     return int(Evaluator(frame, context).settled_live(ast, site="constant fold", live=None)[0])
 
@@ -1000,8 +986,12 @@ class VTCActionWriteProgram:
         active_mask: torch.Tensor,
         device: torch.device,
         draws: DrawInstant | None,
+        variable_bounds: VariableBounds,
     ) -> VTCWriteResult:
         """Apply compiled VTC writes to a VFS state snapshot using action and active-agent masks.
+
+        ``variable_bounds`` is the registry's declared bounds (``VariableRegistry.variable_bounds``),
+        what a ``fraction()`` in a write scales by.
 
         ``draws`` is the instant's counter-based draws (``townlet.vfs.random_draws``); a write
         that samples draws from its own sites (``draw_site``), one value per agent row. None
@@ -1016,32 +1006,30 @@ class VTCActionWriteProgram:
             "VTC action writes",
         )
 
-        # A meter is registry state under its name (variable ids and meter names are disjoint:
-        # SYMBOL_METER_COLLISION); a write or read spells it `bar.<name>`.
         updated = {name: value.to(device=device).clone() for name, value in vfs_state.items()}
-        bar_names = set(_meter_names(self.symbols, updated))
         actions_on_device = actions.to(device=device)
         active_mask_on_device = active_mask.to(device=device)
 
         attempted_targets: set[str] = set()
-        written_meter_rows: dict[str, torch.Tensor] = {}
+        written_rows: dict[str, torch.Tensor] = {}
         for phase_writes in self._iter_phase_groups():
             phase_snapshot = dict(updated)
             phase_effects = self._compute_phase_effects(
                 phase_writes=phase_writes,
                 phase_snapshot=phase_snapshot,
-                bar_names=bar_names,
                 actions=actions_on_device,
                 active_mask=active_mask_on_device,
                 device=device,
                 draws=draws,
+                variable_bounds=variable_bounds,
             )
             attempted_targets.update(effect.write.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
             for effect in phase_effects:
-                _record_written_meter_rows(written_meter_rows, effect.write.variable_id, effect.write_mask, bar_names)
+                target = phase_snapshot[effect.write.variable_id]
+                _record_written_rows(written_rows, effect.write.variable_id, self._written_cells(effect.write, effect.write_mask, target))
             updated = self._commit_phase_effects(phase_snapshot, phase_effects)
 
-        return VTCWriteResult(updated, frozenset(attempted_targets), written_meter_rows)
+        return VTCWriteResult(updated, frozenset(attempted_targets), written_rows)
 
     def _iter_phase_groups(self) -> list[tuple[CompiledVTCActionWrite, ...]]:
         phase_groups: list[tuple[CompiledVTCActionWrite, ...]] = []
@@ -1066,17 +1054,16 @@ class VTCActionWriteProgram:
         *,
         phase_writes: Sequence[CompiledVTCActionWrite],
         phase_snapshot: Mapping[str, torch.Tensor],
-        bar_names: set[str],
         actions: torch.Tensor,
         active_mask: torch.Tensor,
         device: torch.device,
         draws: DrawInstant | None,
+        variable_bounds: VariableBounds,
     ) -> tuple[_VTCActionWriteEffect, ...]:
         phase_effects: list[_VTCActionWriteEffect] = []
         context_vfs = dict(phase_snapshot)
         context_vfs[ENGINE_AGENT_ID] = torch.arange(actions.shape[0], device=device)
         frame = Frame(actions.shape[0], ())
-        context_vfs.update({f"bar.{name}": phase_snapshot[name] for name in bar_names})
         context = ExecutionContext(
             frame,
             bind_reads(frame, self.symbols, context_vfs),
@@ -1087,7 +1074,7 @@ class VTCActionWriteProgram:
             None,
             None,
             substrate=None,
-            meter_bounds=None,
+            variable_bounds=variable_bounds,
             interactions=None,
         )
         evaluator = Evaluator(frame, context)
@@ -1235,6 +1222,22 @@ class VTCActionWriteProgram:
         candidate = phase_value.clone()
         candidate[:, affordance_index, :capacity] = torch.where(self._broadcast_rows(chosen, slots), payload, slots)
         return candidate
+
+    def _written_cells(self, write: CompiledVTCActionWrite, write_mask: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        """The cells of ``target`` a write's ``[worlds]`` mask covers, in ``target``'s own shape.
+
+        An occupancy claim writes only its source affordance's row (or slot block) of each claiming
+        world; any other write covers its worlds' whole rows. The phase commit clamps exactly these
+        cells, so one world's write never clamps another world's state.
+        """
+        mask = write_mask.to(device=target.device, dtype=torch.bool)
+        if write.composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
+            affordance_index = self._require_affordance_index(write, target)
+            cells = torch.zeros(target.shape, dtype=torch.bool, device=target.device)
+            row = cells[:, affordance_index]
+            cells[:, affordance_index] = self._broadcast_rows(mask, row).expand_as(row)
+            return cells
+        return self._broadcast_agent_mask(mask, target, write).expand_as(target)
 
     @staticmethod
     def _broadcast_rows(mask: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
@@ -1547,7 +1550,7 @@ class VTCBoundsClampProgram:
     """Executable collection of compiled bounds-invariant rules.
 
     Bounds are declarations about the state, not about a write, so `apply` takes no
-    active mask: a dead agent's meter is still required to sit inside its declared
+    active mask: a dead agent's state is still required to sit inside its declared
     bounds, and clamping an already-in-bounds value is the identity.
     """
 
@@ -1559,11 +1562,11 @@ class VTCBoundsClampProgram:
         state: Mapping[str, torch.Tensor],
         device: torch.device,
     ) -> dict[str, torch.Tensor]:
-        """Clamp every ruled meter into its declared bounds; touch nothing else."""
+        """Clamp every bounded variable a rule names into its declared bounds; touch nothing else."""
         updated = {name: value.to(device=device) for name, value in state.items()}
         for rule in self.rules:
             if rule.variable_id not in updated:
-                raise KeyError(f"VTC bounds clamp targets unknown bar '{rule.variable_id}'")
+                raise KeyError(f"VTC bounds clamp targets unknown variable '{rule.variable_id}'")
             clamp_low, clamp_high = _required_clamp(rule.clamp, rule.telemetry_label)
             updated[rule.variable_id] = torch.clamp(updated[rule.variable_id], min=clamp_low, max=clamp_high)
         return updated
@@ -1669,9 +1672,11 @@ class VTCAffordanceGateProgram:
         """Evaluate all operating-hour gates from the VTC temporal snapshot."""
         time_tensor = self._time_tensor(time_of_day, device=device)
         frame = Frame(1, ())
-        symbols = Namespace(variables=(), meters=(), item_profiles={}).entries(ENGINE_TEMPORAL)
-        reads = bind_reads(frame, symbols, {"temporal.time_of_day": time_tensor.reshape(1)})
-        context = ExecutionContext(frame, reads, device, None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None)
+        symbols = Namespace(variables=(), item_profiles={}).entries(ENGINE_TEMPORAL)
+        reads = bind_reads(frame, symbols, {"time_of_day": time_tensor.reshape(1)})
+        context = ExecutionContext(
+            frame, reads, device, None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        )
         evaluator = Evaluator(frame, context)
         values: dict[str, torch.Tensor] = {}
         for rule in self.rules:
@@ -1851,14 +1856,15 @@ class VTCTransitionRuleProgram:
         device: torch.device,
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
+        variable_bounds: VariableBounds,
     ) -> VTCWriteResult:
         """Apply compiled transition-rule writes using phase snapshots and masked commits.
 
-        A meter is a rule target like an agent variable (``bar.<m>`` resolves to its registry
-        row, agent-scoped ``scalar`` storage), exactly as in ``VTCActionWriteProgram.apply``.
-        The caller holds each written meter to its declared bounds at the phase commit
-        (``VTCTransitionRunner._clamp_written_meters``);
-        the compiler refuses a meter rule scheduled after ``clamp_and_validate``.
+        ``variable_bounds`` is the registry's declared bounds, what a ``fraction()`` scales by.
+
+        The caller holds each written bounded variable to its declared bounds at the phase
+        commit (``VTCTransitionRunner._clamp_written_rows``); the compiler refuses a write to a
+        bounded variable scheduled after ``clamp_and_validate``.
 
         ``draws`` is the instant's counter-based draws (``townlet.vfs.random_draws``); a rule
         write that samples draws from its own sites (``draw_site``) over the full shape of its
@@ -1878,31 +1884,28 @@ class VTCTransitionRuleProgram:
             "VTC transition rules",
         )
 
-        # A meter is registry state under its name (variable ids and meter names are disjoint:
-        # SYMBOL_METER_COLLISION); a rule spells it `bar.<name>`.
         updated = {name: value.to(device=device).clone() for name, value in vfs_state.items()}
-        bar_names = _meter_names(self.symbols, updated)
 
         active = active_mask.to(device=device, dtype=torch.bool)
         attempted_targets: set[str] = set()
-        written_meter_rows: dict[str, torch.Tensor] = {}
+        written_rows: dict[str, torch.Tensor] = {}
         for phase_rules in self._iter_phase_groups(self.rules):
             phase_snapshot = dict(updated)
             phase_effects = self._compute_phase_effects(
                 phase_rules=phase_rules,
                 phase_snapshot=phase_snapshot,
-                bar_names=bar_names,
                 active_mask=active,
                 device=device,
                 draws=draws,
                 interactions=interactions,
+                variable_bounds=variable_bounds,
             )
             attempted_targets.update(effect.rule.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
             for effect in phase_effects:
-                _record_written_meter_rows(written_meter_rows, effect.rule.variable_id, effect.write_mask, bar_names)
+                _record_written_rows(written_rows, effect.rule.variable_id, effect.write_mask)
             updated = self._commit_phase_effects(phase_snapshot, phase_effects)
 
-        return VTCWriteResult(updated, frozenset(attempted_targets), written_meter_rows)
+        return VTCWriteResult(updated, frozenset(attempted_targets), written_rows)
 
     @staticmethod
     def _iter_phase_groups(rules: Sequence[CompiledVTCTransitionRule]) -> list[tuple[CompiledVTCTransitionRule, ...]]:
@@ -1928,20 +1931,19 @@ class VTCTransitionRuleProgram:
         *,
         phase_rules: Sequence[CompiledVTCTransitionRule],
         phase_snapshot: Mapping[str, torch.Tensor],
-        bar_names: frozenset[str],
         active_mask: torch.Tensor,
         device: torch.device,
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
+        variable_bounds: VariableBounds,
     ) -> tuple[_VTCTransitionRuleEffect, ...]:
         phase_effects: list[_VTCTransitionRuleEffect] = []
-        context_vfs = {name: value for name, value in phase_snapshot.items() if name not in bar_names}
+        context_vfs = dict(phase_snapshot)
         context_vfs[ENGINE_AGENT_ID] = torch.arange(active_mask.shape[0], device=device)
-        context_vfs.update({f"bar.{name}": phase_snapshot[name] for name in bar_names})
         evaluators: dict[Frame, Evaluator] = {}
 
         for rule in phase_rules:
-            # The compiler resolves every target to declared state (a variable or a meter),
+            # The compiler resolves every target to declared state,
             # and the env snapshots all of it; a miss is an engine defect.
             assert rule.variable_id in phase_snapshot, (rule.telemetry_label, rule.variable_id)
 
@@ -1966,7 +1968,7 @@ class VTCTransitionRuleProgram:
                     None,
                     None,
                     substrate=None,
-                    meter_bounds=None,
+                    variable_bounds=variable_bounds,
                     interactions=frame_interactions,
                 )
                 evaluators[frame] = Evaluator(frame, context)
@@ -2256,16 +2258,16 @@ def lower_vtc_transition_rules(
                 continue
             assert target_name is not None
             target = targets[target_name]
-            if target.meter and phase_graph.sort_key(write["phase"]) > phase_graph.sort_key(METER_BOUNDS_PHASE):
+            if target.bounds is not None and phase_graph.sort_key(write["phase"]) > phase_graph.sort_key(BOUNDS_PHASE):
                 refusals.append(
                     VTCWriteRefusal(
                         origin_key=f"{scope_key}:{rule['rule_id']}",
                         kind="phase",
                         message=(
-                            f"{prefix} writes the meter '{write['variable_id']}' at phase '{write['phase']}', after "
-                            f"'{METER_BOUNDS_PHASE}', where every meter is clamped to its declared bounds, so the write "
-                            f"could leave the meter outside them. Schedule a meter write at '{METER_BOUNDS_PHASE}' or earlier; "
-                            "A terminal sees the resulting meter value after the transition phases."
+                            f"{prefix} writes the bounded variable '{write['variable_id']}' at phase '{write['phase']}', after "
+                            f"'{BOUNDS_PHASE}', where every bounded variable is clamped to its declared bounds, so the write "
+                            f"could leave it outside them. Schedule the write at '{BOUNDS_PHASE}' or earlier; "
+                            "a terminal sees the resulting value after the transition phases."
                         ),
                     )
                 )
@@ -2608,11 +2610,11 @@ activity. The authoring contract still tells them apart: a global reads as a sca
 its world, an affordance variable as one row per affordance (`townlet.vfs.namespace`)."""
 
 AFFORDANCE_OCCUPANCY_PHASE = "resolve_affordance_access_and_occupancy"
-METER_BOUNDS_PHASE = "clamp_and_validate"
-"""The phase at which every meter is clamped to its declared bounds (``compile_vtc_bounds_clamps``).
+BOUNDS_PHASE = "clamp_and_validate"
+"""The phase at which every bounded variable is clamped to its declared bounds (``compile_vtc_bounds_clamps``).
 
-A transition rule may write a meter at this phase or any earlier one; later, the write would
-escape the bounds, so the compiler refuses it."""
+A transition rule may write a bounded variable at this phase or any earlier one; later, the write
+would escape the bounds, so the compiler refuses it."""
 AFFORDANCE_OCCUPANCY_COMPOSITIONS = frozenset({"claim_if_free", "capacity_claim"})
 
 
@@ -2651,7 +2653,7 @@ def _action_write_scope_refusal(
     """Why an action write cannot apply to its target's declared scope, or None when it can.
 
     An action write applies per acting agent. Its target must therefore have one row
-    per agent (an agent-axis scope or a meter bar), except for an affordance occupancy
+    per agent (an agent-axis scope), except for an affordance occupancy
     claim, which writes the acting action's source-affordance row of an
     affordance-scoped variable.
     """
@@ -2680,7 +2682,7 @@ def _action_write_scope_refusal(
     admitted = ", ".join(sorted(scope.value for scope in ACTION_WRITE_AGENT_AXIS_SCOPES))
     return (
         f"{prefix} variable '{write.variable_id}', declared scope '{target_scope.value}'. An action write applies to "
-        f"the acting agent's row, so its target must be a meter bar or a variable of scope {admitted}. "
+        f"the acting agent's row, so its target must be a variable of scope {admitted}. "
         f"A '{target_scope.value}' variable is written by a transition rule or an interaction effect."
     )
 
@@ -2895,24 +2897,21 @@ def compile_vtc_threshold_cascades_with_phase_graph(
     bounds_by_meter: dict[str, tuple[float, float]] = {}
     for raw_meter in meters:
         if isinstance(raw_meter, Mapping):
-            meter_name = str(raw_meter["name"])
-            meter_bounds = raw_meter["bounds"]
+            bounds_by_meter[str(raw_meter["name"])] = _coerce_meter_bounds(raw_meter["bounds"])
         else:
-            meter_name = raw_meter.name
-            meter_bounds = raw_meter.bounds
-        bounds_by_meter[meter_name] = _coerce_meter_bounds(meter_bounds)
+            bounds_by_meter[raw_meter.name] = (float(raw_meter.low), float(raw_meter.high))
 
     for priority, raw_cascade in enumerate(cascades):
         cascade = _coerce_threshold_cascade(raw_cascade)
         threshold_literal = _format_rule_float(cascade["threshold"])
         strength_literal = _format_rule_float(-cascade["strength"])
-        condition = f"bar.{cascade['source']} < {threshold_literal}"
+        condition = f"{cascade['source']} < {threshold_literal}"
         expression = (
             "0.0"
             if cascade["threshold"] == 0.0
-            else f"{strength_literal} * (({threshold_literal} - bar.{cascade['source']}) / {threshold_literal})"
+            else f"{strength_literal} * (({threshold_literal} - {cascade['source']}) / {threshold_literal})"
         )
-        source_ast = _meter_read(cascade["source"])
+        source_ast = _variable_read(cascade["source"])
         threshold_ast = _generated_float(cascade["threshold"])
         delta_ast: ASTNode = Constant(0.0)
         if cascade["threshold"] != 0.0:
@@ -2982,35 +2981,33 @@ def _coerce_threshold_cascade(cascade: VTCThresholdCascadeSource | Mapping[str, 
 
 
 def compile_vtc_bounds_clamps_with_phase_graph(
-    meters: Sequence[VTCPassiveDepletionSource | Mapping[str, Any]],
+    bounded: Sequence[tuple[str, tuple[float, float]]],
     phase_graph: TransitionPhaseGraph,
 ) -> VTCBoundsClampProgram:
-    """Compile declared meter bounds using an explicit VTC transition phase graph."""
+    """Compile each bounded variable's declared ``(variable id, (low, high))`` into its clamp_and_validate rule."""
     compiled_rules: list[CompiledVTCBoundsClamp] = []
 
-    for priority, raw_meter in enumerate(meters):
-        meter = _coerce_bounds_clamp(raw_meter)
-        low_literal = _format_rule_float(meter["bounds_min"])
-        high_literal = _format_rule_float(meter["bounds_max"])
-        expression = f"clamp(bar.{meter['name']}, {low_literal}, {high_literal})"
+    for priority, (name, (low, high)) in enumerate(bounded):
+        bounds_min, bounds_max = float(low), float(high)
+        expression = f"clamp({name}, {_format_rule_float(bounds_min)}, {_format_rule_float(bounds_max)})"
         compiled_rules.append(
             CompiledVTCBoundsClamp(
-                rule_id=f"bounds:{meter['name']}",
+                rule_id=f"bounds:{name}",
                 kind="bounds_clamp",
-                source_variable_id=meter["name"],
-                variable_id=meter["name"],
+                source_variable_id=name,
+                variable_id=name,
                 expression=expression,
                 expression_ast=FunctionCall(
                     "clamp",
-                    (_meter_read(meter["name"]), _generated_float(meter["bounds_min"]), _generated_float(meter["bounds_max"])),
+                    (_variable_read(name), _generated_float(bounds_min), _generated_float(bounds_max)),
                 ),
                 condition=None,
                 condition_ast=None,
                 composition="overwrite",
-                phase=METER_BOUNDS_PHASE,
+                phase=BOUNDS_PHASE,
                 priority=priority,
-                clamp=(meter["bounds_min"], meter["bounds_max"]),
-                telemetry_label=f"bounds_clamp:{meter['name']}",
+                clamp=(bounds_min, bounds_max),
+                telemetry_label=f"bounds_clamp:{name}",
             )
         )
 
@@ -3022,22 +3019,6 @@ def compile_vtc_bounds_clamps_with_phase_graph(
             )
         )
     )
-
-
-def _coerce_bounds_clamp(meter: VTCPassiveDepletionSource | Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(meter, Mapping):
-        name = str(meter["name"])
-        bounds = meter["bounds"]
-    else:
-        name = meter.name
-        bounds = meter.bounds
-
-    bounds_min, bounds_max = _coerce_meter_bounds(bounds)
-    return {
-        "name": name,
-        "bounds_min": bounds_min,
-        "bounds_max": bounds_max,
-    }
 
 
 def compile_vtc_passive_depletions(meters: Sequence[VTCPassiveDepletionSource | Mapping[str, Any]]) -> VTCPassiveDepletionProgram:
@@ -3055,7 +3036,7 @@ def compile_vtc_passive_depletions_with_phase_graph(
     for priority, raw_meter in enumerate(meters):
         meter = _coerce_passive_depletion(raw_meter)
         depletion_literal = _format_rule_float(meter["passive"])
-        expression = f"bar.{meter['name']} - {depletion_literal}"
+        expression = f"{meter['name']} - {depletion_literal}"
         expression += f" + {_format_rule_float(meter['natural'])}"
         compiled_rules.append(
             CompiledVTCPassiveDepletion(
@@ -3065,7 +3046,7 @@ def compile_vtc_passive_depletions_with_phase_graph(
                 variable_id=meter["name"],
                 expression=expression,
                 expression_ast=BinaryOp(
-                    BinaryOp(_meter_read(meter["name"]), OperatorType.SUB, _generated_float(meter["passive"])),
+                    BinaryOp(_variable_read(meter["name"]), OperatorType.SUB, _generated_float(meter["passive"])),
                     OperatorType.ADD,
                     _generated_float(meter["natural"]),
                 ),
@@ -3091,17 +3072,13 @@ def compile_vtc_passive_depletions_with_phase_graph(
     )
 
 
-def _coerce_meter_bounds(bounds: Any) -> tuple[float, float]:
-    """Read the declared [min, max] off a bar's bounds, mapping or attribute form.
+def _coerce_meter_bounds(bounds: Mapping[str, Any]) -> tuple[float, float]:
+    """Read the declared [min, max] off a mapping-form meter's bounds.
 
     Shared by the passive-depletion and threshold-cascade coercions so the declared
-    ceiling is read one way in both. `_coerce_terminal_condition_meter` deliberately
-    does NOT use it: it needs `lethal_min`/`lethal_max` as well, which a 2-tuple
-    cannot carry.
+    ceiling is read one way in both.
     """
-    if isinstance(bounds, Mapping):
-        return float(bounds["min"]), float(bounds["max"])
-    return float(bounds.min), float(bounds.max)
+    return float(bounds["min"]), float(bounds["max"])
 
 
 def _coerce_passive_depletion(meter: VTCPassiveDepletionSource | Mapping[str, Any]) -> dict[str, Any]:
@@ -3111,14 +3088,12 @@ def _coerce_passive_depletion(meter: VTCPassiveDepletionSource | Mapping[str, An
         natural = float(recovery["natural"] if isinstance(recovery, Mapping) else recovery.natural)
         depletion = meter["depletion"]
         passive = float(depletion["passive"] if isinstance(depletion, Mapping) else getattr(depletion, "passive"))
-        bounds = meter["bounds"]
+        bounds_min, bounds_max = _coerce_meter_bounds(meter["bounds"])
     else:
         name = meter.name
         natural = float(meter.recovery.natural)
         passive = float(meter.depletion.passive)
-        bounds = meter.bounds
-
-    bounds_min, bounds_max = _coerce_meter_bounds(bounds)
+        bounds_min, bounds_max = float(meter.low), float(meter.high)
     return {
         "name": name,
         "passive": passive,
@@ -3151,11 +3126,11 @@ def compile_vtc_modulations_with_phase_graph(
                 expression = "1.0"
             else:
                 expression = (
-                    f"where(bar.{modulation['bar']} < {threshold_literal}, "
+                    f"where({modulation['bar']} < {threshold_literal}, "
                     f"{min_multiplier_literal} + (1.0 - {min_multiplier_literal}) * "
-                    f"(bar.{modulation['bar']} / {threshold_literal}), 1.0)"
+                    f"({modulation['bar']} / {threshold_literal}), 1.0)"
                 )
-                source_ast = _meter_read(modulation["bar"])
+                source_ast = _variable_read(modulation["bar"])
                 threshold_ast = _generated_float(modulation["threshold"])
                 min_ast = _generated_float(modulation["min_multiplier"])
                 ratio = BinaryOp(source_ast, OperatorType.DIV, threshold_ast)
@@ -3444,14 +3419,12 @@ def _opening_hours_windows(opening_hours: Any) -> list[tuple[float, float]]:
 
 
 def _opening_hours_expression(windows: Sequence[tuple[float, float]]) -> str:
-    expressions = [
-        f"time_in_window(temporal.time_of_day, {_format_rule_float(start)}, {_format_rule_float(end)})" for start, end in windows
-    ]
+    expressions = [f"time_in_window(time_of_day, {_format_rule_float(start)}, {_format_rule_float(end)})" for start, end in windows]
     return " or ".join(expressions)
 
 
 def _opening_hours_ast(windows: Sequence[tuple[float, float]]) -> ASTNode:
-    clock = PathAccess(("temporal", "time_of_day"))
+    clock = Variable("time_of_day")
     nodes = (FunctionCall("time_in_window", (clock, _generated_float(start), _generated_float(end))) for start, end in windows)
     result: ASTNode = next(nodes)
     for node in nodes:

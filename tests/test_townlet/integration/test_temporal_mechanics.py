@@ -51,6 +51,7 @@ import yaml
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_affordances_yaml, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances, walk_to_positions
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 
 # NOT `slow`-marked. The whole file runs in ~15s, and the marker (combined with
@@ -147,11 +148,11 @@ def _apply_temporal_pack(data: dict) -> None:
             affordance["costs_per_tick"] = {"money": REST_MONEY_PER_TICK}
             affordance["interactions"]["on_start"] = []
             affordance["interactions"]["per_tick"] = [
-                {"modify": "bar.energy", "value": f"bar.energy + {REST_ENERGY_PER_TICK}"},
+                {"modify": "energy", "value": f"energy + {REST_ENERGY_PER_TICK}"},
             ]
             affordance["interactions"]["on_completion"] = [
-                {"modify": "bar.energy", "value": f"bar.energy + {REST_COMPLETION_ENERGY}"},
-                {"modify": "bar.health", "value": f"bar.health + {REST_COMPLETION_HEALTH}"},
+                {"modify": "energy", "value": f"energy + {REST_COMPLETION_ENERGY}"},
+                {"modify": "health", "value": f"health + {REST_COMPLETION_HEALTH}"},
             ]
 
         elif name == JOB_AFFORDANCE:
@@ -161,10 +162,10 @@ def _apply_temporal_pack(data: dict) -> None:
             affordance["costs_per_tick"] = {}
             affordance["interactions"]["on_start"] = []
             affordance["interactions"]["per_tick"] = [
-                {"modify": "bar.money", "value": f"bar.money + {JOB_PAY_PER_TICK}"},
+                {"modify": "money", "value": f"money + {JOB_PAY_PER_TICK}"},
             ]
             affordance["interactions"]["on_completion"] = [
-                {"modify": "bar.money", "value": f"bar.money + {JOB_COMPLETION_PAY}"},
+                {"modify": "money", "value": f"money + {JOB_COMPLETION_PAY}"},
             ]
 
 
@@ -173,14 +174,8 @@ def temporal_pack_dir(tmp_path) -> Path:
     """A copy of the shipped pack with multi-tick and wraparound parameters set."""
     pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal_pack")
     mutate_affordances_yaml(pack, _apply_temporal_pack, level_name=TEMPORAL_LEVEL)
-    bars_path = editable_level_document_path(pack / "levels" / TEMPORAL_LEVEL, "bars.yaml")
-    bars = yaml.safe_load(bars_path.read_text())
-    for bar in bars["bars"]["meters"]:
-        if bar["name"] == "money":
-            bar["initial"] = 50.0
-        elif bar["name"] == "health":
-            bar["initial"] = 0.5
-    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+    edit_meter_variable(pack, "money", initial_value=50.0)
+    edit_meter_variable(pack, "health", initial_value=0.5)
     return pack
 
 

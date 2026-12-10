@@ -16,6 +16,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            computed=False,
             bounds=None,
             id="energy",
             scope="agent",
@@ -39,6 +40,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            computed=False,
             bounds=None,
             id="position",
             scope="agent",
@@ -59,6 +61,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            computed=False,
             bounds=None,
             id="grid_pos",
             scope="agent",
@@ -78,6 +81,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            computed=False,
             bounds=None,
             id="is_tired",
             scope="agent",
@@ -96,6 +100,7 @@ class TestVariableDef:
         from townlet.vfs.schema import VariableDef
 
         var = VariableDef(
+            computed=False,
             bounds=None,
             id="time_sin",
             scope="global",
@@ -114,6 +119,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError):
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="test",
                 scope="invalid_scope",
@@ -130,6 +136,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError):
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="test",
                 scope="agent",
@@ -146,6 +153,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError, match="requires 'dims' field"):
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="test",
                 scope="agent",
@@ -163,6 +171,7 @@ class TestVariableDef:
 
         with pytest.raises(ValidationError, match="scalar.*dims"):
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="test",
                 scope="agent",

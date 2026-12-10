@@ -45,7 +45,7 @@ def _pack(tmp_path: Path, *, effects: Sequence[dict[str, Any]] = ()) -> Path:
     path = pack / "effects.yaml"
     payload = yaml.safe_load(path.read_text())
     payload["effects"]["effect_definitions"].extend(
-        [_effect("food_poisoning", "agent", on_tick=[{"modify": "bar.health", "value": "bar.health - 0.01"}]), _effect("weather", "global")]
+        [_effect("food_poisoning", "agent", on_tick=[{"modify": "health", "value": "health - 0.01"}]), _effect("weather", "global")]
     )
     payload["effects"]["effect_definitions"].extend(effects)
     payload["effects"]["max_active_effects"].update({"agent": 4, "global": 4})
@@ -148,7 +148,7 @@ def test_matching_and_world_scoped_spawns_in_an_item_interaction_compile(tmp_pat
 
 def test_nested_mismatch_is_located_at_the_nested_command(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
-    command = {"if": "bar.energy < 0.5", "then": [_spawn("food_poisoning", "self")], "else": []}
+    command = {"if": "energy < 0.5", "then": [_spawn("food_poisoning", "self")], "else": []}
     items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(command))
 
     message = _refusal(pack)
@@ -174,7 +174,7 @@ def test_inventory_loop_rebinds_target_to_the_item(tmp_path: Path) -> None:
 def test_self_indexed_collection_in_an_item_interaction_refuses(tmp_path: Path, collection: str) -> None:
     """Both collections read `self` as an agent row; in an item interaction `self` is the item."""
     pack = _pack(tmp_path)
-    loop = {"for_each": collection, "as": "each", "do": [{"modify": "bar.energy", "value": "bar.energy - 0.1"}]}
+    loop = {"for_each": collection, "as": "each", "do": [{"modify": "energy", "value": "energy - 0.1"}]}
     items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(loop))
 
     message = _refusal(pack)
@@ -219,6 +219,7 @@ def test_typed_reference_target_is_held_to_the_effect_scope(tmp_path: Path) -> N
             "type": "agent_ref",
             "lifetime": "episode",
             "semantic_type": "custom",
+            "bounds": None,
             "initial_value": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],

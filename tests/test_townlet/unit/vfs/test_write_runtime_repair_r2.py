@@ -60,6 +60,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": None if type.endswith("_ref") else 0.0,
     }
     declaration.update(extra)
@@ -149,41 +150,41 @@ def _energy_after_one_wait(tmp_path: Path, rules: list[dict[str, Any]] | None, n
 
 def test_a_rule_on_a_meter_compiles_and_steps_writing_the_meter(tmp_path: Path) -> None:
     baseline = _energy_after_one_wait(tmp_path, None, "baseline")
-    drained = _energy_after_one_wait(tmp_path, [_rule("bar.energy", "-0.1")], "drain")
+    drained = _energy_after_one_wait(tmp_path, [_rule("energy", "-0.1")], "drain")
     assert torch.allclose(drained, baseline - 0.1)
 
 
 def test_a_meter_rule_is_masked_per_world(tmp_path: Path) -> None:
     baseline = _energy_after_one_wait(tmp_path, None, "baseline")
-    drained = _energy_after_one_wait(tmp_path, [_rule("bar.energy", "-0.1", condition="agent_id == 0")], "world0")
+    drained = _energy_after_one_wait(tmp_path, [_rule("energy", "-0.1", condition="agent_id == 0")], "world0")
     assert torch.allclose(drained[0], baseline[0] - 0.1)
     assert torch.equal(drained[1], baseline[1])
 
 
 def test_a_meter_rule_applies_its_clamp_and_the_meter_bounds(tmp_path: Path) -> None:
-    clamped = _energy_after_one_wait(tmp_path, [_rule("bar.energy", "5.0", composition="overwrite", clamp=[0.0, 0.7])], "clamp")
+    clamped = _energy_after_one_wait(tmp_path, [_rule("energy", "5.0", composition="overwrite", clamp=[0.0, 0.7])], "clamp")
     assert torch.allclose(clamped, torch.full_like(clamped, 0.7))
     # No rule clamp: clamp_and_validate still holds the meter to its declared bounds.
-    bounded = _energy_after_one_wait(tmp_path, [_rule("bar.energy", "5.0", composition="overwrite")], "bounds")
+    bounded = _energy_after_one_wait(tmp_path, [_rule("energy", "5.0", composition="overwrite")], "bounds")
     assert torch.equal(bounded, torch.ones_like(bounded))
 
 
 def test_a_meter_rule_reads_the_meter_it_writes_at_phase_entry(tmp_path: Path) -> None:
     baseline = _energy_after_one_wait(tmp_path, None, "baseline")
-    halved = _energy_after_one_wait(tmp_path, [_rule("bar.energy", "0.5", composition="multiplicative_modifier")], "halve")
+    halved = _energy_after_one_wait(tmp_path, [_rule("energy", "0.5", composition="multiplicative_modifier")], "halve")
     assert torch.allclose(halved, baseline * 0.5)
 
 
 def test_a_rule_zeroing_a_lethal_meter_ends_the_episode_that_tick(tmp_path: Path) -> None:
     """The variable-driven death the review's m13 workaround reached for: a rule, then the terminal check."""
-    rules = [_rule("bar.health", "0.0", composition="overwrite", condition="agent_id == 1")]
+    rules = [_rule("health", "0.0", composition="overwrite", condition="agent_id == 1")]
     env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
     dones = step("WAIT").dones
     assert dones.tolist() == [False, True]
 
 
 def test_a_meter_rule_at_the_deleted_phase_refuses_at_its_line(tmp_path: Path) -> None:
-    rules = [_rule("bar.energy", "5.0", composition="overwrite", phase="evaluate_terminal_conditions")]
+    rules = [_rule("energy", "5.0", composition="overwrite", phase="evaluate_terminal_conditions")]
     pack = _pack(tmp_path, CURRICULUM, rules=rules)
     refusal = _refusal(pack, CURRICULUM_LEVEL)
     (issue,) = refusal.issues
@@ -268,7 +269,7 @@ _VECTORS = [
 ]
 
 
-@pytest.mark.parametrize("expression", ["av", "bar.energy", "g", "agent_id * 1.0"])
+@pytest.mark.parametrize("expression", ["av", "energy", "g", "agent_id * 1.0"])
 @pytest.mark.parametrize("program", ["action", "rule"])
 def test_a_per_row_value_into_a_vector_target_refuses_in_both_programs(tmp_path: Path, program: str, expression: str) -> None:
     if program == "action":

@@ -18,6 +18,7 @@ def test_item_expression_refuses_before_emission():
             lifetime="episode",
             semantic_type="custom",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
             expression="1.0",
         )

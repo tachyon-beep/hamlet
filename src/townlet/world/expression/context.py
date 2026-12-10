@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from townlet.world.expression.history import TemporalHistory
 
 
-MeterBounds = Mapping[str, tuple[torch.Tensor, torch.Tensor]]
-"""Each meter's declared ``(min, max)`` as float32 scalar tensors, by meter name."""
+VariableBounds = Mapping[str, tuple[torch.Tensor, torch.Tensor]]
+"""Each bounded variable's declared ``(low, high)`` as float32 scalar tensors, by variable id."""
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ class ExecutionContext:
     rng: torch.Generator | None
     draws: DrawStream | None
     substrate: SpatialSubstrate | None = field(kw_only=True)
-    meter_bounds: MeterBounds | None = field(kw_only=True)
+    variable_bounds: VariableBounds | None = field(kw_only=True)
     interactions: InteractionSlots | None = field(kw_only=True)
 
     def __post_init__(self) -> None:

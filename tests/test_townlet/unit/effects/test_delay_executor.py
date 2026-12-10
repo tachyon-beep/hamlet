@@ -23,16 +23,16 @@ def _modify(path: str, value: str) -> CommandNode:
 
 
 def test_delay_rejects_non_int_ticks():
-    node = _delay_command("true", [_modify("bar.energy", "1.0")])
-    compiler = command_compiler({"bar.energy": "float"})
+    node = _delay_command("true", [_modify("energy", "1.0")])
+    compiler = command_compiler({"energy": "float"})
     with pytest.raises(TypeCheckError, match="int"):
         compiler.compile_command(node)
 
 
 def test_delay_enqueues_and_executes_after_ticks():
-    # Build delay command: after 2 ticks, set bar.energy to 5
-    delay_cmd = _delay_command("2", [_modify("bar.energy", "5.0")])
-    schema = {"bar.energy": "float"}
+    # Build delay command: after 2 ticks, set energy to 5
+    delay_cmd = _delay_command("2", [_modify("energy", "5.0")])
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     compiled_delay = compiler.compile_command(delay_cmd)
 
@@ -69,8 +69,8 @@ def test_delay_enqueues_and_executes_after_ticks():
 
 def test_delay_runs_through_effect_manager_tick():
     # delay 2 ticks then modify energy via manager tick scheduling
-    delay_cmd = _delay_command("2", [_modify("bar.energy", "5.0")])
-    schema = {"bar.energy": "float"}
+    delay_cmd = _delay_command("2", [_modify("energy", "5.0")])
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     compiled_delay = compiler.compile_command(delay_cmd)
 
@@ -99,8 +99,8 @@ def test_delay_runs_through_effect_manager_tick():
 
 def test_delay_cancelled_on_effect_despawn():
     # Effect with duration 1 schedules a delayed modify; despawn should cancel pending
-    delay_cmd = _delay_command("5", [_modify("bar.energy", "5.0")])
-    schema = {"bar.energy": "float"}
+    delay_cmd = _delay_command("5", [_modify("energy", "5.0")])
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     compiled_delay = compiler.compile_command(delay_cmd)
 

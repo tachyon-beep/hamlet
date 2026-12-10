@@ -1,33 +1,6 @@
 environment:
   version: "1.0"
 
-  meters:
-    - name: energy
-      description: "Physical energy for movement and actions"
-      range_type:
-        kind: minmax
-        clip: true
-    - name: health
-      description: "Basic well-being; recover at doctor"
-      range_type:
-        kind: minmax
-        clip: true
-    - name: money
-      description: "Aggregate economic output, log-scaled, cycling with the business cycle"
-      # THE POINT OF THIS PACK (hamlet-3d3039f340). With bounds [1, 1e6] and a linear
-      # normalizer, the whole operating range 1..100,000 is crushed into [0, 0.0999] —
-      # the agent is effectively blind to money. Declaring log_scaled here was previously
-      # impossible: every meter got one compiler-chosen minmax spec, and the same
-      # declaration written into variables_reference.yaml validated, compiled green, and
-      # was silently discarded.
-      range_type:
-        kind: log_scaled
-        clip: true
-    - name: sustenance
-      description: "Food and nutrition for maintaining energy"
-      range_type:
-        kind: minmax
-        clip: true
 
   affordances:
     - name: SLEEP

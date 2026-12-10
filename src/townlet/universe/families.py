@@ -279,10 +279,6 @@ def _validate_meters(declaration: Decl[BarsV2Config], store: DeclarationStore) -
     _validate_meter_names((meter.name for meter in declaration.value.meters), declaration, store)
 
 
-def _validate_environment(declaration: Decl[EnvironmentConfig], store: DeclarationStore) -> None:
-    _validate_meter_names((meter.name for meter in declaration.value.environment.meters), declaration, store)
-
-
 def _variable_key(identity: str | tuple[str, str]) -> str:
     return variable_location_key(*identity) if isinstance(identity, tuple) else variable_location_key(None, identity)
 
@@ -329,8 +325,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         SINGLETON,
         Role.GATES_RESUME,
         dto_wrapper=True,
-        validate=_validate_environment,
-        aliases={"meters": _field("name"), "affordances": _field("name")},
+        aliases={"affordances": _field("name")},
     ),
     Family(
         "actions",

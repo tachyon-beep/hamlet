@@ -18,11 +18,11 @@ def test_full_pipeline():
     parser = ExpressionParser()
 
     # Parse
-    ast = parser.parse("bar.health + 10")
+    ast = parser.parse("health + 10")
     assert ast is not None
 
     # Type Check (schema uses paths)
-    schema = {"bar.health": "float"}
+    schema = {"health": "float"}
     type_checker = TypeChecker(schema=schema)
     type_checker.check(ast)
 
@@ -37,8 +37,8 @@ def test_pipeline_with_complex_expression():
     """Test pipeline with nested operations."""
     parser = ExpressionParser()
 
-    ast = parser.parse("(bar.energy * 2) + (bar.health / 5)")
-    schema = {"bar.energy": "float", "bar.health": "float"}
+    ast = parser.parse("(energy * 2) + (health / 5)")
+    schema = {"energy": "float", "health": "float"}
     type_checker = TypeChecker(schema=schema)
     type_checker.check(ast)
 
@@ -53,8 +53,8 @@ def test_pipeline_with_comparison():
     """Test pipeline with comparison operator."""
     parser = ExpressionParser()
 
-    ast = parser.parse("bar.health > 50")
-    schema = {"bar.health": "float"}
+    ast = parser.parse("health > 50")
+    schema = {"health": "float"}
     type_checker = TypeChecker(schema=schema)
     type_checker.check(ast)
 
@@ -69,8 +69,8 @@ def test_pipeline_with_logical_operators():
     """Test pipeline with logical operations."""
     parser = ExpressionParser()
 
-    ast = parser.parse("bar.energy > 20 and bar.health < 100")
-    schema = {"bar.energy": "float", "bar.health": "float"}
+    ast = parser.parse("energy > 20 and health < 100")
+    schema = {"energy": "float", "health": "float"}
     type_checker = TypeChecker(schema=schema)
     type_checker.check(ast)
 
@@ -85,8 +85,8 @@ def test_pipeline_with_function_call():
     """A registered function is type-checked through the registry and then evaluated."""
     parser = ExpressionParser()
 
-    ast = parser.parse("clamp(bar.energy + 10, 0, 50)")
-    schema = {"bar.energy": "float"}
+    ast = parser.parse("clamp(energy + 10, 0, 50)")
+    schema = {"energy": "float"}
     assert TypeChecker(schema=schema).check(ast) == "float"
 
     context = expression_context(Frame(2, ()), bars={"energy": torch.tensor([45.0, 20.0])}, vfs={}, temporal={})
@@ -95,18 +95,18 @@ def test_pipeline_with_function_call():
     assert torch.allclose(result, torch.tensor([50.0, 30.0]))
 
     with pytest.raises(TypeCheckError, match="requires numeric args"):
-        TypeChecker(schema={"bar.flag": "bool"}).check(parser.parse("clamp(bar.flag, 0, 1)"))
+        TypeChecker(schema={"flag": "bool"}).check(parser.parse("clamp(flag, 0, 1)"))
 
 
 def test_pipeline_type_error_detection():
     """Test that type checker catches errors before evaluation."""
     parser = ExpressionParser()
 
-    ast = parser.parse("bar.unknown_var + 10")
-    schema = {"bar.health": "float"}  # bar.unknown_var not in schema
+    ast = parser.parse("unknown_var + 10")
+    schema = {"health": "float"}  # unknown_var not in schema
     type_checker = TypeChecker(schema=schema)
 
-    with pytest.raises(TypeCheckError, match="Path 'bar.unknown_var' not found in schema"):
+    with pytest.raises(TypeCheckError, match="Variable 'unknown_var' not found in schema"):
         type_checker.check(ast)
 
 
@@ -114,8 +114,8 @@ def test_pipeline_with_unary_negation():
     """Test pipeline with unary negation."""
     parser = ExpressionParser()
 
-    ast = parser.parse("-bar.energy")
-    schema = {"bar.energy": "float"}
+    ast = parser.parse("-energy")
+    schema = {"energy": "float"}
     type_checker = TypeChecker(schema=schema)
     type_checker.check(ast)
 
@@ -130,8 +130,8 @@ def test_pipeline_with_logical_not():
     """Test pipeline with logical NOT."""
     parser = ExpressionParser()
 
-    ast = parser.parse("not (bar.health > 50)")
-    schema = {"bar.health": "float"}
+    ast = parser.parse("not (health > 50)")
+    schema = {"health": "float"}
     type_checker = TypeChecker(schema=schema)
     type_checker.check(ast)
 
@@ -154,9 +154,9 @@ def test_pipeline_multiple_expressions():
 
     expressions = [
         ("5.0 + 3.0", {}, {}, 8.0, False),
-        ("bar.x * 2.0", {"x": 10.0}, {"bar.x": "float"}, 20.0, False),
-        ("bar.a > bar.b", {"a": 5.0, "b": 3.0}, {"bar.a": "float", "bar.b": "float"}, True, True),
-        ("(bar.a + bar.b) / 2.0", {"a": 10.0, "b": 20.0}, {"bar.a": "float", "bar.b": "float"}, 15.0, False),
+        ("x * 2.0", {"x": 10.0}, {"x": "float"}, 20.0, False),
+        ("a > b", {"a": 5.0, "b": 3.0}, {"a": "float", "b": "float"}, True, True),
+        ("(a + b) / 2.0", {"a": 10.0, "b": 20.0}, {"a": "float", "b": "float"}, 15.0, False),
     ]
 
     for expr_str, bars, schema, expected, is_bool in expressions:

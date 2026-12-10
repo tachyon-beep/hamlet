@@ -92,10 +92,9 @@ the conventional filenames that `configs/default_curriculum` uses:
 configs/<pack>/
 ├── experiment.yaml         # experiment:  pack identity / metadata              (required)
 ├── stratum.yaml            # stratum:     substrate family, rank, metric and movement       (required)
-├── environment.yaml        # environment: meters, cascade/modulation graph,
-│                           #              affordance registry                   (required)
-├── variables.yaml          # variables:   the one registry-variable roster and
-│                           #              item_profiles                         (required)
+├── environment.yaml        # environment: affordance registry                   (required)
+├── variables.yaml          # variables:   the one registry-variable roster (meters
+│                           #              included) and item_profiles           (required)
 ├── actions.yaml            # actions:     global action vocabulary              (required)
 ├── brain.yaml              # bare brain:  network / optimizer / loss            (required)
 ├── items.yaml              # items:       item catalog                          (optional)
@@ -103,7 +102,7 @@ configs/<pack>/
 ├── rules.yaml              # rules:       transition rules, a level may replace  (optional)
 └── levels/<level>/
     ├── arena.yaml          # arena:       extent and boundaries (spatial levels only)
-    ├── bars.yaml           # bars:        meters, depletion, cascades, terminal bounds
+    ├── bars.yaml           # bars:        meter rates, cascades, lethal bounds
     ├── affordances.yaml    # affordances: interactable world actions
     ├── drive.yaml          # drive:       DAC reward specification
     ├── learner.yaml        # learner:     algorithm, optimization, update and replay
@@ -191,7 +190,7 @@ delivered = extrinsic + intrinsic + shaping
 intrinsic = novelty × runtime intrinsic scale × base_weight × weight
 ```
 
-`weight` is an authored expression; a crisis suppression is `where(bar.energy >= 0.2, 1.0, 0.0)`.
+`weight` is an authored expression; a crisis suppression is `where(energy >= 0.2, 1.0, 0.0)`.
 Schema, read rules, refusals and the recipes that replace the old types:
 `docs/config-schemas/drive.md`.
 

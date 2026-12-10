@@ -31,11 +31,11 @@ from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 BATCH = 3
 
 SCHEMA = {
-    "bar.f": "float",
-    "bar.g": "float",
-    "bar.i": "int",
-    "bar.j": "int",
-    "bar.b": "bool",
+    "f": "float",
+    "g": "float",
+    "i": "int",
+    "j": "int",
+    "b": "bool",
     "pos": "vec2f",
     "ipos": "vec2i",
     "goal": "vec2f",
@@ -50,62 +50,62 @@ SCHEMA = {
 # shape half of the contract is exercised, not just the dtype half.
 CASES: dict[str, str] = {
     # Math
-    "max": "max(bar.f, bar.g)",
-    "min": "min(bar.i, 2)",
-    "abs": "abs(bar.f - 0.5)",
-    "clamp": "clamp(bar.f, 0.2, 0.8)",
-    "clamp01": "clamp01(bar.i)",
-    "sigmoid": "sigmoid(bar.i)",
-    "tanh": "tanh(bar.f)",
-    "smoothstep": "smoothstep(0.0, 1.0, bar.f)",
-    "threshold": "threshold(bar.f, 0.2, 0.8)",
-    "exp": "exp(bar.f)",
-    "log": "log(abs(bar.f) + 0.5)",
-    "sqrt": "sqrt(abs(bar.f))",
-    "sin": "sin(bar.f)",
-    "cos": "cos(bar.i)",
-    "floor": "floor(bar.f)",
-    "ceil": "ceil(bar.f)",
-    "round": "round(bar.f)",
-    "sign": "sign(bar.f - 0.5)",
-    "lerp": "lerp(bar.i, 2.0, bar.f)",
-    "step": "step(0.5, bar.f)",
+    "max": "max(f, g)",
+    "min": "min(i, 2)",
+    "abs": "abs(f - 0.5)",
+    "clamp": "clamp(f, 0.2, 0.8)",
+    "clamp01": "clamp01(i)",
+    "sigmoid": "sigmoid(i)",
+    "tanh": "tanh(f)",
+    "smoothstep": "smoothstep(0.0, 1.0, f)",
+    "threshold": "threshold(f, 0.2, 0.8)",
+    "exp": "exp(f)",
+    "log": "log(abs(f) + 0.5)",
+    "sqrt": "sqrt(abs(f))",
+    "sin": "sin(f)",
+    "cos": "cos(i)",
+    "floor": "floor(f)",
+    "ceil": "ceil(f)",
+    "round": "round(f)",
+    "sign": "sign(f - 0.5)",
+    "lerp": "lerp(i, 2.0, f)",
+    "step": "step(0.5, f)",
     # Statistics
-    "mean": "mean(bar.i, bar.i)",
-    "variance": "variance(bar.f, bar.g)",
-    "sum": "sum(bar.i, bar.i)",
-    "product": "product(bar.i, 2)",
-    "min_all": "min_all(bar.f, 0.5)",
-    "max_all": "max_all(bar.i, bar.i)",
-    "argmin": "argmin(bar.f, bar.g)",
-    "argmax": "argmax(bar.f, 0.5)",
-    "count_where": "count_where(bar.b, true)",
+    "mean": "mean(i, i)",
+    "variance": "variance(f, g)",
+    "sum": "sum(i, i)",
+    "product": "product(i, 2)",
+    "min_all": "min_all(f, 0.5)",
+    "max_all": "max_all(i, i)",
+    "argmin": "argmin(f, g)",
+    "argmax": "argmax(f, 0.5)",
+    "count_where": "count_where(b, true)",
     # Logic and masks
-    "all": "all(bar.b, bar.b)",
-    "any": "any(bar.b, true)",
-    "xor": "xor(bar.b, bar.f > 0.5)",
-    "where": "where(bar.b, bar.f, bar.g)",
-    "masked_add": "masked_add(bar.f, 1.0, bar.b)",
-    "masked_set": "masked_set(bar.f, 1.0, bar.b)",
-    "gather": "gather(n, bar.i - 1)",
-    "scatter": "scatter(n, bar.i - 1, bar.g)",
-    "one_hot": "one_hot(bar.i - 1, 3)",
+    "all": "all(b, b)",
+    "any": "any(b, true)",
+    "xor": "xor(b, f > 0.5)",
+    "where": "where(b, f, g)",
+    "masked_add": "masked_add(f, 1.0, b)",
+    "masked_set": "masked_set(f, 1.0, b)",
+    "gather": "gather(n, i - 1)",
+    "scatter": "scatter(n, i - 1, g)",
+    "one_hot": "one_hot(i - 1, 3)",
     # Sampling
-    "normal_dist": "normal_dist(bar.f, 0.1)",
-    "uniform": "uniform(bar.f, 1.0)",
-    "perlin_noise": "perlin_noise(bar.f, bar.g)",
-    "simplex_noise": "simplex_noise(bar.f, bar.g, 3)",
+    "normal_dist": "normal_dist(f, 0.1)",
+    "uniform": "uniform(f, 1.0)",
+    "perlin_noise": "perlin_noise(f, g)",
+    "simplex_noise": "simplex_noise(f, g, 3)",
     # Temporal
-    "time_in_window": "time_in_window(bar.i, 1, 3)",
-    "phase_sin": "phase_sin(bar.i, 24.0)",
-    "phase_cos": "phase_cos(bar.i, 24)",
-    "lag": "lag(bar.f, 1)",
-    "delta": "delta(bar.f)",
-    "moving_average": "moving_average(bar.i, 2)",
-    "ema": "ema(bar.f, 0.5)",
-    "rate_of_change": "rate_of_change(bar.f, 1)",
-    "rising_edge": "rising_edge(bar.b)",
-    "falling_edge": "falling_edge(bar.b)",
+    "time_in_window": "time_in_window(i, 1, 3)",
+    "phase_sin": "phase_sin(i, 24.0)",
+    "phase_cos": "phase_cos(i, 24)",
+    "lag": "lag(f, 1)",
+    "delta": "delta(f)",
+    "moving_average": "moving_average(i, 2)",
+    "ema": "ema(f, 0.5)",
+    "rate_of_change": "rate_of_change(f, 1)",
+    "rising_edge": "rising_edge(b)",
+    "falling_edge": "falling_edge(b)",
     # Spatial
     "distance": "distance(pos, goal)",
     "manhattan_distance": "manhattan_distance(pos, home)",
@@ -119,7 +119,7 @@ CASES: dict[str, str] = {
     "completed": 'completed("WORK")',
     "interacted": 'interacted("WORK")',
     "acted": 'acted("WORK")',
-    "fraction": "fraction(bar.f)",
+    "fraction": "fraction(f)",
 }
 
 # A second expression for every function whose declared type depends on its argument
@@ -127,23 +127,23 @@ CASES: dict[str, str] = {
 # promotion rule is exercised, not just the homogeneous case. A function whose return type
 # is fixed has no row here.
 MIXED_CASES: dict[str, str] = {
-    "max": "max(bar.i, bar.f)",
-    "min": "min(bar.i, 0.5)",
-    "abs": "abs(bar.i)",
-    "clamp": "clamp(bar.i, 0.2, 0.8)",
-    "floor": "floor(bar.i)",
-    "ceil": "ceil(bar.i)",
-    "round": "round(bar.i)",
-    "sign": "sign(bar.i - 2)",
-    "min_all": "min_all(bar.i, bar.f)",
-    "max_all": "max_all(bar.i, 0.5)",
-    "where": "where(bar.b, bar.i, 0.5)",
-    "masked_add": "masked_add(bar.i, 0.5, bar.b)",
-    "masked_set": "masked_set(bar.i, 0.5, bar.b)",
-    "gather": "gather(ipos, bar.j % 2)",
-    "scatter": "scatter(pos, bar.j % 2, bar.i)",
-    "lag": "lag(bar.i, 1)",
-    "delta": "delta(bar.i)",
+    "max": "max(i, f)",
+    "min": "min(i, 0.5)",
+    "abs": "abs(i)",
+    "clamp": "clamp(i, 0.2, 0.8)",
+    "floor": "floor(i)",
+    "ceil": "ceil(i)",
+    "round": "round(i)",
+    "sign": "sign(i - 2)",
+    "min_all": "min_all(i, f)",
+    "max_all": "max_all(i, 0.5)",
+    "where": "where(b, i, 0.5)",
+    "masked_add": "masked_add(i, 0.5, b)",
+    "masked_set": "masked_set(i, 0.5, b)",
+    "gather": "gather(ipos, j % 2)",
+    "scatter": "scatter(pos, j % 2, i)",
+    "lag": "lag(i, 1)",
+    "delta": "delta(i)",
     "normalize": "normalize(ipos)",
 }
 
@@ -173,7 +173,7 @@ def make_context() -> ExecutionContext:
         "sites": SITES.clone(),
         "started": torch.tensor([3, 7, 9]),
     }
-    history = TemporalHistory({"bar.f": 4, "bar.b": 4, "bar.i": 4}, torch.device("cpu"))
+    history = TemporalHistory({"vfs.f": 4, "vfs.b": 4, "vfs.i": 4}, torch.device("cpu"))
     history.seed(
         {"f": torch.zeros(BATCH), "b": torch.zeros(BATCH, dtype=torch.bool), "i": torch.zeros(BATCH, dtype=torch.long)},
     )
@@ -188,7 +188,7 @@ def make_context() -> ExecutionContext:
         history=history,
         rng=torch.Generator().manual_seed(0),
         substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", False, blocked=()),
-        meter_bounds={"f": (torch.tensor(0.0), torch.tensor(2.0))},
+        variable_bounds={"f": (torch.tensor(0.0), torch.tensor(2.0))},
         interactions=InteractionSlots(
             torch.tensor([0, -1, 0]), torch.tensor([0, 0, -1]), {"WORK": 0}, ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1})
         ),
@@ -275,17 +275,17 @@ def _assert_agreement(expression: str) -> None:
 
 
 def test_mean_of_ints_promotes_to_float() -> None:
-    declared, value = check_and_evaluate("mean(bar.i, 2)")
+    declared, value = check_and_evaluate("mean(i, 2)")
     assert declared == "float"
     assert torch.allclose(value, torch.tensor([1.5, 2.0, 2.5]))
 
 
 def test_stacked_functions_broadcast_a_literal_against_per_agent_inputs() -> None:
     for expression, expected in (
-        ("sum(bar.i, 1)", torch.tensor([2.0, 3.0, 4.0])),
-        ("product(bar.i, 2)", torch.tensor([2.0, 4.0, 6.0])),
-        ("max_all(bar.i, 2)", torch.tensor([2, 2, 3])),
-        ("count_where(bar.b, true)", torch.tensor([2, 1, 2])),
+        ("sum(i, 1)", torch.tensor([2.0, 3.0, 4.0])),
+        ("product(i, 2)", torch.tensor([2.0, 4.0, 6.0])),
+        ("max_all(i, 2)", torch.tensor([2, 2, 3])),
+        ("count_where(b, true)", torch.tensor([2, 1, 2])),
     ):
         _declared, value = check_and_evaluate(expression)
         assert torch.equal(value, expected), expression
@@ -305,14 +305,14 @@ def test_stacked_functions_broadcast_a_literal_against_per_agent_inputs() -> Non
     ],
 )
 def test_arithmetic_operators_declare_the_evaluated_dtype(op: OperatorType, left: str, right: str, expected: str) -> None:
-    operand = {"int": "bar.i", "float": "bar.f"}
+    operand = {"int": "i", "float": "f"}
     declared, value = check_and_evaluate(f"{operand[left]} {op.value} {operand[right]}")
     assert declared == expected
     assert dtype_class(value) == expected
 
 
 def test_integer_division_is_real_division() -> None:
-    declared, value = check_and_evaluate("bar.i / 2")
+    declared, value = check_and_evaluate("i / 2")
     assert declared == "float"
     assert torch.allclose(value, torch.tensor([0.5, 1.0, 1.5]))
 
@@ -333,11 +333,11 @@ def test_distance_against_a_global_vector_is_per_agent_and_between_globals_is_pe
 
 
 def test_masked_functions_promote_an_int_value_against_a_float_argument() -> None:
-    """Reviewer probe: `masked_add(bar.i, 0.5, bar.b)` typed float but evaluated int64 and truncated 0.5 to 0."""
-    declared, value = check_and_evaluate("masked_add(bar.i, 0.5, bar.b)")
+    """Reviewer probe: `masked_add(i, 0.5, b)` typed float but evaluated int64 and truncated 0.5 to 0."""
+    declared, value = check_and_evaluate("masked_add(i, 0.5, b)")
     assert declared == "float"
     assert torch.allclose(value, torch.tensor([1.5, 2.0, 3.5]))
-    declared, value = check_and_evaluate("masked_set(bar.i, 0.5, bar.b)")
+    declared, value = check_and_evaluate("masked_set(i, 0.5, b)")
     assert declared == "float"
     assert torch.allclose(value, torch.tensor([0.5, 2.0, 0.5]))
     # A 0-dim float literal against a batched int64 tensor promotes to float under torch's rules.
@@ -345,7 +345,7 @@ def test_masked_functions_promote_an_int_value_against_a_float_argument() -> Non
 
 
 def test_masked_functions_keep_an_int_value_against_an_int_argument() -> None:
-    declared, value = check_and_evaluate("masked_add(bar.i, 1, bar.b)")
+    declared, value = check_and_evaluate("masked_add(i, 1, b)")
     assert declared == "int"
     assert torch.equal(value, torch.tensor([2, 2, 4]))
 
@@ -434,7 +434,7 @@ def test_a_result_built_only_from_literals_is_world_invariant() -> None:
     declared, value = check_and_evaluate("one_hot(2, 3)")
     assert declared == "vecNf"
     assert torch.equal(value, torch.tensor([[0.0, 0.0, 1.0]]).expand(BATCH, 3))
-    declared, value = check_and_evaluate("one_hot(bar.i - 1, 3)")
+    declared, value = check_and_evaluate("one_hot(i - 1, 3)")
     assert declared == "vecNf"
     assert tuple(value.shape) == (BATCH, 3)
 
@@ -448,11 +448,11 @@ def test_normalize_returns_a_unit_vector_per_agent() -> None:
 @pytest.mark.parametrize(
     "expression",
     [
-        "distance(bar.f, bar.g)",
-        "manhattan_distance(bar.f, 1.0)",
-        "within_radius(bar.f, bar.g, 0.5)",
-        "nearest(bar.f, sites)",
-        "normalize(bar.f)",
+        "distance(f, g)",
+        "manhattan_distance(f, 1.0)",
+        "within_radius(f, g, 0.5)",
+        "nearest(f, sites)",
+        "normalize(f)",
     ],
 )
 def test_distance_functions_refuse_scalar_arguments_at_type_check(expression: str) -> None:
@@ -462,7 +462,7 @@ def test_distance_functions_refuse_scalar_arguments_at_type_check(expression: st
 
 
 def test_distance_between_scalars_points_at_abs() -> None:
-    ast = ExpressionParser().parse("distance(bar.f, bar.g)")
+    ast = ExpressionParser().parse("distance(f, g)")
     with pytest.raises(TypeCheckError, match=r"abs\(a - b\)"):
         TypeChecker(SCHEMA).check(ast)
 

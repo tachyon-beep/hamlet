@@ -3,7 +3,7 @@ drive:
   - id: alive
     kind: step
     when: 'true'
-    value: '0.01 + 1.0 * bar.energy'
+    value: '0.01 + 1.0 * energy'
   shaping:
   - id: approach_food
     kind: step

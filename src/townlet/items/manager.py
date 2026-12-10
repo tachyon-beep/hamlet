@@ -50,9 +50,9 @@ class SpawnPredicateReads:
     One resolver owns both sides (VFS round-2 S5): `namespace()` is the compiler's
     symbol table, read in the `SPAWN_PREDICATE` context, and `context()` serves exactly
     the registry scopes that context admits, through the same reference grammar. A
-    predicate reads a global- or agent-scope variable by its bare id (the engine clock
-    is `tick`) and a meter as `bar.<name>`; every other spelling refuses at compile
-    with the canonical one named.
+    predicate reads a global- or agent-scope variable (a meter among them) by its bare
+    id, and the engine clock as `tick`; every other spelling refuses at compile with
+    the canonical one named.
 
     Global and agent reads both yield one value per world (S1: one agent per world),
     and items are per world too, so the predicate is evaluated per world
@@ -63,9 +63,9 @@ class SpawnPredicateReads:
     CONTEXT = SPAWN_PREDICATE
 
     @staticmethod
-    def namespace(*, meter_names: Iterable[str], variables: Iterable[VariableDef]) -> Namespace:
+    def namespace(*, variables: Iterable[VariableDef]) -> Namespace:
         """The compile-time symbol table over the same registry roster the runtime registry holds."""
-        return Namespace.of_registry(variables, meters=meter_names, item_profiles={})
+        return Namespace.of_registry(variables, item_profiles={})
 
     @classmethod
     def context(
@@ -75,14 +75,12 @@ class SpawnPredicateReads:
         registry: VariableRegistry,
         device: torch.device,
     ) -> ExprExecutionContext:
-        """The runtime evaluation context: every variable of an admitted scope, by bare id, and the meters
-        (registry state spelled ``bar.<m>``)."""
+        """The runtime evaluation context: every variable of an admitted scope, by bare id."""
         values: dict[str, torch.Tensor] = {}
         for variable_id, variable in registry.variables.items():
             if VariableScope(variable.scope) in cls.CONTEXT.variable_scopes:
                 values[variable_id] = registry.get(variable_id, reader="engine")
-        ns = cls.namespace(meter_names=registry.agent_state_names, variables=registry.variables.values())
-        values.update({f"bar.{name}": registry.get(name, reader="engine") for name in registry.agent_state_names})
+        ns = cls.namespace(variables=registry.variables.values())
         return ExprExecutionContext(
             frame,
             bind_reads(frame, ns.entries(cls.CONTEXT), values),
@@ -93,7 +91,7 @@ class SpawnPredicateReads:
             None,
             None,
             substrate=None,
-            meter_bounds=None,
+            variable_bounds=registry.variable_bounds,
             interactions=None,
         )
 

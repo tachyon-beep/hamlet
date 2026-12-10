@@ -10,9 +10,8 @@ Now there is one grammar (``townlet.world.expression.references``) and one resol
 (``townlet.vfs.namespace.Namespace``) that every type checker and every runtime
 context uses:
 
-- ``x``: a registry variable, read in this world by its declared scope (and the
-  engine names ``tick`` and ``agent_id``, and an effect's locals);
-- ``bar.m``: a meter of this world's agent;
+- ``x``: a registry variable, read in this world by its declared scope, a meter among
+  them (and the engine names ``tick`` and ``agent_id``, and an effect's locals);
 - ``item.x``: the state of the item the context is bound to.
 
 Every other spelling refuses at compile, naming the one to write, at ``file:line``.
@@ -91,6 +90,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type == "bool" else (-1 if type.endswith("_ref") else 0.0),
     }
     declaration.update(extra)
@@ -183,25 +183,25 @@ NAMESPACE = Namespace(
         ("g", VariableScope.GLOBAL, "scalar", ()),
         ("a", VariableScope.AGENT, "scalar", ()),
         ("seat", VariableScope.AFFORDANCE, "scalar", ()),
+        ("energy", VariableScope.AGENT, "scalar", ()),
     ],
-    meters=["energy"],
     item_profiles={"medical": {"durability": "scalar"}},
 )
 
 #: (context, old spelling, the one canonical spelling the refusal names)
 OLD_SPELLINGS: list[tuple[ReadContext, str, str]] = [
     (AGENT_EXPRESSION, "vfs.a", "a"),
-    (AGENT_EXPRESSION, "energy", "bar.energy"),
+    (AGENT_EXPRESSION, "bar.energy", "energy"),
     (TRANSITION_WRITE, "vfs.a", "a"),
     (TRANSITION_WRITE, "self.vfs.a", "a"),
     (TRANSITION_WRITE, "target.vfs.a", "a"),
-    (TRANSITION_WRITE, "energy", "bar.energy"),
-    (TRANSITION_WRITE, "self.bar.energy", "bar.energy"),
-    (TRANSITION_WRITE, "target.bar.energy", "bar.energy"),
+    (TRANSITION_WRITE, "bar.energy", "energy"),
+    (TRANSITION_WRITE, "self.bar.energy", "energy"),
+    (TRANSITION_WRITE, "target.bar.energy", "energy"),
     (EFFECT_PIPELINE, "vfs.g", "g"),
     (EFFECT_PIPELINE, "global.vfs.g", "g"),
     (EFFECT_PIPELINE, "target.vfs.a", "a"),
-    (EFFECT_PIPELINE, "target.bar.energy", "bar.energy"),
+    (EFFECT_PIPELINE, "target.bar.energy", "energy"),
     (EFFECT_PIPELINE.with_item(ANY_ITEM), "self.vfs.durability", "item.durability"),
     (EFFECT_PIPELINE.with_item(ANY_ITEM), "target.vfs.durability", "item.durability"),
     (INTERACTION_PIPELINE.with_item(ItemBinding.of_profile("medical")), "self.vfs.durability", "item.durability"),
@@ -225,7 +225,7 @@ def test_every_old_spelling_refuses_naming_the_canonical_one(context: ReadContex
         (AGENT_EXPRESSION, "a", SymbolKind.VARIABLE, "a"),
         (AGENT_EXPRESSION, "g", SymbolKind.VARIABLE, "g"),
         (AGENT_EXPRESSION, "tick", SymbolKind.ENGINE, "tick"),
-        (AGENT_EXPRESSION, "bar.energy", SymbolKind.METER, "energy"),
+        (AGENT_EXPRESSION, "energy", SymbolKind.VARIABLE, "energy"),
         (TRANSITION_WRITE, "seat", SymbolKind.VARIABLE, "seat"),
         (TRANSITION_WRITE, "agent_id", SymbolKind.ENGINE, "agent_id"),
         (EFFECT_PIPELINE, "intensity", SymbolKind.LOCAL, "intensity"),
@@ -246,8 +246,8 @@ def test_canonical_spellings_resolve(context: ReadContext, spelling: str, kind: 
         (SPAWN_PREDICATE, "agent_id", "names no variable"),
         (GLOBAL_EXPRESSION, "a", "declared scope 'agent'"),
         (EFFECT_PIPELINE, "seat", "declared scope 'affordance'"),
-        (SPAWN_PREDICATE, "env.hour", "is not a reference"),
-        (SPAWN_PREDICATE, "temporal.time_of_day", "is not a reference"),
+        (SPAWN_PREDICATE, "env.hour", "'env.' is no reference root"),
+        (SPAWN_PREDICATE, "temporal.time_of_day", "The engine's one clock is 'tick'"),
     ],
 )
 def test_a_qualifier_or_name_the_context_does_not_have_refuses(context: ReadContext, spelling: str, needle: str) -> None:
@@ -260,7 +260,7 @@ def test_schema_and_runtime_cannot_drift_every_spelling_the_schema_admits_the_ru
 
     Every spelling each context's schema admits is read through the runtime
     ``ExecutionContext`` built the way the consumers build it (bare names in ``vfs``,
-    meters in ``bars``, item state in ``item_state``), and every old spelling the
+    item state in ``item_state``), and every old spelling the
     resolver refuses is refused by the runtime too. Both sides parse the same grammar,
     so neither can admit what the other does not.
     """
@@ -269,7 +269,7 @@ def test_schema_and_runtime_cannot_drift_every_spelling_the_schema_admits_the_ru
         entries = NAMESPACE.entries(context)
         runtime = expression_context(
             Frame(1, ()),
-            bars={symbol.name: torch.tensor([1.0]) for symbol in entries.values() if symbol.kind == SymbolKind.METER},
+            bars={},
             vfs={
                 symbol.name: torch.tensor([2.0])
                 for symbol in entries.values()
@@ -291,7 +291,7 @@ def test_schema_and_runtime_cannot_drift_every_spelling_the_schema_admits_the_ru
 
 
 def test_profile_expression_canonical_spelling_computes(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, declarations=[_decl("double_energy", expression="bar.energy * 2.0 + tick * 0.0")])
+    pack = _pack(tmp_path, declarations=[_decl("double_energy", expression="energy * 2.0 + tick * 0.0")])
     env, _ = _episode(_compile(pack))
     assert _read(env, "double_energy") == [2.0 * value for value in _meter(env, "energy")]
 
@@ -320,7 +320,7 @@ def test_action_write_canonical_spellings_write_the_right_storage(tmp_path: Path
     pack = _pack(
         tmp_path,
         declarations=[_decl("acc")],
-        writes=[_write("acc", "bar.energy + hidden_score"), _write("bar.money", "-0.25")],
+        writes=[_write("acc", "energy + hidden_score"), _write("money", "-0.25")],
     )
     env, step = _episode(_compile(pack))
     energy = _meter(env, "energy")
@@ -337,10 +337,10 @@ def test_action_write_canonical_spellings_write_the_right_storage(tmp_path: Path
         ("hidden_score", "vfs.public_state", "public_state"),
         ("hidden_score", "self.vfs.public_state", "public_state"),
         ("hidden_score", "target.vfs.public_state", "public_state"),
-        ("hidden_score", "energy", "bar.energy"),
-        ("hidden_score", "self.bar.energy", "bar.energy"),
-        ("hidden_score", "target.bar.energy", "bar.energy"),
-        ("energy", "1.0", "bar.energy"),
+        ("hidden_score", "bar.energy", "energy"),
+        ("hidden_score", "self.bar.energy", "energy"),
+        ("hidden_score", "target.bar.energy", "energy"),
+        ("bar.energy", "1.0", "energy"),
     ],
 )
 def test_action_write_old_spelling_refuses_at_file_line(tmp_path: Path, target: str, expression: str, canonical: str) -> None:
@@ -350,15 +350,15 @@ def test_action_write_old_spelling_refuses_at_file_line(tmp_path: Path, target: 
 
 
 def test_transition_rule_canonical_and_old_spellings(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("acc", "bar.energy")], name="ok")
+    pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("acc", "energy")], name="ok")
     env, step = _episode(_compile(pack))
     energy = _meter(env, "energy")
     step("ADVANCE")
     assert _read(env, "acc") == pytest.approx(energy, abs=0.2)  # passive depletion may run before the rule phase
     pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("acc", "target.bar.energy")], name="old")
-    assert "rules.yaml:" in _refused(pack, "write 'bar.energy'")
-    pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("energy", "1.0")], name="old_target")
-    _refused(pack, "write 'bar.energy'")
+    assert "rules.yaml:" in _refused(pack, "write 'energy'")
+    pack = _pack(tmp_path, declarations=[_decl("acc")], rules=[_rule("bar.energy", "1.0")], name="old_target")
+    _refused(pack, "write 'energy'")
 
 
 # -- command pipelines -----------------------------------------------------------------
@@ -375,8 +375,8 @@ def _affordance_pack(tmp_path: Path, modify: str, value: str) -> Path:
 @pytest.mark.parametrize(
     ("modify", "value", "canonical"),
     [
-        ("target.bar.energy", "bar.energy + 0.1", "bar.energy"),
-        ("bar.energy", "target.bar.energy + 0.1", "bar.energy"),
+        ("target.bar.energy", "energy + 0.1", "energy"),
+        ("energy", "target.bar.energy + 0.1", "energy"),
         ("target.vfs.acc", "1.0", "acc"),
         ("acc", "vfs.acc + 1.0", "acc"),
     ],
@@ -423,7 +423,7 @@ def test_item_hook_canonical_spellings_write_the_item_and_the_agent(tmp_path: Pa
         tmp_path,
         [
             {"modify": "item.durability", "value": "item.durability - 10"},
-            {"modify": "bar.health", "value": "bar.health + 0.25"},
+            {"modify": "health", "value": "health + 0.25"},
             {"modify": "has_food", "value": "true"},
         ],
     )
@@ -448,10 +448,10 @@ def test_item_hook_canonical_spellings_write_the_item_and_the_agent(tmp_path: Pa
 
 
 def test_effect_old_spellings_refuse_and_canonical_compile() -> None:
-    compiler = command_compiler({"g": "float", "a": "float", "bar.energy": "float"}, scopes={"g": "global"})
+    compiler = command_compiler({"g": "float", "a": "float", "energy": "float"}, scopes={"g": "global"})
     parser = CommandParser()
-    compiler.compile_commands(parser.parse_commands([CommandConfig(modify="a", value="g + bar.energy * intensity")]))
-    for modify, value, canonical in (("vfs.a", "1.0", "a"), ("a", "global.vfs.g", "g"), ("target.bar.energy", "1.0", "bar.energy")):
+    compiler.compile_commands(parser.parse_commands([CommandConfig(modify="a", value="g + energy * intensity")]))
+    for modify, value, canonical in (("vfs.a", "1.0", "a"), ("a", "global.vfs.g", "g"), ("target.bar.energy", "1.0", "energy")):
         with pytest.raises(TypeCheckError, match=re.escape(f"write '{canonical}'")):
             compiler.compile_commands(parser.parse_commands([CommandConfig(modify=modify, value=value)]))
     item_compiler = command_compiler({"item.charge": "float"}, item=True)
@@ -471,7 +471,7 @@ def test_effect_runtime_reads_and_writes_this_worlds_rows(tmp_path: Path) -> Non
     compiler = CommandCompiler_for(env)
     commands = compiler.compile_commands(
         CommandParser().parse_commands(
-            [CommandConfig(modify="acc", value="acc + bar.energy"), CommandConfig(modify="world_acc", value="world_acc + 2.0")]
+            [CommandConfig(modify="acc", value="acc + energy"), CommandConfig(modify="world_acc", value="world_acc + 2.0")]
         )
     )
     energy = _meter(env, "energy")
@@ -511,11 +511,10 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
         .build_symbols(
             variables=VFSCompiler().build_runtime_variables(
                 raw.variables,
-                meters=raw.levels[ITEMS_LEVEL].bars.meters,
+                meters=[meter.name for meter in raw.levels[ITEMS_LEVEL].bars.meters],
                 affordances=[a.name for a in raw.levels[ITEMS_LEVEL].affordances.affordances],
                 deployed=raw.levels[ITEMS_LEVEL].curriculum.curriculum.enabled_affordances,
             ),
-            meter_names=tuple(meter.name for meter in raw.levels[ITEMS_LEVEL].bars.meters),
             compiled_vfs_profiles=universe.compiled_vfs_profiles,
             expressions={},
             time_enabled=True,
@@ -561,7 +560,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
 
 
 def test_spawn_predicate_canonical_spelling_compiles_and_old_refuses(tmp_path: Path) -> None:
-    universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and bar.energy >= 0.0"), ITEMS_LEVEL)
+    universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and energy >= 0.0"), ITEMS_LEVEL)
     rule = universe.get_level(ITEMS_LEVEL).spawn_program.items[0]
     env, _ = _episode(universe, ITEMS_LEVEL)
     context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), registry=env.vfs_registry, device=torch.device("cpu"))
@@ -601,18 +600,18 @@ def test_spawn_predicate_reading_a_context_bound_tick_lifetime_expression_refuse
 def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tick_lifetime_ones(tmp_path: Path) -> None:
     pack = _items_pack(
         tmp_path,
-        [{"modify": "bar.health", "value": "boost"}],
-        declarations=[_decl("boost", lifetime="tick", expression="bar.energy * 0.5")],
+        [{"modify": "health", "value": "boost"}],
+        declarations=[_decl("boost", lifetime="tick", expression="energy * 0.5")],
     )
     universe = _compile(pack, ITEMS_LEVEL)
     env, _ = _episode(universe, ITEMS_LEVEL)
     compiled = next(item for item in env.item_manager.compiled_item_types if item.id == "medkit")
-    assert read_paths(compiled.compiled_on_use[0].value_ast) == {"bar.energy"}  # inlined, not a reset literal
+    assert read_paths(compiled.compiled_on_use[0].value_ast) == {"energy"}  # inlined, not a reset literal
     shutil.rmtree(tmp_path / "items")
     pack = _items_pack(
         tmp_path,
-        [{"modify": "bar.health", "value": "trend"}],
-        declarations=[_decl("trend", lifetime="tick", expression="delta(bar.energy)")],
+        [{"modify": "health", "value": "trend"}],
+        declarations=[_decl("trend", lifetime="tick", expression="delta(energy)")],
     )
     _refused(pack, "tick-lifetime expression variable 'trend'", level=ITEMS_LEVEL)
 
@@ -620,10 +619,10 @@ def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tic
 def test_cached_artifact_inlines_exactly_as_the_fresh_compile(tmp_path: Path) -> None:
     pack = _items_pack(
         tmp_path,
-        [{"modify": "bar.health", "value": "boost"}],
+        [{"modify": "health", "value": "boost"}],
         spawn_when="ready",
         declarations=[
-            _decl("boost", lifetime="tick", expression="bar.energy * 0.5"),
+            _decl("boost", lifetime="tick", expression="energy * 0.5"),
             _decl("ready", type="bool", scope="global", lifetime="tick", expression="tick >= 0.0"),
         ],
     )
@@ -672,11 +671,11 @@ REFS = [_decl("aref", type="agent_ref"), _decl("aref2", type="agent_ref"), _decl
     ("target", "expression"),
     [
         ("aref", "aref2"),
-        ("aref", "where(bar.energy > 0.5, aref2, -1)"),
-        ("aref", "if bar.energy > 0.5 then aref2 else -1"),
-        ("aref", "where(bar.energy > 0.5, agent_id, -1)"),
+        ("aref", "where(energy > 0.5, aref2, -1)"),
+        ("aref", "if energy > 0.5 then aref2 else -1"),
+        ("aref", "where(energy > 0.5, agent_id, -1)"),
         ("iref", "iref2"),
-        ("iref", "where(bar.energy > 0.5, iref2, -1)"),
+        ("iref", "where(energy > 0.5, iref2, -1)"),
     ],
 )
 def test_a_reference_target_admits_a_same_typed_reference_read(tmp_path: Path, target: str, expression: str) -> None:
@@ -695,7 +694,7 @@ def test_a_reference_target_admits_a_same_typed_reference_read(tmp_path: Path, t
         ("iref", "aref2", "declared item_ref"),
         ("aref", "iref2", "declared agent_ref"),
         ("aref", "aref2 + 1", "'aref2 + 1'"),
-        ("iref", "where(bar.energy > 0.5, iref2, 0)", "not provably an entity"),
+        ("iref", "where(energy > 0.5, iref2, 0)", "not provably an entity"),
     ],
 )
 def test_a_reference_target_refuses_cross_typed_reads_and_arithmetic(tmp_path: Path, target: str, expression: str, needle: str) -> None:
@@ -727,4 +726,5 @@ def test_profile_cycle_refusal_is_the_same_under_every_hash_seed() -> None:
         result = subprocess.run([sys.executable, "-c", probe], cwd=root, env=env, capture_output=True, text=True, check=True)
         messages.add(next(line for line in result.stdout.splitlines() if "Circular dependency" in line))
     assert len(messages) == 1, messages
-    assert "variables.yaml:5 " in messages.pop()
+    lines = (root / "configs/test/vfs_circular_dependency/variables.yaml").read_text().splitlines()
+    assert f"variables.yaml:{lines.index('  - id: a') + 1} " in messages.pop()

@@ -66,7 +66,6 @@ def collect_clock_periods(
         variables=[
             (var.id, var.scope, var.type, tuple(var.shape or ())) for var in variables.declarations if var.scope != VariableScope.ITEM
         ],
-        meters=(),
         item_profiles={},
     )
     periods: dict[str, int | None] = {}

@@ -31,6 +31,7 @@ def vfs_registry():
     # Define variables list
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="computed_value",
             scope=VariableScope.AGENT,
@@ -69,7 +70,7 @@ class TestExpressionVFSEffectsFlow:
     def test_expression_reads_from_bars(self, expression_parser):
         """Expression can read from bars dict."""
         # Parse expression referencing bar
-        expr_str = "bar.energy + 0.2"
+        expr_str = "energy + 0.2"
         ast = expression_parser.parse(expr_str)
 
         # Setup context with bars
@@ -115,13 +116,13 @@ class TestExpressionVFSEffectsFlow:
         executor = CommandExecutor()
 
         # Parse expression to get AST
-        expr_str = "bar.energy + 0.3"
+        expr_str = "energy + 0.3"
         ast = expression_parser.parse(expr_str)
 
         # Create command with pre-compiled AST
         command = CommandNode(
             type=CommandType.MODIFY,
-            path="bar.energy",
+            path="energy",
             value_expr=expr_str,
             value_ast=ast,
         )

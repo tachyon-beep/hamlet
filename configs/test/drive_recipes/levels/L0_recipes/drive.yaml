@@ -3,36 +3,36 @@ drive:
   # reward strategies and shaping bonuses that were once engine types, written as
   # expressions. tests/test_townlet/integration/test_drive_recipes.py steps this level
   # and checks that each term pays exactly when its condition holds.
-  # money is bounded to [0, 100], so recipes read it as fraction(bar.money).
+  # money is bounded to [0, 100], so recipes read it as fraction(money).
   extrinsic:
   - id: multiplicative
     kind: step
     when: 'true'
-    value: '1.0 * bar.energy * bar.health'
+    value: '1.0 * energy * health'
   - id: constant_base
     kind: step
     when: 'true'
-    value: '0.5 + 0.25 * (bar.energy - 0.5) + 0.1 * fraction(bar.money) + 0.2 * stash'
+    value: '0.5 + 0.25 * (energy - 0.5) + 0.1 * fraction(money) + 0.2 * stash'
   - id: additive_unweighted
     kind: step
     when: 'true'
-    value: '0.1 + bar.energy + bar.health'
+    value: '0.1 + energy + health'
   - id: weighted_sum
     kind: step
     when: 'true'
-    value: '0.1 + 0.3 * bar.energy + 0.7 * fraction(bar.money)'
+    value: '0.1 + 0.3 * energy + 0.7 * fraction(money)'
   - id: polynomial
     kind: step
     when: 'true'
-    value: '0.1 + 0.5 * max(bar.energy, 0.0) ** 2.0'
+    value: '0.1 + 0.5 * max(energy, 0.0) ** 2.0'
   - id: threshold_based
     kind: step
     when: 'true'
-    value: '0.1 + where(bar.energy >= 0.5, 1.0, 0.0)'
+    value: '0.1 + where(energy >= 0.5, 1.0, 0.0)'
   - id: aggregation
     kind: step
     when: 'true'
-    value: '0.1 + min_all(bar.energy, bar.health, fraction(bar.money))'
+    value: '0.1 + min_all(energy, health, fraction(money))'
   - id: vfs_variable
     kind: step
     when: 'true'
@@ -45,17 +45,17 @@ drive:
   - id: modified
     kind: step
     when: 'true'
-    value: '(0.1 + bar.health) * where(bar.energy >= 0.6, 1.0, where(bar.energy >= 0.3, 0.5, 0.1))'
+    value: '(0.1 + health) * where(energy >= 0.6, 1.0, where(energy >= 0.3, 0.5, 0.1))'
   # Terminal rewards: paid on the transition the named terminal wins.
   - id: rich_reward
     kind: terminal
     terminal: rich
     when: 'true'
-    value: '1.0 + 0.1 * bar.money'
+    value: '1.0 + 0.1 * money'
   - id: rich_and_rested
     kind: terminal
     terminal: rich
-    when: 'bar.energy >= 0.5'
+    when: 'energy >= 0.5'
     value: '0.5'
   shaping:
   - id: approach_eat
@@ -68,11 +68,11 @@ drive:
     value: '0.3'
   - id: efficiency
     kind: step
-    when: 'bar.energy >= 0.7'
+    when: 'energy >= 0.7'
     value: '0.2'
   - id: state_achievement
     kind: step
-    when: 'bar.energy >= 0.5 and bar.health >= 0.5'
+    when: 'energy >= 0.5 and health >= 0.5'
     value: '0.2'
   - id: vfs_variable_shaping
     kind: step
@@ -80,15 +80,15 @@ drive:
     value: '0.5 * stash'
   - id: economic_efficiency
     kind: step
-    when: 'fraction(bar.money) >= 0.13'
+    when: 'fraction(money) >= 0.13'
     value: '0.1'
   - id: balance
     kind: step
-    when: 'max_all(bar.energy, bar.health) - min_all(bar.energy, bar.health) <= 0.1'
+    when: 'max_all(energy, health) - min_all(energy, health) <= 0.1'
     value: '0.1'
   - id: crisis_avoidance
     kind: step
-    when: 'bar.energy > 0.4'
+    when: 'energy > 0.4'
     value: '0.05'
   - id: sleep_streak_bonus
     kind: step
@@ -116,7 +116,7 @@ drive:
     strategy: rnd
     base_weight: 0.1
     # A modifier on curiosity: full weight above 0.6 energy, half above 0.3, a tenth below.
-    weight: 'where(bar.energy >= 0.6, 1.0, where(bar.energy >= 0.3, 0.5, 0.1))'
+    weight: 'where(energy >= 0.6, 1.0, where(energy >= 0.3, 0.5, 0.1))'
     scope: per_world
     initial_weight: 1.0
     rnd_config:

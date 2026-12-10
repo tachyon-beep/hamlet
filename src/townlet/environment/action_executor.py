@@ -7,23 +7,11 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from townlet.vfs.bounds import clamp_where
+
 if TYPE_CHECKING:
     from townlet.environment.vectorized_env import VectorizedHamletEnv
     from townlet.vfs import VTCInteractionProgressResult
-
-
-def clamp_rows(meters: torch.Tensor, rows: torch.Tensor, low: torch.Tensor, high: torch.Tensor) -> torch.Tensor:
-    """`meters` with only the `rows` agents' meters clamped to their declared bounds.
-
-    The clamp rule (S1: the batch is independent worlds): a meter write made by an
-    agent's own action (a movement or interaction cost, an interaction's effects) is
-    clamped in that agent's row at once; every world's meters are clamped at
-    `clamp_and_validate` each step. One world's action never clamps another world's
-    meters, so the order in which a world's own writes meet its bounds never depends on
-    what another world did.
-    """
-    clamped = torch.clamp(meters, low, high)
-    return torch.where(rows.to(device=meters.device, dtype=torch.bool).unsqueeze(-1), clamped, meters)
 
 
 class ActionExecutor:
@@ -93,15 +81,15 @@ class ActionExecutor:
         if active_substrate_mask.any():
             movement_mask[active_substrate_mask] = movement_actions[actions[active_substrate_mask]]
         if movement_mask.any():
-            movement_costs = torch.zeros(env.meter_count, device=env.device)
-            for bar in env.bars_config.meters:
-                idx = env.meter_name_to_index.get(bar.name)
+            movement_costs = torch.zeros(len(env.vfs_registry.agent_state_names), device=env.device)
+            for meter in env.bars_config.meters:
+                idx = env.meter_name_to_index.get(meter.name)
                 if idx is not None:
-                    movement_costs[idx] = float(bar.depletion.move)
+                    movement_costs[idx] = float(meter.depletion.move)
 
             state = env.vfs_registry.agent_state()
             state[movement_mask] -= movement_costs.unsqueeze(0)
-            state.copy_(clamp_rows(state, movement_mask, *env.vfs_registry.agent_state_bounds))
+            state.copy_(clamp_where(state, movement_mask, *env.vfs_registry.agent_state_bounds))
 
         if env.item_handler is not None:
             current_ticks = env.step_counts.clone()
@@ -190,15 +178,15 @@ class ActionExecutor:
             interact_intent = (actions == interact_action_idx) & substrate_mask
             interact_mask = interact_intent & active_on_entry
             if interact_intent.any():
-                interaction_costs = torch.zeros(env.meter_count, device=env.device)
-                for bar in env.bars_config.meters:
-                    idx = env.meter_name_to_index.get(bar.name)
+                interaction_costs = torch.zeros(len(env.vfs_registry.agent_state_names), device=env.device)
+                for meter in env.bars_config.meters:
+                    idx = env.meter_name_to_index.get(meter.name)
                     if idx is not None:
-                        interaction_costs[idx] = float(bar.depletion.interact)
+                        interaction_costs[idx] = float(meter.depletion.interact)
 
                 state = env.vfs_registry.agent_state()
                 state[interact_mask] -= interaction_costs.unsqueeze(0)
-                state.copy_(clamp_rows(state, interact_mask, *env.vfs_registry.agent_state_bounds))
+                state.copy_(clamp_where(state, interact_mask, *env.vfs_registry.agent_state_bounds))
 
                 if availability is None:
                     successful_interactions = env._handle_interactions(interact_mask)

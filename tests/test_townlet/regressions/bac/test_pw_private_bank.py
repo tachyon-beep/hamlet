@@ -202,7 +202,7 @@ def _outcomes(accepted: Any, ids: tuple[str, ...], steps: int) -> tuple[LaneOutc
                 reason="cap",
                 survival_time=steps,
                 final_observation=torch.ones(3),
-                final_meters=torch.ones(2),
+                final_state=torch.ones(2),
             ),
             batch_episode=accepted.batch_episode,
             planned_horizon=20,

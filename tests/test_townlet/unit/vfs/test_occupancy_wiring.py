@@ -29,6 +29,7 @@ OCCUPIED_BY_VARIABLE = {
     "id": "occupied_by",
     "scope": "affordance",
     "type": "scalar",
+    "bounds": None,
     "initial_value": -1.0,
     "lifetime": "episode",
     "semantic_type": "custom",

@@ -76,6 +76,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     declaration.update(extra)
@@ -119,7 +120,7 @@ def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
 
 def _variable(**fields: Any) -> VariableDef:
     base: dict[str, Any] = dict(scope="global", lifetime="episode", readable_by=["engine"], writable_by=["engine"], default=None)
-    return VariableDef(bounds=None, **{**base, **fields})
+    return VariableDef(computed=False, bounds=None, **{**base, **fields})
 
 
 # --- V11: the registry validates engine writes the way set() does (probe2 D) -------------
@@ -169,9 +170,9 @@ TYPE_MISMATCHES = {
         "declared agent_ref",
     ),
     # probe2 D: a bool expression overwriting scalar storage.
-    "bool_into_scalar": (_declaration("num"), _write("num", "bar.energy > 0.5", composition="overwrite"), "declared scalar"),
+    "bool_into_scalar": (_declaration("num"), _write("num", "energy > 0.5", composition="overwrite"), "declared scalar"),
     # A condition is a bool, not a number.
-    "numeric_condition": (_declaration("num"), _write("num", "1.0", condition="bar.energy"), "condition 'bar.energy' is float"),
+    "numeric_condition": (_declaration("num"), _write("num", "1.0", condition="energy"), "condition 'energy' is float"),
 }
 
 
@@ -211,7 +212,7 @@ def test_typed_writes_still_apply(tmp_path: Path) -> None:
     _declare(pack, _declaration("flag", type="bool", initial_value=False), _declaration("buddy", type="agent_ref", initial_value=None))
     _advance_writes(
         pack,
-        _write("flag", "bar.energy > 0.0", composition="overwrite"),
+        _write("flag", "energy > 0.0", composition="overwrite"),
         _write("buddy", "agent_id", composition="overwrite"),
         _write("public_state", "2"),
     )

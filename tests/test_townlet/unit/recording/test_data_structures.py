@@ -9,8 +9,9 @@ from dataclasses import asdict
 import msgpack
 import pytest
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid, make_test_episode_metadata
 from townlet.environment.reward_ledger import derive_composition
+from townlet.recording.data_structures import deserialize_metadata
 
 
 class TestRecordedStep:
@@ -24,7 +25,7 @@ class TestRecordedStep:
             RecordedStep(
                 step=0,
                 position=(0,),
-                meters=(1.0,),
+                state=(1.0,),
                 action=0,
                 reward=0.0,
                 extrinsic_reward=extrinsic,
@@ -43,7 +44,7 @@ class TestRecordedStep:
         step = RecordedStep(
             step=42,
             position=(3, 5),
-            meters=(1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85),
+            state=(1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85),
             action=4,  # INTERACT
             reward=1.0,
             intrinsic_reward=0.15,
@@ -67,7 +68,7 @@ class TestRecordedStep:
         assert deserialized_step == step
         assert deserialized_step.step == 42
         assert deserialized_step.position == (3, 5)
-        assert deserialized_step.meters == (1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85)
+        assert deserialized_step.state == (1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85)
         assert deserialized_step.action == 4
         assert deserialized_step.reward == 1.0
         assert deserialized_step.intrinsic_reward == 0.15
@@ -81,7 +82,7 @@ class TestRecordedStep:
         step = RecordedStep(
             step=10,
             position=(0, 0),
-            meters=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+            state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
             action=2,  # LEFT
             reward=0.8,
             intrinsic_reward=0.05,
@@ -109,7 +110,7 @@ class TestRecordedStep:
         step = RecordedStep(
             step=100,
             position=(4, 4),
-            meters=(0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3),
+            state=(0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3),
             action=4,  # INTERACT
             reward=0.5,
             intrinsic_reward=0.1,
@@ -138,7 +139,7 @@ class TestRecordedStep:
         step = RecordedStep(
             step=487,
             position=(7, 7),
-            meters=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),  # Dead
+            state=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),  # Dead
             action=3,  # Last action before death
             reward=0.0,
             intrinsic_reward=0.0,
@@ -180,7 +181,8 @@ class TestEpisodeMetadata:
             timestamp=1699123456.78,
             affordance_layout={"Bed": (2, 3), "Hospital": (5, 1)},
             substrate=make_recording_grid([8, 8]),
-            meter_names=TEST_METER_NAMES,
+            state_names=TEST_METER_NAMES,
+            state_bounds=TEST_METER_BOUNDS,
             affordance_visits={"Bed": 15, "Hospital": 2},
             custom_action_uses={},
             terminal_id="test_terminal",
@@ -222,7 +224,8 @@ class TestEpisodeMetadata:
             timestamp=1699123456.78,
             affordance_layout={"Bed": (2, 3)},
             substrate=make_recording_grid([8, 8]),
-            meter_names=TEST_METER_NAMES,
+            state_names=TEST_METER_NAMES,
+            state_bounds=TEST_METER_BOUNDS,
             affordance_visits={},  # No visits
             custom_action_uses={},  # No custom actions used
             terminal_id="test_terminal",
@@ -260,7 +263,8 @@ class TestEpisodeEndMarker:
             timestamp=1699123456.78,
             affordance_layout={"Bed": (2, 3)},
             substrate=make_recording_grid([8, 8]),
-            meter_names=TEST_METER_NAMES,
+            state_names=TEST_METER_NAMES,
+            state_bounds=TEST_METER_BOUNDS,
             affordance_visits={"Bed": 5},
             custom_action_uses={},
             terminal_id="test_terminal",
@@ -315,7 +319,7 @@ class TestRequiredArtifactContract:
     def test_recording_format_has_one_current_constant(self):
         from townlet.recording import data_structures
 
-        assert getattr(data_structures, "RECORDING_FORMAT_VERSION", None) == 6
+        assert getattr(data_structures, "RECORDING_FORMAT_VERSION", None) == 7
 
     def test_current_dtos_roundtrip_flat_positions_and_canonical_rewards(self):
         from tests.test_townlet.utils.builders import make_test_recording_payload
@@ -354,3 +358,27 @@ def test_recording_positions_must_lie_in_their_recorded_arena(mutate, message):
     mutate(payload)
     with pytest.raises(ValueError, match=message):
         validate_recording_episode(payload, expected_episode_id=7)
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        "missing",
+        TEST_METER_BOUNDS[:-1],
+        ((1.0, 0.0),) + TEST_METER_BOUNDS[1:],
+        ((0.0, float("inf")),) + TEST_METER_BOUNDS[1:],
+        ((True, 1.0),) + TEST_METER_BOUNDS[1:],
+    ],
+    ids=["missing", "short", "reversed", "infinite", "bool"],
+)
+def test_recorded_state_bounds_are_one_finite_ordered_pair_or_null_per_lane(bounds):
+    """A recording carries each lane's bounds so it renders without its pack."""
+    payload = asdict(make_test_episode_metadata())
+    if bounds == "missing":
+        del payload["state_bounds"]
+    else:
+        payload["state_bounds"] = bounds
+    with pytest.raises((ValueError, TypeError)):
+        deserialize_metadata(payload)
+    payload["state_bounds"] = (None,) + TEST_METER_BOUNDS[1:]
+    assert deserialize_metadata(payload).state_bounds[0] is None

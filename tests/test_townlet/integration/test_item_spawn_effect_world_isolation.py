@@ -36,7 +36,7 @@ def universe(tmp_path_factory):
             "reapply_policy": "renew",
             "observable": True,
             "on_spawn": [],
-            "on_tick": [{"modify": "bar.health", "value": "bar.health - 0.01"}],
+            "on_tick": [{"modify": "health", "value": "health - 0.01"}],
             "on_despawn": [],
             "on_interrupt": [],
         }

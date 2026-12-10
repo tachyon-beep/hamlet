@@ -32,7 +32,7 @@ def test_ctrl_spawn(tmp_path, worlds):
 
     def appearance(body):
         apple = body["items"][0]
-        apple.update(when="bar.energy < 0.75", spawn_count=1)
+        apple.update(when="energy < 0.75", spawn_count=1)
         apple["schedule"]["period"] = 3
 
     edit(pack, f"levels/{LEVEL}/items.yaml", "items_appearance", appearance)
@@ -63,6 +63,7 @@ def variable(name, scope, **fields):
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         **fields,
     }
 
@@ -157,7 +158,7 @@ def test_index_refused_at_parse_at_every_site(tmp_path, site, code):
 
     pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].append(variable("sink", "agent", initial_value=0.0)))
-    expression = "bar.energy[0]"
+    expression = "energy[0]"
     if site == "profile":
         edit(
             pack,
@@ -402,7 +403,7 @@ def test_python_scalar_argument_is_literal_at_every_site(tmp_path, monkeypatch, 
 
     seed_contract = FUNCTION_SPECS["perlin_noise"]
     monkeypatch.setitem(FUNCTION_SPECS, "probe_seeded", replace(seed_contract, name="probe_seeded"))
-    expression = "probe_seeded(bar.energy, 0.0, argmax(bar.energy, 0.5))"
+    expression = "probe_seeded(energy, 0.0, argmax(energy, 0.5))"
     edit(pack, "variables.yaml", "variables", lambda body: body["declarations"].append(variable("sink", "agent", initial_value=0.0)))
     if site == "profile":
         edit(

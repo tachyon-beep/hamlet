@@ -19,7 +19,9 @@ def _pack(tmp_path: Path, declaration: dict) -> Path:
     shutil.copytree(Path("configs/simple"), pack)
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"] = [declaration]
+    # Keep the pack's meters (bounded variables its bars drives); replace everything else.
+    meters = [meter for meter in payload["variables"]["declarations"] if meter["bounds"] is not None]
+    payload["variables"]["declarations"] = [*meters, declaration]
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     return pack
 
@@ -34,6 +36,7 @@ def _declaration(scope: str, variable_type: str, initial: float | bool, expressi
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial,
     }
     if expression is not None:
@@ -47,17 +50,17 @@ def _declaration(scope: str, variable_type: str, initial: float | bool, expressi
         ("global", "scalar", "sum(2.0, 4.0)", 6.0),
         ("global", "scalar", "argmin(2.0, 4.0)", 0.0),
         ("global", "bool", "any(true, false)", True),
-        ("agent", "scalar", "mean(bar.energy, bar.health)", 0.9925),
-        ("agent", "scalar", "argmax(bar.energy, bar.health)", 1.0),
-        ("agent", "bool", "all(bar.energy > 0.5, bar.health > 0.5)", True),
-        ("agent", "scalar", "count_where(bar.energy > 0.5, bar.health > 0.5)", 2.0),
-        ("agent", "bool", "threshold(0.5, bar.energy, 0.9)", False),
-        ("agent", "scalar", "where(bar.energy > 0.5, 1.0, 0.0)", 1.0),
+        ("agent", "scalar", "mean(energy, health)", 0.9925),
+        ("agent", "scalar", "argmax(energy, health)", 1.0),
+        ("agent", "bool", "all(energy > 0.5, health > 0.5)", True),
+        ("agent", "scalar", "count_where(energy > 0.5, health > 0.5)", 2.0),
+        ("agent", "bool", "threshold(0.5, energy, 0.9)", False),
+        ("agent", "scalar", "where(energy > 0.5, 1.0, 0.0)", 1.0),
         # A stacked function joins a literal with a per-agent argument (the runtime broadcasts;
         # the shape proof derives the join from the registry's shape rule, re-review A3).
-        ("agent", "scalar", "mean(bar.energy, 3.0)", 1.995),
-        ("agent", "scalar", "argmax(bar.energy, 3.0)", 1.0),
-        ("agent", "bool", "all(bar.energy > 0.5, true)", True),
+        ("agent", "scalar", "mean(energy, 3.0)", 1.995),
+        ("agent", "scalar", "argmax(energy, 3.0)", 1.0),
+        ("agent", "bool", "all(energy > 0.5, true)", True),
     ],
 )
 def test_expression_functions_produce_declared_state_shape(
@@ -74,18 +77,21 @@ def test_expression_functions_produce_declared_state_shape(
 
 
 @pytest.mark.parametrize(
-    ("scope", "variable_type", "expression"),
+    ("scope", "variable_type", "expression", "reason"),
     [
-        ("global", "scalar", "bar.energy"),
-        ("global", "scalar", "mean(bar.energy, bar.health)"),
-        ("global", "scalar", "argmin(bar.energy, bar.health)"),
-        ("agent", "scalar", "3.0"),
+        # A meter is per-agent state; a global expression reading it is refused as a widening.
+        ("global", "scalar", "energy", "cannot widen to per-agent state"),
+        ("global", "scalar", "mean(energy, health)", "cannot widen to per-agent state"),
+        ("global", "scalar", "argmin(energy, health)", "cannot widen to per-agent state"),
+        ("agent", "scalar", "3.0", "shape"),
     ],
 )
-def test_incompatible_function_shapes_refuse_before_execution(tmp_path: Path, scope: str, variable_type: str, expression: str) -> None:
+def test_incompatible_function_shapes_refuse_before_execution(
+    tmp_path: Path, scope: str, variable_type: str, expression: str, reason: str
+) -> None:
     initial = False if variable_type == "bool" else 0.0
     pack = _pack(tmp_path, _declaration(scope, variable_type, initial, expression))
-    with pytest.raises(CompilationError, match="shape") as error:
+    with pytest.raises(CompilationError, match=reason) as error:
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     assert "variables.yaml:" in str(error.value)
 

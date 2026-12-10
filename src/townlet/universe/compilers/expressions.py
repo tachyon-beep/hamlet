@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import cast
 
+from townlet.config.bars_v2_config import resolve_meters
 from townlet.config.effects_config import CommandConfig, EffectScope
 from townlet.config.rules_config import effective_rule_sources
 from townlet.config.terminals_config import TerminalConfig
@@ -78,18 +79,21 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
         deployed={name: frozenset(level.curriculum.curriculum.enabled_affordances) for name, level in raw.levels.items()},
         widths=widths,
+        bounds={v.id: v.bounds for v in raw.variables.declarations if v.profile is None and v.bounds is not None},
+        item_bounds={
+            profile: {v.id: v.bounds for v in raw.variables.for_item_profile(profile) if v.bounds is not None}
+            for profile in raw.variables.item_profiles
+        },
     )
 
 
 def _namespace(raw: RawConfigsV21, name: str, facts: FunctionFacts) -> Namespace:
     item_profiles = {profile: {v.id: v.type for v in raw.variables.for_item_profile(profile)} for profile in raw.variables.item_profiles}
-    return Namespace(
-        variables=_registry_roster(raw), meters=(m.name for m in raw.levels[name].bars.meters), item_profiles=item_profiles
-    ).with_function_facts(facts)
+    return Namespace(variables=_registry_roster(raw), item_profiles=item_profiles).with_function_facts(facts)
 
 
 def level_namespace(raw: RawConfigsV21, name: str) -> Namespace:
-    """The namespace a level's own expressions resolve in: its meters, and only its deployed affordances."""
+    """The namespace a level's own expressions resolve in: only its deployed affordances."""
     facts = _function_facts(raw)
     return _namespace(raw, name, replace(facts, deployed={name: facts.deployed[name]}))
 
@@ -255,7 +259,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         conditions: Sequence[TerminalConfig] = ()
         if level.terminals is not None:
             conditions = level.terminals.terminals.conditions
-        lowered = {entry.id: entry.bound for entry in lower_lethal_bounds(level.bars.meters)}
+        lowered = {entry.id: entry.bound for entry in lower_lethal_bounds(resolve_meters(level.bars, roster))}
         prefix = f"levels/{name}/"
         for index, affordance in enumerate(level.affordances.affordances):
             for field in ("available_when", "requires"):
@@ -281,9 +285,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         placement = level.items_appearance
         if placement is not None:
             # The spawn runtime binds no item and does not serve item-profile state.
-            spawn_namespace = Namespace(
-                variables=registry, meters=(meter.name for meter in level.bars.meters), item_profiles={}
-            ).with_function_facts(level_facts)
+            spawn_namespace = Namespace(variables=registry, item_profiles={}).with_function_facts(level_facts)
             for index, spawn in enumerate(placement.items):
                 if spawn.when is not None:
                     key = f"levels/{name}/items_appearance:items[{index}].when"

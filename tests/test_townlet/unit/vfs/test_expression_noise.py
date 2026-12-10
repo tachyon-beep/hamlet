@@ -9,6 +9,7 @@ from townlet.world.expression import ExpressionParser
 def _profile(expr: str, name: str = "var") -> CompiledGlobalProfile:
     ast = ExpressionParser().parse(expr)
     var = CompiledVariable(
+        bounds=None,
         readable_by=("engine", "agent"),
         writable_by=("engine",),
         name=name,
@@ -22,7 +23,7 @@ def _profile(expr: str, name: str = "var") -> CompiledGlobalProfile:
 
 
 def test_perlin_seed_determinism():
-    profile = _profile("perlin_noise(bar.x, bar.y, 42)", name="noise")
+    profile = _profile("perlin_noise(x, y, 42)", name="noise")
     evaluator = VFSEvaluator(history_spec=None)
     bars = {"x": torch.tensor([0.1, 0.5]), "y": torch.tensor([0.2, 0.6])}
     out1 = evaluate_profile(
@@ -47,7 +48,7 @@ def test_perlin_seed_determinism():
 
 
 def test_perlin_smoothness_neighbors_close():
-    profile = _profile("perlin_noise(bar.x, bar.y, 0)", name="noise")
+    profile = _profile("perlin_noise(x, y, 0)", name="noise")
     evaluator = VFSEvaluator(history_spec=None)
     base = torch.tensor([0.0, 0.0])
     delta = torch.tensor([0.05, 0.05])
@@ -75,8 +76,8 @@ def test_perlin_smoothness_neighbors_close():
 
 
 def test_simplex_aliases_perlin():
-    perlin_profile = _profile("perlin_noise(bar.x, bar.y, 7)", name="p")
-    simplex_profile = _profile("simplex_noise(bar.x, bar.y, 7)", name="s")
+    perlin_profile = _profile("perlin_noise(x, y, 7)", name="p")
+    simplex_profile = _profile("simplex_noise(x, y, 7)", name="s")
     evaluator = VFSEvaluator(history_spec=None)
     bars = {"x": torch.tensor([0.3]), "y": torch.tensor([0.9])}
     p = evaluate_profile(

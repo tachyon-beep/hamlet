@@ -22,9 +22,10 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import level_meters
 from townlet.config.affordances_v2_config import AffordanceParamConfig
 from townlet.config.arena_config import grid_axis_sizes
-from townlet.config.bars_v2_config import BarsV2Config
+from townlet.config.bars_v2_config import CascadeParamConfig, ResolvedMeter
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -40,7 +41,7 @@ def universe() -> CompiledUniverse:
     return UniverseCompiler().compile(CONFIG_DIR, primary_level=LEVEL)
 
 
-def predict_idle_survival(bars: BarsV2Config) -> tuple[int, str]:
+def predict_idle_survival(meters: Sequence[ResolvedMeter], cascades: Sequence[CascadeParamConfig]) -> tuple[int, str]:
     """Forward-integrate the declared passive dynamics for an agent that never acts.
 
     Mirrors the engine's per-tick order (passive depletion, then declared cascades in
@@ -49,23 +50,23 @@ def predict_idle_survival(bars: BarsV2Config) -> tuple[int, str]:
     The engine counts that lethal tick as a survived step, so this is the ``step_counts``
     value a WAIT-only lane reports.
     """
-    values = {meter.name: meter.initial for meter in bars.meters}
-    bounds = {meter.name: meter.bounds for meter in bars.meters}
-    lethal = [meter for meter in bars.meters if meter.bounds.lethal_min or meter.bounds.lethal_max]
+    values = {meter.name: meter.initial for meter in meters}
+    bounds = {meter.name: meter for meter in meters}
+    lethal = [meter for meter in meters if meter.lethal_min or meter.lethal_max]
     assert lethal, "pack declares no lethal bound; an idle agent would never die"
     for tick in range(1, 1_000_000):
-        for meter in bars.meters:
-            values[meter.name] = min(max(values[meter.name] - meter.depletion.passive, meter.bounds.min), meter.bounds.max)
-        for cascade in bars.cascades:
+        for meter in meters:
+            values[meter.name] = min(max(values[meter.name] - meter.depletion.passive, meter.low), meter.high)
+        for cascade in cascades:
             source = values[cascade.source]
             if cascade.threshold != 0.0 and source < cascade.threshold:
                 delta = -cascade.strength * (cascade.threshold - source) / cascade.threshold
                 target = bounds[cascade.target]
-                values[cascade.target] = min(max(values[cascade.target] + delta, target.min), target.max)
+                values[cascade.target] = min(max(values[cascade.target] + delta, target.low), target.high)
         for meter in lethal:
-            if meter.bounds.lethal_min and values[meter.name] <= meter.bounds.min:
+            if meter.lethal_min and values[meter.name] <= meter.low:
                 return tick, meter.name
-            if meter.bounds.lethal_max and values[meter.name] >= meter.bounds.max:
+            if meter.lethal_max and values[meter.name] >= meter.high:
                 return tick, meter.name
     raise AssertionError("idle agent did not reach a lethal bound within a million ticks")
 
@@ -75,7 +76,7 @@ def restoring_affordance(affordances: Sequence[AffordanceParamConfig], meter_nam
     candidates = [
         affordance.name
         for affordance in affordances
-        if any(command.modify is not None and command.modify == f"bar.{meter_name}" for command in affordance.interactions["on_start"])
+        if any(command.modify is not None and command.modify == meter_name for command in affordance.interactions["on_start"])
     ]
     assert len(candidates) == 1, f"expected exactly one affordance writing bar {meter_name!r} on start, found {candidates}"
     return candidates[0]
@@ -146,22 +147,21 @@ def make_sleeper_policy(env: VectorizedHamletEnv, meter_name: str, affordance_na
 def test_idle_survival_is_derived_from_declared_dynamics(universe: CompiledUniverse) -> None:
     """WAIT-only lanes die on exactly the tick the declared passive dynamics predict."""
     level = universe.get_level(LEVEL)
-    predicted, lethal_meter = predict_idle_survival(level.bars)
+    predicted, lethal_meter = predict_idle_survival(level_meters(level), level.bars.cascades)
     env, step = make_env(universe)
     survival = run_episode(env, step, wait_policy, level.curriculum.curriculum.episode.time_limit)
     print(f"idle: predicted={predicted} via {lethal_meter}, observed={survival}")
     assert survival == [predicted] * NUM_LANES
     # Shipped pack: 99 (energy, with the satiation -> energy cascade taking the last tick).
-    assert (
-        float(env.vfs_registry.agent_state()[0, env.meter_name_to_index[lethal_meter]])
-        <= level.bars.meters[env.meter_name_to_index[lethal_meter]].bounds.min
+    assert float(env.vfs_registry.agent_state()[0, env.meter_name_to_index[lethal_meter]]) <= next(
+        meter.low for meter in level_meters(level) if meter.name == lethal_meter
     )
 
 
 def test_uniform_random_dies_before_idle(universe: CompiledUniverse) -> None:
     """Acting at random costs movement energy and dies strictly before standing still."""
     level = universe.get_level(LEVEL)
-    predicted, _ = predict_idle_survival(level.bars)
+    predicted, _ = predict_idle_survival(level_meters(level), level.bars.cascades)
     env, step = make_env(universe)
     survival = run_episode(env, step, random_policy, level.curriculum.curriculum.episode.time_limit)
     print(f"random: observed={survival} idle={predicted}")
@@ -175,12 +175,12 @@ def test_scripted_sleeper_outlives_idle(universe: CompiledUniverse) -> None:
     idle line has not learned it.
     """
     level = universe.get_level(LEVEL)
-    predicted, lethal_meter = predict_idle_survival(level.bars)
+    predicted, lethal_meter = predict_idle_survival(level_meters(level), level.bars.cascades)
     restorer = restoring_affordance(level.affordances.affordances, lethal_meter)
     env, step = make_env(universe)
     # Start walking while there is still enough of the lethal meter to cross the whole
     # substrate (one move plus one passive tick per cell) and press INTERACT once.
-    meter = next(m for m in level.bars.meters if m.name == lethal_meter)
+    meter = next(m for m in level_meters(level) if m.name == lethal_meter)
     axes = grid_axis_sizes(level.arena)
     assert axes is not None, "the sleeper's walking budget is derived from a grid arena"
     span = sum(size - 1 for size in axes)

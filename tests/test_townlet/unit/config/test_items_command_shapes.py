@@ -18,4 +18,4 @@ def test_sibling_key_spawn_effect_is_accepted():
 
 def test_unknown_command_key_refuses():
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        ItemInteractionsConfig(on_drop=[{"modify": "bar.energy", "value": "1.0", "bogus": 1}])
+        ItemInteractionsConfig(on_drop=[{"modify": "energy", "value": "1.0", "bogus": 1}])

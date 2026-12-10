@@ -133,7 +133,7 @@ def test_an_unexposed_affordance_scope_variable_adds_no_row(universe: CompiledUn
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "variables.yaml"
     document = yaml.safe_load(path.read_text())
-    declaration = document["variables"]["declarations"][0]
+    declaration = next(d for d in document["variables"]["declarations"] if d["id"] == "yield_amount")
     declaration["exposed_to"] = []
     del declaration["normalization"]
     path.write_text(yaml.safe_dump(document, sort_keys=False))
@@ -161,7 +161,7 @@ def test_a_command_reads_its_own_row_and_the_value_is_in_that_affordances_row(un
     start, end = by_owner[slot_of["COOK"]]
     assert obs[0, start:end].tolist() == [0.0] * (end - start)  # undeployed: padding
 
-    # SLEEP's command is `bar.energy + yield_amount`: it adds SLEEP's row and no other.
+    # SLEEP's command is `energy + yield_amount`: it adds SLEEP's row and no other.
     sleep = env.affordance_layout["SLEEP"][0]
     while not torch.equal(env.positions[0], sleep):
         step(_toward(env, [tuple(sleep.tolist())]))

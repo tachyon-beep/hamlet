@@ -13,13 +13,11 @@ from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING
 
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.bars_v2_config import BarsV2Config
+from townlet.config.bars_v2_config import ResolvedMeter
 from townlet.config.brain_config import BrainConfig, TokenSetConfig, slot_identity_can_bind
-from townlet.config.environment_config import (
-    EnvironmentConfig as EnvConfigV21,
-)
 from townlet.config.interaction_type import AFFORDANCE_LIFECYCLE_STAGES
 from townlet.config.items_config import ItemsCatalogConfig
+from townlet.config.variables_config import VariablesConfig
 from townlet.effects.affordance_identity import AffordanceMeterWrite
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
@@ -61,6 +59,7 @@ def resolved_affordance_writes(
     effect_expressions: Mapping[str, Expr],
     level_commands: Mapping[str, tuple[CommandNode, ...]],
     effect_commands: Mapping[str, tuple[CommandNode, ...]],
+    meters: frozenset[str],
 ) -> dict[str, tuple[AffordanceMeterWrite, ...]]:
     """Project affordance identity from the same L1 operands on both compile paths."""
     effect_positions = {} if effect_catalog is None else {name: index for index, name in enumerate(effect_catalog.effects)}
@@ -81,7 +80,7 @@ def resolved_affordance_writes(
             return expr
 
         by_hook: dict[str, tuple[CommandNode, ...]] = {hook: level_commands.get(prefix + hook, ()) for hook in AFFORDANCE_LIFECYCLE_STAGES}
-        return affordance_meter_writes(affordances.affordances[index], effect_catalog, by_hook, read_effect, read_value)
+        return affordance_meter_writes(affordances.affordances[index], effect_catalog, by_hook, read_effect, read_value, meters)
 
     return {affordance.name: writes(index) for index, affordance in enumerate(affordances.affordances)}
 
@@ -156,7 +155,14 @@ class ObservationCompiler:
         """
         try:
             writes = resolved_affordance_writes(
-                level_name, affordances, compiled_effect_catalog, level_expressions, effect_expressions, commands, commands
+                level_name,
+                affordances,
+                compiled_effect_catalog,
+                level_expressions,
+                effect_expressions,
+                commands,
+                commands,
+                frozenset(meter.name for meter in meter_declarations),
             )
             return self._build_token_spec(
                 substrate,
@@ -253,43 +259,39 @@ class ObservationCompiler:
 
     @staticmethod
     def compile_meter_declarations(
-        environment: EnvConfigV21,
-        bars: BarsV2Config,
+        meters: tuple[ResolvedMeter, ...],
+        variables: VariablesConfig,
         *,
         level_name: str,
         source_map: SourceMap | None,
     ) -> tuple[MeterDeclaration, ...]:
-        """Compile meter token identity from the two declarations that own it."""
-        environment_meters = environment.environment.meters
-        by_name = {meter.name: meter for meter in environment_meters}
-        if len(by_name) != len(environment_meters):
-            raise ValueError("The environment declaration contains duplicate meter names; meter token identity must be unique")
-        bar_names = {meter.name for meter in bars.meters}
-        if set(by_name) != bar_names:
-            raise ValueError(
-                "Meter vocabulary mismatch between environment and bars declarations while compiling token declarations: "
-                f"environment-only={sorted(set(by_name) - bar_names)}, bars-only={sorted(bar_names - set(by_name))}"
-            )
+        """Compile meter token identity from each meter's dynamics and its variable's declaration.
+
+        ``resolve_meters`` has already admitted each variable's normalization as a meter type.
+        """
+        # An item-scope variable may share a meter's id; it is profile-qualified and never a meter.
+        normalizations = {variable.id: variable.normalization for variable in variables.declarations if variable.profile is None}
         try:
-            return tuple(
-                MeterDeclaration(
-                    name=meter.name,
-                    normalization=by_name[meter.name].token_normalization(
-                        minimum=meter.bounds.min,
-                        maximum=meter.bounds.max,
-                    ),
-                    initial=meter.initial,
-                    min=meter.bounds.min,
-                    max=meter.bounds.max,
-                    lethal_min=meter.bounds.lethal_min,
-                    lethal_max=meter.bounds.lethal_max,
-                    passive_depletion=meter.depletion.passive,
-                    move_depletion=meter.depletion.move,
-                    interact_depletion=meter.depletion.interact,
-                    natural_recovery=meter.recovery.natural,
+            declarations = []
+            for meter in meters:
+                normalization = normalizations[meter.name]
+                assert normalization is not None
+                declarations.append(
+                    MeterDeclaration(
+                        name=meter.name,
+                        normalization=normalization,
+                        initial=meter.initial,
+                        min=meter.low,
+                        max=meter.high,
+                        lethal_min=meter.lethal_min,
+                        lethal_max=meter.lethal_max,
+                        passive_depletion=meter.depletion.passive,
+                        move_depletion=meter.depletion.move,
+                        interact_depletion=meter.depletion.interact,
+                        natural_recovery=meter.recovery.natural,
+                    )
                 )
-                for meter in bars.meters
-            )
+            return tuple(declarations)
         except TokenSpecRefusalError as exc:
             raise ObservationCompiler._compilation_error(exc, level_name=level_name, source_map=source_map) from exc
 
@@ -336,8 +338,8 @@ def _subject_location_keys(subject: TokenSubject, *, level_name: str) -> tuple[s
         return (
             f"levels/{level_name}/bars:{subject.name}",
             f"bars:{subject.name}",
-            f"environment:{subject.name}",
             f"levels/{level_name}/bars",
+            "bars",
         )
     if subject.kind == "effects":
         return ("effects",)

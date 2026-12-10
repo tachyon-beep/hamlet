@@ -9,7 +9,7 @@ effects:
       observable: false
       on_spawn: []
       on_tick:
-        - modify: bar.money
+        - modify: money
           value: "1000.0 * (2.0 + phase_sin(elapsed_ticks, 24.0))"
       on_despawn: []
       on_interrupt: []

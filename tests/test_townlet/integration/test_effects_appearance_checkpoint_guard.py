@@ -75,7 +75,7 @@ EDITS = (
         True,
     ),
     Edit("appearance_apple_period_100_to_5", "levels/L0_smoke/items.yaml", "period: 100", "period: 5", "items_appearance_hash", True),
-    Edit("control_item_on_use_edit", "items.yaml", "value: bar.energy + 0.3", "value: bar.energy + 0.4", "items_hash", False),
+    Edit("control_item_on_use_edit", "items.yaml", "value: energy + 0.3", "value: energy + 0.4", "items_hash", False),
 )
 
 

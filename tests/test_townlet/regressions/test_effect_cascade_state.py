@@ -28,6 +28,7 @@ def _services(
             profile_name=name,
             variables=[
                 CompiledVariable(
+                    bounds=None,
                     name="charge",
                     type="float",
                     exposed_to=(),
@@ -45,6 +46,7 @@ def _services(
         {"energy": torch.full((2,), 3.0)},
         variables=[
             VariableDef(
+                computed=False,
                 bounds=None,
                 id=name,
                 scope=scope,
@@ -59,6 +61,7 @@ def _services(
         # Bool storage stays outside the float32 arenas, so an ordinary write rebinds it.
         + [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="standalone_flag",
                 scope="global",
@@ -74,7 +77,7 @@ def _services(
     )
     compiler = command_compiler(
         {
-            "bar.energy": "float",
+            "energy": "float",
             "item.charge": "float",
             "global_state": "float",
             "agent_state": "float",
@@ -91,7 +94,7 @@ def _services(
             reapply_policy="stack",
             observable=True,
             on_spawn=[],
-            on_tick=compiler.compile_commands([CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="bar.energy + 1.0")]),
+            on_tick=compiler.compile_commands([CommandNode(type=CommandType.MODIFY, path="energy", value_expr="energy + 1.0")]),
             on_despawn=[],
             on_interrupt=[],
         ),

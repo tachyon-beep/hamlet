@@ -46,6 +46,7 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": ["agent"] if exposed else [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     if exposed:
@@ -197,7 +198,7 @@ def test_global_and_agent_expressions_read_their_own_worlds_global(tmp_path: Pat
         tmp_path,
         declarations=[
             _declaration("visits_doubled", expression="visits * 2.0"),
-            _declaration("seen", scope="agent", expression="visits + bar.energy * 0.0"),
+            _declaration("seen", scope="agent", expression="visits + energy * 0.0"),
             _declaration("constant", expression="3.0"),
         ],
     )
@@ -214,7 +215,7 @@ def test_a_global_expression_still_cannot_read_agent_state(tmp_path: Path) -> No
     """The authoring contract is unchanged: a global is a scalar in its world, and an
     agent value is not. The world axis coincides with the agent axis only while a world
     holds one agent (S1); agents-per-world is a future declared parameter."""
-    pack = _pack(tmp_path, declarations=[_declaration("energy_echo", expression="bar.energy * 1.0")])
+    pack = _pack(tmp_path, declarations=[_declaration("energy_echo", expression="energy * 1.0")])
     with pytest.raises(CompilationError, match="energy_echo"):
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
@@ -224,6 +225,7 @@ def test_a_global_expression_still_cannot_read_agent_state(tmp_path: Path) -> No
 
 def _persistent_registry() -> VariableRegistry:
     season = VariableDef(
+        computed=False,
         bounds=None,
         id="season",
         scope="global",

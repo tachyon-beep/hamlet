@@ -49,6 +49,9 @@ class CompiledVariable:
     # The declared normalization — REQUIRED at exposure, absent when unexposed
     # (token-obs spec §2, normalization authority; hamlet-b8ad2ffcd6).
     normalization: NormalizationSpec | None = None
+    # The declared inclusive (low, high) bounds of a numeric scalar, or None: the engine
+    # clamps a bounded variable to them and ``fraction()`` scales by them.
+    bounds: tuple[float, float] | None = field(kw_only=True)
 
     def __post_init__(self) -> None:
         validate_static_access(self.name, self.readable_by, self.writable_by, self.exposed_to)
@@ -98,7 +101,7 @@ class VFSProfileCompiler:
     """Compiles VFS profiles with expression dependency resolution."""
 
     def build_dependency_graph(self, variables: Sequence[VariableDeclaration]) -> nx.DiGraph:
-        return self._dependency_graph(variables, self._check_profile(variables, {}, ()))
+        return self._dependency_graph(variables, self._check_profile(variables, ()))
 
     def _dependency_graph(self, variables: Sequence[VariableDeclaration], checked: Mapping[str, Expr]) -> nx.DiGraph:
         """Build the same-instant dependency graph of one profile (edges dependency -> dependent).
@@ -136,7 +139,7 @@ class VFSProfileCompiler:
         self, variables: Sequence[VariableDeclaration]
     ) -> tuple[list[VariableDeclaration], dict[str, tuple[str, ...]]]:
         """Return both sorted variables and dependency map."""
-        return self._topological_sort_internal(variables, self._check_profile(variables, {}, ()))
+        return self._topological_sort_internal(variables, self._check_profile(variables, ()))
 
     def _topological_sort_internal(
         self, variables: Sequence[VariableDeclaration], checked: Mapping[str, Expr]
@@ -180,7 +183,6 @@ class VFSProfileCompiler:
         context = profile_read_context(var.scope)
         namespace = Namespace(
             variables=[(name, VariableScope.GLOBAL, kind, ()) for name, kind in schema.items() if "." not in name],
-            meters=[name.removeprefix("bar.") for name in schema if name.startswith("bar.")],
             item_profiles={},
         )
         expr = None
@@ -212,6 +214,7 @@ class VFSProfileCompiler:
                 dims=var.dims,
                 semantic_type=var.semantic_type,
                 normalization=var.normalization,
+                bounds=var.bounds,
             )
 
         assert expr is not None
@@ -238,22 +241,20 @@ class VFSProfileCompiler:
             dims=var.dims,
             semantic_type=var.semantic_type,
             normalization=var.normalization,
+            bounds=var.bounds,
         )
 
     def compile_profile(
         self,
         variables: Sequence[VariableDeclaration],
-        bar_schema: dict[str, str] | None = None,
         *,
         cross_scope: Sequence[VariableDeclaration],
     ) -> CompiledGlobalProfile:
         """Check and lower a standalone profile."""
-        return self.lower_profile(variables, self._check_profile(variables, bar_schema or {}, cross_scope))
+        return self.lower_profile(variables, self._check_profile(variables, cross_scope))
 
     @staticmethod
-    def _check_profile(
-        variables: Sequence[VariableDeclaration], bars: Mapping[str, str], cross_scope: Sequence[VariableDeclaration]
-    ) -> dict[str, Expr]:
+    def _check_profile(variables: Sequence[VariableDeclaration], cross_scope: Sequence[VariableDeclaration]) -> dict[str, Expr]:
         if variables:
             scope = variables[0].scope
             other_scope = VariableScope.AGENT if scope == VariableScope.GLOBAL else VariableScope.GLOBAL
@@ -264,7 +265,6 @@ class VFSProfileCompiler:
                 )
         namespace = Namespace(
             variables=[(var.id, var.scope, var.type, tuple(var.shape or ())) for var in (*variables, *cross_scope)],
-            meters=bars,
             item_profiles={},
         )
         checked = {}
@@ -332,7 +332,7 @@ class VFSProfileCompiler:
             return (
                 f"Variable '{var.id}' is agent-scope but its expression '{var.expression}' reads no per-agent state: "
                 f"its shape is {output_shape}, one value per world. Declare '{var.id}' with scope: global, or read "
-                "agent state (an agent variable, a meter 'bar.<m>', a position function) so it varies per agent."
+                "agent state (an agent variable, a position function) so it varies per agent."
             )
         return (
             f"Variable '{var.id}' is global-scope but its expression '{var.expression}' is {output_shape}-shaped, "
@@ -344,13 +344,11 @@ class VFSProfileCompiler:
         self,
         profile_name: str,
         variables: Sequence[VariableDeclaration],
-        bar_schema: dict[str, str],
     ) -> CompiledItemProfile:
         """Compile item VFS profile.
 
         Args:
             profile_name: Named item schema from the variables declaration
-            bar_schema: Type schema for bars (for expression type checking)
 
         Returns:
             Compiled item profile with variables in topological order

@@ -10,7 +10,7 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.energy, value: bar.energy + 0.5}
+      - {modify: energy, value: energy + 0.5}
       per_tick: []
       on_completion: []
   - name: BASIC
@@ -21,8 +21,8 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.energy, value: bar.energy + 0.125}
-      - {modify: bar.money, value: bar.money + 0.25}
+      - {modify: energy, value: energy + 0.125}
+      - {modify: money, value: money + 0.25}
       per_tick: []
       on_completion: []
   modulations: []

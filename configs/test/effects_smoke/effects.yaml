@@ -12,8 +12,8 @@ effects:
       on_spawn: []
 
       on_tick:
-        - modify: bar.energy
-          value: "bar.energy + (0.05 * intensity)"
+        - modify: energy
+          value: "energy + (0.05 * intensity)"
 
       on_despawn: []
       on_interrupt: []
@@ -26,8 +26,8 @@ effects:
       observable: true
 
       on_spawn:
-        - modify: bar.health
-          value: "bar.health + (0.2 * intensity)"
+        - modify: health
+          value: "health + (0.2 * intensity)"
 
       on_tick: []
 
@@ -44,8 +44,8 @@ effects:
       on_spawn: []
 
       on_tick:
-        - modify: bar.health
-          value: "bar.health - (0.02 * intensity)"
+        - modify: health
+          value: "health - (0.02 * intensity)"
 
       on_despawn: []
       on_interrupt: []

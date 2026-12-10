@@ -18,7 +18,7 @@ affordance references in stage 5, and carries the parsed `PresentationConfig` on
 `CompiledUniverse.presentation`. The live-inference server reads it from the artifact and forwards
 it on the `connected` message. It enters no semantic hash — presentation cannot change
 observations, rewards, transitions, or checkpoint compatibility. **Absent is the honest
-default**: every meter renders from its declared `bars.yaml` bounds, uniformly (bar = fraction of
+default**: every meter renders from its variable's declared `bounds`, uniformly (bar = fraction of
 the declared range, value shown plainly, "critical" = within 20% of a declared lethal bound,
 relationships drawn from declared cascades). No site — compiler, server or frontend — may infer
 presentation from a variable's or affordance's name. An entry for a meter or affordance the pack
@@ -29,8 +29,8 @@ ignored key.
 - **Quick**: "Schema" below is the whole surface — three format kinds, two entry types.
 
 **Related Documents**:
-- `docs/config-schemas/bars.md` — where a meter's bounds and lethality are declared (the honest
-  default renders from these).
+- `docs/config-schemas/bars.md` — where a meter's lethality and cascades are declared; its
+  bounds are its variable's `bounds` (`variables.md`). The honest default renders from these.
 - `src/townlet/config/presentation_config.py` — the DTO.
 - `src/townlet/universe/compiler.py` (`_resolve_presentation`) — the stage 5 reference check.
 - `src/townlet/demo/presentation.py` — the meter-metadata and presentation payloads.
@@ -68,7 +68,8 @@ configs/<pack>/
   top level is `version` with `meters` and `affordances` mappings, in any `.yaml`/`.yml` under
   the pack root (see [declaration discovery](declarations.md)). The filename is transport.
 - Validated in two places, both at compile time: `PresentationConfig` at parse (stage 1), and
-  the meter / affordance references against the pack's `environment` declaration in stage 5
+  the meter references against the levels' `bars` meters and the affordance references against
+  the pack's `environment` declaration in stage 5
   (`[UAC-RES-PRESENTATION]`).
 - Carried on the artifact as `CompiledUniverse.presentation` (`None` when absent) and
   serialized with it (artifact schema 1.34). It enters **no** semantic hash: compiling a pack with
@@ -182,6 +183,7 @@ Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon 
 
 - Not `cues` (`environment.yaml`): cues are threshold-triggered *signals* (currently an inert
   surface); presentation is static rendering metadata.
-- Not a way to change behaviour. If you want a meter observed differently, that is `range_type`
-  in `environment.yaml` (`docs/config-schemas/variables.md`), which *is* hashed. Presentation is
+- Not a way to change behaviour. If you want a meter observed differently, that is its
+  variable's `normalization` in the pack's `variables` (`docs/config-schemas/variables.md`),
+  which *is* hashed. Presentation is
   compiled — discovered, resolved and carried — but never hashed.

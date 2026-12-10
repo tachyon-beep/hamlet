@@ -1,7 +1,7 @@
 """The compiled reward program on live worlds: isolation, refusals, the Delirium weights and the artifact.
 
 ``configs/test/terminal_goal`` authors a step term (``alive``) and two terminal terms (``goal``
-pays ``1.0 + 0.25 * bar.fuel``, ``out_of_fuel`` pays ``-1.0``). No shipped drive authors a
+pays ``1.0 + 0.25 * fuel``, ``out_of_fuel`` pays ``-1.0``). No shipped drive authors a
 potential, so the tests that need one author it in a copy of the pack, where the compiler binds
 the level learner's gamma.
 """
@@ -154,9 +154,9 @@ def test_delirium_pair_stays_authored_and_contrasting():
     assert bug.drive.intrinsic.strategy == fix.drive.intrinsic.strategy == "adaptive_rnd"
     assert (bug.drive.intrinsic.base_weight, fix.drive.intrinsic.base_weight) == (0.5, 0.1)
     assert bug.drive.intrinsic.weight == "1.0"
-    assert fix.drive.intrinsic.weight == "where(bar.energy >= 0.2, 1.0, 0.0)"
-    assert [term.value for term in bug.drive.extrinsic] == ["1.0 * bar.energy * bar.health"]
-    assert [term.value for term in fix.drive.extrinsic] == ["0.01 + 0.5 * bar.energy + 0.5 * bar.health"]
+    assert fix.drive.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
+    assert [term.value for term in bug.drive.extrinsic] == ["1.0 * energy * health"]
+    assert [term.value for term in fix.drive.extrinsic] == ["0.01 + 0.5 * energy + 0.5 * health"]
     # The bug side's unit weight folds away; the fix side keeps its crisis expression.
     assert bug.reward_program.weight is None
     assert fix.reward_program.weight is not None and fix.reward_program.weight.origin.pointer.endswith("drive:intrinsic.weight")
@@ -211,10 +211,10 @@ def _stored_learner(payload: dict) -> dict:
 
 # -- potential terms -----------------------------------------------------------------------
 # No shipped drive authors a potential, so the probe never exercises one. These tests author
-# Phi = bar.fuel + 0.5 * progress in a copy of the pack, under its learner's gamma (0.99). Every
+# Phi = fuel + 0.5 * progress in a copy of the pack, under its learner's gamma (0.99). Every
 # step changes Phi: fuel depletes by 1 per tick and ADVANCE adds 1 to progress.
 
-PHI = "bar.fuel + 0.5 * progress"
+PHI = "fuel + 0.5 * progress"
 
 
 def _phi(env) -> torch.Tensor:

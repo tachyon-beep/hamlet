@@ -46,6 +46,7 @@ def _pack(tmp_path: Path, initial: dict[str, float], *, deployed: list[str]) -> 
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": [],
+                "bounds": None,
                 "initial_value": initial,
             }
         ),

@@ -44,15 +44,16 @@ def build_meter_metadata(universe: CompiledUniverse) -> list[dict[str, Any]]:
         cascades_from[cascade.target].append(cascade.source)
 
     rows: list[dict[str, Any]] = []
+    declarations = {meter.name: meter for meter in level.meter_declarations}
     for info in level.meter_metadata.meters:
-        declared = by_name[info.name]
+        declared = declarations[info.name]
         rows.append(
             {
                 "name": info.name,
                 "index": info.index,
-                "bounds": {"min": declared.bounds.min, "max": declared.bounds.max},
-                "lethal_min": declared.bounds.lethal_min,
-                "lethal_max": declared.bounds.lethal_max,
+                "bounds": {"min": declared.min, "max": declared.max},
+                "lethal_min": declared.lethal_min,
+                "lethal_max": declared.lethal_max,
                 "cascades_to": list(cascades_to[info.name]),
                 "cascades_from": list(cascades_from[info.name]),
             }

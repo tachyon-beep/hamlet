@@ -11,6 +11,7 @@ from townlet.vfs.schema import VariableDef
 def _registry() -> VariableRegistry:
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="world",
             scope="global",
@@ -21,6 +22,7 @@ def _registry() -> VariableRegistry:
             writable_by=["engine"],
         ),
         VariableDef(
+            computed=False,
             bounds=None,
             id="local",
             scope="agent",

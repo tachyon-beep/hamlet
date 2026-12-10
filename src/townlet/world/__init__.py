@@ -29,7 +29,7 @@ Public API (re-exported from submodules):
 Usage:
     >>> from townlet.world import ExpressionParser, Evaluator, ExecutionContext
     >>> parser = ExpressionParser()
-    >>> ast = parser.parse("self.bar.energy + 0.1")
+    >>> ast = parser.parse("energy + 0.1")
     >>> result = Evaluator(frame, context).settled(ast)
 """
 

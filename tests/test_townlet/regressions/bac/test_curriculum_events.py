@@ -30,7 +30,7 @@ def outcome(*, lane=0, batch=1, steps=10, horizon=10, entropy=0.1, reason="cap",
             reason=reason,
             survival_time=steps,
             final_observation=torch.tensor([0.25, 0.75]),
-            final_meters=torch.tensor([80.0, 70.0, 60.0, 50.0, 40.0, 30.0]),
+            final_state=torch.tensor([80.0, 70.0, 60.0, 50.0, 40.0, 30.0]),
         ),
         batch_episode=batch,
         planned_horizon=horizon,
@@ -253,7 +253,7 @@ def test_malformed_later_completion_refuses_whole_batch(change):
         "survival_time",
         "reason",
         "final_observation",
-        "final_meters",
+        "final_state",
         "observation_dtype",
         "observation_shape",
     ],
@@ -262,12 +262,12 @@ def test_changed_content_duplicate_refuses_without_any_effect(change):
     manager = curriculum()
     event = outcome()
     commit(manager, event)
-    if change in ("survival_time", "reason", "final_observation", "final_meters", "observation_dtype", "observation_shape"):
+    if change in ("survival_time", "reason", "final_observation", "final_state", "observation_dtype", "observation_shape"):
         value = {
             "survival_time": 9,
             "reason": "budget",
             "final_observation": torch.tensor([0.5, 0.5]),
-            "final_meters": torch.tensor([70.0, 70.0, 60.0, 50.0, 40.0, 30.0]),
+            "final_state": torch.tensor([70.0, 70.0, 60.0, 50.0, 40.0, 30.0]),
             "observation_dtype": torch.tensor([0.25, 0.75], dtype=torch.float64),
             "observation_shape": torch.tensor([[0.25, 0.75]]),
         }[change]
@@ -543,7 +543,7 @@ def test_current_event_tensor_snapshots_are_owned_on_save_and_load():
     assert_same(snapshot(restored), expected)
     saved = manager.checkpoint_state()
     before = snapshot(manager)
-    saved["completion"]["metrics"][0]["event"]["outcome"]["final_meters"].zero_()
+    saved["completion"]["metrics"][0]["event"]["outcome"]["final_state"].zero_()
     assert_same(snapshot(manager), before)
 
 
@@ -568,7 +568,7 @@ def test_current_event_tensor_snapshots_are_owned_on_save_and_load():
 def test_shared_fingerprint_preserves_empty_shapes_dtype_contents_and_ownership(dtype, shape):
     event = replace(
         outcome(),
-        outcome=replace(outcome().outcome, final_observation=torch.zeros(shape, dtype=dtype), final_meters=torch.zeros(shape, dtype=dtype)),
+        outcome=replace(outcome().outcome, final_observation=torch.zeros(shape, dtype=dtype), final_state=torch.zeros(shape, dtype=dtype)),
     )
     expected = lane_outcome_state(event)
     frozen = freeze_lane_outcome(event)
@@ -798,11 +798,11 @@ def test_future_generation_equal_receipt_refuses_and_older_group_is_refused_by_t
     ],
 )
 def test_codec_preserves_nonzero_complex_scalar_and_noncontiguous_logical_readings(reading):
-    event = replace(outcome(), outcome=replace(outcome().outcome, final_observation=reading, final_meters=reading))
+    event = replace(outcome(), outcome=replace(outcome().outcome, final_observation=reading, final_state=reading))
     expected = lane_outcome_state(event)
     frozen = freeze_lane_outcome(event)
     assert_same(lane_outcome_state(frozen.to_outcome()), expected)
-    contiguous = replace(event, outcome=replace(event.outcome, final_observation=reading.contiguous(), final_meters=reading.contiguous()))
+    contiguous = replace(event, outcome=replace(event.outcome, final_observation=reading.contiguous(), final_state=reading.contiguous()))
     assert lane_outcome_fingerprint(contiguous) == frozen.fingerprint
     event.outcome.final_observation.zero_()
     assert_same(lane_outcome_state(frozen.to_outcome()), expected)

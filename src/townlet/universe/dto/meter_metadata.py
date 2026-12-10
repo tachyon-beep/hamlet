@@ -12,7 +12,7 @@ class MeterInfo:
     name: str
     index: int
     initial_value: float
-    description: str
+    description: str | None
 
 
 @dataclass(frozen=True)

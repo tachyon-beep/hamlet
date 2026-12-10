@@ -10,8 +10,8 @@ items:
     interactions:
       on_pickup: []
       on_use:
-      - modify: bar.energy
-        value: bar.energy + 0.3
+      - modify: energy
+        value: energy + 0.3
       on_drop: []
     name: Apple
     icon: "\U0001F34E"
@@ -26,8 +26,8 @@ items:
     interactions:
       on_pickup: []
       on_use:
-      - modify: bar.health
-        value: bar.health + 0.5
+      - modify: health
+        value: health + 0.5
       - modify: item.durability
         value: item.durability - 10
       on_drop: []
@@ -43,8 +43,8 @@ items:
     cooldown: null
     interactions:
       on_pickup:
-      - modify: bar.money
-        value: bar.money + 0.1
+      - modify: money
+        value: money + 0.1
       on_use: []
       on_drop: []
     name: Coin

@@ -467,7 +467,7 @@ def test_parse_raises_on_trailing_operator():
 
 @pytest.mark.parametrize(
     "text,found",
-    [("a +", "end of text"), ("a + * b", "'*'"), ("a )", "')'"), ("bar.energy and", "end of text"), ("min(a,", "'('")],
+    [("a +", "end of text"), ("a + * b", "'*'"), ("a )", "')'"), ("energy and", "end of text"), ("min(a,", "'('")],
 )
 def test_syntax_errors_name_the_problem_briefly(text, found):
     """An author sees what was unexpected and where, not a dump of the grammar."""
@@ -529,8 +529,8 @@ def test_parse_if_with_parenthesised_condition(source):
 
 
 def test_parse_interns_immutable_trees_across_parser_instances():
-    first = ExpressionParser().parse("max(bar.energy, 0.0)")
-    second = ExpressionParser().parse("max(bar.energy, 0.0)")
+    first = ExpressionParser().parse("max(item.charge, 0.0)")
+    second = ExpressionParser().parse("max(item.charge, 0.0)")
 
     assert first is second
     assert isinstance(first, FunctionCall)
@@ -548,7 +548,7 @@ def test_parse_interns_immutable_trees_across_parser_instances():
         "grid[x][y]",
         "(x + 1)[0]",
         "max(x[0], 1)",
-        "bar.money + 0.01 * (bar.energy[0])",
+        "money + 0.01 * (energy[0])",
         "if (x[0] > 1) then 2 else 0",
         "1 + (max(x, 0)[0] * 2)",
         """where(x == '[', "x[0]", (y[0]))""",

@@ -57,8 +57,8 @@ def _action_write(variable_id: str, expression: str, phase: str) -> dict[str, An
 
 @pytest.fixture(scope="module")
 def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
-    """items_smoke plus ``PING`` (an action write ``bar.energy := bar.energy``) and ``FLAG``
-    (sets its world's ``flag``, which arms a rule ``bar.energy := bar.energy`` in that world)."""
+    """items_smoke plus ``PING`` (an action write ``energy := energy``) and ``FLAG``
+    (sets its world's ``flag``, which arms a rule ``energy := energy`` in that world)."""
     pack = tmp_path_factory.mktemp("commit_clamp") / "pack"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
     actions = _yaml(pack / "actions.yaml")
@@ -67,7 +67,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "name": "PING",
             "when": "true",
             "description": "Rewrite its own energy unchanged",
-            "writes": [_action_write("bar.energy", "bar.energy", "after_interactions")],
+            "writes": [_action_write("energy", "energy", "after_interactions")],
         },
         {
             "name": "FLAG",
@@ -88,11 +88,12 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 0.0,
         }
     )
     _dump(pack / "variables.yaml", variables)
-    rule_write = {"variable_id": "bar.energy", "expression": "bar.energy", "composition": "overwrite", "condition": None}
+    rule_write = {"variable_id": "energy", "expression": "energy", "composition": "overwrite", "condition": None}
     rule_write.update({"clamp": None, "effect": None})
     rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "writes": [rule_write]}
     _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": [rule]}})

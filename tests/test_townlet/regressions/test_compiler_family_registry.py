@@ -95,7 +95,7 @@ def test_substitution_depth_checked_at_consuming_action_expression(pack: Path, e
     variables = pack / "variables.yaml"
     with variables.open("a") as stream:
         for i in range(20):
-            predecessor = "bar.energy" if i == 0 else f"layer_{i - 1}"
+            predecessor = "energy" if i == 0 else f"layer_{i - 1}"
             variable_expression = predecessor + " + 1" * 100
             stream.write(
                 f"  - id: layer_{i}\n"
@@ -107,6 +107,7 @@ def test_substitution_depth_checked_at_consuming_action_expression(pack: Path, e
                 "    semantic_type: custom\n"
                 "    exposed_to: []\n"
                 "    initial_value: 0.0\n"
+                "    bounds: null\n"
                 f"    expression: '{variable_expression}'\n"
             )
     location = _edit(pack / "actions.yaml", "expression: '0.0'", f"expression: {expression}")

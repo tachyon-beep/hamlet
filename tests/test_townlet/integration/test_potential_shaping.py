@@ -26,6 +26,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.compiled import CompiledUniverse
@@ -67,10 +68,10 @@ def _recipe_pack(root: Path, ending: str) -> CompiledUniverse:
         # Energy 0.1 depleting 0.02 a tick, declared lethal: the lowered terminal ends the world.
         def lethal(bars: dict) -> None:
             energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
-            energy["initial"] = 0.1
             energy["bounds"]["lethal_min"] = True
 
         _edit(level / "bars.yaml", lethal)
+        edit_meter_variable(pack, "energy", initial_value=0.1)
     return _compile(pack, RECIPE_LEVEL)
 
 
@@ -184,12 +185,12 @@ def test_shaping_follows_the_level_learner_gamma(tmp_path):
 
 
 # -- the real population loop --------------------------------------------------------------
-# terminal_goal with Phi = bar.fuel + 0.5 * progress (``progress`` is a registry variable that
+# terminal_goal with Phi = fuel + 0.5 * progress (``progress`` is a registry variable that
 # ADVANCE raises; fuel depletes 1 a tick from 4). The episode is three ticks; fuel is lethal and
 # EMPTY drains it, so a world can end at the goal (ADVANCE x3), at the lethal bound (EMPTY) or
 # at the time limit. The drive pays the goal and Phi, nothing else.
 
-PHI = "bar.fuel + 0.5 * progress"
+PHI = "fuel + 0.5 * progress"
 
 
 def _goal_pack(root: Path, phi: str = PHI) -> Path:
@@ -212,7 +213,7 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
         "description": "Drain the fuel: the lethal bound ends the world",
         "writes": [
             {
-                "variable_id": "bar.fuel",
+                "variable_id": "fuel",
                 "expression": "0.0",
                 "condition": None,
                 "composition": "overwrite",
@@ -340,14 +341,14 @@ def test_a_truncated_transition_is_stored_live_with_the_real_successor_potential
 
 
 # -- Phi(s') := 0 is never evaluated -------------------------------------------------------
-# Phi = log(bar.fuel) is outside its domain exactly where the lethal fuel bound fires: the
+# Phi = log(fuel) is outside its domain exactly where the lethal fuel bound fires: the
 # terminal state's Phi is defined as 0, so a world that dies at fuel 0 must not raise.
 
 
 def test_a_potential_undefined_at_the_terminal_state_pays_minus_its_entry(tmp_path):
     """World 0 drains its fuel and dies (log(0) is undefined there, Phi(s') := 0), world 1 lives:
     the step succeeds, world 0 pays -Phi(s) and world 1 gamma * Phi(s') - Phi(s)."""
-    parent = start_pack_parent(_goal_pack(tmp_path, phi="log(bar.fuel)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
+    parent = start_pack_parent(_goal_pack(tmp_path, phi="log(fuel)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
     env = parent.env
     gamma = env.level.reward_program.gamma
     fuel = env.meter_name_to_index["fuel"]
@@ -367,8 +368,8 @@ def test_a_potential_undefined_at_the_terminal_state_pays_minus_its_entry(tmp_pa
 
 
 def test_a_live_potential_outside_its_domain_still_raises_naming_the_term(tmp_path):
-    """Phi = log(bar.fuel - 3.5) is defined at entry (fuel 4) and undefined after one tick of
+    """Phi = log(fuel - 3.5) is defined at entry (fuel 4) and undefined after one tick of
     depletion (fuel 3). World 0 terminates on that tick and is not read; world 1 is live and raises."""
-    parent = start_pack_parent(_goal_pack(tmp_path, phi="log(bar.fuel - 3.5)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
+    parent = start_pack_parent(_goal_pack(tmp_path, phi="log(fuel - 3.5)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
     with pytest.raises(NonFiniteRewardError, match="drive term 'phi' lane 1: drive:phi:value is outside its domain"):
         step_named_actions(parent, ("EMPTY", "WAIT"))

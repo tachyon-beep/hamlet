@@ -30,7 +30,7 @@ def universe(tmp_path_factory):
             reapply_policy="renew",
             observable=True,
             on_spawn=[],
-            on_tick=[{"modify": "bar.energy", "value": "0.2"}],
+            on_tick=[{"modify": "energy", "value": "0.2"}],
             on_despawn=[],
             on_interrupt=[],
         )

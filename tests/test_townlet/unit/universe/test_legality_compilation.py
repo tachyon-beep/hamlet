@@ -23,8 +23,8 @@ def _compile(pack, level=LEVEL):
     [
         ("actions.yaml", 'when: "gold >= price"', 'when: "gold"', "not bool"),
         ("actions.yaml", 'when: "gold >= price"', 'when: "missing > 0"', "missing"),
-        ("levels/L0_trade/affordances.yaml", 'available_when: "stock >= 1 and bar.fuel >= 4"', 'available_when: "1"', "not bool"),
-        ("levels/L0_trade/affordances.yaml", 'available_when: "stock >= 1 and bar.fuel >= 4"', 'available_when: "missing > 0"', "missing"),
+        ("levels/L0_trade/affordances.yaml", 'available_when: "stock >= 1 and fuel >= 4"', 'available_when: "1"', "not bool"),
+        ("levels/L0_trade/affordances.yaml", 'available_when: "stock >= 1 and fuel >= 4"', 'available_when: "missing > 0"', "missing"),
     ],
 )
 def test_invalid_predicate_is_refused_at_its_field(tmp_path, file, before, replacement, diagnostic):
@@ -63,7 +63,7 @@ def test_check_reports_reached_dead_end(tmp_path, capsys):
     pack = tmp_path / "pack"
     shutil.copytree("configs/test/check_wait", pack)
     actions = pack / "actions.yaml"
-    actions.write_text(actions.read_text().replace('when: "true"', 'when: "bar.fuel > 3"'))
+    actions.write_text(actions.read_text().replace('when: "true"', 'when: "fuel > 3"'))
     assert main(["check", str(pack), "--level", "L0_check", "--ticks", "2", "--seed", "7"]) == 1
     captured = capsys.readouterr()
     assert "No legal action" in captured.out

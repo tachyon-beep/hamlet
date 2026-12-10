@@ -55,6 +55,7 @@ def _pack(tmp_path: Path, yields: dict[str, float] = YIELDS, name: str = "pack")
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": [],
+                "bounds": None,
                 "initial_value": dict(yields),
             }
         ),
@@ -62,7 +63,7 @@ def _pack(tmp_path: Path, yields: dict[str, float] = YIELDS, name: str = "pack")
 
     def reads_own_row(affordances: dict[str, Any]) -> None:
         for name, meter in METERS.items():
-            affordances[name]["interactions"]["on_start"] = [{"modify": f"bar.{meter}", "value": f"bar.{meter} - yield_amount"}]
+            affordances[name]["interactions"]["on_start"] = [{"modify": meter, "value": f"{meter} - yield_amount"}]
 
     _affordances(pack, reads_own_row)
     return pack

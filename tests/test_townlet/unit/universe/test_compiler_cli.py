@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 from scripts import validate_compiler_cli
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters_text
 from townlet.universe import __main__ as compiler_cli
 
 
@@ -73,7 +74,10 @@ def test_cli_validate_skips_cache(tmp_path, capsys) -> None:
 
 def test_cli_validate_reports_vfs_domain_errors_without_traceback(tmp_path, capsys) -> None:
     config_dir = _copy_experiment(tmp_path)
-    (config_dir / "variables.yaml").write_text("""
+    (config_dir / "variables.yaml").write_text(
+        keep_pack_meters_text(
+            config_dir,
+            """
 variables:
   version: '1.0'
   item_profiles: []
@@ -87,6 +91,7 @@ variables:
       type: scalar
       exposed_to: []
       initial_value: 0.0
+      bounds: null
       expression: second + 1
     - id: second
       readable_by: [engine, agent]
@@ -97,8 +102,11 @@ variables:
       type: scalar
       exposed_to: []
       initial_value: 0.0
+      bounds: null
       expression: first + 1
-""".lstrip())
+""",
+        )
+    )
 
     exit_code = compiler_cli.main(["validate", str(config_dir), "--primary-level", "L0_test"])
 

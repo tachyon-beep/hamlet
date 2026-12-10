@@ -35,7 +35,7 @@ INVALID_LITERAL = "one_hot(0, 1) == one_hot(0, 2)"
 def _with_expression(pack, site, expression):
     path = pack / SITES[site]
     document = yaml.safe_load(path.read_text()) if path.exists() else {}
-    command = {"if": expression, "then": [{"modify": "bar.energy", "value": "0.0"}], "else": []}
+    command = {"if": expression, "then": [{"modify": "energy", "value": "0.0"}], "else": []}
     write = {"variable_id": "inventory_weight", "expression": "1.0", "condition": None, "clamp": None, "composition": "overwrite"}
     if site == "spawn":
         document["items_appearance"]["items"][0]["when"] = expression
@@ -73,6 +73,7 @@ def _with_expression(pack, site, expression):
                 readable_by=["engine"],
                 writable_by=["engine"],
                 exposed_to=[],
+                bounds=None,
                 initial_value=False,
                 expression=expression,
             )
@@ -121,9 +122,9 @@ def test_separate_bad_reads_calls_and_sites_are_reported_together(tmp_path):
 def test_compiler_and_artifact_load_parse_only_through_check_expr(tmp_path, monkeypatch):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _with_expression(pack, "spawn", "bar.energy > 0.0")
-    _with_expression(pack, "action", "bar.energy > 0.0")
-    _with_expression(pack, "rule", "bar.energy > 0.0")
+    _with_expression(pack, "spawn", "energy > 0.0")
+    _with_expression(pack, "action", "energy > 0.0")
+    _with_expression(pack, "rule", "energy > 0.0")
 
     # Identity verification must use the same nested item binding as fresh lowering. The loop
     # lives in an agent-scoped effect the affordance spawns: `inventory_items` is resolved from
@@ -131,7 +132,7 @@ def test_compiler_and_artifact_load_parse_only_through_check_expr(tmp_path, monk
     effects_path = pack / "effects.yaml"
     effects = yaml.safe_load(effects_path.read_text())
     effects["effects"]["effect_definitions"][0]["on_spawn"].append(
-        {"for_each": "inventory_items", "as": "member", "do": [{"modify": "bar.energy", "value": "bar.energy + item.freshness"}]}
+        {"for_each": "inventory_items", "as": "member", "do": [{"modify": "energy", "value": "energy + item.freshness"}]}
     )
     effects_path.write_text(yaml.safe_dump(effects, sort_keys=False))
     path = pack / SITES["affordance"]
@@ -205,6 +206,7 @@ def test_typed_delay_uses_the_inlined_result(tmp_path):
             readable_by=["engine"],
             writable_by=["engine"],
             exposed_to=[],
+            bounds=None,
             initial_value=2.0,
             expression="2",
         )
@@ -212,7 +214,7 @@ def test_typed_delay_uses_the_inlined_result(tmp_path):
     variables.write_text(yaml.safe_dump(payload, sort_keys=False))
     effects = pack / "effects.yaml"
     payload = yaml.safe_load(effects.read_text())["effects"]
-    payload["effect_definitions"][0]["on_spawn"].append({"delay": "delay_count", "do": [{"modify": "bar.energy", "value": "0.0"}]})
+    payload["effect_definitions"][0]["on_spawn"].append({"delay": "delay_count", "do": [{"modify": "energy", "value": "0.0"}]})
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
     UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
@@ -222,7 +224,7 @@ def test_sample_parameter_hashes_use_checked_trees(tmp_path):
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     effects = pack / "effects.yaml"
     payload = yaml.safe_load(effects.read_text())["effects"]
-    command = {"sample": "uniform", "store_in": "bar.energy", "params": {"min": "0.0", "max": "1.0"}}
+    command = {"sample": "uniform", "store_in": "energy", "params": {"min": "0.0", "max": "1.0"}}
     payload["effect_definitions"][0]["on_spawn"].append(command)
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
     compiler = UniverseCompiler()
@@ -250,9 +252,9 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
                 "id": "second_in_schedule",
                 "phase": "after_effects",
                 "priority": 2,
-                "condition": "bar.energy > 0.0",
+                "condition": "energy > 0.0",
                 "writes": [
-                    {**write, "condition": "bar.health < 1.0"},
+                    {**write, "condition": "health < 1.0"},
                     {**write, "expression": "uniform(1.0, 2.0)", "condition": None},
                 ],
             },
@@ -261,7 +263,7 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
                 "phase": "after_effects",
                 "priority": 1,
                 "condition": None,
-                "writes": [{**write, "expression": "0.0", "condition": "bar.energy < 0.5"}],
+                "writes": [{**write, "expression": "0.0", "condition": "energy < 0.5"}],
             },
         ],
     }
@@ -279,7 +281,7 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
 def test_artifact_rejects_spawn_tree_drift_under_an_unchanged_declaration_hash(tmp_path):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _with_expression(pack, "spawn", "bar.energy > 0.0")
+    _with_expression(pack, "spawn", "energy > 0.0")
     payload = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False).to_dict()
     expressions = payload["all_levels"][LEVEL]["level_expressions"]
     key = f"levels/{LEVEL}/items_appearance:items[0].when"

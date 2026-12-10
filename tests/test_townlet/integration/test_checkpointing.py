@@ -592,16 +592,23 @@ class TestVariableMeterCheckpoints:
         assert state["version"] == POPULATION_CHECKPOINT_FORMAT_VERSION
         metadata = state["universe_metadata"]
         assert metadata["observation_schema_hash"] == four_meter.env.level.observation_schema_hash
-        # The agent state roster replaces the meter count and names: here, the four meters in index order.
-        assert metadata["agent_state_names"] == ["energy", "health", "money", "mood"]
+        # The agent state roster replaces the meter count and names: every stored agent scalar in
+        # declaration order, here the four meters and the pack's two stored progress scalars.
+        assert metadata["agent_state_names"] == list(four_meter.env.vfs_registry.agent_state_names)
+        assert [name for name in metadata["agent_state_names"] if name in four_meter.env.meter_name_to_index] == [
+            "energy",
+            "health",
+            "money",
+            "mood",
+        ]
         assert "meter_count" not in metadata and "meter_names" not in metadata
 
     def test_loading_checkpoint_validates_agent_state_roster(self, four_meter, tmp_path):
         checkpoint = four_meter.completed_transport()
         target = build_authored_parent(four_meter.env.config_pack_path, four_meter.env.world_ids, level_name=four_meter.env.level_name)
-        assert len(checkpoint["population_state"]["universe_metadata"]["agent_state_names"]) == 4
+        assert checkpoint["population_state"]["universe_metadata"]["agent_state_names"] == list(target.env.vfs_registry.agent_state_names)
         other = build_authored_parent(_copy_pack(tmp_path, "eight-meter"), tuple(f"meter-{i}" for i in range(8)))
-        assert other.env.bars_config.meter_count == 8
+        assert len(other.env.level.meter_declarations) == 8
         with pytest.raises(ValueError, match="observation_schema_hash mismatch"):
             other.population.validate_native_checkpoint_data(checkpoint["population_state"], mode="completed_boundary")
         checkpoint["population_state"]["universe_metadata"]["agent_state_names"] = list(other.env.vfs_registry.agent_state_names)
@@ -614,7 +621,10 @@ class TestVariableMeterCheckpoints:
         target = build_authored_parent(four_meter.env.config_pack_path, four_meter.env.world_ids, level_name=four_meter.env.level_name)
         target.restore_completed(checkpoint)
         target.enter(batch=1)
-        assert target.env.vfs_registry.agent_state().shape == (len(four_meter.env.world_ids), 4)
+        assert target.env.vfs_registry.agent_state().shape == (
+            len(four_meter.env.world_ids),
+            len(four_meter.env.vfs_registry.agent_state_names),
+        )
         assert target.record.observation.shape[-1] == four_meter.env.observation_dim
 
     @pytest.mark.parametrize(
@@ -661,14 +671,15 @@ class TestVariableMeterCheckpoints:
     ) -> None:
         """A non-primary level with equal width but changed semantics must refuse an exact resume."""
         primary_level = "L0_4meter"
-        selected_level = "L1_changed_initial"
+        selected_level = "L1_changed_depletion"
         pack = tmp_path / "selected-level-checkpoint"
         shutil.copytree(Path("configs/test/model_config_4meter"), pack)
         shutil.copytree(pack / "levels" / primary_level, pack / "levels" / selected_level)
 
         bars_path = pack / "levels" / selected_level / "bars.yaml"
         bars = yaml.safe_load(bars_path.read_text())
-        bars["bars"]["meters"][0]["initial"] = 0.25
+        # A meter's initial value is pack-wide (its variable declaration); a level changes its dynamics.
+        bars["bars"]["meters"][0]["depletion"]["passive"] = 0.25
         bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
 
         universe = compile_universe(pack, primary_level=primary_level)

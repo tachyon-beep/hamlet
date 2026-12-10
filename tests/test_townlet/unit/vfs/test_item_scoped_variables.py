@@ -9,6 +9,7 @@ from townlet.vfs.schema import VariableDef, VariableScope
 def test_item_scope_is_valid():
     """Item scope should be recognized as valid scope."""
     var = VariableDef(
+        computed=False,
         bounds=None,
         id="durability",
         scope=VariableScope.ITEM,
@@ -35,6 +36,7 @@ def test_item_variable_uses_the_canonical_declaration_contract():
         "scope": "item",
         "profile": "equipment",
         "type": "scalar",
+        "bounds": None,
         "initial_value": 100.0,
         "lifetime": "episode",
         "semantic_type": "custom",

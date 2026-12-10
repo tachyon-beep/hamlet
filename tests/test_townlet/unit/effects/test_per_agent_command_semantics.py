@@ -34,9 +34,9 @@ WITNESS = Path(__file__).resolve().parents[4] / "configs" / "test" / "effects_sm
 LEVEL = "L0_effects"
 
 SCHEMA = {
-    "bar.health": "float",
-    "bar.energy": "float",
-    "bar.level": "float",
+    "health": "float",
+    "energy": "float",
+    "level": "float",
     "counter": "float",
 }
 
@@ -55,7 +55,15 @@ def _compile(node: CommandNode, schema: dict[str, str] = SCHEMA) -> CommandNode:
 
 def _scalar(var_id: str, *, scope: str) -> VariableDef:
     return VariableDef(
-        bounds=None, id=var_id, scope=scope, type="scalar", lifetime="episode", default=0.0, readable_by=["engine"], writable_by=["engine"]
+        computed=False,
+        bounds=None,
+        id=var_id,
+        scope=scope,
+        type="scalar",
+        lifetime="episode",
+        default=0.0,
+        readable_by=["engine"],
+        writable_by=["engine"],
     )
 
 
@@ -72,8 +80,8 @@ def _no_broadcast_stride(tensor: torch.Tensor) -> bool:
 
 def test_scalar_modify_then_per_agent_modify_hits_one_agent() -> None:
     """probe_d.py I3, under S1: a bare bar write from agent 1's pipeline is world 1's row only."""
-    scalar = _compile(_modify("bar.health", "0.3"))
-    indexed = _compile(_modify("bar.health", "bar.health + 0.1"))
+    scalar = _compile(_modify("health", "0.3"))
+    indexed = _compile(_modify("health", "health + 0.1"))
     store, bars = meter_registry({"health": torch.tensor([1.0, 1.0, 1.0])})
     original = bars["health"]
     context = ExecutionContext(vfs_registry=store, target_index=1)
@@ -93,7 +101,7 @@ def test_scalar_modify_writes_through_a_column_view_of_the_meter_matrix() -> Non
     store, bars = meter_registry({"health": torch.ones(3), "energy": torch.ones(3)})
     meters = store.agent_state()
     for world in range(len(next(iter(bars.values())))):
-        CommandExecutor().execute(_compile(_modify("bar.health", "0.3")), ExecutionContext(vfs_registry=store, target_index=world))
+        CommandExecutor().execute(_compile(_modify("health", "0.3")), ExecutionContext(vfs_registry=store, target_index=world))
     assert torch.allclose(meters[:, 0], torch.tensor([0.3, 0.3, 0.3]))
     assert meters[:, 1].tolist() == [1.0, 1.0, 1.0]
     assert bars["health"].data_ptr() == meters.data_ptr()
@@ -105,9 +113,9 @@ def test_scalar_modify_writes_through_a_column_view_of_the_meter_matrix() -> Non
 def test_if_runs_then_and_else_per_agent() -> None:
     command = _compile(
         _if(
-            "bar.health < 0.5",
-            then=[_modify("bar.energy", "bar.energy - 0.5")],
-            otherwise=[_modify("bar.energy", "bar.energy + 0.1")],
+            "health < 0.5",
+            then=[_modify("energy", "energy - 0.5")],
+            otherwise=[_modify("energy", "energy + 0.1")],
         )
     )
     store, bars = meter_registry(_bars())
@@ -118,7 +126,7 @@ def test_if_runs_then_and_else_per_agent() -> None:
 
 def test_if_masks_an_indexed_write_by_the_targets_row() -> None:
     """An agent-scoped effect attached to a healthy agent does not penalise it because another agent is low."""
-    command = _compile(_if("bar.health < 0.5", then=[_modify("bar.energy", "bar.energy - 0.5")]))
+    command = _compile(_if("health < 0.5", then=[_modify("energy", "energy - 0.5")]))
     store, bars = meter_registry(_bars())
     executor = CommandExecutor()
     executor.execute(command, ExecutionContext(vfs_registry=store, self_index=0, target_index=0))
@@ -130,7 +138,7 @@ def test_if_masks_an_indexed_write_by_the_targets_row() -> None:
 def test_if_masks_a_bare_agent_vfs_write_by_row() -> None:
     mood = _scalar("mood", scope="agent")
     registry, _ = meter_registry(_bars(), variables=[mood])
-    command = _compile(_if("bar.health < 0.5", then=[_modify("mood", "1.0")]), {"bar.health": "float", "mood": "float"})
+    command = _compile(_if("health < 0.5", then=[_modify("mood", "1.0")]), {"health": "float", "mood": "float"})
     executor = CommandExecutor()
     executor.execute(command, ExecutionContext(vfs_registry=registry, target_index=0))
     executor.execute(command, ExecutionContext(vfs_registry=registry, target_index=1))
@@ -138,8 +146,8 @@ def test_if_masks_a_bare_agent_vfs_write_by_row() -> None:
 
 
 def test_nested_if_intersects_masks() -> None:
-    inner = _if("bar.energy > 0.5", then=[_modify("bar.energy", "0.0")])
-    command = _compile(_if("bar.health < 0.5", then=[inner]))
+    inner = _if("energy > 0.5", then=[_modify("energy", "0.0")])
+    command = _compile(_if("health < 0.5", then=[inner]))
     store, bars = meter_registry({"health": torch.tensor([0.1, 0.1, 1.0]), "energy": torch.tensor([1.0, 0.2, 1.0])})
     for world in range(len(next(iter(bars.values())))):
         CommandExecutor().execute(command, ExecutionContext(vfs_registry=store, target_index=world))
@@ -148,7 +156,7 @@ def test_nested_if_intersects_masks() -> None:
 
 def test_scalar_condition_is_the_degenerate_mask() -> None:
     command = _compile(
-        _if("bar.health < 0.5", then=[_modify("bar.energy", "0.0")], otherwise=[_modify("bar.energy", "0.5")]),
+        _if("health < 0.5", then=[_modify("energy", "0.0")], otherwise=[_modify("energy", "0.5")]),
     )
     store, bars = meter_registry(_bars())
     executor = CommandExecutor()
@@ -162,7 +170,7 @@ def test_scalar_condition_is_the_degenerate_mask() -> None:
 def test_partial_mask_writes_a_global_in_the_live_worlds_only() -> None:
     """A global has one row per world (S1), so a per-agent mask is a per-world mask on it."""
     counter = _scalar("counter", scope="global")
-    command = _compile(_if("bar.health < 0.5", then=[_modify("counter", "1.0")]))
+    command = _compile(_if("health < 0.5", then=[_modify("counter", "1.0")]))
     registry, _ = meter_registry(_bars(), variables=[counter])
     for world in range(3):
         CommandExecutor().execute(command, ExecutionContext(vfs_registry=registry, target_index=world))
@@ -171,7 +179,7 @@ def test_partial_mask_writes_a_global_in_the_live_worlds_only() -> None:
 
 def test_whole_batch_mask_writes_a_global_target() -> None:
     counter = _scalar("counter", scope="global")
-    command = _compile(_if("bar.health < 2.0", then=[_modify("counter", "1.0")]))
+    command = _compile(_if("health < 2.0", then=[_modify("counter", "1.0")]))
     registry, _ = meter_registry(_bars(), variables=[counter])
     for world in range(3):
         CommandExecutor().execute(command, ExecutionContext(vfs_registry=registry, target_index=world))
@@ -182,13 +190,13 @@ def test_switch_selects_a_case_per_agent_first_match_wins() -> None:
     command = _compile(
         CommandNode(
             type=CommandType.SWITCH,
-            switch_expr="bar.level",
+            switch_expr="level",
             cases=[
-                ("1.0", [_modify("bar.energy", "0.1")]),
-                ("2.0", [_modify("bar.energy", "0.2")]),
-                ("bar.level", [_modify("bar.energy", "0.3")]),  # matches everyone; only agents no earlier case took
+                ("1.0", [_modify("energy", "0.1")]),
+                ("2.0", [_modify("energy", "0.2")]),
+                ("level", [_modify("energy", "0.3")]),  # matches everyone; only agents no earlier case took
             ],
-            default_commands=[_modify("bar.energy", "0.9")],
+            default_commands=[_modify("energy", "0.9")],
         )
     )
     store, bars = meter_registry({"level": torch.tensor([1.0, 2.0, 3.0, 2.0]), "energy": torch.zeros(4)})
@@ -201,9 +209,9 @@ def test_switch_default_runs_for_the_agents_no_case_took() -> None:
     command = _compile(
         CommandNode(
             type=CommandType.SWITCH,
-            switch_expr="bar.level",
-            cases=[("1.0", [_modify("bar.energy", "0.1")])],
-            default_commands=[_modify("bar.energy", "0.9")],
+            switch_expr="level",
+            cases=[("1.0", [_modify("energy", "0.1")])],
+            default_commands=[_modify("energy", "0.9")],
         )
     )
     store, bars = meter_registry({"level": torch.tensor([1.0, 2.0, 3.0]), "energy": torch.zeros(3)})
@@ -223,7 +231,7 @@ def test_spawn_effect_under_a_mask_is_the_target_agents_decision() -> None:
             spawned.append(int(kwargs["target_entity_id"]))  # type: ignore[call-overload]
 
     spawn = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="weak", target="target", intensity=1.0)
-    command = _compile(_if("bar.health < 0.5", then=[spawn]))
+    command = _compile(_if("health < 0.5", then=[spawn]))
     executor = CommandExecutor()
     store, _ = meter_registry(_bars())
     for agent in range(3):
@@ -232,8 +240,8 @@ def test_spawn_effect_under_a_mask_is_the_target_agents_decision() -> None:
 
 
 def test_delay_under_a_partial_mask_carries_the_mask_to_the_delayed_block() -> None:
-    delay = CommandNode(type=CommandType.DELAY, delay_ticks_expr="1", delay_commands=[_modify("bar.energy", "0.0")])
-    command = _compile(_if("bar.health < 0.5", then=[delay]))
+    delay = CommandNode(type=CommandType.DELAY, delay_ticks_expr="1", delay_commands=[_modify("energy", "0.0")])
+    command = _compile(_if("health < 0.5", then=[delay]))
     scheduled: list[dict] = []
     scheduler = SimpleNamespace(schedule=lambda **kw: scheduled.append(kw))
     store, bars = meter_registry(_bars())
@@ -287,7 +295,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
 
 def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path, monkeypatch) -> None:
     """probe_b.py F: health [1.0, 0.1, 1.0]; only agent 1 loses 0.5 energy."""
-    pack = _pack(tmp_path, [{"if": "bar.health < 0.5", "then": [{"modify": "bar.energy", "value": "bar.energy - 0.5"}], "else": []}])
+    pack = _pack(tmp_path, [{"if": "health < 0.5", "then": [{"modify": "energy", "value": "energy - 0.5"}], "else": []}])
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "low", "right"))
     health, energy = env.meter_name_to_index["health"], env.meter_name_to_index["energy"]

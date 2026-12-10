@@ -76,7 +76,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 13: the runner persists its explicit declared-horizon verdict.
 # 15: native curiosity BANK has no scope-conversion state.
 # 31: meters are registry state; the agent state roster replaces the meter count.
-CHECKPOINT_FORMAT_VERSION = 31
+# 32: a completion's agent-state reading is `final_state` (was `final_meters`).
+CHECKPOINT_FORMAT_VERSION = 32
 
 
 class _NonFailureHorizonVerdict(TypedDict):

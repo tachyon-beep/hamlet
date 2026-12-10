@@ -14,7 +14,7 @@ import lz4.frame
 import msgpack
 import pytest
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid, make_test_recording_payload
+from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid, make_test_recording_payload
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.environment.reward_ledger import derive_composition
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
@@ -71,7 +71,8 @@ class TestReplayManager:
                 timestamp=time.time(),
                 affordance_layout={"Bed": (2, 3)},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={"Bed": 1},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -85,7 +86,7 @@ class TestReplayManager:
                 RecordedStep(
                     step=i,
                     position=(3, 4),
-                    meters=(0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
+                    state=(0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
                     action=i % 6,
                     reward=1.0,
                     intrinsic_reward=0.05,
@@ -183,7 +184,8 @@ class TestReplayManager:
                 timestamp=time.time(),
                 affordance_layout={},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -197,7 +199,7 @@ class TestReplayManager:
                 RecordedStep(
                     step=i,
                     position=(i, i),
-                    meters=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+                    state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
                     action=0,
                     reward=1.0,
                     intrinsic_reward=0.0,
@@ -282,7 +284,8 @@ class TestReplayManager:
                 timestamp=time.time(),
                 affordance_layout={},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -296,7 +299,7 @@ class TestReplayManager:
                 RecordedStep(
                     step=i,
                     position=(0, 0),
-                    meters=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+                    state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
                     action=0,
                     reward=1.0,
                     intrinsic_reward=0.0,
@@ -374,7 +377,8 @@ class TestReplayManager:
                 timestamp=time.time(),
                 affordance_layout={},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -388,7 +392,7 @@ class TestReplayManager:
                 RecordedStep(
                     step=i,
                     position=(0, 0),
-                    meters=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+                    state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
                     action=0,
                     reward=1.0,
                     intrinsic_reward=0.0,
@@ -473,7 +477,8 @@ class TestReplayManager:
                 timestamp=time.time(),
                 affordance_layout={},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -487,7 +492,7 @@ class TestReplayManager:
                 RecordedStep(
                     step=i,
                     position=(0, 0),
-                    meters=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+                    state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
                     action=0,
                     reward=1.0,
                     intrinsic_reward=0.0,
@@ -564,7 +569,8 @@ class TestReplayManager:
                 timestamp=time.time(),
                 affordance_layout={},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -578,7 +584,7 @@ class TestReplayManager:
                 RecordedStep(
                     step=0,
                     position=(0, 0),
-                    meters=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
+                    state=(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
                     action=0,
                     reward=1.0,
                     intrinsic_reward=0.0,
@@ -688,6 +694,7 @@ _INVALID_RECORDINGS = [
     "arena_rank",
     "version_3",
     "version_4",
+    "version_6",
     "version_bool",
     "unknown_top",
     "missing_affordances",
@@ -749,12 +756,18 @@ def _invalidate_recording(payload: dict, control: str) -> None:
     elif control.startswith("version_"):
         if control == "version_4":
             metadata["grid_extent"] = metadata.pop("substrate")["sizes"]
-            del metadata["meter_names"]
+            del metadata["state_names"]
+        if control == "version_6":
+            # The previous format named the state roster in meter vocabulary.
+            metadata["meter_names"] = metadata.pop("state_names")
+            for step in steps:
+                step["meters"] = step.pop("state")
         payload["version"] = {
             "version_1": 1,
             "version_future": RECORDING_FORMAT_VERSION + 1,
             "version_3": 3,
             "version_4": 4,
+            "version_6": 6,
             "version_bool": True,
         }[control]
     elif control == "step_outside_arena":
@@ -837,7 +850,7 @@ def test_invalid_recording_refuses_before_installing_replay_state(tmp_path: Path
         monkeypatch.setattr(db, "get_scoped_recording", lambda **kwargs: row)
         assert replay.load_episode(7) is False, f"Unsupported recording accepted: {control}"
         if control == "version_4":
-            assert "Unsupported recording format version 4; expected 6" in caplog.text
+            assert "Unsupported recording format version 4; expected 7" in caplog.text
         assert (
             replay.episode_id,
             replay.metadata,

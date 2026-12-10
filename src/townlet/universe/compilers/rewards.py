@@ -497,7 +497,7 @@ class _Lowering:
         if (bound := lowered.get(term.terminal)) is not None:
             message = (
                 f"term {term.id!r} names {term.terminal!r}, a lowered lethal flag, which ends the episode with reward 0; "
-                f'to pay at this bound, author the terminal (when: "bar.{bound.meter} {bound.operator} {bound.threshold}") '
+                f'to pay at this bound, author the terminal (when: "{bound.meter} {bound.operator} {bound.threshold}") '
                 "and clear the flag."
             )
         elif not authored:
@@ -519,7 +519,7 @@ def _constant_truth(expr: Expr) -> bool | None:
         return None
     frame = Frame(1, ())
     context = ExecutionContext(
-        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
     )
     try:
         value = Evaluator(frame, context).settled(expr.ast)

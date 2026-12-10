@@ -11,12 +11,6 @@ from townlet.universe.symbol_table import UniverseSymbolTable
 
 
 @dataclass
-class _StubBar:
-    name: str
-    index: int
-
-
-@dataclass
 class _StubAffordance:
     id: str
     name: str
@@ -25,15 +19,6 @@ class _StubAffordance:
     costs: list
     effect_pipeline: dict
     operating_hours: list[int]
-
-
-def test_duplicate_meter_registration_raises():
-    table = UniverseSymbolTable()
-    bar = _StubBar(name="energy", index=0)
-
-    table.register_meter(bar)
-    with pytest.raises(CompilationError):
-        table.register_meter(bar)
 
 
 def test_duplicate_variable_registration_raises():
@@ -48,6 +33,7 @@ def test_duplicate_variable_registration_raises():
         semantic_type="custom",
         exposed_to=[],
         initial_value=1.0,
+        bounds=(0.0, 1.0),
     )
 
     table.register_variable(var)

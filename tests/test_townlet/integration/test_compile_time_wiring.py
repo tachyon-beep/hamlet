@@ -25,30 +25,33 @@ def test_compiler_wires_vfs_and_effects_together():
     assert len(energy_regen.on_tick) > 0
 
 
-def test_compiler_handles_explicit_empty_variable_catalog():
-    """UniverseCompiler should handle an explicit empty variable catalog."""
-    # Setup: Minimal config with no variable declarations
+def test_compiler_handles_a_meters_only_variable_catalog():
+    """A catalog that declares only the meters compiles with no global state and no expressions."""
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "action_masking"
 
     # Exercise
     compiler = UniverseCompiler()
     compiled = compiler.compile(config_dir, primary_level="L0_masking", use_cache=False)
 
-    # Verify: Minimal profiles compile (no globals/agent vars)
+    # Verify: no global state; the agent profile is exactly the meters (stored, no expressions)
     assert compiled.compiled_vfs_profiles is not None
     assert compiled.compiled_vfs_profiles.global_profile is None
-    assert compiled.compiled_vfs_profiles.agent_profile is None
+    agent_profile = compiled.compiled_vfs_profiles.agent_profile
+    assert agent_profile is not None
+    meters = compiled.get_level("L0_masking").meter_metadata.meters
+    assert [var.name for var in agent_profile.variables] == [meter.name for meter in meters]
+    assert all(var.ast is None for var in agent_profile.variables)
     # Effects catalog should still compile (no VFS dependencies required)
     assert compiled.compiled_effect_catalog is not None
 
 
 def test_command_namespace_includes_bars_and_globals():
-    """The compiler's command namespace reads meters as bar.<m> and globals by bare id (VFS round-2 S5)."""
+    """The compiler's command namespace reads meters and globals by bare id (VFS round-2 S5)."""
     from townlet.vfs.namespace import EFFECT_PIPELINE
 
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
     compiled = UniverseCompiler().compile(config_dir, primary_level="L0_effects", use_cache=False)
     schema = symbols_for_level(compiled, "L0_effects").namespace.schema(EFFECT_PIPELINE)
-    assert schema["bar.energy"] == "float"
-    assert schema["bar.health"] == "float"
+    assert schema["energy"] == "float"
+    assert schema["health"] == "float"
     assert schema["day_count"] == "float"

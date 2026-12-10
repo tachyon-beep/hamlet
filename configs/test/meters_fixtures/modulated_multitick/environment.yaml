@@ -1,15 +1,5 @@
 environment:
   version: '1.0'
-  meters:
-  - name: energy
-    description: energy
-    range_type: {kind: minmax, clip: true}
-  - name: mood
-    description: mood
-    range_type: {kind: minmax, clip: true}
-  - name: money
-    description: money
-    range_type: {kind: minmax, clip: true}
   affordances:
   - {name: REST}
   - {name: JOY}

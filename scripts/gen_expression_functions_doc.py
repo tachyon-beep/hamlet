@@ -29,10 +29,12 @@ END_MARKER = "<!-- END GENERATED: expression-functions -->"
 
 FAMILY_NOTES: dict[str, str] = {
     "Math": (
-        "Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)` scales one meter by the "
-        "level's declared bounds; it runs in global and agent variable expressions, and its argument must be a meter path."
+        "Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared "
+        "bounds; it runs in global and agent variable expressions, drive terms, and effect, interaction and affordance "
+        "pipelines (with an affordance's `available_when` and `requires`). Its argument is a variable that declares "
+        "`bounds`, of any scope, or `item.<name>` where every profile the bound item can have bounds `<name>`."
     ),
-    "Statistics": "Reduced across the *arguments*, never across agents: `mean(bar.energy, bar.health)` is each agent's own mean.",
+    "Statistics": "Reduced across the *arguments*, never across agents: `mean(energy, health)` is each agent's own mean.",
     "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",
     "Sampling": (
         "`uniform` and `normal_dist` draw once per element of the context they run in, every element its own world's "
@@ -49,8 +51,8 @@ FAMILY_NOTES: dict[str, str] = {
     ),
     "Temporal": (
         "History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) "
-        "run only in global and agent variable expressions. Their first argument names a variable, `tick` or "
-        "`bar.<meter>`; window, depth and alpha are literals. Each reads the history of committed values, one per "
+        "run only in global and agent variable expressions. Their first argument names a variable (a meter is one) "
+        "or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per "
         "tick, which is episode-scoped and seeded with the value the argument held when the episode began. See "
         "[variables.md](variables.md#history-operators). `time_in_window` measures a 24-tick day."
     ),
@@ -112,7 +114,7 @@ def render_table(specs: dict[str, FunctionSpec]) -> str:
         f"{len(specs)} functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its",
         "per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function",
         "collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:",
-        "`one_hot(2, 3)` is `[3]`, `one_hot(bar.slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of",
+        "`one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of",
         "its context even with literal arguments. The **Needs** column is the context a call needs; a consumer admits a",
         "call by it alone (every function whose needs the consumer's runtime does not carry refuses at compile, naming",
         "the consumer), and the VFS shape proof derives a call's row axis from the registry's shape rule, never from a",

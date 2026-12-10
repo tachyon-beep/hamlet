@@ -49,6 +49,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     declaration.update(extra)
@@ -159,7 +160,7 @@ def test_action_write_reading_agent_rows_and_globals_still_compiles_and_runs(tmp
         tmp_path,
         "agent_ok",
         declarations=[],
-        action_write=_action_write("public_state", "hidden_score * immutable_scale", condition="bar.energy >= 0.0"),
+        action_write=_action_write("public_state", "hidden_score * immutable_scale", condition="energy >= 0.0"),
     )
     env, step = start_named_action_episode(_compile(pack), level=LEVEL, worlds=("first", "second"))
     step("ADVANCE")
@@ -175,12 +176,12 @@ def test_rule_writing_an_agent_value_into_a_global_target_refuses_at_compile(tmp
         tmp_path,
         "global_agent_value",
         declarations=[_declaration("gsum", "global")],
-        rules=[_rule("g", "gsum", "bar.energy")],
+        rules=[_rule("g", "gsum", "energy")],
     )
     message = _refusal(pack)
     assert "[VTC-WRITE-TYPE]" in message
     assert "rules.yaml:" in message
-    assert "expression 'bar.energy' is agent-shaped" in message
+    assert "expression 'energy' is agent-shaped" in message
     assert "declared scope 'global', which admits scalar-shaped values" in message
 
 
@@ -189,16 +190,16 @@ def test_rule_with_an_agent_condition_on_a_global_target_refuses_at_compile(tmp_
         tmp_path,
         "global_agent_condition",
         declarations=[_declaration("gsum", "global")],
-        rules=[_rule("g", "gsum", "1.0", condition="bar.energy > 0.5")],
+        rules=[_rule("g", "gsum", "1.0", condition="energy > 0.5")],
     )
-    assert "condition 'bar.energy > 0.5' is agent-shaped" in _refusal(pack)
+    assert "condition 'energy > 0.5' is agent-shaped" in _refusal(pack)
 
 
 # --- compiler-level units: admitted shapes per target scope -----------------------
 
 
 def _target(scope: VariableScope, var_type: str = "scalar", *, meter: bool = False) -> VTCWriteTarget:
-    return VTCWriteTarget(scope, var_type, (), meter=meter, expression=None)
+    return VTCWriteTarget(scope, var_type, (), bounds=(0.0, 1.0) if meter else None, expression=None)
 
 
 TARGETS = {
@@ -217,13 +218,13 @@ def _unit_rule(variable_id: str, expression: str, condition: str | None = None) 
 @pytest.mark.parametrize(
     "variable_id,expression",
     [
-        ("public", "bar.energy"),
+        ("public", "energy"),
         ("public", "pressure"),
         ("pressure", "pressure + 1.0"),
         ("wear", "wear * 0.5"),
-        ("public", "masked_add(public, 0.5, bar.energy > 0.5)"),
-        ("public", "masked_set(public, pressure, bar.energy > 0.5)"),
-        ("public", "perlin_noise(bar.energy, pressure)"),
+        ("public", "masked_add(public, 0.5, energy > 0.5)"),
+        ("public", "masked_set(public, pressure, energy > 0.5)"),
+        ("public", "perlin_noise(energy, pressure)"),
     ],
 )
 def test_rule_shapes_the_runtime_handles_compile(variable_id: str, expression: str) -> None:
@@ -235,9 +236,9 @@ def test_rule_shapes_the_runtime_handles_compile(variable_id: str, expression: s
     "variable_id,expression",
     [
         ("public", "wear"),
-        ("wear", "bar.energy"),
+        ("wear", "energy"),
         ("pressure", "wear"),
-        ("pressure", "bar.energy"),
+        ("pressure", "energy"),
     ],
 )
 def test_rule_shapes_that_would_fail_or_broadcast_by_coincidence_refuse(variable_id: str, expression: str) -> None:
@@ -250,7 +251,7 @@ def test_rule_shapes_that_would_fail_or_broadcast_by_coincidence_refuse(variable
 def test_mixing_affordance_and_agent_axes_refuses_even_inside_an_expression() -> None:
     """(N_agents,) + (N_affordances,) would combine by coincidence of extent."""
     with pytest.raises(VTCWriteRefusalError, match="different shapes"):
-        compile_vtc_transition_rules([_unit_rule("public", "wear + bar.energy")], TARGETS)
+        compile_vtc_transition_rules([_unit_rule("public", "wear + energy")], TARGETS)
 
 
 class _Action:
@@ -264,7 +265,7 @@ class _Action:
 @pytest.mark.parametrize(
     "variable_id,expression,composition,ok",
     [
-        ("public", "bar.energy + 1.0", "additive_delta", True),
+        ("public", "energy + 1.0", "additive_delta", True),
         ("public", "agent_id", "overwrite", True),
         ("public", "pressure", "overwrite", True),
         ("public", "wear", "overwrite", False),

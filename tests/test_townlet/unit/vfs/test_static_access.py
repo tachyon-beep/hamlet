@@ -12,6 +12,7 @@ from townlet.vfs.schema import VariableDef
 
 def _variable(identifier: str, scope: str, readers: list[str], writers: list[str]) -> VariableDef:
     return VariableDef(
+        computed=False,
         bounds=None,
         id=identifier,
         scope=scope,
@@ -78,7 +79,14 @@ def _items() -> VariableRegistry:
     profiles = {}
     for name, readers, writers in [("public", ("engine", "agent"), ("engine",)), ("hidden", ("engine",), ())]:
         variable = CompiledVariable(
-            name="value", type="float", exposed_to=(), lifetime="episode", readable_by=readers, writable_by=writers, initial_value=2.0
+            bounds=None,
+            name="value",
+            type="float",
+            exposed_to=(),
+            lifetime="episode",
+            readable_by=readers,
+            writable_by=writers,
+            initial_value=2.0,
         )
         profiles[name] = CompiledItemProfile(profile_name=name, variables=[variable])
     return VariableRegistry([], 2, torch.device("cpu"), items_per_world=2, item_profiles=profiles)

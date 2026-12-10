@@ -1,6 +1,6 @@
 # Meters fixture: Three identical WORK affordances open 9->17: by opening_hours, by available_when reading the clock, and by available_when reading `work_open`, an exposed variable the agent observes.
 drive:
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: bar.money}
+  - {id: alive, kind: step, when: 'true', value: money}
   shaping: []
   intrinsic: {strategy: none}

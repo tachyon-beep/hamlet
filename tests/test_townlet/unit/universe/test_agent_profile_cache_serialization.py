@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -36,6 +37,7 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
                     "lifetime": "persistent",
                     "semantic_type": "custom",
                     "exposed_to": [],
+                    "bounds": None,
                     "initial_value": 0,
                 },
                 {
@@ -47,6 +49,7 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
                     "lifetime": "episode",
                     "semantic_type": "custom",
                     "exposed_to": [],
+                    "bounds": None,
                     "initial_value": 0.0,
                 },
                 {
@@ -58,13 +61,14 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
                     "lifetime": "episode",
                     "semantic_type": "custom",
                     "exposed_to": [],
+                    "bounds": None,
                     "initial_value": False,
                     "expression": "inventory_weight > 1.0",
                 },
             ],
         }
     }
-    (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
+    (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
 
 @pytest.fixture
@@ -93,7 +97,8 @@ def test_agent_profile_round_trips_through_dict(compiled_with_agent_profile) -> 
     assert isinstance(profile, CompiledGlobalProfile)
 
     by_name = {var.name: var for var in profile.variables}
-    assert set(by_name) == {"inventory_weight", "is_encumbered"}
+    meters = {meter.name for meter in restored.get_level(restored.metadata.primary_level).meter_metadata.meters}
+    assert set(by_name) - meters == {"inventory_weight", "is_encumbered"}
 
     weight = by_name["inventory_weight"]
     assert weight.type == "float"

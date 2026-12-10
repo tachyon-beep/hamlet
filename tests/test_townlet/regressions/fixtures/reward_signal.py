@@ -22,6 +22,7 @@ def author_test_extrinsic(pack: Path, reward: float) -> list[dict[str, object]]:
             "lifetime": "episode",
             "semantic_type": "custom",
             "exposed_to": [],
+            "bounds": None,
             "initial_value": reward,
             "description": "Finite reward signal for the real learner numerical stress test.",
         }

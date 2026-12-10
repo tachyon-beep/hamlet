@@ -51,12 +51,12 @@ def _catalog_with_custom() -> ItemsCatalogConfig:
     local_cmd = ItemCustomCommand(
         name="OPEN",
         description="Open locally",
-        effects=[{"modify": "bar.energy", "value": "1.0"}],
+        effects=[{"modify": "energy", "value": "1.0"}],
     )
     inventory_cmd = ItemCustomCommand(
         name="USE",
         description="Use from inventory",
-        effects=[{"modify": "bar.energy", "value": "2.0"}],
+        effects=[{"modify": "energy", "value": "2.0"}],
     )
     return ItemsCatalogConfig(
         version="1.0",

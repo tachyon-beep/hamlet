@@ -30,8 +30,8 @@ def test_on_interrupt_executes_when_replaced():
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.2"),  # Penalty for lost concentration
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.2"),  # Penalty for lost concentration
                     )
                 ],
             ),
@@ -87,8 +87,8 @@ def test_on_interrupt_executes_on_merge():
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.1"),
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.1"),
                     )
                 ],
             ),
@@ -139,8 +139,8 @@ def test_on_interrupt_executes_on_manual_cancel():
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.25"),
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.25"),
                     )
                 ],
             ),
@@ -190,8 +190,8 @@ def test_on_interrupt_not_called_for_other_policies():
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.5"),
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.5"),
                     )
                 ],
             ),
@@ -243,15 +243,15 @@ def test_on_interrupt_skips_on_despawn():
                 on_despawn=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.health",
-                        value_ast=parser.parse("bar.health - 0.5"),  # Despawn penalty
+                        path="health",
+                        value_ast=parser.parse("health - 0.5"),  # Despawn penalty
                     )
                 ],
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.3"),  # Interrupt penalty
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.3"),  # Interrupt penalty
                     )
                 ],
             ),
@@ -316,8 +316,8 @@ def test_interrupt_reason_set_in_context():
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.1"),
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.1"),
                     )
                 ],
             ),
@@ -371,13 +371,13 @@ def test_on_interrupt_with_multiple_commands():
                 on_interrupt=[
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.mood",
-                        value_ast=parser.parse("bar.mood - 0.2"),
+                        path="mood",
+                        value_ast=parser.parse("mood - 0.2"),
                     ),
                     CommandNode(
                         type=CommandType.MODIFY,
-                        path="bar.health",
-                        value_ast=parser.parse("bar.health - 0.1"),
+                        path="health",
+                        value_ast=parser.parse("health - 0.1"),
                     ),
                 ],
             ),

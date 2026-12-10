@@ -30,7 +30,7 @@ def test_compile_vtc_modulations_emits_modulation_rule_metadata() -> None:
     assert rule.source_variable_id == "energy"
     assert rule.target_affordance_id == "WORK"
     assert rule.variable_id == "affordance.WORK.multiplier"
-    assert rule.expression == "where(bar.energy < 0.3, 0.5 + (1.0 - 0.5) * (bar.energy / 0.3), 1.0)"
+    assert rule.expression == "where(energy < 0.3, 0.5 + (1.0 - 0.5) * (energy / 0.3), 1.0)"
     assert rule.condition is None
     assert rule.composition == "multiplicative_modifier"
     assert rule.phase == "after_interactions"

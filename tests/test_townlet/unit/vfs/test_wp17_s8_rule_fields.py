@@ -36,7 +36,7 @@ PHASE = "after_effects"
 
 
 def _target(scope: VariableScope, var_type: str = "scalar", *, meter: bool = False) -> VTCWriteTarget:
-    return VTCWriteTarget(scope, var_type, (), meter=meter, expression=None)
+    return VTCWriteTarget(scope, var_type, (), bounds=(0.0, 1.0) if meter else None, expression=None)
 
 
 TARGETS = {
@@ -58,8 +58,8 @@ def _rule(expression: str, *, condition: str | None = None, effect: str | None =
 
 
 def test_derived_reads_are_the_variables_and_meters_the_asts_read() -> None:
-    """Expression and condition reads, through `x` and `bar.x`, resolve to storage names, sorted."""
-    program = compile_vtc_transition_rules([_rule("state + gsum", condition="flag and bar.energy > 0.5")], TARGETS)
+    """Expression and condition reads, through `x` and `x`, resolve to storage names, sorted."""
+    program = compile_vtc_transition_rules([_rule("state + gsum", condition="flag and energy > 0.5")], TARGETS)
     (rule,) = program.rules
     assert rule.reads == ("energy", "flag", "gsum", "state")
 
@@ -98,7 +98,7 @@ def test_telemetry_label_is_rule_id_and_effect_or_variable() -> None:
 
 
 def _program(expression: str):
-    return compile_vtc_transition_rules([_rule(expression, condition="bar.energy > 0.5")], TARGETS)
+    return compile_vtc_transition_rules([_rule(expression, condition="energy > 0.5")], TARGETS)
 
 
 def test_hash_is_stable_under_whitespace_and_moves_with_the_expression() -> None:
@@ -107,7 +107,7 @@ def test_hash_is_stable_under_whitespace_and_moves_with_the_expression() -> None
 
     assert digest("state + 1.0") == digest("state   +   1.0") == digest("(state + 1.0)")
     assert digest("state + 1.0") != digest("state + 2.0")
-    assert digest("state + 1.0") != digest("bar.energy + 1.0")
+    assert digest("state + 1.0") != digest("energy + 1.0")
 
 
 def test_hash_payload_carries_no_authored_reads_or_kind() -> None:

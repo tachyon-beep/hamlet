@@ -66,6 +66,7 @@ def _declaration(var_id: str) -> dict[str, Any]:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": ["agent"],
+        "bounds": None,
         "initial_value": 0.0,
         "normalization": dict(MINMAX),
     }
@@ -135,7 +136,7 @@ def _effect(effect_id: str, *, observable: bool = True) -> dict[str, Any]:
         "reapply_policy": "renew",
         "observable": observable,
         "on_spawn": [],
-        "on_tick": [{"modify": "bar.energy", "value": "bar.energy + (0.05 * intensity)"}],
+        "on_tick": [{"modify": "energy", "value": "energy + (0.05 * intensity)"}],
         "on_despawn": [],
         "on_interrupt": [],
     }
@@ -450,7 +451,7 @@ def test_exposure_refusals_carry_code_and_the_variable_line(
     pack = _pack(tmp_path, token_brain=False)
 
     def mutate(payload: dict[str, Any]) -> None:
-        payload["variables"]["declarations"][0]["normalization"] = normalization
+        next(d for d in payload["variables"]["declarations"] if d["id"] == "public_state")["normalization"] = normalization
 
     _edit(pack / "variables.yaml", mutate)
     message = _refusal(pack)
@@ -476,6 +477,7 @@ def test_exposed_item_variable_without_item_capacity_is_a_located_capacity_refus
                 "readable_by": ["engine", "agent"],
                 "writable_by": ["engine"],
                 "exposed_to": ["agent"],
+                "bounds": None,
                 "initial_value": 1.0,
                 "normalization": dict(MINMAX),
             }

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.environment.reward_ledger import derive_composition
 from townlet.recording.receipts import RecordingTicket
@@ -103,7 +103,7 @@ class TestEpisodeRecorder:
                 recorder,
                 step=0,
                 positions=positions,
-                meters=meters,
+                state=meters,
                 action=4,
                 reward=1.0,
                 intrinsic_reward=0.15,
@@ -126,7 +126,7 @@ class TestEpisodeRecorder:
             assert item.step == 0
             assert item.position == (3, 5)
             assert item.action == 4
-            assert item.meters == tuple(meters.tolist())
+            assert item.state == tuple(meters.tolist())
             assert item.reward == 1.0
             assert item.extrinsic_reward == 0.85
             assert item.intrinsic_reward == 0.15
@@ -162,7 +162,7 @@ class TestEpisodeRecorder:
                 recorder,
                 step=0,
                 positions=positions,
-                meters=meters,
+                state=meters,
                 action=4,
                 reward=1.0,
                 intrinsic_reward=0.15,
@@ -178,11 +178,11 @@ class TestEpisodeRecorder:
             # Verify position is a tuple (converted from tensor)
             assert isinstance(item.position, tuple)
             assert item.position == (3, 5)
-            assert item.meters == tuple(meters.tolist())
+            assert item.state == tuple(meters.tolist())
             positions.fill_(0)
             meters.fill_(0)
             assert item.position == (3, 5)
-            assert item.meters != tuple(meters.tolist())
+            assert item.state != tuple(meters.tolist())
             assert recorder.shutdown() == ()
             assert recorder.queue.unfinished_tasks == 0
 
@@ -216,7 +216,7 @@ class TestEpisodeRecorder:
                 recorder,
                 step=10,
                 positions=positions,
-                meters=meters,
+                state=meters,
                 action=2,
                 reward=0.8,
                 intrinsic_reward=0.05,
@@ -265,7 +265,7 @@ class TestEpisodeRecorder:
                 recorder,
                 step=100,
                 positions=positions,
-                meters=meters,
+                state=meters,
                 action=4,
                 reward=0.5,
                 intrinsic_reward=0.1,
@@ -326,7 +326,7 @@ class TestEpisodeRecorder:
                     recorder,
                     step=i,
                     positions=env.positions[0],
-                    meters=env.vfs_registry.agent_state()[0],
+                    state=env.vfs_registry.agent_state()[0],
                     action=interact_action,
                     reward=total,
                     intrinsic_reward=intrinsic,
@@ -382,7 +382,8 @@ class TestEpisodeRecorder:
                 timestamp=1699123456.78,
                 affordance_layout={"Bed": (2, 3)},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={"Bed": 5},
                 custom_action_uses={},
                 terminal_id="test_terminal",
@@ -421,7 +422,7 @@ class TestEpisodeRecorder:
                 recorder,
                 step=0,
                 positions=torch.tensor([0, 0]),
-                meters=torch.ones(8),
+                state=torch.ones(8),
                 action=0,
                 reward=1.0,
                 extrinsic_reward=1.0,
@@ -498,7 +499,7 @@ class TestRecordingWriter:
             step = RecordedStep(
                 step=0,
                 position=(0, 0),
-                meters=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
+                state=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
                 action=0,
                 reward=1.0,
                 intrinsic_reward=0.0,
@@ -568,7 +569,7 @@ class TestRecordingWriter:
             step = RecordedStep(
                 step=0,
                 position=(0, 0),
-                meters=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
+                state=(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
                 action=0,
                 reward=1.0,
                 intrinsic_reward=0.0,
@@ -593,7 +594,8 @@ class TestRecordingWriter:
                 timestamp=time.time(),
                 affordance_layout={},
                 substrate=make_recording_grid([8, 8]),
-                meter_names=TEST_METER_NAMES,
+                state_names=TEST_METER_NAMES,
+                state_bounds=TEST_METER_BOUNDS,
                 affordance_visits={},
                 custom_action_uses={},
                 terminal_id=None,

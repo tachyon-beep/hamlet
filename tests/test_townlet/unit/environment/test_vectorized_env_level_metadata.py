@@ -60,7 +60,7 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
     # Change compiler-owned meter identity without changing its shape.
     bars_path = dest_level / "bars.yaml"
     bars_data = yaml.safe_load(bars_path.read_text())
-    bars_data["bars"]["meters"][0]["initial"] = 0.5
+    bars_data["bars"]["meters"][0]["depletion"]["passive"] = 0.0125
     bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
 
     # Enable an extra custom action (MEDITATE) in L1_alt.

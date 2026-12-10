@@ -17,6 +17,7 @@ def test_spawn_item_initializes_vfs_state():
         profile_name="food",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="durability",
@@ -74,6 +75,7 @@ def test_despawn_item_does_not_clear_vfs_state():
         profile_name="food",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="durability",

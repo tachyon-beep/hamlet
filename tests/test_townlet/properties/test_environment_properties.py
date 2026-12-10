@@ -112,10 +112,10 @@ class TestEnvironmentBoundaryProperties:
             actions = _draw_legal_actions(env, data)
             result = step(actions)
 
-            for bar in env.bars_config.meters:
-                column = env.vfs_registry.agent_state()[:, env.meter_name_to_index[bar.name]]
-                assert torch.all(column >= bar.bounds.min), (bar.name, column, bar.bounds.min)
-                assert torch.all(column <= bar.bounds.max), (bar.name, column, bar.bounds.max)
+            for meter in env.level.meter_declarations:
+                column = env.vfs_registry.agent_state()[:, env.meter_name_to_index[meter.name]]
+                assert torch.all(column >= meter.min), (meter.name, column, meter.min)
+                assert torch.all(column <= meter.max), (meter.name, column, meter.max)
 
             # Stop if all agents dead
             if torch.all(result.dones):

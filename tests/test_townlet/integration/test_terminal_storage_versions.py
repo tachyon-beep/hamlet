@@ -63,7 +63,7 @@ def test_old_recording_format_names_version_in_listing_replay_and_exports(tmp_pa
             (hashlib.sha256(data).hexdigest(), len(packed), len(data)),
         )
     replay = ReplayManager(path, tmp_path, run_id="example", lane=0)
-    message = "Unsupported recording format version 5; expected 6"
+    message = "Unsupported recording format version 5; expected 7"
     with pytest.raises(UnsupportedRecordingFormatError, match=message):
         replay.list_recordings()
     with pytest.raises(UnsupportedRecordingFormatError, match=message):
@@ -91,7 +91,7 @@ def test_episode_completion_and_lane_ending_refuse_inconsistent_terminal_identit
         reason=reason,
         survival_time=1,
         final_observation=torch.empty(0),
-        final_meters=torch.empty(0),
+        final_state=torch.empty(0),
         terminal=terminal_id,
         terminal_outcome=outcome,
     )
