@@ -179,6 +179,7 @@ def test_items_appearance_accepts_when():
                 spawn_count=1,
                 schedule=None,
                 when="bar.energy > 0.5",
+                placement={"mode": "random"},
             ),
         ],
     )

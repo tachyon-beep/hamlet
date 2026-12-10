@@ -42,6 +42,7 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "bar.energy > 0.5",
+                "schedule": None,
             }
         ]
     )
@@ -120,6 +121,7 @@ def test_vfs_condition_gates_spawn() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_raining",
+                "schedule": None,
             }
         ]
     )
@@ -181,6 +183,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_raining and tick > 5",
+                "schedule": None,
             }
         ]
     )
@@ -253,6 +256,7 @@ def test_comparison_variants_evaluate_per_world() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "bar.energy >= 0.5",
+                "schedule": None,
             }
         ]
     )
@@ -284,6 +288,7 @@ def test_unknown_symbol_rejected_at_compile_time() -> None:
         spawn_count=1,
         placement={"mode": "random"},
         when="unknown_flag",
+        schedule=None,
     )
 
     with pytest.raises(TypeCheckError):
@@ -299,6 +304,7 @@ def test_missing_ast_raises_runtime_error() -> None:
                 spawn_count=1,
                 placement={"mode": "random"},
                 when="bar.energy > 0.5",
+                schedule=None,
             )
         ]
     )
@@ -331,6 +337,7 @@ def test_equality_and_inequality_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "mode == 1",
+                "schedule": None,
             }
         ]
     )
@@ -389,6 +396,7 @@ def test_equality_and_inequality_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "mode != 0",
+                "schedule": None,
             }
         ]
     )
@@ -418,6 +426,7 @@ def test_or_and_not_boolean_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_day or is_special",
+                "schedule": None,
             }
         ]
     )
@@ -487,6 +496,7 @@ def test_or_and_not_boolean_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "not is_day",
+                "schedule": None,
             }
         ]
     )
@@ -516,6 +526,7 @@ def test_less_than_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "bar.energy < 0.3",
+                "schedule": None,
             }
         ]
     )
@@ -552,6 +563,7 @@ def test_less_than_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "bar.energy <= 0.3",
+                "schedule": None,
             }
         ]
     )
@@ -575,7 +587,8 @@ def test_unconditional_spawn_has_no_overhead() -> None:
                 "item_type": "apple",
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
-                # No 'when' field
+                # No 'when' field,
+                "schedule": None,
             }
         ]
     )

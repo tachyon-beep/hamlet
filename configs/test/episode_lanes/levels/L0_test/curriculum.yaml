@@ -5,7 +5,7 @@ curriculum:
   # Focus: Learn that RECHARGE increases energy (basic credit assignment)
 
   active_vision: global       # Full grid observable
-  vision_range: 0.5           # 5×5 window on 8×8 grid
+  vision_range: null
   active_temporal: false      # No time-based dynamics
   day_length: null            # Temporal mechanics disabled for this level
   episode:

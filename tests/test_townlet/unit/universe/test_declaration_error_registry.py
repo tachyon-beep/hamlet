@@ -54,7 +54,6 @@ WITNESSES = {
     ErrorCode.CONFIG_LIMIT_EXCEEDED: "meter_budget",
     ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED: "item_budget",
     ErrorCode.GRID_SIZE_LIMIT_EXCEEDED: "grid_budget",
-    ErrorCode.SPAWN_RULE_LIMIT_EXCEEDED: "spawn_budget",
     ErrorCode.METER_VOCAB_MISMATCH: "meter_vocabulary",
     ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordance_vocabulary",
 }
@@ -80,7 +79,7 @@ def change_document(path: Path, mutation) -> None:
 )
 def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monkeypatch, family: str, code: ErrorCode) -> None:
     case = WITNESSES[code]
-    item_case = case in {"item_budget", "spawn_budget"}
+    item_case = case == "item_budget"
     source = Path("configs/test/items_smoke" if item_case else "configs/test/model_config")
     root = tmp_path / "pack"
     shutil.copytree(source, root, ignore=shutil.ignore_patterns(".compiled"))
@@ -121,8 +120,6 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         monkeypatch.setattr(limits, "MAX_ITEM_TYPES", 0)
     elif case == "grid_budget":
         monkeypatch.setattr(limits, "MAX_GRID_CELLS", 0)
-    elif case == "spawn_budget":
-        monkeypatch.setattr(limits, "MAX_SPAWN_RULES_PER_ITEM", 0)
     elif case == "meter_vocabulary":
         change_document(level / "bars.yaml", lambda doc: doc["bars"]["meters"].pop())
     elif case == "affordance_vocabulary":

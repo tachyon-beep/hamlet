@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from townlet.config.effects_config import CommandConfig
 
@@ -15,6 +15,17 @@ __all__ = [
     "ItemAppearanceRuleConfig",
     "ItemsAppearanceConfig",
     "ItemCustomCommand",
+    "SpawnPlacementConfig",
+    "SpawnScheduleConfig",
+    "PeriodicSchedule",
+    "TimeWindowSchedule",
+    "PoissonSchedule",
+    "NormalSchedule",
+    "RandomItemPlacement",
+    "FixedItemPlacement",
+    "GridItemPlacement",
+    "ScriptedItemPlacement",
+    "ScriptedSpawnEvent",
     "build_item_command_action_name",
 ]
 
@@ -245,83 +256,125 @@ class ItemsCatalogConfig(BaseModel):
         return self
 
 
-class SpawnScheduleConfig(BaseModel):
-    """Scheduling options for item spawns."""
+class PeriodicSchedule(BaseModel):
+    """Respawn `period` ticks after an item of the rule's type despawns."""
 
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal["periodic", "time_window", "poisson", "normal"] = Field(
-        default="periodic",
-        description="Scheduling strategy: periodic | time_window | poisson | normal",
-    )
-
-    period: int | None = Field(
-        default=None,
-        description="Ticks between spawns for periodic schedule (required for periodic)",
-        ge=1,
-    )
-
-    start_tick: int | None = Field(
-        default=None,
-        description="Inclusive start tick for time_window schedule",
-        ge=0,
-    )
-
-    end_tick: int | None = Field(
-        default=None,
-        description="Inclusive end tick for time_window schedule",
-        ge=0,
-    )
-
-    rate: float | None = Field(
-        default=None,
-        description="Poisson rate (lambda) per tick for poisson schedule",
-        ge=0.0,
-    )
-
-    mean: float | None = Field(
-        default=None,
-        description="Mean tick for normal schedule",
-        ge=0.0,
-    )
-
-    std_dev: float | None = Field(
-        default=None,
-        description="Standard deviation for normal schedule",
-        gt=0.0,
-    )
+    type: Literal["periodic"]
+    period: int = Field(..., ge=1, description="Ticks from a despawn to the respawn attempt")
 
 
-class SpawnPlacementConfig(BaseModel):
-    """Placement options for item spawns."""
+class TimeWindowSchedule(BaseModel):
+    """Spawn only inside the inclusive tick window `[start_tick, end_tick]`; a null `end_tick` is open-ended."""
 
     model_config = ConfigDict(extra="forbid")
 
-    mode: Literal["random", "fixed", "grid", "scripted"] = Field(
-        default="random",
-        description="Placement mode: random | fixed | grid | scripted",
+    type: Literal["time_window"]
+    start_tick: int = Field(..., ge=0, description="Inclusive first tick of the window")
+    end_tick: int | None = Field(..., ge=0, description="Inclusive last tick of the window; null = the window never closes")
+
+    def contains(self, tick: int) -> bool:
+        """Whether `tick` lies inside the window."""
+        return self.start_tick <= tick and not self.closed_by(tick)
+
+    def closed_by(self, tick: int) -> bool:
+        """Whether the window has closed before `tick` (never, when open-ended)."""
+        return self.end_tick is not None and tick > self.end_tick
+
+    @model_validator(mode="after")
+    def validate_window(self) -> TimeWindowSchedule:
+        if self.end_tick is not None and self.end_tick < self.start_tick:
+            raise ValueError(
+                f"time_window end_tick ({self.end_tick}) is before start_tick ({self.start_tick}): the window holds no tick, "
+                "so the rule would never spawn"
+            )
+        return self
+
+
+class PoissonSchedule(BaseModel):
+    """After a despawn, attempt a respawn each tick with probability `1 - exp(-rate)`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["poisson"]
+    rate: float = Field(..., gt=0.0, allow_inf_nan=False, description="Poisson rate (lambda) per tick")
+
+
+class NormalSchedule(BaseModel):
+    """Respawn a normally distributed number of ticks (`mean`, `std_dev`) after a despawn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["normal"]
+    mean: float = Field(..., gt=0.0, allow_inf_nan=False, description="Mean respawn delay in ticks")
+    std_dev: float = Field(..., gt=0.0, allow_inf_nan=False, description="Standard deviation of the respawn delay in ticks")
+
+
+SpawnScheduleConfig = Annotated[
+    PeriodicSchedule | TimeWindowSchedule | PoissonSchedule | NormalSchedule,
+    Field(discriminator="type"),
+]
+"""A spawn schedule: each `type` carries exactly its own required fields."""
+
+
+class RandomItemPlacement(BaseModel):
+    """The substrate's own position initialization (every substrate, any rank)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["random"]
+
+
+class FixedItemPlacement(BaseModel):
+    """Explicit grid cells, used in authored order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["fixed"]
+    fixed_positions: list[tuple[int, ...]] = Field(
+        ...,
+        min_length=1,
+        description="Explicit grid cells; each has the substrate's rank (checked at compile)",
     )
 
-    fixed_positions: list[tuple[int, ...]] | None = Field(
-        default=None,
-        description="Explicit grid cells for fixed placement; each has the substrate's rank (checked at compile)",
-    )
 
-    grid_spacing: int | None = Field(
-        default=None,
-        description="Grid spacing for grid placement (cells)",
-        ge=1,
-    )
+class GridItemPlacement(BaseModel):
+    """Every free cell whose coordinates are all multiples of `grid_spacing`, in enumeration order."""
 
-    script: list[dict[str, Any]] | None = Field(
-        default=None,
-        description="Scripted spawn events: list of {tick: int, position: [grid cell of the substrate's rank]}",
-    )
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["grid"]
+    grid_spacing: int = Field(..., ge=1, description="Lattice spacing in cells (1 = every cell)")
 
     def matches_grid_spacing(self, cell: tuple[int, ...]) -> bool:
-        """Whether a free cell falls on this grid placement's sampling lattice."""
-        spacing = self.grid_spacing
-        return spacing is None or all(coordinate % spacing == 0 for coordinate in cell)
+        """Whether a free cell falls on this placement's sampling lattice."""
+        return all(coordinate % self.grid_spacing == 0 for coordinate in cell)
+
+
+class ScriptedSpawnEvent(BaseModel):
+    """One scripted spawn: an item at `position` on tick `tick`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tick: StrictInt = Field(..., ge=0, description="Tick the event fires on")
+    position: tuple[StrictInt, ...] = Field(..., description="Grid cell of the substrate's rank (checked at compile)")
+
+
+class ScriptedItemPlacement(BaseModel):
+    """Scripted spawn events: each places one item at its cell on its tick."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["scripted"]
+    script: list[ScriptedSpawnEvent] = Field(..., min_length=1, description="Scripted spawn events")
+
+
+SpawnPlacementConfig = Annotated[
+    RandomItemPlacement | FixedItemPlacement | GridItemPlacement | ScriptedItemPlacement,
+    Field(discriminator="mode"),
+]
+"""A spawn placement: each `mode` carries exactly its own required fields."""
 
 
 class ItemAppearanceRuleConfig(BaseModel):
@@ -333,14 +386,14 @@ class ItemAppearanceRuleConfig(BaseModel):
 
     spawn_count: int = Field(..., description="Number of items to spawn at level start", ge=0)
 
-    placement: SpawnPlacementConfig | None = Field(
-        default=None,
-        description="Advanced placement configuration (fixed/grid/scripted)",
+    placement: SpawnPlacementConfig = Field(
+        ...,
+        description="Where spawned items go: random | fixed | grid | scripted",
     )
 
     schedule: SpawnScheduleConfig | None = Field(
-        default=None,
-        description="Advanced scheduling configuration (time_window/poisson/normal)",
+        ...,
+        description="When items respawn: periodic | time_window | poisson | normal, or null (the level-start batch only)",
     )
 
     max_total: int | None = Field(
@@ -357,6 +410,23 @@ class ItemAppearanceRuleConfig(BaseModel):
 
     # Stored compiled expression AST (set by UniverseCompiler)
     when_ast: Any | None = Field(default=None, exclude=True, repr=False, json_schema_extra={"identity": False})
+
+    @model_validator(mode="after")
+    def validate_scripted_rule(self) -> ItemAppearanceRuleConfig:
+        """A scripted rule's script is its only spawn list and its only timing."""
+        if self.placement.mode != "scripted":
+            return self
+        if self.schedule is not None:
+            raise ValueError(
+                f"Item '{self.item_type}' has scripted placement and a '{self.schedule.type}' schedule. A scripted rule's "
+                "script is its only timing; declare schedule: null"
+            )
+        if self.spawn_count != 0:
+            raise ValueError(
+                f"Item '{self.item_type}' has scripted placement and spawn_count {self.spawn_count}. A scripted rule's script "
+                "places its items (one per event); declare spawn_count: 0"
+            )
+        return self
 
 
 class ItemsAppearanceConfig(BaseModel):

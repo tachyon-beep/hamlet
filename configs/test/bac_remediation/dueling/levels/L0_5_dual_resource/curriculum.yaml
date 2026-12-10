@@ -5,7 +5,7 @@ curriculum:
   # Focus: Learn cascade effects (energy depletion → health drain)
 
   active_vision: global
-  vision_range: 0.5
+  vision_range: null
   active_temporal: false
   day_length: null
   episode:

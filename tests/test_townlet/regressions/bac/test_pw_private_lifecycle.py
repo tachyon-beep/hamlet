@@ -82,6 +82,7 @@ def _add_marker_item(pack: Path, level: Path) -> None:
         "  - item_type: marker\n"
         "    spawn_count: 1\n"
         "    placement: {mode: fixed, fixed_positions: [[0, 0]]}\n"
+        "    schedule: null\n"
     )
 
 

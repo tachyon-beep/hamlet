@@ -114,7 +114,6 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, m
         ("MAX_ACTIONS", "actions", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_GRID_CELLS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
         ("MAX_ITEM_TYPES", "items", ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED),
-        ("MAX_SPAWN_RULES_PER_ITEM", f"levels/{LEVEL}/items_appearance", ErrorCode.SPAWN_RULE_LIMIT_EXCEEDED),
     ],
 )
 def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypatch, limit_name: str, family: str, code: ErrorCode) -> None:
@@ -138,14 +137,6 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
             family_values={
                 **raw.family_values,
                 "items": ItemsCatalogConfig(version="1.0", item_types=[item_type], max_items_per_agent=1, max_items_in_world=1),
-            },
-        )
-    if limit_name == "MAX_SPAWN_RULES_PER_ITEM":
-        raw.levels[LEVEL] = replace(
-            raw.levels[LEVEL],
-            family_values={
-                **raw.levels[LEVEL].family_values,
-                "items_appearance": ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="tool", spawn_count=1)]),
             },
         )
     monkeypatch.setattr(limits, limit_name, 0)
@@ -187,7 +178,8 @@ def test_item_appearance_reference_uses_relocated_family_origin(tmp_path: Path) 
         family_values={
             **raw.levels[LEVEL].family_values,
             "items_appearance": ItemsAppearanceConfig(
-                version="1.0", items=[ItemAppearanceRuleConfig(item_type="missing_tool", spawn_count=1)]
+                version="1.0",
+                items=[ItemAppearanceRuleConfig(item_type="missing_tool", spawn_count=1, placement={"mode": "random"}, schedule=None)],
             ),
         },
     )

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import math
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -19,8 +18,14 @@ if TYPE_CHECKING:
     from townlet.vfs.registry import VariableRegistry
 
 from townlet.config.items_config import (
-    SpawnPlacementConfig,
-    SpawnScheduleConfig,
+    FixedItemPlacement,
+    GridItemPlacement,
+    NormalSchedule,
+    PeriodicSchedule,
+    PoissonSchedule,
+    ScriptedItemPlacement,
+    ScriptedSpawnEvent,
+    TimeWindowSchedule,
     build_item_command_action_name,
 )
 from townlet.config.world_roster import canonical_bytes
@@ -98,7 +103,7 @@ class WorldItemState:
     """One world's item lifecycle (S1: the batch is independent single-agent worlds).
 
     Every field is per world: occupancy, the world's arena rows, cooldowns, respawn
-    timers, rule spawn counts and schedule cursors. `free_rows` holds FLAT item-arena
+    timers, rule spawn counts and script cursors. `free_rows` holds FLAT item-arena
     rows of this world (`world * items_per_world + slot`), so an allocated row is
     globally unique and effect/expression row keys stay valid without a world beside them.
     """
@@ -111,8 +116,9 @@ class WorldItemState:
     respawn_timers: dict[str, int] = field(default_factory=dict)
     pending_initial_rules: set[int] = field(default_factory=set)
     rule_spawn_counts: dict[str, int] = field(default_factory=dict)
-    next_scheduled_tick: dict[str, int] = field(default_factory=dict)
-    script_indices: dict[str, int] = field(default_factory=dict)
+    # Per scripted rule (by rule key): index of its first event not yet due, into the
+    # rule's tick-ordered script (`ItemManager._scripts`).
+    script_cursor: dict[str, int] = field(default_factory=dict)
 
 
 class ItemManager:
@@ -189,6 +195,8 @@ class ItemManager:
         # Appearance config for periodic respawning (shared rules; state is per world).
         self.appearance_config: ItemsAppearanceConfig | None = None
         self._rule_keys: dict[int, str] = {}
+        # Each scripted rule's events in tick order (stable: authored order within a tick).
+        self._scripts: dict[str, list[ScriptedSpawnEvent]] = {}
         # Enumerated grid cells, built on first use by `grid` placement.
         self._cells: list[tuple[int, ...]] | None = None
 
@@ -273,6 +281,7 @@ class ItemManager:
         self.worlds = [self._fresh_world(world) for world in range(self.num_worlds)]
         self.appearance_config = None
         self._rule_keys.clear()
+        self._scripts.clear()
         self.next_instance_id = 0
 
         if self.vfs_registry is not None:
@@ -570,34 +579,34 @@ class ItemManager:
 
         Called when an item despawns and when a rule's `when:` predicate rejects a spawn
         in this world (initial or respawn), so a rejected rule retries on its declared
-        period rather than never (initial) or every tick (respawn). A rule without a
-        schedule queues nothing.
+        period rather than never (initial) or every tick (respawn). Every timer is armed
+        relative to `current_tick`. A rule without a schedule queues nothing, and neither
+        does a scripted rule: its script is its whole spawn list (`_fire_script`).
         """
+        if isinstance(rule.placement, ScriptedItemPlacement):
+            return
         timers = self.worlds[world].respawn_timers
         schedule = rule.schedule
-        if not isinstance(schedule, SpawnScheduleConfig):
-            return
-        if schedule.type == "periodic" and schedule.period is not None:
+        if isinstance(schedule, PeriodicSchedule):
             timers[rule.item_type] = current_tick + schedule.period
-        elif schedule.type == "normal" and schedule.mean is not None and schedule.std_dev is not None:
-            next_tick = int(
-                max(
-                    0.0,
-                    torch.normal(
-                        mean=torch.tensor([float(schedule.mean)]),
-                        std=torch.tensor([float(schedule.std_dev)]),
-                        generator=self.world_rngs[world],
-                    ).item(),
-                )
-            )
-            timers[rule.item_type] = next_tick
-        elif schedule.type == "poisson" and schedule.rate is not None and schedule.rate > 0:
+        elif isinstance(schedule, NormalSchedule):
+            timers[rule.item_type] = current_tick + self._normal_delay(world, schedule)
+        elif isinstance(schedule, PoissonSchedule):
             timers[rule.item_type] = current_tick + 1
-        elif schedule.type == "time_window":
-            if schedule.start_tick is not None and current_tick < schedule.start_tick:
+        elif isinstance(schedule, TimeWindowSchedule):
+            if current_tick < schedule.start_tick:
                 timers[rule.item_type] = schedule.start_tick
             else:
                 timers[rule.item_type] = current_tick + 1
+
+    def _normal_delay(self, world: int, schedule: NormalSchedule) -> int:
+        """One respawn delay drawn from `world`'s stream: the rounded sample, at least one tick."""
+        sample = torch.normal(
+            mean=torch.tensor([float(schedule.mean)], device=self.device),
+            std=torch.tensor([float(schedule.std_dev)], device=self.device),
+            generator=self.world_rngs[world],
+        ).item()
+        return max(1, round(sample))
 
     def tick(self, current_tick: int, *, live: torch.Tensor) -> None:
         """Advance the item lifecycles of every live world by one tick.
@@ -662,8 +671,7 @@ class ItemManager:
         return [bool(v) for v in values.tolist()]
 
     def _placement_mode(self, rule: Any) -> str:
-        placement = rule.placement
-        return placement.mode if isinstance(placement, SpawnPlacementConfig) else "random"
+        return str(rule.placement.mode)
 
     def _placement_positions(
         self,
@@ -676,8 +684,9 @@ class ItemManager:
         """Up to `count` positions in `world` for one spawn event of `rule`.
 
         random: the substrate's own position initialization (every substrate, any rank).
-        fixed / grid / scripted: cells of a discrete grid. Every authored fixed and
-        scripted cell is checked against the grid at compile ([ITEM-PLACEMENT-SUBSTRATE]).
+        fixed / grid: cells of a discrete grid. Every authored fixed cell is checked
+        against the grid at compile ([ITEM-PLACEMENT-SUBSTRATE]). Scripted rules place
+        through `_fire_script`, never here.
         """
         mode = self._placement_mode(rule)
         placement = rule.placement
@@ -689,9 +698,8 @@ class ItemManager:
             drawn = self.substrate.initialize_positions(count, self.device, generator=self.world_rngs[world])
             return [self._position_key(row) for row in drawn.reshape(count, self.substrate.position_dim)]
 
-        assert isinstance(placement, SpawnPlacementConfig)  # Type narrowing for mypy
-        if mode == "fixed":
-            for raw in placement.fixed_positions or []:
+        if isinstance(placement, FixedItemPlacement):
+            for raw in placement.fixed_positions:
                 if len(positions) >= count:
                     break
                 cell = tuple(int(c) for c in raw)
@@ -699,7 +707,7 @@ class ItemManager:
                     positions.append(cell)
             return positions
 
-        if mode == "grid":
+        if isinstance(placement, GridItemPlacement):
             for cell in self._grid_cells():
                 if len(positions) >= count:
                     break
@@ -707,79 +715,30 @@ class ItemManager:
                     positions.append(cell)
             return positions
 
-        if mode == "scripted":
-            script = placement.script or []
-            indices = self.worlds[world].script_indices
-            start_idx = indices.get(rule.item_type, 0)
-            # Advance past events before current_tick
-            while start_idx < len(script):
-                tick = script[start_idx].get("tick")
-                if tick is None or tick >= current_tick:
-                    break
-                start_idx += 1
-            for idx in range(start_idx, len(script)):
-                if len(positions) >= count:
-                    break
-                event = script[idx]
-                tick = event.get("tick")
-                if tick is None or tick != current_tick:
-                    break
-                cell = tuple(int(c) for c in event.get("position", ()))
-                if not self._position_occupied(world, cell):
-                    positions.append(cell)
-                start_idx = idx + 1
-            indices[rule.item_type] = start_idx
-            return positions
-
         raise RuntimeError(f"Unknown item placement mode {mode!r}")
 
-    def _next_script_tick(self, rule: Any, current_tick: int) -> int | None:
-        if self._placement_mode(rule) != "scripted":
-            return None
-        assert isinstance(rule.placement, SpawnPlacementConfig)  # Type narrowing for mypy
-        for event in rule.placement.script or []:
-            tick = event.get("tick")
-            if tick is not None and tick > current_tick:
-                return int(tick)
-        return None
-
     def _schedule_allows_spawn(self, world: int, rule: Any, current_tick: int) -> bool:
-        """Check advanced schedule gating (time_window, poisson, normal) in `world`."""
+        """Whether the schedule admits a spawn in `world` at `current_tick`.
+
+        time_window admits ticks inside its window, and poisson draws its per-tick
+        Bernoulli from `world`'s stream. periodic and normal admit every tick: their
+        timing is the respawn timer itself (`_arm_respawn_timer`).
+        """
 
         schedule = rule.schedule
-        if not isinstance(schedule, SpawnScheduleConfig):
+        if schedule is None:
             return True
 
-        if schedule.type == "time_window":
-            if schedule.start_tick is not None and current_tick < schedule.start_tick:
-                return False
-            if schedule.end_tick is not None and current_tick > schedule.end_tick:
-                return False
-            return True
+        if isinstance(schedule, TimeWindowSchedule):
+            return schedule.contains(current_tick)
 
-        if schedule.type == "poisson":
-            rate = schedule.rate or 0.0
-            if rate <= 0.0:
-                return False
+        if isinstance(schedule, PoissonSchedule):
+            rate = schedule.rate
             prob = 1.0 - torch.exp(torch.tensor(-rate))
             if prob >= 0.9999:
                 return True
             return bool(torch.rand((), device=self.device, generator=self.world_rngs[world]) < prob)
 
-        if schedule.type == "normal":
-            cursor = self.worlds[world].next_scheduled_tick
-            next_tick = cursor.get(rule.item_type)
-            if next_tick is None:
-                next_tick = current_tick + 1
-                cursor[rule.item_type] = next_tick
-            if current_tick < next_tick:
-                return False
-            # Schedule next window based on mean (deterministic cadence)
-            mean_tick = schedule.mean or 1.0
-            cursor[rule.item_type] = int(max(current_tick + 1, math.ceil(mean_tick)))
-            return True
-
-        # periodic handled via timers, default allow here
         return True
 
     def spawn_initial_items(
@@ -796,28 +755,33 @@ class ItemManager:
         # Store config for periodic respawning
         self.set_appearance_config(appearance_config)
 
+        # Level start: every world is live.
+        live = torch.ones(self.num_worlds, dtype=torch.bool, device=self.device)
+        predicate: dict[int, list[bool]] = {}
         for index, rule in enumerate(appearance_config.items):
             # Validate item type exists in catalog
             if not any(t.id == rule.item_type for t in self.catalog.item_types):
                 # Skip unknown item types (e.g., energy_drink in test config)
                 continue
-            spawn_ok: list[bool] | None = None
-            # Level start: every world is live.
-            live = torch.ones(self.num_worlds, dtype=torch.bool, device=self.device)
-            for world in range(self.num_worlds):
-                if not self._schedule_allows_spawn(world, rule, current_tick=current_tick):
-                    schedule = rule.schedule
-                    if (
-                        schedule
-                        and schedule.type == "time_window"
-                        and schedule.start_tick is not None
-                        and current_tick < schedule.start_tick
-                    ):
-                        self.worlds[world].pending_initial_rules.add(index)
+            if isinstance(rule.placement, ScriptedItemPlacement):
+                for world in range(self.num_worlds):
+                    self._fire_script(world, rule, current_tick, predicate=predicate, live=live)
+                continue
+            # The level-start batch spawns now in every world the predicate admits. A
+            # schedule governs respawns, except that a time window holds the batch back
+            # until it opens (and drops it once it has closed).
+            schedule = rule.schedule
+            if isinstance(schedule, TimeWindowSchedule):
+                if schedule.closed_by(current_tick):
                     continue
-                if spawn_ok is None:
-                    spawn_ok = self._should_spawn_rule(rule, live=live)
-                if not spawn_ok[world]:
+                if current_tick < schedule.start_tick:
+                    for state in self.worlds:
+                        state.pending_initial_rules.add(index)
+                    continue
+            if id(rule) not in predicate:
+                predicate[id(rule)] = self._should_spawn_rule(rule, live=live)
+            for world in range(self.num_worlds):
+                if not predicate[id(rule)][world]:
                     self._arm_respawn_timer(world, rule, current_tick)
                     continue
                 self._spawn_initial_batch(world, rule, current_tick)
@@ -834,14 +798,69 @@ class ItemManager:
                 counts[key] += 1
 
     def set_appearance_config(self, appearance_config: ItemsAppearanceConfig) -> None:
-        """Store the level's spawn rules for periodic respawning; reset every world's counters."""
+        """Store the level's spawn rules for respawning; reset every world's counters.
+
+        Respawn timers are keyed by item type, so the rules must name distinct types; the
+        compiler refuses a second rule for one type at its source location.
+        """
+        types = [rule.item_type for rule in appearance_config.items]
+        if len(types) != len(set(types)):
+            raise ValueError(f"Appearance rules must name distinct item types (one rule per type); got {types}")
         self.appearance_config = appearance_config
         self._rule_keys = {id(rule): f"rule_{idx}_{rule.item_type}" for idx, rule in enumerate(appearance_config.items)}
+        self._scripts = {
+            self._rule_keys[id(rule)]: sorted(rule.placement.script, key=lambda event: event.tick)
+            for rule in appearance_config.items
+            if isinstance(rule.placement, ScriptedItemPlacement)
+        }
         for state in self.worlds:
             state.pending_initial_rules.clear()
-            state.next_scheduled_tick.clear()
-            state.script_indices.clear()
+            state.script_cursor.clear()
             state.rule_spawn_counts = dict.fromkeys(self._rule_keys.values(), 0)
+
+    def _fire_script(
+        self,
+        world: int,
+        rule: ItemAppearanceRuleConfig,
+        current_tick: int,
+        *,
+        predicate: dict[int, list[bool]],
+        live: torch.Tensor,
+    ) -> None:
+        """Fire `rule`'s script events due at `current_tick` in `world`.
+
+        The script is the rule's only spawn list and timing (the rule declares
+        `spawn_count: 0` and `schedule: null`). Every due event places one item at its
+        cell when the rule's `when:` holds in this world. An event refused by `when:`, an
+        occupied cell, capacity or `max_total` is dropped, not retried. Events are
+        consumed in tick order, and an event whose tick has passed (the world started
+        after it) never fires.
+        """
+        key = self._rule_keys[id(rule)]
+        events = self._scripts[key]
+        state = self.worlds[world]
+        cursor = state.script_cursor.get(key, 0)
+        while cursor < len(events) and events[cursor].tick < current_tick:
+            cursor += 1
+        due: list[ScriptedSpawnEvent] = []
+        while cursor < len(events) and events[cursor].tick == current_tick:
+            due.append(events[cursor])
+            cursor += 1
+        state.script_cursor[key] = cursor
+        if not due:
+            return
+        if id(rule) not in predicate:
+            predicate[id(rule)] = self._should_spawn_rule(rule, live=live)
+        if not predicate[id(rule)][world]:
+            return
+        for event in due:
+            if rule.max_total is not None and state.rule_spawn_counts[key] >= rule.max_total:
+                break
+            cell = tuple(int(c) for c in event.position)
+            if self._position_occupied(world, cell):
+                continue
+            if self.spawn_item(world, rule.item_type, cell, current_tick) is not None:
+                state.rule_spawn_counts[key] += 1
 
     def process_respawns(
         self,
@@ -879,10 +898,10 @@ class ItemManager:
         for index in sorted(state.pending_initial_rules):
             initial_rule = self.appearance_config.items[index]
             schedule = initial_rule.schedule
-            assert schedule is not None and schedule.start_tick is not None
+            assert isinstance(schedule, TimeWindowSchedule)
             if current_tick < schedule.start_tick:
                 continue
-            if schedule.end_tick is not None and current_tick > schedule.end_tick:
+            if schedule.closed_by(current_tick):
                 state.pending_initial_rules.remove(index)
                 continue
             if id(initial_rule) not in predicate:
@@ -890,6 +909,10 @@ class ItemManager:
             if predicate[id(initial_rule)][world]:
                 self._spawn_initial_batch(world, initial_rule, current_tick)
                 state.pending_initial_rules.remove(index)
+
+        for scripted_rule in self.appearance_config.items:
+            if isinstance(scripted_rule.placement, ScriptedItemPlacement):
+                self._fire_script(world, scripted_rule, current_tick, predicate=predicate, live=live)
 
         expired_types = [item_type for item_type, respawn_tick in timers.items() if current_tick >= respawn_tick]
 
@@ -904,21 +927,13 @@ class ItemManager:
 
             if not self._schedule_allows_spawn(world, rule, current_tick=current_tick):
                 # Reschedule according to schedule type
-                if isinstance(schedule, SpawnScheduleConfig):
-                    if schedule.type == "poisson" and schedule.rate and schedule.rate > 0:
-                        timers[item_type] = current_tick + 1
-                    elif schedule.type == "time_window":
-                        if schedule.end_tick is not None and current_tick > schedule.end_tick:
-                            del timers[item_type]
-                        else:
-                            timers[item_type] = max(current_tick + 1, schedule.start_tick or current_tick + 1)
-                    elif schedule.type == "normal" and schedule.mean is not None and schedule.std_dev is not None:
-                        sampled = torch.normal(
-                            mean=torch.tensor([float(schedule.mean)]),
-                            std=torch.tensor([float(schedule.std_dev)]),
-                            generator=self.world_rngs[world],
-                        ).item()
-                        timers[item_type] = int(max(current_tick + 1, math.ceil(sampled)))
+                if isinstance(schedule, PoissonSchedule):
+                    timers[item_type] = current_tick + 1
+                elif isinstance(schedule, TimeWindowSchedule):
+                    if schedule.closed_by(current_tick):
+                        del timers[item_type]
+                    else:
+                        timers[item_type] = max(current_tick + 1, schedule.start_tick)
                 continue
 
             if id(rule) not in predicate:
@@ -943,16 +958,11 @@ class ItemManager:
                     break  # respawn one per timer
 
             if spawned_any:
-                next_script_tick = self._next_script_tick(rule, current_tick)
-                if next_script_tick is not None:
-                    timers[item_type] = next_script_tick
-                else:
-                    del timers[item_type]
-            elif isinstance(schedule, SpawnScheduleConfig):
-                # Reschedule retry
-                if schedule.type == "poisson" and schedule.rate and schedule.rate > 0:
-                    timers[item_type] = current_tick + 1
-                elif schedule.type == "time_window":
-                    timers[item_type] = max(current_tick + 1, schedule.start_tick or current_tick + 1)
-                elif schedule.type == "normal" and schedule.mean is not None:
-                    timers[item_type] = state.next_scheduled_tick.get(item_type, current_tick + 1)
+                del timers[item_type]
+            # Reschedule retry
+            elif isinstance(schedule, PoissonSchedule):
+                timers[item_type] = current_tick + 1
+            elif isinstance(schedule, TimeWindowSchedule):
+                timers[item_type] = max(current_tick + 1, schedule.start_tick)
+            elif isinstance(schedule, NormalSchedule):
+                timers[item_type] = current_tick + self._normal_delay(world, schedule)

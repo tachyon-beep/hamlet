@@ -79,7 +79,7 @@ def _make_pack(
 
     curriculum = yaml.safe_load((level / "curriculum.yaml").read_text())
     curriculum["curriculum"]["active_vision"] = "partial" if recurrent else "global"
-    curriculum["curriculum"]["vision_range"] = 0.5
+    curriculum["curriculum"]["vision_range"] = 0.5 if recurrent else None
     (level / "curriculum.yaml").write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
     if recurrent:

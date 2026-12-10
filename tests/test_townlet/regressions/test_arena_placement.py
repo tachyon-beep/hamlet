@@ -395,6 +395,8 @@ def test_authored_item_cell_on_a_wall_refuses(tmp_path, placement):
     source = next(level.glob("items*.yaml"))
     with edit(source) as doc:
         doc["items_appearance"]["items"][0]["placement"] = placement
+        if placement["mode"] == "scripted":  # a scripted rule's script is its only spawn list and timing
+            doc["items_appearance"]["items"][0].update(spawn_count=0, schedule=None)
     with pytest.raises(CompilationError) as caught:
         _compile(pack, "L0_smoke")
     assert any(

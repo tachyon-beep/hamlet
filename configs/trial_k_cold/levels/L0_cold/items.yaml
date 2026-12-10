@@ -11,3 +11,4 @@ items_appearance:
       placement:
         mode: fixed
         fixed_positions: [[1, 0]]
+      schedule: null   # the level-start coat only; no respawn

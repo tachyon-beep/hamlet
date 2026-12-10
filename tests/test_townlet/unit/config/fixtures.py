@@ -41,7 +41,7 @@ VALID_CURRICULUM_PARAMS = {
     "enabled_affordances": [],
     "enabled_actions": None,
     "active_vision": "global",
-    "vision_range": 0.5,
+    "vision_range": None,
     "active_temporal": False,
     "day_length": None,
 }

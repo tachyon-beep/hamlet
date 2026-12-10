@@ -52,9 +52,22 @@ class _CurriculumFields(BaseModel):
     enabled_affordances: list[str]
     enabled_actions: EnabledActionsConfig | None
     active_vision: Literal["global", "partial"] = Field(..., description="Vision mode (global=full observability, partial=POMDP)")
-    vision_range: float = Field(..., description="Vision range (0.0-1.0 for partial, ignored for global)", ge=0.0, le=1.0)
+    vision_range: float | None = Field(
+        ...,
+        description="Normalized visibility radius in [0, 1]; required under partial vision, null under global vision",
+        ge=0.0,
+        le=1.0,
+    )
     active_temporal: bool = Field(..., description="Whether temporal mechanics are active")
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def validate_vision_range(self):
+        if self.active_vision == "partial" and self.vision_range is None:
+            raise ValueError("vision_range is required when active_vision=partial; declare a normalized radius in [0, 1]")
+        if self.active_vision == "global" and self.vision_range is not None:
+            raise ValueError("vision_range must be null when active_vision=global (every entity is visible); declare vision_range: null")
+        return self
 
     def _validate_clock_presence(self, has_clock: bool) -> None:
         if self.active_temporal and not has_clock:

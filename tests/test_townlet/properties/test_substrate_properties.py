@@ -199,12 +199,6 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
             axis["size"] = grid_size
         arena_path.write_text(yaml.safe_dump(arena_data, sort_keys=False))
 
-        # Vision belongs to the curriculum declaration; 1.0 is the full normalized range.
-        curriculum_path = temp_pack / "levels" / "L0_test" / "curriculum.yaml"
-        curriculum_data = yaml.safe_load(curriculum_path.read_text())
-        curriculum_data["curriculum"]["vision_range"] = 1.0
-        curriculum_path.write_text(yaml.safe_dump(curriculum_data, sort_keys=False))
-
         # Update variables.yaml to match new grid dimensions
         vfs_path = temp_pack / "variables.yaml"
         vfs_data = yaml.safe_load(vfs_path.read_text())
@@ -229,7 +223,7 @@ def test_property_obs_dim_matches_substrate_grid2d(grid_size, num_agents, test_c
 
     obs, _ = start_manual_episode(env)
 
-    assert env.vision_range == 1.0
+    assert env.vision_range is None  # global vision: no radius
     assert env.substrate.width == env.substrate.height == grid_size
     expected_dim = env.metadata.observation_dim
     assert env.observation_dim == expected_dim

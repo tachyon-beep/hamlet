@@ -269,8 +269,10 @@ For aspatial there are no spatial positions to filter.
 
 The self token uses the normalized, shortest signed displacement from the previous position for velocity.
 The declared distance metric combines per-axis deltas. `wrap` uses the toroidal shortest path;
-clamp, bounce and sticky use ordinary in-bounds deltas. `vision_range: null` at the runtime seam
-means global visibility. A partial level passes its required normalized `vision_range` instead.
+clamp, bounce and sticky use ordinary in-bounds deltas. A global level declares
+`vision_range: null`, which reaches the runtime seam as global visibility. A partial level declares
+and passes its required normalized `vision_range` instead; the other combinations are refused
+at load.
 
 ---
 

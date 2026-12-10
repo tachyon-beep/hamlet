@@ -30,7 +30,7 @@
 **When to Read**: Working with Items system, inventory mechanics, consumables, collectibles, durables, or item-based interactions
 
 **AI-Friendly Summary**:
-Items are world objects that agents can interact with through GET, USE_SLOT_N, and DROP_SLOT_N actions. Each item type is defined in an experiment-level catalog (`items.yaml`) with VFS-backed state (durability, quality, etc.), Effects-based interactions (on_pickup/on_use/on_drop), and lifecycle properties (duration, cooldown). Level-specific appearance configs control spawn rules (count, interval, position). Items use fixed-size inventories per agent and support periodic respawning. The separation of catalog (experiment-level types) from appearance (level-specific spawning) enables curriculum progression without duplicating item definitions.
+Items are world objects that agents can interact with through GET, USE_SLOT_N, and DROP_SLOT_N actions. Each item type is defined in an experiment-level catalog (`items.yaml`) with VFS-backed state (durability, quality, etc.), Effects-based interactions (on_pickup/on_use/on_drop), and lifecycle properties (duration, cooldown). Level-specific appearance configs control spawn rules (count, placement, schedule). Items use fixed-size inventories per agent and support scheduled respawning. The separation of catalog (experiment-level types) from appearance (level-specific spawning) enables curriculum progression without duplicating item definitions.
 
 **Reading Strategy**:
 - **Quick Reference**: Jump to "Field Reference" sections for specific field documentation
@@ -63,7 +63,7 @@ The Items system enables world objects that agents can pick up, use, and drop. I
 2. **VFS-Backed State**: Items use VFS profiles for persistent state (durability, quality, charges)
 3. **Effects-Based Interactions**: All item behaviors use Effects command language
 4. **Fixed-Size Inventories**: Each agent has max_items_per_agent inventory slots
-5. **Lifecycle Management**: Items can expire (duration), respawn (spawn_interval), and have cooldowns
+5. **Lifecycle Management**: Items can expire (duration), respawn (`schedule`), and have cooldowns
 
 ### Architectural Position
 
@@ -162,8 +162,9 @@ for `spawn_item position: self` as for its observation token, is its holder's.
 
 **Scope**: Optional level-scope appearance declaration, conventionally
 `<config_pack>/levels/<level_name>/items.yaml`. Its existing bare shape has `version` and an
-`items` list. Appearance is a singleton per level: these ordered rules have no rule identifier,
-so splitting it into multiple appearance declarations is refused.
+`items` list. Appearance is a singleton per level, so splitting it into multiple appearance
+declarations is refused. A rule is identified by its `item_type`: one rule per item type (see
+below).
 
 Defines spawn rules for specific level.
 
@@ -172,10 +173,10 @@ items_appearance:
   version: "1.0"
 
   items:
-    - item_type: string               # Item type ID from catalog
-      spawn_count: int                # Number to spawn at level start
-      spawn_interval: int | null      # Ticks between respawns (null = no respawn)
-      spawn_position: random | fixed  # Position strategy
+    - item_type: apple                # Item type ID from catalog; one rule per item type
+      spawn_count: 1                  # Number to spawn at level start
+      placement: {mode: random}       # Required: {mode: random | fixed | grid | scripted, <its fields>}
+      schedule: null                  # Required: {type: periodic | time_window | poisson | normal, <its fields>} or null
 ```
 
 ---
@@ -268,32 +269,51 @@ items_appearance:
   items:
     - item_type: "apple"
       spawn_count: 3          # Spawn 3 apples at level start
-      spawn_interval: 100     # Respawn every 100 ticks
-      spawn_position: random
+      placement: {mode: random}
+      schedule: {type: periodic, period: 100}   # Respawn 100 ticks after an apple despawns
 
     - item_type: "medkit"
       spawn_count: 1
-      spawn_interval: 200
-      spawn_position: random
+      placement: {mode: random}
+      schedule: {type: periodic, period: 200}
 
     - item_type: "coin"
       spawn_count: 5
-      spawn_interval: null    # Only spawn at level start, no respawn
-      spawn_position: random
+      placement: {mode: random}
+      schedule: null          # Only the level-start batch, no respawn
 ```
 
 ### Field Reference: Appearance Rule
 
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `item_type` | string | (required) | Item type ID from catalog |
-| `spawn_count` | int | 1 | Number to spawn at level start (0 = don't spawn) |
-| `spawn_interval` | int \| null | null | Ticks between respawns (null = no periodic respawn) |
-| `spawn_position` | enum | random | Position strategy: `random` or `fixed` |
-| `when` | string \| null | null | Boolean expression gating spawn (e.g., `bar.energy > 0.5`) |
-| `placement` | object | null | Advanced placement: `random` (default), `fixed` with `fixed_positions`, `grid` with `grid_spacing`, `scripted` with `script` events. See "Placement and substrates" below |
-| `schedule` | object | null | Advanced scheduling: `periodic`, `time_window` (start_tick/end_tick), `poisson` (rate), `normal` (mean/std_dev) |
-| `max_total` | int \| null | null | Maximum total spawns for this rule (caps all attempts) |
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `item_type` | string | yes | Item type ID from catalog. One rule per item type |
+| `spawn_count` | int | yes | Number to spawn at level start (0 = don't spawn). A `scripted` rule must declare `0`: its script places its items |
+| `placement` | object | yes | Where items go; one of the placement modes below |
+| `schedule` | object \| null | yes | When items respawn; one of the schedule modes below, or `null` for the level-start batch only. A `scripted` rule must declare `null`: its script is its timing |
+| `when` | string \| null | no (null) | Boolean expression gating spawn (e.g., `bar.energy > 0.5`) |
+| `max_total` | int \| null | no (null) | Maximum total spawns for this rule (caps all attempts) |
+
+Each placement `mode` and schedule `type` carries **exactly** its own fields, all required.
+A missing field, another mode's field, or an unknown mode is refused at parse.
+
+| Placement `mode` | Fields | Meaning |
+|------------------|--------|---------|
+| `random` | (none) | The substrate's own position initialization |
+| `fixed` | `fixed_positions`: non-empty list of cells | The listed cells, in order, skipping occupied ones |
+| `grid` | `grid_spacing`: int >= 1 | Every free cell whose coordinates are all multiples of `grid_spacing` (1 = every cell) |
+| `scripted` | `script`: non-empty list of `{tick: int >= 0, position: cell}` | One item at each event's cell on its tick. The rule declares `spawn_count: 0` and `schedule: null` |
+
+| Schedule `type` | Fields | Meaning |
+|-----------------|--------|---------|
+| `periodic` | `period`: int >= 1 | Respawn `period` ticks after a despawn |
+| `time_window` | `start_tick`: int >= 0; `end_tick`: int >= 0 or `null`, `start_tick <= end_tick` | Spawn only inside the inclusive window; `end_tick: null` never closes it (the key is still required) |
+| `poisson` | `rate`: float > 0 | After a despawn, respawn each tick with probability `1 - exp(-rate)` |
+| `normal` | `mean`, `std_dev`: float > 0 | Respawn a normally drawn delay (rounded, at least 1 tick) after a despawn |
+
+**One rule per item type.** Respawn timers are keyed by item type, so a second rule for the same
+`item_type` could never govern respawn. It is refused at parse with `[DECLARATION_COLLISION]`
+at the second rule's `file:line`, naming the first rule's `file:line`.
 
 ### Placement and substrates
 
@@ -318,9 +338,10 @@ wrap uses the shortest per-axis displacement, so items within reach across a sea
 ### Validation Rules
 
 1. **Item Type Exists**: `item_type` must reference existing catalog item
-2. **Spawn Count Non-Negative**: `spawn_count` must be >= 0
-3. **Spawn Interval Positive**: `spawn_interval` must be >= 1 if specified
-4. **Condition is Boolean and served**: `when` must read only the names listed below and type-check to bool; anything else is refused at compile time with `[ITEM-SPAWN-CONDITION]` and the rule's `file:line`
+2. **One Rule Per Item Type**: a second rule for an `item_type` is refused, naming both locations
+3. **Spawn Count Non-Negative**: `spawn_count` must be >= 0
+4. **Mode Fields Exact**: each placement `mode` and schedule `type` has exactly its own required fields
+5. **Condition is Boolean and served**: `when` must read only the names listed below and type-check to bool; anything else is refused at compile time with `[ITEM-SPAWN-CONDITION]` and the rule's `file:line`
 
 ### Spawn Condition Examples
 
@@ -329,27 +350,30 @@ wrap uses the shortest per-axis displacement, so items within reach across a sea
 items:
   - item_type: "rain_boots"
     spawn_count: 2
-    spawn_position: random
-    spawn_interval: 50
+    placement: {mode: random}
+    schedule: {type: periodic, period: 50}
     when: "is_raining"
 
 # Time-gated spawn: the engine clock is the global variable `tick`
   - item_type: "night_flower"
     spawn_count: 1
-    spawn_position: random
+    placement: {mode: random}
+    schedule: null
     when: "tick % 1000 > 500"  # Only after halfway through the day
 
 # State-based gate with boolean logic
   - item_type: "health_potion"
     spawn_count: 3
-    spawn_interval: 25
-    spawn_position: random
+    placement: {mode: random}
+    schedule: {type: periodic, period: 25}
     when: "(bar.energy < 0.4) and danger_level >= 3"
 ```
 
 Supported symbols (one spelling per reference, VFS round-2 S5): `bar.<meter>`, and the bare id of every global- or agent-scope registry variable, including the engine clock `tick`. There is no `temporal.*` namespace; `env.*`, `vfs.<id>`, `agent.vfs.<id>` and a bare meter name are refused at compile with the spelling to write; derive an hour or a season as a declared global expression variable and read it by its bare id. A pure expression variable a predicate reads is inlined, so the predicate sees it evaluated on the current state; a context-bound `tick`-lifetime one (its expression calls a history operator) refuses, because tick state resets before spawns run. A history operator (`lag`, `delta`, ...) in a predicate refuses at compile: a spawn keeps no history. An agent-scope read is the value of the world's own agent (world `w` holds agent `w`), so each world spawns or not on its own values. Predicates evaluate after the instant's expressions (at `reset()` and on every respawn), so an expression variable reads its evaluated value, never its declared literal. All standard comparison operators and boolean logic (`and`, `or`, `not`) are available via the expression language.
 
 ### Advanced Spawn Rules Examples
+
+Each example is one rule (one item type) of an `items_appearance.items` list.
 
 ```yaml
 # Fixed placement with max_total
@@ -358,6 +382,7 @@ Supported symbols (one spelling per reference, VFS round-2 S5): `bar.<meter>`, a
   placement:
     mode: fixed
     fixed_positions: [[0, 0], [1, 1]]
+  schedule: null
   max_total: 2
 
 # Grid placement every 3 cells
@@ -366,29 +391,43 @@ Supported symbols (one spelling per reference, VFS round-2 S5): `bar.<meter>`, a
   placement:
     mode: grid
     grid_spacing: 3
+  schedule: null
 
-# Scripted spawns at specific ticks
+# Scripted spawns at specific ticks: one medkit per event
 - item_type: "medkit"
-  spawn_count: 2
+  spawn_count: 0          # required: the script places the items
   placement:
     mode: scripted
     script:
       - {tick: 5, position: [0, 0]}
       - {tick: 10, position: [2, 2]}
+  schedule: null
 
-# Time-windowed + Poisson respawn
+# Spawns only between ticks 100 and 300
 - item_type: "enemy"
+  spawn_count: 1
+  placement: {mode: random}
   schedule:
     type: time_window
     start_tick: 100
     end_tick: 300
-  placement:
-    mode: random
-  # respawns governed by poisson when timer fires
-  # (set respawn timer via despawn handling)
+
+# Spawns from tick 50 on: an open-ended window
+- item_type: "lantern"
+  spawn_count: 1
+  placement: {mode: random}
+  schedule: {type: time_window, start_tick: 50, end_tick: null}
+
+# Poisson respawn
+- item_type: "berry"
+  spawn_count: 2
+  placement: {mode: random}
+  schedule: {type: poisson, rate: 0.05}
 
 # Normal-distributed respawn timing
 - item_type: "rare_drop"
+  spawn_count: 1
+  placement: {mode: random}
   schedule:
     type: normal
     mean: 200
@@ -396,7 +435,6 @@ Supported symbols (one spelling per reference, VFS round-2 S5): `bar.<meter>`, a
 ```
 
 Notes:
-- `placement` supersedes legacy `spawn_position`; `schedule` supersedes legacy `spawn_interval`.
 - `max_total` counts all successful spawns (initial and respawn) and stops further spawns when reached.
 
 ---
@@ -413,7 +451,7 @@ Notes:
 
 **Appearance** (Level-Specific):
 - Defines spawn rules PER LEVEL
-- Contains spawn counts, intervals, positions
+- Contains spawn counts, placements, schedules
 - Enables curriculum progression (L0: 1 apple, L1: 10 apples)
 - Avoids duplicating item definitions
 
@@ -440,7 +478,8 @@ items_appearance:
   items:
     - item_type: "apple"
       spawn_count: 1          # Sparse resources (hard)
-      spawn_interval: null
+      placement: {mode: random}
+      schedule: null          # No respawn
 ```
 
 **L1 Appearance** (`configs/my_experiment/levels/L1_abundant/items.yaml`):
@@ -450,7 +489,8 @@ items_appearance:
   items:
     - item_type: "apple"
       spawn_count: 10         # Abundant resources (easy)
-      spawn_interval: 50      # Frequent respawns
+      placement: {mode: random}
+      schedule: {type: periodic, period: 50}   # Frequent respawns
 ```
 
 Same item type, different difficulty tuning per level.
@@ -624,17 +664,33 @@ item_types:
 
 ### Spawning
 
-**Initial Spawn** (level start):
-- ItemManager.spawn_initial_items() reads appearance config
-- Spawns `spawn_count` items per type at random positions
+**Initial Spawn** (level start, tick 0, in every world):
+- ItemManager.spawn_initial_items() reads the level's appearance rules
+- Each rule spawns its `spawn_count` items from its `placement`, in every world whose `when:`
+  holds. Every schedule spawns this batch at once (a `poisson` or `normal` schedule times
+  respawns, never the level-start batch), except `time_window`, which holds the batch until
+  `start_tick` and drops it if the window has closed
+- A world whose `when:` refuses the batch arms the rule's respawn timer instead
 - Allocates VFS slot, initializes VFS variables to defaults
-- Item added to `active_items` registry
 
-**Periodic Respawn** (during episode):
-- When item despawns, timer set to `spawn_interval` ticks
-- ItemManager.process_respawns() checks timers each tick
-- Attempts spawn when timer expires
-- Respawn may fail if at capacity or on cooldown
+**Respawn** (during episode):
+- When an item despawns, its rule's `schedule` arms a respawn timer **relative to the despawn
+  tick**: `periodic` at `+ period`; `normal` at `+ max(1, round(N(mean, std_dev)))`; `poisson`
+  at `+ 1`, then each tick admits the spawn with probability `1 - exp(-rate)`; `time_window` at
+  the next tick inside the window. `schedule: null` arms nothing
+- ItemManager.process_respawns() checks timers each tick and spawns one item when a timer
+  fires; it retries on the schedule when placement, capacity or cooldown refuses it
+- Timers are per world and per item type (hence one rule per item type)
+
+**Scripted placement** (`mode: scripted`):
+- The script is the rule's only spawn list and only timing, so a scripted rule declares
+  `spawn_count: 0` and `schedule: null`; any other value is refused at parse, naming the fix
+- On each event's tick, **every** due event places one item at its cell (two events on one tick
+  place two items), in every world whose `when:` holds. Events fire in tick order whatever
+  their authored order
+- An event refused by `when:`, an occupied cell, ground capacity or `max_total` is **dropped,
+  not retried**: its tick is when it happens, not a lower bound
+- A scripted item that despawns is not respawned: no respawn timer is armed for it
 
 ### Duration
 
@@ -685,7 +741,7 @@ Items despawn when:
 1. Remove from `active_items` or `held_items` registry
 2. Free VFS slot (added back to `vfs_free_slots`)
 3. Set cooldown timer if configured
-4. Set respawn timer if `spawn_interval` configured
+4. Arm the rule's respawn timer from its `schedule` (none for `schedule: null`)
 
 ---
 
@@ -764,8 +820,8 @@ When inventory full, GET action fails:
 ```yaml
 - item_type: "apple"
   spawn_count: 5
-  spawn_interval: 100   # Respawn every 100 ticks
-  spawn_position: random
+  placement: {mode: random}
+  schedule: {type: periodic, period: 100}   # Respawn 100 ticks after a despawn
 ```
 
 **Canonical item state** (within the `variables` declaration):
@@ -815,8 +871,8 @@ declarations:
 ```yaml
 - item_type: "torch"
   spawn_count: 2
-  spawn_interval: null  # Don't respawn (limited resource)
-  spawn_position: random
+  placement: {mode: random}
+  schedule: null        # Don't respawn (limited resource)
 ```
 
 **VFS Profile**:
@@ -856,8 +912,8 @@ item_profiles:
 ```yaml
 - item_type: "coin"
   spawn_count: 10
-  spawn_interval: 50    # Respawn every 50 ticks
-  spawn_position: random
+  placement: {mode: random}
+  schedule: {type: periodic, period: 50}    # Respawn 50 ticks after a despawn
 ```
 
 **VFS Profile**:
@@ -903,8 +959,8 @@ item_profiles:
 ```yaml
 - item_type: "medkit"
   spawn_count: 1
-  spawn_interval: 200
-  spawn_position: random
+  placement: {mode: random}
+  schedule: {type: periodic, period: 200}
 ```
 
 **VFS Profile**:
@@ -956,8 +1012,8 @@ item_profiles:
 ```yaml
 - item_type: "fresh_bread"
   spawn_count: 3
-  spawn_interval: 75
-  spawn_position: random
+  placement: {mode: random}
+  schedule: {type: periodic, period: 75}
 ```
 
 **VFS Profile**:
@@ -1081,8 +1137,8 @@ item_profiles:
 # Appearance config
 - item_type: "quest_key"
   spawn_count: 1
-  spawn_interval: null    # Never respawns
-  spawn_position: random
+  placement: {mode: random}
+  schedule: null          # Never respawns
 ```
 
 ---

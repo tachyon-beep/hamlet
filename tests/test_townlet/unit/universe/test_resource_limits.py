@@ -12,7 +12,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.universe.loaders.v21 import load_v21_configs
 from townlet.universe.validation import limits
-from townlet.universe.validation.limits import MAX_ITEM_TYPES, MAX_SPAWN_RULES_PER_ITEM, MAX_VFS_PROFILES
+from townlet.universe.validation.limits import MAX_ITEM_TYPES, MAX_VFS_PROFILES
 
 
 def _make_item_types(count: int, *, profile: str = "default") -> list[dict]:
@@ -100,22 +100,6 @@ def test_item_catalog_limit_is_enforced_by_limits_validation_after_dto_load(tmp_
 
     with pytest.raises(CompilationError, match="item_types exceeds safety limit"):
         limits.validate_v21_limits(raw, config_dir, source_map=None)
-
-
-def test_spawn_rules_per_item_are_capped(tmp_path: Path) -> None:
-    """Level item appearances should enforce a per-item spawn rule cap."""
-    config_dir = prepare_config_dir(tmp_path, name="too_many_spawn_rules")
-    _write_variables(config_dir, profile_count=1)
-    _write_items_catalog(config_dir, item_types=_make_item_types(1))
-
-    level_items_path = config_dir / "levels" / PRIMARY_LEVEL_NAME / "items.yaml"
-    level_items = [{"item_type": "item_0", "spawn_count": 1, "placement": {"mode": "random"}} for _ in range(MAX_SPAWN_RULES_PER_ITEM + 1)]
-    level_items_path.parent.mkdir(parents=True, exist_ok=True)
-    level_items_path.write_text(yaml.safe_dump({"items_appearance": {"version": "1.0", "items": level_items}}))
-
-    compiler = UniverseCompiler()
-    with pytest.raises(CompilationError, match="spawn rules exceed safety limit"):
-        compiler.compile(config_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
 
 
 def test_item_profile_group_count_is_capped(tmp_path: Path) -> None:

@@ -4,3 +4,4 @@ items_appearance:
   - item_type: pebble
     spawn_count: 1
     placement: {mode: fixed, fixed_positions: [[0, 0]]}
+    schedule: null

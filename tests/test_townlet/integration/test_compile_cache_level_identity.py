@@ -118,6 +118,7 @@ def test_yaml_edit_reaches_runtime_and_survives_a_level_switch(tmp_path: Path) -
     block = doc["curriculum"] if "curriculum" in doc else doc
     assert block["active_vision"] == "partial", f"fixture assumption broken: active_vision == {block['active_vision']!r}"
     block["active_vision"] = "global"
+    block["vision_range"] = None
     curriculum_path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
     # Compile a DIFFERENT level in between, so a level-blind cache is poisoned.

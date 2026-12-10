@@ -25,6 +25,7 @@ from townlet.training.checkpoint_utils import (
 )
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.errors import CompilationError
 
 SOURCE_PACK = Path("configs/default_curriculum")
 L0 = "L0_0_minimal"
@@ -231,6 +232,21 @@ def test_curriculum_edit_is_caught(tmp_path: Path) -> None:
         frozenset(),
         runtime,
     )
+
+
+def test_global_vision_radius_edit_refuses_instead_of_moving_curriculum_hash(tmp_path: Path) -> None:
+    """A global level has no radius to edit: a value refuses at load rather than moving `curriculum_hash`.
+
+    Global vision passes every entity, so a radius there is inert. Were it accepted, an edit
+    that changes nothing at runtime would still move the resume-gating `curriculum_hash`.
+    """
+    pack = _pack(tmp_path)
+    level = _compile(pack, L1).get_level(L1)
+    assert level.curriculum.curriculum.active_vision == "global", "fixture drifted: L1 is not a global-vision level"
+
+    _edit(pack, L1, "curriculum.yaml", lambda d: d["curriculum"].__setitem__("vision_range", 0.25))
+    with pytest.raises(CompilationError, match=r"vision_range must be null when active_vision=global.*vision_range: null"):
+        _compile(pack, L1)
 
 
 def test_target_sync_cadence_moves_learner_hash_not_brain_hash(tmp_path: Path) -> None:

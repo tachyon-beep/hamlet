@@ -227,8 +227,9 @@ profile namespaces retain their own identities; filename changes do not create n
 
 Catalog fragments merge in sorted pack-relative path order, then document order within each
 file. Each authored array keeps its order. Repeated structural headers must agree; fragments are
-not last-writer-wins patches. Item appearance is a singleton in either scope because its
-ordered rules have no declared rule identifier.
+not last-writer-wins patches. Item appearance is a singleton in either scope. Within it, each
+rule is identified by its `item_type`: a second rule for one type is refused, naming both
+`file:line` origins.
 
 Action-label keys are explicit YAML integers; quoted numeric keys are refused. Two keys
 that would resolve to the same numeric identifier collide before any coercion can overwrite one.
@@ -250,7 +251,7 @@ An active level can use a single authored clock period:
 curriculum:
   version: "1.0"
   active_vision: global
-  vision_range: 0.5
+  vision_range: null
   active_temporal: true
   day_length:
     period_of: day_phase
@@ -267,6 +268,12 @@ clock facts are refused with both origins. This does not ban a literal day lengt
 with no such declared clock. Inactive levels
 state `active_temporal: false` and `day_length: null` (omitting `day_length` is refused); they do not acquire active clock behavior
 because a pack-level clock variable exists.
+
+`vision_range` follows the same rule for `active_vision`. A `partial` level states its
+normalized radius in `[0, 1]`; a `global` level states `vision_range: null`, because global
+vision sees every entity and has no radius. The other combinations are refused at load, and
+omitting the key is refused. A global level therefore cannot carry an inert radius that would
+still move `curriculum_hash`.
 
 The reference changes authoring authority only. It does not redesign time units, clock runtime,
 normalization, observation or reward semantics.

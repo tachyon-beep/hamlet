@@ -92,7 +92,7 @@ def validate_item_placements(
         location = locate(source_map, declaration, str(experiment_dir / "levels" / level_name / "items_appearance"))
         for rule in level.items_appearance.items:
             placement = rule.placement
-            if placement is None or placement.mode == "random":
+            if placement.mode == "random":
                 continue
             if axes is None:
                 errors.add(
@@ -105,11 +105,9 @@ def validate_item_placements(
                 continue
             cells: list[tuple[Any, ...]] = []
             if placement.mode == "fixed":
-                cells = [tuple(cell) for cell in placement.fixed_positions or []]
+                cells = [tuple(cell) for cell in placement.fixed_positions]
             elif placement.mode == "scripted":
-                # An event without a position list has no cell (rank 0) and refuses below.
-                positions = [event.get("position") for event in placement.script or []]
-                cells = [tuple(position) if isinstance(position, list | tuple) else () for position in positions]
+                cells = [tuple(event.position) for event in placement.script]
             walls: set[tuple[int, ...]] = set()
             if level.arena is not None and isinstance(level.arena.arena, GridArena):
                 walls.update(level.arena.arena.blocked)
@@ -429,13 +427,11 @@ def validate_arena_reachability(
     free_set = frozenset(free)
     for rule in rules:
         placement = rule.placement
-        if placement is None:
-            continue
         raw_cells: list[Any] = []
-        if placement.mode == "fixed" and placement.fixed_positions is not None:
+        if placement.mode == "fixed":
             raw_cells = list(placement.fixed_positions)
-        elif placement.mode == "scripted" and placement.script is not None:
-            raw_cells = [event["position"] for event in placement.script]
+        elif placement.mode == "scripted":
+            raw_cells = [event.position for event in placement.script]
         for raw_cell in raw_cells:
             cell = tuple(int(c) for c in raw_cell)
             if cell in free_set and cell not in connected:
@@ -450,7 +446,7 @@ def validate_arena_reachability(
     pocket = free_set - reachable
     for rule in rules:
         placement = rule.placement
-        if placement is None or placement.mode == "random":
+        if placement.mode == "random":
             eligible = pocket
         elif placement.mode == "grid":
             eligible = frozenset(cell for cell in pocket if placement.matches_grid_spacing(cell))
@@ -725,7 +721,8 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         for level_name, level in raw.levels.items():
             if level.curriculum.curriculum.active_vision == "partial":
                 errors.add(
-                    "curriculum.active_vision 'partial' has nothing to filter on an aspatial substrate; " "declare active_vision: global.",
+                    "curriculum.active_vision 'partial' has nothing to filter on an aspatial substrate; "
+                    "declare active_vision: global with vision_range: null.",
                     code=ErrorCode.VISION_INCOMPATIBLE,
                     location=locate(
                         source_map, f"levels/{level_name}/curriculum", str(experiment_dir / "levels" / level_name / "curriculum")

@@ -28,7 +28,7 @@ class TestCurriculumConfigValidation:
         """Valid config with all required fields loads successfully."""
         config = CurriculumConfig(curriculum=VALID_CURRICULUM_PARAMS)
         assert config.curriculum.active_vision == "global"
-        assert config.curriculum.vision_range == 0.5
+        assert config.curriculum.vision_range is None
         assert config.curriculum.active_temporal is False
         assert config.curriculum.day_length is None
 
@@ -43,9 +43,30 @@ class TestCurriculumConfigValidation:
     def test_vision_range_bounds(self):
         """vision_range must be within [0,1]."""
         with pytest.raises(ValidationError):
-            CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, vision_range=-0.1))
+            CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, active_vision="partial", vision_range=-0.1))
         with pytest.raises(ValidationError):
-            CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, vision_range=1.1))
+            CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, active_vision="partial", vision_range=1.1))
+
+    def test_partial_vision_accepts_a_radius(self):
+        config = CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, active_vision="partial", vision_range=0.5))
+        assert config.curriculum.vision_range == 0.5
+
+    def test_global_vision_with_a_radius_refuses_naming_the_fix(self):
+        """Global vision sees every entity; a radius there is inert and is refused, like day_length."""
+        with pytest.raises(ValidationError, match=r"vision_range must be null when active_vision=global.*declare vision_range: null"):
+            CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, active_vision="global", vision_range=0.5))
+
+    def test_partial_vision_without_a_radius_refuses_naming_the_fix(self):
+        with pytest.raises(ValidationError, match=r"vision_range is required when active_vision=partial; declare a normalized radius"):
+            CurriculumConfig(curriculum=make_valid_params(VALID_CURRICULUM_PARAMS, active_vision="partial", vision_range=None))
+
+    def test_inactive_vision_must_state_vision_range(self):
+        """No-defaults: a global curriculum states `vision_range: null`; omitting it refuses, naming the field."""
+        params = {key: value for key, value in VALID_CURRICULUM_PARAMS.items() if key != "vision_range"}
+        assert params["active_vision"] == "global"
+        with pytest.raises(ValidationError) as exc_info:
+            CurriculumConfig(curriculum=params)
+        assert "vision_range" in str(exc_info.value) and "Field required" in str(exc_info.value)
 
     def test_day_length_required_when_temporal_active(self):
         """active_temporal=true requires day_length."""
@@ -74,8 +95,8 @@ class TestCurriculumConfigLoading:
             pytest.skip(f"Config pack not found: {config_dir}")
 
         config = CurriculumConfig.model_validate(yaml_document(config_dir / "curriculum.yaml"))
-        assert config.curriculum.active_vision in {"global", "partial"}
-        assert 0.0 <= config.curriculum.vision_range <= 1.0
+        assert config.curriculum.active_vision == "global"
+        assert config.curriculum.vision_range is None
 
     def test_load_from_all_production_configs(self):
         """Verify all production config packs have valid curriculum sections."""
@@ -90,7 +111,10 @@ class TestCurriculumConfigLoading:
             raw = RawConfigsV21.from_experiment_dir(config_dir.parent.parent)
             config = raw.levels[config_dir.name].curriculum
             assert config.curriculum.active_vision in {"global", "partial"}, f"{pack_name}: invalid active_vision"
-            assert 0.0 <= config.curriculum.vision_range <= 1.0, f"{pack_name}: invalid vision_range"
+            if config.curriculum.active_vision == "partial":
+                assert config.curriculum.vision_range is not None and 0.0 <= config.curriculum.vision_range <= 1.0, pack_name
+            else:
+                assert config.curriculum.vision_range is None, f"{pack_name}: global vision must declare vision_range: null"
             if config.curriculum.active_temporal:
                 assert isinstance(config.curriculum.day_length, int) and config.curriculum.day_length > 0
             else:

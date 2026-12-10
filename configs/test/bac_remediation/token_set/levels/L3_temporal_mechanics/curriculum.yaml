@@ -6,7 +6,7 @@ curriculum:
   # Adds temporal features to observation (time_of_day, day_progress, is_night)
 
   active_vision: global
-  vision_range: 0.5
+  vision_range: null
   active_temporal: true       # Temporal features active
   day_length:
     period_of: day_phase     # Resolve the authored ambient clock's period
