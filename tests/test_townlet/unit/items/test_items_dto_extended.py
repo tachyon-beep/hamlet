@@ -1,7 +1,7 @@
 """Extended DTO validation tests for items configuration."""
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
@@ -12,6 +12,14 @@ from townlet.config.items_config import (
     SpawnPlacementConfig,
     SpawnScheduleConfig,
 )
+
+
+def _schedule(**fields: object) -> SpawnScheduleConfig:
+    return TypeAdapter(SpawnScheduleConfig).validate_python(fields)
+
+
+def _placement(**fields: object) -> SpawnPlacementConfig:
+    return TypeAdapter(SpawnPlacementConfig).validate_python(fields)
 
 
 class TestItemTypeConfigValidation:
@@ -83,53 +91,53 @@ class TestItemTypeConfigValidation:
 
 class TestSpawnScheduleConfigValidation:
     def test_valid_periodic(self):
-        cfg = SpawnScheduleConfig(type="periodic", period=10)
+        cfg = _schedule(type="periodic", period=10)
         assert cfg.period == 10
         assert cfg.type == "periodic"
 
     def test_valid_time_window(self):
-        cfg = SpawnScheduleConfig(type="time_window", start_tick=5, end_tick=20)
+        cfg = _schedule(type="time_window", start_tick=5, end_tick=20)
         assert cfg.start_tick == 5
         assert cfg.end_tick == 20
 
     def test_valid_poisson(self):
-        cfg = SpawnScheduleConfig(type="poisson", rate=0.5)
+        cfg = _schedule(type="poisson", rate=0.5)
         assert cfg.rate == 0.5
 
     def test_valid_normal(self):
-        cfg = SpawnScheduleConfig(type="normal", mean=50.0, std_dev=5.0)
+        cfg = _schedule(type="normal", mean=50.0, std_dev=5.0)
         assert cfg.mean == 50.0
         assert cfg.std_dev == 5.0
 
     def test_invalid_negative_period(self):
         with pytest.raises(ValidationError):
-            SpawnScheduleConfig(type="periodic", period=0)
+            _schedule(type="periodic", period=0)
 
     def test_invalid_negative_rate(self):
         with pytest.raises(ValidationError):
-            SpawnScheduleConfig(type="poisson", rate=-1.0)
+            _schedule(type="poisson", rate=-1.0)
 
 
 class TestSpawnPlacementConfigValidation:
     def test_valid_random(self):
-        cfg = SpawnPlacementConfig(mode="random")
+        cfg = _placement(mode="random")
         assert cfg.mode == "random"
 
     def test_valid_fixed_positions(self):
-        cfg = SpawnPlacementConfig(mode="fixed", fixed_positions=[(0, 0), (1, 2)])
+        cfg = _placement(mode="fixed", fixed_positions=[(0, 0), (1, 2)])
         assert cfg.fixed_positions == [(0, 0), (1, 2)]
 
     def test_valid_grid_spacing(self):
-        cfg = SpawnPlacementConfig(mode="grid", grid_spacing=2)
+        cfg = _placement(mode="grid", grid_spacing=2)
         assert cfg.grid_spacing == 2
 
     def test_invalid_grid_spacing_zero(self):
         with pytest.raises(ValidationError):
-            SpawnPlacementConfig(mode="grid", grid_spacing=0)
+            _placement(mode="grid", grid_spacing=0)
 
     def test_invalid_extra_field(self):
         with pytest.raises(ValidationError):
-            SpawnPlacementConfig(mode="random", unknown_field=123)  # type: ignore[arg-type]
+            _placement(mode="random", unknown_field=123)  # type: ignore[arg-type]
 
 
 class TestItemAppearanceRuleConfigValidation:
@@ -139,7 +147,7 @@ class TestItemAppearanceRuleConfigValidation:
             item_type="apple",
             spawn_count=spawn_count,
             schedule=None,
-            placement=None,
+            placement={"mode": "random"},
             when=None,
             **kwargs,
         )
@@ -148,8 +156,8 @@ class TestItemAppearanceRuleConfigValidation:
         rule = ItemAppearanceRuleConfig(
             item_type="apple",
             spawn_count=2,
-            schedule=SpawnScheduleConfig(type="periodic", period=5),
-            placement=SpawnPlacementConfig(mode="random"),
+            schedule=_schedule(type="periodic", period=5),
+            placement=_placement(mode="random"),
             when="bar.energy > 0.2",
         )
         assert rule.spawn_count == 2
@@ -221,8 +229,8 @@ class TestItemsAppearanceConfigValidation:
                 ItemAppearanceRuleConfig(
                     item_type="apple",
                     spawn_count=1,
-                    placement=SpawnPlacementConfig(mode="random"),
-                    schedule=SpawnScheduleConfig(type="periodic", period=5),
+                    placement=_placement(mode="random"),
+                    schedule=_schedule(type="periodic", period=5),
                 )
             ],
         )

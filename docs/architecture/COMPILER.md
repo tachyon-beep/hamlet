@@ -148,7 +148,7 @@ Representative, grouped by what they catch:
 | affordances & cascades | `AFFORDANCE_INVALID_METER`, `AFFORDANCE_OPENING_HOURS_MISSING`, `CASCADE_CYCLE`, `MODULATION_INVALID_REFERENCE` |
 | required declarations | `LEVEL_DRIVE_MISSING`, `LEVEL_DRIVE_EXTRINSIC_MISSING`, `LEVEL_DRIVE_INTRINSIC_MISSING` |
 | arena / substrate / temporal | `EXPRESSION-POSITION-ASPATIAL` (a position function on an aspatial substrate), `ARENA_INVALID`, `ARENA_PLACEMENT_ROSTER`, `ARENA_PLACEMENT_MODE`, `AFFORDANCE-POSITION-SUBSTRATE`, `SUBSTRATE_ACTION_INCOMPATIBLE`, `TEMPORAL_DAY_LENGTH_MISSING`, `MULTI_TICK_REQUIRES_TEMPORAL` |
-| safety limits | `CONFIG_LIMIT_EXCEEDED`, `GRID_SIZE_LIMIT_EXCEEDED`, `GRID_CAPACITY_EXCEEDED`, `ITEM_TYPES_LIMIT_EXCEEDED`, `SPAWN_RULE_LIMIT_EXCEEDED` |
+| safety limits | `CONFIG_LIMIT_EXCEEDED`, `GRID_SIZE_LIMIT_EXCEEDED`, `GRID_CAPACITY_EXCEEDED`, `ITEM_TYPES_LIMIT_EXCEEDED` |
 
 **Drive diagnostics follow the declaration.** `DAC-REF-*` errors refer to the authored
 `drive` declaration's origin, including its location after transport relocation. `drive.yaml`
@@ -342,7 +342,8 @@ Singleton identity is `(scope, family)`; catalog entries use declared
 identifiers qualified by family/profile, and cascades use ordered source/target pairs. Equal
 duplicates still fail, naming both `file:line` origins. Pack defaults are always singletons,
 even when the corresponding level family admits catalog fragments. Repeated structural catalog headers must
-agree. Appearance rules remain a singleton because they have no rule identifier.
+agree. Item appearance remains a singleton declaration per scope; within it each rule is identified by its
+`item_type`, and a second rule for one type is refused naming both `file:line` origins.
 
 Fragments merge in sorted pack-relative path/document order; lists retain authored order.
 Renaming or moving a file may change transport `metadata.config_hash`, while preserving

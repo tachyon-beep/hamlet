@@ -75,7 +75,12 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     level = pack / "levels" / "L0"
     _write(
         level / "items.yaml",
-        {"items_appearance": {"version": "1.0", "items": [{"item_type": "token", "spawn_count": 1, "placement": {"mode": "random"}}]}},
+        {
+            "items_appearance": {
+                "version": "1.0",
+                "items": [{"item_type": "token", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": None}],
+            }
+        },
     )
     documents = read_level_documents(level)
     documents["run"]["identity"]["worlds"] = 2

@@ -59,7 +59,7 @@ def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path,
         apple["interactions"]["on_drop"] = [{"modify": "bar.money", "value": "bar.money + 3.0"}]
     with edit(pack / "levels" / LEVEL / "items.yaml") as appearance:
         appearance["items_appearance"]["items"] = [
-            {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]}}
+            {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]}, "schedule": None}
         ]
 
     env, step = episode(pack, cached=cached)
@@ -200,14 +200,15 @@ def test_item_appears_when_its_first_time_window_opens(pack: Path, opens: int) -
 
 def test_deferred_window_preserves_each_rules_initial_count(pack: Path) -> None:
     with edit(pack / "levels" / LEVEL / "items.yaml") as doc:
+        # One rule per item type: a second rule for the same type is refused at compile.
         doc["items_appearance"]["items"] = [
             {
-                "item_type": "apple",
+                "item_type": item_type,
                 "spawn_count": len(cells),
                 "placement": {"mode": "fixed", "fixed_positions": cells},
                 "schedule": {"type": "time_window", "start_tick": opens, "end_tick": opens},
             }
-            for opens, cells in [(1, [[0, 0], [0, 1]]), (2, [[1, 1]])]
+            for item_type, opens, cells in [("apple", 1, [[0, 0], [0, 1]]), ("medkit", 2, [[1, 1]])]
         ]
     env, step = episode(pack)
     for expected in [[(0, 0), (0, 1)], [(0, 0), (0, 1), (1, 1)]]:
@@ -309,3 +310,48 @@ def test_reordering_lanes_preserves_random_item_placement_by_world_id(pack: Path
     expanded = reset_positions(("spectator", *reversed(WORLDS)), ambient_seed=23, training_seed=42)
     assert {world: expanded[world] for world in WORLDS} == initial
     assert reset_positions(WORLDS, ambient_seed=42, training_seed=43) != initial
+
+
+@pytest.mark.parametrize("cached", [False, True], ids=["direct", "artifact"])
+def test_compiled_scripted_normal_and_poisson_rules_spawn_in_every_world(pack: Path, cached: bool) -> None:
+    """#93/#94 through compile, the artifact and the environment: a scripted rule fires its
+    later ticks, a normal rule spawns its level-start batch and keeps respawning, and a
+    poisson rule on a grid placement does too."""
+    with edit(pack / "items.yaml") as catalog:
+        for item in catalog["items"]["item_types"]:
+            item["cooldown"] = None
+            item["duration"] = {"apple": None, "medkit": 3, "coin": 2}[item["id"]]
+    # Odd cells: off the coin rule's spacing-2 lattice, so a coin never occupies a script cell.
+    script = [{"tick": 0, "position": [1, 1]}, {"tick": 5, "position": [1, 3]}, {"tick": 10, "position": [3, 1]}]
+    with edit(pack / "levels" / LEVEL / "items.yaml") as doc:
+        doc["items_appearance"]["items"] = [
+            {"item_type": "apple", "spawn_count": 0, "placement": {"mode": "scripted", "script": script}, "schedule": None},
+            {
+                "item_type": "medkit",
+                "spawn_count": 1,
+                "placement": {"mode": "random"},
+                "schedule": {"type": "normal", "mean": 5.0, "std_dev": 1.0},
+            },
+            {
+                "item_type": "coin",
+                "spawn_count": 1,
+                "placement": {"mode": "grid", "grid_spacing": 2},
+                "schedule": {"type": "poisson", "rate": 2.0},
+            },
+        ]
+    env, step = episode(pack, cached=cached)
+
+    def counts() -> list[dict[str, int]]:
+        return [dict(env.item_manager.worlds[world].rule_spawn_counts) for world in range(len(WORLDS))]
+
+    history = [counts()]
+    for _ in range(30):
+        step(action_pair(env, "WAIT", "WAIT"))
+        history.append(counts())
+    assert env.global_tick == 30
+    for world in range(len(WORLDS)):
+        assert [history[tick][world]["rule_0_apple"] for tick in (0, 4, 5, 9, 10, 30)] == [1, 1, 2, 2, 3, 3]
+        assert history[0][world]["rule_1_medkit"] == 1 and history[0][world]["rule_2_coin"] == 1
+        # medkit cycles in 4..13 ticks (3 of life, then round(N(5, 1)) >= 1); coin in a few.
+        assert history[-1][world]["rule_1_medkit"] >= 1 + 30 // 13, history[-1]
+        assert history[-1][world]["rule_2_coin"] >= 5, history[-1]

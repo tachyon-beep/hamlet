@@ -24,6 +24,10 @@ uses the toroidal shortest path on that axis; clamp, bounce and sticky use ordin
 Every substrate supports both vision modes. Aspatial worlds have no spatial
 visibility filter.
 
+`vision_range` is required with no default. A `partial` level supplies the normalized radius in
+`[0, 1]`; a `global` level declares `vision_range: null`. A global level with a radius, or a
+partial level with `null`, is refused at load with a message naming the fix.
+
 The level selects partial visibility and supplies the required normalized range:
 
 ```yaml
@@ -36,8 +40,8 @@ curriculum:
 
 At runtime:
 
-- Global visibility passes `None` to `visible()`, which admits every compiled entity slot that is
-  otherwise present.
+- Global visibility passes its declared `vision_range: null` to `visible()` as `None`, which
+  admits every compiled entity slot that is otherwise present.
 - Partial visibility passes `vision_range`. Publishers clear both presence and payload for each
   out-of-range spatial token.
 - `egocentric_delta()` supplies bounded entity-minus-observer offsets using the same per-axis

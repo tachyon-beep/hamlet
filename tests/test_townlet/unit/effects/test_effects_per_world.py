@@ -602,11 +602,11 @@ def test_the_item_arena_is_guarded_like_every_other_tensor(items_universe) -> No
 def test_each_worlds_item_stream_is_its_own() -> None:
     """Extra random placements in world 0 never move world 1's (the cross-world RNG leak)."""
     from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
-    from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsCatalogConfig, SpawnPlacementConfig
+    from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsCatalogConfig
     from townlet.substrate.grid2d import Grid2DSubstrate
 
     catalog = ItemsCatalogConfig.model_validate(yaml_document(ITEMS_SMOKE / "items.yaml")["items"])
-    rule = ItemAppearanceRuleConfig(item_type="apple", spawn_count=3, placement=SpawnPlacementConfig(mode="random"))
+    rule = ItemAppearanceRuleConfig(item_type="apple", spawn_count=3, placement={"mode": "random"}, schedule=None)
     substrate = Grid2DSubstrate(
         width=8,
         height=8,

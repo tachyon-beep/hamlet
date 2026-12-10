@@ -117,7 +117,7 @@ def test_duplicate_mapping_key_in_a_pack_file_refuses_naming_both_lines(pack: Pa
 
     origin = pack / "levels" / LEVEL / "curriculum.yaml"
     lines = origin.read_text().splitlines()
-    first = lines.index("  vision_range: 0.5") + 1
+    first = lines.index("  vision_range: null") + 1
     lines.insert(first, "  vision_range: 0.75")
     origin.write_text("\n".join(lines) + "\n")
     with pytest.raises(CompilationError) as caught:

@@ -5,7 +5,7 @@ curriculum:
   # The drive is the "Low Energy Delirium" bug side; L0_5 is the fix.
 
   active_vision: global
-  vision_range: 0.5           # Inert under global vision; required field.
+  vision_range: null
   active_temporal: false
   day_length: null
   episode:

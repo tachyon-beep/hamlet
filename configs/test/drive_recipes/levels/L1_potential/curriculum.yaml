@@ -1,6 +1,6 @@
 curriculum:
   active_vision: global
-  vision_range: 0.5
+  vision_range: null
   # SLEEP is a multi-tick interaction, which needs temporal mechanics.
   active_temporal: true
   day_length: 24

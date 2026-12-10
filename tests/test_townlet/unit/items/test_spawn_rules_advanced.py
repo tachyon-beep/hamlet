@@ -9,8 +9,6 @@ from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
     ItemsAppearanceConfig,
     ItemsCatalogConfig,
-    SpawnPlacementConfig,
-    SpawnScheduleConfig,
 )
 
 
@@ -25,7 +23,8 @@ def test_fixed_placement_spawns_at_given_positions() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=2,
-                placement=SpawnPlacementConfig(mode="fixed", fixed_positions=[(0, 0), (1, 1), (10, 10)]),
+                placement={"mode": "fixed", "fixed_positions": [(0, 0), (1, 1), (10, 10)]},
+                schedule=None,
             )
         ]
     )
@@ -49,7 +48,8 @@ def test_grid_placement_respects_spacing_and_count() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=3,
-                placement=SpawnPlacementConfig(mode="grid", grid_spacing=2),
+                placement={"mode": "grid", "grid_spacing": 2},
+                schedule=None,
             )
         ]
     )
@@ -75,8 +75,9 @@ def test_scripted_initial_spawns_only_matching_tick() -> None:
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
-                spawn_count=2,
-                placement=SpawnPlacementConfig(mode="scripted", script=script),
+                spawn_count=0,
+                placement={"mode": "scripted", "script": script},
+                schedule=None,
             )
         ]
     )
@@ -102,7 +103,8 @@ def test_time_window_gates_initial_spawn() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
-                schedule=SpawnScheduleConfig(type="time_window", start_tick=5, end_tick=10),
+                schedule={"type": "time_window", "start_tick": 5, "end_tick": 10},
+                placement={"mode": "random"},
             )
         ]
     )
@@ -127,7 +129,8 @@ def test_poisson_respawn_probabilistic_gate() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
-                schedule=SpawnScheduleConfig(type="poisson", rate=10.0),
+                schedule={"type": "poisson", "rate": 10.0},
+                placement={"mode": "random"},
             )
         ]
     )
@@ -152,7 +155,8 @@ def test_normal_respawn_samples_future_tick() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
-                schedule=SpawnScheduleConfig(type="normal", mean=1.0, std_dev=0.01),
+                schedule={"type": "normal", "mean": 1.0, "std_dev": 0.01},
+                placement={"mode": "random"},
             )
         ]
     )
@@ -164,17 +168,14 @@ def test_normal_respawn_samples_future_tick() -> None:
         device="cpu",
     )
     manager.set_appearance_config(appearance)
-    manager.worlds[0].respawn_timers["apple"] = 0
+    apple = manager.spawn_item(0, "apple", (0, 0), current_tick=0)
+    assert apple is not None
+    # The despawn arms the timer at the despawn tick plus a drawn delay (round(N(1, 0.01)) = 1).
+    manager.despawn_item(apple.instance_id, current_tick=0)
     manager.process_respawns(current_tick=0, live=torch.ones(manager.num_worlds, dtype=torch.bool))
-    # normal mean=1 should schedule around tick 1, so not yet
     assert len(manager.worlds[0].active) == 0
-    spawned = False
-    for tick in (1, 2, 3):
-        manager.process_respawns(current_tick=tick, live=torch.ones(manager.num_worlds, dtype=torch.bool))
-        if len(manager.worlds[0].active) > 0:
-            spawned = True
-            break
-    assert spawned
+    manager.process_respawns(current_tick=1, live=torch.ones(manager.num_worlds, dtype=torch.bool))
+    assert len(manager.worlds[0].active) == 1
 
 
 def test_max_total_caps_spawns() -> None:
@@ -185,7 +186,8 @@ def test_max_total_caps_spawns() -> None:
                 item_type="apple",
                 spawn_count=3,
                 max_total=1,
-                placement=SpawnPlacementConfig(mode="fixed", fixed_positions=[(0, 0), (1, 1), (2, 2)]),
+                placement={"mode": "fixed", "fixed_positions": [(0, 0), (1, 1), (2, 2)]},
+                schedule=None,
             )
         ]
     )
@@ -207,7 +209,8 @@ def test_time_window_respawn_stops_after_end() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
-                schedule=SpawnScheduleConfig(type="time_window", start_tick=1, end_tick=2),
+                schedule={"type": "time_window", "start_tick": 1, "end_tick": 2},
+                placement={"mode": "random"},
             )
         ]
     )
@@ -237,9 +240,9 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
         items=[
             ItemAppearanceRuleConfig(
                 item_type="apple",
-                spawn_count=1,
-                placement=SpawnPlacementConfig(mode="scripted", script=script),
-                schedule=SpawnScheduleConfig(type="time_window", start_tick=0, end_tick=5),
+                spawn_count=0,
+                placement={"mode": "scripted", "script": script},
+                schedule=None,
             )
         ]
     )
@@ -251,7 +254,6 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
         device="cpu",
     )
     manager.set_appearance_config(appearance)
-    manager.worlds[0].respawn_timers["apple"] = 1
     manager.process_respawns(current_tick=1, live=torch.ones(manager.num_worlds, dtype=torch.bool))
     assert len(manager.worlds[0].active) == 1
     assert next(iter(manager.worlds[0].active.values())).position == (0, 0)
@@ -267,7 +269,8 @@ def test_fixed_placement_skips_occupied_cells() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=2,
-                placement=SpawnPlacementConfig(mode="fixed", fixed_positions=[(0, 0), (0, 0), (1, 1)]),
+                placement={"mode": "fixed", "fixed_positions": [(0, 0), (0, 0), (1, 1)]},
+                schedule=None,
             )
         ]
     )

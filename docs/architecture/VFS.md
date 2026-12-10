@@ -2132,7 +2132,7 @@ encoder = TokenObservationEncoder(token_spec, publishers, device)
 
 context = TokenPublishContext(
     positions=positions,
-    vision_range=vision_range if partial_observability else None,
+    vision_range=curriculum.vision_range,  # declared null under global vision
     # meter, affordance, item, effect and variable state omitted here
 )
 observations = encoder.encode(num_agents, context)

@@ -24,7 +24,6 @@ MAX_GRID_CELLS = 10_000
 MAX_CACHE_FILE_SIZE = 10 * 1024 * 1024
 MAX_ITEM_TYPES = 200
 MAX_VFS_PROFILES = 200
-MAX_SPAWN_RULES_PER_ITEM = 200
 
 
 def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
@@ -92,25 +91,4 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
                 code=ErrorCode.GRID_SIZE_LIMIT_EXCEEDED,
                 location=locate(source_map, f"levels/{level_name}/arena", str(experiment_dir / "levels" / level_name / "arena.yaml")),
             )
-        if level.items_appearance is None:
-            continue
-
-        per_item_rule_counts: dict[str, int] = {}
-        for rule in level.items_appearance.items:
-            per_item_rule_counts[rule.item_type] = per_item_rule_counts.get(rule.item_type, 0) + 1
-            if per_item_rule_counts[rule.item_type] > MAX_SPAWN_RULES_PER_ITEM:
-                errors.add(
-                    (
-                        "Item appearance spawn rules exceed safety limit for a single item type: "
-                        f"{rule.item_type} has {per_item_rule_counts[rule.item_type]} rules "
-                        f"(max {MAX_SPAWN_RULES_PER_ITEM})."
-                    ),
-                    code=ErrorCode.SPAWN_RULE_LIMIT_EXCEEDED,
-                    location=locate(
-                        source_map,
-                        f"levels/{level_name}/items_appearance",
-                        str(experiment_dir / "levels" / level_name / "items_appearance"),
-                    ),
-                )
-
     errors.check_and_raise()

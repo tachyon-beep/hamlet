@@ -213,7 +213,9 @@ def test_unsupported_authored_initial_state_refuses_at_typed_boundary():
         CommandConfig.model_validate({"spawn_item": "item", "position": "self", "initial_state": {"secret": 3.0}})
     assert command_error.value.errors()[0]["type"] == "extra_forbidden"
     with pytest.raises(ValidationError, match="initial_state") as appearance_error:
-        ItemAppearanceRuleConfig.model_validate({"item_type": "item", "spawn_count": 1, "initial_state": {"secret": 3.0}})
+        ItemAppearanceRuleConfig.model_validate(
+            {"item_type": "item", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": None, "initial_state": {"secret": 3.0}}
+        )
     assert appearance_error.value.errors()[0]["type"] == "extra_forbidden"
 
 

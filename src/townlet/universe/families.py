@@ -450,6 +450,9 @@ FAMILIES: tuple[Family[Any], ...] = (
         False,
         SINGLETON,
         Role.GATES_RESUME,
+        # One appearance rule per item type: respawn timers, rule cursors and the despawn
+        # re-arm are keyed by item type, so a second rule could never govern respawn.
+        aliases={"items": _field("item_type")},
     ),
 )
 

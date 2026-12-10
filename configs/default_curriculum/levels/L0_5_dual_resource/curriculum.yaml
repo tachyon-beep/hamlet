@@ -8,7 +8,7 @@ curriculum:
   # DOCTOR alone can outpace starvation's downstream damage.
 
   active_vision: global
-  vision_range: 0.5           # Inert under global vision; required field.
+  vision_range: null
   active_temporal: false
   day_length: null
   episode:

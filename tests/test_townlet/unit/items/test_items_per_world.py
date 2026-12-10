@@ -31,8 +31,6 @@ from townlet.config.items_config import (
     ItemsAppearanceConfig,
     ItemsCatalogConfig,
     ItemTypeConfig,
-    SpawnPlacementConfig,
-    SpawnScheduleConfig,
 )
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
@@ -137,7 +135,7 @@ def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
 
 
 def _appearance(**rule) -> ItemsAppearanceConfig:
-    return ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="gem", **rule)])
+    return ItemsAppearanceConfig(version="1.0", items=[ItemAppearanceRuleConfig(item_type="gem", **{"schedule": None, **rule})])
 
 
 def _row_of(env, obs: torch.Tensor, type_name: str, slot_index: int, world: int) -> list[float]:
@@ -208,9 +206,7 @@ def test_spawning_capacity_and_arena_rows_are_per_world() -> None:
 
 def test_respawn_timers_are_per_world() -> None:
     manager = _manager(items_per_world=2)
-    appearance = _appearance(
-        spawn_count=1, placement=SpawnPlacementConfig(mode="random"), schedule=SpawnScheduleConfig(type="periodic", period=5)
-    )
+    appearance = _appearance(spawn_count=1, placement={"mode": "random"}, schedule={"type": "periodic", "period": 5})
     manager.spawn_initial_items(appearance, current_tick=0)
     assert [len(manager.items_in_world(world)) for world in range(2)] == [1, 1]
 
@@ -244,8 +240,8 @@ def test_a_rejected_spawn_predicate_arms_the_timer_only_in_the_rejecting_world()
     manager = _manager(items_per_world=2, registry=registry)
     appearance = _appearance(
         spawn_count=1,
-        placement=SpawnPlacementConfig(mode="random"),
-        schedule=SpawnScheduleConfig(type="periodic", period=3),
+        placement={"mode": "random"},
+        schedule={"type": "periodic", "period": 3},
         when="bar.energy > 0.5",
     )
     appearance.items[0].when_ast = ExpressionParser().parse("bar.energy > 0.5")
@@ -420,7 +416,7 @@ def _continuous() -> ContinuousSubstrate:
 def test_items_spawn_and_are_picked_up_on_a_continuous_substrate() -> None:
     manager = _manager(substrate=_continuous(), items_per_world=4)
     handler, inventory = _handler(manager)
-    manager.spawn_initial_items(_appearance(spawn_count=3, placement=SpawnPlacementConfig(mode="random")), current_tick=0)
+    manager.spawn_initial_items(_appearance(spawn_count=3, placement={"mode": "random"}), current_tick=0)
     for world in range(2):
         items = manager.items_in_world(world)
         assert len(items) == 3
@@ -442,6 +438,9 @@ def _pack_with_apple_placement(tmp_path: Path, placement: dict) -> Path:
         if rule["item_type"] == "apple":
             rule["placement"] = placement
             rule["spawn_count"] = 1
+            if placement["mode"] == "scripted":  # the script is a scripted rule's only spawn list and timing
+                rule["spawn_count"] = 0
+                rule["schedule"] = None
     items_path.write_text(yaml.safe_dump({"items_appearance": data}, sort_keys=False))
     return pack
 
@@ -473,8 +472,12 @@ def test_a_fixed_cell_inside_the_grid_compiles_and_spawns_there_in_every_world(t
 def test_a_grid_cell_placement_on_a_non_grid_substrate_refuses(substrate_type: str, mode: str) -> None:
     """fixed / grid / scripted name grid cells; only `random` (the substrate's own
     position initialization) places items on continuous and aspatial substrates."""
-    placement = SpawnPlacementConfig(mode=mode, fixed_positions=[(0, 0)] if mode == "fixed" else None, grid_spacing=1)
-    appearance = _appearance(spawn_count=1, placement=placement)
+    placement = {
+        "fixed": {"mode": "fixed", "fixed_positions": [(0, 0)]},
+        "grid": {"mode": "grid", "grid_spacing": 1},
+        "scripted": {"mode": "scripted", "script": [{"tick": 0, "position": (0, 0)}]},
+    }[mode]
+    appearance = _appearance(spawn_count=0 if mode == "scripted" else 1, placement=placement)
     substrate = SimpleNamespace(type=substrate_type)
     arena = None
     if substrate_type != "aspatial":
@@ -489,7 +492,7 @@ def test_a_grid_cell_placement_on_a_non_grid_substrate_refuses(substrate_type: s
     with pytest.raises(CompilationError, match="ITEM-PLACEMENT-SUBSTRATE"):
         errors.check_and_raise()
 
-    random_only = _appearance(spawn_count=1, placement=SpawnPlacementConfig(mode="random"))
+    random_only = _appearance(spawn_count=1, placement={"mode": "random"})
     raw.levels[LEVEL].items_appearance = random_only
     errors = CompilationErrorCollector(stage="test")
     validate_item_placements(raw, Path("pack"), None, errors)

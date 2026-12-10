@@ -236,7 +236,11 @@ if TYPE_CHECKING:
 # and its rules_hash.
 # 1.82 stores each affordance's requires in the legality program, and the rule read context's
 # carried requirements (a transition rule reads this step's actions and interactions).
-COMPILED_SCHEMA_VERSION = "1.82"
+# 1.83 stores curriculum.vision_range as null under global vision; only partial vision carries a radius.
+# 1.84 stores each items_appearance rule's placement and schedule as tagged unions carrying only
+# their mode's fields (a 1.83 rule carries every mode's fields, null where unused), and the rule
+# names its schedule explicitly (null for the level-start batch only).
+COMPILED_SCHEMA_VERSION = "1.84"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",

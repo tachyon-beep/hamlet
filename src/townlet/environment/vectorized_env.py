@@ -412,7 +412,7 @@ class VectorizedHamletEnv:
 
         curriculum = level.curriculum.curriculum
         self.partial_observability = curriculum.active_vision != "global"
-        # Curriculum vision_range is normalized [0, 1]; radius/window derive from grid size.
+        # Normalized [0, 1] radius under partial vision; None (pass-all) under global vision.
         self.vision_range = curriculum.vision_range
         self.enabled_affordances = list(curriculum.enabled_affordances)
         self.temporal_support_enabled = self.universe.stratum.stratum.temporal_support == "enabled"
@@ -646,8 +646,8 @@ class VectorizedHamletEnv:
     def _build_token_publish_context(self) -> TokenPublishContext:
         """One tick's publisher inputs (token-obs spec §3).
 
-        `vision_range` is the substrate's visibility radius argument: `None` under full
-        observability (pass-all), the declared normalized fraction under POMDP. That is
+        `vision_range` is the substrate's visibility radius argument: the curriculum declares
+        `None` under full observability (pass-all) and the normalized fraction under POMDP. That is
         the ONLY thing partial observability changes about the observation — the TokenSpec
         is identical (spec §3; POMDP does not shrink or reshape the tensor).
         """
@@ -657,7 +657,7 @@ class VectorizedHamletEnv:
             meters=self.vfs_registry.agent_state(),
             affordance_positions=self.affordance_positions,
             affordance_deployed=self.affordance_deployed,
-            vision_range=self.vision_range if self.partial_observability else None,
+            vision_range=self.vision_range,
             agent_slots=None,
             item_slots=self._item_slot_batch(),
             effect_slots=self._effect_slot_batch(),

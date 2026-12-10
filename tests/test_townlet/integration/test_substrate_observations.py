@@ -7,7 +7,7 @@ from tests.test_townlet.helpers.config_builder import mutate_curriculum_yaml
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 
 
-@pytest.mark.parametrize(("vision", "radius"), [("global", 0.0), ("partial", 0.5)])
+@pytest.mark.parametrize(("vision", "radius"), [("global", None), ("partial", 0.5)])
 def test_observation_width_matches_substrate_schema(config_pack_factory, cpu_env_factory, vision, radius):
     pack = config_pack_factory(name=vision)
     mutate_curriculum_yaml(pack, lambda doc: doc["curriculum"].update(active_vision=vision, vision_range=radius))

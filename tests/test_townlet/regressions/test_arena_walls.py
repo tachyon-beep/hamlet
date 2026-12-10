@@ -561,6 +561,8 @@ def test_an_authored_item_cell_outside_the_spawn_component_refuses(tmp_path, pla
         for rule in doc["items_appearance"]["items"]:
             rule["placement"] = {"mode": "fixed", "fixed_positions": [[0, 1]]}
         doc["items_appearance"]["items"][0]["placement"] = placement
+        if placement["mode"] == "scripted":  # a scripted rule's script is its only spawn list and timing
+            doc["items_appearance"]["items"][0].update(spawn_count=0, schedule=None)
     _refuses_at(pack, "L0_smoke", arena, f"{placement['mode']} placement cell [4, 4] is not connected", ErrorCode.ARENA_INVALID)
 
 

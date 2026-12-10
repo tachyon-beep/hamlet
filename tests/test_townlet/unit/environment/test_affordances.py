@@ -19,7 +19,7 @@ from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk
 
 
 def _set_global_vision(config_dir):
-    mutate_curriculum_yaml(config_dir, lambda c: c["curriculum"].update({"active_vision": "global", "vision_range": 0.0}))
+    mutate_curriculum_yaml(config_dir, lambda c: c["curriculum"].update({"active_vision": "global", "vision_range": None}))
 
 
 def _enable_temporal(config_dir):
