@@ -25,10 +25,12 @@ class TestVectorizedEnvDynamicSizing:
         num_agents = env.num_agents
 
         # Meters tensor should be [num_agents, 4] not [num_agents, 8]
-        assert env.vfs_registry.agent_state().shape == (
-            num_agents,
-            4,
-        ), f"Expected meters tensor shape ({num_agents}, 4) for 4-meter config, got {env.vfs_registry.agent_state().shape}"
+        # The agent state roster is every stored agent scalar: the 4 meters, each at its own column, and the
+        # pack's other stored agent scalars.
+        roster = env.vfs_registry.agent_state_names
+        assert env.vfs_registry.agent_state().shape == (num_agents, len(roster))
+        assert len(env.meter_name_to_index) == 4
+        assert all(roster[column] == name for name, column in env.meter_name_to_index.items())
 
     def test_12meter_meters_tensor_size(self, task001_env_12meter):
         """VectorizedHamletEnv should create [num_agents, 12] meters tensor for 12-meter config."""
@@ -36,10 +38,12 @@ class TestVectorizedEnvDynamicSizing:
         num_agents = env.num_agents
 
         # Meters tensor should be [num_agents, 12] not [num_agents, 8]
-        assert env.vfs_registry.agent_state().shape == (
-            num_agents,
-            12,
-        ), f"Expected meters tensor shape ({num_agents}, 12) for 12-meter config, got {env.vfs_registry.agent_state().shape}"
+        # The agent state roster is every stored agent scalar: the 12 meters, each at its own column, and the
+        # pack's other stored agent scalars.
+        roster = env.vfs_registry.agent_state_names
+        assert env.vfs_registry.agent_state().shape == (num_agents, len(roster))
+        assert len(env.meter_name_to_index) == 12
+        assert all(roster[column] == name for name, column in env.meter_name_to_index.items())
 
     def test_4meter_observation_dim_full_obs(self, task001_env_4meter):
         """VectorizedHamletEnv should compute correct obs_dim for 4-meter full obs config."""

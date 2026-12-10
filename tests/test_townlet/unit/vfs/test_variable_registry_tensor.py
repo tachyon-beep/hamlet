@@ -6,6 +6,7 @@ from townlet.vfs.schema import VariableDef, VariableScope
 
 def test_variable_registry_initializes_tensor_defaults():
     var_def = VariableDef(
+        computed=False,
         bounds=None,
         id="memory",
         scope=VariableScope.AGENT,
@@ -31,6 +32,7 @@ def test_variable_registry_initializes_tensor_defaults():
 
 def test_variable_registry_tensor_guardrail():
     var_def = VariableDef(
+        computed=False,
         bounds=None,
         id="huge",
         scope=VariableScope.AGENT,
@@ -57,6 +59,7 @@ def test_variable_registry_tensor_guardrail():
 
 def test_variable_registry_tensor_explicit_default_broadcasts_batch():
     var_def = VariableDef(
+        computed=False,
         bounds=None,
         id="memory",
         scope=VariableScope.AGENT,
@@ -85,6 +88,7 @@ def test_variable_registry_tensor_explicit_default_broadcasts_batch():
 def test_variable_registry_tensor_explicit_default_broadcasts_multi_agent():
     """Explicit tensor defaults are broadcast even when batch > 2."""
     var_def = VariableDef(
+        computed=False,
         bounds=None,
         id="memory",
         scope=VariableScope.AGENT,

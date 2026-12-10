@@ -30,7 +30,7 @@
 Each world can use one affordance per INTERACT. If several share a position, the first eligible, affordable entry whose `requires` holds, in the level’s affordance declaration order, receives the action. Opening hours apply when temporal mechanics are active. Costs, effects, progress and the reported interaction all refer to that entry.
 
 Each affordance also requires a quoted boolean `requires` expression, such as
-`requires: "bar.money >= 0.75"`. It reads what `available_when` reads, but it is checked
+`requires: "money >= 0.75"`. It reads what `available_when` reads, but it is checked
 when the interaction resolves (after INTERACT's base cost and any rule scheduled before
 `resolve_affordance_access_and_occupancy`), against the state at that moment, and it never
 masks INTERACT. Where it is false the interaction does not happen at that affordance: the
@@ -39,8 +39,8 @@ when a cost cannot be paid. Use `requires: "true"` for no requirement.
 
 Each affordance requires a quoted boolean `available_when` expression, such as
 `available_when: "stock >= 1"`. It is checked against the same read namespace
-as that affordance's commands, including agent and global variables and
-`bar.<name>` meters, but not affordance-scoped variables or bound item state.
+as that affordance's commands, including agent and global variables (meters
+included, by bare id), but not affordance-scoped variables or bound item state.
 INTERACT requires standing on a deployed affordance whose schedule and
 predicate both allow it in the pre-action state. Without a clock, only the
 predicate restricts availability at that position. Use `available_when: "true"`

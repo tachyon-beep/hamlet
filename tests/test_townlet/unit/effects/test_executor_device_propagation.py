@@ -15,16 +15,16 @@ from townlet.world.expression.type_checker import TypeChecker
 def test_executor_propagates_device_for_literals():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     bars = {"energy": torch.tensor([0.5], device=device)}
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
 
     # Build command with precompiled AST
     parser = ExpressionParser()
-    ast = parser.parse("bar.energy + 0.1")
+    ast = parser.parse("energy + 0.1")
     TypeChecker(schema=schema).check(ast)
 
     cmd = CommandNode(
         type=CommandType.MODIFY,
-        path="bar.energy",
+        path="energy",
         value_expr=None,
         value_ast=ast,
     )

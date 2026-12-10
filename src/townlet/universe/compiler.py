@@ -12,6 +12,7 @@ import torch
 import yaml
 
 from townlet.config.arena_config import ArenaConfig, GridArena
+from townlet.config.bars_v2_config import resolve_meters
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
 from townlet.identity import identity
@@ -37,6 +38,7 @@ from townlet.universe.token_hashes import (
 from townlet.vfs.history import collect_history_requirements
 from townlet.vfs.namespace import expression_sources
 from townlet.vfs.profiles import CircularDependencyError, VariableExpressionError
+from townlet.vfs.schema import VariableScope
 from townlet.vfs.schema_hashes import (
     compute_action_schema_hash,
     compute_expression_schema_hash,
@@ -237,7 +239,6 @@ class UniverseCompiler:
                 shared_artifacts.effect_metadata,
                 self._effects_compiler.build_symbols(
                     variables=level_bundle.primary_meta.vfs_variables,
-                    meter_names=shared_artifacts.bar_schema,
                     compiled_vfs_profiles=shared_profiles,
                     expressions=expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile)),
                     time_enabled=temporal_supported,
@@ -297,7 +298,11 @@ class UniverseCompiler:
         return compiled
 
     def _resolve_presentation(self, raw: RawConfigsV21, source_map: SourceMap) -> None:
-        """Stage 5 – a presentation entry must name a meter or affordance the pack declares.
+        """Stage 5 – a presentation entry must name a variable it can draw, or an affordance the pack declares.
+
+        ``presentation.meters`` lists variables to draw as bars: each names a bounded agent-scope
+        scalar of the pack's ``variables`` (a bar needs a range), whether or not a level's
+        ``bars`` drives it.
 
         Presentation is observer-only: it rides on the artifact so the observer reads
         one vocabulary, but it enters no semantic hash. Resolving its references here is what
@@ -308,13 +313,18 @@ class UniverseCompiler:
         if presentation is None:
             return
         env = raw.environment.environment
-        meter_names = {meter.name for meter in env.meters}
+        drawable = {
+            variable.id
+            for variable in raw.variables.declarations
+            if variable.scope == VariableScope.AGENT and variable.type == "scalar" and variable.bounds is not None
+        }
         affordance_names = {affordance.name for affordance in env.affordances}
         errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
         for name in presentation.meters:
-            if name not in meter_names:
+            if name not in drawable:
                 errors.add(
-                    f"Presentation declares meter '{name}', which the pack does not declare (declared meters: {sorted(meter_names)}).",
+                    f"Presentation draws '{name}' as a bar, but the pack's variables declare no bounded agent-scope scalar "
+                    f"'{name}' (drawable: {sorted(drawable)}).",
                     code=ErrorCode.UAC_RES_PRESENTATION,
                     location=locate(source_map, f"presentation:meters.{name}"),
                 )
@@ -357,17 +367,13 @@ class UniverseCompiler:
         checked: CheckedExpressions,
     ) -> SharedCompilerArtifacts:
         """Stage 6 – build shared schemas (bars/VFS) and compile effects catalog."""
-        primary_level_config = raw.levels[primary_level]
-        bar_schema: dict[str, str] = {meter.name: "float" for meter in primary_level_config.bars.meters}
-
-        compiled_vfs_profiles = self._vfs_compiler.compile_profiles(raw.variables, bar_schema, checked.sites)
+        compiled_vfs_profiles = self._vfs_compiler.compile_profiles(raw.variables, checked.sites)
 
         # Every history ring either profile reads, at its deepest lag (WP14). The profile
         # compile above has already refused any temporal call the runtime cannot serve.
         vfs_history_spec = collect_history_requirements(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
 
         return SharedCompilerArtifacts(
-            bar_schema=bar_schema,
             compiled_vfs_profiles=compiled_vfs_profiles,
             effect_metadata=self._effects_compiler.effect_metadata(raw.effects),
             vfs_history_spec=vfs_history_spec,
@@ -477,7 +483,8 @@ class UniverseCompiler:
         runtime_action_space = self._action_compiler.build_runtime_action_space(action_metadata)
         legality = lower_legality(level, runtime_action_space, checked.levels[level_name], source_map=raw.source_map, substrate=substrate)
         action_schema_hash = compute_action_schema_hash(runtime_action_space.actions, checked.levels[level_name])
-        meter_metadata = self._metadata_compiler.build_meter_metadata(raw.environment, level.bars)
+        meters = resolve_meters(level.bars, raw.variables.declarations)
+        meter_metadata = self._metadata_compiler.build_meter_metadata(meters, raw.variables)
         affordance_metadata = self._metadata_compiler.build_affordance_metadata(level.affordances)
 
         level_values, replacements = effective_values(raw.family_values, level.family_values)
@@ -486,7 +493,7 @@ class UniverseCompiler:
         brain = raw.brain_for_level(level)
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
-            meters=VFSCompiler.meters_in_index_order(raw.environment, level.bars),
+            meters=tuple(meter.name for meter in meters),
             affordances=[affordance.name for affordance in level.affordances.affordances],
             deployed=level.curriculum.curriculum.enabled_affordances,
         )
@@ -498,8 +505,8 @@ class UniverseCompiler:
         # Token-spec refusals (exposure, capacity, identity) leave the observation
         # compiler as located LEVELS-stage CompilationErrors with their error code.
         meter_declarations = self._observation_compiler.compile_meter_declarations(
-            raw.environment,
-            level.bars,
+            meters,
+            raw.variables,
             level_name=level_name,
             source_map=raw.source_map,
         )
@@ -532,6 +539,7 @@ class UniverseCompiler:
             transition_schedule = lower_transition_schedule(
                 runtime_action_space=runtime_action_space,
                 level=level,
+                meters=meters,
                 level_name=level_name,
                 vfs_variables=vfs_variables,
                 expression_profiles=(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile),
@@ -577,7 +585,6 @@ class UniverseCompiler:
             raw.items,
             self._effects_compiler.build_symbols(
                 variables=vfs_variables,
-                meter_names=(meter.name for meter in level.bars.meters),
                 compiled_vfs_profiles=compiled_vfs_profiles,
                 expressions=sources,
                 time_enabled=raw.stratum.stratum.temporal_support == "enabled",
@@ -586,7 +593,7 @@ class UniverseCompiler:
             checked=level_expressions,
             commands=level_commands,
         )
-        terminal_program = lower_terminals(level, level_expressions)
+        terminal_program = lower_terminals(level, meters, level_expressions)
         spawn_program = (
             None
             if level.items_appearance is None

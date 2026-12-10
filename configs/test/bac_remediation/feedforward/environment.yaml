@@ -1,54 +1,6 @@
 environment:
   version: "1.0"
 
-  meters:
-    - name: energy
-      description: "Physical energy for movement and actions"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: health
-      description: "Physical health, death at 0"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: satiation
-      description: "Hunger level, affects health cascade"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: hygiene
-      description: "Cleanliness, affects mood and social"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: money
-      description: "Economic resource for purchasing"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: fitness
-      description: "Physical conditioning from exercise"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: mood
-      description: "Mental state, affects energy cascade"
-      range_type:
-        kind: minmax
-        clip: true
-
-    - name: social
-      description: "Social connection level"
-      range_type:
-        kind: minmax
-        clip: true
 
   affordances:
     - name: EAT

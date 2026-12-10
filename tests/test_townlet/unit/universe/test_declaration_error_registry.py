@@ -121,7 +121,8 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
     elif case == "grid_budget":
         monkeypatch.setattr(limits, "MAX_GRID_CELLS", 0)
     elif case == "meter_vocabulary":
-        change_document(level / "bars.yaml", lambda doc: doc["bars"]["meters"].pop())
+        # A bars meter must name a declared variable.
+        change_document(level / "bars.yaml", lambda doc: doc["bars"]["meters"].append({**doc["bars"]["meters"][0], "name": "ghost"}))
     elif case == "affordance_vocabulary":
         change_document(level / "affordances.yaml", lambda doc: doc["affordances"]["affordances"].pop())
     else:

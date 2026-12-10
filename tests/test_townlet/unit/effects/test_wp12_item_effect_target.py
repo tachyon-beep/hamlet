@@ -46,6 +46,7 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 1.0,
         }
     )
@@ -82,7 +83,7 @@ def test_item_effect_spelling_item_state_bare_refuses_at_compile(tmp_path: Path)
     [
         {"modify": "public_state", "value": "5.0"},
         {"modify": "item.condition", "value": "public_state"},
-        {"modify": "bar.energy", "value": "0.5"},
+        {"modify": "energy", "value": "0.5"},
     ],
     ids=["agent_write", "agent_read", "bar_write"],
 )
@@ -112,7 +113,7 @@ def test_item_effect_writes_its_item_through_target(tmp_path: Path) -> None:
     assert after == pytest.approx(before - 10.0)
 
 
-SCHEMA = {"mood": "float", "bar.energy": "float", "item.freshness": "float"}
+SCHEMA = {"mood": "float", "energy": "float", "item.freshness": "float"}
 
 
 def _modify(path: str, value: str) -> CommandNode:

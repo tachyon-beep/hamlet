@@ -9,20 +9,20 @@ from townlet.world.expression.type_checker import TypeCheckError
 
 def test_compiler_modify_validates_path():
     """Compiler validates modify command path exists."""
-    node = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="5.0")
+    node = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="5.0")
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
 
     compiled = compiler.compile_command(node)
-    assert compiled.path == "bar.energy"
+    assert compiled.path == "energy"
 
 
 def test_compiler_modify_rejects_invalid_path():
     """Compiler rejects invalid path in modify command."""
-    node = CommandNode(type=CommandType.MODIFY, path="bar.invalid", value_expr="5.0")
+    node = CommandNode(type=CommandType.MODIFY, path="invalid", value_expr="5.0")
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
 
     with pytest.raises(TypeCheckError, match="invalid"):
@@ -31,9 +31,9 @@ def test_compiler_modify_rejects_invalid_path():
 
 def test_compiler_modify_validates_expression():
     """Compiler type-checks value expression."""
-    node = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="bar.energy + 0.05")
+    node = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="energy + 0.05")
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
 
     compiled = compiler.compile_command(node)
@@ -44,11 +44,11 @@ def test_compiler_modify_rejects_type_mismatch():
     """Compiler rejects type mismatch in modify command."""
     node = CommandNode(
         type=CommandType.MODIFY,
-        path="bar.energy",  # float
+        path="energy",  # float
         value_expr="true",  # bool - type mismatch!
     )
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
 
     with pytest.raises(TypeCheckError, match="Type mismatch"):
@@ -59,12 +59,12 @@ def test_compiler_if_validates_bool_condition():
     """Compiler validates if condition is boolean."""
     node = CommandNode(
         type=CommandType.IF,
-        condition_expr="bar.energy < 0.2",  # Should be bool
+        condition_expr="energy < 0.2",  # Should be bool
         then_commands=[],
         else_commands=[],
     )
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
 
     compiled = compiler.compile_command(node)
@@ -75,12 +75,12 @@ def test_compiler_if_rejects_non_bool_condition():
     """Compiler rejects non-boolean if condition."""
     node = CommandNode(
         type=CommandType.IF,
-        condition_expr="bar.energy",  # float, not bool!
+        condition_expr="energy",  # float, not bool!
         then_commands=[],
         else_commands=[],
     )
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
 
     with pytest.raises(TypeCheckError, match="bool"):

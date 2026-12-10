@@ -3,7 +3,9 @@
 `distance_to_affordance`, `in_range` and `direction_to_affordance` take the level
 substrate's declared metric and boundary (toroidal on `wrap`, world units on a continuous
 substrate) and no metric argument. `completed`, `interacted` and `fraction` are checked at
-compile like every other function: an undeployed affordance and a non-meter refuse.
+compile like every other function. An affordance the level does not deploy has no position,
+so `distance_to_affordance` and `direction_to_affordance` refuse it, while `in_range`,
+`completed` and `interacted` read it as never true; `fraction` of an unbounded value refuses.
 """
 
 from __future__ import annotations
@@ -48,7 +50,7 @@ def _evaluate(source: str, substrate, agents: list[list[float]], target: list[fl
         None,
         None,
         substrate=substrate,
-        meter_bounds=None,
+        variable_bounds=None,
         interactions=None,
     )
     return Evaluator(frame, context).settled(PARSER.parse(source))
@@ -90,16 +92,19 @@ def test_in_range_and_direction_wrap() -> None:
 # --- compile refusals ---------------------------------------------------------------------------
 
 FACTS = FunctionFacts(
+    item_bounds={},
     aspatial=False,
     affordances=frozenset({"A", "B"}),
     deployed={"L0": frozenset({"A"})},
     widths={},
+    bounds={"energy": (0.0, 1.0)},
 )
 
 
 def _namespace(facts: FunctionFacts = FACTS) -> Namespace:
     return Namespace(
-        variables=[("score", "agent", "scalar", ()), ("level", "global", "scalar", ())], meters=["energy"], item_profiles={}
+        variables=[("score", "agent", "scalar", ()), ("level", "global", "scalar", ()), ("energy", "agent", "scalar", ())],
+        item_profiles={},
     ).with_function_facts(facts)
 
 
@@ -119,38 +124,42 @@ def test_a_metric_argument_is_refused_at_its_origin(source: str) -> None:
     assert any("measures with the substrate's declared distance metric" in message for _, message in error.problems), error
 
 
-@pytest.mark.parametrize("source", ["fraction(score)", "fraction(0.5)", "fraction(bar.energy + 1.0)"])
-def test_fraction_of_anything_but_a_meter_is_refused(source: str) -> None:
+@pytest.mark.parametrize("source", ["fraction(score)", "fraction(0.5)", "fraction(energy + 1.0)"])
+def test_fraction_of_anything_but_a_bounded_variable_is_refused(source: str) -> None:
     error = _refusal(source)
-    assert "EXPRESSION-FRACTION-METER" in {code for code, _ in error.problems}, error
+    assert "EXPRESSION-FRACTION-UNBOUNDED" in {code for code, _ in error.problems}, error
 
 
-def test_fraction_of_a_meter_checks_in_both_profile_contexts() -> None:
-    for context in (GLOBAL_EXPRESSION, AGENT_EXPRESSION):
-        expr = check_expr("fraction(bar.energy)", Origin.synthetic("v", "p"), context, _namespace())
-        assert expr.type == "float"
+def test_fraction_of_a_bounded_variable_checks_where_the_variable_is_read() -> None:
+    expr = check_expr("fraction(energy)", Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace())
+    assert expr.type == "float"
+    # A meter is agent state: a global expression reading it widens scope, fraction or not.
+    with pytest.raises(ExpressionCheckError, match="a global expression cannot widen to per-agent state"):
+        check_expr("fraction(energy)", Origin.synthetic("v", "p"), GLOBAL_EXPRESSION, _namespace())
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        'distance_to_affordance("B")',
-        'in_range("B", 1.0)',
-        'direction_to_affordance("B")',
-        'completed("B")',
-        'interacted("B")',
-    ],
-)
-def test_each_affordance_function_refuses_an_undeployed_affordance(source: str) -> None:
+@pytest.mark.parametrize("source", ['distance_to_affordance("B")', 'direction_to_affordance("B")'])
+def test_a_measuring_affordance_function_refuses_an_undeployed_affordance(source: str) -> None:
     error = _refusal(source)
     assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in error.problems}, error
+
+
+@pytest.mark.parametrize("source", ['in_range("B", 1.0)', 'completed("B")', 'interacted("B")'])
+def test_a_predicate_affordance_function_accepts_an_undeployed_affordance(source: str) -> None:
+    """The level deploys no B, so nothing is in range of it and nobody interacts with it: the call reads false."""
+    assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace()).type == "bool"
+
+
+@pytest.mark.parametrize("source", ['in_range("Z", 1.0)', 'completed("Z")', 'interacted("Z")', 'distance_to_affordance("Z")'])
+def test_each_affordance_function_refuses_an_affordance_the_pack_never_declares(source: str) -> None:
+    error = _refusal(source)
+    assert "EXPRESSION-AFFORDANCE-UNKNOWN" in {code for code, _ in error.problems}, error
 
 
 @pytest.mark.parametrize("source", ['completed("B")', 'interacted("B")'])
-def test_interaction_functions_check_deployment_on_an_aspatial_substrate(source: str) -> None:
-    aspatial = FunctionFacts(aspatial=True, affordances=FACTS.affordances, deployed=FACTS.deployed, widths={})
-    error = _refusal(source, facts=aspatial)
-    assert "EXPRESSION-AFFORDANCE-UNDEPLOYED" in {code for code, _ in error.problems}, error
+def test_interaction_functions_accept_an_undeployed_affordance_on_an_aspatial_substrate(source: str) -> None:
+    aspatial = FunctionFacts(item_bounds={}, aspatial=True, affordances=FACTS.affordances, deployed=FACTS.deployed, widths={}, bounds={})
+    assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "bool"
     check_expr('completed("A")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial))
 
 

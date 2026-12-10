@@ -463,19 +463,19 @@ class TensorBoardLogger:
             self.writer.add_scalar(f"{prefix}Training/Q_Mean", q_values.mean().item(), step)
             self.writer.add_scalar(f"{prefix}Training/Q_Std", q_values.std().item(), step)
 
-    def log_meters(
+    def log_state(
         self,
         episode: int,
         step: int,
-        meters: dict[str, float],
+        state: dict[str, float],
         agent_id: str = "agent_0",
     ):
-        """Log agent meter values (health, energy, etc.).
+        """Log the agent state roster (each stored agent scalar, in declaration order).
 
         Args:
             episode: Current episode
             step: Step within episode
-            meters: Dict of meter_name -> value (0.0-1.0)
+            state: Dict of variable id -> value
             agent_id: Agent identifier (defaults to "agent_0" if empty)
         """
         # LOW-08: Provide default for empty agent_id
@@ -486,8 +486,8 @@ class TensorBoardLogger:
         # L3 config has 1440-step episodes, so 1000 multiplier causes non-monotonic x-axis
         global_step = episode * 10000 + step
 
-        for meter_name, value in meters.items():
-            self.writer.add_scalar(f"{prefix}Meters/{meter_name.capitalize()}", value, global_step)
+        for name, value in state.items():
+            self.writer.add_scalar(f"{prefix}State/{name}", value, global_step)
 
     def log_network_stats(
         self,

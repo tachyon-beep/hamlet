@@ -9,6 +9,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import create_world_environment
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.substrate.grid2d import Grid2DSubstrate
 from townlet.universe.compiler import UniverseCompiler
 
@@ -64,6 +65,7 @@ def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tm
                     "type": "scalar",
                     "lifetime": "persistent",
                     "semantic_type": "custom",
+                    "bounds": None,
                     "initial_value": 0,
                     "exposed_to": [],
                 },
@@ -75,13 +77,14 @@ def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tm
                     "type": "scalar",
                     "lifetime": "episode",
                     "semantic_type": "custom",
+                    "bounds": None,
                     "initial_value": 0.5,
                     "exposed_to": [],
                 },
             ],
         }
     }
-    (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
+    (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
     compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
 

@@ -49,6 +49,7 @@ def _variable(var_id: str, scope: str, expression: str | None) -> dict:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     if expression is not None:
@@ -111,7 +112,7 @@ def _command(pack: Path, number: str) -> None:
     def edit(payload: dict) -> None:
         (shop,) = payload["affordances"]["affordances"]
         (start,) = shop["interactions"]["on_start"]
-        start["value"] = f"bar.fuel + 2.0 + 0.0 * ({number})"
+        start["value"] = f"fuel + 2.0 + 0.0 * ({number})"
 
     _edit(pack / "levels" / LEVEL / "affordances.yaml", edit)
 

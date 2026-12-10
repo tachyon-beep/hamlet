@@ -17,6 +17,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.universe.compiler import UniverseCompiler
 
@@ -131,6 +132,7 @@ def _declaration(identifier, *, scope, lifetime, expression, normalization, init
         "type": "scalar",
         "lifetime": lifetime,
         "semantic_type": "custom",
+        "bounds": None,
         "initial_value": initial,
         "exposed_to": ["agent"],
         "normalization": normalization,
@@ -146,13 +148,13 @@ def expression_env(tmp_path):
             "version": "1.0",
             "item_profiles": ["default_item"],
             "declarations": [
-                _declaration("e_energy", scope="agent", lifetime="episode", expression="bar.energy * 2.0", normalization=_MM2),
+                _declaration("e_energy", scope="agent", lifetime="episode", expression="energy * 2.0", normalization=_MM2),
                 _declaration("g_persist_tick", scope="global", lifetime="persistent", expression="tick", normalization=_MM100),
                 _declaration("tick_mirror", scope="global", lifetime="tick", expression="tick + 1.0", normalization=_MM100),
             ],
         }
     }
-    (config_dir / "variables.yaml").write_text(yaml.safe_dump(variables))
+    (config_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(config_dir, variables)))
     path = config_dir / "levels" / PRIMARY_LEVEL_NAME / "run.yaml"
     data = yaml.safe_load(path.read_text())
     data["run"]["identity"]["worlds"] = 2

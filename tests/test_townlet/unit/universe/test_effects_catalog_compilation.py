@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -28,12 +29,13 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
                     "lifetime": "persistent",
                     "semantic_type": "custom",
                     "exposed_to": [],
+                    "bounds": None,
                     "initial_value": 0,
                 }
             ],
         }
     }
-    (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
+    (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
     # Create effects.yaml at EXPERIMENT ROOT (not in level directory)
     effects = {
@@ -46,7 +48,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
                 "duration": 1,
                 "reapply_policy": "stack",
                 "observable": True,
-                "on_spawn": [{"modify": "bar.energy", "value": "bar.energy + 0.2"}],
+                "on_spawn": [{"modify": "energy", "value": "energy + 0.2"}],
                 "on_tick": [],
                 "on_despawn": [],
                 "on_interrupt": [],
@@ -85,12 +87,13 @@ def test_compiler_allows_missing_effects_yaml(tmp_path: Path):
                     "lifetime": "persistent",
                     "semantic_type": "custom",
                     "exposed_to": [],
+                    "bounds": None,
                     "initial_value": 0,
                 }
             ],
         }
     }
-    (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
+    (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
     # Remove effects.yaml (prepare_config_dir copies it from skeleton)
     effects_yaml = experiment_dir / "effects.yaml"

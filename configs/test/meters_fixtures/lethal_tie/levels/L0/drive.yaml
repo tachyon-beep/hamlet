@@ -3,6 +3,6 @@ drive:
   extrinsic:
   - {id: alive, kind: step, when: 'true', value: (-0.125)}
   - {id: deadline_reward, kind: terminal, terminal: deadline, when: 'true', value: (-2.0)}
-  - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: 1.0 + 0.25 * bar.fuel}
+  - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: 1.0 + 0.25 * fuel}
   shaping: []
   intrinsic: {strategy: none}

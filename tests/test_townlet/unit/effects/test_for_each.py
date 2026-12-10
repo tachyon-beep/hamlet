@@ -43,14 +43,14 @@ def test_for_each_all_agents():
         body=[
             CommandNode(
                 type=CommandType.MODIFY,
-                path="bar.energy",
-                value_expr="bar.energy + 0.1",
+                path="energy",
+                value_expr="energy + 0.1",
             )
         ],
     )
 
     # Compile nested modify command
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
 
@@ -109,14 +109,14 @@ def test_for_each_collection_expression_executes():
         body=[
             CommandNode(
                 type=CommandType.MODIFY,
-                path="bar.energy",
-                value_expr="bar.energy + 1",
+                path="energy",
+                value_expr="energy + 1",
             )
         ],
     )
 
     # Compile nested modify command
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
 
@@ -143,9 +143,9 @@ def test_for_each_empty_collection_noop():
         type=CommandType.FOR_EACH,
         collection="inventory_items",
         iterator="item",
-        body=[CommandNode(type=CommandType.MODIFY, path="bar.health", value_expr="0.0")],
+        body=[CommandNode(type=CommandType.MODIFY, path="health", value_expr="0.0")],
     )
-    command = command_compiler({"bar.health": "float"}).compile_command(command)
+    command = command_compiler({"health": "float"}).compile_command(command)
 
     bars = {"health": torch.tensor([0.5, 0.6])}
     meter_store, bars = meter_registry(bars)
@@ -233,6 +233,8 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
             self.variables = {}
             self.item_profiles = {"default": SimpleNamespace(variables=[SimpleNamespace(name="durability", type="scalar")])}
             self.item_profile_map = {"default": {"durability": 0}}
+            self.variable_bounds = {}
+            self.item_bounds = {"default": {}}
 
         def read_item(self, profile_name, name, vfs_index, *, reader):
             return self.values[name][vfs_index]

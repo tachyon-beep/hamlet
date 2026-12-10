@@ -27,7 +27,7 @@
 >   (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`,
 >   `falling_edge`) — **refuse at compile**, by one
 >   predicate on the function registry: only the VFS profile evaluator keeps a history. Declare a variable
->   with `expression: "lag(bar.energy, 1)"` in the pack-scope variables declaration and read
+>   with `expression: "lag(energy, 1)"` in the pack-scope variables declaration and read
 >   that variable from the command.
 > - **✅ Position: `distance_to_affordance`, `in_range`, `direction_to_affordance`** evaluate
 >   per agent. The environment hands every effect tick the agent positions, the deployed
@@ -235,25 +235,25 @@ Determines where the effect can attach and what context is available to commands
 **Scope Semantics**:
 
 **`agent`** - Effect attaches to individual agents
-- **Access**: variables by bare id, meters as `bar.<name>`
+- **Access**: variables (meters included) by bare id
 - **Storage**: Per-agent effect list `[num_agents]`
 - **Examples**: `energy_regen`, `poison`, `caffeinated`, `hungry`
 - **Typical Duration**: 1-100 ticks
 
 **`item`** - Effect attaches to item instances
-- **Access**: the item's state as `item.<name>`; variables by bare id and `bar.<name>` (the item's world's agent)
+- **Access**: the item's state as `item.<name>`; variables (meters included) by bare id (the item's world's agent)
 - **Storage**: Per-item effect list `[num_items]`
 - **Examples**: `item_decay`, `flaming`, `cursed`, `enchanted`
 - **Typical Duration**: 10-1000 ticks (long-lived items)
 
 **`global`** - Effect attaches to world state
-- **Access**: variables by bare id and `bar.<name>`, all in its world (S1: a world has one agent)
+- **Access**: variables (meters included) by bare id, all in its world (per-world isolation: a world has one agent)
 - **Storage**: One effect list per world
 - **Examples**: `day_cycle`, `nighttime`, `heatwave`, `rush_hour`
 - **Typical Duration**: 100-10000 ticks (persistent world state)
 
 **`affordance`** - Effect attaches to an affordance in its world
-- **Access**: variables by bare id and `bar.<name>` in its world; no affordance-scope state (see Example 8)
+- **Access**: variables (meters included) by bare id in its world; no affordance-scope state (see Example 8)
 - **Storage**: One effect list per (world, entity)
 - **Examples**: `broken`, `locked`, `occupied`, `on_cooldown`
 - **Typical Duration**: 5-50 ticks (temporary state changes)
@@ -270,8 +270,8 @@ Determines where the effect can attach and what context is available to commands
 - a spawner bound to no world (none exists in a pack today: there is no level-start spawner;
   only direct engine or test callers build one) spawns **one instance per live world**.
 
-Everything an effect does lands in its own world only: globals and agent variables (bare `X`),
-`bar.X` writes (its world's agent's row), `for_each: all_agents` (its world's agents —
+Everything an effect does lands in its own world only: globals and agent variables, meters
+included (bare `X`; an agent variable's write is its world's agent's row), `for_each: all_agents` (its world's agents —
 under S1 the one agent), `spawn_item` (into its world) and sampling (`sample`, `uniform()`, `normal_dist()`, which draw from the
 world's own random stream, seeded from the run seed, world and episode). A global- or
 affordance-scoped effect reads and writes its world's agent by the same bare spellings an
@@ -279,10 +279,9 @@ agent-scoped effect uses (S1: a world has one agent). When a world's agent is do
 nothing (the env ticks effects under the live mask, as VTC rules are masked), so a persistent
 global carries no posthumous advance into the next episode.
 
-**Path Resolution** (one spelling per reference, VFS round-2 S5; the same in every consumer):
+**Path Resolution** (one spelling per reference, the same in every consumer):
 - `x`: a registry variable, read and written in the effect's world by its declared scope (a
-  global is the world's value, an agent variable the world's agent's row)
-- `bar.<name>`: a meter of the world's agent
+  global is the world's value, an agent variable — a meter included — the world's agent's row)
 - `item.<name>`: the state of the item the pipeline is bound to (an item-scoped effect, an item
   interaction, a `for_each: inventory_items` element); refused where no item is bound. An item
   interaction reads its item type's `vfs_profile` only. An item-scoped effect's or an inventory
@@ -295,8 +294,8 @@ global carries no posthumous advance into the next episode.
 - `delay` needs a substrate that keeps time (`stratum.temporal_support: enabled`) in every
   pipeline, interactions and item hooks included; otherwise it refuses at the command's line.
 - `tick`, and the effect's locals `intensity`, `elapsed_ticks`, `duration_remaining`
-- Every other spelling (`vfs.x`, `global.vfs.x`, `target.vfs.x`, `self.vfs.x`, `target.bar.m`,
-  `self.bar.m`, a bare meter name, `temporal.*`, `env.*`) refuses at compile, naming the one to write
+- Every other spelling (`bar.x`, `vfs.x`, `global.vfs.x`, `target.vfs.x`, `self.vfs.x`, `target.bar.m`,
+  `self.bar.m`, `temporal.*`, `env.*`) refuses at compile, naming the one to write
 
 ---
 
@@ -347,9 +346,10 @@ Default intensity multiplier for effect strength. Can be overridden when spawnin
 
 **Usage in Commands**:
 ```yaml
+# doc-guard: skip
 on_tick:
-  - modify: bar.energy
-    value: "bar.energy + (0.05 * intensity)"  # intensity is available as variable
+  - modify: energy
+    value: "energy + (0.05 * intensity)"  # intensity is available as variable
 ```
 
 **Typical Patterns**:
@@ -451,9 +451,10 @@ reapply_policy: merge
 
 **Best Practice**: Use `intensity` in expressions for proper scaling:
 ```yaml
+# doc-guard: skip
 on_tick:
-  - modify: bar.health
-    value: "bar.health - (0.02 * intensity)"  # Scales with merges
+  - modify: health
+    value: "health - (0.02 * intensity)"  # Scales with merges
 ```
 
 ---
@@ -518,9 +519,10 @@ observable: false
 **Required**: Yes (can be empty list)
 **Example**:
 ```yaml
+# doc-guard: skip
 on_spawn:
-  - modify: bar.health
-    value: "bar.health + 0.2"
+  - modify: health
+    value: "health + 0.2"
 ```
 
 Command pipeline executed **immediately** when effect spawned. Executes before first tick.
@@ -549,9 +551,10 @@ Command pipeline executed **immediately** when effect spawned. Executes before f
 **Required**: Yes (can be empty list)
 **Example**:
 ```yaml
+# doc-guard: skip
 on_tick:
-  - modify: bar.energy
-    value: "bar.energy + (0.05 * intensity)"
+  - modify: energy
+    value: "energy + (0.05 * intensity)"
 ```
 
 Command pipeline executed **every tick** while effect active. Core effect behavior.
@@ -669,11 +672,11 @@ All command types are fully implemented and production-ready.
 ```
 
 **Fields**:
-- `modify` (string, REQUIRED): Path to target variable (e.g., `bar.energy`, `is_night`)
+- `modify` (string, REQUIRED): Path to target variable (e.g., `energy`, `is_night`)
 - `value` (string, REQUIRED): Expression string evaluating to new value
 
-**Path Resolution** (VFS round-2 S5):
-- `bar.energy`: the world's agent's energy meter
+**Path Resolution** (one spelling per reference):
+- `energy`: the world's agent's energy meter (a bounded agent variable)
 - `item.durability`: the bound item's durability (an item-scoped effect, an item interaction,
   an inventory loop element)
 - `is_night`: a global variable, the world's value
@@ -686,7 +689,7 @@ All command types are fully implemented and production-ready.
   `spawn_item` spawns into the pipeline's world.
 - `tick` (bare): the engine step counter. `temporal.*` refuses at compile; a declared clock is
   a global variable read by its bare id.
-- An old spelling (`vfs.x`, `target.vfs.x`, `global.vfs.x`, `self.vfs.x`, `target.bar.m`,
+- An old spelling (`bar.x`, `vfs.x`, `target.vfs.x`, `global.vfs.x`, `self.vfs.x`, `target.bar.m`,
   `self.bar.m`) refuses at compile with the one spelling to write, at `file:line`.
 
 **Expression Language**:
@@ -696,7 +699,8 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - Arithmetic: `+`, `-`, `*`, `/`, `%`, `**` (power)
 - Comparison: `<`, `<=`, `>`, `>=`, `==`, `!=`
 - Logical: `and`, `or`, `not`
-- Ternary: `<cond> if <test> else <alt>`
+- Conditional: `where(<test>, <a>, <b>)` or `if <test> then <a> else <b>` (a Python
+  `<a> if <test> else <b>` does not parse)
 
 **Functions**:
 - `clamp(value, min, max)`: Clamp value to range
@@ -709,7 +713,7 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 **Variables Available in Expressions**:
 - `intensity`, `elapsed_ticks`, `duration_remaining`: the active effect's locals (an
   interaction has no active effect, so they refuse there)
-- Variables by bare id, meters as `bar.<name>`, the bound item's state as `item.<name>`
+- Variables (meters included) by bare id, the bound item's state as `item.<name>`
 
 **Type Safety**:
 - Expressions type-checked at compile-time
@@ -718,39 +722,42 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 - Type mismatches cause compilation errors (fail-fast)
 
 **Write semantics** (2026-10-24, review F1):
-- A `bar.X` write is the pipeline's world's agent's row (S1); only a pipeline bound to
+- A write to an agent variable `X` (a meter included) is the pipeline's world's agent's row (per-world isolation); only a pipeline bound to
   no world (a direct engine or test caller) writes the whole batch, a scalar `value`
   broadcasting.
-- Every write lands **in place** in the existing tensor. The bar is never rebound to a
-  new tensor or a broadcast view, so a scalar `modify: bar.X` followed by a
-  `bar.X` write to the same bar in the same tick changes only the target's row
+- Every write lands **in place** in the existing tensor. The variable is never rebound to a
+  new tensor or a broadcast view, so a scalar `modify: X` followed by a
+  row write to the same variable in the same tick changes only the target's row
   (world-less: `[0.3, 0.3, 0.3]` then `[0.3, 0.4, 0.3]`, never `[0.4, 0.4, 0.4]`). The executor
-  checks after every command that no bar was rebound or left with a broadcast stride.
+  checks after every command that no variable was rebound or left with a broadcast stride.
 - Inside a masked `if`/`switch` branch (below) a batch write lands only on the agents
   the condition holds for, and a row write lands only if that agent's row is live.
 
 **Examples**:
 
 ```yaml
-# Simple increment (WRONG - doesn't clamp)
-- modify: bar.energy
-  value: "bar.energy + 0.05"
+# doc-guard: skip
+# Simple increment: energy is bounded [0, 1], so the engine holds it to its
+# bounds at `clamp_and_validate`, after the effects tick
+- modify: energy
+  value: "energy + 0.05"
 
-# Clamped increment (CORRECT - bars bounded [0,1])
-- modify: bar.energy
-  value: "clamp(bar.energy + (0.05 * intensity), 0.0, 1.0)"
+# Clamp in the expression for a narrower range, an unbounded variable, or a
+# later command in the same pipeline that reads the value
+- modify: energy
+  value: "clamp(energy + (0.05 * intensity), 0.0, 0.8)"
 
 # Conditional modification
-- modify: bar.health
-  value: "bar.health - 0.1 if is_poisoned else bar.health"
+- modify: health
+  value: "where(is_poisoned, health - 0.1, health)"
 
 # Temporal logic (bare `tick`; `temporal.*` refuses in an effect)
 - modify: is_night
   value: "tick % 24 >= 18"
 
 # Complex computation
-- modify: bar.mood
-  value: "clamp(bar.mood + (sqrt(intensity) * 0.02), 0.0, 1.0)"
+- modify: mood
+  value: "clamp(mood + (sqrt(intensity) * 0.02), 0.0, 1.0)"
 ```
 
 **Performance**:
@@ -794,7 +801,7 @@ is keyed by an agent or item row: avoid it until an affordance spelling exists.)
 `target: "self"` for an agent-scoped effect from an item's `on_use`) is refused at compile as
 `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`, naming the spelling to write. An
 `agent_ref` or `item_ref` target expression is held to the same rule.
-- Expression: an `int` expression that reads state (e.g. `bar.slot`), evaluated when
+- Expression: an `int` expression that reads state (e.g. `slot`), evaluated when
   the command runs; the entity it names must be in the pipeline's world.
 - A constant target (`0`, `3`, `1 + 1`: an expression that reads no state) is refused at
   compile as `[EFFECT-SPAWN-TARGET]`, at the command's `file:line`. A row is one world's
@@ -811,30 +818,23 @@ is keyed by an agent or item row: avoid it until an affordance spelling exists.)
 **Examples**:
 
 ```yaml
-# Simple cascade - poison causes nausea
-- id: "poison"
-  on_spawn:
-    - spawn_effect: "nauseous"
-      target: "self"
-      intensity: 1.0
+# doc-guard: skip
+# Simple cascade, in an agent-scoped effect's on_spawn: poison causes nausea
+- spawn_effect: "nauseous"
+  target: "self"
+  intensity: 1.0
 
-# Conditional spawn - low energy triggers weakness
-- id: "energy_monitor"
-  on_tick:
-    - if: "bar.energy < 0.2"
-      then:
-        - spawn_effect: "weakness"
-          target: "self"
-          intensity: 2.0
-      else: []
-
-# Intensity scaling - stronger poison spawns stronger nausea
-- id: "poison_severe"
-  on_spawn:
-    - spawn_effect: "nauseous"
+# Conditional spawn, in an on_tick: low energy triggers weakness
+- if: "energy < 0.2"
+  then:
+    - spawn_effect: "weakness"
       target: "self"
-      intensity: "intensity * 1.5"  # Scale by poison intensity
+      intensity: 2.0
+  else: []
 ```
+
+A spawn's `intensity` is a literal float: it cannot be an expression, so a spawn cannot
+scale with the spawning effect's own `intensity`.
 
 **Validation**:
 - Effect ID must exist in catalog (compile-time check)
@@ -927,18 +927,18 @@ Must evaluate to boolean type. Use comparison operators and logical combinators.
 One keyword, one meaning: the command form of `if` agrees with the expression form
 (`if c then a else b`, which is element-wise).
 
-- A per-agent condition (`bar.health < 0.5`, one bool per agent) runs `then` for the
+- A per-agent condition (`health < 0.5`, one bool per agent) runs `then` for the
   agents it holds for and `else` for the agents it does not — both branches may run in
   the same tick, each on its own agents. Nothing is reduced with `any()`/`all()`.
-- Inside a masked branch, a batch write (`modify: bar.energy`) lands only on the live
-  agents; a row write (`bar.energy`, an agent variable `X`)
+- Inside a masked branch, a batch write (`modify: energy`) lands only on the live
+  agents; a row write (`energy`, an agent variable `X`)
   lands only if that agent's row is live; an agent-scoped `spawn_effect` spawns only if
   its target agent's row is live. A nested `if` intersects its mask with the enclosing one.
-- A scalar condition (`bar.health < 0.5`, `intensity > 1.0`) is the degenerate
+- A scalar condition (`health < 0.5`, `intensity > 1.0`) is the degenerate
   mask: it holds for every agent or for none, so exactly one branch runs, unmasked.
 - `then` runs to completion before `else`. Each agent's row is written by exactly one
   branch, so row-local expressions are unaffected, but an aggregate read in `else`
-  (`mean(bar.energy)`, a `for_each` over `all_agents`) sees `then`'s writes.
+  (`mean(energy)`, a `for_each` over `all_agents`) sees `then`'s writes.
 - A global variable has one row per world, so a per-agent mask is a per-world mask on it:
   a masked write lands in the live worlds only.
 - Every other target has one world, and the mask is per world: an item variable lands if
@@ -956,19 +956,21 @@ One keyword, one meaning: the command form of `if` agrees with the expression fo
 **Examples**:
 
 ```yaml
+# doc-guard: skip
 # Simple threshold check
-- if: "bar.energy < 0.2"
+- if: "energy < 0.2"
   then:
     - modify: in_crisis
-      value: true
+      value: "true"
     - spawn_effect: "energy_crash"
       target: "self"
+      intensity: 1.0
   else:
     - modify: in_crisis
-      value: false
+      value: "false"
 
 # Multiple conditions
-- if: "bar.energy < 0.2 and bar.health < 0.3"
+- if: "energy < 0.2 and health < 0.3"
   then:
     - spawn_effect: "critical_condition"
       target: "self"
@@ -976,25 +978,27 @@ One keyword, one meaning: the command form of `if` agrees with the expression fo
   else: []
 
 # Nested conditionals
-- if: "bar.health < 0.5"
+- if: "health < 0.5"
   then:
-    - if: "bar.health < 0.2"
+    - if: "health < 0.2"
       then:
         - spawn_effect: "near_death"
           target: "self"
+          intensity: 1.0
       else:
         - spawn_effect: "injured"
           target: "self"
+          intensity: 1.0
   else: []
 
 # Time-based logic
 - if: "tick % 24 >= 18"
   then:
     - modify: is_night
-      value: true
+      value: "true"
   else:
     - modify: is_night
-      value: false
+      value: "false"
 ```
 
 **Validation**:
@@ -1043,15 +1047,16 @@ A string selector compares as a scalar. Cases run in authored order, then `defau
 later case's aggregate reads see earlier cases' writes.
 
 ```yaml
-# bar.level per agent [1, 2, 3] → energy per agent [0.1, 0.2, 0.9]
-- switch: "bar.level"
+# doc-guard: skip
+# level per agent [1, 2, 3] → energy per agent [0.1, 0.2, 0.9]
+- switch: "level"
   cases:
     - when: "1"
-      do: [{modify: bar.energy, value: "0.1"}]
+      do: [{modify: energy, value: "0.1"}]
     - when: "2"
-      do: [{modify: bar.energy, value: "0.2"}]
+      do: [{modify: energy, value: "0.2"}]
   default:
-    - modify: bar.energy
+    - modify: energy
       value: "0.9"
 ```
 
@@ -1076,13 +1081,13 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
 - `for_each` (string, REQUIRED): a collection name, or an expression evaluating to indices
 - `do` (list[Command], REQUIRED): commands run once per element; for `inventory_items` the
   element is the bound item, read and written as `item.<x>`; for `all_agents` it is the
-  world's one agent (S1), the same row a bare agent variable and `bar.<m>` name anyway
+  world's one agent (per-world isolation), the same row a bare agent variable (a meter included) names anyway
 - `as` (string, OPTIONAL): accepted but **not bound** — the body cannot read it yet
   (review-2026-10-24 effects F4; remediation WP7 decides bind or delete).
 
 **Collections**:
 - `all_agents`: every agent of the pipeline's world. Under S1 a world holds one agent, so
-  this is that agent, the same row a bare agent variable and `bar.<m>` name from any effect.
+  this is that agent, the same row a bare agent variable (a meter included) names from any effect.
   It keeps its meaning when agents-per-world becomes a declared parameter.
 - `inventory_items`: the attached agent's held items (item rows). Resolved from `self` as an
   agent, so it is refused at compile (`[COMMAND-ENTITY]`) wherever `self` is not an agent
@@ -1098,11 +1103,12 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
 **Examples**:
 
 ```yaml
+# doc-guard: skip
 # Penalise the world's agent(s), from a global-scoped effect
 - for_each: all_agents
   do:
-    - modify: bar.comfort
-      value: "bar.comfort - 0.1"
+    - modify: comfort
+      value: "comfort - 0.1"
 ```
 
 **Validation**:
@@ -1121,19 +1127,19 @@ Real examples demonstrating common patterns and use cases:
 ### Example 1: Energy Regeneration (RENEW Policy)
 
 ```yaml
+# doc-guard: skip
 - id: "energy_regen"
   description: "Regenerates energy over time, timer refreshes when reapplied"
   scope: agent
   duration: 20
-  intensity: 1.0
   reapply_policy: renew
   observable: true
 
   on_spawn: []
 
   on_tick:
-    - modify: bar.energy
-      value: "clamp(bar.energy + (0.05 * intensity), 0.0, 1.0)"
+    - modify: energy
+      value: "clamp(energy + (0.05 * intensity), 0.0, 1.0)"
 
   on_despawn: []
   on_interrupt: []
@@ -1154,17 +1160,17 @@ Real examples demonstrating common patterns and use cases:
 ### Example 2: Instant Health Boost (STACK Policy)
 
 ```yaml
+# doc-guard: skip
 - id: "health_boost"
   description: "Instant health restoration, multiple uses stack"
   scope: agent
   duration: 1
-  intensity: 1.0
   reapply_policy: stack
   observable: true
 
   on_spawn:
-    - modify: bar.health
-      value: "clamp(bar.health + (0.2 * intensity), 0.0, 1.0)"
+    - modify: health
+      value: "clamp(health + (0.2 * intensity), 0.0, 1.0)"
 
   on_tick: []
   on_despawn: []
@@ -1186,19 +1192,19 @@ Real examples demonstrating common patterns and use cases:
 ### Example 3: Poison (MERGE Policy)
 
 ```yaml
+# doc-guard: skip
 - id: "poison"
   description: "Deals damage over time, intensity stacks when reapplied"
   scope: agent
   duration: 20
-  intensity: 1.0
   reapply_policy: merge
   observable: true
 
   on_spawn: []
 
   on_tick:
-    - modify: bar.health
-      value: "clamp(bar.health - (0.02 * intensity), 0.0, 1.0)"
+    - modify: health
+      value: "clamp(health - (0.02 * intensity), 0.0, 1.0)"
 
   on_despawn: []
   on_interrupt: []
@@ -1221,34 +1227,34 @@ Real examples demonstrating common patterns and use cases:
 ### Example 4: Caffeinated Buff (Complex State Management)
 
 ```yaml
+# doc-guard: skip
 - id: "caffeinated"
   description: "Energy boost with crash effect on expiration"
   scope: agent
   duration: 30
-  intensity: 1.0
   reapply_policy: renew
   observable: true
 
   on_spawn:
     - modify: is_caffeinated
-      value: true
-    - modify: bar.energy
-      value: "clamp(bar.energy + 0.3, 0.0, 1.0)"
+      value: "true"
+    - modify: energy
+      value: "clamp(energy + 0.3, 0.0, 1.0)"
 
   on_tick:
-    - modify: bar.mood
-      value: "clamp(bar.mood + (0.01 * intensity), 0.0, 1.0)"
+    - modify: mood
+      value: "clamp(mood + (0.01 * intensity), 0.0, 1.0)"
 
   on_despawn:
     - modify: is_caffeinated
-      value: false
+      value: "false"
     - spawn_effect: "caffeine_crash"
       target: "self"
       intensity: 1.0
 
   on_interrupt:
     - modify: is_caffeinated
-      value: false
+      value: "false"
 ```
 
 **Behavior**:
@@ -1267,22 +1273,22 @@ Real examples demonstrating common patterns and use cases:
 ### Example 5: Wet Effect (State + Conditional Logic)
 
 ```yaml
+# doc-guard: skip
 - id: "wet"
   description: "Reduces hygiene when wet, spawns cold if too long"
   scope: agent
   duration: 50
-  intensity: 1.0
   reapply_policy: renew
   observable: true
 
   on_spawn:
     - modify: is_wet
-      value: true
+      value: "true"
 
   on_tick:
-    - modify: bar.hygiene
-      value: "clamp(bar.hygiene - (0.01 * intensity), 0.0, 1.0)"
-    - if: "effect.elapsed_ticks > 30"
+    - modify: hygiene
+      value: "clamp(hygiene - (0.01 * intensity), 0.0, 1.0)"
+    - if: "elapsed_ticks > 30"
       then:
         - spawn_effect: "cold"
           target: "self"
@@ -1291,11 +1297,11 @@ Real examples demonstrating common patterns and use cases:
 
   on_despawn:
     - modify: is_wet
-      value: false
+      value: "false"
 
   on_interrupt:
     - modify: is_wet
-      value: false
+      value: "false"
 ```
 
 **Behavior**:
@@ -1308,7 +1314,7 @@ Real examples demonstrating common patterns and use cases:
 
 **Key Pattern**: Conditional spawning based on effect lifetime
 
-**Note**: Uses `effect.elapsed_ticks` to track how long effect has been active
+**Note**: Uses the effect local `elapsed_ticks` (bare; `effect.elapsed_ticks` refuses at compile) to track how long the effect has been active
 
 ---
 
@@ -1400,7 +1406,7 @@ An effect cannot read or write affordance state. There is no affordance-availabi
 2026-10-31) and no affordance-scoped variable path, so a pipeline that names either is refused
 at compile (`[EFFECT-COMPILE]`, at the command's line). An affordance's availability is its
 declared opening hours. An affordance-scoped effect still lives in its world and runs its
-pipelines there, reading and writing its world's agent by bare variable ids and `bar.<m>`.
+pipelines there, reading and writing its world's agent by bare variable ids (meters included).
 
 Affordance-scoped state (one row per affordance in each world, see
 [variables.md](variables.md)) is written by an action's occupancy claim
@@ -1411,28 +1417,28 @@ Affordance-scoped state (one row per affordance in each world, see
 ### Example 9: Inspired Buff (Secondary Effect Spawn)
 
 ```yaml
+# doc-guard: skip
 - id: "inspired"
   description: "Boosts mood and spawns creativity effect"
   scope: agent
   duration: 40
-  intensity: 1.0
   reapply_policy: replace
   observable: true
 
   on_spawn:
-    - modify: bar.mood
-      value: "clamp(bar.mood + 0.2, 0.0, 1.0)"
+    - modify: mood
+      value: "clamp(mood + 0.2, 0.0, 1.0)"
     - spawn_effect: "creative"
       target: "self"
       intensity: 1.5
 
   on_tick:
-    - modify: bar.mood
-      value: "clamp(bar.mood + (0.005 * intensity), 0.0, 1.0)"
+    - modify: mood
+      value: "clamp(mood + (0.005 * intensity), 0.0, 1.0)"
 
   on_despawn:
     - modify: was_recently_inspired
-      value: true
+      value: "true"
 
   on_interrupt: []
 ```
@@ -1453,6 +1459,7 @@ Affordance-scoped state (one row per affordance in each world, see
 ### Example 10: World Process (FOR_EACH over the world's agents)
 
 ```yaml
+# doc-guard: skip
 - id: "cold_snap"
   description: "A world-scale process that bites the world's agent each tick"
   scope: global
@@ -1467,8 +1474,8 @@ Affordance-scoped state (one row per affordance in each world, see
       value: "temperature - 0.1"
     - for_each: all_agents
       do:
-        - modify: bar.health
-          value: "clamp(bar.health - (0.02 * intensity), 0.0, 1.0)"
+        - modify: health
+          value: "clamp(health - (0.02 * intensity), 0.0, 1.0)"
 
   on_despawn: []
   on_interrupt: []
@@ -1524,20 +1531,20 @@ effects.yaml → EffectsConfig (Pydantic) → EffectCatalog (runtime) → Effect
 
 **Invalid Path**:
 ```
-TypeCheckError: Path 'bar.invalid' not found in schema.
-Available: ['bar.energy', 'bar.health', ...]
+TypeCheckError: Path 'invalid' not found in schema.
+Available: ['energy', 'health', ...]
 ```
 
 **Type Mismatch**:
 ```
-TypeCheckError: Type mismatch for path 'bar.energy':
+TypeCheckError: Type mismatch for path 'energy':
 expected float, got bool
 ```
 
 **Expression Syntax Error**:
 ```
 ParseError: Invalid expression syntax at position 15:
-'bar.energy +' (expected operand)
+'energy +' (expected operand)
 ```
 
 **Missing Effect Reference**:
@@ -1619,10 +1626,11 @@ cascades:
 
 ### Declared variables
 
-Effects read/write supported variables from the canonical pack-scope roster.
-The compiler supplies engine roles; authors do not declare readers or writers.
+Effects read/write supported variables from the canonical pack-scope roster. Every
+declaration states its access roles; an effect's write needs `writable_by: [engine]`.
 
 ```yaml
+# doc-guard: skip
 variables:
   version: '1.0'
   item_profiles: []
@@ -1632,7 +1640,10 @@ variables:
     type: bool
     lifetime: episode
     semantic_type: custom
+    readable_by: [engine]
+    writable_by: [engine]
     initial_value: false
+    bounds: null
     exposed_to: []
 ```
 
@@ -1683,17 +1694,20 @@ is not a promise that every effect execution context supports every scope.
 
 **Linear Scaling** (simple, predictable):
 ```yaml
-value: "bar.energy + (0.05 * intensity)"
+# doc-guard: skip
+value: "energy + (0.05 * intensity)"
 ```
 
 **Diminishing Returns** (prevents overpowering stacks):
 ```yaml
-value: "bar.energy + (0.05 * sqrt(intensity))"
+# doc-guard: skip
+value: "energy + (0.05 * sqrt(intensity))"
 ```
 
 **Threshold Effects** (discrete breakpoints):
 ```yaml
-value: "bar.energy + (0.1 if intensity > 2.0 else 0.05)"
+# doc-guard: skip
+value: "energy + where(intensity > 2.0, 0.1, 0.05)"
 ```
 
 **Avoid**: Hardcoded values that don't scale with intensity (breaks MERGE policy!)
@@ -1728,8 +1742,10 @@ value: "bar.energy + (0.1 if intensity > 2.0 else 0.05)"
 - Complex logic should be in expressions, not multiple commands
 
 **Use Clamping**:
-- Always clamp bar modifications: `clamp(value, 0.0, 1.0)`
-- Prevents out-of-range values, reduces downstream checks
+- A bounded variable (a meter) is clamped to its declared `bounds` at `clamp_and_validate`,
+  after the effects tick; a later command in the same pipeline can still read a value past
+  them. Write `clamp(value, low, high)` where that matters, for a narrower range, or on an
+  unbounded variable
 
 **Batch Related Modifications**:
 - Modify multiple bars in single effect rather than spawning multiple effects
@@ -1810,16 +1826,18 @@ value: "bar.energy + (0.1 if intensity > 2.0 else 0.05)"
 
 **Type Mismatch in Expression**:
 ```yaml
+# doc-guard: skip
 # ERROR: Boolean assigned to float path
-- modify: bar.energy  # Type: float
-  value: "bar.energy > 0.5"  # Returns: bool
+- modify: energy  # Type: float
+  value: "energy > 0.5"  # Returns: bool
 ```
-**Fix**: Ensure expression returns correct type (use ternary for conditionals)
+**Fix**: Ensure expression returns correct type (`where(energy > 0.5, 1.0, 0.0)` for a conditional value)
 
 **Path Not Found**:
 ```yaml
+# doc-guard: skip
 # ERROR: Path doesn't exist in VFS schema
-- modify: bar.mana  # If mana not defined in bars.yaml
+- modify: mana      # If no variable `mana` is declared
   value: "0.5"
 ```
 **Fix**: Add variable to VFS schema or correct path typo

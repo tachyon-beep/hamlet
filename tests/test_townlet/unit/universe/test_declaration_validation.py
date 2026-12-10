@@ -53,6 +53,7 @@ def test_affordance_scope_variable_refuses_in_a_drive_term(tmp_path):
             lifetime="episode",
             semantic_type="custom",
             exposed_to=[],
+            bounds=None,
             initial_value=1.0,
         )
     )
@@ -75,24 +76,27 @@ def test_semantics_of_loaded_declarations_do_not_recheck_transport_files(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("mismatch", "family", "code"),
+    ("mismatch", "family", "declared_by", "code"),
     [
-        ("meters", "bars", ErrorCode.METER_VOCAB_MISMATCH),
-        ("affordances", "affordances", ErrorCode.AFFORDANCE_VOCAB_MISMATCH),
+        ("meters", "bars", "variables", ErrorCode.METER_VOCAB_MISMATCH),
+        ("affordances", "affordances", "environment", ErrorCode.AFFORDANCE_VOCAB_MISMATCH),
     ],
 )
-def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, mismatch: str, family: str, code: ErrorCode) -> None:
+def test_lockstep_diagnostics_name_both_relocated_declarations(
+    tmp_path: Path, mismatch: str, family: str, declared_by: str, code: ErrorCode
+) -> None:
     raw = load_v21_configs(PACK)
     level = raw.levels[LEVEL]
     if mismatch == "meters":
-        level.bars.meters.pop()
+        # A bars meter must name a declared variable.
+        level.bars.meters.append(level.bars.meters[0].model_copy(update={"name": "ghost"}))
     elif mismatch == "affordances":
         level.affordances.affordances.pop()
 
     environment_path = tmp_path / "transport" / "vocabulary.yml"
     level_path = tmp_path / "levels" / LEVEL / "rules" / "mechanics.yml"
     source_map = SourceMap()
-    source_map.record("environment", environment_path, 4)
+    source_map.record(declared_by, environment_path, 4)
     source_map.record(f"levels/{LEVEL}/{family}", level_path, 37)
 
     with pytest.raises(CompilationError) as caught:
@@ -107,7 +111,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(tmp_path: Path, m
 @pytest.mark.parametrize(
     ("limit_name", "family", "code"),
     [
-        ("MAX_METERS", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
+        ("MAX_METERS", "variables", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_AFFORDANCES", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_CASCADES", f"levels/{LEVEL}/bars", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_VARIABLES", "variables", ErrorCode.CONFIG_LIMIT_EXCEEDED),
@@ -153,15 +157,16 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
 
 
 def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
+    from townlet.config.bars_v2_config import resolve_meters
     from townlet.universe.compilers.rewards import lower_rewards
     from townlet.universe.compilers.terminals import CompiledTerminals, lower_lethal_bounds
 
     raw = load_v21_configs(PACK)
-    raw.levels[LEVEL].drive.extrinsic[0].value = "1.0 * bar.unknown_bar"
+    raw.levels[LEVEL].drive.extrinsic[0].value = "1.0 * unknown_bar"
     origin = tmp_path / "levels" / LEVEL / "rewards" / "objective.yml"
     source_map = SourceMap()
     source_map.record(f"levels/{LEVEL}/drive:extrinsic[0].value", origin, 29)
-    terminals = CompiledTerminals(tuple(lower_lethal_bounds(raw.levels[LEVEL].bars.meters)))
+    terminals = CompiledTerminals(tuple(lower_lethal_bounds(resolve_meters(raw.levels[LEVEL].bars, raw.variables.declarations))))
 
     with pytest.raises(CompilationError) as caught:
         lower_rewards(raw, LEVEL, terminals, source_map=source_map)
@@ -204,6 +209,7 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
             "id": identifier,
             "scope": scope,
             "type": "scalar",
+            "bounds": None,
             "initial_value": 0.0,
             "lifetime": "episode",
             "semantic_type": "custom",
@@ -251,7 +257,7 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
     environment_path = config_dir / "environment.yaml"
     level_dir = config_dir / "levels" / LEVEL
     if failure == "limit":
-        family = "environment"
+        family = "variables"
         code = ErrorCode.CONFIG_LIMIT_EXCEEDED
         monkeypatch.setattr(limits, "MAX_METERS", 0)
     elif failure == "vocabulary":
@@ -259,7 +265,8 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
         code = ErrorCode.METER_VOCAB_MISMATCH
         path = level_dir / "bars.yaml"
         document = yaml.safe_load(path.read_text())
-        document["bars"]["meters"].pop()
+        # A bars meter must name a declared variable; the refusal names the variables declaration.
+        document["bars"]["meters"].append({**document["bars"]["meters"][0], "name": "ghost"})
         path.write_text(yaml.safe_dump(document, sort_keys=False))
     elif failure == "affordance_meter":
         family = "affordances"
@@ -273,14 +280,17 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
         code = ErrorCode.DRIVE_TERM
         path = level_dir / "drive.yaml"
         document = yaml.safe_load(path.read_text())
-        document["drive"]["extrinsic"][0]["value"] = "1.0 * bar.unknown_meter"
+        document["drive"]["extrinsic"][0]["value"] = "1.0 * unknown_meter"
         path.write_text(yaml.safe_dump(document, sort_keys=False))
 
     relocated_environment = config_dir / "vocabulary" / "world.yml"
     relocated_environment.parent.mkdir()
     environment_path.rename(relocated_environment)
-    if family == "environment":
-        relocated = relocated_environment
+    relocated_variables = config_dir / "state" / "meters.yml"
+    relocated_variables.parent.mkdir()
+    (config_dir / "variables.yaml").rename(relocated_variables)
+    if family == "variables":
+        relocated = relocated_variables
     else:
         relocated = level_dir / "mechanics" / "declarations.yml"
         relocated.parent.mkdir()
@@ -293,4 +303,4 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
     issue = next(issue for issue in caught.value.issues if issue.code == code)
     assert re.fullmatch(rf"{re.escape(str(relocated))}:\d+", issue.location or ""), str(caught.value)
     if failure == "vocabulary":
-        assert re.search(rf"{re.escape(str(relocated_environment))}:\d+", issue.message), issue.message
+        assert re.search(rf"{re.escape(str(relocated_variables))}:\d+", issue.message), issue.message

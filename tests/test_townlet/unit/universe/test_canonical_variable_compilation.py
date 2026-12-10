@@ -8,6 +8,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -21,7 +22,7 @@ def _declare(experiment_dir: Path, declarations: list[dict]) -> None:
             "declarations": declarations,
         }
     }
-    (experiment_dir / "variables.yaml").write_text(yaml.safe_dump(payload))
+    (experiment_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(experiment_dir, payload)))
 
 
 def _variable(identifier: str, scope: str, lifetime: str, dtype: str, **fields) -> dict:
@@ -34,6 +35,7 @@ def _variable(identifier: str, scope: str, lifetime: str, dtype: str, **fields) 
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
+        "bounds": None,
         **fields,
     }
 
@@ -75,15 +77,19 @@ def test_compiler_emits_registry_variables_from_the_same_canonical_roster(tmp_pa
     assert variables_by_id["motivation"].lifetime == "episode"
 
 
-def test_explicit_empty_catalog_compiles_without_authored_registry_state(tmp_path: Path):
+def test_a_meters_only_catalog_compiles_with_no_other_registry_state(tmp_path: Path):
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
     _declare(experiment_dir, [])
     compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
     assert compiled.compiled_vfs_profiles is not None
     assert compiled.compiled_vfs_profiles.global_profile is None
-    assert compiled.compiled_vfs_profiles.agent_profile is None
     level = compiled.get_level(PRIMARY_LEVEL_NAME)
-    # No authored state: the engine clock, then the level's meters (compiled from bars, not authored).
+    # The only authored state is the meters (stored agent variables): the agent profile holds them and nothing else.
+    agent_profile = compiled.compiled_vfs_profiles.agent_profile
+    assert agent_profile is not None
+    assert [var.name for var in agent_profile.variables] == [meter.name for meter in level.meter_metadata.meters]
+    assert all(var.ast is None for var in agent_profile.variables)
+    # The engine clock, then the level's meters.
     assert [var.id for var in level.vfs_variables] == ["tick", *(meter.name for meter in level.meter_metadata.meters)]
     assert all(var.bounds is not None for var in level.vfs_variables[1:])
 
@@ -204,7 +210,7 @@ def test_static_policy_survives_cold_and_messagepack_reload(tmp_path):
         profiles = universe.compiled_vfs_profiles
         assert profiles is not None
         assert profiles.global_profile.variables[0].readable_by == ("engine",)
-        assert profiles.agent_profile.variables[0].writable_by == ()
+        assert next(var for var in profiles.agent_profile.variables if var.name == "agent_literal").writable_by == ()
         item = profiles.item_profiles["default_item"].variables[0]
         assert item.readable_by == ("engine",)
         assert item.writable_by == ()

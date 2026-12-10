@@ -1,7 +1,7 @@
 """A value outside its domain raises only in a live world, and a composed write is checked.
 
 * A done world is frozen; an expression variable over its frozen state may land outside its
-  domain (``1.0 / delta(bar.energy)`` once energy stops moving). Only a live world's marked
+  domain (``1.0 / delta(energy)`` once energy stops moving). Only a live world's marked
   value raises, so a done world never stops the batch (S1); a done world's marked row keeps
   its current value, so it is never stored or published.
 * A write that composes into current state (``additive_delta``, ``multiplicative_modifier``,
@@ -57,6 +57,7 @@ def _variable(variable_id: str, scope: str, *, initial: float = 0.0, expression:
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial,
     }
     if expression is not None:
@@ -115,11 +116,11 @@ def _end_world_0(env, step) -> None:
 
 
 def test_a_done_worlds_marked_agent_expression_does_not_stop_the_batch(tmp_path: Path) -> None:
-    """World 0 is done and its energy frozen, so `1.0 / delta(bar.energy)` divides by zero
+    """World 0 is done and its energy frozen, so `1.0 / delta(energy)` divides by zero
     there; world 1 is live and fine. The step succeeds, world 1's value is the live one, and
     world 0's marked row keeps its current value, so the exposed value it publishes stays
     finite."""
-    inv_rate = _variable("inv_rate", "agent", expression="where(tick == 0, 1.0, 1.0 / delta(bar.energy))")
+    inv_rate = _variable("inv_rate", "agent", expression="where(tick == 0, 1.0, 1.0 / delta(energy))")
     inv_rate.update(
         readable_by=["engine", "agent"], exposed_to=["agent"], normalization={"kind": "minmax", "min": -100.0, "max": 100.0, "clip": True}
     )
@@ -158,7 +159,7 @@ def test_a_done_worlds_marked_global_expression_does_not_stop_the_batch(tmp_path
 
 
 def test_a_live_worlds_marked_expression_still_raises_naming_the_profile(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, _variable("bad", "agent", expression="where(tick == 0, 1.0, 1.0 / (bar.energy - bar.energy))"))
+    pack = _pack(tmp_path, _variable("bad", "agent", expression="where(tick == 0, 1.0, 1.0 / (energy - energy))"))
     env, step = _start(pack, ("a", "b"))
     wait = env.action_ids["WAIT"]
     with pytest.raises(ExpressionDomainError, match=r"profile bad .*worlds \(0, 1\)"):
@@ -227,7 +228,7 @@ def test_an_unwritten_rows_overflow_is_not_checked(tmp_path: Path) -> None:
     pack = _pack(
         tmp_path,
         _variable("x", "agent", initial=BIG),
-        rules=(_rule("grow", _write("x", f"{BIG}", "additive_delta"), condition="bar.energy > 2.0"),),
+        rules=(_rule("grow", _write("x", f"{BIG}", "additive_delta"), condition="energy > 2.0"),),
     )
     env, step = _start(pack, ("w0", "w1"))
     step(torch.tensor([env.action_ids["WAIT"]] * 2))

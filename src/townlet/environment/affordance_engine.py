@@ -27,9 +27,9 @@ import torch
 from townlet.config.affordances_v2_config import AffordanceParamConfig
 from townlet.effects.executor import CommandExecutor, ExecutionContext
 from townlet.effects.programs import CompiledAffordance
-from townlet.environment.action_executor import clamp_rows
 from townlet.environment.null_managers import NullItemManager
 from townlet.substrate.base import SpatialSubstrate
+from townlet.vfs.bounds import clamp_where
 from townlet.world.affordance_layout import AffordanceLayout
 
 if TYPE_CHECKING:
@@ -187,7 +187,8 @@ class AffordanceEngine:
 
         # Apply declared meter bounds to the interacting rows only. This ceiling takes
         # effect before passive depletion, unlike the end-of-transition clamp.
-        meters.copy_(clamp_rows(meters, agent_mask, *self.vfs_registry.agent_state_bounds))
+        meters.copy_(clamp_where(meters, agent_mask, *self.vfs_registry.agent_state_bounds))
+        self.vfs_registry.clamp_world_rows(agent_mask)
 
     def _compute_affordance_multiplier(self, affordance_name: str, meters: torch.Tensor, agent_mask: torch.Tensor) -> torch.Tensor:
         """Compute modulation multiplier for a given affordance based on bar values."""
@@ -277,7 +278,8 @@ class AffordanceEngine:
             )
 
         # Clamp the interacting agents' meters to their DECLARED per-meter bounds (WS-1(e)).
-        meters.copy_(clamp_rows(meters, agent_mask | completion_mask, *self.vfs_registry.agent_state_bounds))
+        meters.copy_(clamp_where(meters, agent_mask | completion_mask, *self.vfs_registry.agent_state_bounds))
+        self.vfs_registry.clamp_world_rows(agent_mask | completion_mask)
 
     def can_afford(self, affordance_name: str, meters: torch.Tensor, *, cost_mode: str = "instant") -> torch.Tensor:
         """Which agents can pay EVERY declared cost of this affordance.
@@ -289,7 +291,7 @@ class AffordanceEngine:
 
         Args:
             affordance_name: Name of the affordance.
-            meters: ``[batch_size, meter_count]`` current meter values.
+            meters: ``[batch_size, roster width]`` agent state roster; each meter at its roster column.
             cost_mode: ``"instant"`` (``costs``) or ``"per_tick"`` (``costs_per_tick``).
 
         Returns:

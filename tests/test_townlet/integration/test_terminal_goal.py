@@ -88,7 +88,10 @@ def test_terminal_world_zero_differential():
 @pytest.mark.parametrize("lowered", [False, True])
 def test_terminal_precedence(tmp_path, lowered):
     pack = shutil.copytree(PACK, tmp_path / "pack")
-    mutate(pack, "bars", lambda bars: bars["meters"][0].update(initial=3.0))
+    variables = pack / "variables.yaml"
+    doc = yaml.safe_load(variables.read_text())
+    next(v for v in doc["variables"]["declarations"] if v["id"] == "fuel").update(initial_value=3.0)
+    variables.write_text(yaml.safe_dump(doc, sort_keys=False))
     mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=lowered, lethal_max=lowered))
     universe = compile_goal(pack)
     entries = universe.get_level(LEVEL).terminal_program.entries
@@ -144,7 +147,7 @@ def test_terminal_expression_site_refusals_are_located(tmp_path, family, express
     if expression == "progress[0]":
         variables = pack / "variables.yaml"
         document = yaml.safe_load(variables.read_text())
-        document["variables"]["declarations"][0]["scope"] = "global"
+        next(d for d in document["variables"]["declarations"] if d["id"] == "progress")["scope"] = "global"
         variables.write_text(yaml.safe_dump(document))
         actions = pack / "actions.yaml"
         document = yaml.safe_load(actions.read_text())
@@ -298,7 +301,15 @@ def _add_variable(pack, fields):
     path = pack / "variables.yaml"
     doc = yaml.safe_load(path.read_text())
     doc["variables"]["declarations"].append(
-        {"readable_by": ["engine"], "writable_by": ["engine"], "type": "scalar", "lifetime": "episode", "semantic_type": "custom", **fields}
+        {
+            "readable_by": ["engine"],
+            "writable_by": ["engine"],
+            "type": "scalar",
+            "lifetime": "episode",
+            "semantic_type": "custom",
+            "bounds": None,
+            **fields,
+        }
     )
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
@@ -462,10 +473,6 @@ def test_nonfinite_reward_on_nonfiring_lane_never_reaches_the_ledger(tmp_path):
 def test_zero_meter_terminal_level_compiles(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     mutate(pack, "bars", lambda bars: bars["meters"].clear())
-    environment = pack / "environment.yaml"
-    doc = yaml.safe_load(environment.read_text())
-    doc["environment"]["meters"] = []
-    environment.write_text(yaml.safe_dump(doc))
     mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
     mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
     mutate(pack, "drive", lambda drive: terminal_term(drive, "goal").update(value="1.0"))

@@ -6,7 +6,7 @@ drive:
   - id: alive
     kind: step
     when: 'true'
-    value: '0.01 + 0.5 * bar.comfort'
+    value: '0.01 + 0.5 * comfort'
   shaping:
   - id: approach_hearth
     kind: step

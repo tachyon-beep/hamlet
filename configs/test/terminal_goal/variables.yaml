@@ -3,21 +3,26 @@ variables:
   item_profiles:
   - default_item
   declarations:
-  - id: progress
-    readable_by:
-    - engine
-    - agent
-    writable_by:
-    - engine
+  - id: fuel
+    readable_by: [engine, agent]
+    writable_by: [engine]
     scope: agent
     type: scalar
     lifetime: episode
     semantic_type: custom
-    exposed_to:
-    - agent
+    exposed_to: [agent]
+    initial_value: 4.0
+    bounds: [0.0, 10.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 10.0}
+    description: Fuel
+  - id: progress
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
     initial_value: 0.0
-    normalization:
-      kind: minmax
-      min: 0.0
-      max: 3.0
-      clip: true
+    normalization: {kind: minmax, min: 0.0, max: 3.0, clip: true}
+    bounds: null

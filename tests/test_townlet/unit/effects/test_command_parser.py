@@ -7,11 +7,11 @@ from townlet.effects.schema import CommandNode, CommandType
 
 def test_command_node_modify():
     """CommandNode for modify command."""
-    node = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="bar.energy + 0.05")
+    node = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="energy + 0.05")
 
     assert node.type == CommandType.MODIFY
-    assert node.path == "bar.energy"
-    assert node.value_expr == "bar.energy + 0.05"
+    assert node.path == "energy"
+    assert node.value_expr == "energy + 0.05"
 
 
 def test_command_node_spawn_effect():
@@ -28,27 +28,27 @@ def test_command_node_if():
     """CommandNode for if command with nested then/else."""
     node = CommandNode(
         type=CommandType.IF,
-        condition_expr="bar.energy < 0.2",
+        condition_expr="energy < 0.2",
         then_commands=[CommandNode(type=CommandType.MODIFY, path="is_crisis", value_expr="true")],
         else_commands=[CommandNode(type=CommandType.MODIFY, path="is_crisis", value_expr="false")],
     )
 
     assert node.type == CommandType.IF
-    assert node.condition_expr == "bar.energy < 0.2"
+    assert node.condition_expr == "energy < 0.2"
     assert len(node.then_commands) == 1
     assert len(node.else_commands) == 1
 
 
 def test_parser_modify_command():
     """Parser converts modify CommandConfig to CommandNode."""
-    config = CommandConfig(modify="bar.energy", value="bar.energy + 0.05")
+    config = CommandConfig(modify="energy", value="energy + 0.05")
 
     parser = CommandParser()
     node = parser.parse_command(config)
 
     assert node.type == CommandType.MODIFY
-    assert node.path == "bar.energy"
-    assert node.value_expr == "bar.energy + 0.05"
+    assert node.path == "energy"
+    assert node.value_expr == "energy + 0.05"
 
 
 def test_parser_spawn_effect_command():
@@ -70,7 +70,7 @@ def test_parser_if_command():
 
     config = CommandConfig.model_validate(
         {
-            "if": "bar.energy < 0.2",
+            "if": "energy < 0.2",
             "then": [{"modify": "is_crisis", "value": "true"}],
             "else": [{"modify": "is_crisis", "value": "false"}],
         }
@@ -80,7 +80,7 @@ def test_parser_if_command():
     node = parser.parse_command(config)
 
     assert node.type == CommandType.IF
-    assert node.condition_expr == "bar.energy < 0.2"
+    assert node.condition_expr == "energy < 0.2"
     assert len(node.then_commands) == 1
     assert node.then_commands[0].type == CommandType.MODIFY
     assert len(node.else_commands) == 1
@@ -102,7 +102,7 @@ def test_parser_spawn_item_command():
 
 
 def test_parser_for_each_all_agents_is_a_resolver_collection():
-    config = CommandConfig.model_validate({"for_each": "all_agents", "do": [{"modify": "bar.health", "value": "bar.health"}]})
+    config = CommandConfig.model_validate({"for_each": "all_agents", "do": [{"modify": "health", "value": "health"}]})
 
     node = CommandParser().parse_command(config)
 
@@ -146,7 +146,7 @@ def test_parser_for_each_command():
 def test_parser_switch_command():
     """Parser converts switch CommandConfig to CommandNode."""
     config = CommandConfig(
-        switch="bar.energy",
+        switch="energy",
         cases=[
             {"when": "energy < 0.2", "do": [CommandConfig(modify="state", value="'critical'")]},
             {"when": "energy < 0.5", "do": [CommandConfig(modify="state", value="'low'")]},
@@ -158,7 +158,7 @@ def test_parser_switch_command():
     node = parser.parse_command(config)
 
     assert node.type == CommandType.SWITCH
-    assert node.switch_expr == "bar.energy"
+    assert node.switch_expr == "energy"
     assert len(node.cases) == 2
     assert node.cases[0][0] == "energy < 0.2"  # when expression
     assert len(node.cases[0][1]) == 1  # do commands
@@ -170,8 +170,8 @@ def test_parser_parallel_command():
     config = CommandConfig.model_validate(
         {
             "parallel": [
-                {"modify": "bar.energy", "value": "bar.energy + 0.1"},
-                {"modify": "bar.mood", "value": "bar.mood + 0.05"},
+                {"modify": "energy", "value": "energy + 0.1"},
+                {"modify": "mood", "value": "mood + 0.05"},
             ]
         }
     )
@@ -187,7 +187,7 @@ def test_parser_parallel_command():
 
 def test_parser_delay_command():
     """Parser converts delay CommandConfig to CommandNode."""
-    config = CommandConfig.model_validate({"delay": "10", "do": [{"modify": "bar.energy", "value": "bar.energy + 0.5"}]})
+    config = CommandConfig.model_validate({"delay": "10", "do": [{"modify": "energy", "value": "energy + 0.5"}]})
 
     parser = CommandParser()
     node = parser.parse_command(config)
@@ -234,8 +234,8 @@ def test_parser_spawn_effect_expression_target():
 def test_parser_parse_commands_list():
     """Parser handles list of commands."""
     configs = [
-        CommandConfig(modify="bar.energy", value="bar.energy + 0.1"),
-        CommandConfig(modify="bar.mood", value="bar.mood + 0.05"),
+        CommandConfig(modify="energy", value="energy + 0.1"),
+        CommandConfig(modify="mood", value="mood + 0.05"),
     ]
 
     parser = CommandParser()

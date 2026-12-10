@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -18,17 +19,8 @@ def _compile(config_dir: Path):
 
 
 def _write_variables(config_dir: Path, declarations: list[dict]) -> None:
-    (config_dir / "variables.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "variables": {
-                    "version": "1.0",
-                    "item_profiles": ["default_item"],
-                    "declarations": declarations,
-                }
-            }
-        )
-    )
+    payload = {"variables": {"version": "1.0", "item_profiles": ["default_item"], "declarations": declarations}}
+    (config_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(config_dir, payload), sort_keys=False))
 
 
 def _variable(identifier: str, scope: str = "global", **fields) -> dict:
@@ -41,6 +33,7 @@ def _variable(identifier: str, scope: str = "global", **fields) -> dict:
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
         **fields,
     }

@@ -15,15 +15,15 @@ def _make_modify(path: str, value_expr: str) -> CommandNode:
 
 def test_switch_executes_matching_case():
     """Switch executes first matching equality case."""
-    # switch 1 -> case 1 triggers, sets bar.energy to 5
+    # switch 1 -> case 1 triggers, sets energy to 5
     switch_node = CommandNode(
         type=CommandType.SWITCH,
         switch_expr="1",
-        cases=[("1", [_make_modify("bar.energy", "5.0")])],
-        default_commands=[_make_modify("bar.energy", "9.0")],
+        cases=[("1", [_make_modify("energy", "5.0")])],
+        default_commands=[_make_modify("energy", "9.0")],
     )
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(switch_node)
 
@@ -40,11 +40,11 @@ def test_switch_executes_default_when_no_match():
     switch_node = CommandNode(
         type=CommandType.SWITCH,
         switch_expr="3",
-        cases=[("1", [_make_modify("bar.energy", "1.0")]), ("2", [_make_modify("bar.energy", "2.0")])],
-        default_commands=[_make_modify("bar.energy", "7.0")],
+        cases=[("1", [_make_modify("energy", "1.0")]), ("2", [_make_modify("energy", "2.0")])],
+        default_commands=[_make_modify("energy", "7.0")],
     )
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(switch_node)
 

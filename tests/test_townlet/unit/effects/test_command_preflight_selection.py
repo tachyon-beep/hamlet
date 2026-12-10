@@ -19,11 +19,11 @@ def _random_loop(body: list[CommandNode]) -> CommandNode:
 
 
 def _energy_write() -> CommandNode:
-    return CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="9.0")
+    return CommandNode(type=CommandType.MODIFY, path="energy", value_expr="9.0")
 
 
 def test_stochastic_loop_selects_once_and_reuses_the_exact_context() -> None:
-    command = command_compiler({"bar.energy": "float"}).compile_command(_random_loop([_energy_write()]))
+    command = command_compiler({"energy": "float"}).compile_command(_random_loop([_energy_write()]))
     executor = CommandExecutor()
     reference = torch.Generator().manual_seed(1)
     selected = int((torch.rand((), generator=reference) * 1).item())
@@ -47,7 +47,7 @@ def test_stochastic_loop_selects_once_and_reuses_the_exact_context() -> None:
 
 
 def test_loop_nested_under_compounds_evaluates_collection_once() -> None:
-    command = command_compiler({"bar.energy": "float"}).compile_command(
+    command = command_compiler({"energy": "float"}).compile_command(
         CommandNode(
             type=CommandType.PARALLEL,
             parallel_commands=[
@@ -73,7 +73,7 @@ def test_unselected_branch_does_not_evaluate_stochastic_loop(kind: str) -> None:
         command = CommandNode(type=CommandType.IF, condition_expr="0 > 1", then_commands=[loop], else_commands=[])
     else:
         command = CommandNode(type=CommandType.SWITCH, switch_expr="0", cases=[("1", [loop])], default_commands=[])
-    command = command_compiler({"bar.energy": "float"}).compile_command(command)
+    command = command_compiler({"energy": "float"}).compile_command(command)
     torch.manual_seed(1)
     before_rng = torch.get_rng_state().clone()
     context = ExecutionContext(target_index=0, vfs_registry=meter_registry({"energy": torch.full((2,), 3.0)})[0])
@@ -87,6 +87,7 @@ def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
         {"energy": torch.full((2,), 3.0)},
         variables=[
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="selector",
                 scope="global",
@@ -98,7 +99,7 @@ def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
             )
         ],
     )
-    command = command_compiler({"selector": "float", "bar.energy": "float"}).compile_command(
+    command = command_compiler({"selector": "float", "energy": "float"}).compile_command(
         CommandNode(
             type=CommandType.PARALLEL,
             parallel_commands=[
@@ -119,6 +120,7 @@ def test_denied_stochastic_loop_body_precedes_compound_mutation_and_rng() -> Non
         {"energy": torch.full((2,), 3.0)},
         variables=[
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="constant",
                 scope="agent",
@@ -130,11 +132,11 @@ def test_denied_stochastic_loop_body_precedes_compound_mutation_and_rng() -> Non
             )
         ],
     )
-    command = command_compiler({"bar.energy": "float", "constant": "float"}).compile_command(
+    command = command_compiler({"energy": "float", "constant": "float"}).compile_command(
         CommandNode(
             type=CommandType.PARALLEL,
             parallel_commands=[
-                CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="9.0"),
+                CommandNode(type=CommandType.MODIFY, path="energy", value_expr="9.0"),
                 _random_loop([CommandNode(type=CommandType.MODIFY, path="constant", value_expr="2.0")]),
             ],
         )
@@ -156,6 +158,7 @@ def test_inventory_profile_denial_precedes_first_selected_item_mutation() -> Non
             profile_name=profile,
             variables=[
                 CompiledVariable(
+                    bounds=None,
                     name="charge",
                     type="float",
                     exposed_to=(),

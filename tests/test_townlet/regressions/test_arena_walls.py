@@ -9,6 +9,7 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.meter_registry import env_field
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from tests.test_townlet.regressions.test_arena_placement import EFFECTS_LEVEL, _compile, _refuses_at
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
@@ -307,7 +308,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
     assert "grid_extent" not in recorded
     assert recorded["substrate"]["sizes"] == [7, 3]
     assert recorded["substrate"]["blocked"] == [[3, 0], [3, 2]]
-    assert recorded["meter_names"] == ["energy", "health", "money"]
+    assert recorded["state_names"] == ["energy", "health", "money"]
     assert replay.get_total_steps() > 0
     assert all(tuple(step["position"]) not in {(3, 0), (3, 2)} for step in replay.steps)
 
@@ -608,7 +609,7 @@ def test_reordered_bars_keep_recorded_values_under_compiled_meter_names(tmp_path
     with edit(level_dir / "bars.yaml") as doc:
         meters = doc["bars"]["meters"]
         meters[0], meters[2] = meters[2], meters[0]
-        meters[2]["initial"] = 0.625
+    edit_meter_variable(pack, meters[2]["name"], initial_value=0.625)
     with edit(level_dir / "run.yaml") as doc:
         doc["run"]["envelope"]["recording"] = recording_config().model_dump(mode="json")
     monkeypatch.chdir(tmp_path)
@@ -621,7 +622,7 @@ def test_reordered_bars_keep_recorded_values_under_compiled_meter_names(tmp_path
 
     replay = ReplayManager(db, recordings, run_id=run_id, lane=0)
     assert replay.load_episode(0)
-    assert dict(zip(replay.get_metadata()["meter_names"], replay.steps[0]["meters"], strict=True)) == {
+    assert dict(zip(replay.get_metadata()["state_names"], replay.steps[0]["state"], strict=True)) == {
         "energy": 0.625,
         "health": 1.0,
         "money": 0.0,

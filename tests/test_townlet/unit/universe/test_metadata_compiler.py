@@ -10,10 +10,8 @@ import dataclasses
 import pytest
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
-from townlet.config.bars_v2_config import BarsV2Config
-from townlet.config.bars_v2_config import MeterConfig as BarMeterConfig
-from townlet.config.environment_config import EnvironmentConfig, EnvironmentConfigRoot
-from townlet.config.environment_config import MeterConfig as EnvMeterConfig
+from townlet.config.bars_v2_config import MeterDepletionConfig, MeterRecoveryConfig, ResolvedMeter
+from townlet.config.variables_config import VariableDeclaration, VariablesConfig
 from townlet.universe.compilers.metadata import MetadataCompiler
 from townlet.universe.dto import AffordanceInfo, MeterInfo
 
@@ -52,17 +50,21 @@ def test_affordance_metadata_does_not_depend_on_what_the_currency_meter_is_calle
     assert as_money == as_credits
 
 
-def _environment(*names: str) -> EnvironmentConfig:
-    meters = [EnvMeterConfig.model_construct(name=name, description=f"{name} meter") for name in names]
-    return EnvironmentConfig.model_construct(environment=EnvironmentConfigRoot.model_construct(meters=meters))
+def _meters(**initials: float) -> list[ResolvedMeter]:
+    depletion = MeterDepletionConfig(passive=0.0, move=0.0, interact=0.0)
+    recovery = MeterRecoveryConfig(natural=0.0)
+    return [
+        ResolvedMeter(name, value, 0.0, 1.0, depletion, recovery, lethal_min=False, lethal_max=False) for name, value in initials.items()
+    ]
 
 
-def _bars(**initials: float) -> BarsV2Config:
-    return BarsV2Config.model_construct(meters=[BarMeterConfig.model_construct(name=n, initial=v) for n, v in initials.items()])
+def _variables(*names: str) -> VariablesConfig:
+    declarations = [VariableDeclaration.model_construct(id=name, profile=None, description=f"{name} meter") for name in names]
+    return VariablesConfig.model_construct(declarations=declarations)
 
 
-def test_meter_metadata_takes_initial_value_from_the_declared_bar() -> None:
-    metadata = _metadata_compiler().build_meter_metadata(_environment("energy", "health"), _bars(health=0.5, energy=0.9))
+def test_meter_metadata_takes_initial_value_and_description_from_the_declared_variable() -> None:
+    metadata = _metadata_compiler().build_meter_metadata(_meters(energy=0.9, health=0.5), _variables("health", "energy"))
 
     assert metadata.meters == (
         MeterInfo(name="energy", index=0, initial_value=0.9, description="energy meter"),
@@ -70,6 +72,6 @@ def test_meter_metadata_takes_initial_value_from_the_declared_bar() -> None:
     )
 
 
-def test_meter_metadata_has_no_silent_initial_fallback() -> None:
+def test_meter_metadata_has_no_silent_description_fallback() -> None:
     with pytest.raises(KeyError, match="health"):
-        _metadata_compiler().build_meter_metadata(_environment("energy", "health"), _bars(energy=0.9))
+        _metadata_compiler().build_meter_metadata(_meters(energy=0.9, health=0.5), _variables("energy"))

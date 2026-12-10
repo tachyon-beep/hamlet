@@ -36,7 +36,7 @@ class TestVariableMeterVFSIntegration:
         assert compiled.metadata.observation_dim > 0
 
         # Environment should agree with compiled universe
-        assert task001_env_4meter.vfs_registry.agent_state().shape[1] == 4
+        assert task001_env_4meter.vfs_registry.agent_state().shape[1] == len(task001_env_4meter.vfs_registry.agent_state_names)
         assert len(task001_env_4meter.meter_name_to_index) == 4
         assert task001_env_4meter.observation_dim == compiled.metadata.observation_dim
 
@@ -55,7 +55,7 @@ class TestVariableMeterVFSIntegration:
         assert compiled.metadata.meter_count == 12
         assert compiled.metadata.observation_dim > 0
 
-        assert task001_env_12meter.vfs_registry.agent_state().shape[1] == 12
+        assert task001_env_12meter.vfs_registry.agent_state().shape[1] == len(task001_env_12meter.vfs_registry.agent_state_names)
         assert len(task001_env_12meter.meter_name_to_index) == 12
         assert task001_env_12meter.observation_dim == compiled.metadata.observation_dim
 

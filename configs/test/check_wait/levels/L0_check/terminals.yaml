@@ -1,5 +1,5 @@
 terminals:
   conditions:
   - id: impossible
-    when: bar.fuel < 0.0
+    when: fuel < 0.0
     outcome: success

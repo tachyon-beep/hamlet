@@ -58,6 +58,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type == "bool" else 0.0,
     }
     declaration.update(extra)
@@ -138,12 +139,12 @@ def _cash_pack(tmp_path: Path, *, rich: str = "cash > 0.5", rules: list[dict] | 
 
 
 def test_r11a_bar_money_condition_sees_rich_on_the_same_tick_for_both_lifetimes(tmp_path: Path) -> None:
-    """r11(a) verbatim: `rich: bar.money > 0.1`, money 0.5 throughout; the tick-lifetime write never hit (F10)."""
+    """r11(a) verbatim: `rich: money > 0.1`, money 0.5 throughout; the tick-lifetime write never hit (F10)."""
     pack = _pack(
         tmp_path,
         declarations=[
-            _decl("rich", type="bool", lifetime="tick", expression="bar.money > 0.1"),
-            _decl("rich_ep", type="bool", lifetime="episode", expression="bar.money > 0.1"),
+            _decl("rich", type="bool", lifetime="tick", expression="money > 0.1"),
+            _decl("rich_ep", type="bool", lifetime="episode", expression="money > 0.1"),
             _decl("hits_tick_lifetime"),
             _decl("hits_episode_lifetime"),
         ],
@@ -273,6 +274,7 @@ _PARSER = ExpressionParser()
 
 def _variable_def(var_id: str, *, var_type: str = "scalar", lifetime: str = "episode") -> VariableDef:
     return VariableDef(
+        computed=False,
         bounds=None,
         id=var_id,
         scope="agent",
@@ -286,6 +288,7 @@ def _variable_def(var_id: str, *, var_type: str = "scalar", lifetime: str = "epi
 
 def _compiled(var_id: str, expression: str | None, *, var_type: str = "scalar", lifetime: str = "episode") -> CompiledVariable:
     return CompiledVariable(
+        bounds=None,
         name=var_id,
         type="float" if var_type == "scalar" else var_type,
         exposed_to=(),
@@ -298,7 +301,7 @@ def _compiled(var_id: str, expression: str | None, *, var_type: str = "scalar", 
 
 
 def _history_targets(lagged_lifetime: str) -> dict:
-    """`lagged: lag(bar.energy, 1)` (context-bound) and `dropping: lagged > bar.energy` (pure, reads it)."""
+    """`lagged: lag(energy, 1)` (context-bound) and `dropping: lagged > energy` (pure, reads it)."""
     variables = [
         _variable_def("lagged", lifetime=lagged_lifetime),
         _variable_def("dropping", var_type="bool"),
@@ -307,12 +310,12 @@ def _history_targets(lagged_lifetime: str) -> dict:
     profile = CompiledGlobalProfile(
         variables=[
             _compiled("state", None),
-            _compiled("lagged", "lag(bar.energy, 1)", lifetime=lagged_lifetime),
-            _compiled("dropping", "lagged > bar.energy", var_type="bool"),
+            _compiled("lagged", "lag(energy, 1)", lifetime=lagged_lifetime),
+            _compiled("dropping", "lagged > energy", var_type="bool"),
         ],
         dependencies={"state": (), "lagged": (), "dropping": ("lagged",)},
     )
-    return vtc_write_targets(variables, ["energy"], (None, profile))
+    return vtc_write_targets(variables, (None, profile))
 
 
 class _Action:
@@ -335,7 +338,7 @@ def test_episode_history_expression_is_read_stored_not_inlined() -> None:
     # A pure expression over it inlines, and keeps the stored read of the history operand.
     (nested,) = compile_vtc_action_writes([_action_write("dropping")], targets).writes
     assert nested.condition_ast is not None
-    assert read_paths(nested.condition_ast) == frozenset({"lagged", "bar.energy"})
+    assert read_paths(nested.condition_ast) == frozenset({"lagged", "energy"})
 
 
 @pytest.mark.parametrize("condition", ["lagged > 0.5", "dropping"])
@@ -363,14 +366,14 @@ def test_tick_history_expression_read_by_a_rule_refuses() -> None:
 def test_write_calling_a_history_operator_directly_refuses() -> None:
     """A transition write evaluates without temporal history; it names the quantity as a variable instead."""
     with pytest.raises(VTCWriteRefusalError, match="calls 'lag'"):
-        compile_vtc_action_writes([_action_write("lag(bar.energy, 1) > 0.5")], _history_targets("episode"))
+        compile_vtc_action_writes([_action_write("lag(energy, 1) > 0.5")], _history_targets("episode"))
 
 
 def test_tick_lifetime_history_read_refuses_at_compile_with_file_line(tmp_path: Path) -> None:
     """End to end: the profile compiler admits `lag` (WP14); a write reading a tick-lifetime one is located."""
     pack = _pack(
         tmp_path,
-        declarations=[_decl("lagged", lifetime="tick", expression="lag(bar.money, 1)"), _decl("hits")],
+        declarations=[_decl("lagged", lifetime="tick", expression="lag(money, 1)"), _decl("hits")],
         writes=[_write("hits", "1.0", condition="lagged > 0.1")],
     )
     with pytest.raises(CompilationError) as excinfo:
@@ -384,7 +387,7 @@ def test_episode_lifetime_history_read_compiles_and_reads_storage(tmp_path: Path
     """The episode-lifetime twin compiles; the write keeps a stored read of `lagged` and runs."""
     pack = _pack(
         tmp_path,
-        declarations=[_decl("lagged", lifetime="episode", expression="lag(bar.money, 1)"), _decl("hits")],
+        declarations=[_decl("lagged", lifetime="episode", expression="lag(money, 1)"), _decl("hits")],
         writes=[_write("hits", "1.0", condition="lagged > 0.1")],
     )
     universe = _compile(pack)
@@ -410,7 +413,7 @@ def _ref_targets() -> dict:
         _variable_def("held", var_type="item_ref"),
         _variable_def("state"),
     ]
-    return vtc_write_targets(variables, ["energy"], ())
+    return vtc_write_targets(variables, ())
 
 
 def _ref_action(variable_id: str, expression: str) -> _Action:

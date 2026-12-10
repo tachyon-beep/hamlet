@@ -6,7 +6,7 @@ drive:
   - id: alive
     kind: step
     when: 'true'
-    value: '1.0 * bar.energy * bar.health'  # health is pinned at 1.0 in this level
+    value: '1.0 * energy * health'  # health is pinned at 1.0 in this level
   shaping: []
   intrinsic:
     strategy: adaptive_rnd

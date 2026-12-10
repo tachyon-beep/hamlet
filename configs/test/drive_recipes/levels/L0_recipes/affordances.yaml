@@ -8,8 +8,8 @@ affordances:
       costs_per_tick: {}
       interactions:
         on_start:
-          - modify: "bar.energy"
-            value: "bar.energy + 0.05"
+          - modify: "energy"
+            value: "energy + 0.05"
         per_tick: []
         on_completion: []
       available_when: "true"
@@ -37,8 +37,8 @@ affordances:
       costs_per_tick: {}
       interactions:
         on_start:
-          - modify: "bar.money"
-            value: "bar.money + 1.0"
+          - modify: "money"
+            value: "money + 1.0"
         per_tick: []
         on_completion: []
       available_when: "true"

@@ -4,5 +4,5 @@ terminals:
     when: progress >= 3.0
     outcome: success
   - id: out_of_fuel
-    when: bar.fuel <= 0.0
+    when: fuel <= 0.0
     outcome: failure

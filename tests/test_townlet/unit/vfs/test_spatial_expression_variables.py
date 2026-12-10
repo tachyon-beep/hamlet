@@ -39,6 +39,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type_ == "bool" else 0.0,
     }
     declaration.update(extra)
@@ -244,8 +245,8 @@ def test_an_agent_expression_over_world_state_only_refuses_and_names_scope_globa
 
 
 def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: Path) -> None:
-    """`mean(bar.energy, 0.5)` is each agent's mean; the runtime broadcasts, so the proof joins."""
-    universe = _compile(_pack(tmp_path, [_decl("half", expression="mean(bar.energy, 0.5)")]))
+    """`mean(energy, 0.5)` is each agent's mean; the runtime broadcasts, so the proof joins."""
+    universe = _compile(_pack(tmp_path, [_decl("half", expression="mean(energy, 0.5)")]))
     env, observation, advance = _episode(universe)
     assert torch.allclose(_reg(env, "half"), (env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] + 0.5) / 2.0)
 
@@ -281,7 +282,7 @@ def test_a_rule_reads_interaction_and_fraction_variables_by_their_stored_values(
             tmp_path,
             [
                 _decl("cooking", type_="bool", expression='interacted("COOK")'),
-                _decl("wealth", expression="fraction(bar.money)"),
+                _decl("wealth", expression="fraction(money)"),
                 _decl("saw_cooking", type_="bool"),
                 _decl("saw_wealth"),
             ],

@@ -10,6 +10,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -29,7 +30,7 @@ def authored_pack(tmp_path_factory):
         "drive",
         lambda config: config["shaping"].append({"id": "completed_bed", "kind": "step", "when": 'completed("Bed")', "value": "0.25"}),
     )
-    edit("levels/L0/bars.yaml", "bars", lambda config: next(m for m in config["meters"] if m["name"] == "money").update(initial=1.0))
+    edit_meter_variable(pack, "money", initial_value=1.0)
     edit("levels/L0/affordances.yaml", "affordances", lambda config: config["affordances"][0].update(costs={"money": 0.25}))
     return pack
 
@@ -92,7 +93,7 @@ def test_terminal_causing_interaction_records_and_freezes_its_world(authored_pac
     shutil.copytree(authored_pack, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "levels/L0/affordances.yaml"
     document = yaml.safe_load(path.read_text())
-    document["affordances"]["affordances"][0]["interactions"]["on_start"].append({"modify": "bar.health", "value": "bar.health - 1.0"})
+    document["affordances"]["affordances"][0]["interactions"]["on_start"].append({"modify": "health", "value": "health - 1.0"})
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
     env, step = start_vector_action_episode(universe, level="L0", worlds=("finish", "keep-going"))

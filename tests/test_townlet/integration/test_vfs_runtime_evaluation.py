@@ -123,7 +123,7 @@ def test_vfs_expressions_access_bars(tmp_path):
                 when="true",
                 writes=[
                     dict(
-                        variable_id="bar.energy",
+                        variable_id="energy",
                         expression=str(value),
                         condition=None,
                         composition="overwrite",

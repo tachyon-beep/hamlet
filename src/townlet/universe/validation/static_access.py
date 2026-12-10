@@ -140,8 +140,8 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
 
     def check_path(path: str, origin: str, item_profile: str | None, bindings: EntityBindings) -> None:
         reference = parse_reference(path)
-        if reference is None or reference.kind == ReferenceKind.METER:
-            return  # A non-spelling refuses when the pipeline compiles; a meter is no registry variable.
+        if reference is None:
+            return  # A non-spelling refuses when the pipeline compiles.
         if reference.kind == ReferenceKind.NAME:
             check_authored(registry.get(reference.name), origin)
         elif item_profile is not None and bindings.target_kind != "item":

@@ -59,7 +59,7 @@ class TypeChecker(ASTVisitor):
 
         Args:
             schema: Type information for variables and paths
-                   Example: {"energy": "float", "target.bar.health": "float"}
+                   Example: {"energy": "float", "health": "float"}
         """
         self.schema = schema
         self._inferred: dict[int, str | None] = {}
@@ -195,75 +195,7 @@ class TypeChecker(ASTVisitor):
         if path_str in self.schema:
             return self.schema[path_str]
 
-        # Handle reference traversal for vfs.*, self.vfs.*, and target.vfs.* roots.
-        resolved = self._resolve_reference_path(list(node.segments))
-        if resolved is not None:
-            return resolved
-
         raise TypeCheckError(f"Path '{path_str}' not found in schema. Available paths: {list(self.schema.keys())}")
-
-    def _resolve_reference_path(self, segments: list[str]) -> str | None:
-        """Resolve reference traversals recursively from vfs./target.vfs./self.vfs. roots."""
-        if len(segments) < 2:
-            return None
-
-        # Drop explicit ref markers to mirror runtime resolver
-        segments = [s for s in segments if s != "ref"]
-
-        # Normalize starting prefix and strip root tokens
-        prefix: str | None = None
-        remaining = segments
-        if remaining[0] in {"target", "self"}:
-            if len(remaining) < 3 or remaining[1] != "vfs":
-                return None
-            prefix = remaining[0]
-            remaining = remaining[1:]
-        elif remaining[0] != "vfs":
-            return None
-
-        def resolve(current_prefix: str | None, segs: list[str]) -> str:
-            if len(segs) < 2 or segs[0] != "vfs":
-                raise TypeCheckError(f"Invalid reference traversal starting at '{'.'.join(segs)}'")
-
-            ref_name = segs[1]
-            key_prefix = f"{current_prefix}." if current_prefix else ""
-            key = f"{key_prefix}vfs.{ref_name}"
-            ref_type = self.schema.get(key)
-            if ref_type is None:
-                raise TypeCheckError(f"Reference traversal requires schema entry for '{key}'")
-
-            tail = segs[2:]
-
-            # Reference hop
-            if ref_type in {"agent_ref", "item_ref"}:
-                if not tail:
-                    raise TypeCheckError(f"Reference '{ref_name}' must be followed by '.vfs.<name>' or '.bar.<name>'")
-                hop_kind, *rest = tail
-                next_prefix = "target" if ref_type == "agent_ref" else "self"
-
-                if hop_kind == "bar":
-                    if not rest:
-                        raise TypeCheckError("Reference traversal missing bar name")
-                    bar_key = f"{next_prefix}.bar.{'.'.join(rest)}"
-                    inferred = self.schema.get(bar_key)
-                    if inferred is None:
-                        raise TypeCheckError(
-                            f"Path '{'.'.join(segments)}' not found in schema after reference resolution. Checked '{bar_key}'."
-                        )
-                    return inferred
-
-                if hop_kind != "vfs":
-                    raise TypeCheckError(f"Invalid reference traversal segment '{hop_kind}'. Expected 'vfs' or 'bar' after reference.")
-
-                # Recurse into next reference chain
-                return resolve(next_prefix, ["vfs", *rest])
-
-            # Non-reference leaf
-            if tail:
-                raise TypeCheckError(f"Cannot traverse beyond non-reference variable '{ref_name}' (path '{'.'.join(segments)}').")
-            return ref_type
-
-        return resolve(prefix, remaining)
 
     def visit_binary_op(self, node: BinaryOp) -> str:
         return binary_type(node.op, self._child_type(node.left), self._child_type(node.right))

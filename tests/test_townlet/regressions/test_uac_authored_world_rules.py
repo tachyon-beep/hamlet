@@ -18,6 +18,7 @@ from tests.test_townlet.helpers.manual_episode import (
     walk_to_affordances,
     walk_to_positions,
 )
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -55,8 +56,8 @@ def action_pair(env, actor: str, control: str) -> torch.Tensor:
 def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path, cached: bool) -> None:
     with edit(pack / "items.yaml") as catalog:
         apple = next(item for item in catalog["items"]["item_types"] if item["id"] == "apple")
-        apple["interactions"]["on_pickup"] = [{"modify": "bar.money", "value": "bar.money + 2.0"}]
-        apple["interactions"]["on_drop"] = [{"modify": "bar.money", "value": "bar.money + 3.0"}]
+        apple["interactions"]["on_pickup"] = [{"modify": "money", "value": "money + 2.0"}]
+        apple["interactions"]["on_drop"] = [{"modify": "money", "value": "money + 3.0"}]
     with edit(pack / "levels" / LEVEL / "items.yaml") as appearance:
         appearance["items_appearance"]["items"] = [
             {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "fixed", "fixed_positions": [[1, 1]]}, "schedule": None}
@@ -79,7 +80,7 @@ def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path,
 
 
 @pytest.mark.parametrize("base", [0.25, 0.0])
-@pytest.mark.parametrize("formula", ["{base!r} * bar.health", "{base!r}"], ids=["product", "constant"])
+@pytest.mark.parametrize("formula", ["{base!r} * health", "{base!r}"], ids=["product", "constant"])
 def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, formula: str) -> None:
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         drive = doc["drive"]
@@ -97,8 +98,8 @@ def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, form
 def test_authored_recovery_changes_meter_and_published_value(pack: Path, natural: float) -> None:
     with edit(pack / "levels" / LEVEL / "bars.yaml") as doc:
         health = next(meter for meter in doc["bars"]["meters"] if meter["name"] == "health")
-        health["initial"] = 0.5
         health["recovery"]["natural"] = natural
+    edit_meter_variable(pack, "health", initial_value=0.5)
 
     env, step = episode(pack)
     result = step(action_pair(env, "WAIT", "WAIT"))
@@ -115,16 +116,17 @@ def test_authored_recovery_changes_meter_and_published_value(pack: Path, natural
 
 @pytest.mark.parametrize("ceiling", [1.0, 100.0])
 def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceiling: float) -> None:
-    with edit(pack / "levels" / LEVEL / "bars.yaml") as doc:
-        money = next(meter for meter in doc["bars"]["meters"] if meter["name"] == "money")
-        money["bounds"]["max"] = ceiling
-        money["initial"] = 0.125 * ceiling
+    edit_meter_variable(
+        pack,
+        "money",
+        bounds=[0.0, ceiling],
+        initial_value=0.125 * ceiling,
+        normalization={"kind": "minmax", "clip": True, "min": 0.0, "max": ceiling},
+    )
     with edit(pack / "levels" / LEVEL / "drive.yaml") as doc:
         drive = doc["drive"]
         drive["shaping"] = []
-        drive["extrinsic"] = [
-            {"id": "alive", "kind": "step", "when": "true", "value": "1.0 * where(fraction(bar.money) >= 0.25, 1.0, 0.5)"}
-        ]
+        drive["extrinsic"] = [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * where(fraction(money) >= 0.25, 1.0, 0.5)"}]
     env, step = episode(pack)
     reading = step(action_pair(env, "WAIT", "WAIT"))
     assert (env.vfs_registry.agent_state()[:, env.meter_name_to_index["money"]] / ceiling).tolist() == [0.125, 0.125]
@@ -165,7 +167,7 @@ def test_reported_interaction_accounts_for_the_money_received(pack: Path, second
             stations.reverse()
         for station in stations:
             amount = payouts[station["name"]]
-            station["interactions"]["on_start"] = [{"modify": "bar.money", "value": f"bar.money + {amount}"}]
+            station["interactions"]["on_start"] = [{"modify": "money", "value": f"money + {amount}"}]
 
     env, step = episode(pack)
     walk_to_affordances(env, step, ("energy_station", "energy_station"))

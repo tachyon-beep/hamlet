@@ -664,7 +664,6 @@ class CommandExecutor:
         device = torch.device("cpu") if registry is None else registry.device
         namespace = Namespace.of_registry(
             () if registry is None else registry.variables.values(),
-            meters=() if registry is None else registry.agent_state_names,
             item_profiles={} if registry is None else registry.item_profiles,
         )
         read_context: ReadContext
@@ -676,9 +675,11 @@ class CommandExecutor:
             read_context = INTERACTION_PIPELINE
         item = context.bound_item()
         values: dict[str, torch.Tensor] = {}
+        # Every bounded variable's declared bounds, for fraction(): the registry's, and the bound
+        # item's state under its own profile's (``item.<name>``).
+        bounds: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
         if registry is not None:
-            for name in registry.agent_state_names:
-                values[f"bar.{name}"] = registry.get(name, reader="engine")[selection]
+            bounds.update(registry.variable_bounds)
             for name, variable in registry.variables.items():
                 if variable.scope in read_context.variable_scopes:
                     value = registry.get(name, reader="engine")[selection]
@@ -693,6 +694,7 @@ class CommandExecutor:
                     raise KeyError(f"No item profile registered for vfs_index {item}")
                 read_context = read_context.with_item(ItemBinding.of_profile(profile))
                 values.update({f"item.{name}": value.unsqueeze(0) for name, value in context.read_item_state(item).items()})
+                bounds.update({f"item.{name}": bound for name, bound in registry.item_bounds[profile].items()})
         if effect is not None:
             values.update(
                 intensity=torch.tensor([effect.intensity], device=device),
@@ -712,7 +714,7 @@ class CommandExecutor:
             self._random_stream(context, device),
             None,
             substrate=context.substrate,
-            meter_bounds=None,
+            variable_bounds=bounds,
             interactions=None,
         )
 

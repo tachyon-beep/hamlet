@@ -3,6 +3,42 @@ variables:
   item_profiles: []
   declarations:
   # vfs_variable recipes read a declared variable by name.
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.8
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Energy, bounded to [0, 1]
+  - id: health
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.6
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Health, bounded to [0, 1]
+  - id: money
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 10.0
+    bounds: [0.0, 100.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 100.0}
+    description: "Money, bounded to [0, 100]: recipes read it through fraction()"
   - id: stash
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -11,8 +47,9 @@ variables:
     lifetime: episode
     semantic_type: custom
     exposed_to: []
-    expression: 0.5 * fraction(bar.money)
+    expression: 0.5 * fraction(money)
     initial_value: 0.0
+    bounds: null
   - id: rested
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -21,10 +58,9 @@ variables:
     lifetime: episode
     semantic_type: custom
     exposed_to: []
-    expression: bar.energy >= 0.5
+    expression: energy >= 0.5
     initial_value: false
-  # streak: successful SLEEP ticks in a row. Any tick without a successful SLEEP
-  # interaction (a WAIT, a move, another affordance) breaks it.
+    bounds: null
   - id: sleep_streak
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -35,7 +71,7 @@ variables:
     exposed_to: []
     expression: where(interacted("SLEEP"), lag(sleep_streak, 1) + 1, 0)
     initial_value: 0.0
-  # diversity: one flag per affordance, set by its first successful interaction this episode.
+    bounds: null
   - id: used_eat
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -46,6 +82,7 @@ variables:
     exposed_to: []
     expression: max(lag(used_eat, 1), where(interacted("EAT"), 1.0, 0.0))
     initial_value: 0.0
+    bounds: null
   - id: used_sleep
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -56,6 +93,7 @@ variables:
     exposed_to: []
     expression: max(lag(used_sleep, 1), where(interacted("SLEEP"), 1.0, 0.0))
     initial_value: 0.0
+    bounds: null
   - id: used_work
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -66,8 +104,7 @@ variables:
     exposed_to: []
     expression: max(lag(used_work, 1), where(interacted("WORK"), 1.0, 0.0))
     initial_value: 0.0
-  # timing: the reward reads the successor, whose tick is one past the acting tick,
-  # so the hour the action was taken in is the clock's previous value.
+    bounds: null
   - id: hour
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -78,6 +115,7 @@ variables:
     exposed_to: []
     expression: tick % 24
     initial_value: 0.0
+    bounds: null
   - id: prev_hour
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -88,3 +126,9 @@ variables:
     exposed_to: []
     expression: lag(hour, 1)
     initial_value: 0.0
+    bounds: null
+  # streak: successful SLEEP ticks in a row. Any tick without a successful SLEEP
+  # interaction (a WAIT, a move, another affordance) breaks it.
+  # diversity: one flag per affordance, set by its first successful interaction this episode.
+  # timing: the reward reads the successor, whose tick is one past the acting tick,
+  # so the hour the action was taken in is the clock's previous value.

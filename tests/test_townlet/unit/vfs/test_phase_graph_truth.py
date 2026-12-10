@@ -173,6 +173,7 @@ def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: P
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
         }
         payload["variables"]["declarations"] += [
             {"id": "gcount", **base, "initial_value": 0.0},

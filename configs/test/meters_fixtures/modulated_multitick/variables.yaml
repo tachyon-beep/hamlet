@@ -2,6 +2,42 @@ variables:
   version: '1.0'
   item_profiles: []
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.5
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: energy
+  - id: mood
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 0.5
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: mood
+  - id: money
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 4.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 4.0}
+    description: money
   - id: day_phase
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -13,3 +49,4 @@ variables:
     expression: tick
     normalization: {kind: cyclical_sin_cos, period: 24}
     initial_value: 0.0
+    bounds: null

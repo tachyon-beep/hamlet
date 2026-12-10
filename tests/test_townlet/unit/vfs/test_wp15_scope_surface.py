@@ -55,6 +55,7 @@ def _declaration(variable_id: str, scope: str, **extra: Any) -> dict[str, Any]:
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": 0.0,
     }
     declaration.update(extra)
@@ -85,6 +86,7 @@ def test_deleted_scope_refuses_in_the_variables_declaration(scope: str) -> None:
 def test_deleted_scope_refuses_in_the_runtime_definition(scope: str) -> None:
     with pytest.raises(ValidationError, match="scope"):
         VariableDef(
+            computed=False,
             bounds=None,
             id="old_state",
             scope=scope,  # type: ignore[arg-type]
@@ -155,7 +157,7 @@ def test_occupancy_claim_compositions_are_action_write_only(composition: str) ->
         "writes": [{"variable_id": "state", "expression": "1.0", "composition": composition}],
     }
     with pytest.raises(ValueError, match=f"composition '{composition}' is not one of"):
-        compile_vtc_transition_rules([rule], {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None)})
+        compile_vtc_transition_rules([rule], {"state": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None)})
 
 
 def test_rule_composition_vocabulary_has_one_definition() -> None:
@@ -168,6 +170,7 @@ def test_rule_composition_vocabulary_has_one_definition() -> None:
 
 def _registry(readable_by: list[str], exposed_to: list[str]) -> VariableRegistry:
     variable = VariableDef(
+        computed=False,
         bounds=None,
         id="hidden_reward",
         scope=VariableScope.AGENT,

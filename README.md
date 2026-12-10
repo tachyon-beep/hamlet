@@ -212,18 +212,19 @@ follow from the declared dimensionality. See [Strata](docs/architecture/STRATA.m
 
 | Capability | Status | What it does |
 | --- | --- | --- |
-| Variables | Shipped | Typed state (`scalar`, `bool`, integer and float vectors, references) with a scope (`global`, `agent`, `item`, `affordance`), lifetime, initial value or defining expression, normalization and an access policy: `readable_by`, `writable_by`, `exposed_to`. |
+| Variables | Shipped | Typed state (`scalar`, `bool`, integer and float vectors, references) with a scope (`global`, `agent`, `item`, `affordance`), lifetime, initial value or defining expression, required `bounds` (`[low, high]` on a stored scalar of any scope, which the engine clamps it to, or `null`), normalization and an access policy: `readable_by`, `writable_by`, `exposed_to`. |
 | Expressions | Shipped | One checked language for every expression in a pack: math, statistics, masks, history (`lag`, `delta`, `ema`, edge detectors), reproducible random draws, spatial and affordance functions. |
 | Transition rules | Shipped | Per-tick writes to variables or meters at a declared phase. No shipped level uses one yet. |
 | Several agents in one world | Intended | A batch is N independent single-agent worlds, so `global` means one value per world. Agents per world is not declarable, and nor is communication. `configs/L5_multi_agent` runs as independent worlds. |
 | Variables created at run time | Intended | Every variable is fixed at compile time. |
 
-Each name has one spelling: a bare `x` is a registry variable, `bar.m` is a meter and `item.x` is
+Each name has one spelling: a bare `x` is a registry variable (a meter is one) and `item.x` is
 the bound item's state. Any other spelling is refused at compile time, naming the accepted one.
 A variable reaches the observation only if it declares `exposed_to: [agent]`. This one, from the
 demonstration pack, is a day clock the agent sees as a sine/cosine pair:
 
 ```yaml
+# doc-guard: skip
 - id: day_phase
   scope: global
   type: scalar
@@ -235,6 +236,7 @@ demonstration pack, is a day clock the agent sees as a sine/cosine pair:
   expression: tick
   normalization: {kind: cyclical_sin_cos, period: 24}
   initial_value: 0.0
+  bounds: null
 ```
 
 Access policies decide what the agent reads and observes. They do not make hidden state secret: a
@@ -247,7 +249,7 @@ and [transition rules](docs/config-schemas/rules.md).
 | Capability | Status | What it does |
 | --- | --- | --- |
 | Meters | Shipped | Bounded quantities with passive, movement and interaction depletion, recovery, cascades between meters, and optional lethal bounds. |
-| Meters as ordinary variables | Intended | Meters are still a separate family with their own token type. Folding them into variables will change the token type schema hash once. |
+| Meters as ordinary variables | Partial | A meter is declared in `variables` as a bounded `agent` scalar and read and written by its bare id; `bars` adds only its rates, cascades and lethal flags. Intended: meters still have their own `meter` token type, and folding it into the variable tokens will change the token type schema hash once. |
 | Affordances | Shipped | Things to interact with: costs, per-tick costs, multi-tick interactions, opening hours, an `available_when` gate and the writes each interaction makes. |
 | Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. No shipped level uses one. |
 | Items | Shipped | Item types with their own state, inventory slots, and engine actions to pick up, use and drop. No shipped level uses one. |
@@ -259,10 +261,11 @@ actions in authored order, then item actions when the pack has items. A terminal
 this (from `configs/test/terminal_goal`):
 
 ```yaml
+# doc-guard: in configs/test/terminal_goal
 terminals:
   conditions:
   - {id: goal, when: "progress >= 3.0", outcome: success}
-  - {id: out_of_fuel, when: "bar.fuel <= 0.0", outcome: failure}
+  - {id: out_of_fuel, when: "fuel <= 0.0", outcome: failure}
 ```
 
 The reference pages for [affordances](docs/config-schemas/affordances.md),
@@ -286,7 +289,7 @@ This is the demonstration pack's drive:
 ```yaml
 drive:
   extrinsic:
-  - {id: alive, kind: step, when: 'true', value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'}
+  - {id: alive, kind: step, when: 'true', value: '0.01 + 0.5 * energy + 0.5 * health'}
   shaping:
   - id: approach_eat
     kind: step
@@ -296,7 +299,7 @@ drive:
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    weight: 'where(bar.energy >= 0.2, 1.0, 0.0)'   # no curiosity below 0.2 energy
+    weight: 'where(energy >= 0.2, 1.0, 0.0)'       # no curiosity below 0.2 energy
     scope: per_world
     initial_weight: 1.0
     rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 256}
@@ -347,7 +350,7 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 
 | Capability | The gap |
 | --- | --- |
-| Meters as variables | Meters are a separate family; the change will move the token type schema hash once. |
+| Meter tokens as variable tokens | A meter is a bounded `agent` variable declared in `variables`, and `bars` keeps only its rates, cascades and lethal flags, keyed by variable id. Meters still publish their own `meter` token type; folding it into the variable tokens will move the token type schema hash once. |
 | One artifact per pack | `compile` needs an explicit primary level; artifacts are cached per level. |
 | Several agents per world, and communication | Not declarable; a batch is N independent single-agent worlds. |
 | Wall or structure token | Deferred; walls are carried by action masks. |

@@ -28,6 +28,7 @@ import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.universe.compiler import UniverseCompiler
 
 PACK = Path("configs/default_curriculum")
@@ -40,10 +41,7 @@ def _pack(tmp_path: Path, name: str, *, sleep_energy_cost: float | None = None) 
     shutil.rmtree(target / ".compiled", ignore_errors=True)
 
     if sleep_energy_cost is not None:
-        bars_path = target / "levels" / LEVEL / "bars.yaml"
-        bars = yaml.safe_load(bars_path.read_text())
-        next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")["initial"] = 0.5
-        bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+        edit_meter_variable(target, "energy", initial_value=0.5)
         path = editable_level_document_path(target / "levels" / LEVEL, "affordances.yaml")
         doc = yaml.safe_load(path.read_text())
         entries = doc["affordances"]["affordances"]

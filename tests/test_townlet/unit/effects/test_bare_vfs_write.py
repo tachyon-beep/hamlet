@@ -31,7 +31,7 @@ from townlet.world.expression.type_checker import TypeCheckError
 WITNESS = Path(__file__).resolve().parents[4] / "configs" / "static_epistemic_access"
 LEVEL = "L0_simple"
 
-SCHEMA = {"bar.energy": "float", "mood": "float", "gcount": "float", "item.freshness": "float"}
+SCHEMA = {"energy": "float", "mood": "float", "gcount": "float", "item.freshness": "float"}
 SCOPES = {"gcount": "global"}
 
 
@@ -123,6 +123,7 @@ def test_global_bare_write_lands_in_each_interactors_own_world(tmp_path: Path) -
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 0.0,
         }
     )
@@ -206,6 +207,7 @@ def test_sample_store_target_resolves_too() -> None:
 
 def _registry() -> VariableRegistry:
     mood = VariableDef(
+        computed=False,
         bounds=None,
         id="mood",
         scope="agent",

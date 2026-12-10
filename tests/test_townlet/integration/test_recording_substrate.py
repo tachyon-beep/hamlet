@@ -48,7 +48,7 @@ def test_recording_handles_2d_positions():
         ticket = recorder.record_bound_step(
             step=0,
             positions=positions,
-            meters=meters,
+            state=meters,
             action=action,
             reward=1.0,
             intrinsic_reward=0.0,
@@ -72,7 +72,7 @@ def test_recording_handles_2d_positions():
         item = capture.frame
         assert isinstance(item, RecordedStep)
         assert item.position == (3, 4)  # 2D tuple
-        assert item.meters == tuple(meters.tolist())
+        assert item.state == tuple(meters.tolist())
         assert recorder.shutdown() == ()
         assert recorder.queue.unfinished_tasks == 0
 
@@ -131,7 +131,7 @@ def test_recording_handles_aspatial_positions():
         ticket = recorder.record_bound_step(
             step=0,
             positions=positions,
-            meters=meters,
+            state=meters,
             action=action,
             reward=1.0,
             intrinsic_reward=0.0,
@@ -155,6 +155,6 @@ def test_recording_handles_aspatial_positions():
         item = capture.frame
         assert isinstance(item, RecordedStep)
         assert item.position == ()  # Empty tuple for aspatial
-        assert item.meters == tuple(meters.tolist())
+        assert item.state == tuple(meters.tolist())
         assert recorder.shutdown() == ()
         assert recorder.queue.unfinished_tasks == 0

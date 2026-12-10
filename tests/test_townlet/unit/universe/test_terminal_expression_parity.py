@@ -17,13 +17,13 @@ from townlet.world.expression.ast_nodes import OperatorType
 from townlet.world.expression.checked import Origin, check_expr
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
-from townlet.world.expression.functions import FUNCTION_SPECS, VectorTypes
+from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_VARIABLE_BOUNDS, VectorTypes
 from townlet.world.expression.parser import ExpressionParser
 
 _LEVEL = "L0_goal"
 _SAMPLES = {
-    "float": ("progress", "1.5", "bar.fuel"),
-    "bool": ("progress > 0.0", "true", "bar.fuel > 2.0"),
+    "float": ("progress", "1.5", "fuel"),
+    "bool": ("progress > 0.0", "true", "fuel > 2.0"),
     "int": ("argmax(progress, 1.5)", "1", "2"),
     "str": ('"euclidean"',),
     "vecNf": ("payload", "one_hot(1, width)"),
@@ -53,6 +53,9 @@ def _function_cases():
                 args = [_SAMPLES[k][i % len(_SAMPLES[k])] for i, k in enumerate(kinds)]
                 if spec.name in _POSITIVE_FIRST_ARGUMENT:
                     args[0] = f"max({args[0]}, 1)"
+                if REQUIRES_VARIABLE_BOUNDS in spec.requires:
+                    # Scaled by declared bounds: read the pack's bounded variable.
+                    args[0] = "fuel"
                 nodes = tuple(parser.parse(arg.replace("width", "2")) for arg in args)
                 if any(rule(spec.name, nodes, None, {}) for rule in spec.literal_rules):
                     continue
@@ -70,14 +73,14 @@ def _operator_cases():
         if op is OperatorType.NOT:
             yield pytest.param("not (progress > 0.0)", True, id="not")
         elif op in {OperatorType.AND, OperatorType.OR}:
-            yield pytest.param(f"(progress > 0.0) {op.value} (bar.fuel > 2.0)", True, id=op.name)
+            yield pytest.param(f"(progress > 0.0) {op.value} (fuel > 2.0)", True, id=op.name)
         else:
             is_comparison = op in {OperatorType.EQ, OperatorType.NEQ, OperatorType.GT, OperatorType.LT, OperatorType.GTE, OperatorType.LTE}
             # A negative base to a fractional power is NaN, outside the domain.
             base = "abs(progress)" if op is OperatorType.POW else "progress"
             yield pytest.param(f"{base} {op.value} 1.25", is_comparison, id=op.name)
     yield pytest.param("-progress", False, id="negation")
-    yield pytest.param("if progress > 0.0 then bar.fuel else 2.0", False, id="if")
+    yield pytest.param("if progress > 0.0 then fuel else 2.0", False, id="if")
     yield pytest.param("gather(if progress > 0.0 then one_hot(0, width) else one_hot(1, width), 0)", False, id="vector-if")
 
 
@@ -114,6 +117,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             readable_by=["engine"],
             writable_by=["engine"],
             exposed_to=[],
+            bounds=None,
             initial_value=values,
             **shape,
         )
@@ -148,6 +152,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             bars={"fuel": fuel[selection]},
             temporal={},
             schema=schema,
+            variable_bounds={"fuel": (torch.tensor(0.0), torch.tensor(10.0))},
         )
         return Evaluator(frame, context).settled(ast)
 

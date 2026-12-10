@@ -194,6 +194,7 @@ def persistent_compiled(tmp_path_factory):
             "writable_by": ["engine"],
             "semantic_type": "custom",
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 1.0,
         }
     )
@@ -207,6 +208,7 @@ def persistent_compiled(tmp_path_factory):
             "writable_by": ["engine"],
             "semantic_type": "custom",
             "exposed_to": [],
+            "bounds": None,
             "initial_value": False,
         }
     )

@@ -48,6 +48,7 @@ def _declaration(var_id: str, *, scope: str, type: str, initial_value: Any, writ
         "readable_by": ["engine", "agent"],
         "writable_by": writable_by,
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial_value,
     }
 
@@ -88,19 +89,19 @@ def test_the_docs_carry_the_transition_rule_examples() -> None:
     assert len(EXAMPLES) >= 8, labels
     # The meter-targeting examples (§12.3, §14.3) are among them: they are the ones that crashed.
     targets = {write["variable_id"] for _, example in EXAMPLES for rule in example["rules"]["rules"] for write in rule["writes"]}
-    assert {"bar.energy", "bar.mood", "public_reputation"} <= targets
+    assert {"energy", "mood", "public_reputation"} <= targets
 
 
 def _pack(tmp_path: Path, rules: dict[str, Any] | None, name: str, initial: float) -> Path:
     pack = tmp_path / name
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    bars_path = editable_level_document_path(pack / "levels" / LEVEL, "bars.yaml")
-    bars = yaml.safe_load(bars_path.read_text())
-    for meter in bars["bars"]["meters"]:
-        meter["initial"] = initial
-    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
     variables_path = pack / "variables.yaml"
     variables = yaml.safe_load(variables_path.read_text())
+    bars_path = editable_level_document_path(pack / "levels" / LEVEL, "bars.yaml")
+    meters = {meter["name"] for meter in yaml.safe_load(bars_path.read_text())["bars"]["meters"]}
+    for declaration in variables["variables"]["declarations"]:
+        if declaration["id"] in meters:
+            declaration["initial_value"] = initial
     variables["variables"]["declarations"] += ILLUSTRATIVE_DECLARATIONS
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
     if rules is not None:
@@ -116,10 +117,7 @@ def _state_after_steps(pack: Path, targets: set[str], steps: int) -> dict[str, t
         step("WAIT")
     state: dict[str, torch.Tensor] = {}
     for target in targets:
-        if target.startswith("bar."):
-            state[target] = env.vfs_registry.agent_state()[:, env.meter_name_to_index[target.removeprefix("bar.")]].clone()
-        else:
-            state[target] = env.vfs_registry.get(target, reader="engine").clone()
+        state[target] = env.vfs_registry.get(target, reader="engine").clone()
     return state
 
 

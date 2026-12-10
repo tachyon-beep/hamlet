@@ -54,6 +54,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type_ == "bool" else 0.0,
     }
     declaration.update(extra)
@@ -111,8 +112,8 @@ def _all(env, name: str) -> torch.Tensor:
 R9_CASES = {
     # ADVANCE adds 1.0 to public_state each step; energy loses 0.01 passively; tick counts instants.
     "agent_lag_bar": (
-        [_decl("prev_energy", expression="lag(bar.energy, 1)")],
-        {"bar.energy": 1},
+        [_decl("prev_energy", expression="lag(energy, 1)")],
+        {"vfs.energy": 1},
         {"prev_energy": [1.0, 1.0, 0.99, 0.98]},
     ),
     "agent_delta_var": (
@@ -201,6 +202,7 @@ def _declaration(var_id: str, expression: str | None, *, type_: str = "scalar", 
         readable_by=["engine", "agent"],
         writable_by=["engine"],
         exposed_to=[],
+        bounds=None,
         initial_value=initial,
         expression=expression,
     )
@@ -208,7 +210,8 @@ def _declaration(var_id: str, expression: str | None, *, type_: str = "scalar", 
 
 def _run_scripted(declarations: list[VariableDeclaration], xs: list[list[float]], flags: list[list[bool]], lives: list[list[bool]]):
     """Drive begin_instant → evaluate → write back → commit_instant over a scripted bar `x` and static `flag`."""
-    profile = VFSProfileCompiler().compile_profile(declarations, {"x": "float"}, cross_scope=[])
+    # `x` is a stored agent variable (a meter's shape); its scripted values are written each instant.
+    profile = VFSProfileCompiler().compile_profile([*declarations, _declaration("x", None)], cross_scope=[])
     evaluator = VFSEvaluator(history_spec=collect_history_requirements(None, profile))
     expressions = {d.id for d in declarations if d.expression is not None}
     state = {d.id: torch.full((2,), d.initial_value, dtype=torch.bool if d.type == "bool" else torch.float32) for d in declarations}
@@ -233,11 +236,11 @@ ALL_LIVE = [[True, True]] * 5
 def test_each_operator_over_a_scripted_sequence() -> None:
     declarations = [
         _declaration("flag", None, type_="bool", initial=False),
-        _declaration("lag2", "lag(bar.x, 2)"),
-        _declaration("d", "delta(bar.x)"),
-        _declaration("ma3", "moving_average(bar.x, 3)"),
-        _declaration("e", "ema(bar.x, 0.5)"),
-        _declaration("roc2", "rate_of_change(bar.x, 2)"),
+        _declaration("lag2", "lag(x, 2)"),
+        _declaration("d", "delta(x)"),
+        _declaration("ma3", "moving_average(x, 3)"),
+        _declaration("e", "ema(x, 0.5)"),
+        _declaration("roc2", "rate_of_change(x, 2)"),
         _declaration("up", "rising_edge(flag)", type_="bool", initial=False),
         _declaration("down", "falling_edge(flag)", type_="bool", initial=False),
     ]
@@ -263,7 +266,7 @@ def test_lag_before_history_exists_is_the_declared_initial_value_of_an_expressio
     """`doubled`'s history seed is its declared initial value (7.0), not its first evaluation."""
     declarations = [
         _declaration("flag", None, type_="bool", initial=False),
-        _declaration("doubled", "bar.x * 2.0", initial=7.0),
+        _declaration("doubled", "x * 2.0", initial=7.0),
         _declaration("prev_doubled", "lag(doubled, 2)"),
     ]
     trace, _ = _run_scripted(declarations, SCRIPT_X, SCRIPT_FLAG, ALL_LIVE)
@@ -274,8 +277,8 @@ def test_a_dead_worlds_history_does_not_advance() -> None:
     """World 0 is done from instant 2: its ring and its ema freeze; world 1's advance."""
     declarations = [
         _declaration("flag", None, type_="bool", initial=False),
-        _declaration("prev", "lag(bar.x, 1)"),
-        _declaration("e", "ema(bar.x, 0.5)"),
+        _declaration("prev", "lag(x, 1)"),
+        _declaration("e", "ema(x, 0.5)"),
     ]
     xs = [[1.0, 1.0], [3.0, 3.0], [2.0, 2.0], [6.0, 6.0], [4.0, 4.0]]
     lives = [[True, True], [True, True], [False, True], [False, True], [False, True]]
@@ -432,7 +435,7 @@ def test_a_done_worlds_history_freezes_in_the_environment(tmp_path: Path) -> Non
     path = pack / "actions.yaml"
     data = yaml.safe_load(path.read_text())
     advance = next(action for action in data["actions"]["custom_actions"] if action["name"] == "ADVANCE")
-    write = dict(advance["writes"][0], variable_id="bar.energy", expression="0.0", composition="overwrite", telemetry_label="end_lane")
+    write = dict(advance["writes"][0], variable_id="energy", expression="0.0", composition="overwrite", telemetry_label="end_lane")
     advance["writes"].append(write)
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     env, step = _env(_compile(pack))
@@ -476,7 +479,7 @@ def test_a_lag_read_is_not_a_dependency_but_a_same_instant_read_is(tmp_path: Pat
 
 def test_l5_time_since_last_sleep_counts_ticks_since_energy_last_rose() -> None:
     universe = _compile(L5, level=L5_LEVEL)
-    assert universe.vfs_history_spec == {"bar.energy": 1, "vfs.time_since_last_sleep": 1}
+    assert universe.vfs_history_spec == {"vfs.energy": 1, "vfs.time_since_last_sleep": 1}
     env, step = _env(universe, level=L5_LEVEL)
     sleep = env.affordance_layout["SLEEP"]
     targets = env.positions.clone()

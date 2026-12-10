@@ -273,10 +273,10 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
         duration=3,
         reapply_policy="merge",
         observable=True,
-        on_spawn=[CommandNode(type=CommandType.MODIFY, path="bar.spawn", value_expr="0")],
+        on_spawn=[CommandNode(type=CommandType.MODIFY, path="spawn", value_expr="0")],
         on_tick=[],
         on_despawn=[],
-        on_interrupt=[CommandNode(type=CommandType.MODIFY, path="bar.interrupt", value_expr="0")],
+        on_interrupt=[CommandNode(type=CommandType.MODIFY, path="interrupt", value_expr="0")],
     )
     executor = RecordingExecutor()
     manager = EffectManager(
@@ -294,9 +294,9 @@ def test_item_scope_context_is_authoritative_across_spawn_merge_and_cancel():
     manager.cancel_effect(active.instance_id, vfs_registry=None, current_step=2)
 
     assert executor.calls == [
-        ("bar.spawn", 42, 42, True, True),
-        ("bar.interrupt", 42, 42, True, True),
-        ("bar.interrupt", 42, 42, True, True),
+        ("spawn", 42, 42, True, True),
+        ("interrupt", 42, 42, True, True),
+        ("interrupt", 42, 42, True, True),
     ]
 
 
@@ -371,8 +371,8 @@ def catalog_with_commands():
                 reapply_policy=ReapplyPolicy.STACK,
                 observable=True,
                 on_spawn=[],
-                on_tick=[CommandConfig(modify="bar.energy", value="bar.energy + 0.1")],
-                on_despawn=[CommandConfig(modify="bar.energy", value="bar.energy + 5.0")],
+                on_tick=[CommandConfig(modify="energy", value="energy + 0.1")],
+                on_despawn=[CommandConfig(modify="energy", value="energy + 5.0")],
                 on_interrupt=[],
             ),
             EffectDefinitionConfig(
@@ -382,8 +382,8 @@ def catalog_with_commands():
                 reapply_policy=ReapplyPolicy.STACK,
                 observable=True,
                 on_spawn=[],
-                on_tick=[CommandConfig(modify="bar.health", value="bar.health + 0.5")],
-                on_despawn=[CommandConfig(modify="bar.health", value="bar.health + 10.0")],
+                on_tick=[CommandConfig(modify="health", value="health + 0.5")],
+                on_despawn=[CommandConfig(modify="health", value="health + 10.0")],
                 on_interrupt=[],
             ),
         ],
@@ -445,7 +445,7 @@ def test_spawn_effect_executes_on_spawn():
                 duration=30,
                 reapply_policy=ReapplyPolicy.STACK,
                 observable=True,
-                on_spawn=[CommandConfig(modify="bar.health", value="bar.health - 5.0")],
+                on_spawn=[CommandConfig(modify="health", value="health - 5.0")],
                 on_tick=[],
                 on_despawn=[],
                 on_interrupt=[],
@@ -733,7 +733,7 @@ def test_cancel_effect_not_found_raises(catalog_fixture):
 
 def _one_effect_per_scope_catalog() -> EffectCatalog:
     """Catalog with one effect per scope, each carrying non-empty exit hooks."""
-    hook = [CommandConfig.model_validate({"modify": "bar.health", "value": "bar.health + 1.0"})]
+    hook = [CommandConfig.model_validate({"modify": "health", "value": "health + 1.0"})]
     return compile_effect_catalog(
         EffectsConfig(
             max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},

@@ -10,9 +10,9 @@
 > One spelling per reference (2026-10-31, VFS round-2 S5). Every consumer (a variable
 > expression, an action write, a transition rule, an effect or interaction pipeline, a spawn
 > predicate) resolves references through one resolver (`townlet.vfs.namespace`): a variable is
-> its bare id, a meter is `bar.<name>`, and the bound item's state is `item.<name>`; the engine
-> step counter is the bare `tick`. `temporal.*`, `self.*`, `target.*`, `vfs.*` and `env.*` do not
-> resolve: an old spelling refuses at compile with the one to write. The YAML examples in this
+> its bare id (a meter is a variable, so `energy`), and the bound item's state is `item.<name>`;
+> the engine step counter is the bare `tick`. `bar.*`, `temporal.*`, `self.*`, `target.*`, `vfs.*`
+> and `env.*` do not resolve: an old spelling refuses at compile with the one to write. The YAML examples in this
 > file are illustrative, not test-pinned.
 
 ## Overview
@@ -20,9 +20,9 @@
 The HAMLET Expression Language is a declarative, type-safe scripting language for specifying dynamic behaviors in configuration files. Expressions enable data-driven gameplay mechanics without Python code changes.
 
 **Where expressions are used:**
-- **VFS (Variable & Feature System)**: Computed variables (`expression: "bar.energy < 0.2"`)
+- **VFS (Variable & Feature System)**: Computed variables (`expression: "energy < 0.2"`)
 - **Action writes and transition rules**: each write's `expression` and `condition`
-- **Effects System**: Dynamic effect values (`value: "bar.health + (0.2 * intensity)"`)
+- **Effects System**: Dynamic effect values (`value: "health + (0.2 * intensity)"`)
 - **Item spawn predicates**: an appearance rule's `when:`
 
 **What each consumer's runtime carries**, which is what decides whether a context-bound
@@ -30,12 +30,12 @@ function (the **Needs** column of the [Function Reference](#function-reference))
 there; a call a consumer cannot serve refuses at compile, naming the consumer and the
 expression-variable route:
 
-| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | meter bounds (`fraction`) |
+| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | declared variable bounds (`fraction`) |
 |---|---|---|---|---|---|
 | global / agent variable expression | yes | yes (agent-scope variables; a global expression has no agent axis) | yes, counter-based, one draw per element | agent variable expression only | yes |
 | action write | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
 | transition rule | no | no | yes, counter-based, one draw per element of the target's rows | yes, at `resolve_affordance_access_and_occupancy` or later (an earlier phase refuses) | no |
-| effect or interaction pipeline | no | yes | yes, the world's stream | no | no |
+| effect or interaction pipeline | no | yes | yes, the world's stream | no | yes |
 | item spawn predicate | no | no | no | no | no |
 
 Vector functions that return a scalar or bool (`distance`, `within_radius`, `gather`, ...)
@@ -44,8 +44,8 @@ The route around a refusal is always the same: declare the quantity as a global 
 expression variable and read it by name (a random or position expression variable is
 stored, so a write reads the value the observation showed, never a fresh draw).
 - **Drive terms**: a drive term's `when` and `value`, and the intrinsic `weight`, are
-  expressions read over the transition's successor. They may read global and agent variables,
-  raw meters, `fraction`, the affordance position functions, `completed`, `interacted` and draws.
+  expressions read over the transition's successor. They may read global and agent variables
+  (raw meters included), `fraction` of a bounded variable, the affordance position functions, `completed`, `interacted` and draws.
   History operators, `item.x` and affordance-scope variables are refused there: declare the
   quantity as a global or agent expression variable and read it by name. See
   `docs/config-schemas/drive.md`.
@@ -115,10 +115,10 @@ type checking.
 
 ### References
 
-One spelling per reference (VFS round-2 S5), the same in every consumer:
+One spelling per reference, the same in every consumer:
 
 ```
-bar.energy                  # the agent's energy meter (this world's agent, S1)
+energy                      # the agent's energy meter, a bounded agent variable (this world's agent: per-world isolation)
 is_night                    # a global variable: this world's value
 motivation                  # an agent variable: this world's agent's row
 tick                        # the engine step counter
@@ -128,13 +128,14 @@ agent_id                    # the acting agent's row (transition writes and rule
 ```
 
 **Reference kinds:**
-- bare `x` - a registry variable, read in this world by its declared scope; an engine or pipeline-local name
-- `bar.<name>` - a meter
+- bare `x` - a registry variable (a meter included), read in this world by its declared scope; an engine or pipeline-local name
 - `item.<name>` - the state of the item the context is bound to; refused where none is bound
 
 Every other spelling (`vfs.x`, `self.vfs.x`, `target.vfs.x`, `global.vfs.x`, `agent.vfs.x`,
-`self.bar.m`, `target.bar.m`, a bare meter name, `temporal.*`, `env.*`) refuses at compile,
-naming the one spelling to write.
+`bar.m`, `self.bar.m`, `target.bar.m`, `temporal.*`, `env.*`) refuses at compile,
+naming the one spelling to write: `bar.energy`, `env.energy` and `vfs.energy` all name
+`energy`. `temporal.*` has no replacement root; the engine's one clock is `tick`, and a time
+of day is a declared variable derived from it.
 
 **Type checking**: Paths must exist in the schema. Invalid paths fail at compile time.
 
@@ -186,8 +187,8 @@ the same rule (see [World axis](#world-axis)).
 
 **Examples:**
 ```
-bar.energy + 0.05           # Add to energy
-bar.health * 2              # Double health
+energy + 0.05               # Add to energy
+health * 2                  # Double health
 tick % 24          # Hour of day (0-23)
 2 ** 3                      # Power: 8
 ```
@@ -209,8 +210,8 @@ a >= b          # Greater than or equal
 
 **Examples:**
 ```
-bar.energy < 0.2            # Crisis detection
-bar.health > 50             # Health threshold
+energy < 0.2                # Crisis detection
+health > 50                 # Health threshold
 tick >= 18         # Night time check
 ```
 
@@ -228,9 +229,9 @@ not a           # Logical NOT
 
 **Examples:**
 ```
-bar.energy < 0.2 or bar.health < 0.2        # Any crisis
-bar.energy > 0.5 and is_night           # Energy and night
-not (bar.health > 50)                       # Health not above 50
+energy < 0.2 or health < 0.2                # Any crisis
+energy > 0.5 and is_night               # Energy and night
+not (health > 50)                           # Health not above 50
 ```
 
 ## Integration Examples
@@ -238,6 +239,7 @@ not (bar.health > 50)                       # Health not above 50
 ### VFS Variables
 
 ```yaml
+# doc-guard: skip
 variables:
   version: '1.0'
   item_profiles: []
@@ -250,8 +252,9 @@ variables:
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: false
+    bounds: null
     exposed_to: []
-    expression: "bar.energy < 0.2 or bar.health < 0.3"
+    expression: "energy < 0.2 or health < 0.3"
 ```
 
 ### Effect Conditions
@@ -275,10 +278,10 @@ effects:
       observable: true
       on_spawn: []
       on_tick:
-        - if: "bar.health < 0.5"
+        - if: "health < 0.5"
           then:
-            - modify: bar.health
-              value: "bar.health + 0.1"
+            - modify: health
+              value: "health + 0.1"
           else: []
       on_despawn: []
       on_interrupt: []
@@ -290,6 +293,7 @@ A level's `items_appearance` declaration (`items.md`); `is_winter` is a declared
 `bool`, and the predicate reads it and the world's agent's meter:
 
 ```yaml
+# doc-guard: skip
 items_appearance:
   version: "1.0"
   items:
@@ -300,7 +304,7 @@ items_appearance:
       schedule:
         type: periodic
         period: 50
-      when: "not is_winter and bar.energy < 0.8"
+      when: "not is_winter and energy < 0.8"
 ```
 
 ## Type System Reference
@@ -313,17 +317,17 @@ items_appearance:
 
 **Implicit conversions**
 
-✅ Allowed: int → float (e.g., `bar.energy * 10` promotes 10 to 10.0)
+✅ Allowed: int → float (e.g., `energy * 10` promotes 10 to 10.0)
 
 ❌ Forbidden: bool ↔ numeric. Use explicit comparisons:
-- Wrong: `bar.energy and bar.health`
-- Right: `bar.energy > 0 and bar.health > 0`
+- Wrong: `energy and health`
+- Right: `energy > 0 and health > 0`
 
 ## Troubleshooting
 
 - **Undefined variable**: `Path 'foo' not found in schema` → Ensure the variable is declared in the relevant profile.
 - **Type mismatch**: `Logical operator and requires bool operands` → Wrap numeric expressions in comparisons.
-- **Old spelling**: `'target.bar.energy' is not a spelling an effect pipeline accepts: write 'bar.energy'` → write the spelling the refusal names.
+- **Old spelling**: `'bar.energy' is not a spelling an effect pipeline accepts: write 'energy'` → write the spelling the refusal names.
 - **No item bound**: `'item.durability' ... is bound to no item` → item state is readable only in an item interaction, an item-scoped effect or an inventory loop.
 
 ## Functions That Do Not Exist
@@ -342,7 +346,7 @@ Operators are evaluated in the following order (highest to lowest):
 
 | Precedence | Operators          | Associativity | Example                    |
 |------------|-------------------|---------------|----------------------------|
-| 1          | `()`, `.`         | Left          | `(a + b)`, `bar.energy` |
+| 1          | `()`, `.`         | Left          | `(a + b)`, `item.durability` |
 | 2          | `-` (unary), `not` | Right        | `-x`, `not active`         |
 | 3          | `**`              | Right         | `2 ** 3 ** 4` → `2 ** (3 ** 4)` |
 | 4          | `*`, `/`, `%`     | Left          | `a + b * c` → `a + (b * c)` |
@@ -355,7 +359,7 @@ Operators are evaluated in the following order (highest to lowest):
 ```
 a + b * c               # Parses as: a + (b * c)
 (a + b) * c             # Override precedence
-bar.energy < 0.2 or bar.health < 0.2    # Clear intent
+energy < 0.2 or health < 0.2            # Clear intent
 ```
 
 ### Conditional Expressions (If-Then-Else)
@@ -373,7 +377,7 @@ if condition then true_branch else false_branch
 
 **Examples:**
 ```
-if bar.energy < 0.2 then 1.0 else 0.0                       # Crisis bonus
+if energy < 0.2 then 1.0 else 0.0                           # Crisis bonus
 if is_night then 0.5 else 1.0                           # Time multiplier
 if a then (if b then 1.0 else 2.0) else 3.0                 # Nested conditionals
 ```
@@ -437,9 +441,9 @@ function_name(arg1, arg2, ...)
 
 **Examples:**
 ```
-max(bar.energy, 0.0)                        # Ensure non-negative
-clamp(bar.health + 0.2, 0.0, 1.0)           # Add health, clamp to [0,1]
-mean(bar.energy, bar.health)                # Each agent's mean of two meters
+max(energy, 0.0)                            # Ensure non-negative
+clamp(health + 0.2, 0.0, 1.0)               # Add health, clamp to [0,1]
+mean(energy, health)                        # Each agent's mean of two meters
 distance(position, home)            # Per-agent distance between two vec2f variables
 ```
 
@@ -454,7 +458,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 64 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
-`one_hot(2, 3)` is `[3]`, `one_hot(bar.slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
+`one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
 its context even with literal arguments. The **Needs** column is the context a call needs; a consumer admits a
 call by it alone (every function whose needs the consumer's runtime does not carry refuses at compile, naming
 the consumer), and the VFS shape proof derives a call's row axis from the registry's shape rule, never from a
@@ -463,7 +467,7 @@ function joins its arguments' axes.
 
 ### Math
 
-Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)` scales one meter by the level's declared bounds; it runs in global and agent variable expressions, and its argument must be a meter path.
+Element-wise over numeric scalars (`xor` over two bools). `fraction(x)` scales one variable by its declared bounds; it runs in global and agent variable expressions, drive terms, and effect, interaction and affordance pipelines (with an affordance's `available_when` and `requires`). Its argument is a variable that declares `bounds`, of any scope, or `item.<name>` where every profile the bound item can have bounds `<name>`.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -474,7 +478,7 @@ Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)
 | `cos(x)` | float | Cosine of `x` radians, in float32. | — |
 | `exp(x)` | float | `e ** x` in float32. Outside its domain where the result is not finite (overflow or a NaN argument). | — |
 | `floor(x)` | int for an int argument (returned unchanged), else float | The largest whole number `<= x`. | — |
-| `fraction(bar.METER)` | float | The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. The argument must be a meter path. | the declared meter bounds on the context |
+| `fraction(VARIABLE)` | float | The variable's position within its declared bounds, `(VARIABLE - low) / (high - low)` in float32. The argument must be the id of a variable that declares bounds. | the declared variable bounds on the context |
 | `lerp(a, b, t)` | float | `a + (b - a) * t` in float32; `t` is not clamped, so `t` outside `[0, 1]` extrapolates. `t = 0` yields `a` exactly; `t = 1` yields `a + (b - a)`, which may differ from `b` by rounding (by at most two float32 ulps of the larger of `\|a\|` and `\|b\|`). | — |
 | `log(x)` | float | Natural logarithm in float32. Outside its domain where `x <= 0` (or NaN). | — |
 | `max(a, b)` | int when every argument is int, else float | Element-wise maximum of two numbers. | — |
@@ -492,7 +496,7 @@ Element-wise over numeric scalars (`xor` over two bools). `fraction(bar.<meter>)
 
 ### Statistics
 
-Reduced across the *arguments*, never across agents: `mean(bar.energy, bar.health)` is each agent's own mean.
+Reduced across the *arguments*, never across agents: `mean(energy, health)` is each agent's own mean.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -534,7 +538,7 @@ Boolean combination and masked selection; `gather`/`scatter` index rows of a per
 
 ### Temporal
 
-History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable, `tick` or `bar.<meter>`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window` measures a 24-tick day.
+History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window` measures a 24-tick day.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -568,11 +572,11 @@ The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affo
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `acted("NAME")` | bool | True in a world that acted with the named action this step: the action was chosen, the world was live on entry, and the action was legal at entry. False at reset. | this step's actions on the context |
-| `completed("NAME")` | bool | True in a world whose interaction with the named deployed affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset. | this step's interactions on the context |
-| `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. | agent and affordance positions on the context |
-| `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). The affordance must be deployed (refused at compile otherwise). | agent and affordance positions on the context |
-| `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`. | agent and affordance positions on the context |
-| `interacted("NAME")` | bool | True in a world that interacted successfully with the named deployed affordance this step: an instant success or any tick of a multi-tick interaction. False at reset. | this step's interactions on the context |
+| `completed("NAME")` | bool | True in a world whose interaction with the named affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
+| `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. Refused at compile in a level that does not deploy the affordance. | agent and affordance positions on the context |
+| `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). Refused at compile in a level that does not deploy the affordance: it has no position there. | agent and affordance positions on the context |
+| `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
+| `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
 
 
@@ -595,7 +599,7 @@ Expression Language uses static type checking to catch errors at compile time (U
 Types are inferred bottom-up from leaves to root:
 
 1. **Constants**: Inferred from Python type (`42` → `int`, `0.5` → `float`, `true` → `bool`)
-2. **Variables/Paths**: Looked up in schema (`bar.energy` → schema["bar.energy"] → `float`)
+2. **Variables/Paths**: Looked up in schema (`energy` → schema["energy"] → `float`)
 3. **Operators**: Type-specific rules (see below)
 4. **Functions**: Signature lookup in the registry `FUNCTION_SPECS` (see [Function Reference](#function-reference))
 
@@ -613,7 +617,7 @@ float + float → float
 ```
 42 + 10        # Type: int (result: 52)
 42 + 10.0      # Type: float (result: 52.0)
-bar.energy + 1 # Type: float (bar.energy is float, promotes 1 to 1.0)
+energy + 1 # Type: float (energy is float, promotes 1 to 1.0)
 ```
 
 ### Type Checking Rules
@@ -645,8 +649,8 @@ Type checker raises `TypeCheckError` with descriptive messages:
 
 **Unknown variable:**
 ```
-Expression: bar.unknown_var + 10
-Error: Path 'bar.unknown_var' not found in schema. Available paths: ['bar.energy', 'bar.health']
+Expression: unknown_var + 10
+Error: Path 'unknown_var' not found in schema. Available paths: ['energy', 'health']
 ```
 
 **Type mismatch (arithmetic):**
@@ -657,7 +661,7 @@ Error: Arithmetic operator + requires numeric operands, got incompatible types s
 
 **Type mismatch (logical):**
 ```
-Expression: bar.energy and bar.health
+Expression: energy and health
 Error: Logical operator and requires bool operands, got incompatible types float and float
 ```
 
@@ -686,7 +690,8 @@ expression: "duration_remaining"  # Effect local (elapsed_ticks is the third)
 
 **Path access:**
 ```yaml
-expression: "bar.energy"        # Agent's energy meter
+# doc-guard: skip
+expression: "energy"            # Agent's energy meter
 expression: "is_night"      # Global VFS variable
 ```
 
@@ -694,55 +699,59 @@ expression: "is_night"      # Global VFS variable
 
 **Meter modifications:**
 ```yaml
+# doc-guard: skip
 # Energy regeneration
-value: "bar.energy + 0.05"
+value: "energy + 0.05"
 
 # Health boost with intensity scaling
-value: "bar.health + (0.2 * intensity)"
+value: "health + (0.2 * intensity)"
 
 # Damage over time
-value: "bar.health - (0.02 * intensity)"
+value: "health - (0.02 * intensity)"
 ```
 
 **Computed values:**
 ```yaml
+# doc-guard: skip
 # Average of two meters
-expression: "(bar.energy + bar.health) / 2.0"
+expression: "(energy + health) / 2.0"
 
 # Hour of day (0-23)
 expression: "tick % 24"
 
 # Energy deficit
-expression: "1.0 - bar.energy"
+expression: "1.0 - energy"
 ```
 
 **Curves:**
 ```yaml
+# doc-guard: skip
 # Exponential decay: a rule write that keeps e^-0.05 of the value each tick
 expression: "heat * exp(-0.05)"
 
 # A ramp from 0.5 to 1.0 as energy rises from 0 to 0.3, flat above
-expression: "lerp(0.5, 1.0, clamp01(bar.energy / 0.3))"
+expression: "lerp(0.5, 1.0, clamp01(energy / 0.3))"
 
 # Log of wealth, guarded: log is outside its domain at 0, so a world with no money reads 0
-expression: "where(bar.money > 0.0, log(bar.money), 0.0)"
+expression: "where(money > 0.0, log(money), 0.0)"
 
 # 1.0 once energy reaches 0.2, else 0.0
-expression: "step(0.2, bar.energy)"
+expression: "step(0.2, energy)"
 ```
 
 ### Boolean Expressions
 
 **Crisis detection:**
 ```yaml
+# doc-guard: skip
 # Single resource crisis
-expression: "bar.energy < 0.2"
+expression: "energy < 0.2"
 
 # Any resource crisis
-expression: "bar.energy < 0.2 or bar.health < 0.2"
+expression: "energy < 0.2 or health < 0.2"
 
 # Critical crisis (multiple resources)
-expression: "bar.energy < 0.1 and bar.health < 0.1"
+expression: "energy < 0.1 and health < 0.1"
 ```
 
 **Time-based conditions:**
@@ -767,29 +776,32 @@ condition: "item.durability > 0"
 
 **Context-aware bonuses:**
 ```yaml
+# doc-guard: skip
 # Crisis bonus (1.0 in crisis, 0.0 otherwise)
-expression: "if bar.energy < 0.2 then 1.0 else 0.0"
+expression: "if energy < 0.2 then 1.0 else 0.0"
 
 # Time-of-day multiplier
 expression: "if is_night then 0.5 else 1.0"
 
 # Status-based reward
-expression: "if bar.health > 0.8 then 10.0 else 5.0"
+expression: "if health > 0.8 then 10.0 else 5.0"
 ```
 
 **Nested conditionals:**
 ```yaml
+# doc-guard: skip
 # Tiered bonuses
-expression: "if bar.energy < 0.2 then 2.0 else (if bar.energy < 0.5 then 1.0 else 0.0)"
+expression: "if energy < 0.2 then 2.0 else (if energy < 0.5 then 1.0 else 0.0)"
 
 # Complex logic
-expression: "if is_night and bar.energy < 0.3 then 3.0 else 1.0"
+expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
 ```
 
 ### Complex Expressions
 
 **VFS computed variables:**
 ```yaml
+# doc-guard: skip
 # Global derived state - night detection
 - id: is_night
   scope: global
@@ -799,6 +811,7 @@ expression: "if is_night and bar.energy < 0.3 then 3.0 else 1.0"
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: false
+  bounds: null
   exposed_to: []
   expression: "tick % 24 >= 18"
 
@@ -811,8 +824,9 @@ expression: "if is_night and bar.energy < 0.3 then 3.0 else 1.0"
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: false
+  bounds: null
   exposed_to: []
-  expression: "bar.energy < 0.2 or bar.health < 0.2"
+  expression: "energy < 0.2 or health < 0.2"
 
 # Global derived state - shared motivation decay
 - id: motivation
@@ -823,20 +837,22 @@ expression: "if is_night and bar.energy < 0.3 then 3.0 else 1.0"
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: 1.0
+  bounds: null
   exposed_to: []
   expression: "max(0.1, 1.0 - (tick / 10000.0))"
 ```
 
 **Effect modifications:**
 ```yaml
+# doc-guard: skip
 # Energy regeneration with time-of-day scaling
-value: "bar.energy + (0.05 * intensity * (if is_night then 1.5 else 1.0))"
+value: "energy + (0.05 * intensity * (if is_night then 1.5 else 1.0))"
 
 # Health decay with crisis acceleration
-value: "bar.health - (0.02 * (if bar.health < 0.2 then 2.0 else 1.0))"
+value: "health - (0.02 * (if health < 0.2 then 2.0 else 1.0))"
 
 # Conditional resource transfer
-value: "if bar.energy < 0.5 then bar.energy + 0.1 else bar.energy"
+value: "if energy < 0.5 then energy + 0.1 else energy"
 ```
 
 **Drive terms** are expressions. A drive term cannot read history, so to reward a quantity built
@@ -844,6 +860,7 @@ from history, or one shared with other consumers, declare it as an expression va
 it by name:
 
 ```yaml
+# doc-guard: skip
 # variables.yaml (in variables.declarations): the derived quantity
 - id: in_crisis
   scope: agent
@@ -854,7 +871,8 @@ it by name:
   writable_by: [engine]
   exposed_to: []
   initial_value: false
-  expression: "bar.energy < 0.2 or bar.health < 0.2"
+  bounds: null
+  expression: "energy < 0.2 or health < 0.2"
 ```
 
 ```yaml
@@ -870,20 +888,22 @@ shaping:
 
 **Range clamping:**
 ```yaml
+# doc-guard: skip
 # Add energy, clamp to [0,1]
-value: "clamp(bar.energy + 0.2, 0.0, 1.0)"
+value: "clamp(energy + 0.2, 0.0, 1.0)"
 
 # Ensure non-negative
-value: "max(bar.health - 0.05, 0.0)"
+value: "max(health - 0.05, 0.0)"
 ```
 
 **Math operations:**
 ```yaml
+# doc-guard: skip
 # Absolute value
-expression: "abs(bar.energy - 0.5)"
+expression: "abs(energy - 0.5)"
 
 # Nested function calls
-expression: "max(abs(bar.energy - 0.5), abs(bar.health - 0.5))"
+expression: "max(abs(energy - 0.5), abs(health - 0.5))"
 ```
 
 ## Type Checking
@@ -918,25 +938,25 @@ Error: Variable 'motivation' not found in schema.
 
 **Unknown path:**
 ```
-Expression: bar.stamina < 0.5
-Error: Path 'bar.stamina' not found in schema.
-       Available paths: ['bar.energy', 'bar.health', 'bar.mood']
+Expression: stamina < 0.5
+Error: Path 'stamina' not found in schema.
+       Available paths: ['energy', 'health', 'mood']
 ```
 
 **Type mismatch:**
 ```
-Expression: bar.energy and bar.health
+Expression: energy and health
 Error: Logical operator and requires bool operands, got incompatible types float and float
 
-Fix: Use comparison first: (bar.energy > 0.5) and (bar.health > 0.5)
+Fix: Use comparison first: (energy > 0.5) and (health > 0.5)
 ```
 
 **Branch type mismatch:**
 ```
-Expression: if bar.energy < 0.2 then 1 else 0.5
+Expression: if energy < 0.2 then 1 else 0.5
 Error: If branches must have same type. Got int (true) and float (false)
 
-Fix: Make both branches same type: if bar.energy < 0.2 then 1.0 else 0.5
+Fix: Make both branches same type: if energy < 0.2 then 1.0 else 0.5
 ```
 
 ### Schema Requirements
@@ -946,8 +966,8 @@ Expressions require a schema defining available variables and their types:
 **VFS expressions:**
 ```python
 schema = {
-    "bar.energy": "float",
-    "bar.health": "float",
+    "energy": "float",
+    "health": "float",
     "tick": "float",
     "is_night": "bool",
 }
@@ -956,8 +976,8 @@ schema = {
 **Effect expressions:**
 ```python
 schema = {
-    "bar.energy": "float",
-    "bar.health": "float",
+    "energy": "float",
+    "health": "float",
     "intensity": "float",
     "elapsed_ticks": "float",
     "duration_remaining": "float",
@@ -968,7 +988,7 @@ schema = {
 ```python
 schema = {
     "item.durability": "float",
-    "bar.energy": "float",  # the world's agent's meters
+    "energy": "float",  # the world's agent's meters
 }
 ```
 
@@ -993,7 +1013,7 @@ schema = {
 - Dominated by tensor ops, not AST traversal
 
 **Benchmarks** (from `tests/test_townlet/performance/test_expression_benchmarks.py`):
-- Simple arithmetic (`bar.energy + 0.05`): ~10μs per 1024-agent batch
+- Simple arithmetic (`energy + 0.05`): ~10μs per 1024-agent batch
 - Complex expression (`(a + b) * (c - d) / e`): ~25μs per 1024-agent batch
 - Conditional (`if x > 0 then y else z`): ~15μs per 1024-agent batch
 
@@ -1022,23 +1042,31 @@ schema = {
 Precedence rules are correct but not always intuitive. Use parentheses to make intent explicit:
 
 ```yaml
+# doc-guard: skip
 # Ambiguous
-expression: "bar.energy * 2 + bar.health / 5"
+expression: "energy * 2 + health / 5"
 
 # Clear
-expression: "(bar.energy * 2.0) + (bar.health / 5.0)"
+expression: "(energy * 2.0) + (health / 5.0)"
 ```
 
-### 2. Clamp Values After Modifications
+### 2. Know Where the Engine Clamps
 
-Meter values should stay in valid ranges (typically [0,1]):
+A write to a bounded variable (a meter included) is held to its declared `bounds`: an action
+write or rule in the cells it wrote, when its phase commits; an affordance's interacting rows at
+once; every world at the `clamp_and_validate` phase each step (this is where an effect's writes
+meet their bounds); and item state just after `clamp_and_validate`. An unbounded variable is
+never clamped.
+Write `clamp` yourself for a range narrower than the bounds, for an unbounded variable, or
+where a later command in the same pipeline reads the value before the engine clamps it:
 
 ```yaml
-# Bad - can overflow
-value: "bar.energy + 0.2"
+# doc-guard: skip
+# energy is bounded [0, 1]: the engine holds the write to its bounds
+value: "energy + 0.2"
 
-# Good - clamped to [0,1]
-value: "clamp(bar.energy + 0.2, 0.0, 1.0)"
+# A narrower cap than the declared bounds
+value: "clamp(energy + 0.2, 0.0, 0.8)"
 ```
 
 ### 3. Use Consistent Types in Conditionals
@@ -1046,11 +1074,12 @@ value: "clamp(bar.energy + 0.2, 0.0, 1.0)"
 Both branches must have the same type:
 
 ```yaml
+# doc-guard: skip
 # Bad - type mismatch (int vs float)
-expression: "if bar.energy < 0.2 then 1 else 0.0"
+expression: "if energy < 0.2 then 1 else 0.0"
 
 # Good - both float
-expression: "if bar.energy < 0.2 then 1.0 else 0.0"
+expression: "if energy < 0.2 then 1.0 else 0.0"
 ```
 
 ### 4. Avoid Complex Nesting
@@ -1058,17 +1087,19 @@ expression: "if bar.energy < 0.2 then 1.0 else 0.0"
 Break complex expressions into VFS computed variables:
 
 ```yaml
+# doc-guard: skip
 # Bad - hard to read (an effect command's value)
-value: "if (bar.energy < 0.2 or bar.health < 0.2) and (tick % 24 >= 18) then 2.0 else (if bar.energy < 0.5 then 1.0 else 0.0)"
+value: "if (energy < 0.2 or health < 0.2) and (tick % 24 >= 18) then 2.0 else (if energy < 0.5 then 1.0 else 0.0)"
 ```
 
 Good - name the parts as VFS variables:
 
 ```yaml
+# doc-guard: skip
 # In variables.declarations (complete required fields shown in variables.md):
 - id: is_crisis
   type: bool
-  expression: "bar.energy < 0.2 or bar.health < 0.2"
+  expression: "energy < 0.2 or health < 0.2"
 
 - id: is_night
   type: bool
@@ -1076,8 +1107,9 @@ Good - name the parts as VFS variables:
 ```
 
 ```yaml
+# doc-guard: skip
 # In effects.yaml, the command's value reads them by name:
-value: "if is_crisis and is_night then 2.0 else (if bar.energy < 0.5 then 1.0 else 0.0)"
+value: "if is_crisis and is_night then 2.0 else (if energy < 0.5 then 1.0 else 0.0)"
 ```
 
 ### 5. Use Meaningful Variable Names
@@ -1085,6 +1117,7 @@ value: "if is_crisis and is_night then 2.0 else (if bar.energy < 0.5 then 1.0 el
 VFS computed variables should have descriptive names:
 
 ```yaml
+# doc-guard: skip
 # Bad
 - id: x
   scope: agent
@@ -1095,7 +1128,8 @@ VFS computed variables should have descriptive names:
   writable_by: [engine]
   exposed_to: []
   initial_value: false
-  expression: "bar.energy < 0.2"
+  bounds: null
+  expression: "energy < 0.2"
 
 # Good
 - id: energy_crisis
@@ -1107,7 +1141,8 @@ VFS computed variables should have descriptive names:
   writable_by: [engine]
   exposed_to: []
   initial_value: false
-  expression: "bar.energy < 0.2"
+  bounds: null
+  expression: "energy < 0.2"
 ```
 
 ### 6. Comment Complex Logic
@@ -1122,8 +1157,9 @@ Add YAML comments explaining non-obvious expressions:
 ```
 
 ```yaml
+# doc-guard: skip
 # Tiered crisis bonuses: 2x for severe (<0.1), 1.5x for moderate (<0.2)
-value: "if bar.energy < 0.1 then 2.0 else (if bar.energy < 0.2 then 1.5 else 1.0)"
+value: "if energy < 0.1 then 2.0 else (if energy < 0.2 then 1.5 else 1.0)"
 ```
 
 ### 7. Test Expressions in Isolation
@@ -1133,9 +1169,9 @@ Use integration tests to verify expression behavior:
 ```python
 # Test crisis detection
 parser = ExpressionParser()
-ast = parser.parse("bar.energy < 0.2 or bar.health < 0.2")
+ast = parser.parse("energy < 0.2 or health < 0.2")
 
-schema = {"bar.energy": "float", "bar.health": "float"}
+schema = {"energy": "float", "health": "float"}
 type_checker = TypeChecker(schema)
 type_checker.check(ast)  # Verify type correctness
 
@@ -1153,11 +1189,12 @@ assert result.item() is True  # Energy crisis detected
 Use `max()` to ensure non-zero denominators:
 
 ```yaml
+# doc-guard: skip
 # Bad - can divide by zero
-expression: "bar.energy / bar.health"
+expression: "energy / health"
 
 # Good - ensure denominator >= 0.001
-expression: "bar.energy / max(bar.health, 0.001)"
+expression: "energy / max(health, 0.001)"
 ```
 
 ### 9. Prefer `max()/min()` Over Conditionals
@@ -1165,11 +1202,12 @@ expression: "bar.energy / max(bar.health, 0.001)"
 For simple clamping, use functions instead of if-then-else:
 
 ```yaml
+# doc-guard: skip
 # Verbose
-expression: "if bar.energy < 0.0 then 0.0 else bar.energy"
+expression: "if energy < 0.0 then 0.0 else energy"
 
 # Concise
-expression: "max(bar.energy, 0.0)"
+expression: "max(energy, 0.0)"
 ```
 
 ### 10. Profile Expression Performance

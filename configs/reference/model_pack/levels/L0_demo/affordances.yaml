@@ -9,10 +9,10 @@ affordances:
       costs_per_tick: {}
       interactions:
         on_start:
-          - modify: "bar.mood"
-            value: "bar.mood + 0.05"
-          - modify: "bar.energy"
-            value: "bar.energy + 0.2"
+          - modify: "mood"
+            value: "mood + 0.05"
+          - modify: "energy"
+            value: "energy + 0.2"
         per_tick: []
         on_completion: []
       available_when: "true"
@@ -32,8 +32,8 @@ affordances:
       interactions:
         on_start: []
         per_tick:
-          - modify: "bar.energy"
-            value: "bar.energy + 0.1"
+          - modify: "energy"
+            value: "energy + 0.1"
         on_completion: []
       available_when: "true"
       requires: "true"
@@ -52,10 +52,10 @@ affordances:
       interactions:
         on_start: []
         per_tick:
-          - modify: "bar.energy"
-            value: "bar.energy - 0.01"
-          - modify: "bar.mood"
-            value: "bar.mood + 0.05"
+          - modify: "energy"
+            value: "energy - 0.01"
+          - modify: "mood"
+            value: "mood + 0.05"
         on_completion: []
       available_when: "true"
       requires: "true"

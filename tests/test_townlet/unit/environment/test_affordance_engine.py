@@ -423,7 +423,7 @@ def test_affordance_engine_executes_effects_commands():
         interaction_type="instant",
         costs={},
         interactions={
-            "on_start": [{"modify": "bar.energy", "value": "bar.energy + 0.5"}],
+            "on_start": [{"modify": "energy", "value": "energy + 0.5"}],
             "per_tick": [],
             "on_completion": [],
         },
@@ -438,8 +438,8 @@ def test_affordance_engine_executes_effects_commands():
 
     # Effects schema is dict[str, str] mapping paths to types
     schema = {
-        "bar.energy": "float",
-        "bar.health": "float",
+        "energy": "float",
+        "health": "float",
     }
 
     # Create mock command executor
@@ -482,8 +482,8 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
         costs_per_tick={},
         interactions={
             "on_start": [],
-            "per_tick": [{"modify": "bar.energy", "value": "bar.energy + 0.1"}],
-            "on_completion": [{"modify": "bar.health", "value": "bar.health + 0.2"}],
+            "per_tick": [{"modify": "energy", "value": "energy + 0.1"}],
+            "on_completion": [{"modify": "health", "value": "health + 0.2"}],
         },
         available_when="true",
         requires="true",
@@ -496,7 +496,7 @@ def test_vtc_multi_tick_effects_apply_completion_commands_only_for_completion_ma
         device=torch.device("cpu"),
         meter_name_to_idx={"energy": 0, "health": 1},
         **_store_kwargs({"energy": 0, "health": 1}, torch.device("cpu"), num_agents=1),
-        command_symbols=command_symbols({"bar.energy": "float", "bar.health": "float"}),
+        command_symbols=command_symbols({"energy": "float", "health": "float"}),
         command_executor=CommandExecutor(),
     )
 
@@ -535,7 +535,7 @@ def test_affordance_effects_apply_modulation_multiplier():
         interaction_type="instant",
         costs={},
         interactions={
-            "on_start": [{"modify": "bar.energy", "value": "bar.energy + 0.4"}],
+            "on_start": [{"modify": "energy", "value": "energy + 0.4"}],
             "per_tick": [],
             "on_completion": [],
         },
@@ -545,7 +545,7 @@ def test_affordance_effects_apply_modulation_multiplier():
     )
 
     schema = {
-        "bar.energy": "float",
+        "energy": "float",
     }
 
     from townlet.config.affordances_v2_config import ModulationParamConfig
@@ -596,7 +596,7 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
         interaction_type="instant",
         costs={},
         interactions={
-            "on_start": [{"modify": "bar.energy", "value": "bar.energy + 0.4"}],
+            "on_start": [{"modify": "energy", "value": "energy + 0.4"}],
             "per_tick": [],
             "on_completion": [],
         },
@@ -623,7 +623,7 @@ def test_affordance_effects_apply_vtc_modulation_multiplier():
         meter_name_to_idx={"energy": 0},
         **_store_kwargs({"energy": 0}, torch.device("cpu"), num_agents=1),
         modulation_program=modulation_program,
-        command_symbols=command_symbols({"bar.energy": "float"}),
+        command_symbols=command_symbols({"energy": "float"}),
         command_executor=CommandExecutor(),
     )
 

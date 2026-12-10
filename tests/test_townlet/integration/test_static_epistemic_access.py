@@ -72,7 +72,7 @@ def test_exposure_contradiction_refuses_at_declared_source(tmp_path):
     shutil.copytree(PACK, pack)
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
-    payload["variables"]["declarations"][0]["readable_by"] = ["engine"]
+    next(d for d in payload["variables"]["declarations"] if d["id"] == "public_state")["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)

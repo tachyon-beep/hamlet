@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -12,8 +12,8 @@ import pydantic
 import torch
 
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.bars_v2_config import BarsV2Config
-from townlet.config.environment_config import EnvironmentConfig as EnvConfigV21
+from townlet.config.bars_v2_config import ResolvedMeter
+from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.dto import AffordanceInfo, AffordanceMetadata, MeterInfo, MeterMetadata, UniverseMetadata
 from townlet.universe.error_codes import ErrorCode
@@ -40,21 +40,12 @@ class MetadataCompiler:
         self._get_git_sha = get_git_sha
 
     @staticmethod
-    def build_meter_metadata(environment: EnvConfigV21, bars: BarsV2Config) -> MeterMetadata:
-        """Meters: use environment vocabulary, initial from bars.
-
-        Stage 3 (``compile_meter_declarations``) refuses any disagreement between the
-        environment and bars meter vocabularies, so every environment meter has a bar.
-        """
-        meter_lookup = {meter.name: meter for meter in bars.meters}
+    def build_meter_metadata(meters: Sequence[ResolvedMeter], variables: VariablesConfig) -> MeterMetadata:
+        """Meters in meter order (``resolve_meters``), each described by its variable's declaration."""
+        descriptions = {variable.id: variable.description for variable in variables.declarations if variable.profile is None}
         meter_infos = [
-            MeterInfo(
-                name=meter.name,
-                index=idx,
-                initial_value=meter_lookup[meter.name].initial,
-                description=meter.description,
-            )
-            for idx, meter in enumerate(environment.environment.meters)
+            MeterInfo(name=meter.name, index=idx, initial_value=meter.initial, description=descriptions[meter.name])
+            for idx, meter in enumerate(meters)
         ]
         return MeterMetadata(meters=tuple(meter_infos))
 

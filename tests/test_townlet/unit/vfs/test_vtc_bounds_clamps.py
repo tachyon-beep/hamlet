@@ -45,7 +45,7 @@ def test_compile_vtc_bounds_clamps_emits_rule_metadata() -> None:
     """Declared meter bounds should compile into explicit clamp_and_validate rules."""
     program = vtc.compile_vtc_bounds_clamps_with_phase_graph(
         [
-            {"name": "money", "depletion": {"passive": 0.0}, "bounds": {"min": 0.0, "max": 999999.0}},
+            ("money", (0.0, 999999.0)),
         ],
         TransitionPhaseGraph.default(),
     )
@@ -56,7 +56,7 @@ def test_compile_vtc_bounds_clamps_emits_rule_metadata() -> None:
     assert rule.kind == "bounds_clamp"
     assert rule.source_variable_id == "money"
     assert rule.variable_id == "money"
-    assert rule.expression == "clamp(bar.money, 0.0, 999999.0)"
+    assert rule.expression == "clamp(money, 0.0, 999999.0)"
     assert rule.condition is None
     assert rule.composition == "overwrite"
     assert rule.phase == "clamp_and_validate"
@@ -68,8 +68,8 @@ def test_vtc_bounds_clamps_apply_enforces_each_meters_declared_bounds() -> None:
     """apply() pulls every meter inside its OWN declared bounds and touches nothing else."""
     program = vtc.compile_vtc_bounds_clamps_with_phase_graph(
         [
-            {"name": "energy", "depletion": {"passive": 0.01}, "bounds": {"min": 0.0, "max": 1.0}},
-            {"name": "money", "depletion": {"passive": 0.0}, "bounds": {"min": 0.0, "max": 999999.0}},
+            ("energy", (0.0, 1.0)),
+            ("money", (0.0, 999999.0)),
         ],
         TransitionPhaseGraph.default(),
     )
@@ -94,12 +94,13 @@ def test_transition_runner_executes_bounds_clamps_in_clamp_and_validate_phase() 
     """The runner applies bounds rules at clamp_and_validate — and ONLY there."""
     program = vtc.compile_vtc_bounds_clamps_with_phase_graph(
         [
-            {"name": "energy", "depletion": {"passive": 0.01}, "bounds": {"min": 0.0, "max": 1.0}},
+            ("energy", (0.0, 1.0)),
         ],
         TransitionPhaseGraph.default(),
     )
     runner = VTCTransitionRunner(_empty_schedule_with_bounds(program))
     context = VTCTransitionContext(
+        variable_bounds={},
         vfs_state={"energy": torch.tensor([1.7, -0.3], dtype=torch.float32)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),

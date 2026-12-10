@@ -46,7 +46,9 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the pinned corpus.
     for name in [name for name in table if name.startswith("test/meters_fixtures/")]:
         del table[name]
+    # The meters are prepended to each pack's variables, which renumbers the declaration keys
+    # (variables:declarations[i]); every row value is unchanged.
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
-        == "3fab137af9c5a8ea73beb060dae7a69ef8f00b620826dc9218f23f5caae006af"
+        == "f745fa014ba30e3ef050c2449790bf8afcece8663a0fba6c338cdb869924317d"
     )

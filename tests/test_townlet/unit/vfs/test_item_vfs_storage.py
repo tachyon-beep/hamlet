@@ -13,6 +13,7 @@ def test_registry_initializes_item_storage_from_profiles():
         profile_name="food_stats",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="calories",
@@ -24,6 +25,7 @@ def test_registry_initializes_item_storage_from_profiles():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="freshness",
@@ -41,6 +43,7 @@ def test_registry_initializes_item_storage_from_profiles():
         profile_name="weapon_stats",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="damage",
@@ -52,6 +55,7 @@ def test_registry_initializes_item_storage_from_profiles():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="durability",
@@ -95,6 +99,7 @@ def test_registry_item_storage_has_correct_shape():
         profile_name="profile1",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="var1",
@@ -106,6 +111,7 @@ def test_registry_item_storage_has_correct_shape():
                 exposed_to=("agent",),
             ),
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="var2",
@@ -123,6 +129,7 @@ def test_registry_item_storage_has_correct_shape():
         profile_name="profile2",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="var1",

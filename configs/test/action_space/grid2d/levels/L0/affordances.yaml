@@ -11,8 +11,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.5
+      - modify: energy
+        value: energy + 0.5
       per_tick: []
       on_completion: []
   - name: Job
@@ -24,10 +24,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.money
-        value: bar.money + 0.1
-      - modify: bar.energy
-        value: bar.energy + -0.1
+      - modify: money
+        value: money + 0.1
+      - modify: energy
+        value: energy + -0.1
       per_tick: []
       on_completion: []
   modulations: []

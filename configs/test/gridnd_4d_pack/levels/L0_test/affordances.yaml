@@ -11,10 +11,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.1
-      - modify: bar.health
-        value: bar.health + 0.05
+      - modify: energy
+        value: energy + 0.1
+      - modify: health
+        value: health + 0.05
       per_tick: []
       on_completion: []
   - name: SLEEP
@@ -26,10 +26,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.5
-      - modify: bar.health
-        value: bar.health + 0.1
+      - modify: energy
+        value: energy + 0.5
+      - modify: health
+        value: health + 0.1
       per_tick: []
       on_completion: []
   - name: WORK
@@ -42,8 +42,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.money
-        value: bar.money + 0.25
+      - modify: money
+        value: money + 0.25
       per_tick: []
       on_completion: []
   - name: Bed
@@ -55,8 +55,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.1
+      - modify: energy
+        value: energy + 0.1
       per_tick: []
       on_completion: []
   modulations: []

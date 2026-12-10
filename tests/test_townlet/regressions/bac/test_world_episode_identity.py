@@ -571,7 +571,7 @@ class _Run:
                     reason="cap",
                     survival_time=int(self._counts[row]),
                     final_observation=self.current_obs[row].detach().cpu().clone(),
-                    final_meters=self.env.vfs_registry.agent_state()[row].detach().cpu().clone(),
+                    final_state=self.env.vfs_registry.agent_state()[row].detach().cpu().clone(),
                 ),
                 batch_episode=batch,
                 planned_horizon=self.episode_horizon,

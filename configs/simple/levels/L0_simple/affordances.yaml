@@ -11,8 +11,8 @@ affordances:
         enabled: false
       interactions:
         on_start:
-          - modify: bar.energy
-            value: bar.energy + 0.8
+          - modify: energy
+            value: energy + 0.8
         per_tick: []
         on_completion: []
     - name: WORK
@@ -28,8 +28,8 @@ affordances:
             end: 24
       interactions:
         on_start:
-          - modify: bar.money
-            value: bar.money + 0.5
+          - modify: money
+            value: money + 0.5
         per_tick: []
         on_completion: []
     - name: DOCTOR
@@ -42,8 +42,8 @@ affordances:
         enabled: false
       interactions:
         on_start:
-          - modify: bar.health
-            value: bar.health + 0.8
+          - modify: health
+            value: health + 0.8
         per_tick: []
         on_completion: []
     - name: COOK
@@ -57,8 +57,8 @@ affordances:
         enabled: false
       interactions:
         on_start:
-          - modify: bar.sustenance
-            value: bar.sustenance + 0.5
+          - modify: sustenance
+            value: sustenance + 0.5
         per_tick: []
         on_completion: []
   modulations: []

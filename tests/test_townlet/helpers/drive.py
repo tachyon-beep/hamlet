@@ -28,7 +28,7 @@ from townlet.universe.compilers.rewards import CompiledRewards, lower_drive, low
 from townlet.universe.compilers.terminals import CompiledTerminals
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.raw_configs_v21 import RawConfigsV21
-from townlet.vfs.namespace import Namespace, SymbolKind
+from townlet.vfs.namespace import Namespace
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
 from townlet.world.expression.frame import Frame
@@ -86,12 +86,22 @@ def synthetic_program(
     terminals: CompiledTerminals = CompiledTerminals(()),
     gamma: float,
     level: str = "test",
+    bounds: Mapping[str, tuple[float, float]] | None = None,
 ) -> CompiledRewards:
     """``drive`` lowered over the given meters, deployed affordances and ``(id, scope, type)`` registry
     variables, under a learner discounting by ``gamma``."""
-    facts = FunctionFacts(aspatial=False, affordances=frozenset(affordances), deployed={level: frozenset(affordances)}, widths={})
+    facts = FunctionFacts(
+        item_bounds={},
+        aspatial=False,
+        affordances=frozenset(affordances),
+        deployed={level: frozenset(affordances)},
+        widths={},
+        bounds=dict(bounds or {}),
+    )
     declared_variables = [(name, scope, declared, ()) for name, scope, declared in variables]
-    namespace = Namespace(variables=declared_variables, meters=meters, item_profiles={}).with_function_facts(facts)
+    # A meter is an agent-scope scalar variable.
+    declared_variables = [(name, "agent", "scalar", ()) for name in meters] + declared_variables
+    namespace = Namespace(variables=declared_variables, item_profiles={}).with_function_facts(facts)
     return lower_drive(
         drive,
         level=level,
@@ -110,7 +120,7 @@ def synthetic_context(
     meters: Mapping[str, torch.Tensor] = {},
     variables: Mapping[str, torch.Tensor] = {},
     completed: Mapping[str, Sequence[bool]] = {},
-    meter_bounds: Mapping[str, tuple[float, float]] = {},
+    variable_bounds: Mapping[str, tuple[float, float]] = {},
     positions: torch.Tensor | None = None,
     layout: AffordanceLayout | None = None,
     substrate: SpatialSubstrate | None = None,
@@ -119,7 +129,7 @@ def synthetic_context(
     frame = Frame(worlds, ())
     reads = {}
     for symbol in program.reads:
-        value = meters[symbol.name] if symbol.kind == SymbolKind.METER else variables[symbol.name]
+        value = meters[symbol.name] if symbol.name in meters else variables[symbol.name]
         reads[symbol.spelling] = (symbol, frame.place(value, "world", symbol.element_rank))
     slots = {name: index for index, name in enumerate(completed)}
     hits = torch.full((worlds,), -1, dtype=torch.long)
@@ -127,7 +137,7 @@ def synthetic_context(
         hits = torch.where(torch.tensor(lanes), slots[name], hits)
     bounds = {
         name: (torch.tensor(low, dtype=torch.float32), torch.tensor(high, dtype=torch.float32))
-        for name, (low, high) in meter_bounds.items()
+        for name, (low, high) in variable_bounds.items()
     }
     return ExecutionContext(
         frame,
@@ -139,6 +149,6 @@ def synthetic_context(
         None,
         None,
         substrate=substrate,
-        meter_bounds=bounds,
+        variable_bounds=bounds,
         interactions=InteractionSlots(hits, hits.clone(), slots, None),
     )

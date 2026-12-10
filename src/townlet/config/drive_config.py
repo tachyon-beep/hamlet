@@ -161,7 +161,7 @@ class DriveConfig(_Drive):
 
         drive:
           extrinsic:
-          - {id: alive, kind: step, when: "true", value: "0.01 + 0.5 * bar.energy"}
+          - {id: alive, kind: step, when: "true", value: "0.01 + 0.5 * energy"}
           - {id: arrived, kind: terminal, terminal: goal, when: "true", value: "1.0"}
           shaping:
           - {id: slept, kind: step, when: 'completed("SLEEP")', value: "0.1"}

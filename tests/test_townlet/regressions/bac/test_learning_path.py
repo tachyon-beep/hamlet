@@ -12,6 +12,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.bac.test_shutdown_discards_open_episode import _same as _same_checkpoint
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from townlet.config.world_roster import WorldRosterDeclaration
@@ -125,12 +126,7 @@ def _dropout(family: str):
 
 
 def _die_early(root: Path) -> None:
-    bars_path = root / "levels" / LEVEL / "bars.yaml"
-    bars = yaml.safe_load(bars_path.read_text())
-    for meter in bars["bars"]["meters"]:
-        if meter["name"] == "energy":
-            meter["initial"] = 0.03
-    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+    edit_meter_variable(root, "energy", initial_value=0.03)
 
 
 def _die_on_second_tick(root: Path) -> None:
@@ -140,7 +136,7 @@ def _die_on_second_tick(root: Path) -> None:
         "condition": "tick >= 1",  # Transition rules read the tick before it advances.
         "writes": [
             {
-                "variable_id": "bar.energy",
+                "variable_id": "energy",
                 "expression": "0.0",
                 "composition": "overwrite",
                 "condition": None,

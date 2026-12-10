@@ -13,9 +13,9 @@ affordances:
     interactions:
       on_start: []
       per_tick:
-      - {modify: bar.energy, value: bar.energy + 0.25}
+      - {modify: energy, value: energy + 0.25}
       on_completion:
-      - {modify: bar.mood, value: bar.mood + 0.25}
+      - {modify: mood, value: mood + 0.25}
   - name: JOY
     interaction_type: instant
     costs: {}
@@ -24,8 +24,8 @@ affordances:
     opening_hours: {enabled: false}
     interactions:
       on_start:
-      - {modify: bar.mood, value: bar.mood + 0.5}
-      - {modify: bar.money, value: bar.money + 0.5}
+      - {modify: mood, value: mood + 0.5}
+      - {modify: money, value: money + 0.5}
       per_tick: []
       on_completion: []
   modulations:

@@ -6,16 +6,29 @@ languages with one required pack-scope `variables` declaration. A filename such 
 [discovery and source provenance](declarations.md).
 
 ```yaml
+# doc-guard: skip
 variables:
   version: '1.0'
   item_profiles: [default_item]
   declarations:
+  - id: energy                       # a meter: a bounded, exposed agent scalar
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    exposed_to: [agent]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
   - id: day_phase
     scope: global
     type: scalar
     lifetime: episode
     semantic_type: temporal
     initial_value: 0.0
+    bounds: null                     # an expression is recomputed, never clamped
     expression: tick
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -30,7 +43,7 @@ it cannot redeclare the same period as a numeric day length.
 
 ## Required variable meaning
 
-Every variable declares its `id`, `scope`, `type`, `lifetime`, `semantic_type` and
+Every variable declares its `id`, `scope`, `type`, `lifetime`, `semantic_type`, `bounds` and
 `readable_by`, `writable_by` and `exposed_to`. IDs identify registry state globally. Item state additionally declares
 `profile`, identifying a name in the explicit `item_profiles` catalog. An empty catalog
 entry remains a valid schema group for item types with no state variables.
@@ -65,6 +78,29 @@ entry remains a valid schema group for item types with no state variables.
   torch's global stream or of another world — so a run is reproducible per seed
   rather than frozen to its first draw. `shape`, `initial_value`, `initial_value_mode` and `initial_value_params` all
   enter `variable_schema_hash`.
+- **Bounds:** required on every declaration, with no default: `bounds: [low, high]` or
+  `bounds: null` (unbounded). Any scope may be bounded: `global`, `agent`, `affordance` and
+  `item` state alike. A bounded variable is held to `[low, high]` inclusive: an action
+  write or a transition rule clamps the rows it wrote when it commits, an affordance
+  interaction clamps its interacting worlds' bounded state when its pipeline ends, a meter's
+  rates and cascades clamp their own writes, and `clamp_and_validate` re-asserts every bounded
+  variable's bounds each step (item state included), before expressions and terminals read
+  it ([transition phases](#transition-phases-and-evaluation-order)).
+  `fraction(x)` reads a bounded variable as `(x - low) / (high - low)`; `fraction()` of an
+  unbounded one is refused (`EXPRESSION-FRACTION-UNBOUNDED`). `fraction(item.<name>)` scales
+  by the bound item's own profile's bounds, so every profile the item can have must bound
+  `<name>`. Bounds are refused at parse on anything but a stored numeric `scalar`: on another
+  type, on an expression variable (an expression is recomputed, never clamped; clamp inside
+  it), and on a variable with `initial_value_mode` (a random draw could land outside them). The pair must be finite, ordered (`low < high`) and still distinct in
+  float32 storage, and the literal `initial_value` must lie inside it. `bounds` clamp the stored value;
+  `normalization` shapes what the agent observes. They are declared separately, but a meter's
+  `minmax` or `log_scaled` normalization must span exactly its bounds (`TOKEN-SPEC` otherwise).
+- **Meters:** a meter is an ordinary variable. Declare it here as a stored `agent`-scope
+  `scalar` with `bounds`, `exposed_to: [agent]` and a meter-token normalization (`minmax` or
+  `log_scaled` with `clip: true`, `cyclical_sin_cos` or `binary`); a level's
+  [`bars`](bars.md) declaration names it by id and adds its per-tick rates, cascades and
+  lethal flags. Meter order is variable declaration order. It is read and written by its bare
+  id, like any other variable.
 - **Expression:** optional for global/agent variables; it must have an explicit initial
   value, which is also the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
@@ -77,9 +113,7 @@ entry remains a valid schema group for item types with no state variables.
   not read agent state (scope widening); it refuses at compile. A variable id must be an
   expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not an expression keyword such as `true`,
   `false`, `and`), may not take a reserved engine name (`tick`, `agent_id`, `self`, `target`,
-  `intensity`, `elapsed_ticks`, `duration_remaining`), and may not equal a meter name; the
-  compiler refuses a meter collision at the symbol table with both origins
-  (`SYMBOL_METER_COLLISION`). An expression variable is scalar or bool: a vector/tensor
+  `intensity`, `elapsed_ticks`, `duration_remaining`). An expression variable is scalar or bool: a vector/tensor
   expression output refuses, and a declared vector variable is read through a function
   that consumes it (`distance`, `within_radius`, `gather`). The compiler proves every
   call's row axis from the function registry (`expressions.md`, Function Reference): a
@@ -172,7 +206,7 @@ other scope or type fails at parse.
 **Reading an affordance row.** Inside an affordance's own pipeline, its interaction
 commands, its `available_when` and its `requires`, a bare affordance-scope id reads the row of the
 affordance being evaluated: one value per world, combinable with any other scalar
-(`bar.energy + yield_amount`). Delayed commands keep the row of the pipeline that scheduled
+(`energy + yield_amount`). Delayed commands keep the row of the pipeline that scheduled
 them. That pipeline cannot write the row; affordance-scope state is written by a transition
 rule or an occupancy claim. Item interactions, effects, drive terms, terminals and global or
 agent expressions refuse a scalar read of it, and the refusal says where it can be read.
@@ -197,7 +231,7 @@ target's type, or `where(...)` / if-then-else choosing between those. Anything e
 `agent_id * 0`, can name another world's row and refuses at compile (`VTC-WRITE-TYPE`).
 Under S1 an `agent_ref` is a nullable self-pointer (bind it with `agent_id`); there is no
 traversal spelling (`x.vfs.y`, `x.bar.y`): the referenced agent is the world's own, read by bare
-id and `bar.<m>`.
+id.
 
 `gather(values, index)` and `scatter(base, index, update)` index the element axis of a
 vector or `tensor1d` inside one world's value; a scalar argument (a meter, a scalar
@@ -267,9 +301,9 @@ Supported consumer boundaries are explicit:
 | --- | --- |
 | Registry observation | Global/agent float32-backed state with bounded normalization |
 | Item observation | Profile-qualified scalar/bool/reference arena state |
-| Command pipelines (effects, interactions) | Global/agent variables by bare id, meters as `bar.<m>`, the bound item's state as `item.<x>` |
-| Item spawn predicates and terminal predicates | Global/agent variables by bare id, raw meters as `bar.<m>` |
-| Drive terms and the intrinsic weight | Global/agent variables by bare id, raw meters as `bar.<m>`, `fraction(bar.<m>)`; see [drive](drive.md) |
+| Command pipelines (effects, interactions) | Global/agent variables (meters included) by bare id, the bound item's state as `item.<x>` |
+| Item spawn predicates and terminal predicates | Global/agent variables (meters included) by bare id |
+| Drive terms and the intrinsic weight | Global/agent variables (meters included) by bare id, `fraction(x)` of a bounded one; see [drive](drive.md) |
 
 Symbol registration alone does not supply affordance-state reductions or arbitrary tensor
 operations to a consumer. Command expressions must satisfy that consumer's type contract.
@@ -312,7 +346,7 @@ A write scheduled at any later phase is refused at compile with its `actions.yam
 transition rules.
 
 An action write applies to the acting agent's row, so its target's declared scope must
-have one row per agent: a meter bar, or a variable of scope `agent`. The one exception is
+have one row per agent: a variable of scope `agent` (a meter is one). The one exception is
 an affordance occupancy claim: an action that declares
 `source_affordance` may write an `affordance`-scoped variable with composition
 `claim_if_free` or `capacity_claim` at `resolve_affordance_access_and_occupancy`, which
@@ -345,25 +379,27 @@ Two further write rules hold for action writes and transition rules alike, refus
   would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
   declares its slot count and is exempt.
 
-A transition rule may target a meter (`variable_id: bar.<name>`). It commits to the meter as
-an action write does — masked by its world's activity, composed, clamped by the write's
-`clamp` — and when its phase commits, each row the write fired in is held to the meter's
-declared `bounds`, as passive depletion and the cascades clamp their own writes. A world whose
+A transition rule may target a bounded variable, such as a meter (`variable_id: satiation`).
+It commits as an action write does — masked by its world's activity, composed, clamped by the
+write's `clamp` — and when its phase commits, each row the write fired in is held to the
+variable's declared `bounds`, as passive depletion and the cascades clamp their own writes. A world whose
 write did not fire is not clamped, whatever another world wrote: the batch is independent
 worlds. So no later reader — a rule in a later phase, a cascade, an effect, a terminal
-condition — ever sees a written meter row outside its bounds:
-`bar.satiation += -5.0` at `tick` leaves satiation at its lower bound, and
+condition — ever sees a written row of a bounded variable outside its bounds:
+`satiation += -5.0` at `tick` leaves satiation at its lower bound, and
 the starvation cascades that tick read that bound, not `-4.x`. The writes of one phase compose
-first and each written row of the committed meter is clamped once, so two `additive_delta`
-writes of `+0.8` and `-0.8` in one phase cancel. An action write to a meter is held to its
-bounds the same way, in the rows it fired in.
-`clamp_and_validate` then re-asserts every meter's bounds as the end-of-transition invariant.
+first and each written row of the committed variable is clamped once, so two `additive_delta`
+writes of `+0.8` and `-0.8` in one phase cancel. An action write to a bounded variable is held
+to its bounds the same way, in the rows it fired in.
+`clamp_and_validate` then re-asserts every bounded variable's bounds as the end-of-transition
+invariant. An unbounded (`bounds: null`) target is never clamped.
 Schedule any write the terminal must see at `clamp_and_validate` or earlier.
 `evaluate_terminal_conditions` is not a phase and refuses as an unknown name.
 
 Expressions are evaluated once per instant, after every transition phase that writes VFS
 state (action writes, scheduled effects, transition rules) and after
-`clamp_and_validate`, so an expression always reads this tick's writes and clamped bars.
+`clamp_and_validate`, so an expression always reads this tick's writes, with bounded variables
+already clamped.
 The observation describes the state the next action is taken in: within a step the
 action, its transitions and effects run at instant k (engine `tick` = k); the clock then
 advances to k+1, and expressions, terminal conditions, item respawn predicates and the
@@ -378,7 +414,7 @@ separately, all the action writes) scheduled at one phase evaluate their express
 conditions against the state as it was when the phase began, then commit in priority order.
 When one phase holds both, **the action writes commit first and the rules second**: the rules'
 snapshot is taken after the action writes committed, so a rule sees the action's result. With
-an action write `bar.satiation = 0.5` and a rule `bar.satiation = bar.satiation * 0.5` at one
+an action write `satiation = 0.5` and a rule `satiation = satiation * 0.5` at one
 phase, the meter ends at `0.25`; with a rule overwrite of `0.2` against an action overwrite of
 `0.5`, the rule's `0.2` stands.
 So a priority-0 write is not visible to a priority-1 write in the same phase, whether that
@@ -390,7 +426,7 @@ later-priority write wins. To make one write see another, schedule it at a later
 An action write or transition rule that reads an expression variable reads the
 expression evaluated on the state the write sees, not a stored value: the compiler
 substitutes the expression (recursively, through every expression variable it reads)
-into the write's expression and condition. A write gated on `rich: bar.money > 0.1` sees
+into the write's expression and condition. A write gated on `rich: money > 0.1` sees
 `rich` true on the tick an earlier phase raised `money`, whatever `rich`'s lifetime. The
 one exception is an expression that needs evaluation-time context: a history operator
 (`lag`, `delta`, ...), which reads the rings only the profile evaluator keeps; a position
@@ -450,12 +486,14 @@ with `lifetime: episode` named. Per-world weather that re-rolls every K ticks is
 declaration:
 
 ```yaml
+# doc-guard: skip
 - id: weather
   scope: global
   type: scalar
   lifetime: episode
   semantic_type: custom
   initial_value: 0.0
+  bounds: null
   expression: "where(tick % 4 == 0, uniform(0.0, 3.0), lag(weather, 1))"
   readable_by: [engine, agent]
   writable_by: [engine]
@@ -473,7 +511,7 @@ interactions and spawn predicates refuse a history operator at compile, by one p
 the function registry (every function whose `requires` names temporal history).
 
 - **What they read.** The first argument names a value: a variable (`lag(public_state, 1)`),
-  the clock `tick`, or a meter (`delta(bar.energy)`). A computed argument
+  the clock `tick`, or a meter (`delta(energy)`). A computed argument
   (`rising_edge(tick > 1.0)`) has no history and refuses at compile; declare the predicate
   as its own (bool) variable and apply the operator to it. Depths and windows are integer
   literals in 1..256 and `ema`'s alpha a literal in `(0, 1]`; anything else refuses at
@@ -491,7 +529,7 @@ the function registry (every function whose `requires` names temporal history).
   value the argument had when the episode began, before instant 0 evaluated: a meter's
   initial value, a static variable's initial value, an expression variable's declared
   `initial_value` (not its first evaluation), and the clock's 0. So `lag(x, n)` before n
-  instants exist is that value, `delta(bar.energy)` is 0 at instant 0, and the running
+  instants exist is that value, `delta(energy)` is 0 at instant 0, and the running
   `ema` starts from it. Never an undocumented zero.
 - **Self-reference.** A `lag` read is not a dependency edge: it reads the recorded past,
   which no evaluation order of this instant can change. So a variable may read itself, or
@@ -501,6 +539,7 @@ the function registry (every function whose `requires` names temporal history).
   "time since" mechanic is one declaration, and its `initial_value` seeds the count:
 
   ```yaml
+  # doc-guard: skip
   - id: time_since_last_sleep          # as in configs/L5_multi_agent, unexposed here
     scope: agent
     type: scalar
@@ -510,7 +549,8 @@ the function registry (every function whose `requires` names temporal history).
     writable_by: [engine]
     exposed_to: []
     initial_value: -1.0                # lag at instant 0 is -1.0, so the first tick reads 0
-    expression: where(delta(bar.energy) > 0.0, 0.0, lag(time_since_last_sleep, 1) + 1.0)
+    bounds: null
+    expression: where(delta(energy) > 0.0, 0.0, lag(time_since_last_sleep, 1) + 1.0)
   ```
 - **Lifetime and reset.** History is episode-scoped for every lifetime: `reset()` discards it
   and instant 0 starts it again from the episode-start values. A `persistent` variable's
@@ -534,8 +574,7 @@ a transition rule, an effect, an affordance or item interaction and an item spaw
 
 | reference | spelling | where |
 | --- | --- | --- |
-| a registry variable | `x` (its bare id) | everywhere; read in this world by its declared scope (S1) |
-| a meter | `bar.<name>` | everywhere, including an action write's or rule's `variable_id` |
+| a registry variable, meters included | `x` (its bare id) | everywhere, including an action write's or rule's `variable_id`; read in this world by its declared scope (S1) |
 | the bound item's state | `item.<name>` | item interactions, item-scoped effects, inventory loops |
 | the engine clock | `tick` | everywhere |
 | the acting agent's row | `agent_id` | action writes and transition rules |
@@ -549,11 +588,12 @@ pipeline names are reserved: a registry variable may not be called `tick`, `agen
 `intensity`, `elapsed_ticks` or `duration_remaining` (refused at the declaration line), and
 `tick` and `agent_id` are read-only everywhere. A write into an `agent_ref`/`item_ref` composes
 only as `overwrite` (or an occupancy `claim_if_free`): arithmetic on a row can name any row. Every other spelling
-(`vfs.x`, `self.vfs.x`, `target.vfs.x`, `global.vfs.x`, `agent.vfs.x`, `self.bar.m`,
-`target.bar.m`, a bare meter name, `temporal.*`, `env.*`) refuses at compile with the one
-spelling to write, at the author's `file:line`. A variable id contains no `.`: a dotted name is
-a qualified reference. DAC role fields keep their typed form (`variable: x`, `bar: m`). A
-refusal in a variable's own expression is located at that variable's declaration.
+(`bar.m`, `vfs.x`, `self.vfs.x`, `target.vfs.x`, `global.vfs.x`, `agent.vfs.x`, `self.bar.m`,
+`target.bar.m`, `temporal.*`, `env.*`) refuses at compile with the one spelling to write, at the
+author's `file:line`: `bar.energy` names `energy`. `temporal.*` names nothing; the engine's one
+clock is `tick`. A variable id contains no `.`: a dotted name is a qualified reference. A typed
+role field that is not an expression names a variable by its id (an affordance modulation's
+`bar: energy`). A refusal in a variable's own expression is located at that variable's declaration.
 
 ## Resolution, access and artifacts
 

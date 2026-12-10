@@ -18,6 +18,7 @@ from townlet.vfs.schema import VariableDef, VariableScope
 def _registry_with_refs(num_agents: int = 3, max_items: int = 0, item_profiles: dict | None = None) -> VariableRegistry:
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="target",
             scope=VariableScope.AGENT,
@@ -28,6 +29,7 @@ def _registry_with_refs(num_agents: int = 3, max_items: int = 0, item_profiles: 
             writable_by=["engine"],
         ),
         VariableDef(
+            computed=False,
             bounds=None,
             id="held_item",
             scope=VariableScope.AGENT,
@@ -38,6 +40,7 @@ def _registry_with_refs(num_agents: int = 3, max_items: int = 0, item_profiles: 
             writable_by=["engine"],
         ),
         VariableDef(
+            computed=False,
             bounds=None,
             id="energy",
             scope=VariableScope.AGENT,

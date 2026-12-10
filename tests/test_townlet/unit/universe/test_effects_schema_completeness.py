@@ -40,14 +40,15 @@ def test_item_state_is_item_dot_name_of_the_bound_profile():
 def test_meters_locals_and_tick_are_served():
     _, symbols = _compile_symbols("test/effects_smoke", "L0_effects")
     schema = symbols.namespace.schema(EFFECT_PIPELINE)
-    for name in ("intensity", "elapsed_ticks", "duration_remaining", "tick", "bar.energy"):
+    for name in ("intensity", "elapsed_ticks", "duration_remaining", "tick", "energy"):
         assert name in schema
-    assert "target.bar.energy" not in schema and "energy" not in schema
+    assert "target.bar.energy" not in schema and "bar.energy" not in schema
 
 
 def _var(var_id: str, scope: str, var_type: str = "scalar") -> VariableDef:
     default = [0.0, 0.0] if var_type == "vec2f" else 0.0
     return VariableDef(
+        computed=False,
         bounds=None,
         id=var_id,
         scope=scope,
@@ -62,7 +63,6 @@ def _var(var_id: str, scope: str, var_type: str = "scalar") -> VariableDef:
 def test_global_and_agent_variables_have_one_bare_spelling():
     symbols = EffectsCompiler().build_symbols(
         variables=[_var("world_heat", "global"), _var("deficit", "agent")],
-        meter_names=(),
         compiled_vfs_profiles=None,
         expressions={},
         time_enabled=True,
@@ -75,7 +75,6 @@ def test_global_and_agent_variables_have_one_bare_spelling():
 def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path):
     symbols = EffectsCompiler().build_symbols(
         variables=[_var("vector", "global", "vec2f"), _var("scalar", "global")],
-        meter_names=(),
         compiled_vfs_profiles=None,
         expressions={},
         time_enabled=True,
@@ -98,6 +97,7 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
                 lifetime="episode",
                 semantic_type="custom",
                 exposed_to=[],
+                bounds=None,
                 initial_value=initial,
             )
         )

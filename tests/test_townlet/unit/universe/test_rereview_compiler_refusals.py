@@ -238,7 +238,8 @@ def test_n6_unreferenceable_variable_ids_refuse_at_the_declaration_line(tmp_path
     pack = _pack(tmp_path, SEA[0])
     declaration = (
         f"  - id: '{identifier}'\n    scope: agent\n    type: scalar\n    lifetime: episode\n    semantic_type: custom\n"
-        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: 0.0\n  - id: hidden_score"
+        "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: 0.0\n    bounds: null\n"
+        "  - id: hidden_score"
     )
     _edit(pack, "variables.yaml", "  - id: hidden_score", declaration)
     error = _refused(pack, SEA[1], ErrorCode.LOAD_ERROR, "variables.yaml")

@@ -9,13 +9,14 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
 
 def _make_env(tmp_path, profile_payload, num_agents=2):
     config_dir = prepare_config_dir(tmp_path)
-    (config_dir / "variables.yaml").write_text(yaml.safe_dump(profile_payload))
+    (config_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(config_dir, profile_payload)))
     u = UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL_NAME)
     worlds = tuple(f"profile-world-{i}" for i in range(num_agents))
     return start_named_action_episode(u, level=PRIMARY_LEVEL_NAME, worlds=worlds)
@@ -34,6 +35,7 @@ _PROFILES = {
                 "type": "scalar",
                 "lifetime": "persistent",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 1.0,
                 "exposed_to": [],
             },
@@ -45,6 +47,7 @@ _PROFILES = {
                 "type": "scalar",
                 "lifetime": "persistent",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 0.0,
                 "exposed_to": [],
                 "expression": "tick * 2.0",
@@ -104,6 +107,7 @@ _DEPENDENCY_PROFILES = {
                 "type": "scalar",
                 "lifetime": "persistent",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 1.0,
                 "exposed_to": [],
             },
@@ -115,6 +119,7 @@ _DEPENDENCY_PROFILES = {
                 "type": "scalar",
                 "lifetime": "persistent",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 0.0,
                 "exposed_to": [],
                 "expression": "base + 1.0",
@@ -152,6 +157,7 @@ _AGENT_PROFILES = {
                 "type": "scalar",
                 "lifetime": "episode",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 1.0,
                 "exposed_to": [],
             },
@@ -163,9 +169,10 @@ _AGENT_PROFILES = {
                 "type": "bool",
                 "lifetime": "episode",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": False,
                 "exposed_to": [],
-                "expression": "bar.energy < 2.0",
+                "expression": "energy < 2.0",
             },
         ],
     }
@@ -201,6 +208,7 @@ _AGENT_DEPENDENCY_PROFILES = {
                 "type": "scalar",
                 "lifetime": "episode",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 1.0,
                 "exposed_to": [],
             },
@@ -212,6 +220,7 @@ _AGENT_DEPENDENCY_PROFILES = {
                 "type": "scalar",
                 "lifetime": "episode",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 0.0,
                 "exposed_to": [],
                 "expression": "base + 1.0",
@@ -251,6 +260,7 @@ _AGENT_SCALAR_EXPRESSION_PROFILES = {
                 "type": "scalar",
                 "lifetime": "episode",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 0.0,
                 "exposed_to": [],
                 "expression": "tick * 2.0",
@@ -282,6 +292,7 @@ _STATIC_INPUT_PROFILES = {
                 "type": "scalar",
                 "lifetime": "persistent",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 1.0,
                 "exposed_to": [],
             },
@@ -293,6 +304,7 @@ _STATIC_INPUT_PROFILES = {
                 "type": "scalar",
                 "lifetime": "persistent",
                 "semantic_type": "custom",
+                "bounds": None,
                 "initial_value": 0.0,
                 "exposed_to": [],
                 "expression": "stash * 2.0",

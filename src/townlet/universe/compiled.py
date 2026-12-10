@@ -16,7 +16,7 @@ import torch
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
-from townlet.config.bars_v2_config import BarsV2Config
+from townlet.config.bars_v2_config import BarsV2Config, resolve_meters
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import AuthoredCurriculumConfig, CurriculumConfig
 from townlet.config.drive_config import DriveConfig
@@ -240,7 +240,9 @@ if TYPE_CHECKING:
 # 1.84 stores each items_appearance rule's placement and schedule as tagged unions carrying only
 # their mode's fields (a 1.83 rule carries every mode's fields, null where unused), and the rule
 # names its schedule explicitly (null for the level-start batch only).
-COMPILED_SCHEMA_VERSION = "1.84"
+# 1.85 stores meters as bounded variables: every variable carries its bounds, meter metadata
+# names variable ids, and the agent state roster is the stored agent scalars in declaration order.
+COMPILED_SCHEMA_VERSION = "1.85"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -501,22 +503,16 @@ class CompiledUniverse:
 
     def _validate_meter_rosters(self) -> None:
         """Keep authored bars, compiled declarations and public summaries aligned."""
-        environment_names = tuple(meter.name for meter in self.environment.environment.meters)
-        if any(not isinstance(name, str) or not name.strip() for name in environment_names) or len(set(environment_names)) != len(
-            environment_names
-        ):
-            raise ValueError("Compiled universe environment meter roster must contain unique nonblank strings")
         for level_name, level in self.all_levels.items():
             names = tuple(meter.name for meter in level.bars.meters)
             if any(not isinstance(name, str) or not name.strip() for name in names) or len(set(names)) != len(names):
                 raise ValueError(f"Compiled universe meter roster for {level_name!r} must contain unique nonblank strings")
-            if tuple(meter.name for meter in level.meter_declarations) != names:
+            declared = tuple(meter.name for meter in level.meter_declarations)
+            if set(declared) != set(names):
                 raise ValueError(f"Compiled universe meter roster for {level_name!r} disagrees with meter declarations")
-            if set(names) != set(environment_names):
-                raise ValueError(f"Compiled universe meter roster for {level_name!r} disagrees with environment vocabulary")
-            if tuple(meter.name for meter in level.meter_metadata.meters) != environment_names:
-                raise ValueError(f"Compiled universe meter metadata for {level_name!r} disagrees with environment declaration order")
-            if tuple(meter.index for meter in level.meter_metadata.meters) != tuple(range(len(environment_names))):
+            if tuple(meter.name for meter in level.meter_metadata.meters) != declared:
+                raise ValueError(f"Compiled universe meter metadata for {level_name!r} disagrees with the meter declarations' order")
+            if tuple(meter.index for meter in level.meter_metadata.meters) != tuple(range(len(declared))):
                 raise ValueError(f"Compiled universe meter roster for {level_name!r} has inconsistent meter indices")
 
         selected = self.get_level(self.metadata.primary_level)
@@ -775,23 +771,24 @@ class CompiledUniverse:
                 _dataclass_to_plain(level_runtime_action_space),
                 field_name=f"{level_field}.runtime_action_space",
             )
+            meters = resolve_meters(level.bars, declarations.variables.declarations)
             vfs_variables = vfs_compiler.build_runtime_variables(
                 declarations.variables,
-                meters=VFSCompiler.meters_in_index_order(declarations.environment, level.bars),
+                meters=tuple(meter.name for meter in meters),
                 affordances=[affordance.name for affordance in level.affordances.affordances],
                 deployed=level.curriculum.curriculum.enabled_affordances,
             )
             serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
             require_product(meta["vfs_variables"], serialized_variables, field_name=f"{level_field}.vfs_variables")
             meter_declarations = observation_compiler.compile_meter_declarations(
-                declarations.environment, level.bars, level_name=name, source_map=None
+                meters, declarations.variables, level_name=name, source_map=None
             )
             require_product(
                 meta["meter_declarations"],
                 [_serialize_meter_declaration(meter) for meter in meter_declarations],
                 field_name=f"{level_field}.meter_declarations",
             )
-            meter_metadata = MetadataCompiler.build_meter_metadata(declarations.environment, level.bars)
+            meter_metadata = MetadataCompiler.build_meter_metadata(meters, declarations.variables)
             affordance_metadata = MetadataCompiler.build_affordance_metadata(level.affordances)
             for field, summary in (("meter_metadata", meter_metadata), ("affordance_metadata", affordance_metadata)):
                 require_product(meta[field], _dataclass_to_plain(summary), field_name=f"{level_field}.{field}")
@@ -813,12 +810,13 @@ class CompiledUniverse:
             level_schedule = lower_transition_schedule(
                 runtime_action_space=level_runtime_action_space,
                 level=level,
+                meters=meters,
                 level_name=name,
                 vfs_variables=vfs_variables,
                 expression_profiles=expression_profiles,
                 checked=level_expressions,
             )
-            terminal_program = lower_terminals(level, level_expressions)
+            terminal_program = lower_terminals(level, meters, level_expressions)
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
             legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)
             require_product(meta["legality_program"], legality_program.to_plain(), field_name=f"{level_field}.legality_program")
@@ -875,7 +873,6 @@ class CompiledUniverse:
                     items,
                     effects_compiler.build_symbols(
                         variables=vfs_variables,
-                        meter_names=(meter.name for meter in level.bars.meters),
                         compiled_vfs_profiles=compiled_vfs_profiles,
                         expressions=sources,
                         time_enabled=time_enabled,
@@ -954,7 +951,6 @@ class CompiledUniverse:
                 effect_metadata,
                 effects_compiler.build_symbols(
                     variables=primary.vfs_variables,
-                    meter_names=(meter.name for meter in primary.bars.meters),
                     compiled_vfs_profiles=compiled_vfs_profiles,
                     expressions=sources,
                     time_enabled=time_enabled,
@@ -1409,6 +1405,7 @@ def _serialize_compiled_variable(var: Any) -> dict[str, Any]:
         "dims": var.dims,
         "semantic_type": var.semantic_type,
         "normalization": None if var.normalization is None else var.normalization.model_dump(mode="json", exclude_none=True),
+        "bounds": None if var.bounds is None else list(var.bounds),
     }
 
 

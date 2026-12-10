@@ -87,10 +87,8 @@ class AdmissionWitness:
         env = self.population.env
         drive = env.level.drive
         assert drive.intrinsic.base_weight == 0.1
-        assert drive.intrinsic.weight == "where(bar.energy >= 0.2, 1.0, 0.0)"
-        assert [(term.kind, term.when, term.value) for term in drive.extrinsic] == [
-            ("step", "true", "0.01 + 0.5 * bar.energy + 0.5 * bar.health")
-        ]
+        assert drive.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
+        assert [(term.kind, term.when, term.value) for term in drive.extrinsic] == [("step", "true", "0.01 + 0.5 * energy + 0.5 * health")]
         components = state.info["reward_components"]
         active_agents = set()
         for coordinate, _ in self.current:

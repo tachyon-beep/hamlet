@@ -94,7 +94,6 @@ def test_lowered_terminals_do_not_call_expression_interpreter(monkeypatch) -> No
     env.vfs_registry.set_engine_value("health", torch.tensor([1.0, 0.0, 0.0]))
     decision = env.level.terminal_program.apply(
         registry=env.vfs_registry,
-        meters=env.meter_name_to_index,
         active=torch.tensor([True, True, False]),
     )
     assert decision.winner.tolist() == [0, 1, -1]

@@ -73,7 +73,6 @@ class EffectsCompiler:
         self,
         *,
         variables: Iterable[VariableDef],
-        meter_names: Iterable[str],
         compiled_vfs_profiles: CompiledVFSProfiles | None,
         expressions: Mapping[str, ExpressionSource],
         time_enabled: bool,
@@ -83,7 +82,7 @@ class EffectsCompiler:
         if compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None:
             item_profiles = compiled_vfs_profiles.item_profiles
         return CommandSymbols(
-            namespace=Namespace.of_registry(variables, meters=meter_names, item_profiles=item_profiles),
+            namespace=Namespace.of_registry(variables, item_profiles=item_profiles),
             expressions=expressions,
             time_enabled=time_enabled,
         )

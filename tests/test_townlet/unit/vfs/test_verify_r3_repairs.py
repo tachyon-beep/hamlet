@@ -61,6 +61,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type_ == "bool" else 0.0,
     }
     declaration.update(extra)
@@ -267,7 +268,7 @@ def test_v3_same_seed_is_bitwise_identical_and_another_seed_differs(tmp_path: Pa
 @pytest.mark.parametrize("num_agents", [2, 4, 7])
 def test_v3_world0_differential(tmp_path: Path, num_agents: int) -> None:
     """World 0 acts differently (ADVANCE, then dies by its action stream); worlds 1..N-1 are untouched."""
-    end_lane = _rule("end_after_advances", [_write("bar.energy", "-2.0")], condition="public_state >= 3.0")
+    end_lane = _rule("end_after_advances", [_write("energy", "-2.0")], condition="public_state >= 3.0")
     universe = _compile(_pack(tmp_path, V3_DECLS, rules=[*V3_RULES, end_lane]))
 
     def run(perturb: bool) -> list[dict[str, Any]]:
@@ -397,7 +398,7 @@ def test_draw_kernel_matches_the_reference_specification() -> None:
 def test_v4_an_expression_over_a_mode_initialised_tensor_compiles_resets_and_steps(tmp_path: Path) -> None:
     tensor = _decl("t1", type_="tensor1d", shape=[3], initial_value_mode="ones")
     del tensor["initial_value"]
-    declarations = [tensor, _decl("first_element", expression="gather(t1, 0) + bar.energy * 0.0")]
+    declarations = [tensor, _decl("first_element", expression="gather(t1, 0) + energy * 0.0")]
     env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
     assert _reg(env, "first_element").tolist() == [1.0, 1.0]
     execute(torch.full((2,), _wait(env), dtype=torch.long))
@@ -446,15 +447,24 @@ def test_v6_an_unknown_affordance_name_refuses_at_the_expression(tmp_path: Path)
     assert _located(pack, message, "EXPRESSION-AFFORDANCE-UNKNOWN").startswith("expression:")
 
 
-@pytest.mark.parametrize("call", ['distance_to_affordance("COOK")', 'in_range("COOK", 1.0)'])
-def test_v6_an_undeployed_affordance_refuses_naming_the_level(tmp_path: Path, call: str) -> None:
-    kind = "bool" if call.startswith("in_range") else "scalar"
-    pack = _pack(tmp_path, [_decl("to_cook", type_=kind, expression=call)])
+def _without_cook(pack: Path) -> Path:
     training = pack / f"levels/{LEVEL}/curriculum.yaml"
     training.write_text(training.read_text().replace("    - COOK\n", ""))
     mutate_arena_yaml(training.parent, lambda arena: arena["placement"]["affordances"].pop("COOK"))
+    return pack
+
+
+def test_v6_a_distance_to_an_undeployed_affordance_refuses_naming_the_level(tmp_path: Path) -> None:
+    pack = _without_cook(_pack(tmp_path, [_decl("to_cook", expression='distance_to_affordance("COOK")')]))
     message = _refusal(pack)
     assert f"level '{LEVEL}' does not deploy 'COOK'" in message
+
+
+def test_v6_in_range_of_an_undeployed_affordance_compiles_and_reads_false(tmp_path: Path) -> None:
+    pack = _without_cook(_pack(tmp_path, [_decl("near_cook", type_="bool", initial_value=True, expression='in_range("COOK", 1.0)')]))
+    env, execute = _env(_compile(pack), 2)
+    execute(torch.full((2,), _wait(env), dtype=torch.long))
+    assert _reg(env, "near_cook").tolist() == [False, False]
 
 
 def test_v6_a_deployed_affordance_compiles_exposed_and_reads_a_finite_distance(tmp_path: Path) -> None:
@@ -485,8 +495,8 @@ def test_v6_a_deployed_affordance_compiles_exposed_and_reads_a_finite_distance(t
             "manhattan_distance(vn, v2)",
             "EXPRESSION-VECTOR-WIDTH",
         ),
-        ([_decl("v2", type_="vec2f", initial_value=[0.0, 0.0])], "gather(v2, 5) + bar.energy", "EXPRESSION-INDEX-RANGE"),
-        ([_decl("v2", type_="vec2f", initial_value=[0.0, 0.0])], "gather(v2, -1) + bar.energy", "EXPRESSION-INDEX-RANGE"),
+        ([_decl("v2", type_="vec2f", initial_value=[0.0, 0.0])], "gather(v2, 5) + energy", "EXPRESSION-INDEX-RANGE"),
+        ([_decl("v2", type_="vec2f", initial_value=[0.0, 0.0])], "gather(v2, -1) + energy", "EXPRESSION-INDEX-RANGE"),
     ],
 )
 def test_p3_static_width_and_index_errors_refuse_at_compile(tmp_path: Path, declarations: list, expression: str, code: str) -> None:
@@ -499,7 +509,7 @@ def test_p3_matching_widths_and_in_range_indices_compile_and_step(tmp_path: Path
     declarations = [
         _decl("v2", type_="vec2f", initial_value=[3.0, 4.0]),
         _decl("w2", type_="vec2f", initial_value=[0.0, 0.0]),
-        _decl("probe", expression="distance(v2, w2) + gather(v2, 1) + bar.energy * 0.0"),
+        _decl("probe", expression="distance(v2, w2) + gather(v2, 1) + energy * 0.0"),
     ]
     env, execute = _env(_compile(_pack(tmp_path, declarations)), 2)
     execute(torch.full((2,), _wait(env), dtype=torch.long))

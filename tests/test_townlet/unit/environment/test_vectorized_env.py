@@ -26,8 +26,8 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable, level_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.env_factory import (
     _resolve_deployable_affordances,
@@ -93,6 +93,7 @@ def _with_runtime_action_surface(
     transition_schedule = lower_transition_schedule(
         runtime_action_space=runtime_action_space,
         level=patched_level,
+        meters=level_meters(level),
         level_name=level_name,
         checked=None,
         vfs_variables=level.vfs_variables,
@@ -200,7 +201,7 @@ class TestVectorizedHamletEnvInitialization:
 
         # Verify state tensors exist with correct shapes
         assert env.positions.shape == (num_agents, env.substrate.position_dim)
-        assert env.vfs_registry.agent_state().shape == (num_agents, env.meter_count)
+        assert env.vfs_registry.agent_state().shape == (num_agents, len(env.vfs_registry.agent_state_names))
         assert env.dones.shape == (num_agents,)
 
         # Verify tensors are on correct device
@@ -376,7 +377,7 @@ class TestVectorizedHamletEnvStep:
     def test_vtc_action_effects_apply_all_curriculum_levels(self, compile_universe, cpu_device, env_factory, tmp_path):
         action_name = "TEST_ENERGY_GAIN"
         write = WriteSpec(
-            variable_id="bar.energy",
+            variable_id="energy",
             expression="0.13",
             condition=None,
             composition="additive_delta",
@@ -550,6 +551,7 @@ class TestVFSWriteBackLoudness:
         profile = CompiledGlobalProfile(
             variables=[
                 CompiledVariable(
+                    bounds=None,
                     readable_by=("engine", "agent"),
                     writable_by=("engine",),
                     name="__unknown_global_expr__",
@@ -587,6 +589,7 @@ class TestVFSWriteBackLoudness:
         agent_profile = CompiledGlobalProfile(
             variables=[
                 CompiledVariable(
+                    bounds=None,
                     readable_by=("engine", "agent"),
                     writable_by=("engine",),
                     name="__unknown_agent_expr__",
@@ -640,10 +643,8 @@ def reward_parent(tmp_path, test_config_pack_path):
 
 
 def _set_initial_energy(level: Path, energy: float) -> None:
-    path = editable_level_document_path(level, "bars.yaml")
-    bars = yaml.safe_load(path.read_text())
-    next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")["initial"] = energy
-    path.write_text(yaml.safe_dump(bars, sort_keys=False))
+    """Set the energy meter's initial value: its declaration, in the pack holding ``level``."""
+    edit_meter_variable(level.parent.parent, "energy", initial_value=energy)
 
 
 def _step_wait(parent):

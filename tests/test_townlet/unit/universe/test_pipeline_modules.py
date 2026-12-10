@@ -177,7 +177,8 @@ def test_validate_v21_semantics_rejects_level_meter_vocab_mismatch(tmp_path: Pat
     config_dir = _copy_experiment(tmp_path)
     bars_path = config_dir / "levels" / "L0_test" / "bars.yaml"
     bars_doc = yaml.safe_load(bars_path.read_text())
-    bars_doc["bars"]["meters"] = bars_doc["bars"]["meters"][1:]
+    # A bars meter must name a declared variable.
+    bars_doc["bars"]["meters"].append({**bars_doc["bars"]["meters"][0], "name": "ghost"})
     bars_path.write_text(yaml.safe_dump(bars_doc, sort_keys=False))
 
     raw = load_v21_configs(config_dir)
@@ -216,13 +217,12 @@ def test_validate_v21_semantics_rejects_affordance_interaction_with_unknown_mete
     config_dir = _copy_experiment(tmp_path)
     affordances_path = config_dir / "levels" / "L0_test" / "affordances.yaml"
     affordances_doc = yaml.safe_load(affordances_path.read_text())
-    affordances_doc["affordances"]["affordances"][0]["interactions"]["on_start"][0]["modify"] = "bar.bogus_meter"
+    affordances_doc["affordances"]["affordances"][0]["interactions"]["on_start"][0]["modify"] = "bogus_meter"
     affordances_path.write_text(yaml.safe_dump(affordances_doc, sort_keys=False))
 
-    raw = load_v21_configs(config_dir)
-
-    with pytest.raises(CompilationError, match="AFFORDANCE_INVALID_METER"):
-        validate_v21_semantics(raw, config_dir, source_map=None)
+    # A write target is a variable: the one namespace refuses an unknown one at reference resolution.
+    with pytest.raises(CompilationError, match="'bogus_meter' names no variable"):
+        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
 
 def test_validate_v21_semantics_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:

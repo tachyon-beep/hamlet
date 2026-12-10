@@ -40,7 +40,7 @@ omitting it is a parse error). What it does (`ActionCompiler.build_action_space_
 Every custom action must declare a quoted boolean `when` expression. An enabled
 action is legal in a world only when the expression holds in that world's
 pre-action state. For example, `when: "gold >= price"` can read an agent variable
-and a global variable, or use a meter as `bar.<name>`. Use `when: "true"` if the
+and a global variable, or a meter by its bare id (`energy`). Use `when: "true"` if the
 action has no condition. Omitting the field, using a non-boolean expression, or
 reading an unknown name is an error. A masked custom action cannot run its writes.
 
@@ -64,6 +64,7 @@ matched the compiler.)
 ### Pack-scope vocabulary (`actions:` declaration)
 
 ```yaml
+# doc-guard: skip
 custom_actions:
   - name: "WAIT"
     description: "Do nothing this tick"
@@ -76,7 +77,7 @@ custom_actions:
     when: "true"
   - name: "SPRINT"
     description: "Sprint when there is enough energy"
-    when: "bar.energy >= 0.5"
+    when: "energy >= 0.5"
 ```
 
 On a Grid2D substrate without diagonals that is four movement actions, INTERACT and

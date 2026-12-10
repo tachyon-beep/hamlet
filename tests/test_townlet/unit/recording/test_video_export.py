@@ -65,7 +65,7 @@ class TestExportEpisodeVideo:
         mock_replay.get_current_step.return_value = {
             "step": 0,
             "position": [3, 4],
-            "meters": [0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6],
+            "state": [0.8, 0.7, 0.6, 0.5, 0.9, 0.8, 0.7, 0.6],
             "action": 2,
             "reward": 1.0,
         }
@@ -251,7 +251,7 @@ class TestExportEpisodeVideo:
         mock_replay.get_current_step.return_value = {
             "step": 0,
             "position": [3, 4],
-            "meters": [0.5] * 8,
+            "state": [0.5] * 8,
             "action": 0,
             "reward": 1.0,
         }
@@ -772,7 +772,7 @@ def test_real_format_four_row_refuses_with_version_diagnostic(tmp_path, caplog, 
     payload["version"] = 4
     metadata = payload["metadata"]
     metadata["grid_extent"] = metadata.pop("substrate")["sizes"]
-    del metadata["meter_names"]
+    del metadata["state_names"]
     raw = msgpack.packb(payload, use_bin_type=True)
     compressed = lz4.frame.compress(raw)
     artifact.write_bytes(compressed)
@@ -783,7 +783,7 @@ def test_real_format_four_row_refuses_with_version_diagnostic(tmp_path, caplog, 
         )
         conn.commit()
 
-    message = "Unsupported recording format version 4; expected 6"
+    message = "Unsupported recording format version 4; expected 7"
     replay = ReplayManager(metrics, tmp_path, run_id=run_id, lane=0)
     output = tmp_path / "video.mp4"
     if reader == "list":

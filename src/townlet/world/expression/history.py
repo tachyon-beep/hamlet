@@ -1,7 +1,7 @@
 """Temporal history for expression evaluation: one ring buffer per history key.
 
-A history key names the value a temporal operator reads the past of: ``bar.<meter>``
-for a meter, ``vfs.<id>`` for a registry variable (the engine clock is ``vfs.tick``).
+A history key names the value a temporal operator reads the past of: ``vfs.<id>`` for a
+registry variable (the engine clock is ``vfs.tick``).
 The compiled history spec maps each key to its ring depth, the deepest ``lag`` any
 operator needs.
 
@@ -14,7 +14,7 @@ The contract, which every temporal operator is defined through:
   is why it is not a dependency edge and why ``x: f(lag(x, 1))`` is well defined.
 - **The pre-history is the episode-start value.** At the first instant of an episode
   ``seed`` fills every slot of a key's ring with the value the key held before that
-  instant's evaluation: a meter's initial value, a variable's declared initial value
+  instant's evaluation: a variable's declared initial value
   (tick and episode lifetime) or carried value (persistent lifetime). So ``lag(x, n)``
   before ``n`` instants exist returns that value — never an undocumented zero.
 - **History is episode-scoped for every lifetime.** ``reset`` drops every ring; the
@@ -48,10 +48,10 @@ def history_key(node: ASTNode) -> str | None:
 
 
 def history_value(key: str, state: Mapping[str, torch.Tensor]) -> torch.Tensor:
-    """The current value of one history key in the registry state (a meter is registry state too)."""
+    """The current value of one history key in the registry state."""
     root, _, name = key.partition(".")
-    if root not in ("bar", "vfs") or name not in state:
-        raise KeyError(f"Engine defect: history key '{key}' names no meter or registry variable in the evaluation state")
+    if root != "vfs" or name not in state:
+        raise KeyError(f"Engine defect: history key '{key}' names no registry variable in the evaluation state")
     return state[name]
 
 

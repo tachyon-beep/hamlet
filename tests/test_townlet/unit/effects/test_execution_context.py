@@ -34,7 +34,7 @@ def test_execution_context_bar_access():
         item_manager=DummyItemManager(),
     )
 
-    energy = context.get_path("bar.energy")
+    energy = context.get_path("energy")
     assert energy.item() == 1.0
 
 
@@ -42,6 +42,7 @@ def test_execution_context_vfs_access():
     """ExecutionContext provides access to VFS variables."""
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="day_count",
             scope="global",
@@ -52,6 +53,7 @@ def test_execution_context_vfs_access():
             default=0.0,
         ),
         VariableDef(
+            computed=False,
             bounds=None,
             id="motivation",
             scope="agent",
@@ -99,7 +101,7 @@ def test_execution_context_target_prefix():
     )
 
     # target.bar.energy should resolve to energy[1]
-    target_energy = context.get_path("bar.energy")
+    target_energy = context.get_path("energy")
     assert target_energy.item() == 0.5
 
 
@@ -117,7 +119,7 @@ def test_execution_context_set_path():
     )
 
     # Mutate energy
-    context.set_path("bar.energy", torch.tensor(0.9))
+    context.set_path("energy", torch.tensor(0.9))
 
     assert torch.equal(bar_storage["energy"], torch.tensor([0.9, 0.5, 0.8]))
 
@@ -141,7 +143,7 @@ def test_execution_context_self_prefix_bar():
     )
 
     # self.bar.energy should resolve to energy[2]
-    self_energy = context.get_path("bar.energy")
+    self_energy = context.get_path("energy")
     assert self_energy.item() == pytest.approx(0.8)
 
 
@@ -151,6 +153,7 @@ def test_execution_context_self_prefix_vfs():
 
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="motivation",
             scope="agent",
@@ -188,6 +191,7 @@ def test_execution_context_target_vfs():
 
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="motivation",
             scope="agent",
@@ -218,6 +222,7 @@ def test_execution_context_set_target_vfs():
     """ExecutionContext can set '' for agent VFS variables."""
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="motivation",
             scope="agent",
@@ -282,7 +287,7 @@ def test_execution_context_bar_not_found_raises():
     )
 
     with pytest.raises(KeyError, match="unknown_bar"):
-        context.get_path("bar.unknown_bar")
+        context.get_path("unknown_bar")
 
 
 def test_execution_context_vfs_registry_not_set_raises():

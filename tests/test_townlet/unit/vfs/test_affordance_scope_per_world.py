@@ -58,6 +58,7 @@ def _declaration(var_id: str, scope: str, initial: float) -> dict[str, Any]:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial,
     }
 
@@ -205,9 +206,9 @@ def test_a_done_worlds_affordance_state_is_frozen(universe) -> None:
 # --- the transition-rule compile and runtime ------------------------------------------------
 
 _RULE_TARGETS = {
-    "pressure": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), meter=False, expression=None),
-    "wear": VTCWriteTarget(VariableScope.AFFORDANCE, "scalar", (), meter=False, expression=None),
-    "energy": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=True, expression=None),
+    "pressure": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), bounds=None, expression=None),
+    "wear": VTCWriteTarget(VariableScope.AFFORDANCE, "scalar", (), bounds=None, expression=None),
+    "energy": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=(0.0, 1.0), expression=None),
 }
 
 
@@ -227,6 +228,7 @@ def test_an_affordance_rule_reading_a_global_reads_its_own_world(expression: str
     program = compile_vtc_transition_rules([_wear_rule(expression, condition)], _RULE_TARGETS)
     pressure = torch.tensor([0.0, 1.0, 2.0])
     updated = program.apply(
+        variable_bounds={},
         vfs_state={"wear": torch.zeros(3, 3), "pressure": pressure},
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
@@ -243,7 +245,7 @@ def test_an_affordance_rule_reading_an_agent_value_still_refuses() -> None:
     from townlet.vfs.transition_graph import TransitionPhaseGraph
 
     with pytest.raises(VTCWriteRefusalError, match="agent-shaped"):
-        compile_vtc_transition_rules_with_phase_graph([_wear_rule("bar.energy")], _RULE_TARGETS, TransitionPhaseGraph.default())
+        compile_vtc_transition_rules_with_phase_graph([_wear_rule("energy")], _RULE_TARGETS, TransitionPhaseGraph.default())
 
 
 # --- occupancy claims ------------------------------------------------------------------------
@@ -258,11 +260,12 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
     )
     program = compile_vtc_affordance_occupancy(
         [sleep],
-        {"occupied_by": VTCWriteTarget(VariableScope.AFFORDANCE, "scalar", (), meter=False, expression=None)},
+        {"occupied_by": VTCWriteTarget(VariableScope.AFFORDANCE, "scalar", (), bounds=None, expression=None)},
         affordance_ids=["bed"],
     )
     held = torch.tensor([[0.0], [1.0]])
     result = program.apply(
+        variable_bounds={},
         actions=torch.tensor([20, 0]),
         vfs_state={"occupied_by": held.clone()},
         active_mask=torch.tensor([True, True]),
@@ -278,6 +281,7 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
 
 def _registry(lifetime: str = "persistent") -> VariableRegistry:
     wear = VariableDef(
+        computed=False,
         bounds=None,
         id="wear",
         scope="affordance",

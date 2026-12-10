@@ -162,12 +162,12 @@ class TestPathAccess:
     def test_type_check_path_access_valid(self):
         """Type checker resolves valid paths from schema."""
         schema = {
-            "bar.energy": "float",
-            "bar.health": "float",
+            "energy": "float",
+            "health": "float",
         }
         checker = TypeChecker(schema=schema)
 
-        node = PathAccess(segments=("bar", "energy"))
+        node = PathAccess(segments=("energy",))
         result_type = checker.check(node)
 
         assert result_type == "float"
@@ -175,11 +175,11 @@ class TestPathAccess:
     def test_type_check_path_access_invalid(self):
         """Type error for unknown path."""
         schema = {
-            "bar.energy": "float",
+            "energy": "float",
         }
         checker = TypeChecker(schema=schema)
 
-        node = PathAccess(segments=("bar", "invalid"))
+        node = PathAccess(segments=("invalid",))
 
         with pytest.raises(TypeCheckError, match="not found in schema"):
             checker.check(node)
@@ -196,109 +196,11 @@ class TestPathAccess:
 
         assert result_type == "bool"
 
-    def test_type_check_agent_reference_traversal(self):
-        """Agent references resolve through target.* schema entries."""
-        schema = {
-            "vfs.friend": "agent_ref",
-            "target.vfs.energy": "float",
-            "target.bar.energy": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        vfs_path = PathAccess(segments=("vfs", "friend", "vfs", "energy"))
-        bar_path = PathAccess(segments=("vfs", "friend", "bar", "energy"))
-
-        assert checker.check(vfs_path) == "float"
-        assert checker.check(bar_path) == "float"
-
-    def test_type_check_item_reference_traversal(self):
-        """Item references map into self.vfs schema entries."""
-        schema = {
-            "vfs.held_item": "item_ref",
-            "self.vfs.quality": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        vfs_path = PathAccess(segments=("vfs", "held_item", "vfs", "quality"))
-
-        assert checker.check(vfs_path) == "float"
-
-    def test_type_check_target_reference_traversal(self):
-        """Reference traversal under target.* prefix is supported."""
-        schema = {
-            "target.vfs.friend": "agent_ref",
-            "target.vfs.held_item": "item_ref",
-            "target.vfs.energy": "float",
-            "target.bar.energy": "float",
-            "self.vfs.quality": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        agent_ref_path = PathAccess(segments=("target", "vfs", "friend", "vfs", "energy"))
-        bar_ref_path = PathAccess(segments=("target", "vfs", "friend", "bar", "energy"))
-        item_ref_path = PathAccess(segments=("target", "vfs", "held_item", "vfs", "quality"))
-
-        assert checker.check(agent_ref_path) == "float"
-        assert checker.check(bar_ref_path) == "float"
-        assert checker.check(item_ref_path) == "float"
-
-    def test_type_check_self_reference_traversal(self):
-        """Reference traversal under self.* prefix is supported."""
-        schema = {
-            "self.vfs.friend": "agent_ref",
-            "target.vfs.energy": "float",
-            "target.bar.energy": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        agent_ref_path = PathAccess(segments=("self", "vfs", "friend", "vfs", "energy"))
-        bar_ref_path = PathAccess(segments=("self", "vfs", "friend", "bar", "energy"))
-
-        assert checker.check(agent_ref_path) == "float"
-        assert checker.check(bar_ref_path) == "float"
-
-    def test_type_check_multi_hop_reference_traversal(self):
-        """Nested reference chains resolve recursively."""
-        schema = {
-            "vfs.friend": "agent_ref",
-            "target.vfs.friend": "agent_ref",
-            "target.vfs.energy": "float",
-            "target.bar.energy": "float",
-            "target.vfs.held_item": "item_ref",
-            "self.vfs.quality": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        double_agent = PathAccess(segments=("vfs", "friend", "vfs", "friend", "vfs", "energy"))
-        agent_bar = PathAccess(segments=("vfs", "friend", "vfs", "friend", "bar", "energy"))
-        item_chain = PathAccess(segments=("vfs", "friend", "vfs", "held_item", "vfs", "quality"))
-
-        assert checker.check(double_agent) == "float"
-        assert checker.check(agent_bar) == "float"
-        assert checker.check(item_chain) == "float"
-
-    def test_type_check_nested_reference_traversal(self):
-        """Nested references are resolved recursively."""
-        schema = {
-            "vfs.friend": "agent_ref",
-            "target.vfs.friend": "agent_ref",
-            "target.vfs.energy": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        nested = PathAccess(segments=("vfs", "friend", "vfs", "friend", "vfs", "energy"))
-        assert checker.check(nested) == "float"
-
-    def test_type_check_target_prefixed_multi_hop_reference(self):
-        """Reference chains rooted at target.* resolve across multiple hops."""
-        schema = {
-            "target.vfs.friend": "agent_ref",
-            "target.vfs.energy": "float",
-        }
-        checker = TypeChecker(schema=schema)
-
-        nested = PathAccess(segments=("target", "vfs", "friend", "vfs", "friend", "vfs", "energy"))
-        assert checker.check(nested) == "float"
+    def test_a_vfs_rooted_reference_hop_is_no_path(self):
+        """Every reference has one spelling; a `vfs.<ref>.vfs.<name>` hop is not one, so it is an unknown path."""
+        checker = TypeChecker(schema={"friend": "agent_ref", "energy": "float"})
+        with pytest.raises(TypeCheckError, match="not found in schema"):
+            checker.check(PathAccess(segments=("vfs", "friend", "vfs", "energy")))
 
 
 class TestVariable:
@@ -334,15 +236,15 @@ class TestIntegration:
     def test_integration_parse_and_typecheck(self):
         """Integration: parse expression string, then type check."""
         schema = {
-            "bar.energy": "float",
-            "bar.health": "float",
+            "energy": "float",
+            "health": "float",
         }
 
         parser = ExpressionParser()
         checker = TypeChecker(schema=schema)
 
-        # Parse "bar.energy + 0.05"
-        ast = parser.parse("bar.energy + 0.05")
+        # Parse "energy + 0.05"
+        ast = parser.parse("energy + 0.05")
 
         # Type check
         result_type = checker.check(ast)

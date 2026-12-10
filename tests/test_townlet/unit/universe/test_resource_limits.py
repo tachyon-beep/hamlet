@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.universe.loaders.v21 import load_v21_configs
@@ -69,6 +70,7 @@ def _write_variables(config_dir: Path, *, profile_count: int) -> None:
                     "type": "scalar",
                     "lifetime": "episode",
                     "semantic_type": "custom",
+                    "bounds": None,
                     "initial_value": idx,
                     "exposed_to": [],
                 }
@@ -76,7 +78,7 @@ def _write_variables(config_dir: Path, *, profile_count: int) -> None:
             ],
         }
     }
-    (config_dir / "variables.yaml").write_text(yaml.safe_dump(variables))
+    (config_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(config_dir, variables)))
 
 
 def test_item_catalog_rejects_more_than_max_item_types(tmp_path: Path) -> None:

@@ -7,45 +7,37 @@ bars:
   # policy. With satiation, mood and hygiene pinned, no cascade ever fires.
   meters:
     - name: energy
-      initial: 1.0
       depletion: {passive: 0.01, move: 0.02, interact: 0.05}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: true, lethal_max: false}
+      bounds: {lethal_min: true, lethal_max: false}
     - name: health
-      initial: 1.0
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: true, lethal_max: false}
+      bounds: {lethal_min: true, lethal_max: false}
     - name: satiation
-      initial: 1.0
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+      bounds: {lethal_min: false, lethal_max: false}
     - name: hygiene
-      initial: 1.0
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+      bounds: {lethal_min: false, lethal_max: false}
     - name: money
-      initial: 0.0
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 999999.0, lethal_min: false, lethal_max: false}
+      bounds: {lethal_min: false, lethal_max: false}
     - name: fitness
-      initial: 0.5
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+      bounds: {lethal_min: false, lethal_max: false}
     - name: mood
-      initial: 1.0
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+      bounds: {lethal_min: false, lethal_max: false}
     - name: social
-      initial: 1.0
       depletion: {passive: 0.0, move: 0.0, interact: 0.0}
       recovery: {natural: 0.0}
-      bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+      bounds: {lethal_min: false, lethal_max: false}
 
   # Keep L1's cascade definitions here. Their source meters stay at 1.0, so none fires.
   cascades:

@@ -57,7 +57,7 @@ def test_drive_term_error_carries_drive_line(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
     drive_path = config_dir / "levels" / "L0_test" / "drive.yaml"
     drive_doc = yaml.safe_load(drive_path.read_text())
-    drive_doc["drive"]["intrinsic"]["weight"] = "where(bar.missing_energy >= 0.2, 1.0, 0.0)"
+    drive_doc["drive"]["intrinsic"]["weight"] = "where(missing_energy >= 0.2, 1.0, 0.0)"
     drive_path.write_text(yaml.safe_dump(drive_doc))
 
     with pytest.raises(CompilationError) as excinfo:

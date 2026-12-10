@@ -19,6 +19,7 @@ from townlet.config.arena_config import (
     RandomSpawn,
     grid_axis_sizes,
 )
+from townlet.config.bars_v2_config import meter_problems
 from townlet.config.brain_config import BrainConfig
 from townlet.numeric import require_float32
 from townlet.substrate.base import SpatialSubstrate
@@ -739,7 +740,7 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         )
 
     environment_location = locate(source_map, "environment", str(experiment_dir / "environment"))
-    env_meter_names = {m.name for m in raw.environment.environment.meters}
+    variables_location = locate(source_map, "variables", str(experiment_dir / "variables"))
     env_affordance_names = {a.name for a in raw.environment.environment.affordances}
 
     validate_item_placements(raw, experiment_dir, source_map, errors)
@@ -747,24 +748,40 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
     _validate_opening_hours(raw, experiment_dir, source_map, errors)
     _validate_per_affordance_initial_values(raw, source_map, errors)
 
+    # A variable problem is one fix at one declaration, however many levels' bars name it: report
+    # it once, naming those levels.
+    variable_problems: dict[tuple[str, str], list[str]] = {}
+    for level_name, level in raw.levels.items():
+        for problem in meter_problems(level.bars, raw.variables.declarations):
+            if problem.on_variable:
+                problem_key = (problem.meter, problem.message)
+                if problem_key not in variable_problems:
+                    variable_problems[problem_key] = []
+                variable_problems[problem_key].append(level_name)
+    for (meter, message), levels in variable_problems.items():
+        errors.add(
+            f"{message} (bars of {', '.join(repr(name) for name in levels)}).",
+            code=ErrorCode.METER_VARIABLE,
+            location=locate(source_map, variable_location_key(None, meter), variables_location),
+        )
+
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name
 
-        level_meter_names = {meter.name for meter in level.bars.meters}
         level_affordance_names = {aff.name for aff in level.affordances.affordances}
+        level_meter_names = {meter.name for meter in level.bars.meters}
 
-        if level_meter_names != env_meter_names:
-            missing = env_meter_names - level_meter_names
-            extra = level_meter_names - env_meter_names
-            errors.add(
-                f"Meter vocabulary mismatch with environment declaration at {environment_location}.",
-                code=ErrorCode.METER_VOCAB_MISMATCH,
-                location=locate(source_map, f"levels/{level_name}/bars", str(level_dir / "bars")),
-            )
-            if missing:
-                errors.add_hint(f"Missing meters: {sorted(missing)}")
-            if extra:
-                errors.add_hint(f"Unexpected meters: {sorted(extra)}")
+        for problem in meter_problems(level.bars, raw.variables.declarations):
+            if not problem.on_variable:
+                errors.add(
+                    f"Level bars do not resolve onto the pack's variables declaration at {variables_location}: {problem.message}.",
+                    code=ErrorCode.METER_VOCAB_MISMATCH,
+                    location=locate(
+                        source_map,
+                        f"levels/{level_name}/bars:{problem.meter}",
+                        locate(source_map, f"levels/{level_name}/bars", str(level_dir / "bars")),
+                    ),
+                )
 
         if level_affordance_names != env_affordance_names:
             missing = env_affordance_names - level_affordance_names
@@ -818,20 +835,12 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                     code=ErrorCode.AFFORDANCE_OPENING_HOURS_MISSING,
                     location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
                 )
-            invalid_cost_meters = [name for name in aff.costs.keys() if name not in env_meter_names]
-
-            invalid_interaction_meters = []
-            for stage_commands in aff.interactions.values():
-                for cmd in stage_commands:
-                    modify = getattr(cmd, "modify", None)
-                    if isinstance(modify, str) and modify.startswith("bar."):
-                        meter_name = modify.split(".")[-1]
-                        if meter_name not in env_meter_names:
-                            invalid_interaction_meters.append(meter_name)
-
-            if invalid_cost_meters or invalid_interaction_meters:
+            # An interaction's write target resolves through the one namespace (stage 5),
+            # which names an unknown target; a cost is paid from a meter.
+            invalid_cost_meters = [name for name in aff.costs if name not in level_meter_names]
+            if invalid_cost_meters:
                 errors.add(
-                    f"Affordance '{aff.name}' references unknown meters in costs/interactions.",
+                    f"Affordance '{aff.name}' costs name {sorted(set(invalid_cost_meters))}, which are not meters of this level.",
                     code=ErrorCode.AFFORDANCE_INVALID_METER,
                     location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
                 )

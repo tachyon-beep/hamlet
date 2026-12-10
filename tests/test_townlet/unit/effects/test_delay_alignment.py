@@ -20,8 +20,8 @@ def _delay_cmd(ticks: str, path: str, value: str) -> CommandNode:
 
 def test_delay_respects_current_tick_anchor():
     # Build delay command: zero-delay should fire at current_tick anchor
-    delay_cmd = _delay_cmd("0", "bar.energy", "5.0")
-    schema = {"bar.energy": "float"}
+    delay_cmd = _delay_cmd("0", "energy", "5.0")
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     compiled = compiler.compile_command(delay_cmd)
 

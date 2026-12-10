@@ -2,7 +2,7 @@
 
 Recipe from ``review-2026-10-24/effects/repro_d766.py``: on ``trial002_money_log_gdp`` the WORK
 interaction spawns the global ``business_cycle`` effect, whose ``on_tick`` rewrites
-``bar.money``. Before ``EffectManager.reset()`` existed the instance survived ``env.reset()``
+``money``. Before ``EffectManager.reset()`` existed the instance survived ``env.reset()``
 with its counters intact and pushed money from 1000 to ~2258 on the first WAIT of the next
 episode.
 """

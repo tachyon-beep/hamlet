@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.config.affordances_v2_config import ModulationParamConfig
 from townlet.environment.action_config import ActionConfig
 from townlet.identity import identity
@@ -31,7 +32,7 @@ from townlet.world.expression.checked import Origin, check_expr
 
 
 def _checked_actions(actions):
-    namespace = Namespace(variables=[("energy", VariableScope.AGENT, "scalar", ())], meters=(), item_profiles={})
+    namespace = Namespace(variables=[("energy", VariableScope.AGENT, "scalar", ())], item_profiles={})
     checked = {}
     for action in actions:
         for index, write in enumerate(action.writes):
@@ -43,7 +44,7 @@ def _checked_actions(actions):
     return checked
 
 
-ENERGY_SCOPES = {"energy": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None)}
+ENERGY_SCOPES = {"energy": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None)}
 
 
 def _schedule_identity(phase_graph, action_writes, **programs):
@@ -55,6 +56,7 @@ def _schedule_identity(phase_graph, action_writes, **programs):
 def test_canonical_variable_schema_uses_sorted_contract_fields() -> None:
     """Variable schema hashes should be based on the explicit state ABI fields."""
     variable = VariableDef(
+        computed=False,
         bounds=None,
         id="energy",
         scope="agent",
@@ -76,6 +78,7 @@ def test_canonical_variable_schema_uses_sorted_contract_fields() -> None:
 def test_variable_schema_hash_is_order_stable() -> None:
     """Variable order and permission ordering should not change the ABI hash."""
     energy = VariableDef(
+        computed=False,
         bounds=None,
         id="energy",
         scope="agent",
@@ -87,6 +90,7 @@ def test_variable_schema_hash_is_order_stable() -> None:
         normalization=NormalizationSpec(kind="minmax", min=0.0, max=1.0, clip=False),
     )
     position = VariableDef(
+        computed=False,
         bounds=None,
         id="position",
         scope="agent",
@@ -110,6 +114,7 @@ def test_variable_schema_hash_is_order_stable() -> None:
 def test_variable_schema_hash_changes_when_abi_field_changes() -> None:
     """Changing a hashed variable ABI field should produce a new digest."""
     variable = VariableDef(
+        computed=False,
         bounds=None,
         id="energy",
         scope="agent",
@@ -144,13 +149,14 @@ def test_compiler_surfaces_variable_schema_hash(tmp_path: Path) -> None:
                     "type": "scalar",
                     "lifetime": "persistent",
                     "semantic_type": "custom",
+                    "bounds": None,
                     "initial_value": 0,
                     "exposed_to": [],
                 }
             ],
         }
     }
-    (experiment_dir / "variables.yaml").write_text(yaml.dump(profiles))
+    (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
     compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
     level = compiled.get_level(PRIMARY_LEVEL_NAME)
@@ -395,9 +401,9 @@ def test_transition_graph_hash_binds_transition_rules() -> None:
                 }
             ],
             {
-                "reputation": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None),
-                "chosen_action": VTCWriteTarget(VariableScope.AGENT, "scalar", (), meter=False, expression=None),
-                "was_observed": VTCWriteTarget(VariableScope.AGENT, "bool", (), meter=False, expression=None),
+                "reputation": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None),
+                "chosen_action": VTCWriteTarget(VariableScope.AGENT, "scalar", (), bounds=None, expression=None),
+                "was_observed": VTCWriteTarget(VariableScope.AGENT, "bool", (), bounds=None, expression=None),
             },
             phase_graph,
         )
@@ -439,7 +445,8 @@ def test_compiler_surfaces_vfs_hash(tmp_path: Path) -> None:
     profiles = compiled.compiled_vfs_profiles
     assert profiles is not None
     schedule = level.transition_schedule
-    bounds_clamps = vtc.compile_vtc_bounds_clamps_with_phase_graph(level.bars.meters, schedule.phase_graph)
+    bounded = [(variable.id, variable.bounds) for variable in level.vfs_variables if variable.bounds is not None]
+    bounds_clamps = vtc.compile_vtc_bounds_clamps_with_phase_graph(bounded, schedule.phase_graph)
     assert bounds_clamps.rules
     assert schedule.bounds_clamp_program == bounds_clamps
     expected = compute_vfs_hash(
@@ -465,7 +472,14 @@ def _item_profile(name: str, *, readers: tuple[str, ...], writers: tuple[str, ..
         profile_name=name,
         variables=[
             CompiledVariable(
-                name="value", type="float", exposed_to=(), lifetime="episode", readable_by=readers, writable_by=writers, initial_value=1.0
+                bounds=None,
+                name="value",
+                type="float",
+                exposed_to=(),
+                lifetime="episode",
+                readable_by=readers,
+                writable_by=writers,
+                initial_value=1.0,
             )
         ],
     )
@@ -493,6 +507,7 @@ def test_item_policy_order_and_profile_order_are_semantically_stable() -> None:
 
 def test_registry_and_qualified_item_identities_cannot_alias() -> None:
     registry = VariableDef(
+        computed=False,
         bounds=None,
         id="first.value",
         type="scalar",

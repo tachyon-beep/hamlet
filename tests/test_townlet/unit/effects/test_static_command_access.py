@@ -16,6 +16,7 @@ def test_constructed_parallel_denial_preserves_earlier_target() -> None:
     registry = VariableRegistry(
         [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id=name,
                 scope="global",
@@ -52,6 +53,7 @@ def test_constructed_for_each_denial_precedes_first_bar_mutation() -> None:
         {"energy": torch.full((2,), 3.0)},
         variables=[
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="constant",
                 scope="agent",
@@ -63,13 +65,13 @@ def test_constructed_for_each_denial_precedes_first_bar_mutation() -> None:
             )
         ],
     )
-    command = command_compiler({"bar.energy": "float", "constant": "float"}).compile_command(
+    command = command_compiler({"energy": "float", "constant": "float"}).compile_command(
         CommandNode(
             type=CommandType.FOR_EACH,
             collection="all_agents",
             iterator="agent",
             body=[
-                CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="9.0"),
+                CommandNode(type=CommandType.MODIFY, path="energy", value_expr="9.0"),
                 CommandNode(type=CommandType.MODIFY, path="constant", value_expr="2.0"),
             ],
         )
@@ -85,6 +87,7 @@ def test_denied_sample_does_not_advance_random_generator() -> None:
     registry = VariableRegistry(
         [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="constant",
                 scope="global",

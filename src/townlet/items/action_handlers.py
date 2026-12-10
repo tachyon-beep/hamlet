@@ -108,7 +108,7 @@ class ItemActionHandler:
         # Pattern: Same as affordance Effects execution
 
         # Context mapping for item interactions: the agent performing the action is the
-        # world's agent (bare variables, `bar.<m>`); the item is bound (`item.<x>`).
+        # world's agent (bare variables); the item is bound (`item.<x>`).
         context = ExecutionContext(
             vfs_registry=self.vfs_registry,
             self_index=item_vfs_index,  # NEW: Pass item's vfs_index

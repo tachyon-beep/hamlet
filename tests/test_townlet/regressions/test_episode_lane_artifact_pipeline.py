@@ -237,7 +237,7 @@ def _assert_payload_ledger(data: dict, ticks: list[dict], action_ids: dict[str, 
         assert frame["step"] == index
         assert frame["action"] == int(tick["actions"][0])
         assert frame["done"] == bool(tick["dones"][0])
-        assert frame["meters"] == pytest.approx(tick["meters"][0].tolist())
+        assert frame["state"] == pytest.approx(tick["meters"][0].tolist())
         assert frame["reward"] == pytest.approx(float(tick["rewards"][0]), rel=1e-5, abs=1e-6)
         for name in ("extrinsic", "intrinsic", "shaping", "composition"):
             assert frame[f"{name}_reward"] == pytest.approx(float(tick["components"][name][0]), rel=1e-5, abs=1e-6)
@@ -376,7 +376,7 @@ async def test_actual_replay_manager_and_observer_seek_back_reset_and_episode_re
                 agent = update["grid"]["agents"][0]
                 assert (agent["x"], agent["y"]) == tuple(frame["position"])
                 assert agent["last_action"] == frame["action"]
-                assert list(update["agent_meters"]["agent_0"]["meters"].values()) == frame["meters"]
+                assert list(update["agent_meters"]["agent_0"]["meters"].values()) == frame["state"]
                 assert update["replay_metadata"]["current_step"] == index
                 assert update["replay_metadata"]["completion_reason"] == payload["metadata"]["completion_reason"]
                 for name in REWARD_FIELDS.values():

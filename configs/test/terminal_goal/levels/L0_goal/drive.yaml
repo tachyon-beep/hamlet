@@ -8,7 +8,7 @@ drive:
     kind: terminal
     terminal: goal
     when: 'true'
-    value: '1.0 + 0.25 * bar.fuel'
+    value: '1.0 + 0.25 * fuel'
   - id: out_of_fuel_reward
     kind: terminal
     terminal: out_of_fuel

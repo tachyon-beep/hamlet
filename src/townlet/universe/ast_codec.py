@@ -106,7 +106,6 @@ def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
         [
             context.label,
             sorted(scope.value for scope in context.variable_scopes),
-            context.meters,
             None if context.item is None else [None if context.item.profiles is None else sorted(context.item.profiles)],
             dict(context.engine),
             dict(context.locals),
@@ -143,7 +142,7 @@ def decode_expr(payload: Any, *, root: Path | None, field_name: str) -> Expr:
 
 def _decode_expr(payload: Any, root: Path | None) -> Expr:
     ast, kind, rows, reads, context, origin = _record(payload, 6, "checked expression")
-    label, scopes, meters, item, engine, locals_, carries, draw_rows, affordance_row = _record(context, 9, "read context")
+    label, scopes, item, engine, locals_, carries, draw_rows, affordance_row = _record(context, 8, "read context")
     path, line, column, pointer = _record(origin, 4, "origin")
     origin_path = _stored_origin(path)
     item_profiles = None
@@ -160,7 +159,6 @@ def _decode_expr(payload: Any, root: Path | None) -> Expr:
         context=ReadContext(
             label=label,
             variable_scopes=frozenset(VariableScope(scope) for scope in scopes),
-            meters=meters,
             item=None if item is None else ItemBinding(None if item_profiles is None else frozenset(item_profiles)),
             engine=engine,
             locals=locals_,

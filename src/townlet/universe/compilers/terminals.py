@@ -1,17 +1,17 @@
 """Lower level terminal declarations and evaluate their world-local decisions."""
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 
 import torch
 
-from townlet.config.bars_v2_config import MeterConfig
+from townlet.config.bars_v2_config import ResolvedMeter
 from townlet.config.terminals_config import TerminalOutcome
 from townlet.universe.ast_codec import encode_ast
 from townlet.universe.raw_configs_v21 import CurriculumLevel
 from townlet.vfs import vtc_kernels
-from townlet.vfs.namespace import TERMINAL_PREDICATE, Namespace, bind_reads, state_reads
+from townlet.vfs.namespace import TERMINAL_PREDICATE, Namespace, bind_reads
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.ast_nodes import ASTNode
@@ -60,9 +60,8 @@ class TerminalDecision:
 class CompiledTerminals:
     entries: tuple[LoweredTerminal | AuthoredTerminal, ...]
 
-    def apply(self, *, registry: VariableRegistry, meters: Collection[str], active: torch.Tensor) -> TerminalDecision:
-        """Decide each world's winning terminal over the registry state; ``meters`` are the level's meter names,
-        read by their spelling ``bar.<name>``."""
+    def apply(self, *, registry: VariableRegistry, active: torch.Tensor) -> TerminalDecision:
+        """Decide each world's winning terminal over the registry state."""
         winner = torch.full_like(active, -1, dtype=torch.int64)
         fired_all = torch.zeros((active.shape[0], len(self.entries)), dtype=torch.bool, device=active.device)
         evaluator = None
@@ -78,13 +77,23 @@ class CompiledTerminals:
                         if VariableScope(variable.scope) in TERMINAL_PREDICATE.variable_scopes
                     }
                     frame = Frame(active.shape[0], ())
-                    namespace = Namespace.of_registry(registry.variables.values(), meters=meters, item_profiles={})
+                    namespace = Namespace.of_registry(registry.variables.values(), item_profiles={})
                     symbols = namespace.entries(TERMINAL_PREDICATE)
-                    reads = bind_reads(frame, symbols, state_reads(symbols, values))
+                    reads = bind_reads(frame, symbols, values)
                     evaluator = Evaluator(
                         frame,
                         ExecutionContext(
-                            frame, reads, active.device, None, None, None, None, None, substrate=None, meter_bounds=None, interactions=None
+                            frame,
+                            reads,
+                            active.device,
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                            substrate=None,
+                            variable_bounds=registry.variable_bounds,
+                            interactions=None,
                         ),
                     )
                 fired = active & _row_value(evaluator, entry.predicate, active, site=f"terminal {entry.id} predicate")
@@ -111,16 +120,16 @@ def _row_value(evaluator: Evaluator, ast: ASTNode, active: torch.Tensor, *, site
     raise ValueError(f"Terminal expression returned {tuple(value.shape)}, expected one value per world")
 
 
-def lower_lethal_bounds(meters: Sequence[MeterConfig]) -> Iterator[LoweredTerminal]:
+def lower_lethal_bounds(meters: Sequence[ResolvedMeter]) -> Iterator[LoweredTerminal]:
     for meter in meters:
-        if meter.bounds.lethal_min:
-            yield LoweredTerminal(f"{meter.name}_lethal_min", LethalBound(meter.name, "<=", meter.bounds.min))
-        if meter.bounds.lethal_max:
-            yield LoweredTerminal(f"{meter.name}_lethal_max", LethalBound(meter.name, ">=", meter.bounds.max))
+        if meter.lethal_min:
+            yield LoweredTerminal(f"{meter.name}_lethal_min", LethalBound(meter.name, "<=", meter.low))
+        if meter.lethal_max:
+            yield LoweredTerminal(f"{meter.name}_lethal_max", LethalBound(meter.name, ">=", meter.high))
 
 
-def lower_terminals(level: CurriculumLevel, checked: Mapping[str, Expr]) -> CompiledTerminals:
-    entries: list[LoweredTerminal | AuthoredTerminal] = list(lower_lethal_bounds(level.bars.meters))
+def lower_terminals(level: CurriculumLevel, meters: Sequence[ResolvedMeter], checked: Mapping[str, Expr]) -> CompiledTerminals:
+    entries: list[LoweredTerminal | AuthoredTerminal] = list(lower_lethal_bounds(meters))
     if level.terminals is not None:
         prefix = f"levels/{level.name}/"
         entries.extend(

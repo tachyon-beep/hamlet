@@ -16,7 +16,7 @@ written now, and gives the test or config pack that shows it works.
 
 Each recipe is one term in `configs/test/drive_recipes` (level `L0_recipes`), and
 `integration/test_drive_recipes.py` checks that it pays exactly when its condition holds. `n(m)`
-below means `bar.m` for a meter bounded to `[0, 1]` and `fraction(bar.m)` otherwise.
+below means `m` for a meter bounded to `[0, 1]` and `fraction(m)` otherwise.
 In the Proof column, `recipes[id]` is short for
 `integration/test_drive_recipes.py::test_term_pays_exactly_when_its_condition_holds[id]`.
 
@@ -32,7 +32,7 @@ In the Proof column, `recipes[id]` is short for
 | `vfs_variable` (extrinsic) | `value: 'v'`, or `'where(v, 1.0, 0.0)'` for a bool variable (§6.1) | `recipes[vfs_variable]`, `recipes[vfs_variable_bool]` |
 | `hybrid` (a base plus scaled, optionally centred meter bonuses) | The constant-base recipe; several terms in one list add up | `recipes[constant_base]`, `integration/test_drive_recipes.py::test_ledgers_are_the_sum_of_their_terms` |
 | `modifiers` and `apply_modifiers` on an extrinsic strategy | A nested `where(...)`, highest range first, multiplied into the term ([§6.2](config-schemas/drive.md#62-modifiers)) | `recipes[modified]` |
-| `apply_modifiers` on curiosity, such as crisis suppression | The intrinsic `weight` expression: `'where(bar.energy >= 0.2, 1.0, 0.0)'` ([§4](config-schemas/drive.md#4-intrinsic), §6.2) | `integration/test_drive_recipes.py::test_intrinsic_weight_is_the_modifier_recipe` |
+| `apply_modifiers` on curiosity, such as crisis suppression | The intrinsic `weight` expression: `'where(energy >= 0.2, 1.0, 0.0)'` ([§4](config-schemas/drive.md#4-intrinsic), §6.2) | `integration/test_drive_recipes.py::test_intrinsic_weight_is_the_modifier_recipe` |
 | `terminal_rewards` | `kind: terminal` terms that name the terminal. Several may pay one terminal ([§6.3](config-schemas/drive.md#63-terminal-rewards)) | `recipes[rich_reward]`, `integration/test_terminal_goal.py::test_several_terms_may_pay_one_terminal` |
 | Shaping type `approach_reward` | `value: 'clamp(w * (1.0 - distance_to_affordance("A") / D), 0.0, w)'` ([§6.4](config-schemas/drive.md#64-shaping)) | `recipes[approach_eat]` |
 | `completion_bonus` | `when: 'completed("A")'`, `value: 'w'` (§6.4) | `recipes[completed_sleep]` |
@@ -62,6 +62,9 @@ A strategy-shaped drive is refused at its origin:
 | A partial-observability local-window block | `active_vision: partial` clears presence and payload of spatial tokens out of range. The width does not change ([STRATA §7](architecture/STRATA.md#7-pomdp-support)) | `unit/environment/test_token_publishers.py::TestAffordanceTokenPublisher::test_visibility_zeroes_presence_and_payload` |
 | Variable scopes `pair`, `message`, `group` and `zone` | The batch is N independent single-agent worlds. `global` is per world, and nothing relates two agents yet ([variables](config-schemas/variables.md#required-variable-meaning)) | `unit/config/test_variables_dto.py::test_deleted_storage_scopes_refuse` |
 | The `agent_private` scope | An `agent` variable with `readable_by: [engine]` and `exposed_to: []` ([variables](config-schemas/variables.md#resolution-access-and-artifacts)) | `unit/vfs/test_wp15_scope_surface.py::test_engine_only_agent_variable_is_private` |
+| Meters declared in `environment.meters`, with `initial` and `bounds.min`/`max` in `bars` | A meter is a stored `agent` scalar in `variables` with `initial_value`, `bounds: [low, high]`, `exposed_to: [agent]` and a normalization; `bars` names it by id and keeps only its rates, lethal flags and cascades ([bars](config-schemas/bars.md#a-meter-is-a-variable)) | `unit/universe/test_meters_as_variables.py::test_environment_meters_refuses_naming_the_variables_declaration`, `unit/universe/test_meters_as_variables.py::test_a_bars_copy_of_the_variable_declaration_refuses_naming_the_replacement` |
+| The `bar.<m>` spelling | The bare id, `m`, like any variable; `bar.m` refuses naming `m` ([variables](config-schemas/variables.md#one-spelling-per-reference)) | `unit/universe/test_meters_as_variables.py::test_a_bar_spelling_in_a_pack_refuses_at_its_line_naming_the_variable`, `unit/universe/test_meters_as_variables.py::test_the_bare_meter_id_reads_the_meter` |
+| A meter's clamp to its range | `bounds` on a stored (non-expression) numeric scalar of any scope (`global`, `agent`, `affordance`, `item`); a write to a bounded variable is held to its bounds, and `fraction(x)` reads any bounded variable ([variables](config-schemas/variables.md#required-variable-meaning)) | `unit/universe/test_meters_as_variables.py::test_a_write_to_a_bounded_non_meter_variable_clamps`, `unit/universe/test_meters_as_variables.py::test_fraction_scales_any_bounded_variable_by_its_declared_bounds` |
 
 ## Actions and legality
 
@@ -85,7 +88,7 @@ A strategy-shaped drive is refused at its origin:
 | --- | --- | --- |
 | A copy of the same curriculum, bars, affordances, terminals, drive, arena, learner, evaluation or item appearance in every level | One pack-scope declaration. A level that declares its own replaces it whole, with no key merge ([declarations](config-schemas/declarations.md#scope-and-discovery)) | `unit/universe/test_scoping_enforcement.py::test_pack_families_supply_only_levels_without_a_replacement`, `integration/test_terminal_goal.py::test_pack_scope_terminals_apply_until_replaced_by_level`, `integration/test_drive_refusals.py::test_pack_scope_drive_is_checked_against_every_level_that_inherits_it` |
 
-Next: meters (`bars`) are to fold into variables and rules.
+Next: the meter rates and cascades that remain in `bars` are to fold into rules.
 
 ## Removed
 

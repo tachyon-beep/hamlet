@@ -47,7 +47,10 @@ def _edit(path: Path, edit: Any) -> None:
 def _pack(tmp_path: Path, *, initial: Any, encoder: dict[str, Any]) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"][0].update(initial_value=initial))
+    _edit(
+        pack / "variables.yaml",
+        lambda doc: next(d for d in doc["variables"]["declarations"] if d["id"] == "yield_amount").update(initial_value=initial),
+    )
     _edit(pack / "brain.yaml", lambda doc: doc["brain"].update(encoder=encoder))
     return pack
 

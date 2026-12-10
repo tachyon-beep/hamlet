@@ -139,20 +139,29 @@ def _six_legs(
 
 
 def test_bars_edit_is_caught(tmp_path: Path) -> None:
-    """`energy.initial 1.0 -> 0.5` moves static identity and the bars guard."""
+    """`energy` passive depletion 0.01 -> 0.05 moves static identity and the bars guard.
+
+    A meter's initial value is its variable's declaration now, so the bars edit is a rate."""
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
-        idx = base_env.meter_name_to_index["energy"]
-        assert base_env.vfs_registry.agent_state()[0, idx].item() == pytest.approx(1.0)
-        assert mut_env.vfs_registry.agent_state()[0, idx].item() == pytest.approx(0.5)
+        def energy_rule(env: VectorizedHamletEnv) -> str:
+            rules = env.level.transition_schedule.passive_depletion_program.rules
+            return next(rule.expression for rule in rules if rule.variable_id == "energy")
+
+        assert energy_rule(base_env) != energy_rule(mut_env)
+
+    def faster(data: dict) -> None:
+        depletion = _meter(data, "energy")["depletion"]
+        assert depletion["passive"] == 0.01, f"fixture drifted: energy passive depletion is {depletion['passive']}"
+        depletion["passive"] = 0.05
 
     _six_legs(
         tmp_path,
         L1,
         "bars.yaml",
-        lambda d: _meter(d, "energy").__setitem__("initial", 0.5),
+        faster,
         "bars_hash",
-        frozenset({"observation_schema_hash", "vfs_hash"}),
+        frozenset({"observation_schema_hash", "vfs_hash", "transition_graph_hash"}),
         runtime,
     )
 

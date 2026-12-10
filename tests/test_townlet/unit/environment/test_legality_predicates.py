@@ -122,7 +122,7 @@ def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):
     stock = "  - id: stock\n    scope: agent\n    type: scalar\n    lifetime: "
     variables.write_text(variables.read_text().replace(stock + "episode", stock + "tick"))
     affordances = pack / "levels" / LEVEL / "affordances.yaml"
-    affordances.write_text(affordances.read_text().replace("stock >= 1 and bar.fuel >= 4", "phase_sin(1.0, stock) >= -1.0"))
+    affordances.write_text(affordances.read_text().replace("stock >= 1 and fuel >= 4", "phase_sin(1.0, stock) >= -1.0"))
     actions = pack / "actions.yaml"
     actions.write_text(
         actions.read_text().replace(
@@ -205,8 +205,8 @@ def test_mask_and_step_agree_on_a_drawn_affordance_predicate(tmp_path):
     shutil.copytree(PACK, pack)
     affordances = pack / "levels/L0_trade/affordances.yaml"
     text = affordances.read_text()
-    assert text.count('available_when: "stock >= 1 and bar.fuel >= 4"') == 1
-    affordances.write_text(text.replace('"stock >= 1 and bar.fuel >= 4"', '"uniform(0.0, 1.0) < 0.5"'))
+    assert text.count('available_when: "stock >= 1 and fuel >= 4"') == 1
+    affordances.write_text(text.replace('"stock >= 1 and fuel >= 4"', '"uniform(0.0, 1.0) < 0.5"'))
     env = _world(_compile(pack))
     interact = torch.full((3,), env.action_ids["INTERACT"])
     seen = set()

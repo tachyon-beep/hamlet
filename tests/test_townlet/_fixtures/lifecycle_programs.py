@@ -22,7 +22,7 @@ def _checked(commands, location, context, symbols):
 
 def compile_effect_catalog(config, symbols=None):
     if symbols is None:
-        symbols = command_symbols({f"bar.{meter}": "float" for meter in ("energy", "health", "mood", "satiation")})
+        symbols = command_symbols(dict.fromkeys(("energy", "health", "mood", "satiation"), "float"))
     parser = CommandParser()
     trees, checked = {}, {}
     for index, effect in enumerate(config.effect_definitions):
@@ -75,7 +75,6 @@ def symbols_for_level(universe, level_name):
     sources = expression_sources(() if profiles is None else (profiles.global_profile, profiles.agent_profile))
     return EffectsCompiler().build_symbols(
         variables=level.vfs_variables,
-        meter_names=(meter.name for meter in level.bars.meters),
         compiled_vfs_profiles=profiles,
         expressions=sources,
         time_enabled=universe.stratum.stratum.temporal_support == "enabled",

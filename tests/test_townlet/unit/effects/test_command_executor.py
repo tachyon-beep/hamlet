@@ -33,9 +33,9 @@ def test_executor_modify_bar():
     )
 
     # Create and compile command
-    command = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="bar.energy + 0.1")
+    command = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="energy + 0.1")
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
 
@@ -60,9 +60,9 @@ def test_executor_modify_with_target():
     )
 
     # Create and compile command
-    command = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="bar.energy + 0.2")
+    command = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="energy + 0.2")
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
 
@@ -87,9 +87,9 @@ def test_executor_modify_constant():
     )
 
     # Create and compile command
-    command = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="0.5")
+    command = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="0.5")
 
-    schema = {"bar.energy": "float"}
+    schema = {"energy": "float"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
 
@@ -108,6 +108,7 @@ def test_executor_if_then():
 
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="is_crisis",
             scope="agent",
@@ -131,13 +132,13 @@ def test_executor_if_then():
     # Create and compile if command
     command = CommandNode(
         type=CommandType.IF,
-        condition_expr="bar.energy < 0.2",  # agent 0 has 0.1
+        condition_expr="energy < 0.2",  # agent 0 has 0.1
         then_commands=[CommandNode(type=CommandType.MODIFY, path="is_crisis", value_expr="true")],
         else_commands=[],
     )
 
     # Compile the command and nested commands
-    schema = {"bar.energy": "float", "is_crisis": "bool"}
+    schema = {"energy": "float", "is_crisis": "bool"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
     assert command.then_commands[0].path == "is_crisis"
@@ -157,6 +158,7 @@ def test_executor_if_else():
 
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="status",
             scope="agent",
@@ -180,13 +182,13 @@ def test_executor_if_else():
     # Create and compile if command
     command = CommandNode(
         type=CommandType.IF,
-        condition_expr="bar.energy < 0.2",  # False
+        condition_expr="energy < 0.2",  # False
         then_commands=[CommandNode(type=CommandType.MODIFY, path="status", value_expr="1.0")],
         else_commands=[CommandNode(type=CommandType.MODIFY, path="status", value_expr="2.0")],
     )
 
     # Compile the command and nested commands
-    schema = {"bar.energy": "float", "status": "float"}
+    schema = {"energy": "float", "status": "float"}
     compiler = command_compiler(schema)
     command = compiler.compile_command(command)
 

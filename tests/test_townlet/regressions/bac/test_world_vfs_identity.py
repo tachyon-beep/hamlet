@@ -797,7 +797,7 @@ def completed_snapshot(owners, accepted):
                 reason="cap",
                 survival_time=int(owners.counts[row]),
                 final_observation=owners.current_obs[row].detach().cpu().clone(),
-                final_meters=env.vfs_registry.agent_state()[row].detach().cpu().clone(),
+                final_state=env.vfs_registry.agent_state()[row].detach().cpu().clone(),
             ),
             batch_episode=accepted.batch_episode,
             planned_horizon=owners.episode_horizon,

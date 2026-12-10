@@ -21,10 +21,10 @@ from pathlib import Path
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
 from townlet.universe.compiled import CompiledUniverse
@@ -40,11 +40,10 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     # the sampled actions recharge a world. Give each lane enough starting energy.
     pack = tmp_path_factory.mktemp("forty-step-trace") / "default_curriculum"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    bars_path = editable_level_document_path(pack / "levels" / L1, "bars.yaml")
-    bars = yaml.safe_load(bars_path.read_text())
-    energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
-    energy["initial"] = energy["bounds"]["max"] = 4.0
-    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+    # The meter's initial value, bounds and observation range live on its variable declaration.
+    edit_meter_variable(
+        pack, "energy", initial_value=4.0, bounds=[0.0, 4.0], normalization={"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
+    )
     return UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
 
 

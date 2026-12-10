@@ -21,6 +21,7 @@ from townlet.vfs.schema import VariableDef
 def _make_registry(num_agents: int = 2) -> VariableRegistry:
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="grid",
             scope="global",
@@ -32,6 +33,7 @@ def _make_registry(num_agents: int = 2) -> VariableRegistry:
             shape=[3, 3],
         ),
         VariableDef(
+            computed=False,
             bounds=None,
             id="mood",
             scope="agent",
@@ -66,8 +68,8 @@ def test_effect_expression_reads_and_writes_global_tensor_whole():
 
     values = torch.stack([torch.zeros(3, 3), torch.ones(3, 3)])
     registry.set("grid", values, writer="engine")
-    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="where(bar.energy > 0.5, grid, grid)")
-    compiler = command_compiler({"grid": "tensor2d", "bar.energy": "float"})
+    command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="where(energy > 0.5, grid, grid)")
+    compiler = command_compiler({"grid": "tensor2d", "energy": "float"})
     command = compiler.compile_command(command)
 
     CommandExecutor().execute(command, context)
@@ -85,7 +87,7 @@ def test_effect_expression_global_root_reads_global_tensor():
 
     registry.set("grid", torch.stack([torch.zeros(3, 3), torch.full((3, 3), 2.0)]), writer="engine")
     command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid")
-    compiler = command_compiler({"grid": "tensor2d", "bar.energy": "float"})
+    compiler = command_compiler({"grid": "tensor2d", "energy": "float"})
     command = compiler.compile_command(command)
 
     CommandExecutor().execute(command, context)
@@ -102,7 +104,7 @@ def test_global_vfs_write_path_lands_in_the_contexts_world():
 
     registry.set("grid", torch.stack([torch.full((3, 3), 3.0), torch.zeros(3, 3)]), writer="engine")
     command = CommandNode(type=CommandType.MODIFY, path="grid", value_expr="grid")
-    command = command_compiler({"grid": "tensor2d", "bar.energy": "float"}).compile_command(command)
+    command = command_compiler({"grid": "tensor2d", "energy": "float"}).compile_command(command)
     CommandExecutor().execute(command, context)
 
     result = registry.get("grid", reader="engine")
@@ -152,6 +154,7 @@ def test_effect_writes_enforce_writable_by(path: str):
     """
     variables = [
         VariableDef(
+            computed=False,
             bounds=None,
             id="sealed",
             scope="agent",

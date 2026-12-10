@@ -93,11 +93,11 @@ def test_clock_is_recognized_from_parenthesized_ambient_tick(tmp_path: Path) -> 
 
 
 def test_command_checking_returns_new_nodes_and_keeps_authored_nodes_frozen() -> None:
-    symbols = command_symbols({"bar.energy": "float"})
+    symbols = command_symbols({"energy": "float"})
     compiler = CommandCompiler(
         symbols.namespace, context=INTERACTION_PIPELINE, time_enabled=symbols.time_enabled, expressions=symbols.expressions
     )
-    child = CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="0.5")
+    child = CommandNode(type=CommandType.MODIFY, path="energy", value_expr="0.5")
     source = CommandNode(type=CommandType.IF, condition_expr="true", then_commands=[child])
 
     checked = compiler.compile_command(source)
@@ -137,7 +137,7 @@ def test_unknown_nested_effect_spawn_names_catalog_and_source(tmp_path: Path) ->
         (
             "effects.yaml",
             '        - modify: is_digesting\n          value: "true"',
-            '        - sample: categorical\n          store_in: bar.energy\n          params:\n            probs:\n            - "1 +"',
+            '        - sample: categorical\n          store_in: energy\n          params:\n            probs:\n            - "1 +"',
             "effect_definitions[0].on_spawn[0].params.probs[0]",
         ),
         (
@@ -166,7 +166,7 @@ def test_nested_expression_syntax_diagnostics_have_field_lines(
     assert "1 +" in issue.message
 
 
-@pytest.mark.parametrize("when, authored_ast", [("bar.energy > 0.0", None), (None, "not a compiled tree")])
+@pytest.mark.parametrize("when, authored_ast", [("energy > 0.0", None), (None, "not a compiled tree")])
 def test_compiling_item_predicate_does_not_write_onto_declaration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, when: str | None, authored_ast: str | None
 ) -> None:

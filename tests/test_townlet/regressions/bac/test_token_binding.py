@@ -46,6 +46,7 @@ variables:
     semantic_type: custom
     exposed_to: [agent]
     initial_value: 0.0
+    bounds: null
     normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
     description: How far below target energy (0.0 = at/above target)
   - id: time_since_last_eat
@@ -57,6 +58,7 @@ variables:
     semantic_type: custom
     exposed_to: [agent]
     initial_value: 0.0
+    bounds: null
     normalization: {kind: minmax, min: 0.0, max: 100.0, clip: true}
     description: Timesteps since last EAT action
   - id: need_tokens
@@ -68,6 +70,7 @@ variables:
     semantic_type: custom
     exposed_to: [agent]
     initial_value_mode: zeros
+    bounds: null
     shape: [4, 3]
     normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
     description: 'Flattened variable-element token rows: 4 tokens x 3 features.'
@@ -80,6 +83,7 @@ variables:
     semantic_type: custom
     exposed_to: []
     initial_value: [0.0, 0.0]
+    bounds: null
     description: Normalized agent position (2D) in [0, 1]^2 range
     dims: 2
   - id: pulse_left
@@ -91,6 +95,7 @@ variables:
     writable_by: [engine]
     exposed_to: [agent]
     initial_value: 0.125
+    bounds: null
     expression: 'where(tick % 2 == 0, 0.25, 0.75)'
     normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
   - id: pulse_right
@@ -102,6 +107,7 @@ variables:
     writable_by: [engine]
     exposed_to: [agent]
     initial_value: 0.875
+    bounds: null
     expression: 'where(tick % 2 == 0, 0.75, 0.25)'
     normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
 """
@@ -110,45 +116,37 @@ bars:
   version: '1.0'
   meters:
   - name: energy
-    initial: 1.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: true, lethal_max: false}
+    bounds: {lethal_min: true, lethal_max: false}
   - name: health
-    initial: 1.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: true, lethal_max: false}
+    bounds: {lethal_min: true, lethal_max: false}
   - name: satiation
-    initial: 1.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+    bounds: {lethal_min: false, lethal_max: false}
   - name: hygiene
-    initial: 1.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+    bounds: {lethal_min: false, lethal_max: false}
   - name: money
-    initial: 0.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 999999.0, lethal_min: false, lethal_max: false}
+    bounds: {lethal_min: false, lethal_max: false}
   - name: fitness
-    initial: 0.5
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+    bounds: {lethal_min: false, lethal_max: false}
   - name: mood
-    initial: 1.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+    bounds: {lethal_min: false, lethal_max: false}
   - name: social
-    initial: 1.0
     depletion: {passive: 0.0, move: 0.0, interact: 0.0}
     recovery: {natural: 0.0}
-    bounds: {min: 0.0, max: 1.0, lethal_min: false, lethal_max: false}
+    bounds: {lethal_min: false, lethal_max: false}
   cascades:
   - {source: satiation, target: health, threshold: 0.3, strength: 0.004}
   - {source: satiation, target: energy, threshold: 0.3, strength: 0.006}
@@ -185,7 +183,11 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     base = Path(__file__).resolve().parents[4] / "configs" / "test" / "token_set_smoke"
     pack = tmp_path_factory.mktemp("token_binding") / "pack"
     shutil.copytree(base, pack)
-    (pack / "variables.yaml").write_text(_VARIABLES)
+    # The pack's meters (its bounded variables) lead the roster, ahead of this fixture's own variables.
+    meters = [d for d in yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"] if d["bounds"] is not None]
+    variables = yaml.safe_load(_VARIABLES)
+    variables["variables"]["declarations"][:0] = meters
+    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
     (pack / "levels" / "L0_test" / "bars.yaml").write_text(_BARS)
     brain_path = pack / "brain.yaml"
     document = yaml.safe_load(brain_path.read_text())["brain"]

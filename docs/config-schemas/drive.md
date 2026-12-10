@@ -37,17 +37,18 @@ strategy, shaping type and modifier to the recipe that replaces it.
 ## 1. Shape
 
 ```yaml
+# doc-guard: skip
 drive:
   extrinsic:
   - id: alive
     kind: step
     when: 'true'
-    value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'
+    value: '0.01 + 0.5 * energy + 0.5 * health'
   - id: arrived
     kind: terminal
     terminal: goal
     when: 'true'
-    value: '1.0 + 0.25 * bar.fuel'
+    value: '1.0 + 0.25 * fuel'
   shaping:
   - id: slept
     kind: step
@@ -59,7 +60,7 @@ drive:
   intrinsic:
     strategy: adaptive_rnd
     base_weight: 0.1
-    weight: 'where(bar.energy >= 0.2, 1.0, 0.0)'
+    weight: 'where(energy >= 0.2, 1.0, 0.0)'
     scope: shared
     initial_weight: 1.0
     rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 32}
@@ -98,7 +99,7 @@ reward point, over the successor state *k+1*, after the step's terminal winner i
 - A world ended by a lowered lethal meter flag (`lethal_min`/`lethal_max` in
   [bars](bars.md)) is paid nothing on that transition except by its potential terms, which pay
   `−Φ(s)` there as on any ending. To pay at that bound, author the terminal
-  (`when: bar.energy <= 0.0`) and clear the flag.
+  (`when: energy <= 0.0`) and clear the flag.
 - A world not live on entry is paid nothing.
 - A term that does not pay contributes exactly `0.0`. Its `value` is computed for every world and
   masked, and a domain error in a world it does not pay cannot fail the run.
@@ -119,10 +120,10 @@ or delivered reward raises `NonFiniteRewardError` naming the term and the world,
 
 `when`, `value` and `intrinsic.weight` read the successor state:
 
-- global and agent registry variables, by bare id, at the values stored by instant *k+1*'s
-  profile evaluation;
-- meters as raw values, `bar.<meter>`, and `fraction(bar.<meter>)`, the meter's position within
-  its declared bounds;
+- global and agent registry variables (meters included), by bare id, at the values stored by
+  instant *k+1*'s profile evaluation;
+- `fraction(x)` of a bounded variable, its position within its declared bounds,
+  `(x - low) / (high - low)`;
 - the position functions `distance_to_affordance`, `in_range` and `direction_to_affordance`,
   measured with the level substrate's metric and boundary (toroidal on `wrap`);
 - `completed("A")`, true where an interaction with A completed on this transition (an instant
@@ -192,8 +193,8 @@ separately against every level that inherits it, so a term can be refused for on
 | A `terminal:` that names an unknown terminal, a lowered lethal flag, or anything on a level with no authored terminals | `TERMINAL-REWARD` |
 | An authored terminal that no `kind: terminal` term pays. Paying at an episode end is an authored choice: author `value: '0.0'` to pay nothing | `TERMINAL-REWARD` |
 | A position function on an aspatial substrate | `EXPRESSION-POSITION-ASPATIAL` |
-| An affordance the level does not deploy, in `distance_to_affordance`, `in_range`, `direction_to_affordance`, `completed` or `interacted` | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
-| `fraction()` of anything but `bar.<meter>` | `EXPRESSION-FRACTION-METER` |
+| An affordance the level does not deploy, in `distance_to_affordance` or `direction_to_affordance` (there `in_range`, `completed` and `interacted` compile and read false) | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
+| `fraction()` of an unbounded variable (`bounds: null`) or of anything but a variable id | `EXPRESSION-FRACTION-UNBOUNDED` |
 
 `when: 'true'` and any read-free expression that folds to true become "no gate"; an intrinsic
 `weight` of literal `1.0` folds away.
@@ -208,8 +209,8 @@ Each recipe is one term, or one term plus declared variables. `configs/test/driv
 every one of them, and `tests/test_townlet/integration/test_drive_recipes.py` steps that pack and
 checks that each term pays exactly when its condition holds.
 
-Meters are read raw. For a meter bounded to `[0, 1]`, `bar.m` is already a fraction; for any other
-bounds, write `fraction(bar.m)` where the recipe means "how full". Below, `n(m)` stands for
+Meters are read raw. For a meter bounded to `[0, 1]`, `m` is already a fraction; for any other
+bounds, write `fraction(m)` (any bounded variable) where the recipe means "how full". Below, `n(m)` stands for
 whichever of the two applies. Literals are plain decimals; nothing is clamped unless the recipe
 says so.
 
@@ -229,10 +230,11 @@ Each is a `kind: step` term with `when: 'true'`.
 | a variable | `v`, or `where(v, 1.0, 0.0)` for a bool variable |
 
 ```yaml
+# doc-guard: skip
 - id: alive
   kind: step
   when: 'true'
-  value: '0.01 + 0.5 * bar.energy + 0.5 * bar.health'
+  value: '0.01 + 0.5 * energy + 0.5 * health'
 ```
 
 ### 6.2 Modifiers
@@ -248,20 +250,22 @@ Apply it to a term by multiplying it in, or to curiosity by making it the intrin
 Several modifiers multiply. The Delirium fix side's crisis suppression is one:
 
 ```yaml
+# doc-guard: skip
 intrinsic:
   strategy: adaptive_rnd
   base_weight: 0.1
-  weight: 'where(bar.energy >= 0.2, 1.0, 0.0)'   # no curiosity below 0.2 energy
+  weight: 'where(energy >= 0.2, 1.0, 0.0)'       # no curiosity below 0.2 energy
 ```
 
 ### 6.3 Terminal rewards
 
 ```yaml
+# doc-guard: skip
 - id: arrived
   kind: terminal
   terminal: goal
   when: 'true'
-  value: '1.0 + 0.25 * bar.fuel'
+  value: '1.0 + 0.25 * fuel'
 ```
 
 Terminal terms sit in `extrinsic` by convention; a terminal term in `shaping` is booked to
@@ -298,6 +302,7 @@ successful tick with the same affordance and breaks on any other tick: a wait, a
 interaction or another affordance. Every progress tick of a multi-tick interaction counts.
 
 ```yaml
+# doc-guard: skip
 # variables
 - id: sleep_streak
   scope: agent
@@ -305,6 +310,7 @@ interaction or another affordance. Every progress tick of a multi-tick interacti
   lifetime: episode
   expression: where(interacted("SLEEP"), lag(sleep_streak, 1) + 1, 0)
   initial_value: 0.0
+  bounds: null
   # (plus readable_by, writable_by, exposed_to, semantic_type)
 # drive
 - id: sleep_streak_bonus
@@ -390,8 +396,8 @@ authors this recipe on its own level.
 
 | Level | `extrinsic` | `base_weight` | `weight` |
 |---|---|---|---|
-| L0_0_minimal (the bug) | `1.0 * bar.energy * bar.health` | 0.5 | `'1.0'` |
-| L0_5_dual_resource (the fix) | `0.01 + 0.5 * bar.energy + 0.5 * bar.health` | 0.1 | `'where(bar.energy >= 0.2, 1.0, 0.0)'` |
+| L0_0_minimal (the bug) | `1.0 * energy * health` | 0.5 | `'1.0'` |
+| L0_5_dual_resource (the fix) | `0.01 + 0.5 * energy + 0.5 * health` | 0.1 | `'where(energy >= 0.2, 1.0, 0.0)'` |
 
 As energy falls, L0_0's extrinsic reward falls with it while curiosity keeps paying, so novelty
 can come to dominate. L0_5 switches curiosity off below 0.2 energy. The clean A/B is L0_0's world

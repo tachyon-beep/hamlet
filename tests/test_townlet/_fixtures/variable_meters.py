@@ -30,6 +30,24 @@ import yaml
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 
+
+def _meter(name: str, initial: float) -> dict:
+    """A meter: a bounded agent scalar in [0, 1], observed by the meter token."""
+    return {
+        "id": name,
+        "readable_by": ["engine", "agent"],
+        "writable_by": ["engine"],
+        "scope": "agent",
+        "type": "scalar",
+        "lifetime": "episode",
+        "semantic_type": "custom",
+        "exposed_to": ["agent"],
+        "initial_value": initial,
+        "bounds": [0.0, 1.0],
+        "normalization": {"kind": "minmax", "clip": True, "min": 0.0, "max": 1.0},
+    }
+
+
 # =============================================================================
 # Variable meter config fixtures
 # =============================================================================
@@ -62,7 +80,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
         "meters": [
             {
                 "name": "energy",
-                "initial": 1.0,
                 "depletion": {
                     "passive": 0.005,
                     "move": 0.0,
@@ -70,15 +87,12 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                 },
                 "recovery": {"natural": 0.0},
                 "bounds": {
-                    "min": 0.0,
-                    "max": 1.0,
                     "lethal_min": True,
                     "lethal_max": False,
                 },
             },
             {
                 "name": "health",
-                "initial": 1.0,
                 "depletion": {
                     "passive": 0.0,
                     "move": 0.0,
@@ -86,15 +100,12 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                 },
                 "recovery": {"natural": 0.001},
                 "bounds": {
-                    "min": 0.0,
-                    "max": 1.0,
                     "lethal_min": True,
                     "lethal_max": False,
                 },
             },
             {
                 "name": "money",
-                "initial": 0.5,
                 "depletion": {
                     "passive": 0.0,
                     "move": 0.0,
@@ -102,15 +113,12 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                 },
                 "recovery": {"natural": 0.0},
                 "bounds": {
-                    "min": 0.0,
-                    "max": 1.0,
                     "lethal_min": False,
                     "lethal_max": False,
                 },
             },
             {
                 "name": "mood",
-                "initial": 0.7,
                 "depletion": {
                     "passive": 0.001,
                     "move": 0.0,
@@ -118,8 +126,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                 },
                 "recovery": {"natural": 0.0},
                 "bounds": {
-                    "min": 0.0,
-                    "max": 1.0,
                     "lethal_min": False,
                     "lethal_max": False,
                 },
@@ -143,19 +149,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
         with open(level_dir / "bars.yaml", "w") as f:
             yaml.safe_dump({"bars": bars_v21}, f, sort_keys=False)
 
-    # Update environment.yaml in the cloned pack to use a 4-meter vocabulary
-    env_yaml = config_4m / "environment.yaml"
-    env_data = yaml.safe_load(env_yaml.read_text()) or {}
-    env_root = env_data.get("environment", {})
-
-    # Restrict meters to energy, health, money, mood
-    keep_meters = {"energy", "health", "money", "mood"}
-    meters = env_root.get("meters", []) or []
-    env_root["meters"] = [m for m in meters if m.get("name") in keep_meters]
-
-    env_data["environment"] = env_root
-    env_yaml.write_text(yaml.safe_dump(env_data, sort_keys=False))
-
     # NOTE: 4-meter pack now uses dedicated v2.1 model_config_4meter affordances.yaml;
     # we no longer override per-level affordances here.
 
@@ -175,6 +168,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "dims": 64,
                     "lifetime": "tick",
                     "description": "8×8 grid encoding",
+                    "bounds": None,
                     "initial_value": [
                         0.0,
                         0.0,
@@ -253,6 +247,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "dims": 25,
                     "lifetime": "tick",
                     "description": "5×5 local window for POMDP",
+                    "bounds": None,
                     "initial_value": [
                         0.0,
                         0.0,
@@ -292,6 +287,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "dims": 2,
                     "lifetime": "episode",
                     "description": "Normalized agent position (x, y)",
+                    "bounds": None,
                     "initial_value": [0.0, 0.0],
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -304,6 +300,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "type": "vecNf",
                     "dims": 15,
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -315,6 +312,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": 0.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -326,6 +324,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": 1.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -337,6 +336,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "agent",
                     "type": "scalar",
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": 0.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -348,6 +348,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "agent",
                     "type": "scalar",
                     "lifetime": "episode",
+                    "bounds": None,
                     "initial_value": 0.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -356,6 +357,9 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
         }
     }
 
+    meters = [_meter("energy", 1.0), _meter("health", 1.0), _meter("money", 0.5), _meter("mood", 0.7)]
+    declarations = vfs_config["variables"]["declarations"]
+    vfs_config["variables"]["declarations"] = meters + [{**declaration, "bounds": None} for declaration in declarations]
     with open(config_4m / "variables.yaml", "w") as f:
         yaml.safe_dump(vfs_config, f, sort_keys=False)
 
@@ -399,6 +403,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "dims": 64,
                     "lifetime": "tick",
                     "description": "8×8 grid encoding",
+                    "bounds": None,
                     "initial_value": [
                         0.0,
                         0.0,
@@ -477,6 +482,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "dims": 25,
                     "lifetime": "tick",
                     "description": "5×5 local window for POMDP",
+                    "bounds": None,
                     "initial_value": [
                         0.0,
                         0.0,
@@ -516,6 +522,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "dims": 2,
                     "lifetime": "episode",
                     "description": "Normalized agent position (x, y)",
+                    "bounds": None,
                     "initial_value": [0.0, 0.0],
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -528,6 +535,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "type": "vecNf",
                     "dims": 15,
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -539,6 +547,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": 0.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -550,6 +559,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "global",
                     "type": "scalar",
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": 1.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -561,6 +571,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "agent",
                     "type": "scalar",
                     "lifetime": "tick",
+                    "bounds": None,
                     "initial_value": 0.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -572,6 +583,7 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "scope": "agent",
                     "type": "scalar",
                     "lifetime": "episode",
+                    "bounds": None,
                     "initial_value": 0.0,
                     "semantic_type": "custom",
                     "exposed_to": [],
@@ -580,6 +592,11 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
         }
     }
 
+    # The pack's meters (its bounded variables) lead the roster; each other declaration is unbounded.
+    pack_declarations = yaml.safe_load((config_12m / "variables.yaml").read_text())["variables"]["declarations"]
+    meters = [declaration for declaration in pack_declarations if declaration["bounds"] is not None]
+    declarations = vfs_config["variables"]["declarations"]
+    vfs_config["variables"]["declarations"] = meters + [{**declaration, "bounds": None} for declaration in declarations]
     with open(config_12m / "variables.yaml", "w") as f:
         yaml.safe_dump(vfs_config, f, sort_keys=False)
 

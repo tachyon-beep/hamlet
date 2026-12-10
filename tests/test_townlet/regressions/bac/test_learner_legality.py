@@ -21,6 +21,7 @@ import yaml
 from torch import nn
 
 from tests.test_townlet.helpers.config_builder import mutate_level_documents, use_fixed_survival_arena
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
     build_authored_parent,
@@ -143,11 +144,11 @@ def _make(
 
         def deplete_health(data):
             health = next(meter for meter in data["bars"]["meters"] if meter["name"] == "health")
-            health["initial"] = 0.001
             health["depletion"]["passive"] = 1.0
             health["recovery"]["natural"] = 0.0
 
         _yaml_edit(pack / "levels" / LEVEL / "bars.yaml", deplete_health)
+        edit_meter_variable(pack, "health", initial_value=0.001)
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     parent = make_configured_parent(
         universe,
@@ -825,8 +826,8 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
                 "exploration": pop.exploration.checkpoint_state(),
                 "vector_step_progress": pop.vector_step_progress,
                 "universe_metadata": {
-                    "meter_count": bars.meter_count,
-                    "meter_names": bars.meter_names,
+                    "meter_count": len(bars.meters),
+                    "meter_names": tuple(meter.name for meter in bars.meters),
                     "version": bars.version,
                     "obs_dim": pop.env.observation_dim,
                     "observation_schema_hash": pop.env.level.observation_schema_hash,

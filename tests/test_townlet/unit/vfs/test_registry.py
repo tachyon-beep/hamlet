@@ -39,6 +39,7 @@ class TestRegistryInitialization:
         from townlet.vfs.schema import VariableDef
 
         writable = VariableDef(
+            computed=False,
             bounds=None,
             id="low_energy_flag",
             scope="global",
@@ -49,6 +50,7 @@ class TestRegistryInitialization:
             default=False,
         )
         protected = VariableDef(
+            computed=False,
             bounds=None,
             id="action_owned",
             scope="global",
@@ -85,6 +87,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="tick_flag",
                 scope="global",
@@ -95,6 +98,7 @@ class TestRegistryInitialization:
                 default=False,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="episode_score",
                 scope="agent",
@@ -105,6 +109,7 @@ class TestRegistryInitialization:
                 default=1.0,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="persistent_counter",
                 scope="global",
@@ -147,6 +152,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="time_sin",
                 scope="global",
@@ -176,6 +182,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -205,6 +212,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="position",
                 scope="agent",
@@ -235,6 +243,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="time_sin",
                 scope="global",
@@ -245,6 +254,7 @@ class TestRegistryInitialization:
                 default=0.0,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -255,6 +265,7 @@ class TestRegistryInitialization:
                 default=1.0,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="home_pos",
                 scope="agent",
@@ -290,6 +301,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -300,6 +312,7 @@ class TestRegistryInitialization:
                 default=1.0,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",  # Duplicate on purpose
                 scope="agent",
@@ -321,6 +334,7 @@ class TestRegistryInitialization:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="time_sin",
                 scope="global",
@@ -345,6 +359,7 @@ class TestRegistryInitialization:
 
         bad_variable = VariableDef.model_construct(
             bounds=None,
+            computed=False,
             id="grid",
             scope="agent",
             type="vecNf",
@@ -369,6 +384,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -396,6 +412,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -420,6 +437,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -448,6 +466,7 @@ class TestRegistryAccessControl:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -495,6 +514,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -527,6 +547,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="position",
                 scope="agent",
@@ -559,6 +580,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -585,6 +607,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="position",
                 scope="agent",
@@ -610,6 +633,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -634,6 +658,7 @@ class TestRegistryGetSet:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="time_sin",
                 scope="global",
@@ -666,6 +691,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="global_var",
                 scope="global",
@@ -689,6 +715,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="global_vec",
                 scope="global",
@@ -714,6 +741,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="agent_var",
                 scope="agent",
@@ -737,6 +765,7 @@ class TestRegistryScopeSemantics:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="agent_vec",
                 scope="agent",
@@ -771,6 +800,7 @@ class TestRegistryWorldStructureScopes:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="occupied_by",
                 scope="affordance",
@@ -799,6 +829,7 @@ class TestRegistryWorldStructureScopes:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="relative_offset",
                 scope="agent",
@@ -810,6 +841,7 @@ class TestRegistryWorldStructureScopes:
                 default=[0.0, 1.0],
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="affordance_slots",
                 scope="affordance",
@@ -838,6 +870,7 @@ class TestRegistryWorldStructureScopes:
         from townlet.vfs.schema import VariableDef
 
         variable = VariableDef(
+            computed=False,
             bounds=None,
             id="occupied_by",
             scope="affordance",
@@ -862,6 +895,7 @@ class TestRegistryVariablesProperty:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",
@@ -872,6 +906,7 @@ class TestRegistryVariablesProperty:
                 default=1.0,
             ),
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="position",
                 scope="agent",
@@ -898,6 +933,7 @@ class TestRegistryVariablesProperty:
 
         variables = [
             VariableDef(
+                computed=False,
                 bounds=None,
                 id="energy",
                 scope="agent",

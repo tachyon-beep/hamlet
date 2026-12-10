@@ -80,7 +80,7 @@ class AffordanceParamConfig(BaseModel):
         >>> affordance = AffordanceParamConfig(
         ...     name="EAT",
         ...     costs={"energy": 0.05, "money": 5.0},
-        ...     interactions={"on_start": [{"modify": "bar.satiation", "value": "bar.satiation + 0.4"}]},
+        ...     interactions={"on_start": [{"modify": "satiation", "value": "satiation + 0.4"}]},
         ...     interaction_type="instant",
         ...     available_when="true",
         ...     requires="true",

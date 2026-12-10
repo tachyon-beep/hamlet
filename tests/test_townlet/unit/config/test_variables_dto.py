@@ -14,6 +14,7 @@ def variable(**changes):
         "exposed_to": [],
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
+        "bounds": None,
         "initial_value": 0.0,
         **changes,
     }
@@ -184,13 +185,14 @@ def test_float_vector_exposure_preserves_actual_declared_element_axes(tmp_path, 
     path = directory / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
     payload["variables"]["declarations"] = [
+        *(meter for meter in payload["variables"]["declarations"] if meter["bounds"] is not None),  # the pack's meters
         variable(
             type=dtype,
             initial_value=[0.0] * width,
             exposed_to=["agent"],
             normalization={"kind": "minmax", "min": 0, "max": 1, "clip": True},
             **extra,
-        )
+        ),
     ]
     path.write_text(yaml.safe_dump(payload))
     compiled = UniverseCompiler().compile(directory, primary_level="L0_simple", use_cache=False)
@@ -235,11 +237,20 @@ def test_runtime_definition_supports_same_closed_policy():
     from townlet.vfs.schema import VariableDef
 
     declaration = VariableDef(
-        bounds=None, id="literal", scope="global", type="scalar", lifetime="persistent", readable_by=["engine"], writable_by=[], default=3.0
+        computed=False,
+        bounds=None,
+        id="literal",
+        scope="global",
+        type="scalar",
+        lifetime="persistent",
+        readable_by=["engine"],
+        writable_by=[],
+        default=3.0,
     )
     assert declaration.writable_by == []
     with pytest.raises(ValidationError, match="engine read"):
         VariableDef(
+            computed=False,
             bounds=None,
             id="literal",
             scope="global",

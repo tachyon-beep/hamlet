@@ -41,6 +41,7 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
             profile_name="treasure",
             variables=[
                 CompiledVariable(
+                    bounds=None,
                     readable_by=("engine", "agent"),
                     writable_by=("engine",),
                     name="durability",
@@ -53,6 +54,7 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
                     exposed_to=("agent",),
                 ),
                 CompiledVariable(
+                    bounds=None,
                     readable_by=("engine", "agent"),
                     writable_by=("engine",),
                     name="quality",

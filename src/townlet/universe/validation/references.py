@@ -28,9 +28,6 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
             )
 
     env = raw.environment.environment
-    for meter in env.meters:
-        _register(table.register_meter, meter, f"environment:{meter.name}")
-
     for affordance in env.affordances:
         _register(table.register_affordance, affordance, f"environment:{affordance.name}")
 
@@ -44,39 +41,8 @@ def build_symbol_table(raw: RawConfigsV21, source_map: SourceMap | None = None) 
         for item in raw.items.item_types:
             _register(table.register_item, item, f"items:{item.id}")
 
-    _refuse_meter_variable_collisions(table, errors, source_map)
-
     errors.check_and_raise()
     return table
-
-
-def _refuse_meter_variable_collisions(
-    table: UniverseSymbolTable,
-    errors: CompilationErrorCollector,
-    source_map: SourceMap | None,
-) -> None:
-    """Refuse a non-item variable whose id is a meter name, citing both declarations.
-
-    Meter bars and registry variables share one runtime state namespace: VTC
-    programs hold meters in the registry state by bare name, and a VFS
-    expression ``energy`` reads the variable while a VTC expression ``energy``
-    reads the bar. Item variables are profile-qualified and never enter that
-    namespace, so ``register_variable`` keeps them apart and they are not checked.
-    """
-    for variable_id, variable in table.variables.items():
-        if variable_id not in table.meters:
-            continue
-        meter_origin = locate(source_map, f"environment:{variable_id}")
-        errors.add(
-            CompilationMessage(
-                code=ErrorCode.SYMBOL_METER_COLLISION,
-                message=(
-                    f"Variable '{variable_id}' ({variable.scope}) collides with the meter '{variable_id}' declared at "
-                    f"{meter_origin}. Meter bars and variables share one state namespace; rename one of them."
-                ),
-                location=locate(source_map, variable_location_key(None, variable_id)),
-            )
-        )
 
 
 def resolve_references(
@@ -88,7 +54,6 @@ def resolve_references(
     """Resolve and validate symbolic references between loaded config DTOs."""
     errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
 
-    meter_names = set(symbol_table.meters.keys())
     item_ids = set(symbol_table.items.keys())
 
     if raw.items is not None:
@@ -111,6 +76,7 @@ def resolve_references(
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name
 
+        meter_names = {meter.name for meter in level.bars.meters}
         for index, cascade in enumerate(level.bars.cascades):
             cascade_key = f"levels/{level_name}/bars:cascades[{index}]"
             if cascade.source not in meter_names:

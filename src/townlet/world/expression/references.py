@@ -8,7 +8,6 @@ reference to state one way:
   this world's value, an agent variable is this world's agent's row, an affordance
   variable is this world's per-affordance row). An engine-provided name (``tick``,
   ``agent_id``) or a pipeline-local name (``intensity``) is also bare.
-- ``bar.m``: a meter of this world's agent.
 - ``item.x``: the state of the item the context is bound to (an item interaction, an
   item-scoped effect, an inventory loop). It is the only qualifier, because an item is
   the only second entity a context can have: under S1 a world has one agent.
@@ -37,7 +36,7 @@ __all__ = [
     "IDENTIFIER_GRAMMAR",
     "IDENTIFIER_START_CHARS",
     "ITEM_ROOT",
-    "METER_ROOT",
+    "LEGACY_ROOTS",
     "RESERVED_NAMES",
     "Reference",
     "ReferenceKind",
@@ -67,8 +66,11 @@ def is_identifier(text: str) -> bool:
     return _IDENTIFIER.match(text) is not None and text not in EXPRESSION_KEYWORDS
 
 
-METER_ROOT = "bar"
 ITEM_ROOT = "item"
+
+LEGACY_ROOTS: frozenset[str] = frozenset({"bar", "env", "temporal", "vfs"})
+"""Storage roots older spellings qualified a name with (``bar.energy``, ``env.tick``, ``vfs.x``,
+``temporal.tick``). None is a spelling: a refusal strips the root and names the bare one to write."""
 
 ENGINE_TICK = "tick"
 """The engine step counter, readable by bare name in every context and written by the engine only."""
@@ -95,7 +97,6 @@ class ReferenceKind(StrEnum):
     """What a canonical spelling names, read off its shape."""
 
     NAME = "name"
-    METER = "meter"
     ITEM = "item"
 
 
@@ -108,8 +109,6 @@ class Reference:
 
     @property
     def spelling(self) -> str:
-        if self.kind == ReferenceKind.METER:
-            return f"{METER_ROOT}.{self.name}"
         if self.kind == ReferenceKind.ITEM:
             return f"{ITEM_ROOT}.{self.name}"
         return self.name
@@ -122,8 +121,6 @@ def parse_reference(path: str) -> Reference | None:
         return None
     if len(segments) == 1:
         return Reference(ReferenceKind.NAME, segments[0])
-    if len(segments) == 2 and segments[0] == METER_ROOT:
-        return Reference(ReferenceKind.METER, segments[1])
     if len(segments) == 2 and segments[0] == ITEM_ROOT:
         return Reference(ReferenceKind.ITEM, segments[1])
     return None

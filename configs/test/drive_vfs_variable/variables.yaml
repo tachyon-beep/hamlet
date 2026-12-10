@@ -3,6 +3,18 @@ variables:
   item_profiles:
   - default_item
   declarations:
+  - id: energy
+    readable_by: [engine, agent]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: [agent]
+    initial_value: 1.0
+    bounds: [0.0, 1.0]
+    normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
+    description: Energy
   - id: a
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -12,6 +24,7 @@ variables:
     semantic_type: custom
     exposed_to: []
     initial_value: 10.0
+    bounds: null
   - id: b
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -22,6 +35,7 @@ variables:
     exposed_to: []
     expression: a + 5
     initial_value: 0.0
+    bounds: null
   - id: c
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -32,6 +46,7 @@ variables:
     exposed_to: []
     expression: b * 2
     initial_value: 0.0
+    bounds: null
   - id: position
     readable_by: [engine, agent]
     writable_by: [engine]
@@ -40,7 +55,6 @@ variables:
     lifetime: tick
     semantic_type: custom
     exposed_to: []
-    initial_value:
-    - 0.0
-    - 0.0
+    initial_value: [0.0, 0.0]
     description: Normalized agent position in [0, 1]^2 range
+    bounds: null

@@ -187,7 +187,7 @@ def test_use_slot_action_succeeds_when_slot_occupied():
                 tags=["medical"],
                 vfs_profile="medical",
                 interactions=ItemInteractionsConfig(
-                    on_use=[{"modify": "bar.health", "value": "0.5"}],
+                    on_use=[{"modify": "health", "value": "0.5"}],
                     on_pickup=[],
                     on_drop=[],
                 ),

@@ -764,7 +764,7 @@ class ExplorationRuntime:
         outcome_bytes = sum(
             tensor.numel() * tensor.element_size()
             for event in outcomes
-            for tensor in (event.outcome.final_observation, event.outcome.final_meters)
+            for tensor in (event.outcome.final_observation, event.outcome.final_state)
         )
         self._report_extra("runtime_parent_commit", outcome_bytes, 2 * outcome_bytes)
         owned = deepcopy(outcomes)

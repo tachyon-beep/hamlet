@@ -154,7 +154,7 @@ def test_inspect_reports_fresh_then_stale_after_pack_edit(tmp_path: Path, capsys
     assert f"Freshness: STALE, checked against {pack.resolve()} (argument)" in captured.out
     assert "WARNING: artifact freshness is STALE" in captured.err
 
-    bars.write_text(bars.read_text().replace("initial: 1.0", "initial: 0.5", 1))
+    bars.write_text(bars.read_text().replace("passive: 0.01", "passive: 0.02", 1))
     assert cli.main(["inspect", str(pack), "--primary-level", LEVEL, "--format", "json"]) == 0
     stale = json.loads(capsys.readouterr().out)["freshness"]
     assert stale["status"] == "stale"

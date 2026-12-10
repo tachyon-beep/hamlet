@@ -1,110 +1,14 @@
 """Environment-level configuration DTO.
 
 This module defines the Pydantic DTO for environment.yaml files in the v2.1
-configuration system. An environment defines meters and the affordance name registry.
+configuration system. An environment declares the pack's affordance name registry.
+A meter is a variable: it is declared in the pack's ``variables`` with ``bounds``.
 """
 
-from typing import Annotated, Literal
+from collections.abc import Mapping
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field
-
-from townlet.vfs.schema import NormalizationSpec
-
-
-class _MeterRangeBase(BaseModel):
-    """Shared base for the `range_type` members. Each member forbids extras, so a
-    parameter belonging to a DIFFERENT member is a parse error naming the meter,
-    not a silently ignored key."""
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class MeterRangeMinMax(_MeterRangeBase):
-    """Clamped linear rescale of the meter's declared bar bounds onto [0, 1]."""
-
-    kind: Literal["minmax"]
-    clip: Literal[True] = Field(
-        ...,
-        description="Must be true: meter values entering tokens are bounded by declaration.",
-    )
-
-
-class MeterRangeLogScaled(_MeterRangeBase):
-    """Logarithmic rescale of the declared bar bounds onto [0, 1].
-
-    The member `hamlet-3d3039f340` exists for: with bounds `[1, 1e6]`, minmax crushes the
-    whole operating range 1..100,000 into `[0, 0.0999]` and the agent is effectively blind
-    to the meter. This gives it back its dynamic range.
-    """
-
-    kind: Literal["log_scaled"]
-    clip: Literal[True] = Field(..., description="Must be true: meter values entering tokens are bounded by declaration.")
-
-
-class MeterRangeCyclicalSinCos(_MeterRangeBase):
-    """Encode a wrapping quantity as a (sin, cos) pair. Observes TWO dimensions, not one."""
-
-    kind: Literal["cyclical_sin_cos"]
-    period: float = Field(
-        ...,
-        gt=0.0,
-        allow_inf_nan=False,
-        description="The finite value at which the quantity wraps (e.g. 24 for hours).",
-    )
-
-
-class MeterRangeBinary(_MeterRangeBase):
-    """Threshold the meter into 0/1."""
-
-    kind: Literal["binary"]
-    threshold: float = Field(..., allow_inf_nan=False, description="Values strictly above this finite threshold observe as 1.0.")
-
-
-MeterRangeType = Annotated[
-    MeterRangeMinMax | MeterRangeLogScaled | MeterRangeCyclicalSinCos | MeterRangeBinary,
-    Discriminator("kind"),
-]
-"""A meter token's complete bounded two-lane observation type.
-
-Four members, tagged by the normalization kind's own name. Each member carries its own
-required parameters. Omitting one is a compile error.
-
-The `minmax` and `log_scaled` members take their `min`/`max` from the meter's declared
-`bars.yaml` bounds rather than restating them. The same bounds constrain runtime values
-and scale the observation. Other members declare their parameters inline.
-
-`cyclical_sin_cos` uses both fixed value lanes; the other members use lane 0. Kinds that
-are unbounded, batch-coupled, or require more than two lanes are not valid meter types.
-"""
-
-
-class MeterConfig(BaseModel):
-    """Meter (bar) definition."""
-
-    name: str = Field(..., description="Meter name (e.g., 'energy', 'health')")
-    description: str = Field(..., description="Human-readable description", json_schema_extra={"identity": False})
-    range_type: MeterRangeType = Field(
-        ...,
-        description=(
-            "The meter's complete observation type: a closed, parameterized vocabulary tagged "
-            "by the VFS normalization kind. Determines how the meter fills its fixed two-lane "
-            "token value block."
-        ),
-    )
-
-    model_config = ConfigDict(extra="forbid")
-
-    def token_normalization(self, *, minimum: float, maximum: float) -> NormalizationSpec:
-        """Materialize this same-kind declaration for the canonical token normalizer.
-
-        Range kinds take their bounds from bars.yaml; authors never restate them. No
-        member is renamed or mapped to another behavior.
-        """
-        parameters = self.range_type.model_dump()
-        if self.range_type.kind in {"minmax", "log_scaled"}:
-            parameters["min"] = minimum
-            parameters["max"] = maximum
-        return NormalizationSpec(**parameters)
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AffordanceDefinition(BaseModel):
@@ -124,10 +28,20 @@ class EnvironmentConfigRoot(BaseModel):
     """Root structure for environment.yaml file."""
 
     version: str = Field(..., description="Config schema version")
-    meters: list[MeterConfig] = Field(..., description="Meter definitions")
     affordances: list[AffordanceDefinition] = Field(..., description="Affordance definitions")
 
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_meters(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and "meters" in data:
+            raise ValueError(
+                "environment.meters is deleted: a meter is a variable. Declare each one in the pack's variables as an "
+                "agent-scope scalar with bounds: [low, high], its initial_value and its normalization (the old range_type), "
+                "exposed_to: [agent]; its rates and lethal flags stay in bars, keyed by the variable id."
+            )
+        return data
 
 
 class EnvironmentConfig(BaseModel):

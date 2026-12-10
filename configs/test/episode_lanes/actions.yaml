@@ -11,7 +11,7 @@ actions:
     when: "true"
     description: Deterministic lifecycle witness
     writes:
-    - variable_id: bar.energy
+    - variable_id: energy
       expression: '0.0'
       condition: null
       composition: overwrite

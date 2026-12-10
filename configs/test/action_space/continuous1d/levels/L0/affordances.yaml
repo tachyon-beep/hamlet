@@ -10,8 +10,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.1
+      - modify: energy
+        value: energy + 0.1
       per_tick: []
       on_completion: []
   modulations: []

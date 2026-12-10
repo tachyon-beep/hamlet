@@ -94,7 +94,7 @@ class _LoadedModel:
 @dataclass(frozen=True)
 class _EpisodePrefix:
     observations: torch.Tensor
-    meters: torch.Tensor
+    state: torch.Tensor
     step_counts: torch.Tensor
     completions: tuple[EpisodeCompletion | None, ...]
     native_outcomes: tuple[LaneOutcome, ...]
@@ -1308,7 +1308,10 @@ class DemoRunner:
                         timestamp=timestamp,
                         affordance_layout=affordance_layout,
                         substrate=self.level.substrate.describe(),
-                        meter_names=tuple(sorted(self.env.meter_name_to_index, key=self.env.meter_name_to_index.__getitem__)),
+                        state_names=self.env.vfs_registry.agent_state_names,
+                        state_bounds=tuple(
+                            self.env.vfs_registry.variables[name].bounds for name in self.env.vfs_registry.agent_state_names
+                        ),
                         affordance_visits=prefix.affordance_visits,
                         custom_action_uses=prefix.custom_action_uses,
                     )
@@ -1387,12 +1390,12 @@ class DemoRunner:
                 reason = open_lane_reason
                 survival_time = steps
                 observation = prefix.observations[lane]
-                meters = prefix.meters[lane]
+                state = prefix.state[lane]
             else:
                 reason = completion.reason
                 survival_time = completion.survival_time
                 observation = completion.final_observation
-                meters = completion.final_meters
+                state = completion.final_state
             endings.append(
                 LaneEnding(
                     batch_episode=self.current_episode,
@@ -1402,7 +1405,7 @@ class DemoRunner:
                     reason=reason,
                     survival_time=survival_time,
                     final_observation=observation.detach().to(device="cpu", copy=True),
-                    final_meters=meters.detach().to(device="cpu", copy=True),
+                    final_state=state.detach().to(device="cpu", copy=True),
                     terminal=completion.terminal if completion is not None else None,
                     terminal_outcome=completion.terminal_outcome if completion is not None else None,
                 )
@@ -1784,7 +1787,7 @@ class DemoRunner:
                         td_observation = prefix.td_observation
                     prefix = _EpisodePrefix(
                         observations=agent_state.observations.detach().clone(),
-                        meters=self.env.vfs_registry.agent_state().detach().clone(),
+                        state=self.env.vfs_registry.agent_state().detach().clone(),
                         step_counts=agent_state.survival_times.detach().clone(),
                         completions=tuple(confirmed_completions),
                         native_outcomes=tuple(native_outcomes.values()),
@@ -1833,7 +1836,7 @@ class DemoRunner:
                         self.recorder.record_bound_step(
                             step=step,
                             positions=self.env.positions[k],
-                            meters=self.env.vfs_registry.agent_state()[k],
+                            state=self.env.vfs_registry.agent_state()[k],
                             action=(
                                 agent_state.actions[k].item() if hasattr(agent_state.actions[k], "item") else int(agent_state.actions[k])
                             ),
@@ -1908,7 +1911,7 @@ class DemoRunner:
                 step_counts = torch.tensor(
                     [outcome.survival_time for outcome in completed_outcomes], dtype=torch.long, device=self.env.device
                 )
-                final_meters = [outcome.final_meters.detach().cpu().clone() for outcome in completed_outcomes]
+                final_state = [outcome.final_state.detach().cpu().clone() for outcome in completed_outcomes]
                 try:
                     self._complete_training_episode()
                 except BaseException:
@@ -1977,16 +1980,16 @@ class DemoRunner:
                     )
 
                 # Phase 3 - Meter dynamics and affordance usage
-                # Get actual meter names from config (supports variable meter counts)
-                meter_names = self.env.bars_config.meter_names
+                # Columns of the registry's agent state roster (stored agent scalars, declaration order)
+                state_names = self.env.vfs_registry.agent_state_names
                 for idx, agent_id in enumerate(self.population.agent_ids):
-                    meters_tensor = final_meters[idx]
-                    if meters_tensor is not None:
-                        meter_dict = {name: meters_tensor[i].item() for i, name in enumerate(meter_names)}
-                        self.tb_logger.log_meters(
+                    state_tensor = final_state[idx]
+                    if state_tensor is not None:
+                        state_dict = {name: state_tensor[i].item() for i, name in enumerate(state_names)}
+                        self.tb_logger.log_state(
                             episode=self.current_episode,
                             step=int(step_counts_cpu[idx].item()),
-                            meters=meter_dict,
+                            state=state_dict,
                             agent_id=agent_id,
                         )
 
@@ -2034,10 +2037,10 @@ class DemoRunner:
 
                     # Get final meters for agent 0
                     final_meter_values = {}
-                    if final_meters[0] is not None:
-                        # Get actual meter names from config (supports variable meter counts)
-                        meter_names = self.env.bars_config.meter_names
-                        final_meter_values = {name: final_meters[0][i].item() for i, name in enumerate(meter_names)}
+                    if final_state[0] is not None:
+                        # Columns of the registry's agent state roster (stored agent scalars, declaration order)
+                        state_names = self.env.vfs_registry.agent_state_names
+                        final_meter_values = {name: final_state[0][i].item() for i, name in enumerate(state_names)}
 
                     # Get affordance usage for agent 0 with tick counts and completed interactions
                     if affordance_visits[0]:

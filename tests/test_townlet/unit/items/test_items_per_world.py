@@ -79,6 +79,7 @@ def _profile() -> CompiledItemProfile:
         profile_name="gem",
         variables=[
             CompiledVariable(
+                bounds=None,
                 readable_by=("engine", "agent"),
                 writable_by=("engine",),
                 name="shine",
@@ -242,9 +243,9 @@ def test_a_rejected_spawn_predicate_arms_the_timer_only_in_the_rejecting_world()
         spawn_count=1,
         placement={"mode": "random"},
         schedule={"type": "periodic", "period": 3},
-        when="bar.energy > 0.5",
+        when="energy > 0.5",
     )
-    appearance.items[0].when_ast = ExpressionParser().parse("bar.energy > 0.5")
+    appearance.items[0].when_ast = ExpressionParser().parse("energy > 0.5")
     manager.spawn_initial_items(appearance, current_tick=0)
     assert [len(manager.items_in_world(world)) for world in range(2)] == [1, 0]
     assert manager.worlds[0].respawn_timers == {}

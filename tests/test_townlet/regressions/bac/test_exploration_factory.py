@@ -1054,9 +1054,7 @@ def test_guard_covers_all_bank_forwarding_entries(compiled, monkeypatch, operati
     assert len(case.rig.reports) == reports + 1
     assert case.rig.reports[-1].operation == "runtime_parent_commit"
     owned_bytes = 2 * sum(
-        value.numel() * value.element_size()
-        for event in outcomes
-        for value in (event.outcome.final_observation, event.outcome.final_meters)
+        value.numel() * value.element_size() for event in outcomes for value in (event.outcome.final_observation, event.outcome.final_state)
     )
     assert case.rig.reports[-1].known_tensor_bytes == owned_bytes
     assert case.rig.reports[-1].components == (("runtime_owned_input_and_callback_views", owned_bytes),)

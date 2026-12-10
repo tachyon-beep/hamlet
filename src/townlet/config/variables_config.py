@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from townlet.vfs.access_policy import validate_static_access
-from townlet.vfs.schema import NormalizationSpec, VariableScope
+from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, check_bounds
 from townlet.vfs.semantic_type import SemanticType
 from townlet.vfs.storage_dtype import BATCH_ROW_REFERENCE_TYPES
 from townlet.world.expression.references import EXPRESSION_KEYWORDS, IDENTIFIER_GRAMMAR, RESERVED_NAMES, is_identifier
@@ -72,6 +72,12 @@ class VariableDeclaration(BaseModel):
     initial_value_params: dict[str, Any] | None = None
     expression: str | None = None
     normalization: NormalizationSpec | None = None
+    bounds: Bounds | None = Field(
+        description=(
+            "Inclusive [low, high] value bounds, or null for an unbounded variable. Required on every declaration. "
+            "A bounded variable is clamped to them; fraction(x) scales by them."
+        )
+    )
     description: Annotated[str | None, Field(json_schema_extra={"identity": False})] = None
 
     @model_validator(mode="after")
@@ -79,7 +85,7 @@ class VariableDeclaration(BaseModel):
         validate_static_access(self.id, self.readable_by, self.writable_by, self.exposed_to)
         if not is_identifier(self.id):
             # One grammar: the expression lexer's identifier rule and keyword table. A dotted
-            # name is a qualified reference ('bar.<meter>', 'item.<name>'), `true`/`false`
+            # name is a qualified reference ('item.<name>'), `true`/`false`
             # are the literals, `and`/`or`/`not`/`if`/`then`/`else` the operators; anything
             # else could never be read.
             raise ValueError(
@@ -116,6 +122,7 @@ class VariableDeclaration(BaseModel):
                 f"Variable '{self.id}' is an {self.type} with lifetime persistent, but {_EPISODE_ROW_REFERENCES[self.type]}, "
                 "so a carried reference would name something the next episode never gave it. Declare it lifetime: episode."
             )
+        self._validate_bounds()
         if bool(self.exposed_to) != (self.normalization is not None):
             raise ValueError(f"Variable '{self.id}' normalization is required exactly when exposed_to is nonempty")
         if self.exposed_to and self.scope == VariableScope.AFFORDANCE and self.type != "scalar":
@@ -172,6 +179,35 @@ class VariableDeclaration(BaseModel):
         else:
             self._validate_literal()
         return self
+
+    def _validate_bounds(self) -> None:
+        """Bounds are an ordered, finite pair on a stored numeric scalar of any scope, with the initial value inside them."""
+        if self.bounds is None:
+            return
+        if self.type != "scalar":
+            raise ValueError(f"Variable '{self.id}' of type '{self.type}' declares bounds; only a numeric scalar can be bounded")
+        if self.expression is not None:
+            raise ValueError(
+                f"Variable '{self.id}' is an expression variable and declares bounds; an expression's value is recomputed, "
+                "never clamped. Declare bounds: null, or clamp inside the expression."
+            )
+        check_bounds(self.id, self.bounds)
+        low, high = self.bounds
+        if self.initial_value_mode is not None:
+            raise ValueError(f"Variable '{self.id}' is bounded and needs a literal initial_value inside its bounds")
+        # An affordance-scope variable may declare one initial value per affordance; each lies inside the bounds.
+        initial = self.initial_value
+        if isinstance(initial, dict):
+            for affordance, value in initial.items():
+                self._require_inside_bounds(value, f" for affordance '{affordance}'")
+        else:
+            self._require_inside_bounds(initial, "")
+
+    def _require_inside_bounds(self, value: Any, where: str) -> None:
+        assert self.bounds is not None
+        low, high = self.bounds
+        if isinstance(value, bool) or not isinstance(value, int | float) or not low <= value <= high:
+            raise ValueError(f"Variable '{self.id}' initial_value{where} {value!r} lies outside its bounds [{low}, {high}]")
 
     def _validate_literal(self) -> None:
         value = self.initial_value
@@ -249,7 +285,8 @@ class VariablesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Literal["1.0"]
     item_profiles: list[str] = Field(json_schema_extra={"identity_unordered": True})
-    declarations: list[VariableDeclaration] = Field(json_schema_extra={"identity_unordered": True})
+    # Declaration order is semantic (it orders the agent state roster and the meters), so it is identity.
+    declarations: list[VariableDeclaration]
 
     @model_validator(mode="after")
     def validate_roster(self) -> VariablesConfig:

@@ -26,14 +26,14 @@ def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path, monkeypatch):
         {
             "name": "EAT_LOCAL",
             "description": "Eat an apple on the ground",
-            "effects": [{"modify": "bar.energy", "value": "bar.energy - 0.05"}],
+            "effects": [{"modify": "energy", "value": "energy - 0.05"}],
         }
     ]
     apple["interactions"]["inventory_commands"] = [
         {
             "name": "EAT_HELD",
             "description": "Eat an apple while holding it",
-            "effects": [{"modify": "bar.energy", "value": "bar.energy - 0.10"}],
+            "effects": [{"modify": "energy", "value": "energy - 0.10"}],
         }
     ]
     items_path.write_text(yaml.safe_dump(data, sort_keys=False))

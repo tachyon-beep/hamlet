@@ -75,7 +75,7 @@ from townlet.vfs.vtc import (
     VTCThresholdCascadeProgram,
 )
 from townlet.world.affordance_layout import AffordanceLayout
-from townlet.world.expression.context import ActionsTaken, InteractionSlots, MeterBounds
+from townlet.world.expression.context import ActionsTaken, InteractionSlots, VariableBounds
 from townlet.world.expression.frame import Frame
 
 if TYPE_CHECKING:
@@ -511,19 +511,9 @@ class VectorizedHamletEnv:
         # Bars configuration (per-level)
         self.bars_config = level.bars
 
-        # Meters are registry state: bounded agent scalars, registered in compiled meter
-        # index order (VFSCompiler.meters_in_index_order), stacked by
-        # `vfs_registry.agent_state()`. A meter's compiled index is its column there.
-        roster = self.vfs_registry.agent_state_names
-        if roster != tuple(sorted(self.meter_name_to_index, key=self.meter_name_to_index.__getitem__)):
-            raise ValueError(
-                f"Engine defect: the registry's agent state roster {roster} disagrees with the compiled meter order "
-                f"{sorted(self.meter_name_to_index, key=self.meter_name_to_index.__getitem__)}"
-            )
-        # Each meter's declared bounds for `fraction(bar.m)`: float32 scalars of the
-        # registry's bounds tensors, so the expression scales a meter exactly as the reward does.
-        low, high = self.vfs_registry.agent_state_bounds
-        self._meter_bounds_by_name: MeterBounds = {name: (low[idx], high[idx]) for name, idx in self.meter_name_to_index.items()}
+        # Each bounded variable's declared bounds for `fraction(x)`, every scope: float32 scalars,
+        # so the expression scales a value exactly as the clamp does.
+        self._variable_bounds_by_name: VariableBounds = self.vfs_registry.variable_bounds
 
         # Initialize affordance engine with AffordanceParamConfig directly
         # No RuntimeAffordanceConfig conversion needed - AffordanceEngine uses interactions field
@@ -906,9 +896,7 @@ class VectorizedHamletEnv:
             item_profiles=item_profiles,
         )
 
-        self._profile_namespace = Namespace.of_registry(
-            self.vfs_registry.variables.values(), meters=self.metadata.meter_name_to_index, item_profiles={}
-        )
+        self._profile_namespace = Namespace.of_registry(self.vfs_registry.variables.values(), item_profiles={})
 
         # VFS has no lifecycle counter: this is the fresh sequence-zero ENV projection.
         # Its domain is independent of ambient RNG.
@@ -921,8 +909,11 @@ class VectorizedHamletEnv:
         else:
             self.vfs_evaluation_marks = None
 
-        meter_name_to_index = dict(self.metadata.meter_name_to_index)
-        self.meter_name_to_index = meter_name_to_index
+        # Each meter's column in the agent state roster (``vfs_registry.agent_state()``), in meter
+        # order. The roster is every stored agent scalar in declaration order, so a meter's column
+        # is its place among them, not its place among the meters.
+        columns = self.vfs_registry.agent_state_columns
+        self.meter_name_to_index = {name: columns[name] for name in self.metadata.meter_name_to_index}
 
     def _initialize_item_subsystem(self) -> None:
         """Build the item manager, inventory, and action handler — or leave
@@ -1523,6 +1514,9 @@ class VectorizedHamletEnv:
             self.vtc_transition_runner.phases_after("after_tick"),
             active_mask=active_on_entry,
         )
+        # Item state meets its declared bounds at clamp_and_validate, the last transition phase,
+        # as every bounded registry variable just did.
+        self.vfs_registry.clamp_item_state()
 
         # 3.6. Advance the clock to k+1: the transitions of instant k have committed.
         self.global_tick += 1  # HIGH-01: Track global time independently of agent 0
@@ -1535,7 +1529,7 @@ class VectorizedHamletEnv:
         self._evaluate_vfs_profiles()
 
         # 4. Terminals see raw meters and the expressions just committed at 3.7.
-        terminal = self.level.terminal_program.apply(registry=self.vfs_registry, meters=self.meter_name_to_index, active=active_on_entry)
+        terminal = self.level.terminal_program.apply(registry=self.vfs_registry, active=active_on_entry)
         self._terminal_winner = terminal.winner
         newly_terminal = terminal.winner >= 0
         self.dones = self.dones | newly_terminal
@@ -1646,7 +1640,7 @@ class VectorizedHamletEnv:
                     affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
-                    meter_bounds=self._meter_bounds_by_name,
+                    variable_bounds=self._variable_bounds_by_name,
                     interactions=None,
                     live=live,
                 )
@@ -1662,7 +1656,7 @@ class VectorizedHamletEnv:
             # write-back filter (statics are storage, never re-written from a
             # dependency-chased initial — hamlet-df3a96bbac applies here too), but
             # expressions here already produce [num_agents]-shaped tensors from
-            # `bar.*` references, so write-back is checked against that exact shape.
+            # agent-scope reads, so write-back is checked against that exact shape.
             agent_profile = self.universe.compiled_vfs_profiles.agent_profile
             if agent_profile is not None:
                 agent_marks = self.vfs_evaluation_marks.get("agent", set()) if self.vfs_evaluation_marks else set()
@@ -1678,7 +1672,7 @@ class VectorizedHamletEnv:
                     affordance_layout=AffordanceLayout(self.affordance_positions.to(dtype=torch.float32), self.affordance_slots),
                     draws=self._vfs_draws(),
                     substrate=self.substrate,
-                    meter_bounds=self._meter_bounds_by_name,
+                    variable_bounds=self._variable_bounds_by_name,
                     interactions=InteractionSlots(
                         self._action_executor.completed_slot, self._action_executor.interacted_slot, self.affordance_slots, None
                     ),
@@ -1799,6 +1793,7 @@ class VectorizedHamletEnv:
                 active_mask=active_mask,
                 device=self.device,
                 draws=self._vfs_draws(),
+                variable_bounds=self._variable_bounds_by_name,
             ),
         )
         self._commit_vtc_transition_state(result)

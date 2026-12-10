@@ -340,14 +340,14 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         assert completion.reason == reason
         assert completion.survival_time == 1
         observation = completion.final_observation.clone()
-        meters = completion.final_meters.clone()
+        meters = completion.final_state.clone()
         assert population.flush_episode(index, reason="checkpoint") is None
         # Mutating a published reading cannot change the physical predecessor or canonical event.
         completion.final_observation.zero_()
-        completion.final_meters.zero_()
+        completion.final_state.zero_()
         event = next(item for item in population.completed_outcomes if item.outcome.agent_idx == index)
         assert torch.equal(event.outcome.final_observation, observation)
-        assert torch.equal(event.outcome.final_meters, meters)
+        assert torch.equal(event.outcome.final_state, meters)
     rig.complete()
     # Only the horizon is a survival reading; an external cut never enters the annealing history.
     assert survival_history(rig) == ([1, 1] if reason == "cap" else [])

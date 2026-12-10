@@ -88,7 +88,7 @@ def _outcome_snapshot(event) -> tuple:
     outcome = event.outcome
     rewards = (event.reward_total, event.reward_extrinsic, event.reward_intrinsic, event.reward_shaping)
     return (event.world_id, event.world_episode_seq, outcome.reason, outcome.survival_time, rewards,
-            outcome.final_observation.clone(), outcome.final_meters.clone())  # fmt: skip
+            outcome.final_observation.clone(), outcome.final_state.clone())  # fmt: skip
 
 
 def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interrupt_at=None, refuse_index=False) -> Observed:

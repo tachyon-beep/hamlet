@@ -70,10 +70,10 @@ REQUIRES_HISTORY = "temporal history on the context"
 REQUIRES_POSITIONS = "agent and affordance positions on the context"
 REQUIRES_RANDOM = "a random stream on the context"
 REQUIRES_INTERACTIONS = "this step's interactions on the context"
-REQUIRES_METER_BOUNDS = "the declared meter bounds on the context"
+REQUIRES_VARIABLE_BOUNDS = "the declared variable bounds on the context"
 REQUIRES_ACTIONS = "this step's actions on the context"
 EVERY_REQUIREMENT = frozenset(
-    {REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS, REQUIRES_ACTIONS}
+    {REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_VARIABLE_BOUNDS, REQUIRES_ACTIONS}
 )
 """Every context requirement a function can declare."""
 
@@ -101,6 +101,11 @@ class FunctionFacts:
     affordances: frozenset[str]
     deployed: Mapping[str, frozenset[str]]
     widths: Mapping[str, int]
+    #: Each bounded variable's declared ``(low, high)``, by id: what ``fraction()`` scales by.
+    bounds: Mapping[str, tuple[float, float]]
+    #: Each item profile's bounded state, ``{profile: {name: (low, high)}}``, with every declared
+    #: profile a key: an item read is bounded where every profile its binding can have bounds it.
+    item_bounds: Mapping[str, Mapping[str, tuple[float, float]]]
 
 
 LiteralRule = Callable[[str, tuple[ASTNode, ...], FunctionFacts | None, Mapping[str, "Symbol"]], list[tuple[str | None, str]]]
@@ -225,12 +230,15 @@ def _std(name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symb
     return []
 
 
-def _affordance_reference(*, positional: bool, consequence: str) -> LiteralRule:
-    """Declare that a call names a deployed affordance by a string literal.
+def _affordance_reference(*, positional: bool, consequence: str | None) -> LiteralRule:
+    """Declare that a call names a declared affordance by a string literal.
 
-    A ``positional`` function is refused outright on an aspatial substrate
-    (``EXPRESSION-POSITION-ASPATIAL``), so its deployment is not checked there; an
-    interaction function reads no position and is checked on every substrate.
+    With a ``consequence``, the call has no value where a level does not deploy the
+    affordance, and each such level refuses, naming the level and the affordance (the
+    reading site is the refusal's location). Without one, the call has a value there
+    (it reads false) and only an unknown name refuses. A ``positional`` function is
+    refused outright on an aspatial substrate (``EXPRESSION-POSITION-ASPATIAL``), so
+    nothing more is checked there.
     """
 
     def check(
@@ -254,6 +262,8 @@ def _affordance_reference(*, positional: bool, consequence: str) -> LiteralRule:
                     f"Declared affordances: {sorted(facts.affordances)}.",
                 )
             ]
+        if consequence is None:
+            return []
         remedy = "Deploy it in every level"
         if len(facts.deployed) == 1:
             remedy = "Deploy it in this level"
@@ -261,7 +271,7 @@ def _affordance_reference(*, positional: bool, consequence: str) -> LiteralRule:
             (
                 "EXPRESSION-AFFORDANCE-UNDEPLOYED",
                 f"calls {name}({target.value!r}), but level '{level}' does not deploy '{target.value}' "
-                f"(training.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
+                f"(curriculum.enabled_affordances), {consequence}. {remedy}, or read a deployed one.",
             )
             for level, deployed in sorted(facts.deployed.items())
             if target.value not in deployed
@@ -270,10 +280,11 @@ def _affordance_reference(*, positional: bool, consequence: str) -> LiteralRule:
     return check
 
 
-_affordance_id = _affordance_reference(positional=True, consequence="so it has no position there")
-_interacted_affordance = _affordance_reference(
-    positional=False, consequence="so no interaction with it can happen there and the call would read false"
-)
+_affordance_id = _affordance_reference(positional=True, consequence="so it has no position there and the call has no value")
+# A level that does not deploy the affordance reads false: nothing there is in range of it, and
+# no interaction with it happens (as acted() of a disabled action reads false).
+_in_range_affordance = _affordance_reference(positional=True, consequence=None)
+_interacted_affordance = _affordance_reference(positional=False, consequence=None)
 
 
 def _substrate_metric(index: int) -> LiteralRule:
@@ -295,23 +306,53 @@ def _substrate_metric(index: int) -> LiteralRule:
     return check
 
 
-def _meter_argument(
+def _read_spelling(node: ASTNode) -> str | None:
+    """The state read ``node`` names: a variable id or ``item.<name>``; None for anything else."""
+    if isinstance(node, Variable):
+        return node.name
+    if isinstance(node, PathAccess):
+        return ".".join(node.segments)
+    return None
+
+
+def _bounded_argument(
     name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
 ) -> list[tuple[str | None, str]]:
     from townlet.vfs.namespace import SymbolKind
 
     if not args:
         return []
-    target = args[0]
-    if isinstance(target, PathAccess):
-        symbol = symbols.get(".".join(target.segments))
-        if symbol is None or symbol.kind == SymbolKind.METER:
-            return []  # a refused read is reported as one; a meter is what this takes
+    not_a_variable: list[tuple[str | None, str]] = [
+        (
+            "EXPRESSION-FRACTION-UNBOUNDED",
+            f"calls {name}() on something other than a variable: '{name}' scales one bounded variable by its declared "
+            f"bounds, so its argument is a variable id such as {name}(energy).",
+        )
+    ]
+    spelling = _read_spelling(args[0])
+    if spelling is None:
+        return not_a_variable
+    symbol = symbols.get(spelling)
+    if symbol is None:
+        return []  # a refused read is reported as one
+    if symbol.kind not in (SymbolKind.VARIABLE, SymbolKind.ITEM_STATE):
+        return not_a_variable
+    if facts is None or spelling in facts.bounds:
+        return []  # without world facts the context's served bounds decide, at run time
+    if symbol.kind == SymbolKind.VARIABLE:
+        return [
+            (
+                "EXPRESSION-FRACTION-UNBOUNDED",
+                f"calls {name}('{spelling}'), but '{spelling}' declares bounds: null: '{name}' scales a variable "
+                "by its declared bounds. Declare bounds: [low, high] on it, or write the scaling out.",
+            )
+        ]
     return [
         (
-            "EXPRESSION-FRACTION-METER",
-            f"calls {name}() on something other than a meter: '{name}' scales one meter by its declared bounds, "
-            f"so its argument is a meter path such as {name}(bar.energy).",
+            "EXPRESSION-FRACTION-UNBOUNDED",
+            f"calls {name}({spelling}), but '{symbol.name}' declares bounds: null in an item profile this "
+            f"pipeline's item can have: '{name}' scales by the bound item's declared bounds. Declare "
+            f"bounds: [low, high] on '{symbol.name}' in every such profile, or write the scaling out.",
         )
     ]
 
@@ -1366,9 +1407,15 @@ def _eval_distance_to_affordance(operands: list[Typed], context: ExecutionContex
 
 
 def _eval_in_range(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> KernelResult:
-    spatial = _spatial("in_range", operands, context)
     radius = cast(torch.Tensor, operands[1].value)
     invalid = radius < 0
+    layout, positions = context.affordance_layout, context.agent_positions
+    assert layout is not None and positions is not None, "require_context runs first"
+    if layout.get(_string_arg(operands[0].value)) is None:
+        # The compiler admits only declared names, so this level does not deploy it: nothing is in range.
+        undeployed = torch.zeros(positions.shape[:-1], dtype=torch.bool, device=positions.device)
+        return _domain(undeployed, operands, invalid)
+    spatial = _spatial("in_range", operands, context)
     distance = spatial.substrate.compute_distance(spatial.agent_positions, spatial.target)
     return _domain(distance <= torch.where(invalid, 0.0, radius), operands, invalid)
 
@@ -1409,12 +1456,18 @@ def _eval_acted(operands: list[Typed], context: ExecutionContext, arg_nodes: tup
 
 
 def _eval_fraction(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
-    if context.meter_bounds is None:
-        raise RuntimeError("fraction() requires the declared meter bounds on the execution context")
-    target = arg_nodes[0]
-    if not isinstance(target, PathAccess):
-        raise ValueError("Function 'fraction' takes a meter path")
-    low, high = context.meter_bounds[target.segments[-1]]
+    spelling = _read_spelling(arg_nodes[0])
+    if spelling is None:
+        raise ValueError("Function 'fraction' takes a variable id")
+    bounds = context.variable_bounds
+    if bounds is None or spelling not in bounds:
+        # The compiler admits fraction() only where its read context carries the bounds, and only
+        # over a bounded variable; an evaluation without them is an engine defect.
+        raise RuntimeError(
+            f"fraction({spelling}) was evaluated without the declared bounds of '{spelling}' on its execution context: "
+            "the read context that admitted it must carry the variable bounds"
+        )
+    low, high = bounds[spelling]
     # The reward calculator's normalisation, operation for operation: subtract the
     # declared floor, then divide by the float32 span.
     return (cast(torch.Tensor, operands[0].value) - low) / (high - low)
@@ -1704,14 +1757,14 @@ _register(
 _register(
     FunctionSpec(
         name="fraction",
-        signature="fraction(bar.METER)",
+        signature="fraction(VARIABLE)",
         summary=(
-            "The meter's position within its declared bounds, `(bar.METER - min) / (max - min)` in float32. "
-            "The argument must be a meter path."
+            "The variable's position within its declared bounds, `(VARIABLE - low) / (high - low)` in float32. "
+            "The argument must be the id of a variable that declares bounds."
         ),
         returns="float",
         family=FAMILY_MATH,
-        requires=(REQUIRES_METER_BOUNDS,),
+        requires=(REQUIRES_VARIABLE_BOUNDS,),
         shape=SHAPE_POINTWISE,
         min_args=1,
         max_args=1,
@@ -1720,7 +1773,7 @@ _register(
             lambda: _ensure_arg_count("fraction", args, 1, 1), lambda: _ensure_all_numeric("fraction", args)
         ),
         eval_fn=_eval_fraction,
-        literal_rules=(_meter_argument,),
+        literal_rules=(_bounded_argument,),
     )
 )
 
@@ -2402,7 +2455,7 @@ _register(
         summary=(
             "Each agent's distance to the named affordance, measured with the substrate's declared distance metric "
             "and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). "
-            "The affordance must be deployed (refused at compile otherwise)."
+            "Refused at compile in a level that does not deploy the affordance: it has no position there."
         ),
         returns="float",
         family=FAMILY_AFFORDANCE,
@@ -2423,7 +2476,10 @@ _register(
     FunctionSpec(
         name="in_range",
         signature='in_range("NAME", radius)',
-        summary="True for each agent whose `distance_to_affordance(NAME)` is at most `radius`.",
+        summary=(
+            "True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; "
+            "false in a level that does not deploy the affordance."
+        ),
         returns="bool",
         family=FAMILY_AFFORDANCE,
         requires=(REQUIRES_POSITIONS,),
@@ -2437,7 +2493,7 @@ _register(
             lambda: _ensure_all_numeric("in_range", [args[1]]),
         ),
         eval_fn=_eval_in_range,
-        literal_rules=(_affordance_id, _substrate_metric(2)),
+        literal_rules=(_in_range_affordance, _substrate_metric(2)),
     )
 )
 _register(
@@ -2446,7 +2502,8 @@ _register(
         signature='direction_to_affordance("NAME")',
         summary=(
             "Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by "
-            "`distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance."
+            "`distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. "
+            "Refused at compile in a level that does not deploy the affordance."
         ),
         returns="vecNf of the substrate's position width",
         family=FAMILY_AFFORDANCE,
@@ -2468,8 +2525,9 @@ _register(
         name="completed",
         signature='completed("NAME")',
         summary=(
-            "True in a world whose interaction with the named deployed affordance completed this step: an instant "
-            "success, or the final tick of a multi-tick interaction. False at reset."
+            "True in a world whose interaction with the named affordance completed this step: an instant "
+            "success, or the final tick of a multi-tick interaction. False at reset, and in a level that does not "
+            "deploy the affordance."
         ),
         returns="bool",
         family=FAMILY_AFFORDANCE,
@@ -2491,8 +2549,9 @@ _register(
         name="interacted",
         signature='interacted("NAME")',
         summary=(
-            "True in a world that interacted successfully with the named deployed affordance this step: an instant "
-            "success or any tick of a multi-tick interaction. False at reset."
+            "True in a world that interacted successfully with the named affordance this step: an instant "
+            "success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy "
+            "the affordance."
         ),
         returns="bool",
         family=FAMILY_AFFORDANCE,

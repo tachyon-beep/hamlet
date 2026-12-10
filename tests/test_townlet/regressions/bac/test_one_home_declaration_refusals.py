@@ -41,7 +41,7 @@ def _intrinsic(strategy: str, **fields) -> dict:
 
 def _drive(intrinsic: dict) -> dict:
     return {
-        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * bar.energy"}],
+        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * energy"}],
         "intrinsic": intrinsic,
         "shaping": [],
     }
@@ -167,7 +167,7 @@ def test_epsilon_schedule_moves_identity(strategy, field, value):
 
 @pytest.mark.parametrize(
     "field,value",
-    [("initial_weight", 0.7), ("base_weight", 0.2), ("weight", "where(bar.energy >= 0.2, 1.0, 0.0)")],
+    [("initial_weight", 0.7), ("base_weight", 0.2), ("weight", "where(energy >= 0.2, 1.0, 0.0)")],
 )
 @pytest.mark.parametrize("strategy", CURIOSITY)
 def test_drive_weights_and_modifiers_move_identity(strategy, field, value):

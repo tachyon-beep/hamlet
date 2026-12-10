@@ -207,6 +207,7 @@ def _sig(seed: float) -> tuple[float, ...]:
 def _var(name: str, *, scope: str = "global", normalization=_BOUNDED, dims: int | None = None, default=0.0) -> VariableDef:
     is_vector = dims is not None and dims > 1
     return VariableDef(
+        computed=False,
         bounds=None,
         id=name,
         scope=scope,
@@ -1022,6 +1023,7 @@ class TestEffectTokenPublisher:
 def _engine_only_agent_var(name: str, *, default: float = 0.0) -> VariableDef:
     """Private per-agent state: readable by the engine only and exposed to nobody."""
     return VariableDef(
+        computed=False,
         bounds=None,
         id=name,
         scope=VariableScope.AGENT,
@@ -1239,6 +1241,7 @@ class _ProfileVar:
         self.writable_by = ("engine",)
         self.exposed_to = ("agent",)
         self.normalization = _BOUNDED
+        self.bounds = None
 
 
 class _Profile:
@@ -1618,6 +1621,7 @@ class TestTokenObservationEncoder:
 @pytest.mark.parametrize("readers,reason", [(["engine"], PermissionError), (["engine", "agent"], ValueError)])
 def test_registry_publisher_refuses_hidden_constructed_bindings_before_gather_plan(readers, reason):
     variable = VariableDef(
+        computed=False,
         bounds=None,
         id="temp",
         scope="global",
@@ -1682,6 +1686,7 @@ def test_token_binding_derivation_refuses_mutated_exposure_policy(item_scope):
 
     if item_scope:
         variable = CompiledVariable(
+            bounds=None,
             name="nutrition",
             type="float",
             lifetime="episode",

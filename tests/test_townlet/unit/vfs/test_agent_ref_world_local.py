@@ -40,7 +40,15 @@ LEVEL = "L0_simple"
 
 def _ref(var_id: str, scope: str, var_type: str = "agent_ref", lifetime: str = "episode") -> VariableDef:
     return VariableDef(
-        bounds=None, id=var_id, scope=scope, type=var_type, lifetime=lifetime, readable_by=["engine"], writable_by=["engine"], default=None
+        computed=False,
+        bounds=None,
+        id=var_id,
+        scope=scope,
+        type=var_type,
+        lifetime=lifetime,
+        readable_by=["engine"],
+        writable_by=["engine"],
+        default=None,
     )
 
 
@@ -97,6 +105,7 @@ def test_an_item_profile_agent_ref_names_its_items_world() -> None:
     class _Var:
         name, type, initial_value = "owner", "agent_ref", None
         readable_by, writable_by, exposed_to = ("engine",), ("engine",), ()
+        bounds = None
 
     class _Profile:
         variables = [_Var()]
@@ -138,6 +147,7 @@ def test_a_constant_reference_initial_value_is_refused_at_its_declaration(tmp_pa
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": initial,
         },
     )
@@ -161,6 +171,7 @@ def test_a_null_reference_initial_value_compiles(tmp_path: Path, initial: int | 
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": initial,
         },
     )
@@ -169,7 +180,7 @@ def test_a_null_reference_initial_value_compiles(tmp_path: Path, initial: int | 
     assert env.vfs_registry.get("buddy", reader="engine").tolist() == [-1, -1, -1]
 
 
-_REF_TARGETS = {"buddy": VTCWriteTarget(VariableScope.AGENT, "agent_ref", (), meter=False, expression=None)}
+_REF_TARGETS = {"buddy": VTCWriteTarget(VariableScope.AGENT, "agent_ref", (), bounds=None, expression=None)}
 
 
 def _ref_write(expression: str):
@@ -189,6 +200,7 @@ def test_a_constant_agent_ref_write_is_refused_at_compile(expression: str) -> No
 def test_agent_id_and_null_are_the_agent_ref_writes() -> None:
     program = compile_vtc_action_writes([_ref_write("agent_id")], _REF_TARGETS)
     values = program.apply(
+        variable_bounds={},
         actions=torch.tensor([3, 0, 3]),
         vfs_state={"buddy": torch.full((3,), -1)},
         active_mask=torch.ones(3, dtype=torch.bool),

@@ -118,8 +118,13 @@ def test_attach_universe_metadata(compiled_universe) -> None:
     # every semantic hash stays put, so it is not stamped at all (hamlet-2dde1015fe).
     assert "config_hash" not in checkpoint
     assert checkpoint["action_dim"] == level.action_metadata.total_actions
-    # The agent state roster replaces the meter count: on this pack it is the meters, in index order.
-    assert checkpoint["agent_state_names"] == [meter.name for meter in sorted(level.meter_metadata.meters, key=lambda m: m.index)]
+    # The agent state roster replaces the meter count: every stored agent-scope scalar, the meters
+    # among them in meter order.
+    roster = checkpoint["agent_state_names"]
+    meters = [meter.name for meter in sorted(level.meter_metadata.meters, key=lambda m: m.index)]
+    assert [name for name in roster if name in meters] == meters
+    stored = [v.id for v in level.vfs_variables if v.scope == "agent" and v.type == "scalar" and not v.computed]
+    assert roster == stored
     assert "meter_count" not in checkpoint
     assert checkpoint["observation_schema_hash"] == level.observation_schema_hash
     assert checkpoint["vfs_hash"] == level.vfs_hash

@@ -14,6 +14,7 @@ from townlet.world.expression.functions import REQUIRES_POSITIONS, unserved_requ
 def _profile(expr: str, name: str = "var", var_type: str = "float") -> CompiledGlobalProfile:
     ast = ExpressionParser().parse(expr)
     var = CompiledVariable(
+        bounds=None,
         readable_by=("engine", "agent"),
         writable_by=("engine",),
         name=name,
@@ -139,10 +140,11 @@ def test_a_position_function_without_its_inputs_raises_naming_the_function(expr:
         _evaluate(expr, var_type, **spatial)
 
 
-@pytest.mark.parametrize(("expr", "var_type"), _POSITION_CALLS)
+@pytest.mark.parametrize(("expr", "var_type"), [call for call in _POSITION_CALLS if not call[0].startswith("in_range")])
 def test_an_affordance_outside_the_layout_raises_naming_the_function(expr: str, var_type: str) -> None:
-    """The compiler refuses an affordance the level does not deploy (EXPRESSION-AFFORDANCE-UNDEPLOYED,
-    test_substrate_geometry_functions.py); at run time the layout holds every deployed one."""
+    """The compiler refuses a measure to an affordance the level does not deploy
+    (EXPRESSION-AFFORDANCE-UNDEPLOYED, test_substrate_geometry_functions.py); at run time the
+    layout holds every deployed one."""
     function = expr.split("(")[0]
     with pytest.raises(RuntimeError, match=rf"'{function}' names affordance 'Fridge', which is not in the level's affordance layout"):
         _evaluate(
@@ -152,6 +154,18 @@ def test_an_affordance_outside_the_layout_raises_naming_the_function(expr: str, 
             affordance_layout=AffordanceLayout(torch.tensor([[[1.0, 0.0]]]), {"Sink": 0}),
             substrate=_grid("manhattan"),
         )
+
+
+def test_in_range_of_an_affordance_outside_the_layout_reads_false() -> None:
+    """The level deploys no Fridge, so no agent is in range of one (the compiler admits the call)."""
+    result = _evaluate(
+        'in_range("Fridge", 1.0)',
+        "bool",
+        agent_positions=torch.tensor([[0.0, 0.0], [1.0, 0.0]]),
+        affordance_layout=AffordanceLayout(torch.tensor([[[1.0, 0.0]], [[1.0, 0.0]]]), {"Sink": 0}),
+        substrate=_grid("manhattan"),
+    )
+    assert result["probe"].tolist() == [False, False]
 
 
 @pytest.mark.parametrize("context", [TERMINAL_PREDICATE, ACTION_PREDICATE, SPAWN_PREDICATE, TRANSITION_WRITE])

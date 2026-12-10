@@ -7,7 +7,7 @@ from townlet.vfs.profiles import CircularDependencyError, VFSProfileCompiler
 from townlet.world.expression.type_checker import TypeCheckError
 
 
-@pytest.mark.parametrize("scope,expression", [("agent", "3.0"), ("global", "bar.energy"), ("global", "mean(bar.energy)")])
+@pytest.mark.parametrize("scope,expression", [("agent", "3.0"), ("global", "energy"), ("global", "mean(energy)")])
 def test_expression_result_must_match_runtime_scope_shape(scope, expression):
     declaration = VariableDeclaration(
         readable_by=["engine", "agent"],
@@ -18,11 +18,16 @@ def test_expression_result_must_match_runtime_scope_shape(scope, expression):
         lifetime="episode",
         semantic_type="custom",
         exposed_to=[],
+        bounds=None,
         initial_value=0.0,
         expression=expression,
     )
-    with pytest.raises(TypeCheckError, match="shape"):
-        VFSProfileCompiler().compile_profile([declaration], {"energy": "float"}, cross_scope=())
+    # A global expression over the agent meter `energy` refuses as scope widening, before any shape proof.
+    with pytest.raises(TypeCheckError, match="shape" if scope == "agent" else "cannot widen to per-agent state"):
+        # The meter `energy` is an agent variable: an agent profile declares it, a global one sees it across scope.
+        energy = _declaration("energy", scope="agent")
+        roster, cross = ([declaration, energy], ()) if scope == "agent" else ([declaration], [energy])
+        VFSProfileCompiler().compile_profile(roster, cross_scope=cross)
 
 
 def test_agent_expression_static_dependency_retains_batched_shape():
@@ -36,6 +41,7 @@ def test_agent_expression_static_dependency_retains_batched_shape():
             lifetime="episode",
             semantic_type="custom",
             exposed_to=[],
+            bounds=None,
             initial_value=2.0,
         ),
         VariableDeclaration(
@@ -47,6 +53,7 @@ def test_agent_expression_static_dependency_retains_batched_shape():
             lifetime="episode",
             semantic_type="custom",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
             expression="source + 1.0",
         ),
@@ -64,6 +71,7 @@ def test_build_dependency_graph_no_deps():
             semantic_type="custom",
             id="day_count",
             type="scalar",
+            bounds=None,
             initial_value=0,
             scope="global",
             lifetime="persistent",
@@ -75,6 +83,7 @@ def test_build_dependency_graph_no_deps():
             semantic_type="custom",
             id="hour",
             type="scalar",
+            bounds=None,
             initial_value=0,
             scope="global",
             lifetime="persistent",
@@ -102,6 +111,7 @@ def test_build_dependency_graph_with_deps():
             semantic_type="custom",
             id="hour",
             type="scalar",
+            bounds=None,
             initial_value=0,
             scope="global",
             lifetime="persistent",
@@ -117,6 +127,7 @@ def test_build_dependency_graph_with_deps():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=False,
         ),
     ]
@@ -134,6 +145,7 @@ def test_build_dependency_graph_nested_deps():
             semantic_type="custom",
             id="a",
             type="scalar",
+            bounds=None,
             initial_value=1,
             scope="global",
             lifetime="persistent",
@@ -149,6 +161,7 @@ def test_build_dependency_graph_nested_deps():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
         VariableDeclaration(
@@ -161,6 +174,7 @@ def test_build_dependency_graph_nested_deps():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
     ]
@@ -183,6 +197,7 @@ def test_detect_circular_dependency_simple():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
         VariableDeclaration(
@@ -195,6 +210,7 @@ def test_detect_circular_dependency_simple():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
     ]
@@ -216,6 +232,7 @@ def test_detect_circular_dependency_complex():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
         VariableDeclaration(
@@ -228,6 +245,7 @@ def test_detect_circular_dependency_complex():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
         VariableDeclaration(
@@ -240,6 +258,7 @@ def test_detect_circular_dependency_complex():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
     ]
@@ -257,6 +276,7 @@ def test_topological_sort_no_deps():
             semantic_type="custom",
             id="a",
             type="scalar",
+            bounds=None,
             initial_value=1,
             scope="global",
             lifetime="persistent",
@@ -268,6 +288,7 @@ def test_topological_sort_no_deps():
             semantic_type="custom",
             id="b",
             type="scalar",
+            bounds=None,
             initial_value=2,
             scope="global",
             lifetime="persistent",
@@ -292,6 +313,7 @@ def test_topological_sort_linear_deps():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
         VariableDeclaration(
@@ -300,6 +322,7 @@ def test_topological_sort_linear_deps():
             semantic_type="custom",
             id="a",
             type="scalar",
+            bounds=None,
             initial_value=1,
             scope="global",
             lifetime="persistent",
@@ -315,6 +338,7 @@ def test_topological_sort_linear_deps():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
     ]
@@ -336,6 +360,7 @@ def test_compile_variable_with_expression():
         scope="global",
         lifetime="persistent",
         exposed_to=[],
+        bounds=None,
         initial_value=False,
     )
     compiler = VFSProfileCompiler()
@@ -354,6 +379,7 @@ def test_compile_variable_with_initial_value():
         semantic_type="custom",
         id="day_count",
         type="scalar",
+        bounds=None,
         initial_value=0,
         scope="global",
         lifetime="persistent",
@@ -381,6 +407,7 @@ def test_compile_variable_type_mismatch():
         scope="global",
         lifetime="persistent",
         exposed_to=[],
+        bounds=None,
         initial_value=False,
     )
     compiler = VFSProfileCompiler()
@@ -402,6 +429,7 @@ def test_compile_global_profile():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
         VariableDeclaration(
@@ -410,6 +438,7 @@ def test_compile_global_profile():
             semantic_type="custom",
             id="a",
             type="scalar",
+            bounds=None,
             initial_value=1,
             scope="global",
             lifetime="persistent",
@@ -425,6 +454,7 @@ def test_compile_global_profile():
             scope="global",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         ),
     ]
@@ -435,7 +465,7 @@ def test_compile_global_profile():
 
 
 def test_compile_agent_profile_with_bars():
-    """Compiler includes bars in schema for expressions."""
+    """A meter is an agent variable of the profile; an expression reads it by its bare id."""
     profile = [
         VariableDeclaration(
             readable_by=["engine", "agent"],
@@ -443,16 +473,18 @@ def test_compile_agent_profile_with_bars():
             semantic_type="custom",
             id="avg_energy",
             type="scalar",
-            expression="bar.energy",
+            expression="energy",
             scope="agent",
             lifetime="persistent",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
         )
     ]
     compiler = VFSProfileCompiler()
-    compiled = compiler.compile_profile(profile, bar_schema={"energy": "float"}, cross_scope=())
-    assert compiled.variables[0].name == "avg_energy"
+    compiled = compiler.compile_profile([*profile, _declaration("energy", scope="agent")], cross_scope=())
+    assert {var.name for var in compiled.variables} == {"avg_energy", "energy"}
+    assert compiled.dependencies["avg_energy"] == ("energy",)
 
 
 def test_agent_static_dependency_proves_a_batched_output():
@@ -468,6 +500,7 @@ def test_agent_static_dependency_proves_a_batched_output():
             lifetime="episode",
             semantic_type="custom",
             exposed_to=[],
+            bounds=None,
             initial_value=2.0,
         ),
         VariableDeclaration(
@@ -479,6 +512,7 @@ def test_agent_static_dependency_proves_a_batched_output():
             lifetime="episode",
             semantic_type="custom",
             exposed_to=[],
+            bounds=None,
             initial_value=0.0,
             expression="source + 1.0",
         ),
@@ -497,6 +531,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
         "lifetime": "episode",
         "semantic_type": "custom",
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type == "bool" else 0.0,
         **extra,
     }
@@ -509,13 +544,14 @@ def test_agent_expression_reads_globals_by_bare_name_without_a_dependency_edge()
     """V7: every global id is a scalar input of the agent profile, like `tick`, never an edge."""
     globals_ = [_declaration("day_phase", scope="global", expression="tick"), _declaration("scale", scope="global")]
     agents = [
-        _declaration("is_night", scope="agent", type="bool", expression="day_phase > 0.5 and bar.energy < 1.0"),
-        _declaration("scaled", scope="agent", expression="bar.energy * scale"),
+        _declaration("is_night", scope="agent", type="bool", expression="day_phase > 0.5 and energy < 1.0"),
+        _declaration("scaled", scope="agent", expression="energy * scale"),
+        _declaration("energy", scope="agent"),
     ]
-    compiled = VFSProfileCompiler().compile_profile(agents, {"energy": "float"}, cross_scope=globals_)
-    assert {var.name for var in compiled.variables} == {"is_night", "scaled"}
-    assert compiled.dependencies == {"is_night": (), "scaled": ()}
-    assert compiled.variables[0].ast is not None
+    compiled = VFSProfileCompiler().compile_profile(agents, cross_scope=globals_)
+    assert {var.name for var in compiled.variables} == {"is_night", "scaled", "energy"}
+    assert compiled.dependencies == {"is_night": ("energy",), "scaled": ("energy",), "energy": ()}
+    assert next(var for var in compiled.variables if var.name == "is_night").ast is not None
 
 
 def test_agent_expression_over_a_global_alone_is_still_batch_shaped_at_compile():
@@ -523,7 +559,6 @@ def test_agent_expression_over_a_global_alone_is_still_batch_shaped_at_compile()
     with pytest.raises(TypeCheckError, match="is agent-scope but its expression 'day_phase > 0.5' reads no per-agent state.*scope: global"):
         VFSProfileCompiler().compile_profile(
             [_declaration("flag", scope="agent", type="bool", expression="day_phase > 0.5")],
-            {"energy": "float"},
             cross_scope=[_declaration("day_phase", scope="global", expression="tick")],
         )
 
@@ -532,8 +567,7 @@ def test_agent_expression_over_a_global_tensor_refuses_at_compile():
     """A global tensor is admitted with its declared type, so arithmetic over it refuses at type check."""
     with pytest.raises(TypeCheckError, match="incompatible types float and tensor1d"):
         VFSProfileCompiler().compile_profile(
-            [_declaration("heat", scope="agent", expression="bar.energy * grid")],
-            {"energy": "float"},
+            [_declaration("heat", scope="agent", expression="energy * grid"), _declaration("energy", scope="agent")],
             cross_scope=[_declaration("grid", scope="global", type="tensor1d", shape=[2], initial_value=[0.0, 0.0])],
         )
 
@@ -548,7 +582,6 @@ def test_global_expression_reading_agent_state_refuses_as_scope_widening():
     ):
         VFSProfileCompiler().compile_profile(
             [_declaration("gb", scope="global", expression="public_state * 2.0")],
-            {"energy": "float"},
             cross_scope=[_declaration("public_state", scope="agent")],
         )
 

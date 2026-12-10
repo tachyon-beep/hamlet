@@ -12,6 +12,7 @@ from townlet.vfs.schema import VariableDef
 
 def _var(var_id: str, *, scope: str, lifetime: str, default: object, type_: str = "scalar") -> VariableDef:
     return VariableDef(
+        computed=False,
         bounds=None,
         id=var_id,
         scope=scope,

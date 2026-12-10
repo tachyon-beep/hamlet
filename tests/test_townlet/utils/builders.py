@@ -518,6 +518,7 @@ def make_test_meters() -> tuple[float, ...]:
 
 
 TEST_METER_NAMES = tuple(f"meter_{index}" for index in range(8))
+TEST_METER_BOUNDS = tuple((0.0, 1.0) for _ in TEST_METER_NAMES)
 
 
 def make_recording_grid(sizes: list[int], *, diagonals: bool = True) -> GridDescription:
@@ -553,7 +554,8 @@ def make_test_episode_metadata(
         timestamp=1234567890.0,
         affordance_layout={"Bed": (2, 3)},
         substrate=make_recording_grid([8, 8]),
-        meter_names=TEST_METER_NAMES,
+        state_names=TEST_METER_NAMES,
+        state_bounds=TEST_METER_BOUNDS,
         affordance_visits={"Bed": 1},
         custom_action_uses={},
         terminal_id="test_terminal",
@@ -580,7 +582,7 @@ def make_test_recorded_step(
     return RecordedStep(
         step=step,
         position=position,
-        meters=meters,
+        state=meters,
         action=action,
         reward=reward,
         intrinsic_reward=0.0,
@@ -598,7 +600,7 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str, subs
         {
             "step": index,
             "position": [3, 4],
-            "meters": list(make_test_meters()),
+            "state": list(make_test_meters()),
             "action": 0,
             "reward": 1.0 if index == 0 else 0.0,
             "extrinsic_reward": 0.5 if index == 0 else 0.0,
@@ -631,7 +633,8 @@ def make_test_recording_payload(*, episode_id: int, completion_reason: str, subs
         "timestamp": 1234567890.0,
         "affordance_layout": {"Bed": [2, 3]},
         "substrate": make_recording_grid([8, 8]) if substrate is None else substrate,
-        "meter_names": list(TEST_METER_NAMES),
+        "state_names": list(TEST_METER_NAMES),
+        "state_bounds": [list(pair) for pair in TEST_METER_BOUNDS],
         "affordance_visits": {"Bed": 1},
         "custom_action_uses": {"WAIT": 2},
     }

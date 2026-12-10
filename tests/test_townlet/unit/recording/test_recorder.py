@@ -11,7 +11,13 @@ import msgpack
 import pytest
 import torch
 
-from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid, make_test_episode_metadata, make_test_recorded_step
+from tests.test_townlet.utils.builders import (
+    TEST_METER_BOUNDS,
+    TEST_METER_NAMES,
+    make_recording_grid,
+    make_test_episode_metadata,
+    make_test_recorded_step,
+)
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.environment.reward_ledger import derive_composition
 from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, EpisodeEndMarker, EpisodeMetadata, RecordedStep
@@ -43,7 +49,7 @@ def _frame(**fields):
     frame = dict(
         step=0,
         positions=torch.tensor([3, 5]),
-        meters=torch.ones(8),
+        state=torch.ones(8),
         action=0,
         reward=1.0,
         extrinsic_reward=1.0,
@@ -115,7 +121,7 @@ class TestEpisodeRecorderEdgeCases:
 
         recorder.record_bound_step(
             **_frame(
-                meters=meters,
+                state=meters,
                 action=2,
                 reward=1.0,
                 intrinsic_reward=0.1,
@@ -150,7 +156,7 @@ class TestEpisodeRecorderEdgeCases:
 
         recorder.record_bound_step(
             **_frame(
-                meters=meters,
+                state=meters,
                 action=2,
                 reward=1.0,
                 intrinsic_reward=0.1,
@@ -231,7 +237,7 @@ class TestRecordingWriterProcessing:
         step = RecordedStep(
             step=0,
             position=(3, 5),
-            meters=(1.0, 0.5),
+            state=(1.0, 0.5),
             action=2,
             reward=1.5,
             extrinsic_reward=0.8,
@@ -262,7 +268,8 @@ class TestRecordingWriterProcessing:
             timestamp=1234567890.0,
             affordance_layout={"Bed": (2, 3)},
             substrate=make_recording_grid([8, 8]),
-            meter_names=("charge", "signal"),
+            state_names=("charge", "signal"),
+            state_bounds=tuple((0.0, 1.0) for _ in ("charge", "signal")),
             affordance_visits={"Bed": 1},
             custom_action_uses={"WAIT": 1},
         )
@@ -312,7 +319,8 @@ class TestRecordingWriterProcessing:
                 "timestamp": 1234567890.0,
                 "affordance_layout": {"Bed": [2, 3]},
                 "substrate": make_recording_grid([8, 8]),
-                "meter_names": ["charge", "signal"],
+                "state_names": ["charge", "signal"],
+                "state_bounds": [[0.0, 1.0] for _ in ["charge", "signal"]],
                 "affordance_visits": {"Bed": 1},
                 "custom_action_uses": {"WAIT": 1},
             },
@@ -320,7 +328,7 @@ class TestRecordingWriterProcessing:
                 {
                     "step": 0,
                     "position": [3, 5],
-                    "meters": [1.0, 0.5],
+                    "state": [1.0, 0.5],
                     "action": 2,
                     "reward": 1.5,
                     "extrinsic_reward": 0.8,
@@ -405,7 +413,8 @@ class TestRecordingWriterProcessing:
             timestamp=1234567890.0,
             affordance_layout={"Bed": (2, 3)},
             substrate=make_recording_grid([8, 8]),
-            meter_names=TEST_METER_NAMES,
+            state_names=TEST_METER_NAMES,
+            state_bounds=TEST_METER_BOUNDS,
             affordance_visits={"Bed": 1},
             custom_action_uses={},
             terminal_id="test_terminal",
@@ -445,7 +454,8 @@ class TestRecordingWriterProcessing:
             timestamp=1234567890.0,
             affordance_layout={"Bed": (2, 3)},
             substrate=make_recording_grid([8, 8]),
-            meter_names=TEST_METER_NAMES,
+            state_names=TEST_METER_NAMES,
+            state_bounds=TEST_METER_BOUNDS,
             affordance_visits={"Bed": 1},
             custom_action_uses={},
             terminal_id="test_terminal",

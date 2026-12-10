@@ -79,5 +79,5 @@ class TestWorldCompilerPipeline:
         cmd = on_start_commands[0]
         assert hasattr(cmd, "modify")
         assert hasattr(cmd, "value")
-        assert cmd.modify == "bar.satiation"
-        assert "bar.satiation + 0.4" in cmd.value
+        assert cmd.modify == "satiation"
+        assert "satiation + 0.4" in cmd.value

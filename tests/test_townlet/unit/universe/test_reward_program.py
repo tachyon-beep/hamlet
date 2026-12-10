@@ -37,7 +37,7 @@ from townlet.world.expression.functions import FunctionFacts
 # One lowered lethal terminal, index 0: a world whose winner is 0 ends on this step and is paid nothing.
 _LETHAL = CompiledTerminals((LoweredTerminal("energy_lethal_min", LethalBound("energy", "<=", 0.0)),))
 
-_CRISIS = "where(bar.energy >= 0.3, 1.0, 0.0)"
+_CRISIS = "where(energy >= 0.3, 1.0, 0.0)"
 
 # The synthetic level learner's discount, bound into a program only when it has a potential term.
 _GAMMA = 0.5
@@ -92,7 +92,7 @@ def _step(
     )
 
 
-def _alive(value: str = "1.0 * bar.energy") -> list:
+def _alive(value: str = "1.0 * energy") -> list:
     return [step_term("alive", value)]
 
 
@@ -134,7 +134,7 @@ class TestLowering:
     def test_undeclared_bar_refuses_at_compile(self):
         """A drive reading a meter the level does not declare is refused when lowered, naming it and the term path."""
         with pytest.raises(CompilationError, match="health") as excinfo:
-            _program(authored_drive(extrinsic=_alive("1.0 * bar.energy * bar.health")), meters=("energy",))
+            _program(authored_drive(extrinsic=_alive("1.0 * energy * health")), meters=("energy",))
         assert "drive:extrinsic[0].value" in str(excinfo.value)
 
     def test_undeclared_weight_variable_refuses_at_compile(self):
@@ -159,7 +159,7 @@ class TestLowering:
 
     def test_every_problem_of_a_drive_is_collected(self):
         drive = authored_drive(
-            extrinsic=[step_term("a", "bar.nope"), step_term("a", "1.0", when="false")],
+            extrinsic=[step_term("a", "nope"), step_term("a", "1.0", when="false")],
             shaping=[step_term("b", "true")],
         )
         with pytest.raises(CompilationError) as excinfo:
@@ -193,23 +193,23 @@ class TestIntrinsicWeight:
 
 class TestExtrinsicTerms:
     def test_product_of_meters(self):
-        program = _program(authored_drive(extrinsic=_alive("2.0 * bar.energy")))
+        program = _program(authored_drive(extrinsic=_alive("2.0 * energy")))
         step = _step(program, meters={"energy": [0.5, 0.8, 1.0, 0.0]}, dead=(3,))
         assert torch.allclose(step.components["extrinsic"], torch.tensor([1.0, 1.6, 2.0, 0.0], dtype=torch.float64))
 
     def test_product_of_two_meters(self):
-        program = _program(authored_drive(extrinsic=_alive("1.0 * bar.energy * bar.health")), meters=("energy", "health"))
+        program = _program(authored_drive(extrinsic=_alive("1.0 * energy * health")), meters=("energy", "health"))
         step = _step(program, meters={"energy": [0.5, 1.0, 0.2, 0.0], "health": [0.8, 1.0, 0.5, 1.0]})
         assert torch.allclose(step.components["extrinsic"], torch.tensor([0.4, 1.0, 0.1, 0.0], dtype=torch.float64), atol=1e-6)
 
     def test_constant_base_with_centered_bonus(self):
-        program = _program(authored_drive(extrinsic=_alive("1.0 + 0.5 * (bar.energy - 0.5)")))
+        program = _program(authored_drive(extrinsic=_alive("1.0 + 0.5 * (energy - 0.5)")))
         step = _step(program, meters={"energy": [0.0, 0.5, 1.0, 0.25]})
         assert torch.allclose(step.components["extrinsic"], torch.tensor([0.75, 1.0, 1.25, 0.875], dtype=torch.float64))
 
     def test_constant_base_with_several_bonuses(self):
         program = _program(
-            authored_drive(extrinsic=_alive("2.0 + 0.5 * (bar.energy - 0.5) + 0.3 * (bar.health - 0.5) + 2.0 * custom_score")),
+            authored_drive(extrinsic=_alive("2.0 + 0.5 * (energy - 0.5) + 0.3 * (health - 0.5) + 2.0 * custom_score")),
             meters=("energy", "health"),
             variables=(("custom_score", "agent", "scalar"),),
         )
@@ -220,7 +220,7 @@ class TestExtrinsicTerms:
         )
         assert torch.allclose(step.components["extrinsic"], torch.tensor([2.2, 2.58, 2.42, 3.2], dtype=torch.float64), atol=1e-6)
 
-    @pytest.mark.parametrize("value", ["2.0 * bar.energy", "1.0 + 0.5 * (bar.energy - 0.5)"])
+    @pytest.mark.parametrize("value", ["2.0 * energy", "1.0 + 0.5 * (energy - 0.5)"])
     def test_step_terms_pay_dead_worlds_nothing(self, value):
         program = _program(authored_drive(extrinsic=_alive(value)))
         rewards = _step(program, meters={"energy": [1.0, 0.8, 1.0, 0.9]}, dead=(2, 3)).components["extrinsic"]
@@ -236,7 +236,7 @@ class TestExtrinsicTerms:
         assert [term.id for term in program.terms] == ["custom_reward"]
 
     def test_gated_step_term_pays_only_where_its_gate_holds(self):
-        program = _program(authored_drive(extrinsic=[step_term("rich", "0.25", when="bar.energy > 0.5")]))
+        program = _program(authored_drive(extrinsic=[step_term("rich", "0.25", when="energy > 0.5")]))
         step = _step(program, meters={"energy": [0.4, 0.6, 0.9, 0.5]})
         assert step.components["extrinsic"].tolist() == [0.0, 0.25, 0.25, 0.0]
 
@@ -244,7 +244,7 @@ class TestExtrinsicTerms:
         """The terminal step pays only its terminal terms: the step term is masked where a terminal won."""
         terminals = CompiledTerminals((*_LETHAL.entries, AuthoredTerminal("goal", "success", Constant(True))))
         program = _program(
-            authored_drive(extrinsic=[step_term("alive", "0.5"), terminal_term("arrived", "goal", "1.0 + bar.energy")]),
+            authored_drive(extrinsic=[step_term("alive", "0.5"), terminal_term("arrived", "goal", "1.0 + energy")]),
             terminals=terminals,
         )
         step = _step(program, meters={"energy": [0.25, 0.25, 0.25]}, winner=[-1, 1, 0])
@@ -313,7 +313,7 @@ class TestComposition:
         program = _program(
             authored_drive(
                 extrinsic=_alive(),
-                intrinsic=_intrinsic(base_weight=0.1, weight="where(bar.energy >= 0.5, 1.0, 0.5)"),
+                intrinsic=_intrinsic(base_weight=0.1, weight="where(energy >= 0.5, 1.0, 0.5)"),
                 shaping=[step_term("completed_bed", "2.0", when='completed("Bed")')],
             )
         )
@@ -335,8 +335,8 @@ class TestComposition:
     def test_all_components(self):
         program = _program(
             authored_drive(
-                extrinsic=_alive("1.0 * bar.energy * bar.health"),
-                intrinsic=_intrinsic(base_weight=0.1, weight="where(bar.health >= 0.3, 1.0, 0.0)"),
+                extrinsic=_alive("1.0 * energy * health"),
+                intrinsic=_intrinsic(base_weight=0.1, weight="where(health >= 0.3, 1.0, 0.0)"),
                 shaping=[step_term("completed_bed", "5.0", when='completed("Bed")')],
             ),
             meters=("energy", "health"),
@@ -354,8 +354,8 @@ class TestComposition:
         """``intrinsic_raw`` is the provider's raw times the base weight, before the weight."""
         program = _program(
             authored_drive(
-                extrinsic=_alive("1.0 * bar.energy * bar.health"),
-                intrinsic=_intrinsic(base_weight=0.5, weight="where(bar.energy >= 0.2, 1.0, 0.0)"),
+                extrinsic=_alive("1.0 * energy * health"),
+                intrinsic=_intrinsic(base_weight=0.5, weight="where(energy >= 0.2, 1.0, 0.0)"),
             ),
             meters=("energy", "health"),
         )
@@ -365,7 +365,7 @@ class TestComposition:
         assert torch.allclose(step.intrinsic_weight, torch.tensor([1.0, 1.0, 0.0]))
 
     def test_no_intrinsic(self):
-        program = _program(authored_drive(extrinsic=_alive("2.0 * bar.energy")))
+        program = _program(authored_drive(extrinsic=_alive("2.0 * energy")))
         step = _step(program, meters={"energy": [1.0, 0.5]})
         assert torch.allclose(step.delivered, torch.tensor([2.0, 1.0]))
         assert step.components["intrinsic"].tolist() == [0.0, 0.0]
@@ -376,7 +376,7 @@ class TestMasksAndWeights:
     def test_dead_worlds_receive_zero_rewards(self):
         program = _program(
             authored_drive(
-                extrinsic=_alive("1.0 * bar.energy * bar.health"),
+                extrinsic=_alive("1.0 * energy * health"),
                 intrinsic=_intrinsic(base_weight=0.5),
                 shaping=[step_term("completed_bed", "0.2", when='completed("Bed")')],
             ),
@@ -413,8 +413,8 @@ class TestMasksAndWeights:
     @pytest.mark.parametrize(
         ("value", "expected"),
         [
-            ("(1.0 * bar.energy * bar.health) * (2.0)", [0.4, 0.36]),
-            ("(0.0 + 1.0 * bar.energy + 1.0 * bar.health) * (2.0)", [1.8, 1.8]),
+            ("(1.0 * energy * health) * (2.0)", [0.4, 0.36]),
+            ("(0.0 + 1.0 * energy + 1.0 * health) * (2.0)", [1.8, 1.8]),
         ],
     )
     def test_extrinsic_scaled_by_a_factor(self, value, expected):
@@ -428,8 +428,10 @@ class TestPotentialAdmission:
 
     @pytest.mark.parametrize("text", ['where(completed("Bed"), 1.0, 0.0)', 'where(interacted("Bed"), 1.0, 0.0)', "uniform(0.0, 1.0)"])
     def test_potential_refuses_interactions_and_draws(self, text):
-        facts = FunctionFacts(aspatial=False, affordances=frozenset({"Bed"}), deployed={"test": frozenset({"Bed"})}, widths={})
-        namespace = Namespace(variables=[], meters=["energy"], item_profiles={}).with_function_facts(facts)
+        facts = FunctionFacts(
+            item_bounds={}, aspatial=False, affordances=frozenset({"Bed"}), deployed={"test": frozenset({"Bed"})}, widths={}, bounds={}
+        )
+        namespace = Namespace(variables=[("energy", "agent", "scalar", ())], item_profiles={}).with_function_facts(facts)
         origin = Origin(Path("."), 1, 1, "test:phi")
         assert check_expr(text, origin, REWARD_TERM, namespace).type == "float"  # a legal step term
         with pytest.raises(ExpressionCheckError):
@@ -444,11 +446,11 @@ class TestPotentialAdmission:
         assert "drive:shaping[0].value" in str(excinfo.value)
 
     def test_a_potential_must_be_numeric(self):
-        with pytest.raises(CompilationError, match=r"drive:shaping\[0\]\.value: expression 'bar.energy > 0.5' is bool, not numeric"):
-            _program(authored_drive(shaping=[potential_term("phi", "bar.energy > 0.5")]))
+        with pytest.raises(CompilationError, match=r"drive:shaping\[0\]\.value: expression 'energy > 0.5' is bool, not numeric"):
+            _program(authored_drive(shaping=[potential_term("phi", "energy > 0.5")]))
 
     def test_potential_lowers_ungated_without_draws_and_binds_gamma(self):
-        program = _program(authored_drive(extrinsic=_alive(), shaping=[potential_term("phi", "2.0 * bar.energy")]), gamma=0.75)
+        program = _program(authored_drive(extrinsic=_alive(), shaping=[potential_term("phi", "2.0 * energy")]), gamma=0.75)
         phi = program.terms[1]
         assert (phi.kind, phi.ledger, phi.when, phi.uses_draws, phi.terminal_index) == ("potential", "shaping", None, False, None)
         assert phi.value.origin.pointer == "levels/test/drive:shaping[0].value"
@@ -463,7 +465,7 @@ class TestPotentialAdmission:
 
     def test_runtime_pays_inactive_rows_nothing(self):
         """The program itself masks a world already ended on entry (the env masks it again)."""
-        program = _program(authored_drive(shaping=[potential_term("phi", "bar.energy")]))
+        program = _program(authored_drive(shaping=[potential_term("phi", "energy")]))
         assert program.gamma == 0.5
         context = synthetic_context(program, worlds=2, meters={"energy": torch.tensor([0.75, 0.75])})
         step = program.bind(worlds=2, device=torch.device("cpu")).apply(

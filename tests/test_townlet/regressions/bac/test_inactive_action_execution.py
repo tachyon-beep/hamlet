@@ -51,7 +51,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
     items = yaml.safe_load((pack / "items.yaml").read_text())
     token = items["items"]["item_types"][0]
     token["exclusive"] = exclusive
-    effect = [{"modify": "bar.money", "value": "bar.money + 1.0"}]
+    effect = [{"modify": "money", "value": "money + 1.0"}]
     token["interactions"]["on_use"] = effect
     token["interactions"]["inventory_commands"] = [{"name": "POLISH", "effects": effect}]
     token["interactions"]["local_commands"] = [{"name": "TOUCH", "effects": effect}]
@@ -103,7 +103,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                             "condition": "(agent_id < 2) and (tick >= 1)",
                             "writes": [
                                 {
-                                    "variable_id": "bar.energy",
+                                    "variable_id": "energy",
                                     "expression": "0.0",
                                     "composition": "overwrite",
                                     "condition": None,

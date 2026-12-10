@@ -36,6 +36,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"] if writable else [],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": extra.pop("initial_value", 0.0),
         **extra,
     }
@@ -125,22 +126,23 @@ def test_evaluator_feeds_global_outputs_to_the_agent_profile_in_order():
         item_profiles=[],
         declarations=[
             _declaration("clock", scope="global", expression="tick * 1.0"),
-            _declaration("is_night", scope="agent", type="bool", initial_value=False, expression="clock > 0.5 and bar.energy >= 0.0"),
+            _declaration("is_night", scope="agent", type="bool", initial_value=False, expression="clock > 0.5 and energy >= 0.0"),
+            _declaration("energy", scope="agent", initial_value=1.0),  # a meter is an agent variable
         ],
     )
     compiler = VFSCompiler()
     from townlet.vfs.namespace import AGENT_EXPRESSION, GLOBAL_EXPRESSION, Namespace
     from townlet.world.expression.checked import Origin, check_expr
 
-    namespace = Namespace(
-        variables=[(v.id, v.scope, v.type, tuple(v.shape or ())) for v in config.declarations], meters=("energy",), item_profiles={}
-    )
+    namespace = Namespace(variables=[(v.id, v.scope, v.type, tuple(v.shape or ())) for v in config.declarations], item_profiles={})
     checked = {}
     for i, v in enumerate(config.declarations):
+        if v.expression is None:
+            continue
         key = f"variables:declarations[{i}].expression"
         context = GLOBAL_EXPRESSION if v.scope == "global" else AGENT_EXPRESSION
         checked[key] = check_expr(v.expression, Origin.synthetic("<test>", key), context, namespace)
-    profiles = compiler.compile_profiles(config, {"energy": "float"}, checked)
+    profiles = compiler.compile_profiles(config, checked)
     marks = compiler.derive_evaluation_marks(config)
     assert marks == {"global": {"clock"}, "agent": {"is_night"}}
     assert profiles.global_profile is not None and profiles.agent_profile is not None

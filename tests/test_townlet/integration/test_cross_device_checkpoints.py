@@ -208,8 +208,9 @@ CARRY = {
     "lifetime": "persistent",
     "semantic_type": "custom",
     "exposed_to": [],
+    "bounds": None,
     "initial_value": 0.25,
-    "expression": "bar.energy",
+    "expression": "energy",
 }
 
 

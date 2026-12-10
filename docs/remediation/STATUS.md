@@ -56,7 +56,7 @@ green on 2026-10-31 (§5).
     - Then, in order: one store; names; then dynamics, affordances and the hash move as one landing.
   - **Intended, not scheduled:** a learner reward transform (clip or running scale), after meters unless the
     learning check shows reward-scale trouble.
-- After rewards: meters as variables (moves `token_type_schema_hash` once: **owner gate**), then #19 (drop
+- After rewards: meters as variables (moves `token_type_schema_hash`; a recorded design decision since 2026-12-10), then #19 (drop
   `primary_level`), then #8 (final gate and learning check). `docs/remediation` and this file are folded into
   normal homes and deleted at the end.
 
@@ -255,8 +255,9 @@ working branch itself is never pushed.
 - **Token schema, terminal tooling and vision (owner, 2026-12-07).**
   - **The meter token's lethal lanes are deleted** when meters become variables, the last UAC package.
     Terminals are then the only fact about how an episode ends, and observations carry no lethality hint.
-    This moves `token_type_schema_hash`. From that package on, CLAUDE.md's rule reads "it moves only by
-    owner ruling" in place of "must not move".
+    This moves `token_type_schema_hash`. Superseded 2026-12-10: the owner lifted the hash gate; moving it
+    is a design decision recorded in the commit with before/after values and the reason, and transfer
+    still checks schema compatibility at load.
   - **A wall/structure token type** was deferred to be decided with the lethal lanes; decided 2026-12-08: a
     `structure` token arrives in the same single hash move (below).
   - **No Textual inspector yet.** `python -m townlet.universe check` comes first, in the inert-surface
@@ -310,7 +311,8 @@ working branch itself is never pushed.
     `de093a6e9f59924ee54c01c150a9c4e7781a06d57f4c603380dcf3ab2062b022` to
     `1bfd0b775e0034eb1d8ba2b1442118f7fff52d6b53fe5d4e05b33440eb967709` (encoding `token-2.0`; types `self`,
     `affordance`, `agent`, `item`, `effect`, `variable_element`, `structure`). The hash move passes only on
-    compiled equality with that payload; any other value goes back to the owner.
+    compiled equality with that payload. Since 2026-12-10 this pin is the lane's acceptance test, not an
+    owner gate: a better payload is a design decision, recorded with before/after values and the reason.
 - **Approval (owner, 2026-12-07).** Two cases need no approval:
   1. no new meaning and no new risk;
   2. correction of a bug or mistruth, where the risk is limited to the correction itself.
@@ -419,8 +421,9 @@ uv run pytest -q --no-cov -p no:cacheprovider -n 2 tests/test_townlet/integratio
 ```
 
 Invariants checked alongside the gate:
-- **`token_type_schema_hash` starts with `de093a6e9f59924e` on every compilable shipped level.**
-  It is the transfer contract; any change that moves it is wrong.
+- **Every compilable shipped level shares one `token_type_schema_hash`** (today prefix `de093a6e9f59924e`).
+  It identifies the transfer contract; the property is cross-level equality, not the value. A change that
+  moves it records before/after values and the reason in its commit (owner, 2026-12-10, gate lifted).
 
 ---
 
@@ -675,7 +678,7 @@ only the owner can make.
 ### 7.2 Strata phase (phase 6)
 - **Opening hours on a declared clock period (A4, full fix).**
   - Proposed design: an hour is 1/24 of the declared day, `hour = floor(tick_in_day * 24 /
-    period)`. This keeps `OPENING_HOURS_FEATURES` (24 lanes) and `token_type_schema_hash` stable.
+    period)`. [Superseded: hours fold into `available_when` in the affordances package, and the hours lanes are deleted.]
   - Sibling 24-tick sites: `universe/dto/token_spec.py:390`,
     `effects/affordance_identity.py:162-184`, `config/affordances_v2_config.py:44`.
   - R1 refuses period ≠ 24 until then.

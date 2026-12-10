@@ -76,13 +76,13 @@ def test_without_a_rule_the_unaffordable_first_affordance_falls_through(tmp_path
 @pytest.mark.parametrize("phase", ["before_movement", MOVEMENT_PHASE])
 def test_a_rule_before_interactions_resolve_is_seen_by_the_cost_gate(tmp_path: Path, phase: str) -> None:
     """A top-up at or before ``after_movement`` commits before the interaction resolves."""
-    pack = _with_rules(tmp_path, COLOCATED, f"top_up_{phase}", _write_rule("top_up", phase, "bar.money", "bar.money + 0.5"))
+    pack = _with_rules(tmp_path, COLOCATED, f"top_up_{phase}", _write_rule("top_up", phase, "money", "money + 0.5"))
     assert _resolved_after_one_interact(pack) == ["PREMIUM", "PREMIUM"]
 
 
 @pytest.mark.parametrize("phase", [INTERACTION_PHASE, "after_access", "after_interactions", "after_effects"])
 def test_a_rule_once_interactions_resolved_is_not_seen_by_the_cost_gate(tmp_path: Path, phase: str) -> None:
-    pack = _with_rules(tmp_path, COLOCATED, f"top_up_{phase}", _write_rule("top_up", phase, "bar.money", "bar.money + 0.5"))
+    pack = _with_rules(tmp_path, COLOCATED, f"top_up_{phase}", _write_rule("top_up", phase, "money", "money + 0.5"))
     assert _resolved_after_one_interact(pack) == ["BASIC", "BASIC"]
 
 
@@ -96,8 +96,8 @@ def _witness_with_probes(tmp_path: Path) -> Path:
         tmp_path,
         WITNESS,
         "probes",
-        _write_rule("before_movement", "before_movement", "energy_before_movement", "bar.energy"),
-        _write_rule("after_movement", MOVEMENT_PHASE, "energy_after_movement", "bar.energy"),
+        _write_rule("before_movement", "before_movement", "energy_before_movement", "energy"),
+        _write_rule("after_movement", MOVEMENT_PHASE, "energy_after_movement", "energy"),
     )
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
@@ -112,6 +112,7 @@ def _witness_with_probes(tmp_path: Path) -> Path:
                 "readable_by": ["engine"],
                 "writable_by": ["engine"],
                 "exposed_to": [],
+                "bounds": None,
                 "initial_value": 0.0,
             }
         )

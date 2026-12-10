@@ -94,7 +94,7 @@ class EpisodeVideoRenderer:
 
         # Meters (top right)
         ax_meters = fig.add_subplot(gs[0, 1])
-        self._render_meters(ax_meters, step_data, metadata["meter_names"])
+        self._render_meters(ax_meters, step_data, metadata["state_names"], metadata["state_bounds"])
 
         # Info panel (top right, second column)
         ax_info = fig.add_subplot(gs[0, 2])
@@ -182,26 +182,30 @@ class EpisodeVideoRenderer:
         ax.set_yticks([])
         ax.set_title("Grid View", color=self.text_color, fontsize=14, weight="bold")
 
-    def _render_meters(self, ax, step_data: dict, meter_names: list[str]):
-        """Render meter bars in their recorded frame order."""
-        meters = step_data["meters"]
+    def _render_meters(self, ax, step_data: dict, state_names: list[str], state_bounds: list):
+        """Render the agent state roster in its recorded lane order.
+
+        A bounded lane draws a bar spanning its declared [low, high]: the bar's length is the value's
+        place in that range, whatever the range. An unbounded lane has no range to draw against, so it
+        shows its value as text only.
+        """
+        values = step_data["state"]
         ax.set_xlim(0, 1)
-        ax.set_ylim(-0.5, len(meter_names) - 0.5)
-        ax.set_yticks(range(len(meter_names)), labels=meter_names)
+        ax.set_ylim(-0.5, len(state_names) - 0.5)
+        ax.set_yticks(range(len(state_names)), labels=state_names)
         ax.set_xticks([0, 0.5, 1.0])
-        ax.set_xticklabels(["0", "50", "100"])
+        ax.set_xticklabels(["low", "", "high"])
 
-        # Draw bars
-        for i, value in enumerate(meters):
-
-            # Background bar
+        for i, value in enumerate(values):
+            bounds = state_bounds[i]
+            if bounds is None:
+                ax.text(0.02, i, f"{value:.3g}", va="center", fontsize=9, color=self.text_color)
+                continue
+            low, high = bounds
+            fraction = min(max((value - low) / (high - low), 0.0), 1.0)
             ax.barh(i, 1.0, height=0.8, left=0, color=self.grid_color, alpha=0.5)
-
-            # Value bar
-            ax.barh(i, value, height=0.8, left=0, color=self.agent_color, alpha=0.9)
-
-            # Value text
-            ax.text(value + 0.02, i, f"{value * 100:.0f}%", va="center", fontsize=9, color=self.text_color)
+            ax.barh(i, fraction, height=0.8, left=0, color=self.agent_color, alpha=0.9)
+            ax.text(fraction + 0.02, i, f"{value:.3g}", va="center", fontsize=9, color=self.text_color)
 
         ax.invert_yaxis()
         ax.set_title("Agent Meters", color=self.text_color, fontsize=12, weight="bold")
@@ -284,10 +288,10 @@ class EpisodeVideoRenderer:
         bars = ax.bar(action_indices, q_values, color=colors, alpha=0.8, edgecolor="white", linewidth=1.5)
 
         # Value labels on bars
-        for bar, val in zip(bars, q_values):
-            height = bar.get_height()
+        for rect, val in zip(bars, q_values):
+            height = rect.get_height()
             ax.text(
-                bar.get_x() + bar.get_width() / 2,
+                rect.get_x() + rect.get_width() / 2,
                 height,
                 f"{val:.2f}",
                 ha="center",

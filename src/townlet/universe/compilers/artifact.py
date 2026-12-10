@@ -112,9 +112,7 @@ def validate_stored_commands(
 
 def rebuild_profiles(raw: RawConfigsV21, primary_level: str, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
     try:
-        return VFSCompiler().compile_profiles(
-            raw.variables, {meter.name: "float" for meter in raw.levels[primary_level].bars.meters}, sites
-        )
+        return VFSCompiler().compile_profiles(raw.variables, sites)
     except (CircularDependencyError, TypeCheckError) as exc:
         raise ValueError(f"Compiled universe cache field 'compiled_vfs_profiles': {exc}") from exc
 

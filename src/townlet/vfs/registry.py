@@ -18,6 +18,7 @@ Item-scope state lives in the item arena (``item_vfs``), not in ordinary storage
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 import weakref
@@ -30,6 +31,7 @@ from typing import Any
 import torch
 
 from townlet.vfs.access_policy import validate_static_access
+from townlet.vfs.bounds import clamp_where
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope, agent_state_roster
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
@@ -91,6 +93,52 @@ def item_row_world(row: int, items_per_world: int) -> int:
     and the item manager both ask it.
     """
     return row // items_per_world
+
+
+class ItemRowProfiles(dict[int, str]):
+    """The item arena's row -> profile map, with a version that every mutation advances.
+
+    ``clamp_item_state`` keys its precomputed row indices on the version, so rows are gathered
+    once per spawn, despawn or restore rather than every step.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.version = 0
+
+    def __reduce__(self) -> tuple[type[ItemRowProfiles], tuple[dict[int, str]]]:
+        # Rebuild through __init__ (a copy or unpickle starts a fresh version), never by setting
+        # items on an instance that has no version yet.
+        return (type(self), (dict(self),))
+
+    def __setitem__(self, key: int, value: str) -> None:
+        super().__setitem__(key, value)
+        self.version += 1
+
+    def __delitem__(self, key: int) -> None:
+        super().__delitem__(key)
+        self.version += 1
+
+    def pop(self, *args: Any) -> Any:  # type: ignore[override]
+        self.version += 1
+        return super().pop(*args)
+
+    def clear(self) -> None:
+        super().clear()
+        self.version += 1
+
+    def update(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
+        super().update(*args, **kwargs)
+        self.version += 1
+
+    def popitem(self) -> tuple[int, str]:
+        self.version += 1
+        return super().popitem()
+
+    def setdefault(self, key: int, value: str) -> str:  # type: ignore[override]
+        if key not in self:
+            self[key] = value
+        return self[key]
 
 
 class VariableRegistry:
@@ -186,24 +234,63 @@ class VariableRegistry:
         self._expected_dtypes: dict[str, torch.dtype] = {}
         self._scope_arenas: dict[str, ScopeArena] = {}
         self._arena_backed: dict[str, str] = {}  # variable id -> arena scope key
-        # The agent state roster: every bounded agent-scope scalar, in declaration order.
+        # The agent state roster: every stored agent-scope scalar, in declaration order.
         # It leads the agent arena, so its stacked [num_agents, K] view is one slice.
         self.agent_state_names: tuple[str, ...] = agent_state_roster(self._definitions.values())
+        #: Each roster variable's column in ``agent_state()``.
+        self.agent_state_columns: dict[str, int] = {name: column for column, name in enumerate(self.agent_state_names)}
         self._initialize_scope_arenas()
         self._initialize_storage()
-        roster_bounds = [self._definitions[name].bounds for name in self.agent_state_names]
-        # Each roster variable's declared (low, high), as float32 tensors aligned with agent_state().
+        unbounded = (-math.inf, math.inf)
+        roster_bounds = [self._definitions[name].bounds or unbounded for name in self.agent_state_names]
+        # Each roster column's declared (low, high), as float32 tensors aligned with agent_state();
+        # an unbounded column's are (-inf, inf), so a clamp leaves it as it is.
         self.agent_state_bounds: tuple[torch.Tensor, torch.Tensor] = (
-            torch.tensor([bound[0] for bound in roster_bounds if bound is not None], dtype=torch.float32, device=self.device),
-            torch.tensor([bound[1] for bound in roster_bounds if bound is not None], dtype=torch.float32, device=self.device),
+            torch.tensor([bound[0] for bound in roster_bounds], dtype=torch.float32, device=self.device),
+            torch.tensor([bound[1] for bound in roster_bounds], dtype=torch.float32, device=self.device),
         )
 
         # Initialize item-scoped storage
         self.item_vfs: torch.Tensor | None = None
         self.item_profile_map: dict[str, dict[str, int]] = {}  # {profile_name → {var_name → index}}
         self.item_profile_type_map: dict[str, dict[str, str]] = {}  # {profile_name → {var_name → type}}
-        self.item_vfs_index_to_profile: dict[int, str] = {}  # {vfs_index → profile_name}
+        self.item_vfs_index_to_profile: dict[int, str] = ItemRowProfiles()  # {vfs_index → profile_name}
+        # clamp_item_state's row index per bounded profile, rebuilt only when the row map changes.
+        self._item_clamp_rows: tuple[tuple[int, int], dict[str, torch.Tensor]] | None = None
         self._initialize_item_storage_from_profiles()
+        # Each bounded variable's declared (low, high), as float32 scalar tensors, by id: what
+        # ``fraction(x)`` scales by. A roster variable's are the agent_state_bounds entries, so the
+        # expression scales a value exactly as the clamp does.
+        low, high = self.agent_state_bounds
+        self.variable_bounds: dict[str, tuple[torch.Tensor, torch.Tensor]] = {
+            name: (low[column], high[column])
+            for name, column in self.agent_state_columns.items()
+            if self._definitions[name].bounds is not None
+        }
+        # The other bounded registry variables: globals and affordance variables (a bounded
+        # agent variable is a stored scalar, so it is in the roster).
+        self._world_bounded: tuple[str, ...] = tuple(
+            var_id for var_id, var_def in self._definitions.items() if var_def.bounds is not None and var_id not in self.agent_state_columns
+        )
+        for var_id in self._world_bounded:
+            bound = self._definitions[var_id].bounds
+            assert bound is not None
+            self.variable_bounds[var_id] = (
+                torch.tensor(bound[0], dtype=torch.float32, device=self.device),
+                torch.tensor(bound[1], dtype=torch.float32, device=self.device),
+            )
+        # Each item profile's bounded state, {profile: {name: (low, high)}}, float32 scalar tensors.
+        self.item_bounds: dict[str, dict[str, tuple[torch.Tensor, torch.Tensor]]] = {
+            profile_name: {
+                variable.name: (
+                    torch.tensor(variable.bounds[0], dtype=torch.float32, device=self.device),
+                    torch.tensor(variable.bounds[1], dtype=torch.float32, device=self.device),
+                )
+                for variable in profile.variables
+                if variable.bounds is not None
+            }
+            for profile_name, profile in self.item_profiles.items()
+        }
         self._native_persistent_states: weakref.WeakKeyDictionary[PreparedNativePersistentState, dict[str, Any]] = (
             weakref.WeakKeyDictionary()
         )
@@ -311,6 +398,46 @@ class VariableRegistry:
         in-place write lands in the registry, as a write through ``set_engine_value`` would.
         """
         return self._scope_arenas["agent"].tensor[:, : len(self.agent_state_names)]
+
+    def clamp_world_rows(self, worlds: torch.Tensor) -> None:
+        """Hold every bounded global and affordance variable to its declared bounds in the ``worlds`` rows.
+
+        The counterpart, for the other scopes, of clamping an interacting agent's state roster at
+        once: a pipeline's writes to a bounded variable are held to its bounds
+        when the pipeline ends, in the worlds that ran it only (S1).
+        """
+        for var_id in self._world_bounded:
+            low, high = self.variable_bounds[var_id]
+            self._write_storage(var_id, clamp_where(self._storage[var_id], worlds, low, high))
+
+    def clamp_item_state(self) -> None:
+        """Hold every bounded item variable to its profile's declared bounds, in every item row of that profile.
+
+        Run at ``clamp_and_validate``, where every bounded registry variable is clamped: item state
+        is written only by item and effect pipelines, whose registry writes meet their bounds there too.
+        """
+        if self.item_vfs is None:
+            return
+        for profile_name, index in self._bounded_item_rows().items():
+            for name, (low, high) in self.item_bounds[profile_name].items():
+                column = self.item_profile_map[profile_name][name]
+                self.item_vfs[index, column] = torch.clamp(self.item_vfs[index, column], min=low, max=high)
+
+    def _bounded_item_rows(self) -> dict[str, torch.Tensor]:
+        """Each bounded profile's registered item rows, ascending, as a device index: built once per row-map change."""
+        assert self.item_vfs is not None
+        rows_map = self.item_vfs_index_to_profile
+        # The map object and its version: a map swapped in whole (a restore) is a new key too.
+        assert isinstance(rows_map, ItemRowProfiles), type(rows_map)
+        key = (id(rows_map), rows_map.version)
+        if self._item_clamp_rows is None or self._item_clamp_rows[0] != key:
+            built: dict[str, torch.Tensor] = {}
+            for profile_name, bounded in self.item_bounds.items():
+                rows = sorted(row for row, profile in rows_map.items() if profile == profile_name)
+                if bounded and rows:
+                    built[profile_name] = torch.tensor(rows, dtype=torch.long, device=self.item_vfs.device)
+            self._item_clamp_rows = (key, built)
+        return self._item_clamp_rows[1]
 
     def _arena_storage_view(self, var_id: str, shape: torch.Size) -> torch.Tensor:
         """The arena-backed storage tensor for one variable: a VIEW, never a copy.

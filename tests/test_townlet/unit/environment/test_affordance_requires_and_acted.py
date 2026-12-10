@@ -23,6 +23,7 @@ from tests.test_townlet.helpers.manual_episode import (
     walk_to_affordances,
     walk_to_positions,
 )
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -67,6 +68,7 @@ def _variable(variable_id: str, scope: str, initial: Any = 0.0) -> dict[str, Any
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": initial,
     }
 
@@ -122,22 +124,22 @@ def _premium_requires(pack: Path, requires: str) -> None:
 
 def test_a_true_requirement_resolves_the_first_affordance(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "free")
-    _premium_requires(pack, "bar.money >= 0.25")
+    _premium_requires(pack, "money >= 0.25")
     env, _ = _interact_once(pack)
     assert _resolved(env) == ["PREMIUM", "PREMIUM"]
 
 
 def test_a_failing_requirement_lets_the_next_colocated_affordance_resolve(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "fallthrough")
-    _premium_requires(pack, "bar.money >= 0.75")
+    _premium_requires(pack, "money >= 0.75")
     env, _ = _interact_once(pack)
     assert _resolved(env) == ["BASIC", "BASIC"]
 
 
 def test_a_failing_requirement_with_no_fallback_leaves_the_slot_unset(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "nowhere")
-    _premium_requires(pack, "bar.money >= 0.75")
-    _affordance(pack, "BASIC", lambda a: a.update(requires="bar.money >= 0.75"))
+    _premium_requires(pack, "money >= 0.75")
+    _affordance(pack, "BASIC", lambda a: a.update(requires="money >= 0.75"))
     env, masks = _interact_once(pack)
     assert _resolved(env) == ["none", "none"]
     assert env._action_executor.completed_slot.tolist() == [-1, -1]
@@ -158,22 +160,22 @@ def test_a_requirement_does_not_mask_interact(tmp_path: Path) -> None:
 def test_a_requirement_reads_the_state_after_interacts_base_cost(tmp_path: Path) -> None:
     """Money 0.8 on entry, INTERACT's base cost takes 0.1: the requirement reads 0.7."""
     pack = _copy(tmp_path, COLOCATED, "base_cost")
-    _premium_requires(pack, "bar.money >= 0.75")
+    _premium_requires(pack, "money >= 0.75")
 
     def money(doc: dict[str, Any]) -> None:
         meter = next(m for m in doc["bars"]["meters"] if m["name"] == "money")
-        meter["initial"] = 0.8125
         meter["depletion"]["interact"] = 0.125
 
     _edit(pack / "levels" / LEVEL / "bars.yaml", money)
+    edit_meter_variable(pack, "money", initial_value=0.8125)
     env, _ = _interact_once(pack)
     assert _resolved(env) == ["BASIC", "BASIC"]
 
 
 def test_a_requirement_reads_what_an_earlier_rule_wrote_this_step(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "after_rule")
-    _premium_requires(pack, "bar.money >= 0.75")
-    _rules(pack, _rule("top_up", "after_movement", "bar.money", "bar.money + 0.5"))
+    _premium_requires(pack, "money >= 0.75")
+    _rules(pack, _rule("top_up", "after_movement", "money", "money + 0.5"))
     env, _ = _interact_once(pack)
     assert _resolved(env) == ["PREMIUM", "PREMIUM"]
 
@@ -195,7 +197,7 @@ def test_a_requirement_reads_its_own_affordance_row(tmp_path: Path, threshold: f
 def _acted_pack(tmp_path: Path) -> Path:
     """WAIT always legal; PROBE legal only with money >= 1 (never, from 0.5); END_LANE ends."""
     pack = _copy(tmp_path, COLOCATED, "acted")
-    probe = {"name": "PROBE", "when": "bar.money >= 1.0", "description": "Legal only when rich"}
+    probe = {"name": "PROBE", "when": "money >= 1.0", "description": "Legal only when rich"}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
     _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("PROBE"))
     include_end_lane_action(pack, LEVEL)
@@ -303,6 +305,25 @@ def test_acted_on_an_unknown_action_refuses_naming_the_actions(tmp_path: Path) -
     assert "acted('SLEEP')" in message and "no action 'SLEEP'" in message and "WAIT" in message and "INTERACT" in message
 
 
+def test_acted_on_a_declared_but_disabled_action_compiles_and_reads_false(tmp_path: Path) -> None:
+    """The pack declares NAP but the level does not enable it, so no world can act with it there."""
+    pack = _copy(tmp_path, COLOCATED, "disabled_action")
+    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled"}
+    _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(nap))
+    _declare(pack, _variable("napped", "agent"), _variable("waited", "agent"))
+    _rules(
+        pack,
+        _rule("count_nap", "after_effects", "napped", 'napped + where(acted("NAP"), 1.0, 0.0)'),
+        _rule("count_wait", "after_effects", "waited", 'waited + where(acted("WAIT"), 1.0, 0.0)'),
+    )
+    universe = _compile(pack)
+    assert "NAP" not in universe.get_level(LEVEL).curriculum.curriculum.enabled_actions.custom
+    env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("a", "b"))
+    _step_named(env, step, ("WAIT", "WAIT"))
+    assert env.vfs_registry.get("napped", reader="engine").tolist() == [0.0, 0.0]
+    assert env.vfs_registry.get("waited", reader="engine").tolist() == [1.0, 1.0]
+
+
 def test_acted_outside_a_rule_refuses(tmp_path: Path) -> None:
     pack = _copy(tmp_path, COLOCATED, "acted_in_requires")
     _premium_requires(pack, 'acted("WAIT")')
@@ -317,7 +338,7 @@ def test_acted_is_false_for_an_interact_illegal_at_entry(tmp_path: Path) -> None
     world did not act with it."""
     pack = _copy(tmp_path, COLOCATED, "closed")
     for name in ("PREMIUM", "BASIC"):
-        _affordance(pack, name, lambda a: a.update(available_when="bar.money >= 1.0"))
+        _affordance(pack, name, lambda a: a.update(available_when="money >= 1.0"))
     _declare(pack, _variable("interacts", "agent"))
     _rules(pack, _rule("count", "after_effects", "interacts", 'interacts + where(acted("INTERACT"), 1.0, 0.0)'))
     env, step = start_vector_action_episode(_compile(pack), level=LEVEL, worlds=("closed", "waits"))
@@ -339,7 +360,7 @@ def test_interaction_functions_refuse_on_an_affordance_scope_rule_target(tmp_pat
 MULTI_TICK = CONFIGS / "test" / "meters_fixtures" / "modulated_multitick"
 
 
-@pytest.mark.parametrize(("requires", "resolves"), [("bar.money >= 0.5", True), ("bar.money >= 2.0", False)])
+@pytest.mark.parametrize(("requires", "resolves"), [("money >= 0.5", True), ("money >= 2.0", False)])
 def test_a_requirement_gates_a_multi_tick_interaction(tmp_path: Path, requires: str, resolves: bool) -> None:
     pack = _copy(tmp_path, MULTI_TICK, "multi_tick")
     _affordance(pack, "REST", lambda a: a.update(requires=requires))

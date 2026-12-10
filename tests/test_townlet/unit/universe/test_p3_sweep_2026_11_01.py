@@ -66,6 +66,7 @@ def _add_variable(pack: Path, expression: str, **extra: Any) -> None:
             "readable_by": ["engine", "agent"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 0.0,
             "expression": expression,
             **extra,
@@ -104,13 +105,13 @@ def _two_level_sea(tmp_path: Path) -> Path:
 
 def test_a_level_scoped_interaction_is_checked_against_its_own_level_only(tmp_path: Path) -> None:
     pack = _two_level_sea(tmp_path)
-    _edit(pack / "levels" / SEA_LEVEL / "affordances.yaml", "value: bar.energy + 0.8", 'value: bar.energy + distance_to_affordance("COOK")')
+    _edit(pack / "levels" / SEA_LEVEL / "affordances.yaml", "value: energy + 0.8", 'value: energy + distance_to_affordance("COOK")')
     assert _compile(pack, SEA_LEVEL).get_level(SEA_LEVEL).level_name == SEA_LEVEL
 
 
 def test_a_level_scoped_interaction_refuses_when_its_own_level_does_not_deploy(tmp_path: Path) -> None:
     pack = _two_level_sea(tmp_path)
-    _edit(pack / "levels" / SEA_LEVEL / "affordances.yaml", "value: bar.energy + 0.8", 'value: bar.energy + distance_to_affordance("COOK")')
+    _edit(pack / "levels" / SEA_LEVEL / "affordances.yaml", "value: energy + 0.8", 'value: energy + distance_to_affordance("COOK")')
     _undeploy(pack, SEA_LEVEL, "COOK")
     refusal = _refusal(pack, SEA_LEVEL)
     message = str(refusal)
@@ -130,7 +131,7 @@ def test_a_pack_scoped_expression_is_checked_against_every_level(tmp_path: Path)
 
 def test_a_description_is_prose_and_never_parsed_as_an_expression(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA)
-    _add_variable(pack, "bar.energy", description='distance_to_affordance("NOPE") and uniform(5.0, 2.0)')
+    _add_variable(pack, "energy", description='distance_to_affordance("NOPE") and uniform(5.0, 2.0)')
     assert "probe" in {variable.id for variable in _compile(pack, SEA_LEVEL).get_level(SEA_LEVEL).vfs_variables}
 
 
@@ -153,7 +154,7 @@ def test_a_literal_draw_range_that_cannot_be_right_refuses_at_the_expression(tmp
     assert _located_line(pack, refusal, "EXPRESSION-DRAW-RANGE").startswith("expression:")
 
 
-@pytest.mark.parametrize("expression", ["uniform(-1.0, 2.0)", "uniform(3.0, 3.0)", "normal_dist(0.0, 0.0)", "uniform(bar.energy, 2.0)"])
+@pytest.mark.parametrize("expression", ["uniform(-1.0, 2.0)", "uniform(3.0, 3.0)", "normal_dist(0.0, 0.0)", "uniform(energy, 2.0)"])
 def test_an_admissible_or_computed_draw_range_compiles(tmp_path: Path, expression: str) -> None:
     pack = _pack(tmp_path, SEA)
     _add_variable(pack, expression)
@@ -190,18 +191,18 @@ def _transition_rule_site(pack: Path) -> tuple[Path, str]:
 
 
 def _effect_pipeline_site(pack: Path) -> tuple[Path, str]:
-    _edit(pack / "effects.yaml", 'value: "bar.energy + (0.05 * intensity)"', 'value: "bar.energy + uniform(5.0, 2.0)"')
+    _edit(pack / "effects.yaml", 'value: "energy + (0.05 * intensity)"', 'value: "energy + uniform(5.0, 2.0)"')
     return pack, "L0_effects"
 
 
 def _item_hook_site(pack: Path) -> tuple[Path, str]:
-    _edit(pack / "items.yaml", "value: bar.energy + 0.3", "value: bar.energy + uniform(5.0, 2.0)")
+    _edit(pack / "items.yaml", "value: energy + 0.3", "value: energy + uniform(5.0, 2.0)")
     return pack, "L0_smoke"
 
 
 def _nested_effect_site(wrapper: str) -> Any:
     """A draw inside a nested command body: ``delay``/``for_each`` (``do``), ``if`` (``then``), ``switch`` (``cases[].do``)."""
-    inner = {"modify": "bar.energy", "value": "bar.energy + uniform(5.0, 2.0)"}
+    inner = {"modify": "energy", "value": "energy + uniform(5.0, 2.0)"}
     wrappers = {
         "delay": {"delay": "1", "do": [inner]},
         "if": {"if": "true", "then": [inner], "else": []},
@@ -227,10 +228,10 @@ def _nested_effect_site(wrapper: str) -> Any:
     [
         (SEA, _action_write_site, "expression: uniform(5.0, 2.0)"),
         (SEA, _transition_rule_site, "expression: uniform(5.0, 2.0)"),
-        (CONFIGS / "test" / "effects_smoke", _effect_pipeline_site, 'value: "bar.energy + uniform(5.0, 2.0)"'),
-        (CONFIGS / "test" / "items_smoke", _item_hook_site, "value: bar.energy + uniform(5.0, 2.0)"),
+        (CONFIGS / "test" / "effects_smoke", _effect_pipeline_site, 'value: "energy + uniform(5.0, 2.0)"'),
+        (CONFIGS / "test" / "items_smoke", _item_hook_site, "value: energy + uniform(5.0, 2.0)"),
         *(
-            (CONFIGS / "test" / "effects_smoke", _nested_effect_site(wrapper), "value: bar.energy + uniform(5.0, 2.0)")
+            (CONFIGS / "test" / "effects_smoke", _nested_effect_site(wrapper), "value: energy + uniform(5.0, 2.0)")
             for wrapper in ("delay", "if", "for_each", "switch", "parallel")
         ),
     ],
@@ -329,7 +330,7 @@ def test_the_cache_fast_path_recompiles_an_artifact_with_an_unknown_key(tmp_path
 
 
 def test_a_fresh_command_and_its_round_trip_agree_on_delay_commands() -> None:
-    node = CommandParser().parse_command(CommandConfig.model_validate({"modify": "bar.energy", "value": "1.0"}))
+    node = CommandParser().parse_command(CommandConfig.model_validate({"modify": "energy", "value": "1.0"}))
     assert node.delay_commands == ()
     universe = _compile(CONFIGS / "test" / "effects_smoke", "L0_effects")
     restored = CompiledUniverse.from_dict(json.loads(json.dumps(universe.to_dict())))
@@ -346,10 +347,10 @@ def _level_hash(pack: Path, level: str) -> str:
 def test_respacing_an_interaction_expression_does_not_move_affordances_hash(tmp_path: Path) -> None:
     base = _level_hash(_pack(tmp_path, SEA, "base"), SEA_LEVEL)
     respelled = _pack(tmp_path, SEA, "respelled")
-    _edit(respelled / "levels" / SEA_LEVEL / "affordances.yaml", "value: bar.energy + 0.8", "value: bar.energy+0.8")
+    _edit(respelled / "levels" / SEA_LEVEL / "affordances.yaml", "value: energy + 0.8", "value: energy+0.8")
     assert _level_hash(respelled, SEA_LEVEL) == base
     changed = _pack(tmp_path, SEA, "changed")
-    _edit(changed / "levels" / SEA_LEVEL / "affordances.yaml", "value: bar.energy + 0.8", "value: bar.energy + 0.9")
+    _edit(changed / "levels" / SEA_LEVEL / "affordances.yaml", "value: energy + 0.8", "value: energy + 0.9")
     assert _level_hash(changed, SEA_LEVEL) != base
 
 
@@ -373,8 +374,8 @@ def test_respacing_an_item_hook_expression_does_not_move_items_hash(tmp_path: Pa
     base = _compile(_pack(tmp_path, source, "base"), level).items_hash
     assert base is not None
     respelled = _pack(tmp_path, source, "respelled")
-    _edit(respelled / "items.yaml", "value: bar.energy + 0.3", "value: bar.energy+0.3")
+    _edit(respelled / "items.yaml", "value: energy + 0.3", "value: energy+0.3")
     assert _compile(respelled, level).items_hash == base
     changed = _pack(tmp_path, source, "changed")
-    _edit(changed / "items.yaml", "value: bar.energy + 0.3", "value: bar.energy + 0.4")
+    _edit(changed / "items.yaml", "value: energy + 0.3", "value: energy + 0.4")
     assert _compile(changed, level).items_hash != base

@@ -1,9 +1,9 @@
 """One resolver for every expression consumer (VFS round-2 S5).
 
 A ``Namespace`` is the compiler's symbol table as an expression reads it: every
-registry variable with its declared scope and type, every meter, and every item-state
-variable. A ``ReadContext`` says what one consumer's runtime serves: which registry
-scopes a bare name may read, whether meters and an item are in play, which
+registry variable with its declared scope and type, and every item-state variable. A
+``ReadContext`` says what one consumer's runtime serves: which registry scopes a bare
+name may read, whether an item is in play, which
 engine-provided and pipeline-local names exist, and which function requirements
 (history, step, positions) the runtime carries.
 
@@ -38,9 +38,9 @@ from townlet.world.expression.functions import (
     REQUIRES_ACTIONS,
     REQUIRES_HISTORY,
     REQUIRES_INTERACTIONS,
-    REQUIRES_METER_BOUNDS,
     REQUIRES_POSITIONS,
     REQUIRES_RANDOM,
+    REQUIRES_VARIABLE_BOUNDS,
     FunctionFacts,
     unserved_requirement,
 )
@@ -50,7 +50,7 @@ from townlet.world.expression.references import (
     ENGINE_TICK,
     ENTITY_NAMES,
     ITEM_ROOT,
-    METER_ROOT,
+    LEGACY_ROOTS,
     RESERVED_NAMES,
     Reference,
     ReferenceKind,
@@ -87,8 +87,7 @@ __all__ = [
 
 
 SPELLING_RULE = (
-    "A variable is its bare id, read in this world by its declared scope; a meter is 'bar.<name>'; "
-    "the state of the item a context is bound to is 'item.<name>'."
+    "A variable is its bare id, read in this world by its declared scope; " "the state of the item a context is bound to is 'item.<name>'."
 )
 
 
@@ -105,7 +104,6 @@ class ExpansionDepthError(SpellingError):
 
 class SymbolKind(StrEnum):
     VARIABLE = "variable"
-    METER = "meter"
     ITEM_STATE = "item state"
     ENGINE = "engine name"
     LOCAL = "pipeline-local name"
@@ -124,8 +122,8 @@ class Symbol:
     """One readable thing: what it is, its expression type, and its row scope.
 
     ``scope`` is a variable's declared scope, or the axis an engine name has (``tick`` is a
-    world value, ``agent_id`` an agent row); None for a meter, item state or a local.
-    ``stored`` says the value lives in registry or meter storage (a write-free engine
+    world value, ``agent_id`` an agent row); None for item state or a local.
+    ``stored`` says the value lives in registry storage (a write-free engine
     name such as ``tick`` is stored; ``agent_id`` and the locals are bound per evaluation).
     ``own_row`` marks an affordance-scope variable read inside one affordance's pipeline:
     the read is that affordance's row, one value per world.
@@ -141,8 +139,6 @@ class Symbol:
 
     @property
     def spelling(self) -> str:
-        if self.kind == SymbolKind.METER:
-            return Reference(ReferenceKind.METER, self.name).spelling
         if self.kind == SymbolKind.ITEM_STATE:
             return Reference(ReferenceKind.ITEM, self.name).spelling
         return self.name
@@ -154,8 +150,6 @@ class Symbol:
             return "scalar"
         if self.scope is not None:
             return _SCOPE_SHAPES[self.scope]
-        if self.kind == SymbolKind.METER:
-            return "agent"
         return "scalar"
 
 
@@ -189,7 +183,6 @@ class ReadContext:
 
     label: str = field(metadata={"identity": False})
     variable_scopes: frozenset[VariableScope]
-    meters: bool
     item: ItemBinding | None
     engine: Mapping[str, str]
     locals: Mapping[str, str]
@@ -204,11 +197,11 @@ class ReadContext:
         return replace(self, item=item)
 
 
-_PROFILE_REQUIREMENTS = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_METER_BOUNDS})
+_PROFILE_REQUIREMENTS = frozenset({REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS})
 """What the profile evaluator serves every profile: the history rings, the agent and
 affordance positions with the substrate (the environment sets them before the instant-0
 evaluation at reset, so a position read is live from the first observation), one random
-stream per world, and the declared meter bounds. The agent profile is also served this
+stream per world, and the declared variable bounds. The agent profile is also served this
 step's interactions (``REQUIRES_INTERACTIONS``), which are per agent row and read as no
 interaction at reset. Nothing else carries them: a value evaluated from state alone,
 such as a potential, must not read the previous step's interactions."""
@@ -216,9 +209,8 @@ such as a potential, must not read the previous step's interactions."""
 ENGINE_TEMPORAL = ReadContext(
     label="an engine temporal gate",
     variable_scopes=frozenset(),
-    meters=False,
     item=None,
-    engine={"temporal.time_of_day": "float"},
+    engine={"time_of_day": "float"},
     locals={},
     carries=frozenset(),
     draw_rows="scalar",
@@ -228,7 +220,6 @@ ENGINE_TEMPORAL = ReadContext(
 GLOBAL_EXPRESSION = ReadContext(
     label="a global variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL}),
-    meters=True,
     item=None,
     engine={},
     locals={},
@@ -239,7 +230,6 @@ GLOBAL_EXPRESSION = ReadContext(
 AGENT_EXPRESSION = ReadContext(
     label="an agent variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
-    meters=True,
     item=None,
     engine={},
     locals={},
@@ -260,16 +250,16 @@ def profile_read_context(scope: VariableScope) -> ReadContext:
 TRANSITION_WRITE = ReadContext(
     label="a transition write or rule",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT, VariableScope.AFFORDANCE}),
-    meters=True,
     item=None,
     engine={ENGINE_AGENT_ID: "int"},
     locals={},
-    carries=frozenset({REQUIRES_RANDOM}),
+    carries=frozenset({REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
     draw_rows="scalar",
     affordance_row=False,
 )
-"""The transition phases run with the world streams but keep no history and are handed no
-positions: a position read belongs in an expression variable the write reads by name."""
+"""The transition phases run with the world streams and the declared variable bounds, but keep
+no history and are handed no positions: a position read belongs in an expression variable the
+write reads by name."""
 TRANSITION_RULE = replace(
     TRANSITION_WRITE, label="a transition rule", carries=TRANSITION_WRITE.carries | {REQUIRES_INTERACTIONS, REQUIRES_ACTIONS}
 )
@@ -279,11 +269,10 @@ interaction of this step yet."""
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
-    meters=True,
     item=None,
     engine={},
     locals={},
-    carries=frozenset(),
+    carries=frozenset({REQUIRES_VARIABLE_BOUNDS}),
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -292,11 +281,10 @@ bound to no world stream, so a draw belongs in an expression variable it reads b
 TERMINAL_PREDICATE = ReadContext(
     label="a terminal predicate or reward",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
-    meters=True,
     item=None,
     engine={},
     locals={},
-    carries=frozenset(),
+    carries=frozenset({REQUIRES_VARIABLE_BOUNDS}),
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -304,11 +292,10 @@ ACTION_PREDICATE = replace(TERMINAL_PREDICATE, label="an action legality predica
 REWARD_TERM = ReadContext(
     label="a drive term",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
-    meters=True,
     item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_METER_BOUNDS}),
+    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_VARIABLE_BOUNDS}),
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -321,11 +308,10 @@ the successor, so it may read neither a draw nor this step's interactions."""
 INTERACTION_PIPELINE = ReadContext(
     label="an interaction pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
-    meters=True,
     item=None,
     engine={},
     locals={},
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM}),
+    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
     draw_rows="scalar",
     affordance_row=False,
 )
@@ -341,21 +327,19 @@ plus every affordance-scope variable as this affordance's own row (one value per
 EFFECT_PIPELINE = ReadContext(
     label="an effect pipeline",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
-    meters=True,
     item=None,
     engine={},
     locals=EFFECT_LOCALS,
-    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM}),
+    carries=frozenset({REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_VARIABLE_BOUNDS}),
     draw_rows="scalar",
     affordance_row=False,
 )
 """An effect of any scope; an item-scoped effect is ``with_item(ANY_ITEM)``."""
 
-_WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.METER, SymbolKind.ITEM_STATE})
+_WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 """What a write may target: state. An engine name or a pipeline local is read-only."""
 
 _LEGACY_ENTITY_QUALIFIERS = frozenset({*ENTITY_NAMES, "global", "agent"})
-_LEGACY_STORAGE_ROOT = "vfs"
 
 
 class _RegistryVariable(Protocol):
@@ -392,7 +376,6 @@ class Namespace:
         self,
         *,
         variables: Iterable[tuple[str, VariableScope | str, str, tuple[int, ...]]],
-        meters: Iterable[str],
         item_profiles: Mapping[str, Mapping[str, str]],
     ) -> None:
         """``variables`` are ``(id, scope, declared type)`` registry variables; ``item_profiles`` maps each
@@ -418,7 +401,6 @@ class Namespace:
                 element_rank(declared_type, shape),
                 False,
             )
-        self._meters = {name: Symbol(SymbolKind.METER, name, "float", None, True, 0, False) for name in meters}
         self._item_profiles: dict[str, dict[str, str]] = {
             profile: {name: _expression_type(item_type) for name, item_type in state.items()} for profile, state in item_profiles.items()
         }
@@ -429,25 +411,15 @@ class Namespace:
         return namespace
 
     @classmethod
-    def of_registry(
-        cls, variables: Iterable[_RegistryVariable], *, meters: Iterable[str], item_profiles: Mapping[str, _ItemProfile]
-    ) -> Namespace:
-        """The namespace of a compiled roster: the registry's variables (``VFSCompiler.build_runtime_variables``),
-        the level's meters, and every item profile's state.
+    def of_registry(cls, variables: Iterable[_RegistryVariable], *, item_profiles: Mapping[str, _ItemProfile]) -> Namespace:
+        """The namespace of a compiled roster: the registry's variables (``VFSCompiler.build_runtime_variables``)
+        and every item profile's state.
 
         The compiler and the environment both build a command pipeline's namespace
-        through this one constructor, from the same compiled products. A meter is registry
-        state too, but its one spelling is ``bar.<name>``: the roster's entry for it is not
-        served as a bare variable.
+        through this one constructor, from the same compiled products.
         """
-        meter_names = tuple(meters)
         return cls(
-            variables=[
-                (variable.id, variable.scope, variable.type, tuple(variable.shape or ()))
-                for variable in variables
-                if variable.id not in meter_names
-            ],
-            meters=meter_names,
+            variables=[(variable.id, variable.scope, variable.type, tuple(variable.shape or ())) for variable in variables],
             item_profiles={
                 name: {variable.name: variable.type for variable in profile.variables} for name, profile in item_profiles.items()
             },
@@ -491,8 +463,6 @@ class Namespace:
         found.update(self._engine(context))
         for name, local_type in context.locals.items():
             found[name] = Symbol(SymbolKind.LOCAL, name, local_type, None, False, 0, False)
-        if context.meters:
-            found.update({symbol.spelling: symbol for symbol in self._meters.values()})
         if context.item is not None:
             found.update({symbol.spelling: symbol for symbol in self.item_state(context.item).values()})
         return found
@@ -553,10 +523,20 @@ class Namespace:
             return f"'{path}' is not a spelling: the {intended.kind} is '{intended.spelling}', {self._unread(intended, context)}"
         if intended is not None:
             return f"'{intended.spelling}' names the {intended.kind} '{intended.name}', {self._unread(intended, context)}"
+        legacy = _legacy_root(path)
+        if legacy is not None:
+            root, bare = legacy
+            message = (
+                f"'{path}' is not a spelling: '{root}.' is no reference root, and the bare name '{bare}' names no "
+                f"variable, item state or engine name {context.label} can read."
+            )
+            if root == "temporal":
+                message += f" The engine's one clock is '{ENGINE_TICK}'; a time of day is a declared variable derived from it."
+            return f"{message} {SPELLING_RULE}"
         reference = parse_reference(path)
         if reference is None or reference.kind != ReferenceKind.NAME:
             return f"'{path}' is not a reference {context.label} can read. {SPELLING_RULE}"
-        return f"'{path}' names no variable, meter or item state {context.label} can read. {SPELLING_RULE}"
+        return f"'{path}' names no variable or item state {context.label} can read. {SPELLING_RULE}"
 
     def _declaring_profiles(self, name: str) -> list[str]:
         return sorted(profile for profile, state in self._item_profiles.items() if name in state)
@@ -591,8 +571,6 @@ class Namespace:
                 )
             bound = ", ".join(sorted(context.item.profiles))
             return f"which the bound item's profile ({bound}) does not declare (declared by item profile(s) {declared})."
-        if symbol.kind == SymbolKind.METER:
-            return f"which {context.label} cannot read."
         assert symbol.scope is not None
         if context is GLOBAL_EXPRESSION and symbol.scope == VariableScope.AGENT:
             return "declared scope 'agent'; a global expression cannot widen to per-agent state."
@@ -611,14 +589,14 @@ class Namespace:
         qualifier = None
         if len(segments) > 1 and segments[0] in _LEGACY_ENTITY_QUALIFIERS:
             qualifier = segments.pop(0)
-        if len(segments) > 1 and segments[0] == _LEGACY_STORAGE_ROOT:
+        if len(segments) > 1 and segments[0] in LEGACY_ROOTS:
             segments.pop(0)
-        if len(segments) == 2 and segments[0] == METER_ROOT:
-            meter = self._meters.get(segments[1])
-            return meter if meter is not None else self._bare(segments[1], context, qualifier)
         if len(segments) == 2 and segments[0] == ITEM_ROOT:
             item = self._any_item_state(segments[1])
             return item if item is not None else self._bare(segments[1], context, qualifier)
+        if len(segments) == 2:
+            # Any other root the grammar refuses (`foo.energy`): the bare name, when it names one.
+            return self._bare(segments[1], context, qualifier)
         if len(segments) != 1:
             return None
         return self._bare(segments[0], context, qualifier)
@@ -630,23 +608,21 @@ class Namespace:
             return item
         if name in served and served[name].kind != SymbolKind.ITEM_STATE:
             return served[name]
-        candidates = [symbol for symbol in (self._variables.get(name), self._meters.get(name), item) if symbol is not None]
+        candidates = [symbol for symbol in (self._variables.get(name), item) if symbol is not None]
         in_context = [symbol for symbol in candidates if symbol.spelling in served]
         if in_context:
             return in_context[0]
         return candidates[0] if candidates else None
 
 
-def state_reads(symbols: Mapping[str, Symbol], state: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-    """Registry state keyed by the spelling each symbol reads it by.
-
-    A variable is read by its bare id. A meter is registry state like any other variable,
-    stored under its name, and read as ``bar.<name>``."""
-    values = dict(state)
-    for spelling, symbol in symbols.items():
-        if symbol.kind == SymbolKind.METER and symbol.name in state:
-            values[spelling] = state[symbol.name]
-    return values
+def _legacy_root(path: str) -> tuple[str, str] | None:
+    """``(root, bare name)`` when ``path`` is a single name under an old storage root (``bar.x``, ``env.x``)."""
+    segments = path.split(".")
+    if len(segments) > 2 and segments[0] in _LEGACY_ENTITY_QUALIFIERS:
+        segments = segments[1:]
+    if len(segments) == 2 and segments[0] in LEGACY_ROOTS and segments[1]:
+        return segments[0], segments[1]
+    return None
 
 
 def bind_reads(frame: Frame, symbols: Mapping[str, Symbol], values: Mapping[str, torch.Tensor]) -> dict[str, tuple[Symbol, torch.Tensor]]:

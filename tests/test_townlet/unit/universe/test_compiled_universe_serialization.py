@@ -340,8 +340,9 @@ def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
+            "bounds": None,
             "initial_value": 0.0,
-            "expression": "day_phase + bar.energy",
+            "expression": "day_phase + energy",
         }
     )
     path.write_text(yaml.safe_dump(variables, sort_keys=False))

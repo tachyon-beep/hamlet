@@ -12,10 +12,10 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.energy
-        value: bar.energy + 0.5
-      - modify: bar.health
-        value: bar.health + 0.02
+      - modify: energy
+        value: energy + 0.5
+      - modify: health
+        value: health + 0.02
       per_tick: []
       on_completion: []
   - name: Hospital
@@ -28,8 +28,8 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.health
-        value: bar.health + 0.4
+      - modify: health
+        value: health + 0.4
       per_tick: []
       on_completion: []
   - name: Job
@@ -44,10 +44,10 @@ affordances:
         end: 18
     interactions:
       on_start:
-      - modify: bar.money
-        value: bar.money + 0.28
-      - modify: bar.energy
-        value: bar.energy + -0.15
+      - modify: money
+        value: money + 0.28
+      - modify: energy
+        value: energy + -0.15
       per_tick: []
       on_completion: []
   - name: Bar
@@ -63,12 +63,12 @@ affordances:
         end: 28
     interactions:
       on_start:
-      - modify: bar.social
-        value: bar.social + 0.5
-      - modify: bar.mood
-        value: bar.mood + 0.25
-      - modify: bar.health
-        value: bar.health + -0.05
+      - modify: social
+        value: social + 0.5
+      - modify: mood
+        value: mood + 0.25
+      - modify: health
+        value: health + -0.05
       per_tick: []
       on_completion: []
   - name: Park
@@ -80,12 +80,12 @@ affordances:
       enabled: false
     interactions:
       on_start:
-      - modify: bar.social
-        value: bar.social + 0.1
-      - modify: bar.fitness
-        value: bar.fitness + 0.05
-      - modify: bar.mood
-        value: bar.mood + 0.05
+      - modify: social
+        value: social + 0.1
+      - modify: fitness
+        value: fitness + 0.05
+      - modify: mood
+        value: mood + 0.05
       per_tick: []
       on_completion: []
   modulations: []

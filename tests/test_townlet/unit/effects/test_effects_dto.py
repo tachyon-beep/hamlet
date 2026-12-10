@@ -43,10 +43,10 @@ def test_effect_scope_case_insensitive():
 
 def test_command_config_modify():
     """CommandConfig validates modify commands."""
-    cmd = CommandConfig(modify="bar.energy", value="bar.energy + 0.05")
+    cmd = CommandConfig(modify="energy", value="energy + 0.05")
 
-    assert cmd.modify == "bar.energy"
-    assert cmd.value == "bar.energy + 0.05"
+    assert cmd.modify == "energy"
+    assert cmd.value == "energy + 0.05"
     assert cmd.spawn_effect is None
     assert cmd.if_condition is None
 
@@ -91,8 +91,8 @@ def test_command_config_rejects_removed_trigger_cascade_even_with_valid_command(
     """Deleted command keys must fail loudly instead of being ignored."""
     with pytest.raises(ValidationError, match="Extra inputs"):
         CommandConfig(
-            modify="bar.energy",
-            value="bar.energy + 0.05",
+            modify="energy",
+            value="energy + 0.05",
             trigger_cascade="hunger_cascade",
             cascade_strength=1.0,
         )
@@ -105,7 +105,7 @@ def test_command_config_requires_one_command_type():
 
     with pytest.raises(ValidationError, match="Exactly one command"):
         CommandConfig(
-            modify="bar.energy",
+            modify="energy",
             value="5.0",
             spawn_effect="poisoned",  # Can't have both
         )
@@ -114,12 +114,12 @@ def test_command_config_requires_one_command_type():
 def test_command_config_modify_requires_value():
     """modify command must have value field."""
     with pytest.raises(ValidationError, match=r"modify command requires \['value'\]"):
-        CommandConfig(modify="bar.energy")  # Missing value
+        CommandConfig(modify="energy")  # Missing value
 
 
 def test_command_config_parallel_not_set():
     """parallel defaults to None to avoid tripping validation."""
-    cmd = CommandConfig(modify="bar.energy", value="5.0")
+    cmd = CommandConfig(modify="energy", value="5.0")
     assert cmd.parallel is None
 
 
@@ -162,7 +162,7 @@ def test_effect_definition_with_commands():
         reapply_policy="merge",
         observable=True,
         on_spawn=[{"modify": "is_poisoned", "value": "true"}],
-        on_tick=[{"modify": "bar.health", "value": "bar.health - (0.1 * intensity)"}],
+        on_tick=[{"modify": "health", "value": "health - (0.1 * intensity)"}],
         on_despawn=[{"modify": "is_poisoned", "value": "false"}],
         on_interrupt=[],
     )
@@ -305,8 +305,8 @@ effect_definitions:
     observable: true
     on_spawn: []
     on_tick:
-      - modify: bar.energy
-        value: bar.energy + 0.05
+      - modify: energy
+        value: energy + 0.05
     on_despawn: []
     on_interrupt: []
 
@@ -317,8 +317,8 @@ effect_definitions:
     observable: true
     on_spawn: []
     on_tick:
-      - modify: bar.health
-        value: bar.health - (0.1 * intensity)
+      - modify: health
+        value: health - (0.1 * intensity)
     on_despawn: []
     on_interrupt: []
 """
@@ -337,16 +337,16 @@ effect_definitions:
 @pytest.mark.parametrize(
     ("payload", "match"),
     [
-        ({"modify": "bar.energy", "value": "0.0", "then": []}, r"modify command does not take \['then'\]"),
-        ({"if": "bar.energy < 0.5", "then": []}, r"if command requires \['else'\]"),
-        ({"switch": "bar.energy", "cases": [{"when": "0.0", "do": []}]}, r"switch command requires \['default'\]"),
-        ({"sample": "uniform", "store_in": "bar.energy"}, r"sample command requires \['params'\]"),
+        ({"modify": "energy", "value": "0.0", "then": []}, r"modify command does not take \['then'\]"),
+        ({"if": "energy < 0.5", "then": []}, r"if command requires \['else'\]"),
+        ({"switch": "energy", "cases": [{"when": "0.0", "do": []}]}, r"switch command requires \['default'\]"),
+        ({"sample": "uniform", "store_in": "energy"}, r"sample command requires \['params'\]"),
         ({"spawn_item": "potion", "position": "self"}, r"spawn_item command requires \['quantity'\]"),
         ({"spawn_item": "potion", "position": "self", "quantity": 0}, "greater than or equal to 1"),
         ({"spawn_item": "potion", "position": "self", "quantity": 1, "initial_state": {}}, "Extra inputs are not permitted"),
         # `radius` went with `nearby_agents` (S1: no other agent shares a world).
         ({"for_each": "all_agents", "radius": 2.0, "do": []}, "Extra inputs are not permitted"),
-        ({"modify": "bar.energy", "value": None}, r"fields \['value'\] must not be null"),
+        ({"modify": "energy", "value": None}, r"fields \['value'\] must not be null"),
     ],
 )
 def test_command_config_refuses_incomplete_or_mixed_kinds(payload: dict, match: str) -> None:
@@ -374,9 +374,9 @@ def test_effects_config_top_level_fields_are_required(missing: str) -> None:
 @pytest.mark.parametrize(
     "payload",
     [
-        {"if": "bar.x > 0", "then": [{"modify": "bar.x", "value": "0.0"}], "else": []},
-        {"delay": "1", "do": [{"modify": "bar.x", "value": "0.0"}]},
-        {"for_each": "all_agents", "as": "n", "do": [{"modify": "bar.x", "value": "0.0"}]},
+        {"if": "x > 0", "then": [{"modify": "x", "value": "0.0"}], "else": []},
+        {"delay": "1", "do": [{"modify": "x", "value": "0.0"}]},
+        {"for_each": "all_agents", "as": "n", "do": [{"modify": "x", "value": "0.0"}]},
         {"spawn_item": "potion", "position": "random", "quantity": 2},
     ],
 )

@@ -1,13 +1,11 @@
-"""A variable id equal to a meter name refuses at the symbol table (VFS WP4: V5).
+"""A meter is a variable, so a second variable with a meter's id is a duplicate declaration.
 
-Converted from review-2026-10-24/vfs probe4 section A and probe5. Meter bars and
-registry variables share one runtime state namespace: VTC programs merge
-``bars_state`` into ``vfs_state`` by bare name, a VFS expression ``energy`` reads the
-variable while a VTC expression ``energy`` reads the bar. Before WP4 the collision
-compiled green and was caught only inside ``VTCActionWriteProgram.apply`` — a crash at
-the first step when any action write existed, and silent ambiguity otherwise. The
-compiler's Stage 4 symbol table now refuses it, citing the variable's ``variables.yaml``
-origin and the meter's ``environment.yaml`` origin.
+Meters used to be ``environment.yaml`` names beside the registry variables, and a variable
+named like a meter compiled into two ``energy`` namespaces (caught first at run time, later
+at the symbol table). A meter is now the bounded agent variable its ``bars`` entry drives:
+one declaration, one namespace, read by its bare id. A second declaration of the id refuses
+at parse, citing both origins, in every scope that shares the namespace; an item variable
+is profile-qualified and stays separate.
 """
 
 from __future__ import annotations
@@ -22,9 +20,7 @@ import yaml
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.stages import CompilationStage
 
 WITNESS = Path(__file__).resolve().parents[4] / "configs" / "static_epistemic_access"
 LEVEL = "L0_simple"
@@ -58,6 +54,7 @@ def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[s
         "writable_by": ["engine"],
         "exposed_to": [],
         "initial_value": 0.25,
+        "bounds": None,
     }
     declaration.update(extra)
     return declaration
@@ -92,106 +89,51 @@ def _line_of(path: Path, needle: str) -> int:
     return next(number for number, line in enumerate(path.read_text().splitlines(), start=1) if needle in line)
 
 
-def _assert_refused_with_both_origins(pack: Path, refusal: CompilationError, *, scope: str) -> None:
-    assert CompilationStage.SYMBOLS.label in str(refusal)
-    (issue,) = refusal.issues
-    assert issue.code == ErrorCode.SYMBOL_METER_COLLISION
-    assert f"Variable '{METER}' ({scope}) collides with the meter '{METER}'" in issue.message
-
+def _assert_refused_as_a_duplicate(pack: Path, refusal: CompilationError) -> None:
     variables_yaml = pack / "variables.yaml"
-    assert issue.location == f"{variables_yaml}:{_line_of(variables_yaml, f'id: {METER}')}"
-
-    environment_yaml = pack / "environment.yaml"
-    assert f"declared at {environment_yaml}:{_line_of(environment_yaml, f'name: {METER}')}" in issue.message
-
-
-# --- probe4 A: the collision refuses at compile, with or without an action write ---
+    lines = [number for number, line in enumerate(variables_yaml.read_text().splitlines(), start=1) if f"id: {METER}" in line]
+    first, second = lines
+    assert f"{variables_yaml}:{second} - Duplicate variables identifier '{METER}'; first declared at {variables_yaml}:{first}" in str(
+        refusal
+    )
 
 
-def test_variable_named_like_a_meter_with_an_action_write_refuses_at_symbol_table(tmp_path: Path) -> None:
-    """probe4 A: used to compile, then crash at the first ``env.step`` inside VTC apply."""
-    pack = _pack(tmp_path, "name_collide")
-    _declare(pack, _declaration(METER))
-    _set_advance_writes(pack, [_write(METER, "1.0")])
-
-    with pytest.raises(CompilationError) as refusal:
-        _compile(pack)
-    _assert_refused_with_both_origins(pack, refusal.value, scope="agent")
-
-
-def test_variable_named_like_a_meter_read_by_an_expression_refuses_at_symbol_table(tmp_path: Path) -> None:
-    """probe4 A (expression-only): ``e2: energy * 2.0`` used to read the variable, not the bar."""
-    pack = _pack(tmp_path, "name_collide_expr")
-    _declare(pack, _declaration(METER), _declaration("e2", expression=f"{METER} * 2.0"))
-
-    with pytest.raises(CompilationError) as refusal:
-        _compile(pack)
-    _assert_refused_with_both_origins(pack, refusal.value, scope="agent")
-
-
-# --- probe5: no action writes at all used to be silently ambiguous ---
-
-
-def test_variable_named_like_a_meter_with_no_action_writes_refuses_at_symbol_table(tmp_path: Path) -> None:
-    """probe5: with ADVANCE's writes removed the pack compiled and stepped, two ``energy`` namespaces live."""
-    pack = _pack(tmp_path, "collide_silent")
-    _declare(pack, _declaration(METER), _declaration("e2", expression=f"{METER} * 2.0"))
-    _set_advance_writes(pack, [])
-
-    with pytest.raises(CompilationError) as refusal:
-        _compile(pack)
-    _assert_refused_with_both_origins(pack, refusal.value, scope="agent")
-
-
-def test_action_write_expression_naming_the_colliding_id_refuses_at_symbol_table(tmp_path: Path) -> None:
-    """probe5: ``public_state := energy`` cannot be resolved while both an ``energy`` bar and variable exist."""
-    pack = _pack(tmp_path, "collide_expr_vtc")
-    _declare(pack, _declaration(METER))
+@pytest.mark.parametrize("scope", ["agent", "global"])
+def test_a_second_variable_with_a_meters_id_refuses_citing_both_declarations(tmp_path: Path, scope: str) -> None:
+    pack = _pack(tmp_path, f"collide_{scope}")
+    _declare(pack, _declaration(METER, scope=scope, readable_by=["engine"]))
     _set_advance_writes(pack, [_write("public_state", METER, composition="overwrite")])
 
     with pytest.raises(CompilationError) as refusal:
         _compile(pack)
-    _assert_refused_with_both_origins(pack, refusal.value, scope="agent")
+    _assert_refused_as_a_duplicate(pack, refusal.value)
 
 
-def test_global_variable_named_like_a_meter_refuses_too(tmp_path: Path) -> None:
-    """Every non-item scope enters the merged namespace, not only ``agent``."""
-    pack = _pack(tmp_path, "collide_global")
-    _declare(pack, _declaration(METER, scope="global", readable_by=["engine"]))
-
-    with pytest.raises(CompilationError) as refusal:
-        _compile(pack)
-    _assert_refused_with_both_origins(pack, refusal.value, scope="global")
-
-
-# --- namespace boundaries the rule must not over-refuse ---
-
-
-def test_bare_meter_name_in_a_vtc_expression_refuses_naming_the_meter_spelling(tmp_path: Path) -> None:
-    """One spelling (VFS round-2 S5): a meter is ``bar.<name>``; the bare name refuses, naming it."""
-    pack = _pack(tmp_path, "bare_meter_vtc")
-    _set_advance_writes(pack, [_write("public_state", METER, composition="overwrite")])
-    with pytest.raises(CompilationError, match=f"write 'bar.{METER}'"):
-        _compile(pack)
-
-
-def test_the_meter_spelling_in_a_vtc_expression_reads_the_bar(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, "meter_vtc")
+def test_the_retired_meter_spelling_in_a_vtc_expression_refuses_naming_the_bare_id(tmp_path: Path) -> None:
+    """One spelling: a meter is read by its bare id; ``bar.<id>`` refuses, naming it."""
+    pack = _pack(tmp_path, "bar_meter_vtc")
     _set_advance_writes(pack, [_write("public_state", f"bar.{METER}", composition="overwrite")])
+    with pytest.raises(CompilationError, match=f"write '{METER}'"):
+        _compile(pack)
+
+
+def test_the_bare_meter_id_in_a_vtc_expression_reads_the_meter(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, "meter_vtc")
+    _set_advance_writes(pack, [_write("public_state", METER, composition="overwrite")])
 
     universe = _compile(pack)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     step("ADVANCE")
 
     # The write phase (after_completions) precedes passive depletion in the
-    # same tick, so the copied value is the bar's initial 1.0 (bars.yaml), not the
+    # same tick, so the copied value is the meter's initial 1.0, not the
     # post-depletion 0.99 and not the variable's own initial.
     assert env.vfs_registry.get("public_state", reader="engine").tolist() == [1.0, 1.0]
     assert env.vfs_registry.agent_state()[:, env.meter_name_to_index[METER]].tolist() == pytest.approx([0.99, 0.99])
 
 
 def test_item_variable_named_like_a_meter_is_a_separate_namespace(tmp_path: Path) -> None:
-    """Item variables are profile-qualified and live in item storage; they never meet the bars.
+    """Item variables are profile-qualified and live in item storage; they never meet the meters.
 
     Uses ``trial_k_cold`` because the witness pack declares no item profile.
     """
@@ -205,6 +147,7 @@ def test_item_variable_named_like_a_meter_is_a_separate_namespace(tmp_path: Path
             scope="item",
             profile="garment_stats",
             readable_by=["engine", "agent"],
+            bounds=None,
             initial_value=0.6,
         ),
     )

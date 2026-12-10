@@ -24,6 +24,7 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
             profile_name=profile,
             variables=[
                 CompiledVariable(
+                    bounds=None,
                     name="charge",
                     type="float",
                     exposed_to=(),
@@ -48,7 +49,7 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
         reapply_policy=policy,
         observable=True,
         on_spawn=[],
-        on_tick=[_write("bar.energy", "bar.energy + 1.0")],
+        on_tick=[_write("energy", "energy + 1.0")],
         on_despawn=[],
         on_interrupt=[],
     )
@@ -69,22 +70,22 @@ def _authored_write(path: str, value: str) -> CommandNode:
 
 
 def _write(path: str, value: str) -> CommandNode:
-    return command_compiler({"item.charge": "float", "bar.energy": "float"}, item=True).compile_command(_authored_write(path, value))
+    return command_compiler({"item.charge": "float", "energy": "float"}, item=True).compile_command(_authored_write(path, value))
 
 
 def _pipeline_with_denial() -> list[CommandNode]:
     """Earlier mutation, RNG and scheduling expose a late authorization failure."""
-    compiler = command_compiler({"item.charge": "float", "bar.energy": "float"}, item=True)
+    compiler = command_compiler({"item.charge": "float", "energy": "float"}, item=True)
     return compiler.compile_commands(
         [
-            CommandNode(type=CommandType.MODIFY, path="bar.energy", value_expr="9.0"),
+            CommandNode(type=CommandType.MODIFY, path="energy", value_expr="9.0"),
             CommandNode(
                 type=CommandType.SAMPLE,
-                sample_store_path="bar.energy",
+                sample_store_path="energy",
                 sample_distribution="uniform",
                 sample_params={"min": 0.0, "max": 1.0},
             ),
-            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("bar.energy", "7.0")]),
+            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("energy", "7.0")]),
             CommandNode(type=CommandType.MODIFY, path="item.charge", value_expr="2.0"),
         ]
     )
@@ -117,11 +118,11 @@ def test_denied_reapplication_preserves_existing_effect_and_all_state(policy: st
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     existing.duration_remaining = 3
     existing.elapsed_ticks = 2
-    manager.scheduler.schedule([_write("bar.energy", "5.0")], 4, scope="item", entity_id=1)
+    manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1)
     effect = manager.catalog.effects["charging"]
     setattr(effect, denied_hook, _pipeline_with_denial())
     if policy == "replace" and denied_hook == "on_spawn":
-        effect.on_interrupt = [_write("bar.energy", "6.0")]
+        effect.on_interrupt = [_write("energy", "6.0")]
     before_effect = asdict(existing)
     before_pending = deepcopy(manager.scheduler.pending)
     before_rng = torch.get_rng_state().clone()
@@ -200,16 +201,16 @@ def test_descendant_denial_restores_parent_reapplication_and_aliases(policy: str
     manager, registry, bars = _setup(policy)
     _add_child(manager)
     existing = manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
-    manager.scheduler.schedule([_write("bar.energy", "5.0")], 4, scope="item", entity_id=1)
+    manager.scheduler.schedule([_write("energy", "5.0")], 4, scope="item", entity_id=1)
     pending_list = manager.scheduler.pending[4]
     scope_list = manager.item_effects[1]
     energy = bars["energy"]
     before_effect = asdict(existing)
     before_rng = torch.get_rng_state().clone()
     pipeline = [
-        _write("bar.energy", "9.0"),
-        command_compiler({"bar.energy": "float"}).compile_command(
-            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("bar.energy", "7.0")])
+        _write("energy", "9.0"),
+        command_compiler({"energy": "float"}).compile_command(
+            CommandNode(type=CommandType.DELAY, delay_ticks_expr="2", delay_commands=[_authored_write("energy", "7.0")])
         ),
         _child_spawn("where(uniform(0.0, 1.0) > -1.0, 1, 0)"),
     ]
@@ -256,8 +257,8 @@ def test_successful_cascade_uses_prior_writes_and_samples_target_once() -> None:
     manager, registry, bars = _setup("stack")
     _add_child(manager)
     manager.catalog.effects["charging"].on_spawn = [
-        _write("bar.energy", "9.0"),
-        _child_spawn("where(bar.energy > 8.0 and uniform(0.0, 1.0) > -1.0, 0, 1)"),
+        _write("energy", "9.0"),
+        _child_spawn("where(energy > 8.0 and uniform(0.0, 1.0) > -1.0, 0, 1)"),
     ]
     global_rng = torch.get_rng_state().clone()
     manager.spawn_effect("charging", 0, 1.0, 0, vfs_registry=registry)
@@ -297,7 +298,7 @@ def test_compiled_switch_cascade_denial_preserves_parent_state() -> None:
     switch = CommandNode(
         type=CommandType.SWITCH, switch_expr="1", switch_ast=parse("1"), cases=[], case_asts=[(parse("1"), [_child_spawn("1")])]
     )
-    manager.catalog.effects["charging"].on_spawn = [_write("bar.energy", "9.0"), switch]
+    manager.catalog.effects["charging"].on_spawn = [_write("energy", "9.0"), switch]
     with pytest.raises(PermissionError, match="sealed"):
         manager.spawn_effect("charging", 1, 1.0, 0, vfs_registry=registry)
     assert torch.equal(bars["energy"], torch.full((2,), 3.0))

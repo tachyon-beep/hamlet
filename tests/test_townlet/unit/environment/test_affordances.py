@@ -16,6 +16,7 @@ import torch
 
 from tests.test_townlet.helpers.config_builder import mutate_curriculum_yaml
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 
 
 def _set_global_vision(config_dir):
@@ -53,7 +54,7 @@ def _zero_bar_depletions(config_dir):
     meters = meters or []
     for bar in meters:
         if bar["name"] in {"energy", "money"}:
-            bar["initial"] = {"energy": 0.3, "money": 1.0}[bar["name"]]
+            edit_meter_variable(config_dir, bar["name"], initial_value={"energy": 0.3, "money": 1.0}[bar["name"]])
         dep = bar.get("depletion", {})
         for key in ("passive", "move", "interact"):
             if key in dep:
@@ -139,8 +140,8 @@ class TestMultiTickVsInstant:
                 aff["costs_per_tick"] = {"money": 0.01}
                 aff["interactions"] = {
                     "on_start": [],
-                    "per_tick": [{"modify": "bar.energy", "value": "bar.energy + 0.05"}],
-                    "on_completion": [{"modify": "bar.energy", "value": "bar.energy + 0.25"}],
+                    "per_tick": [{"modify": "energy", "value": "energy + 0.05"}],
+                    "on_completion": [{"modify": "energy", "value": "energy + 0.25"}],
                 }
         if isinstance(data["affordances"], dict):
             data["affordances"]["affordances"] = aff_list
@@ -169,8 +170,8 @@ class TestMultiTickVsInstant:
                 aff["interactions"] = {
                     "on_start": [
                         {
-                            "modify": "bar.energy",
-                            "value": "bar.energy + (0.05 * 5 + 0.25)",
+                            "modify": "energy",
+                            "value": "energy + (0.05 * 5 + 0.25)",
                         }
                     ],
                     "per_tick": [],

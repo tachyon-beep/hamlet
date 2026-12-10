@@ -29,6 +29,7 @@ AFFORDANCE_VARIABLE = {
     "type": "agent_ref",
     "lifetime": "tick",
     "semantic_type": "custom",
+    "bounds": None,
     "initial_value": None,
     "exposed_to": [],
     "description": "Current claimant for each affordance row",

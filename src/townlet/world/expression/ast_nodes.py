@@ -144,7 +144,7 @@ class PathAccess(ASTNode):
     """Dot-notation access to nested state.
 
     Examples:
-        - target.bar.energy → ["target", "bar", "energy"]
+        - item.durability → ["item", "durability"]
         - global.vfs.is_night → ["global", "vfs", "is_night"]
         - self.position → ["self", "position"]
 

@@ -10,14 +10,15 @@ import inspect
 import shutil
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import torch
 import yaml
-from pydantic import ValidationError
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.environment.action_executor import ActionExecutor
 from townlet.environment.affordance_engine import AffordanceEngine
@@ -29,8 +30,9 @@ SOURCE_PACK = Path("configs/default_curriculum")
 L1 = "L1_full_observability"
 
 
-def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = None) -> Path:
-    """Copy the shipped pack into tmp_path, optionally editing one level's bars.yaml.
+def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = None, **meters: dict[str, Any]) -> Path:
+    """Copy the shipped pack into tmp_path, optionally editing one level's bars.yaml and,
+    per keyword, a meter's variable declaration (its initial value and bounds).
 
     Every `.compiled` artifact is removed: cache validity keys on config hash +
     provenance, and provenance is the package source digest (`_compute_package_source_digest`,
@@ -49,7 +51,14 @@ def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = N
         data = yaml.safe_load(bars_path.read_text())
         mutator(data)
         bars_path.write_text(yaml.safe_dump(data, sort_keys=False))
+    for name, fields in meters.items():
+        edit_meter_variable(dest, name, **fields)
     return dest
+
+
+def _bounded(initial: float, high: float) -> dict[str, Any]:
+    """A meter declaration's initial value and bounds [0, high], with the observation range that matches them."""
+    return {"initial_value": initial, "bounds": [0.0, high], "normalization": {"kind": "minmax", "clip": True, "min": 0.0, "max": high}}
 
 
 def _env(pack: Path, level: str):
@@ -66,14 +75,6 @@ def _meter(data: dict, name: str) -> dict:
 
 def _action(env: VectorizedHamletEnv, name: str) -> int:
     return next(idx for idx, label in env.get_action_label_names().items() if label == name)
-
-
-def _set_meter_range_type(pack: Path, meter_name: str, range_type: dict[str, object]) -> None:
-    environment_path = pack / "environment.yaml"
-    data = yaml.safe_load(environment_path.read_text())
-    meter = next(meter for meter in data["environment"]["meters"] if meter["name"] == meter_name)
-    meter["range_type"] = range_type
-    environment_path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
 def _expanded_meter_row(env: VectorizedHamletEnv, observation: torch.Tensor, meter_name: str) -> torch.Tensor:
@@ -100,16 +101,13 @@ def test_authored_bounds_max_ceilings_the_meter(tmp_path: Path) -> None:
     """A declared ceiling below 1.0 is enforced. Red before this unit: 0.990000."""
 
     def lower_energy_ceiling(data: dict) -> None:
-        energy = _meter(data, "energy")
-        # `initial` must stay inside the declared bounds or MeterConfig rejects the pack.
-        energy["initial"] = 0.4
-        energy["bounds"]["max"] = 0.5
         # lethal_max stays false: bounds already drive lethal terminal conditions, and
         # terminal conditions evaluate AFTER passive depletion, so a true here kills the
         # agent on the RED leg (energy 0.99 >= 0.5) and masks the assertion entirely.
-        energy["bounds"]["lethal_max"] = False
+        _meter(data, "energy")["bounds"]["lethal_max"] = False
 
-    env, step = _env(_pack(tmp_path, L1, lower_energy_ceiling), L1)
+    # The initial value must stay inside the declared bounds or the declaration is refused.
+    env, step = _env(_pack(tmp_path, L1, lower_energy_ceiling, energy=_bounded(0.4, 0.5)), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     walk_to_affordances(env, step, ("SLEEP",))
@@ -126,12 +124,9 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
     """
 
     def raise_energy_ceiling(data: dict) -> None:
-        energy = _meter(data, "energy")
-        energy["initial"] = 1.0
-        energy["bounds"]["max"] = 2.0
-        energy["bounds"]["lethal_max"] = False
+        _meter(data, "energy")["bounds"]["lethal_max"] = False
 
-    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling), L1)
+    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling, energy=_bounded(1.0, 2.0)), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     walk_to_affordances(env, step, ("SLEEP",))
@@ -157,13 +152,10 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
     """
 
     def raise_energy_ceiling(data: dict) -> None:
-        energy = _meter(data, "energy")
-        energy["initial"] = 1.8
-        _meter(data, "satiation")["initial"] = 0.1
-        energy["bounds"]["max"] = 2.0
-        energy["bounds"]["lethal_max"] = False
+        _meter(data, "energy")["bounds"]["lethal_max"] = False
 
-    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling), L1)
+    meters = {"energy": _bounded(1.8, 2.0), "satiation": {"initial_value": 0.1}}
+    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling, **meters), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
     # Fire the declared satiation->energy cascade (threshold 0.3, strength 0.006) with
@@ -249,13 +241,11 @@ def test_meter_without_declared_bounds_is_fatal() -> None:
 def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Path) -> None:
     """The declared meter type controls its emitted value and compiled token identity."""
 
-    def fund(data):
-        _meter(data, "money")["initial"] = 1000.0
+    def money(kind: str) -> dict[str, Any]:
+        return {"initial_value": 1000.0, "normalization": {"kind": kind, "clip": True, "min": 0.0, "max": 999999.0}}
 
-    linear_pack = _pack(tmp_path / "linear", L1, fund)
-    log_pack = _pack(tmp_path / "log", L1, fund)
-    _set_meter_range_type(linear_pack, "money", {"kind": "minmax", "clip": True})
-    _set_meter_range_type(log_pack, "money", {"kind": "log_scaled", "clip": True})
+    linear_pack = _pack(tmp_path / "linear", L1, money=money("minmax"))
+    log_pack = _pack(tmp_path / "log", L1, money=money("log_scaled"))
     linear, _ = _env(linear_pack, L1)
     logarithmic, _ = _env(log_pack, L1)
 
@@ -287,31 +277,6 @@ def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Pa
     assert _fixed_meter_feature(linear, linear_row, "normalization_kind_log_scaled") == 0.0
     assert _fixed_meter_feature(logarithmic, log_row, "normalization_kind_minmax") == 0.0
     assert _fixed_meter_feature(logarithmic, log_row, "normalization_kind_log_scaled") == 1.0
-
-
-# --------------------------------------------------------------------------------------
-# Per-meter normalization kinds
-# --------------------------------------------------------------------------------------
-
-
-def test_an_underspecified_meter_type_is_a_compile_error(tmp_path: Path) -> None:
-    """An underspecified meter type must fail at parse time.
-
-    Each member of the range_type vocabulary fully determines its own required parameters,
-    and omitting one fails at parse time rather than being defaulted. Pinned for the two
-    shapes that matter: a member missing its parameter, and a parameter belonging to a
-    DIFFERENT member.
-    """
-    from townlet.config.environment_config import MeterConfig
-
-    with pytest.raises(ValidationError):
-        MeterConfig(name="m", description="d", range_type={"kind": "minmax"})  # no clip
-    with pytest.raises(ValidationError):
-        MeterConfig(name="m", description="d", range_type={"kind": "cyclical_sin_cos"})  # no period
-    with pytest.raises(ValidationError):
-        MeterConfig(name="m", description="d", range_type={"kind": "minmax", "clip": True, "period": 24.0})
-    with pytest.raises(ValidationError):
-        MeterConfig(name="m", description="d", range_type={"kind": "normalized"})  # deleted member
 
 
 # --------------------------------------------------------------------------------------
@@ -354,7 +319,7 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     env, _ = _env(_pack(tmp_path, L1), L1)
     energy_idx = env.meter_name_to_index["energy"]
 
-    # Simulate a post-cascade write (e.g. a ticking effect's `modify: bar.energy`).
+    # Simulate a post-cascade write (e.g. a ticking effect's `modify: energy`).
     env.vfs_registry.agent_state()[0, energy_idx] = 5.0
 
     env._run_vtc_transition_phases(

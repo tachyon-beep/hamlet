@@ -9,7 +9,7 @@ from townlet.vfs.vtc import VTCTransitionRuleProgram, VTCWriteRefusalError, VTCW
 
 
 def _target(scope: VariableScope, var_type: str = "scalar") -> VTCWriteTarget:
-    return VTCWriteTarget(scope, var_type, (), meter=False, expression=None)
+    return VTCWriteTarget(scope, var_type, (), bounds=None, expression=None)
 
 
 #: Declared scope and type of every state these rules write or read.
@@ -118,6 +118,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
     )
 
     updated = program.apply(
+        variable_bounds={},
         vfs_state={
             "public_reputation": torch.tensor([0.5, 0.5, 0.5]),
             "was_observed": torch.tensor([True, False, False]),
@@ -149,6 +150,7 @@ def test_global_target_advances_only_in_worlds_whose_agent_is_active() -> None:
     assert rule.target_scope == VariableScope.GLOBAL
 
     updated = program.apply(
+        variable_bounds={},
         vfs_state={"pressure": torch.zeros(2)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),
@@ -163,6 +165,7 @@ def test_affordance_target_rows_are_masked_by_their_own_worlds_agent() -> None:
     """Affordance state is per world (S1): a done world's affordance rows are frozen, a live world's advance."""
     program = _compile([_rule("wear")])
     updated = program.apply(
+        variable_bounds={},
         vfs_state={"wear": torch.zeros(2, 3)},
         active_mask=torch.tensor([False, True]),
         device=torch.device("cpu"),
@@ -176,6 +179,7 @@ def test_affordance_target_rows_are_masked_by_their_own_worlds_agent() -> None:
 def test_agent_target_masks_the_done_agent_row() -> None:
     program = _compile([_rule("public_reputation")])
     updated = program.apply(
+        variable_bounds={},
         vfs_state={"public_reputation": torch.zeros(3)},
         active_mask=torch.tensor([True, False, True]),
         device=torch.device("cpu"),
@@ -191,6 +195,7 @@ def test_agent_target_without_an_agent_axis_is_an_assertion() -> None:
     program = _compile([_rule("public_reputation")])
     with pytest.raises(AssertionError, match="public_reputation"):
         program.apply(
+            variable_bounds={},
             vfs_state={"public_reputation": torch.zeros(5)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

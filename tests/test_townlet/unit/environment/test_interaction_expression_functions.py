@@ -42,6 +42,7 @@ def _decl(var_id: str, type_: str, expression: str) -> dict:
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
+        "bounds": None,
         "initial_value": False if type_ == "bool" else 0.0,
         "expression": expression,
     }
@@ -235,7 +236,7 @@ def test_the_slot_tensors_decode_to_the_executor_interaction_sets(source: Path, 
 
 
 def test_fraction_is_the_reward_normalisation_bitwise(tmp_path: Path) -> None:
-    universe = _universe(MONEY_PACK, MONEY_LEVEL, tmp_path, [_decl("wealth", "scalar", "fraction(bar.money)")])
+    universe = _universe(MONEY_PACK, MONEY_LEVEL, tmp_path, [_decl("wealth", "scalar", "fraction(money)")])
     env = _world(universe, MONEY_LEVEL)
     column = env.meter_name_to_index["money"]
     assert (float(env.vfs_registry.agent_state_bounds[0][column]), float(env.vfs_registry.agent_state_bounds[1][column])) == (1.0, 1e6)

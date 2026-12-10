@@ -7,6 +7,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 
 # =============================================================================
 # Fixtures
@@ -23,6 +24,13 @@ def cpu_env_factory(env_factory, cpu_device):
     return _build
 
 
+def _meter_view(env) -> torch.Tensor:
+    """The meters, a live view: this pack declares its meters first, so they lead the agent state roster
+    (every stored agent scalar, in declaration order)."""
+    assert list(env.meter_name_to_index.values()) == list(range(env.meter_count))
+    return env.vfs_registry.agent_state()[:, : env.meter_count]
+
+
 # =============================================================================
 # Base Depletion Tests
 # =============================================================================
@@ -37,7 +45,7 @@ class TestBaseDepletion:
         start_manual_episode(env)
 
         # Set all meters to 1.0
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
+        _meter_view(env).copy_(torch.ones(1, 8))
 
         # Run one depletion cycle
         env._apply_vtc_passive_depletion(~env.dones)
@@ -52,20 +60,20 @@ class TestBaseDepletion:
         # mood:     1.0 - 0.004 = 0.996
         # social:   1.0 - 0.006 = 0.994
         expected = torch.tensor([[0.99, 0.996, 0.992, 0.997, 1.0, 0.998, 0.996, 0.994]])
-        assert torch.allclose(env.vfs_registry.agent_state(), expected, atol=1e-4)
+        assert torch.allclose(_meter_view(env), expected, atol=1e-4)
 
     def test_depletion_uses_the_mask_step_captured_at_entry(self, cpu_env_factory):
         """The phase helpers take the step-entry active mask; they never re-derive it from
         ``dones``, so an agent outside the mask is untouched even while ``dones`` says live."""
         env = cpu_env_factory(num_agents=2)
         start_manual_episode(env)
-        env.vfs_registry.agent_state().copy_(torch.ones(2, 8))
+        _meter_view(env).copy_(torch.ones(2, 8))
         assert not env.dones.any()
 
         env._apply_vtc_passive_depletion(torch.tensor([True, False]))
 
-        assert env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item() < 1.0
-        assert torch.equal(env.vfs_registry.agent_state()[1], torch.ones(8))
+        assert _meter_view(env)[0, env.meter_name_to_index["energy"]].item() < 1.0
+        assert torch.equal(_meter_view(env)[1], torch.ones(8))
 
     def test_clamping_at_zero(self, cpu_env_factory):
         """Meters clamped at 0.0 (no negative values)."""
@@ -73,14 +81,14 @@ class TestBaseDepletion:
         start_manual_episode(env)
 
         # Set all meters very low
-        env.vfs_registry.agent_state().copy_(torch.full((1, 8), 0.001))
+        _meter_view(env).copy_(torch.full((1, 8), 0.001))
 
         # Run depletion (should clamp at 0.0)
         env._apply_vtc_passive_depletion(~env.dones)
 
         # All should be 0.0 or near-zero (except money which doesn't deplete)
-        assert torch.all(env.vfs_registry.agent_state()[:, [0, 1, 2, 4, 5, 6, 7]] >= 0.0)
-        assert torch.all(env.vfs_registry.agent_state()[:, [0, 1, 2, 4, 5, 6, 7]] <= 0.001)
+        assert torch.all(_meter_view(env)[:, [0, 1, 2, 4, 5, 6, 7]] >= 0.0)
+        assert torch.all(_meter_view(env)[:, [0, 1, 2, 4, 5, 6, 7]] <= 0.001)
 
     def test_step_uses_vtc_passive_depletion_not_meter_dynamics(self, cpu_env_factory):
         """The environment step should not call the legacy MeterDynamics depletion executor."""
@@ -88,11 +96,11 @@ class TestBaseDepletion:
         _, step = start_manual_episode(env)
         assert hasattr(env, "vtc_passive_depletion_program")
         assert not hasattr(env, "meter_dynamics")
-        initial_energy = env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item()
+        initial_energy = _meter_view(env)[0, env.meter_name_to_index["energy"]].item()
 
         step(torch.tensor([env.action_ids["WAIT"]], device=env.device))
 
-        assert env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item() < initial_energy
+        assert _meter_view(env)[0, env.meter_name_to_index["energy"]].item() < initial_energy
 
 
 class TestCascadeEffects:
@@ -110,17 +118,17 @@ class TestCascadeEffects:
         satiation_idx = env.meter_name_to_index["satiation"]
 
         # Set satiation below threshold (0.3), primaries at 1.0
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, satiation_idx] = 0.2  # satiation at 20% (below 30% threshold)
-        initial_health = env.vfs_registry.agent_state()[0, health_idx].item()
-        initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, satiation_idx] = 0.2  # satiation at 20% (below 30% threshold)
+        initial_health = _meter_view(env)[0, health_idx].item()
+        initial_energy = _meter_view(env)[0, energy_idx].item()
 
         # Apply cascade
         env._apply_vtc_threshold_cascades(~env.dones)
 
         # Both should decrease
-        assert env.vfs_registry.agent_state()[0, health_idx] < initial_health  # health decreased
-        assert env.vfs_registry.agent_state()[0, energy_idx] < initial_energy  # energy decreased
+        assert _meter_view(env)[0, health_idx] < initial_health  # health decreased
+        assert _meter_view(env)[0, energy_idx] < initial_energy  # energy decreased
 
         # Deficit = (0.3 - 0.2) / 0.3 = 0.333...
         # Health penalty = 0.004 * 0.333 = 0.00133...
@@ -128,8 +136,8 @@ class TestCascadeEffects:
         expected_health = 1.0 - (0.004 * (0.3 - 0.2) / 0.3)
         expected_energy = 1.0 - (0.006 * (0.3 - 0.2) / 0.3)
 
-        assert torch.isclose(env.vfs_registry.agent_state()[0, health_idx], torch.tensor(expected_health), atol=1e-4)
-        assert torch.isclose(env.vfs_registry.agent_state()[0, energy_idx], torch.tensor(expected_energy), atol=1e-4)
+        assert torch.isclose(_meter_view(env)[0, health_idx], torch.tensor(expected_health), atol=1e-4)
+        assert torch.isclose(_meter_view(env)[0, energy_idx], torch.tensor(expected_energy), atol=1e-4)
 
     def test_low_mood_affects_energy(self, cpu_env_factory):
         """Low mood damages energy (depressed → exhausted)."""
@@ -140,20 +148,20 @@ class TestCascadeEffects:
         mood_idx = env.meter_name_to_index["mood"]
 
         # Set mood below threshold, energy at 1.0
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, mood_idx] = 0.1  # mood at 10%
-        initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, mood_idx] = 0.1  # mood at 10%
+        initial_energy = _meter_view(env)[0, energy_idx].item()
 
         # Apply cascade
         env._apply_vtc_threshold_cascades(~env.dones)
 
         # Energy should decrease
-        assert env.vfs_registry.agent_state()[0, energy_idx] < initial_energy
+        assert _meter_view(env)[0, energy_idx] < initial_energy
 
         # Deficit = (0.2 - 0.1) / 0.2 = 0.5
         # Energy penalty = 0.001 * 0.5 = 0.0005
         expected_energy = 1.0 - (0.001 * (0.2 - 0.1) / 0.2)
-        assert torch.isclose(env.vfs_registry.agent_state()[0, energy_idx], torch.tensor(expected_energy), atol=1e-4)
+        assert torch.isclose(_meter_view(env)[0, energy_idx], torch.tensor(expected_energy), atol=1e-4)
 
     def test_high_satiation_no_penalty(self, cpu_env_factory):
         """Satiation above threshold → no penalties."""
@@ -164,27 +172,25 @@ class TestCascadeEffects:
         health_idx = env.meter_name_to_index["health"]
         satiation_idx = env.meter_name_to_index["satiation"]
 
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, satiation_idx] = 0.8  # satiation at 80% (above threshold)
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, satiation_idx] = 0.8  # satiation at 80% (above threshold)
 
-        initial_health = env.vfs_registry.agent_state()[0, health_idx].item()
-        initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
+        initial_health = _meter_view(env)[0, health_idx].item()
+        initial_energy = _meter_view(env)[0, energy_idx].item()
 
         env._apply_vtc_threshold_cascades(~env.dones)
 
         # No change
-        assert env.vfs_registry.agent_state()[0, health_idx] == initial_health
-        assert env.vfs_registry.agent_state()[0, energy_idx] == initial_energy
+        assert _meter_view(env)[0, health_idx] == initial_health
+        assert _meter_view(env)[0, energy_idx] == initial_energy
 
     def test_step_applies_threshold_cascades_through_vtc_rules(self, tmp_path, test_config_pack_path, compile_universe, env_factory):
         """The step path should execute passive threshold cascades through VTC rules."""
         pack = tmp_path / "low_satiation"
         shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
-        bars_path = pack / "levels/L0_test/bars.yaml"
-        bars = yaml.safe_load(bars_path.read_text())
+        bars = yaml.safe_load((pack / "levels/L0_test/bars.yaml").read_text())
         for meter in bars["bars"]["meters"]:
-            meter["initial"] = 0.2 if meter["name"] == "satiation" else 1.0
-        bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+            edit_meter_variable(pack, meter["name"], initial_value=0.2 if meter["name"] == "satiation" else 1.0)
         env = env_factory(universe=compile_universe(pack), level_name="L0_test", num_agents=1, device_override="cpu")
         _, step = start_manual_episode(env)
         energy_idx = env.meter_name_to_index["energy"]
@@ -196,7 +202,7 @@ class TestCascadeEffects:
         expected_cascade_penalty = 0.006 * ((0.3 - passive_satiation) / 0.3)
 
         assert torch.isclose(
-            env.vfs_registry.agent_state()[0, energy_idx],
+            _meter_view(env)[0, energy_idx],
             torch.tensor(passive_energy - expected_cascade_penalty, device=env.device),
             atol=1e-5,
         )
@@ -210,7 +216,7 @@ class TestCascadeEffects:
 
 
 def _terminal_dones(env):
-    decision = env.level.terminal_program.apply(registry=env.vfs_registry, meters=env.meter_name_to_index, active=~env.dones)
+    decision = env.level.terminal_program.apply(registry=env.vfs_registry, active=~env.dones)
     return env.dones | (decision.winner >= 0)
 
 
@@ -224,8 +230,8 @@ class TestTerminalConditions:
 
         health_idx = env.meter_name_to_index["health"]
 
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, health_idx] = 0.0  # health at 0
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, health_idx] = 0.0  # health at 0
         env.dones = torch.tensor([False])
 
         assert _terminal_dones(env)[0]
@@ -237,8 +243,8 @@ class TestTerminalConditions:
 
         energy_idx = env.meter_name_to_index["energy"]
 
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, energy_idx] = 0.0  # energy at 0
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, energy_idx] = 0.0  # energy at 0
         env.dones = torch.tensor([False])
 
         assert _terminal_dones(env)[0]
@@ -251,9 +257,9 @@ class TestTerminalConditions:
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]
 
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, energy_idx] = 0.5  # energy at 50%
-        env.vfs_registry.agent_state()[0, health_idx] = 0.5  # health at 50%
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, energy_idx] = 0.5  # energy at 50%
+        _meter_view(env)[0, health_idx] = 0.5  # health at 50%
         env.dones = torch.tensor([False])
 
         assert not _terminal_dones(env)[0]
@@ -268,14 +274,14 @@ class TestMeterClamping:
         start_manual_episode(env)
 
         # Set all meters very low
-        env.vfs_registry.agent_state().copy_(torch.full((1, 8), 0.001))
+        _meter_view(env).copy_(torch.full((1, 8), 0.001))
 
         # Run multiple depletion cycles
         for _ in range(5):
             env._apply_vtc_passive_depletion(~env.dones)
 
         # All should be >= 0.0
-        assert torch.all(env.vfs_registry.agent_state() >= 0.0)
+        assert torch.all(_meter_view(env) >= 0.0)
 
     def test_no_overflow_above_one(self, cpu_env_factory):
         """Meters don't overflow above 1.0."""
@@ -283,10 +289,10 @@ class TestMeterClamping:
         start_manual_episode(env)
 
         # Set all meters to 1.0
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
+        _meter_view(env).copy_(torch.ones(1, 8))
 
         # Meters should stay at or below 1.0
-        assert torch.all(env.vfs_registry.agent_state() <= 1.0)
+        assert torch.all(_meter_view(env) <= 1.0)
 
 
 class TestMultiAgentMeters:
@@ -300,9 +306,9 @@ class TestMultiAgentMeters:
         energy_idx = env.meter_name_to_index["energy"]
         health_idx = env.meter_name_to_index["health"]
 
-        env.vfs_registry.agent_state().copy_(torch.ones(3, 8))
-        env.vfs_registry.agent_state()[0, health_idx] = 0.0  # Agent 0: health=0 → dead
-        env.vfs_registry.agent_state()[1, energy_idx] = 0.0  # Agent 1: energy=0 → dead
+        _meter_view(env).copy_(torch.ones(3, 8))
+        _meter_view(env)[0, health_idx] = 0.0  # Agent 0: health=0 → dead
+        _meter_view(env)[1, energy_idx] = 0.0  # Agent 1: energy=0 → dead
         # Agent 2: both primaries > 0 → alive
         env.dones = torch.tensor([False, False, False])
 
@@ -316,13 +322,13 @@ class TestMultiAgentMeters:
         satiation_idx = multi_agent_env.meter_name_to_index["satiation"]
 
         # Modify one agent's meters
-        multi_agent_env.vfs_registry.agent_state()[0, energy_idx] = 0.5  # Agent 0 energy = 50%
-        multi_agent_env.vfs_registry.agent_state()[0, satiation_idx] = 0.3  # Agent 0 satiation = 30%
+        _meter_view(multi_agent_env)[0, energy_idx] = 0.5  # Agent 0 energy = 50%
+        _meter_view(multi_agent_env)[0, satiation_idx] = 0.3  # Agent 0 satiation = 30%
 
         # Other agents should be unaffected
-        assert multi_agent_env.vfs_registry.agent_state()[1, energy_idx] != 0.5
-        assert multi_agent_env.vfs_registry.agent_state()[2, energy_idx] != 0.5
-        assert multi_agent_env.vfs_registry.agent_state()[3, energy_idx] != 0.5
+        assert _meter_view(multi_agent_env)[1, energy_idx] != 0.5
+        assert _meter_view(multi_agent_env)[2, energy_idx] != 0.5
+        assert _meter_view(multi_agent_env)[3, energy_idx] != 0.5
 
 
 # =============================================================================
@@ -344,12 +350,12 @@ class TestCascadeIntegration:
         satiation_idx = env.meter_name_to_index["satiation"]
 
         # Set meters to trigger cascades (hygiene + satiation)
-        env.vfs_registry.agent_state().copy_(torch.ones(1, 8))
-        env.vfs_registry.agent_state()[0, hygiene_idx] = 0.1  # hygiene at 10% (will cascade)
-        env.vfs_registry.agent_state()[0, satiation_idx] = 0.2  # satiation at 20% (will cascade)
+        _meter_view(env).copy_(torch.ones(1, 8))
+        _meter_view(env)[0, hygiene_idx] = 0.1  # hygiene at 10% (will cascade)
+        _meter_view(env)[0, satiation_idx] = 0.2  # satiation at 20% (will cascade)
 
-        initial_health = env.vfs_registry.agent_state()[0, health_idx].item()
-        initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
+        initial_health = _meter_view(env)[0, health_idx].item()
+        initial_energy = _meter_view(env)[0, energy_idx].item()
 
         # Run full cascade as in step()
         env._apply_vtc_passive_depletion(~env.dones)
@@ -357,8 +363,8 @@ class TestCascadeIntegration:
         dones = _terminal_dones(env)
 
         # Health and energy should be reduced (cascade effects accumulate)
-        assert env.vfs_registry.agent_state()[0, health_idx] < initial_health  # health decreased
-        assert env.vfs_registry.agent_state()[0, energy_idx] < initial_energy  # energy decreased
+        assert _meter_view(env)[0, health_idx] < initial_health  # health decreased
+        assert _meter_view(env)[0, energy_idx] < initial_energy  # energy decreased
 
         # Agent should still be alive (primaries not at 0 yet)
         assert not dones[0]
