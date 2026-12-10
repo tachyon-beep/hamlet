@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from townlet.config.resolved_launch import resolve_launch
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.unified_server import UnifiedServer
+from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
@@ -92,6 +93,21 @@ Note:
         help="Port for inference WebSocket server",
     )
 
+    parser.add_argument(
+        "--inference-host",
+        default=LOOPBACK_HOST,
+        help=f"Interface the inference server listens on (default {LOOPBACK_HOST}, loopback only). "
+        "Pass 0.0.0.0 to listen on every interface.",
+    )
+    parser.add_argument(
+        "--inference-allow-origin",
+        dest="inference_allow_origins",
+        action="append",
+        default=[],
+        metavar="ORIGIN",
+        help=f"Add a browser origin to the inference server's CORS allow-list (repeatable). "
+        f"Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
+    )
     parser.add_argument("--metrics-db", type=Path, help="Metrics database selecting the run within the checkpoint root")
     parser.add_argument(
         "--rewind-to-sequence",
@@ -147,7 +163,7 @@ def main():
         logger.info(f"Checkpoint Dir: {args.checkpoint_dir}")
     else:
         logger.info("Checkpoint Dir: Auto-generated in runs/ structure")
-    logger.info(f"Inference Port: {args.inference_port}")
+    logger.info(f"Inference Server: {args.inference_host}:{args.inference_port}")
     logger.info("Note: Frontend runs separately (cd frontend && npm run dev)")
     logger.info("=" * 60)
 
@@ -162,6 +178,8 @@ def main():
             world_roster=world_roster,
             metrics_db=args.metrics_db,
             rewind_to_sequence=args.rewind_to_sequence,
+            inference_host=args.inference_host,
+            inference_extra_origins=tuple(args.inference_allow_origins),
         )
     except Exception as e:
         logger.error(f"Failed to create UnifiedServer: {e}")

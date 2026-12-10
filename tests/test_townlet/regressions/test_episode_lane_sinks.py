@@ -9,6 +9,8 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
+import lz4.frame
+import msgpack
 import pytest
 import torch
 import yaml
@@ -27,7 +29,15 @@ from townlet.population.vectorized import VectorizedPopulation
 
 
 def run_lane_runner(
-    run_dir: Path, *, episodes: int, budget: int | None, cap: int | None, end_ticks: tuple[int, int], real_dac: bool, recording: bool
+    run_dir: Path,
+    *,
+    episodes: int,
+    budget: int | None,
+    cap: int | None,
+    end_ticks: tuple[int, int],
+    real_dac: bool,
+    recording: bool,
+    recorded_lane: int = 0,
 ) -> tuple[DemoRunner, list[dict], list[tuple[torch.Tensor, torch.Tensor]]]:
     """Control selection only; compiler, forward, runner and all sinks execute normally."""
     run_dir.mkdir(parents=True)
@@ -40,7 +50,8 @@ def run_lane_runner(
         "output_dir": "recordings",
         "max_queue_size": 100,
         "compression": "lz4",
-        "criteria": {"periodic": {"enabled": True, "interval": 1}},
+        "criteria": {"periodic": {"interval": 1}},
+        "lane": recorded_lane,
     }
     write_level_documents(level_dir, training)
     if real_dac:
@@ -286,6 +297,36 @@ def test_indivisible_zero_work_budget_publishes_no_episode(tmp_path: Path) -> No
     assert not any("/Episode/" in tag for tag in acc.Tags()["scalars"])
     assert runner.population is not None
     assert all(item is None for item in runner.population.episode_completions)
+
+
+def test_declared_recording_lane_records_that_world(tmp_path: Path) -> None:
+    """run.envelope.recording.lane selects the recorded world; the metrics row stays world 0 (#107).
+
+    World 0 ends at tick 2 and world 1 at tick 5, so a recorder that ignores the declaration and
+    captures world 0 records two frames, not five.
+    """
+    runner, ticks, _ = run_lane_runner(
+        tmp_path / "run", episodes=1, budget=None, cap=None, end_ticks=(2, 5), real_dac=False, recording=True, recorded_lane=1
+    )
+    run_id = runner.training_run.run_id
+    with DemoDatabase(runner.db_path) as database:
+        assert database.list_scoped_recordings(run_id=run_id, lane=0) == []
+        (row,) = database.list_scoped_recordings(run_id=run_id, lane=1)
+    assert Path(row["file_path"]).parent.name == "lane-1"
+    assert row["frame_count"] == 5 and row["final_done"]
+    payload = msgpack.unpackb(lz4.frame.decompress((runner.recordings_root / row["file_path"]).read_bytes()), raw=False)
+    metadata = payload["metadata"]
+    assert metadata["survival_steps"] == 5 and metadata["completion_reason"] == "authored_terminal"
+    observed = [tick for tick in ticks if bool(tick["active"][1])]
+    assert len(payload["steps"]) == len(observed) == 5
+    for frame, tick in zip(payload["steps"], observed, strict=True):
+        assert frame["action"] == int(tick["actions"][1])
+        assert frame["done"] == bool(tick["dones"][1])
+        assert frame["meters"] == pytest.approx(tick["meters"][1].tolist())
+        assert frame["reward"] == pytest.approx(float(tick["rewards"][1]), rel=1e-5, abs=1e-6)
+    # The metrics episodes row is still world 0's.
+    with closing(sqlite3.connect(runner.db_path)) as connection:
+        assert connection.execute("SELECT survival_time FROM episodes").fetchall() == [(2,)]
 
 
 def test_runner_publishes_owned_completion_meters_after_live_storage_changes(tmp_path: Path) -> None:

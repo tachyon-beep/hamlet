@@ -33,15 +33,19 @@ def test_recording_handles_2d_positions():
             output_dir=Path(tmpdir),
             database=None,
             curriculum=None,
+            run_id="substrate-positions",
+            lane=0,
+            locator_root=Path(tmpdir),
         )
         _stop_writer_for_queue_inspection(recorder)
+        recorder.begin_episode(0)
 
         # Record step with 2D position
         positions = torch.tensor([3, 4], dtype=torch.long)  # [2] for single agent
         meters = torch.rand(8)
         action = 2  # LEFT
 
-        recorder.record_step(
+        ticket = recorder.record_bound_step(
             step=0,
             positions=positions,
             meters=meters,
@@ -53,6 +57,10 @@ def test_recording_handles_2d_positions():
             extrinsic_reward=1.0,
             shaping_reward=0.0,
             composition_reward=0.0,
+            epsilon=None,
+            action_masks=None,
+            time_of_day=None,
+            interaction_progress=None,
         )
 
         # Verify position was converted to tuple correctly
@@ -60,7 +68,7 @@ def test_recording_handles_2d_positions():
         capture = recorder.queue.get_nowait()
         recorder.queue.task_done()
         assert capture.sequence == 0
-        assert capture.ticket is None
+        assert capture.ticket == ticket and ticket.episode == 0 and ticket.lane == 0
         item = capture.frame
         assert isinstance(item, RecordedStep)
         assert item.position == (3, 4)  # 2D tuple
@@ -108,15 +116,19 @@ def test_recording_handles_aspatial_positions():
             output_dir=Path(tmpdir),
             database=None,
             curriculum=None,
+            run_id="substrate-positions",
+            lane=0,
+            locator_root=Path(tmpdir),
         )
         _stop_writer_for_queue_inspection(recorder)
+        recorder.begin_episode(0)
 
         # Record step with aspatial position (empty tuple)
         positions = torch.tensor([], dtype=torch.long)  # Empty position
         meters = torch.rand(8)
         action = 4  # INTERACT
 
-        recorder.record_step(
+        ticket = recorder.record_bound_step(
             step=0,
             positions=positions,
             meters=meters,
@@ -128,6 +140,10 @@ def test_recording_handles_aspatial_positions():
             extrinsic_reward=1.0,
             shaping_reward=0.0,
             composition_reward=0.0,
+            epsilon=None,
+            action_masks=None,
+            time_of_day=None,
+            interaction_progress=None,
         )
 
         # Verify position was converted to empty tuple correctly
@@ -135,7 +151,7 @@ def test_recording_handles_aspatial_positions():
         capture = recorder.queue.get_nowait()
         recorder.queue.task_done()
         assert capture.sequence == 0
-        assert capture.ticket is None
+        assert capture.ticket == ticket and ticket.episode == 0 and ticket.lane == 0
         item = capture.frame
         assert isinstance(item, RecordedStep)
         assert item.position == ()  # Empty tuple for aspatial

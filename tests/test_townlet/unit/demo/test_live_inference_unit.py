@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -30,15 +32,85 @@ class _StubPopulation:
         return {"schema_version": TELEMETRY_SCHEMA_VERSION, "episode_index": episode_index, "agents": [{"agent_id": "a0"}]}
 
 
+class _AsgiWebSocket:
+    """Drive one ``/ws`` connection through the ASGI app directly (no network, no lifespan)."""
+
+    def __init__(self, app: Any, headers: tuple[tuple[bytes, bytes], ...] = ()) -> None:
+        self._inbound: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        self._outbound: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        scope = {
+            "type": "websocket",
+            "asgi": {"version": "3.0"},
+            "scheme": "ws",
+            "path": "/ws",
+            "raw_path": b"/ws",
+            "root_path": "",
+            "query_string": b"",
+            "headers": list(headers),
+            "server": ("127.0.0.1", 8766),
+            "client": ("127.0.0.1", 50000),
+            "subprotocols": [],
+        }
+        self._task = asyncio.create_task(app(scope, self._inbound.get, self._outbound.put))
+
+    async def connect(self) -> None:
+        assert (await self.handshake())["type"] == "websocket.accept"
+
+    async def handshake(self) -> dict[str, Any]:
+        """Offer the connection and return the server's first answer (accept, or close to refuse it)."""
+        self._inbound.put_nowait({"type": "websocket.connect"})
+        return await self._next()
+
+    async def _next(self) -> dict[str, Any]:
+        return await asyncio.wait_for(self._outbound.get(), timeout=5)
+
+    def send_text(self, text: str) -> None:
+        self._inbound.put_nowait({"type": "websocket.receive", "text": text})
+
+    def send_json(self, payload: object) -> None:
+        self.send_text(json.dumps(payload))
+
+    async def receive_json(self) -> dict[str, Any]:
+        message = await self._next()
+        assert message["type"] == "websocket.send", f"connection did not answer: {message}"
+        return json.loads(message["text"])
+
+    async def close(self) -> None:
+        self._inbound.put_nowait({"type": "websocket.disconnect", "code": 1000})
+        await asyncio.wait_for(self._task, timeout=5)
+
+
+async def _http_headers(app: Any, method: str, headers: dict[str, str]) -> dict[str, str]:
+    """Send one HTTP request to ``/`` through the ASGI app and return the response headers."""
+    sent: list[dict[str, Any]] = []
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": method,
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items()],
+        "server": ("127.0.0.1", 8766),
+        "client": ("127.0.0.1", 50000),
+    }
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    await app(scope, receive, send)
+    (start,) = [message for message in sent if message["type"] == "http.response.start"]
+    return {name.decode(): value.decode() for name, value in start["headers"]}
+
+
 @pytest.fixture
-def noop_qvalue_log(monkeypatch):
-    """Avoid touching the real qvalues log file."""
-
-    monkeypatch.setattr(LiveInferenceServer, "_open_qvalue_log", lambda self: None)
-
-
-@pytest.fixture
-def live_server(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log):
+def live_server(tmp_path: Path, test_config_pack_path: Path):
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
     server = LiveInferenceServer(
@@ -51,15 +123,12 @@ def live_server(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log):
         config_dir=test_config_pack_path,
         level_name="L0_0_minimal",
     )
-    yield server
-    # ensure we don't leave open descriptors
-    if getattr(server, "_qvalue_log_file", None):
-        server._qvalue_log_file.close()
+    return server
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ("greedy_eval", "mc_dropout"))
-async def test_live_policy_uses_resolved_dropout_mode(tmp_path, test_config_pack_path, noop_qvalue_log, mode):
+async def test_live_policy_uses_resolved_dropout_mode(tmp_path, test_config_pack_path, mode):
     pack = tmp_path / "viewer-pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
     brain_path = pack / "brain.yaml"
@@ -97,6 +166,34 @@ async def test_live_policy_uses_resolved_dropout_mode(tmp_path, test_config_pack
         await server.shutdown()
 
 
+@pytest.mark.asyncio
+async def test_serving_episodes_writes_nothing_into_the_working_directory(
+    tmp_path: Path, test_config_pack_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#86: serving (and so evaluating) a policy left ``qvalues_inference.log`` in whatever
+    directory it ran from, overwritten by the next run. The Q-values ride on each state update."""
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    server = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        checkpoint_dir=tmp_path,
+        level_name="L0_test",
+        config_dir=test_config_pack_path,
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+        viewer_overrides={"episode_cap": 2},
+    )
+    server.device = torch.device("cpu")
+    try:
+        await server.startup()
+        server._begin_served_episode()
+        (update,) = server._advance_served_episode()
+        assert len(update["q_values"]) == server.env.action_dim
+    finally:
+        await server.shutdown()
+    assert list(cwd.iterdir()) == []
+
+
 def test_build_agent_telemetry_payload_includes_schema():
     population = _StubPopulation()
 
@@ -113,7 +210,7 @@ def test_build_agent_telemetry_payload_handles_missing_population():
     assert payload == {"schema_version": TELEMETRY_SCHEMA_VERSION, "episode_index": None, "agents": []}
 
 
-def test_live_inference_requires_explicit_level_name(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log) -> None:
+def test_live_inference_requires_explicit_level_name(tmp_path: Path, test_config_pack_path: Path) -> None:
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
 
@@ -130,7 +227,7 @@ def test_live_inference_requires_explicit_level_name(tmp_path: Path, test_config
         )
 
 
-def test_live_inference_requires_complete_replay_paths(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log) -> None:
+def test_live_inference_requires_complete_replay_paths(tmp_path: Path, test_config_pack_path: Path) -> None:
     checkpoint_dir = tmp_path / "ckpts"
     checkpoint_dir.mkdir()
 
@@ -224,6 +321,36 @@ async def test_unknown_websocket_command_fails_loudly(live_server: LiveInference
 
 
 @pytest.mark.asyncio
+async def test_rejected_command_gets_an_error_frame_and_keeps_the_connection(live_server: LiveInferenceServer) -> None:
+    """#105: an unknown or malformed command is answered with an error naming it; the client stays."""
+    socket = _AsgiWebSocket(live_server.app)
+    await socket.connect()
+    assert (await socket.receive_json())["type"] == "connected"
+    rejected: list[tuple[str | None, object]] = [
+        ("not-a-command", {"command": "not-a-command"}),
+        (None, {"type": "pause"}),
+        ("set_speed", {"command": "set_speed", "speed": 0}),
+        (None, ["not", "an", "object"]),
+        (None, "{not json"),
+    ]
+    for command, payload in rejected:
+        if isinstance(payload, str):
+            socket.send_text(payload)
+        else:
+            socket.send_json(payload)
+        reply = await socket.receive_json()
+        assert reply["type"] == "error"
+        assert reply["command"] == command
+        if command is not None:
+            assert command in reply["message"]
+    # Still connected: the next valid command is served on the same socket.
+    socket.send_json({"command": "toggle_auto_checkpoint"})
+    assert await socket.receive_json() == {"type": "auto_checkpoint_mode", "enabled": True}
+    await socket.close()
+    assert not live_server.clients
+
+
+@pytest.mark.asyncio
 async def test_manual_refresh_waits_for_suspended_episode_after_pause(live_server, monkeypatch):
     started, finish = asyncio.Event(), asyncio.Event()
 
@@ -283,7 +410,7 @@ def test_no_module_level_name_to_icon_map_survives() -> None:
     assert not hasattr(live_inference, "AFFORDANCE_ICON_MAP")
 
 
-def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_config_pack_path: Path, noop_qvalue_log) -> None:
+def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_config_pack_path: Path) -> None:
     import shutil
 
     pack = tmp_path / "pack"
@@ -308,15 +435,11 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
         config_dir=pack,
         level_name="L0_test",
     )
-    try:
-        _compile_for(server)
-        meta = server._build_observer_metadata()
-        assert meta["presentation"]["meters"]["money"]["format"] == {"kind": "currency", "symbol": "$", "decimals": 0}
-        assert server._affordance_icon("EAT") == "E"
-        assert server._affordance_icon("SLEEP") is None, "undeclared affordances get no icon, not a guessed one"
-    finally:
-        if getattr(server, "_qvalue_log_file", None):
-            server._qvalue_log_file.close()
+    _compile_for(server)
+    meta = server._build_observer_metadata()
+    assert meta["presentation"]["meters"]["money"]["format"] == {"kind": "currency", "symbol": "$", "decimals": 0}
+    assert server._affordance_icon("EAT") == "E"
+    assert server._affordance_icon("SLEEP") is None, "undeclared affordances get no icon, not a guessed one"
 
 
 @pytest.mark.asyncio
@@ -418,10 +541,10 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("metric", "base", "multiplier", "steps"),
-    [("extrinsic", 5.0, 1.0, 1), ("composition", 5.0, 1.0, 1), ("composition", 2**24, 2**24, 5)],
+    [("extrinsic", 5.0, 1.0, 1), ("total", 5.0, 1.0, 1), ("extrinsic", 2**24, 2**24, 5)],
 )
 async def test_live_episode_separates_delivered_reward_from_selected_metric(
-    tmp_path, test_config_pack_path, noop_qvalue_log, metric, base, multiplier, steps
+    tmp_path, test_config_pack_path, metric, base, multiplier, steps
 ):
     pack = tmp_path / "viewer-pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
@@ -474,20 +597,23 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
                 assert delivered == extrinsic and composition < 0.0
             else:
                 assert delivered != extrinsic
-            score = extrinsic if metric == "extrinsic" else composition
+            score = extrinsic if metric == "extrinsic" else delivered
             delivered_steps.append(delivered)
             shaping_steps.append(shaping)
             # Episode totals are exact sums, and their composition is derived from them exactly.
             delivered_total, shaping_total = accumulate(delivered_steps), accumulate(shaping_steps)
             extrinsic_total = len(delivered_steps) * extrinsic
             composition_total = derive_composition(delivered_total, extrinsic_total, 0.0, shaping_total)
-            metric_total = extrinsic_total if metric == "extrinsic" else composition_total
+            metric_total = extrinsic_total if metric == "extrinsic" else delivered_total
             assert update["reward"] == delivered
             assert update["cumulative_total_reward"] == delivered_total
             assert update["step_reward"] == score
             assert update["cumulative_reward"] == metric_total
             for field, value in {"extrinsic": extrinsic, "intrinsic": 0.0, "composition": composition}.items():
                 assert update[f"{field}_reward"] == value
+            # L0_test has no temporal mechanics: no clock and no interaction progress, not a fake 00:00 / 0% (#104).
+            assert not server.env.enable_temporal_mechanics
+            assert update["temporal"]["time_of_day"] is None and update["temporal"]["interaction_progress"] is None
         assert end["total_reward"] == delivered_total
         assert end["reward_metric"] == metric
         assert end["reward_metric_total"] == metric_total
@@ -601,3 +727,213 @@ async def test_replay_accepts_its_own_arena_and_renders_only_rank_two_grids(live
         assert frame["affordances"][0]["type"] == "Bed"
         if kind == "aspatial":
             assert "x" not in frame["affordances"][0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("new_checkpoint", [False, True])
+async def test_refresh_checkpoint_returns_replay_to_live_inference(live_server, tmp_path, monkeypatch, new_checkpoint) -> None:
+    """#106: loading or refreshing a checkpoint leaves replay mode, whether or not the checkpoint changed."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import lz4.frame
+    import msgpack
+
+    from tests.test_townlet.utils.builders import make_test_recording_payload
+    from townlet.demo.database import DemoDatabase
+    from townlet.recording.replay import ReplayManager
+
+    substrate = AspatialSubstrate()
+    live_server.env = SimpleNamespace(substrate=substrate)
+    client = AsyncMock()
+    live_server.clients.add(client)
+    payload = make_test_recording_payload(episode_id=7, completion_reason="budget")
+    for row in payload["steps"]:
+        row["position"] = []
+    payload["metadata"]["substrate"] = substrate.describe()
+    payload["metadata"]["affordance_layout"] = payload["affordances"] = {"Bed": []}
+    path = tmp_path / "episode_000007.msgpack.lz4"
+    path.write_bytes(lz4.frame.compress(msgpack.packb(payload, use_bin_type=True)))
+    metrics = tmp_path / "demo.db"
+    with DemoDatabase(metrics) as db:
+        index_fixture(db, path, root=tmp_path, run_id="replay-test", lane=0, reason="periodic")
+    live_server.replay_manager = ReplayManager(metrics, tmp_path, run_id="replay-test", lane=0)
+    await live_server._handle_load_replay(client, {"episode_id": 7})
+    assert live_server.mode == "replay"
+
+    async def load_latest_checkpoint() -> bool:
+        return new_checkpoint
+
+    monkeypatch.setattr(live_server, "_load_latest_checkpoint", load_latest_checkpoint)
+    client.send_json.reset_mock()
+    await live_server._handle_command(client, {"command": "refresh_checkpoint"})
+
+    assert live_server.mode == "inference"
+    assert not live_server.replay_manager.is_loaded()
+    (changed,) = [call.args[0] for call in client.send_json.await_args_list]
+    assert changed["type"] == "mode_changed" and changed["mode"] == "inference"
+
+    # A replay loop still in flight ends without announcing a finished replay.
+    client.send_json.reset_mock()
+    await live_server._run_replay_loop()
+    assert client.send_json.await_args_list == []
+
+    # Playback commands now drive live inference, and replay control has nothing loaded.
+    started = asyncio.Event()
+
+    async def run_inference_loop() -> None:
+        started.set()
+
+    monkeypatch.setattr(live_server, "_run_inference_loop", run_inference_loop)
+    await live_server._handle_command(client, {"command": "play"})
+    await asyncio.wait_for(started.wait(), timeout=5)
+    assert live_server.is_running
+    await live_server._handle_command(client, {"command": "replay_control", "action": "play"})
+    assert client.send_json.await_args_list[-1].args[0] == {"type": "error", "message": "No replay loaded"}
+
+
+def test_default_launch_listens_on_loopback_only(monkeypatch, tmp_path: Path) -> None:
+    """#111: run_server binds loopback unless a caller explicitly names another host."""
+    from types import SimpleNamespace
+
+    import uvicorn
+
+    binds: list[str] = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, *, host, port: binds.append(host))
+    monkeypatch.setattr(live_inference, "read_training_run", lambda path: SimpleNamespace(world_roster=None, run_id="run"))
+
+    class _Viewer:
+        allowed_origins = ("http://localhost:5173",)
+
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            self.app = object()
+
+    monkeypatch.setattr(live_inference, "LiveInferenceServer", _Viewer)
+    live_inference.run_server("ckpts", config_dir="pack", level_name="L0", source_db_path=tmp_path / "run.db")
+    assert binds == ["127.0.0.1"]
+
+
+def test_command_line_host_and_origins_are_explicit(monkeypatch) -> None:
+    """#111: the CLI defaults to loopback and the frontend dev origins; --host and --allow-origin widen them."""
+    launches: list[dict[str, object]] = []
+    monkeypatch.setattr(live_inference, "run_server", lambda *args, **kwargs: launches.append(kwargs))
+    required = ["--checkpoint-dir", "c", "--source-db", "d", "--config", "p", "--level", "L0"]
+
+    live_inference.main(required)
+    live_inference.main([*required, "--host", "0.0.0.0", "--allow-origin", "http://viewer.lan:5173", "--allow-origin", "https://x.y"])
+
+    assert [(launch["host"], launch["extra_origins"]) for launch in launches] == [
+        ("127.0.0.1", ()),
+        ("0.0.0.0", ("http://viewer.lan:5173", "https://x.y")),
+    ]
+
+
+def test_spawned_viewer_listens_on_the_host_it_is_given(monkeypatch, tmp_path: Path) -> None:
+    """#111: the unified server's viewer child binds the configured host, which defaults to loopback."""
+    from types import SimpleNamespace
+
+    import uvicorn
+
+    from townlet.demo import inference_worker, run_identity
+    from townlet.demo.unified_server import UnifiedServer
+
+    hosts: list[str] = []
+
+    class _Server:
+        def __init__(self, config: uvicorn.Config) -> None:
+            hosts.append(config.host)
+            self.started = False
+
+        async def serve(self) -> None:
+            return None
+
+    monkeypatch.setattr(uvicorn, "Server", _Server)
+    monkeypatch.setattr(run_identity, "read_training_run", lambda path: SimpleNamespace(world_roster=None, run_id="run"))
+    monkeypatch.setattr(live_inference, "LiveInferenceServer", lambda **kwargs: SimpleNamespace(app=object()))
+    with pytest.raises(RuntimeError, match="failed to start"):
+        inference_worker.serve_live_viewer(tmp_path, tmp_path, "L0", 1, 0, tmp_path / "run.db", "127.0.0.1", (), on_ready=print)
+    assert hosts == ["127.0.0.1"]
+
+    sessions: list[dict[str, object]] = []
+
+    class _Session:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            sessions.append(kwargs)
+
+        def start(self) -> None:
+            return None
+
+    monkeypatch.setattr("townlet.demo.unified_server.InferenceSession", _Session)
+    parameters = inspect.signature(UnifiedServer.__init__).parameters
+    assert parameters["inference_host"].default == "127.0.0.1"
+    assert parameters["inference_extra_origins"].default == ()
+    server = UnifiedServer.__new__(UnifiedServer)
+    server.checkpoint_dir, server.config_dir, server.metrics_db = tmp_path, tmp_path, tmp_path / "run.db"
+    server.level_name, server.total_episodes, server.inference_port = "L0", 1, 0
+    server.inference_host, server.inference_extra_origins = "127.0.0.1", ()
+    server._start_inference()
+    assert sessions == [{"host": "127.0.0.1", "extra_origins": ()}]
+
+
+@pytest.mark.asyncio
+async def test_cors_allows_only_listed_origins_without_credentials(live_server, tmp_path: Path, test_config_pack_path) -> None:
+    """#111: an unlisted origin gets no Access-Control-Allow-Origin; listed ones do, and credentials are never allowed."""
+    unlisted = await _http_headers(live_server.app, "GET", {"Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in unlisted
+    preflight = await _http_headers(live_server.app, "OPTIONS", {"Origin": "http://evil.example", "Access-Control-Request-Method": "GET"})
+    assert "access-control-allow-origin" not in preflight
+    for origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+        listed = await _http_headers(live_server.app, "GET", {"Origin": origin})
+        assert listed["access-control-allow-origin"] == origin
+        assert "access-control-allow-credentials" not in listed
+
+    widened = LiveInferenceServer(
+        source_run_id="viewer-test-run",
+        world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))),
+        checkpoint_dir=tmp_path,
+        config_dir=test_config_pack_path,
+        level_name="L0_0_minimal",
+        extra_origins=("http://viewer.lan:5173",),
+    )
+    added = await _http_headers(widened.app, "GET", {"Origin": "http://viewer.lan:5173"})
+    assert added["access-control-allow-origin"] == "http://viewer.lan:5173"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("origin", [None, "http://localhost:5173", "http://127.0.0.1:5173"])
+async def test_websocket_admits_listed_origins_and_non_browser_clients(live_server, origin) -> None:
+    """#111: a listed browser origin connects, and so does a client that sends no Origin (scripts, tests)."""
+    headers = () if origin is None else ((b"origin", origin.encode()),)
+    socket = _AsgiWebSocket(live_server.app, headers=headers)
+    await socket.connect()
+    assert (await socket.receive_json())["type"] == "connected"
+    await socket.close()
+
+
+@pytest.mark.asyncio
+async def test_websocket_refuses_an_unlisted_origin(live_server) -> None:
+    """#111: CORS does not cover the WebSocket, so the handshake itself refuses an unlisted browser origin."""
+    socket = _AsgiWebSocket(live_server.app, headers=((b"origin", b"http://evil.example"),))
+    answer = await socket.handshake()
+    assert answer["type"] == "websocket.close"
+    assert answer["code"] == 1008
+    assert not live_server.clients
+
+
+@pytest.mark.parametrize("origin", ["*", "http://viewer.lan:5173/", "viewer.lan", "http://a b"])
+def test_allowed_origins_must_be_explicit(origin: str) -> None:
+    from townlet.demo.viewer_access import viewer_origins
+
+    with pytest.raises(ValueError, match="explicit"):
+        viewer_origins((origin,))
+
+
+@pytest.mark.parametrize(
+    ("frame", "kind"),
+    [("[1, 2]", "an array"), ('"hi"', "a string"), ("3", "a number"), ("true", "a boolean"), ("null", "null")],
+)
+def test_non_object_payload_names_its_json_kind(frame: str, kind: str) -> None:
+    from townlet.demo.live_inference import WebSocketCommandError, parse_command
+
+    with pytest.raises(WebSocketCommandError, match=f"must be a JSON object, got {kind}\\.$"):
+        parse_command(frame)

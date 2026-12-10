@@ -31,7 +31,7 @@ def test_continuous_recording_round_trips_float32_coordinates(tmp_path, with_aff
     metadata = deserialize_metadata({**payload["metadata"], "substrate": substrate.describe(), "affordance_layout": layout})
     db_path = tmp_path / "demo.db"
     with DemoDatabase(db_path) as db:
-        recorder = EpisodeRecorder.for_scope(recording_config(), tmp_path, db, None, run_id="continuous", lane=0, locator_root=tmp_path)
+        recorder = EpisodeRecorder(recording_config(), tmp_path, db, None, run_id="continuous", lane=0, locator_root=tmp_path)
         try:
             recorder.begin_episode(7)
             for row in payload["steps"]:

@@ -39,8 +39,9 @@ _RECORDING = {
     "enabled": True,
     "output_dir": "recordings",
     "max_queue_size": 1000,
+    "lane": 0,
     "compression": "lz4",
-    "criteria": {"periodic": {"enabled": True, "interval": 1}},
+    "criteria": {"periodic": {"interval": 1}},
 }
 
 
@@ -123,7 +124,7 @@ def test_relocated_recording_keeps_both_sinks_playable_after_a_crash(tmp_path):
         **_RECORDING,
         "output_dir": "archive/new-sink",
         "compression": "none",
-        "criteria": {"periodic": {"enabled": True, "interval": 2}},
+        "criteria": {"periodic": {"interval": 2}},
     }
     _change_envelope(pack, recording=recording, output_subdir="resumed")
 

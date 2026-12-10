@@ -19,6 +19,7 @@ import shutil
 import stat
 import threading
 import time
+from collections.abc import Sequence
 from datetime import datetime
 from multiprocessing.process import BaseProcess
 from pathlib import Path
@@ -33,6 +34,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.inference_worker import InferenceSession
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
+from townlet.demo.viewer_access import LOOPBACK_HOST
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.stages import CompilationStage
@@ -63,6 +65,8 @@ class UnifiedServer:
         world_roster: WorldRosterDeclaration,
         metrics_db: Path | None = None,
         rewind_to_sequence: int | None = None,
+        inference_host: str = LOOPBACK_HOST,
+        inference_extra_origins: Sequence[str] = (),
     ):
         """
         Initialize unified server.
@@ -74,6 +78,8 @@ class UnifiedServer:
             inference_port: Port for inference WebSocket server
             world_roster: Explicit authored world identities in requested lane order.
             rewind_to_sequence: Discard later checkpoints and outputs before resuming.
+            inference_host: Interface the viewer listens on; loopback unless explicitly widened.
+            inference_extra_origins: Browser origins the viewer's CORS allows besides the frontend dev server's.
         """
         if not isinstance(world_roster, WorldRosterDeclaration):
             raise TypeError("UnifiedServer requires an explicit WorldRosterDeclaration")
@@ -104,6 +110,8 @@ class UnifiedServer:
         self.metrics_db = metrics_db
         self.rewind_to_sequence = rewind_to_sequence
         self.inference_port = inference_port
+        self.inference_host = inference_host
+        self.inference_extra_origins = tuple(inference_extra_origins)
 
         # Component handles (initialized in start())
         self.training_thread: threading.Thread | None = None
@@ -195,8 +203,8 @@ class UnifiedServer:
                 self._start_inference()
                 training_run = read_training_run(self.metrics_db)
                 tensorboard_dir = training_event_directory(self.metrics_db, run_id=training_run.run_id)
-                logger.info("Live viewer WebSocket: ws://localhost:%s/ws", self.inference_port)
-                logger.info("Frontend: cd frontend && npm run dev -- --host 0.0.0.0")
+                logger.info("Live viewer WebSocket: ws://%s:%s/ws", self.inference_host, self.inference_port)
+                logger.info("Frontend: cd frontend && npm run dev")
                 logger.info("Training metrics: tensorboard --logdir %s --bind_all", tensorboard_dir)
                 logger.info("Press Ctrl+C to stop gracefully")
 
@@ -405,7 +413,14 @@ class UnifiedServer:
         if self.checkpoint_dir is None or self.metrics_db is None:
             raise RuntimeError("Inference requires an admitted checkpoint directory and metrics run")
         session = InferenceSession(
-            self.checkpoint_dir, self.config_dir, self.level_name, self.total_episodes, self.inference_port, self.metrics_db
+            self.checkpoint_dir,
+            self.config_dir,
+            self.level_name,
+            self.total_episodes,
+            self.inference_port,
+            self.metrics_db,
+            host=self.inference_host,
+            extra_origins=self.inference_extra_origins,
         )
         # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
         self.inference_session = session

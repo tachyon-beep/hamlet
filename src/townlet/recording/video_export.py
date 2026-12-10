@@ -6,14 +6,61 @@ Uses EpisodeVideoRenderer for frame generation and ffmpeg for encoding.
 """
 
 import logging
+import math
 import subprocess
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 from townlet.recording.replay import ReplayManager
 from townlet.recording.video_renderer import EpisodeVideoRenderer
 
 logger = logging.getLogger(__name__)
+
+
+def playback_frame_rate(fps: int, speed: float) -> Fraction:
+    """The exact encoded frame rate: ``fps`` frames per second played ``speed`` times faster.
+
+    Both must be positive and finite; the rate is never truncated, so a slow-motion export
+    keeps its declared rate instead of collapsing to zero.
+    """
+    if type(fps) is not int or fps <= 0:
+        raise ValueError(f"fps must be a positive integer, got {fps!r}")
+    if type(speed) not in (int, float) or not math.isfinite(speed) or speed <= 0:
+        raise ValueError(f"speed must be a positive finite number, got {speed!r}")
+    return Fraction(fps) * Fraction(str(float(speed)))
+
+
+def ffmpeg_available() -> bool:
+    """Whether an ``ffmpeg`` executable answers ``-version``. Checked before any frame is rendered."""
+    try:
+        subprocess.run(["ffmpeg", "-version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    except subprocess.CalledProcessError, FileNotFoundError:
+        logger.error("ffmpeg not found. Please install ffmpeg.")
+        return False
+    return True
+
+
+def _report_unrecorded_lane(database_path: Path, *, run_id: str, lane: int) -> None:
+    """Name the run's recorded lanes when the requested one recorded nothing.
+
+    A run records one world, declared by ``run.envelope.recording.lane``; asking for another lane
+    finds nothing, and the refusal says which lanes do hold recordings.
+    """
+    from townlet.demo.database import read_scoped_recordings
+
+    try:
+        recorded = sorted({row["lane"] for row in read_scoped_recordings(Path(database_path), run_id=run_id, lane=None)})
+    except OSError, ValueError:
+        return  # The reader's own refusal has been reported.
+    if lane not in recorded:
+        logger.error(
+            "Run %r recorded no episodes of lane %d; it recorded lanes %s. A run records only the world declared "
+            "by run.envelope.recording.lane.",
+            run_id,
+            lane,
+            recorded,
+        )
 
 
 def export_episode_video(
@@ -43,9 +90,18 @@ def export_episode_video(
 
     Returns:
         True if export succeeded, False otherwise
+
+    Raises:
+        ValueError: ``fps`` or ``speed`` is not positive and finite (checked before any work).
     """
+    playback_frame_rate(fps, speed)
+    if not ffmpeg_available():
+        return False
     replay = ReplayManager(Path(database_path), Path(recordings_base_dir), run_id=run_id, lane=lane)
-    return _export_replay(replay, episode_id, Path(output_path), fps=fps, speed=speed, dpi=dpi, style=style)
+    exported = _export_replay(replay, episode_id, Path(output_path), fps=fps, speed=speed, dpi=dpi, style=style)
+    if not exported:
+        _report_unrecorded_lane(Path(database_path), run_id=run_id, lane=lane)
+    return exported
 
 
 def _export_replay(
@@ -123,8 +179,8 @@ def _export_replay(
             return False
 
 
-def _encode_video_ffmpeg(frames_dir: Path, output_path: Path, fps: int = 30, speed: float = 1.0) -> bool:
-    """Encode frames to MP4 using ffmpeg.
+def _encode_video_ffmpeg(frames_dir: Path, output_path: Path, *, fps: int, speed: float) -> bool:
+    """Encode frames to MP4 using ffmpeg; callers check ``ffmpeg_available()`` before rendering.
 
     Args:
         frames_dir: Directory containing frame_*.png files
@@ -135,20 +191,8 @@ def _encode_video_ffmpeg(frames_dir: Path, output_path: Path, fps: int = 30, spe
     Returns:
         True if encoding succeeded
     """
-    # Check ffmpeg availability
-    try:
-        subprocess.run(
-            ["ffmpeg", "-version"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=True,
-        )
-    except subprocess.CalledProcessError, FileNotFoundError:
-        logger.error("ffmpeg not found. Please install ffmpeg.")
-        return False
-
-    # Adjust FPS for speed
-    effective_fps = int(fps * speed)
+    rate = playback_frame_rate(fps, speed)
+    effective_fps = str(rate.numerator) if rate.denominator == 1 else f"{rate.numerator}/{rate.denominator}"
 
     # Build ffmpeg command
     # Use h264 codec with high quality settings suitable for YouTube
@@ -156,7 +200,7 @@ def _encode_video_ffmpeg(frames_dir: Path, output_path: Path, fps: int = 30, spe
         "ffmpeg",
         "-y",  # Overwrite output file
         "-framerate",
-        str(effective_fps),
+        effective_fps,
         "-pattern_type",
         "glob",
         "-i",
@@ -215,7 +259,13 @@ def batch_export_videos(
 
     Returns:
         Number of successfully exported videos
+
+    Raises:
+        ValueError: ``fps`` or ``speed`` is not positive and finite (checked before any work).
     """
+    playback_frame_rate(fps, speed)
+    if not ffmpeg_available():
+        return 0
     replay = ReplayManager(Path(database_path), Path(recordings_base_dir), run_id=run_id, lane=lane)
     output_dir = Path(output_dir)
     try:
@@ -223,6 +273,8 @@ def batch_export_videos(
     except (OSError, ValueError) as exc:
         logger.error("Could not list recordings for video export: %s", exc)
         return 0
+    if not recordings:
+        _report_unrecorded_lane(Path(database_path), run_id=run_id, lane=lane)
     output_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Found %s episodes to export", len(recordings))
     success_count = 0

@@ -12,20 +12,6 @@ if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledUniverse
 
 
-# Valid VFS variable types for VariableDef.
-_VALID_VFS_TYPES = frozenset({"scalar", "bool", "tensor1d", "tensor2d", "tensor3d", "tensorNd", "agent_ref", "item_ref"})
-
-
-def _normalize_vfs_type(raw_type: str, var_id: str) -> str:
-    """Normalize VFS variable type to canonical form."""
-    if raw_type in ("int", "float"):
-        return "scalar"
-    if raw_type in _VALID_VFS_TYPES:
-        return raw_type
-
-    raise ValueError(f"Unsupported VFS variable type '{raw_type}' for variable '{var_id}'. " f"Valid types: {sorted(_VALID_VFS_TYPES)}")
-
-
 def _resolve_deployable_affordances(
     all_affordance_names: list[str],
     enabled_affordances: list[str] | None,

@@ -49,7 +49,6 @@ def test_runner_stops_before_partial_vector_step(tmp_path: Path) -> None:
     assert runner.current_episode == 0
     with closing(sqlite3.connect(runner.db_path)) as connection:
         assert connection.execute("SELECT COUNT(*) FROM episodes").fetchone()[0] == 0
-        assert connection.execute("SELECT COUNT(*) FROM episode_recordings").fetchone()[0] == 0
     assert runner.population is not None
     assert all(outcome is None for outcome in runner.population.episode_completions)
 

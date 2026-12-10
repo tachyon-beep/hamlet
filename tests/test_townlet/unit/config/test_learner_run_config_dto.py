@@ -52,8 +52,8 @@ class TestSplitConfigLoading:
 class TestRecordingConfigValidation:
     """Recording criteria declare only what the recorder executes."""
 
-    SETTINGS = {"output_dir": "recordings", "max_queue_size": 1000, "compression": "lz4"}
-    PERIODIC = {"periodic": {"enabled": True, "interval": 5}}
+    SETTINGS = {"output_dir": "recordings", "max_queue_size": 1000, "compression": "lz4", "lane": 0}
+    PERIODIC = {"periodic": {"interval": 5}}
 
     @pytest.mark.parametrize("output_dir", [".checkpoint-recordings", "recordings/.hidden", "/abs/recordings", "../outside", "a/../b"])
     def test_recording_output_dir_must_be_a_plain_relative_path(self, output_dir):
@@ -64,7 +64,7 @@ class TestRecordingConfigValidation:
     def test_periodic_criteria_parse_typed(self):
         config = RecordingConfig.model_validate({**self.SETTINGS, "enabled": True, "criteria": self.PERIODIC})
         assert config.criteria is not None
-        assert config.criteria.periodic.enabled is True and config.criteria.periodic.interval == 5
+        assert config.criteria.periodic.interval == 5
 
     @pytest.mark.parametrize(
         "criteria,needle",
@@ -72,19 +72,43 @@ class TestRecordingConfigValidation:
             ({**PERIODIC, "stage_transitions": {"enabled": True}}, "stage_transitions"),
             ({**PERIODIC, "performance": {"enabled": True}}, "performance"),
             ({**PERIODIC, "stage_boundaries": {"enabled": True}}, "stage_boundaries"),
-            ({"periodic": {"enabled": True, "interval": 5, "intervall": 3}}, "intervall"),
-            ({"periodic": {"enabled": True}}, "interval"),
-            ({"periodic": {"interval": 5}}, "enabled"),
+            ({"periodic": {"interval": 5, "intervall": 3}}, "intervall"),
+            ({"periodic": {}}, "interval"),
             ({}, "periodic"),
-            ({"periodic": {"enabled": True, "interval": 0}}, "interval"),
-            ({"periodic": {"enabled": True, "interval": True}}, "interval"),
-            ({"periodic": {"enabled": True, "interval": 5.0}}, "interval"),
-            ({"periodic": {"enabled": 1, "interval": 5}}, "enabled"),
+            ({"periodic": {"interval": 0}}, "interval"),
+            ({"periodic": {"interval": True}}, "interval"),
+            ({"periodic": {"interval": 5.0}}, "interval"),
+            # Enabling the recorder is the only switch: a criterion cannot be switched off (#98).
+            ({"periodic": {"enabled": False, "interval": 1}}, "enabled"),
+            ({"periodic": {"enabled": True, "interval": 1}}, "enabled"),
         ],
     )
     def test_unexecuted_or_malformed_criteria_refuse(self, criteria, needle):
         with pytest.raises(ValidationError, match=needle):
             RecordingConfig.model_validate({**self.SETTINGS, "enabled": True, "criteria": criteria})
+
+    def test_recorded_lane_is_required(self):
+        """Which world is recorded is declared, never implied (#107)."""
+        settings = {key: value for key, value in self.SETTINGS.items() if key != "lane"}
+        with pytest.raises(ValidationError, match="lane"):
+            RecordingConfig.model_validate({**settings, "enabled": True, "criteria": self.PERIODIC})
+
+    @pytest.mark.parametrize("lane", [-1, True, 1.0, "1"])
+    def test_recorded_lane_is_a_nonnegative_integer(self, lane):
+        with pytest.raises(ValidationError, match="lane"):
+            RecordingConfig.model_validate({**self.SETTINGS, "lane": lane, "enabled": True, "criteria": self.PERIODIC})
+
+    @pytest.mark.parametrize(("lane", "valid"), [(0, True), (7, True), (8, False), (100, False)])
+    def test_recorded_lane_must_be_a_world_of_the_run(self, lane, valid):
+        """L0_test declares eight worlds: lanes 0..7 exist, lane 8 does not."""
+        data = run_dto(LEVEL).model_dump()
+        assert data["identity"]["worlds"] == 8
+        data["envelope"]["recording"] = {**self.SETTINGS, "lane": lane, "enabled": True, "criteria": self.PERIODIC}
+        if valid:
+            assert RunConfig.model_validate(data).envelope.recording.lane == lane
+        else:
+            with pytest.raises(ValidationError, match=r"recording.lane 8|recording.lane 100"):
+                RunConfig.model_validate(data)
 
     def test_enabled_recording_requires_criteria(self):
         with pytest.raises(ValidationError, match="recording.criteria is required"):

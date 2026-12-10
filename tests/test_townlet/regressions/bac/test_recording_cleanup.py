@@ -32,8 +32,9 @@ def _configure_recording(data):
         "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
+        "lane": 0,
         "compression": "lz4",
-        "criteria": {"periodic": {"enabled": True, "interval": 1}},
+        "criteria": {"periodic": {"interval": 1}},
     }
 
 

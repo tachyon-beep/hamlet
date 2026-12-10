@@ -75,23 +75,19 @@ class RecordingReceipt:
 
 
 class RecordingDrainError(RuntimeError):
-    """Retain all resolutions, actual failures and honest unbound sequences.
+    """Retain all resolutions and actual failures.
 
     ``receipts`` contains failed tickets; ``resolved_receipts`` also retains
-    successful tickets from the same closed admission set. Provisional legacy
-    frames have no episode identity until their real end marker arrives.
+    successful tickets from the same closed admission set.
     """
 
-    def __init__(self, run_id, receipts, errors, unbound_sequences):
+    def __init__(self, run_id, receipts, errors):
         self._run_id = run_id
         self._resolved_receipts = tuple(receipts)
         self._receipts = tuple(receipt for receipt in receipts if receipt.status == "failed")
         self._errors = tuple(errors)
-        self._unbound_sequences = tuple(unbound_sequences)
         identities = "; ".join(f"{receipt.ticket}: {receipt.path}: {receipt.error}" for receipt in self._receipts)
-        super().__init__(
-            f"Recording drain failed for run {run_id!r}; {identities}; unbound sequences={self._unbound_sequences}; {self._errors}"
-        )
+        super().__init__(f"Recording drain failed for run {run_id!r}; {identities}; {self._errors}")
 
     @property
     def run_id(self):
@@ -108,7 +104,3 @@ class RecordingDrainError(RuntimeError):
     @property
     def errors(self):
         return self._errors
-
-    @property
-    def unbound_sequences(self):
-        return self._unbound_sequences

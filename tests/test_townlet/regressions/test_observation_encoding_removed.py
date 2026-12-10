@@ -29,9 +29,6 @@ from townlet.substrate.gridnd import GridNDSubstrate
             GridConfig,
             {
                 "topology": "square",
-                "width": 8,
-                "height": 8,
-                "boundary": "clamp",
                 "distance_metric": "manhattan",
                 "diagonals": False,
             },
@@ -39,8 +36,7 @@ from townlet.substrate.gridnd import GridNDSubstrate
         (
             GridNDConfig,
             {
-                "dimension_sizes": [4, 4, 4, 4],
-                "boundary": "clamp",
+                "rank": 4,
                 "distance_metric": "manhattan",
                 "topology": "hypercube",
             },
@@ -49,8 +45,6 @@ from townlet.substrate.gridnd import GridNDSubstrate
             ContinuousConfig,
             {
                 "dimensions": 2,
-                "bounds": [(0.0, 10.0), (0.0, 20.0)],
-                "boundary": "clamp",
                 "movement_delta": 0.5,
                 "interaction_radius": 1.0,
                 "distance_metric": "euclidean",
@@ -60,8 +54,14 @@ from townlet.substrate.gridnd import GridNDSubstrate
     ],
 )
 def test_observation_encoding_is_rejected_by_stratum_dtos(config_type: type[BaseModel], fields: dict[str, Any]) -> None:
-    with pytest.raises(ValidationError):
+    # The baseline is a complete, valid kind-of-space block, so the only thing the added key
+    # can be refused for is itself.
+    config_type.model_validate(fields)
+
+    with pytest.raises(ValidationError) as excinfo:
         config_type.model_validate({**fields, "observation_encoding": "absolute"})
+
+    assert [(error["type"], error["loc"]) for error in excinfo.value.errors()] == [("extra_forbidden", ("observation_encoding",))]
 
 
 @pytest.mark.parametrize(

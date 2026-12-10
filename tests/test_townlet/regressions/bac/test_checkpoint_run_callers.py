@@ -111,7 +111,7 @@ def test_selected_run_training_restart_publication_and_viewer(tmp_path, monkeypa
     monkeypatch.setattr(uvicorn.Server, "serve", serve_without_socket)
     selected_bytes = run_identity_path(selected_db).read_bytes()
     ready = []
-    serve_live_viewer(root, pack, "L0_0_minimal", 2, 8766, selected_db, on_ready=ready.append)
+    serve_live_viewer(root, pack, "L0_0_minimal", 2, 8766, selected_db, "127.0.0.1", (), on_ready=ready.append)
     assert ready == [8766]
     assert selected_paths == [resumed_ref.path]
     assert run_identity_path(selected_db).read_bytes() == selected_bytes

@@ -90,8 +90,9 @@ def test_ordinary_runner_shutdown_persists_accepted_episode(
             "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 100,
+            "lane": 0,
             "compression": "lz4",
-            "criteria": {"periodic": {"enabled": True, "interval": 1}},
+            "criteria": {"periodic": {"interval": 1}},
         }
 
     config_dir = config_pack_factory(modifier=configure)

@@ -5,7 +5,7 @@ to achieve 70%+ coverage without requiring FFmpeg installation.
 
 Test Coverage:
 - export_episode_video() success and error paths
-- _encode_video_ffmpeg() with subprocess mocking
+- _encode_video_ffmpeg() and ffmpeg_available() with subprocess mocking
 - batch_export_videos() filtering and iteration
 - Grid size auto-detection logic
 - Error handling for missing dependencies
@@ -13,6 +13,7 @@ Test Coverage:
 
 import sqlite3
 import subprocess
+import sys
 from unittest.mock import MagicMock, Mock, patch
 
 import lz4.frame
@@ -21,6 +22,15 @@ import numpy as np
 import pytest
 
 from tests.test_townlet.utils.builders import make_recording_grid
+
+
+@pytest.fixture(autouse=True)
+def ffmpeg_present(monkeypatch):
+    """This box need not have ffmpeg: exports see it as present unless a test says otherwise."""
+    from townlet.recording import video_export
+
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True, raising=False)
+
 
 # =============================================================================
 # EXPORT_EPISODE_VIDEO TESTS
@@ -315,22 +325,15 @@ class TestEncodeVideoFFmpeg:
         frames_dir = temp_test_dir / "frames"
         frames_dir.mkdir()
         output_path = temp_test_dir / "output.mp4"
-
-        # Mock ffmpeg availability check (success)
-        # Mock ffmpeg encoding (success)
-        mock_run.side_effect = [
-            Mock(returncode=0),  # Version check
-            Mock(returncode=0),  # Encoding
-        ]
+        mock_run.return_value = Mock(returncode=0)
 
         result = _encode_video_ffmpeg(frames_dir, output_path, fps=30, speed=1.0)
 
         assert result is True
-        assert mock_run.call_count == 2
+        assert mock_run.call_count == 1, "Availability is checked before rendering, not again by the encoder"
 
         # Verify ffmpeg command structure
-        encoding_call = mock_run.call_args_list[1]
-        cmd = encoding_call[0][0]
+        cmd = mock_run.call_args_list[0][0][0]
         assert "ffmpeg" in cmd
         assert "-framerate" in cmd
         assert "30" in cmd
@@ -338,88 +341,171 @@ class TestEncodeVideoFFmpeg:
         assert "libx264" in cmd
 
     @patch("townlet.recording.video_export.subprocess.run")
-    def test_encode_ffmpeg_not_found(self, mock_run, temp_test_dir):
-        """Should return False when ffmpeg is not installed."""
-        from townlet.recording.video_export import _encode_video_ffmpeg
-
-        # Mock ffmpeg not found
-        mock_run.side_effect = FileNotFoundError("ffmpeg not found")
-
-        result = _encode_video_ffmpeg(temp_test_dir / "frames", temp_test_dir / "output.mp4")
-
-        assert result is False
-
-    @patch("townlet.recording.video_export.subprocess.run")
-    def test_encode_ffmpeg_version_check_failed(self, mock_run, temp_test_dir):
-        """Should return False when ffmpeg version check fails."""
-        from townlet.recording.video_export import _encode_video_ffmpeg
-
-        # Mock ffmpeg version check failure
-        mock_run.side_effect = subprocess.CalledProcessError(1, "ffmpeg")
-
-        result = _encode_video_ffmpeg(temp_test_dir / "frames", temp_test_dir / "output.mp4")
-
-        assert result is False
-
-    @patch("townlet.recording.video_export.subprocess.run")
     def test_encode_ffmpeg_encoding_failed(self, mock_run, temp_test_dir):
         """Should return False when ffmpeg encoding fails."""
         from townlet.recording.video_export import _encode_video_ffmpeg
 
-        # Mock version check success, encoding failure
-        mock_run.side_effect = [
-            Mock(returncode=0),  # Version check
-            subprocess.CalledProcessError(1, "ffmpeg", stderr="Encoding error"),
-        ]
+        mock_run.side_effect = subprocess.CalledProcessError(1, "ffmpeg", stderr="Encoding error")
 
-        result = _encode_video_ffmpeg(temp_test_dir / "frames", temp_test_dir / "output.mp4")
+        result = _encode_video_ffmpeg(temp_test_dir / "frames", temp_test_dir / "output.mp4", fps=30, speed=1.0)
 
         assert result is False
 
+    @pytest.mark.parametrize(
+        ("fps", "speed", "rate"),
+        [(30, 2.0, "60"), (60, 1.0, "60"), (30, 0.25, "15/2"), (1, 0.1, "1/10"), (24, 1.5, "36")],
+    )
     @patch("townlet.recording.video_export.subprocess.run")
-    def test_encode_speed_adjustment(self, mock_run, temp_test_dir):
-        """Should adjust FPS based on speed multiplier."""
+    def test_encode_passes_the_exact_playback_rate(self, mock_run, temp_test_dir, fps, speed, rate):
+        """The rate is fps x speed, exact: never truncated to an integer (0.25 x 30 is 7.5, not 7)."""
         from townlet.recording.video_export import _encode_video_ffmpeg
 
-        mock_run.side_effect = [
-            Mock(returncode=0),  # Version check
-            Mock(returncode=0),  # Encoding
-        ]
+        mock_run.return_value = Mock(returncode=0)
+        _encode_video_ffmpeg(temp_test_dir / "frames", temp_test_dir / "output.mp4", fps=fps, speed=speed)
 
-        _encode_video_ffmpeg(
-            temp_test_dir / "frames",
-            temp_test_dir / "output.mp4",
-            fps=30,
-            speed=2.0,  # 2x speed
-        )
+        cmd = mock_run.call_args_list[0][0][0]
+        assert cmd[cmd.index("-framerate") + 1] == rate
 
-        # Verify effective FPS = 30 * 2.0 = 60
-        encoding_call = mock_run.call_args_list[1]
-        cmd = encoding_call[0][0]
-        framerate_idx = cmd.index("-framerate")
-        assert cmd[framerate_idx + 1] == "60"
+
+class TestFFmpegAvailability:
+    """ffmpeg_available() is the one availability check."""
+
+    @pytest.fixture(autouse=True)
+    def ffmpeg_present(self):
+        """Exercise the real check (overrides the module's always-present fixture)."""
+
+    @pytest.mark.parametrize("failure", [FileNotFoundError("ffmpeg not found"), subprocess.CalledProcessError(1, "ffmpeg")])
+    @patch("townlet.recording.video_export.subprocess.run")
+    def test_missing_or_broken_ffmpeg_is_unavailable(self, mock_run, failure):
+        from townlet.recording.video_export import ffmpeg_available
+
+        mock_run.side_effect = failure
+        assert ffmpeg_available() is False
 
     @patch("townlet.recording.video_export.subprocess.run")
-    def test_encode_custom_fps(self, mock_run, temp_test_dir):
-        """Should use custom FPS value."""
-        from townlet.recording.video_export import _encode_video_ffmpeg
+    def test_answering_ffmpeg_is_available(self, mock_run):
+        from townlet.recording.video_export import ffmpeg_available
 
-        mock_run.side_effect = [
-            Mock(returncode=0),
-            Mock(returncode=0),
-        ]
+        mock_run.return_value = Mock(returncode=0)
+        assert ffmpeg_available() is True
+        assert mock_run.call_args[0][0] == ["ffmpeg", "-version"]
 
-        _encode_video_ffmpeg(
-            temp_test_dir / "frames",
-            temp_test_dir / "output.mp4",
-            fps=60,  # Custom FPS
-            speed=1.0,
-        )
 
-        encoding_call = mock_run.call_args_list[1]
-        cmd = encoding_call[0][0]
-        framerate_idx = cmd.index("-framerate")
-        assert cmd[framerate_idx + 1] == "60"
+class TestExportPreconditions:
+    """Missing ffmpeg and invalid rates refuse before any recording is read or frame rendered (#104)."""
+
+    @pytest.mark.parametrize("batch", [False, True])
+    def test_missing_ffmpeg_refuses_before_reading_or_rendering(self, monkeypatch, temp_test_dir, batch):
+        from townlet.recording import video_export
+
+        reader, renderer = Mock(), Mock()
+        monkeypatch.setattr(video_export, "ffmpeg_available", Mock(return_value=False), raising=False)
+        monkeypatch.setattr(video_export, "ReplayManager", reader)
+        monkeypatch.setattr(video_export, "EpisodeVideoRenderer", renderer)
+        if batch:
+            result = video_export.batch_export_videos(
+                temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "videos", run_id="replay-test", lane=0
+            )
+            assert result == 0
+            assert not (temp_test_dir / "videos").exists()
+        else:
+            result = video_export.export_episode_video(
+                1, temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "video.mp4", run_id="replay-test", lane=0
+            )
+            assert result is False
+        reader.assert_not_called()
+        renderer.assert_not_called()
+        video_export.ffmpeg_available.assert_called_once_with()
+
+    def test_batch_checks_ffmpeg_once_not_per_episode(self, monkeypatch, temp_test_dir):
+        from townlet.recording import video_export
+
+        available = Mock(return_value=True)
+        reader = Mock()
+        reader.return_value.list_recordings.return_value = [{"episode_id": 2}, {"episode_id": 1}]
+        monkeypatch.setattr(video_export, "ffmpeg_available", available, raising=False)
+        monkeypatch.setattr(video_export, "ReplayManager", reader)
+        monkeypatch.setattr(video_export, "_export_replay", Mock(return_value=True))
+        assert video_export.batch_export_videos(temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "v", run_id="r", lane=0) == 2
+        available.assert_called_once_with()
+
+    @pytest.mark.parametrize(
+        ("fps", "speed"), [(0, 1.0), (-30, 1.0), (30, 0.0), (30, -1.0), (30, float("nan")), (30, float("inf")), (30.0, 1.0), (True, 1.0)]
+    )
+    @pytest.mark.parametrize("batch", [False, True])
+    def test_invalid_rate_refuses_before_any_work(self, monkeypatch, temp_test_dir, fps, speed, batch):
+        from townlet.recording import video_export
+
+        available, reader = Mock(return_value=True), Mock()
+        monkeypatch.setattr(video_export, "ffmpeg_available", available, raising=False)
+        monkeypatch.setattr(video_export, "ReplayManager", reader)
+        with pytest.raises(ValueError, match="fps|speed"):
+            if batch:
+                video_export.batch_export_videos(
+                    temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "v", fps=fps, speed=speed, run_id="r", lane=0
+                )
+            else:
+                video_export.export_episode_video(
+                    1, temp_test_dir / "demo.db", temp_test_dir, temp_test_dir / "o.mp4", fps=fps, speed=speed, run_id="r", lane=0
+                )
+        available.assert_not_called()
+        reader.assert_not_called()
+
+
+class TestCommandLine:
+    """The CLI configures logging in main, from --verbose, and validates rates in argparse (#104)."""
+
+    @staticmethod
+    def _argv(command, tmp_path, *extra):
+        common = ["--run-id", "r", "--lane", "0", "--database", str(tmp_path / "demo.db"), "--recordings", str(tmp_path)]
+        if command == "export":
+            return ["export", "1", *common, "--output", str(tmp_path / "o.mp4"), *extra]
+        return ["batch", *common, "--output-dir", str(tmp_path / "videos"), *extra]
+
+    def test_importing_the_cli_configures_no_logging(self):
+        import importlib
+        import logging
+
+        import townlet.recording.__main__ as cli
+
+        root = logging.getLogger()
+        handlers, level = list(root.handlers), root.level
+        importlib.reload(cli)
+        assert list(root.handlers) == handlers and root.level == level
+
+    @pytest.mark.parametrize("command", ["export", "batch"])
+    @pytest.mark.parametrize("verbose", [False, True])
+    def test_verbose_sets_the_root_level(self, monkeypatch, tmp_path, command, verbose):
+        import logging
+
+        from townlet.recording import __main__ as cli
+
+        monkeypatch.setattr(cli, "export_episode_video", Mock(return_value=False))
+        monkeypatch.setattr(cli, "batch_export_videos", Mock(return_value=0))
+        root = logging.getLogger()
+        saved = list(root.handlers), root.level
+        try:
+            monkeypatch.setattr(sys, "argv", ["townlet.recording", *self._argv(command, tmp_path, *(["--verbose"] if verbose else []))])
+            assert cli.main() == 1
+            assert root.level == (logging.INFO if verbose else logging.WARNING)
+        finally:
+            root.handlers[:] = saved[0]
+            root.setLevel(saved[1])
+
+    @pytest.mark.parametrize("command", ["export", "batch"])
+    @pytest.mark.parametrize("flag", [("--fps", "0"), ("--fps", "-5"), ("--speed", "0"), ("--speed", "-1"), ("--speed", "nan")])
+    def test_invalid_rates_are_refused_by_the_parser(self, monkeypatch, tmp_path, command, flag):
+        from townlet.recording import __main__ as cli
+
+        export, batch = Mock(), Mock()
+        monkeypatch.setattr(cli, "export_episode_video", export)
+        monkeypatch.setattr(cli, "batch_export_videos", batch)
+        with pytest.raises(SystemExit) as exited:
+            monkeypatch.setattr(sys, "argv", ["townlet.recording", *self._argv(command, tmp_path, *flag)])
+            cli.main()
+        assert exited.value.code == 2
+        export.assert_not_called()
+        batch.assert_not_called()
 
 
 # =============================================================================

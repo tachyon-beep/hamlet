@@ -48,20 +48,28 @@ python -m townlet.recording export <episode_id> \
   [--fps 30] \
   [--speed 1.0] \
   [--dpi 100] \
-  [--style dark]
+  [--style dark] \
+  [--verbose]
 ```
 
 **Arguments**:
 
 - `episode_id`: Episode ID to export (required)
 - `--database`: Path to demo database (required)
-- `--run-id` and `--lane`: Scope of the indexed recording (both required)
+- `--run-id` and `--lane`: Scope of the indexed recording (both required). A run records one
+  world, the one its `run.envelope.recording.lane` declares; asking for another lane refuses and
+  names the lanes the run did record.
 - `--recordings`: Checkpoint run namespace for DemoRunner recordings (required)
 - `--output`: Output MP4 file path (required)
-- `--fps`: Frames per second (default: 30)
-- `--speed`: Playback speed multiplier (default: 1.0, 2.0 = 2x speed)
+- `--fps`: Frames per second, a positive integer (default: 30)
+- `--speed`: Playback speed multiplier, positive and finite (default: 1.0, 2.0 = 2x speed). The encoded
+  rate is exactly `fps × speed` (30 × 0.25 encodes at 7.5 FPS); an invalid value is refused before
+  anything is rendered.
 - `--dpi`: Rendering DPI (100 = 1600×900, 150 = 2400×1350, default: 100)
 - `--style`: Visual style - "dark" or "light" (default: dark)
+- `--verbose` / `-v`: Log progress; by default only warnings and errors are logged
+
+Both commands check that `ffmpeg` is installed before reading a recording or rendering a frame.
 
 ### Batch Export
 
@@ -389,8 +397,8 @@ run:
       compression: lz4
       criteria:
         periodic:
-          enabled: true
           interval: 100
+      lane: 0  # the world of the batch to record
 ```
 
 ### 2. Batch Export After Training

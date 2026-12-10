@@ -5,8 +5,9 @@ Provides step-by-step visualization at human-watchable speed.
 """
 
 import asyncio
+import json
 import logging
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +25,7 @@ from townlet.curriculum.factory import build_curriculum
 from townlet.demo.evaluation_view import DecisionStream, EvaluationRunView, ServingCuriosity, configure_policy, resolve_evaluation_view
 from townlet.demo.presentation import build_meter_metadata, presentation_payload
 from townlet.demo.run_identity import read_training_run
+from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST, viewer_origins
 from townlet.device import process_device
 from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
 from townlet.environment.vectorized_env import WorldReceiptIssuer
@@ -52,6 +54,41 @@ logger = logging.getLogger(__name__)
 LIVE_INFERENCE_SCHEMA_VERSION = "2.0.0"
 _REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping")
 _REWARD_COMPONENTS = (*_REWARD_CONTRIBUTORS, "composition")
+
+
+class WebSocketCommandError(ValueError):
+    """A client message the command protocol cannot accept.
+
+    The endpoint answers it with an ``error`` frame naming the command and keeps the connection.
+    """
+
+    def __init__(self, command: object, message: str):
+        super().__init__(message)
+        self.command = command
+
+
+def _json_kind(value: object) -> str:
+    """Name a decoded JSON value by its JSON kind, as a client would write it."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "a boolean"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, str):
+        return "a string"
+    return "an array"
+
+
+def parse_command(text: str) -> dict[str, Any]:
+    """Decode one client frame into a command object, refusing anything that is not a JSON object."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise WebSocketCommandError(None, f"WebSocket payload is not JSON: {error}") from None
+    if not isinstance(data, dict):
+        raise WebSocketCommandError(None, f"WebSocket payload must be a JSON object, got {_json_kind(data)}.")
+    return data
 
 
 @dataclass(slots=True)
@@ -102,6 +139,7 @@ class LiveInferenceServer:
         source_run_id: str,
         viewer_overrides: Mapping[str, object] | None = None,
         source_db_path: Path | str | None = None,
+        extra_origins: Sequence[str] = (),
     ):
         """Initialize live inference server.
 
@@ -115,7 +153,9 @@ class LiveInferenceServer:
             config_dir: Optional config pack directory
             db_path: Optional database path for replay mode
             recordings_dir: Optional recordings directory for replay mode
+            extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
         """
+        self.allowed_origins = viewer_origins(extra_origins)
         if not isinstance(world_roster, WorldRosterDeclaration):
             raise ValueError("live inference requires an explicit world roster")
         self.world_roster = world_roster
@@ -187,10 +227,6 @@ class LiveInferenceServer:
             self.replay_manager = ReplayManager(Path(db_path), Path(recordings_dir), run_id=self.source_run_id, lane=0)
             logger.info(f"Replay mode initialized: db={db_path}, recordings={recordings_dir}")
 
-        # Q-value logging (auto-closed via shutdown / destructor)
-        self._qvalue_log_path = Path("qvalues_inference.log")
-        self._qvalue_log_file = self._open_qvalue_log()
-
         @asynccontextmanager
         async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await self.startup()
@@ -202,11 +238,10 @@ class LiveInferenceServer:
         # FastAPI app
         self.app = FastAPI(title="Hamlet Live Inference Server", lifespan=lifespan)
 
-        # Enable CORS for frontend
+        # CORS for the frontend: only listed origins, and no credentials.
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=["*"],
-            allow_credentials=True,
+            allow_origins=list(self.allowed_origins),
             allow_methods=["*"],
             allow_headers=["*"],
         )
@@ -261,31 +296,6 @@ class LiveInferenceServer:
         """Cleanup on shutdown."""
         self.is_running = False
         logger.info("Live inference server shut down")
-        self._close_qvalue_log()
-
-    def __del__(self):
-        """Best-effort cleanup when GC collects the server."""
-        try:
-            self._close_qvalue_log()
-        except Exception:
-            # Destructors must never raise; loggers may already be torn down
-            pass
-
-    def _open_qvalue_log(self):
-        """Open Q-value log file with line buffering."""
-        try:
-            return self._qvalue_log_path.open("w", buffering=1)
-        except OSError as exc:
-            logger.warning(f"Unable to open Q-value log at {self._qvalue_log_path}: {exc}")
-            return None
-
-    def _close_qvalue_log(self):
-        """Close Q-value log if open."""
-        if self._qvalue_log_file:
-            try:
-                self._qvalue_log_file.close()
-            finally:
-                self._qvalue_log_file = None
 
     def _initialize_components(self):
         """Initialize environment and agent components."""
@@ -496,7 +506,17 @@ class LiveInferenceServer:
         }
 
     async def websocket_endpoint(self, websocket: WebSocket):
-        """WebSocket endpoint for client connections."""
+        """WebSocket endpoint for client connections.
+
+        CORS does not cover the WebSocket handshake, so the origin list is enforced here too: a
+        browser page from an unlisted origin is refused before accept (close code 1008). A client
+        that sends no ``Origin`` header is not a browser page (scripts, tests) and is admitted.
+        """
+        origin = websocket.headers.get("origin")
+        if origin is not None and origin not in self.allowed_origins:
+            logger.warning("Refused WebSocket connection from unlisted origin %r", origin)
+            await websocket.close(code=1008)
+            return
         await websocket.accept()
         self.clients.add(websocket)
         logger.info(f"Client connected. Total clients: {len(self.clients)}")
@@ -513,7 +533,7 @@ class LiveInferenceServer:
                 "type": "connected",
                 "message": "Connected to live inference server",
                 "available_models": [],
-                "mode": "inference",
+                "mode": self.mode,
                 "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
                 "checkpoint_episode": self.current_checkpoint_episode,
                 "total_episodes": self.total_episodes,
@@ -529,8 +549,11 @@ class LiveInferenceServer:
         try:
             # Handle incoming commands
             while True:
-                data = await websocket.receive_json()
-                await self._handle_command(websocket, data)
+                text = await websocket.receive_text()
+                try:
+                    await self._handle_command(websocket, parse_command(text))
+                except WebSocketCommandError as error:
+                    await websocket.send_json({"type": "error", "command": error.command, "message": str(error)})
         except WebSocketDisconnect:
             logger.info("Client disconnected")
         except Exception as e:
@@ -543,7 +566,7 @@ class LiveInferenceServer:
         """Handle incoming WebSocket commands."""
         command = data.get("command")
         if not isinstance(command, str) or not command:
-            raise ValueError("WebSocket payload requires a non-empty string 'command' field.")
+            raise WebSocketCommandError(command, "WebSocket payload requires a non-empty string 'command' field.")
 
         # Replay mode commands
         if command == "load_replay":
@@ -597,13 +620,15 @@ class LiveInferenceServer:
                 logger.info("Reset episode counter")
 
         elif command == "refresh_checkpoint":
-            # Manually check for and load new checkpoint
+            # Load the latest checkpoint if it changed; either way, this returns the server to live inference.
             logger.info("Manual checkpoint refresh requested")
             checkpoint_loaded = await self._check_and_load_checkpoint()
             if checkpoint_loaded:
                 logger.info("New checkpoint loaded")
             else:
                 logger.info("No new checkpoint available")
+            if self.mode == "replay":
+                await self._leave_replay()
 
         elif command == "toggle_auto_checkpoint":
             # Toggle auto checkpoint mode
@@ -619,12 +644,28 @@ class LiveInferenceServer:
             # speed 10.0 = 0.02s delay (50 steps/sec)
             speed = data.get("speed")
             if isinstance(speed, bool) or not isinstance(speed, int | float) or speed <= 0:
-                raise ValueError("set_speed requires an explicit positive numeric 'speed' field.")
+                raise WebSocketCommandError(command, "set_speed requires an explicit positive numeric 'speed' field.")
             self.step_delay = 0.2 / speed  # Inverse relationship
             logger.info(f"Speed set to {speed}x (delay: {self.step_delay:.3f}s)")
 
         else:
-            raise ValueError(f"Unknown WebSocket command {command!r}.")
+            raise WebSocketCommandError(command, f"Unknown WebSocket command {command!r}.")
+
+    async def _leave_replay(self) -> None:
+        """Return from replay to live inference, paused, serving the installed checkpoint."""
+        self.replay_playing = False
+        if self.replay_manager is not None:
+            self.replay_manager.unload()
+        self.mode = "inference"
+        logger.info("Returned to live inference")
+        await self._broadcast_to_clients(
+            {
+                "type": "mode_changed",
+                "mode": self.mode,
+                "checkpoint": self.current_checkpoint_path.stem if self.current_checkpoint_path else "None",
+                "checkpoint_episode": self.current_checkpoint_episode,
+            }
+        )
 
     async def _run_inference_loop(self):
         """Main inference loop - runs episodes continuously."""
@@ -885,13 +926,6 @@ class LiveInferenceServer:
         # Convert Q-values to list for JSON serialization (enforce full action space)
         q_values_list = q_values.cpu().tolist()
 
-        # Log Q-values and chosen action to file for debugging
-        action_names_dict = self.env.get_action_label_names()
-        log_line = f"Step {self.current_step}: Action={action_names_dict.get(last_action, 'UNKNOWN')}, Q-values: {q_values_list}\n"
-        if self._qvalue_log_file:
-            self._qvalue_log_file.write(log_line)
-            self._qvalue_log_file.flush()
-
         # Prepare affordance interaction counts (sorted by count descending)
         affordance_stats = [
             {"name": name, "count": count} for name, count in sorted(self.affordance_interactions.items(), key=lambda x: x[1], reverse=True)
@@ -912,8 +946,9 @@ class LiveInferenceServer:
                 cumulative_reward=cumulative_reward,
                 epsilon=self.evaluation_view.epsilon,
                 affordance_stats=affordance_stats,
-                time_of_day=self.env.time_of_day,
-                interaction_progress=self.env.interaction_progress_fraction(lane=0),
+                # A level without temporal mechanics has no clock or interaction progress.
+                time_of_day=self.env.time_of_day if self.env.enable_temporal_mechanics else None,
+                interaction_progress=self.env.interaction_progress_fraction(lane=0) if self.env.enable_temporal_mechanics else None,
                 agent_age=agent_age,
                 lifetime_progress=agent_age / self.evaluation_view.episode_cap,
                 terminal_id=terminal_id,
@@ -1156,8 +1191,8 @@ class LiveInferenceServer:
             self.replay_manager.next_step()
             await asyncio.sleep(self.step_delay)
 
-        # End of replay
-        if self.replay_manager and self.replay_manager.is_at_end():
+        # End of replay (an unloaded replay has no end to announce)
+        if self.replay_manager and self.replay_manager.is_loaded() and self.replay_manager.is_at_end():
             await self._broadcast_to_clients(
                 {
                     "type": "replay_finished",
@@ -1247,6 +1282,8 @@ def run_server(
     *,
     source_db_path: Path | str,
     viewer_overrides: Mapping[str, object] | None = None,
+    host: str = LOOPBACK_HOST,
+    extra_origins: Sequence[str] = (),
 ):
     """Run live inference server with optional replay support.
 
@@ -1259,6 +1296,8 @@ def run_server(
         level_name: Explicit curriculum level to run
         db_path: Optional database path for replay mode
         recordings_dir: Optional recordings directory for replay mode
+        host: Interface to listen on; loopback unless a caller explicitly asks for another
+        extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
     """
     import uvicorn
 
@@ -1283,9 +1322,11 @@ def run_server(
         config_dir=config_dir,
         db_path=db_path,
         recordings_dir=recordings_dir,
+        extra_origins=extra_origins,
     )
 
-    logger.info(f"Starting live inference server on port {port}")
+    logger.info("Starting live inference server on %s:%s", host, port)
+    logger.info("Allowed origins: %s", ", ".join(server.allowed_origins))
     logger.info(f"Checkpoint directory: {checkpoint_dir}")
     logger.info(f"Step delay: {step_delay}s ({1 / step_delay:.1f} steps/sec)")
     logger.info(f"Expected total training episodes: {total_episodes}")
@@ -1293,10 +1334,11 @@ def run_server(
         logger.info(f"Config directory: {config_dir}")
     logger.info(f"Connect Vue frontend to: ws://localhost:{port}/ws")
 
-    uvicorn.run(server.app, host="0.0.0.0", port=port)
+    uvicorn.run(server.app, host=host, port=port)
 
 
-if __name__ == "__main__":
+def main(argv: Sequence[str] | None) -> None:
+    """Command-line entry point: ``python -m townlet.demo.live_inference``."""
     import argparse
 
     parser = argparse.ArgumentParser(description="Watch checkpoints from a selected training run.")
@@ -1305,6 +1347,19 @@ if __name__ == "__main__":
     parser.add_argument("--config", required=True)
     parser.add_argument("--level", required=True)
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument(
+        "--host",
+        default=LOOPBACK_HOST,
+        help=f"Interface to listen on (default {LOOPBACK_HOST}, loopback only). Pass 0.0.0.0 to listen on every interface.",
+    )
+    parser.add_argument(
+        "--allow-origin",
+        dest="allow_origins",
+        action="append",
+        default=[],
+        metavar="ORIGIN",
+        help=f"Add a browser origin to the CORS allow-list (repeatable). Always allowed: {', '.join(FRONTEND_DEV_ORIGINS)}.",
+    )
     parser.add_argument("--step-delay", type=float, default=0.2)
     parser.add_argument("--episodes", type=int, default=5000)
     parser.add_argument("--viewer-episode-cap", type=int)
@@ -1317,7 +1372,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--viewer-curiosity-source-world-ids", nargs="+", help="per_world source_snapshot: one source world ID per viewer world, in order"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     overrides = {key.removeprefix("viewer_"): value for key, value in vars(args).items() if key.startswith("viewer_") and value is not None}
     run_server(
         args.checkpoint_dir,
@@ -1328,4 +1383,10 @@ if __name__ == "__main__":
         args.level,
         source_db_path=args.source_db,
         viewer_overrides=overrides,
+        host=args.host,
+        extra_origins=tuple(args.allow_origins),
     )
+
+
+if __name__ == "__main__":
+    main(None)

@@ -92,7 +92,6 @@ src/townlet/vfs/schema.py:VariableDef:*:description:CALL003
 
 # Needs review
 src/townlet/vfs/registry.py:*
-src/townlet/config/base.py:*
 src/townlet/universe/dto/action_metadata.py:*
 src/townlet/environment/action_config.py:*
 src/townlet/training/checkpoint_utils.py:*

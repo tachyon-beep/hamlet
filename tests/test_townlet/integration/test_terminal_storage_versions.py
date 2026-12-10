@@ -12,13 +12,15 @@ import torch
 from tests.test_townlet.utils.builders import make_test_recording_payload
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.demo.database import DEMO_SCHEMA_DDL, DemoDatabase, inspect_recording_index
+from townlet.recording import video_export
 from townlet.recording.data_structures import UnsupportedRecordingFormatError
 from townlet.recording.replay import ReplayManager
 from townlet.recording.video_export import batch_export_videos, export_episode_video
 from townlet.training.episode import EpisodeCompletion, LaneEnding
 
 
-def test_schema_seven_is_refused_by_db_open_and_recording_readers(tmp_path, caplog):
+def test_schema_seven_is_refused_by_db_open_and_recording_readers(tmp_path, caplog, monkeypatch):
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
     path = tmp_path / "old.db"
     with closing(sqlite3.connect(path)) as connection:
         # This is the previous DDL, whose four terminal columns did not exist.
@@ -39,7 +41,8 @@ def test_schema_seven_is_refused_by_db_open_and_recording_readers(tmp_path, capl
     assert caplog.text.count(message) == 2
 
 
-def test_old_recording_format_names_version_in_listing_replay_and_exports(tmp_path, caplog):
+def test_old_recording_format_names_version_in_listing_replay_and_exports(tmp_path, caplog, monkeypatch):
+    monkeypatch.setattr(video_export, "ffmpeg_available", lambda: True)
     path = tmp_path / "latest.db"
     file = tmp_path / "episode.msgpack.lz4"
     payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")

@@ -1,0 +1,41 @@
+"""Evaluation declaration DTO."""
+
+from typing import get_args
+
+import pytest
+from pydantic import ValidationError
+
+from townlet.config.evaluation_config import EvaluationConfig, RewardMetric
+from townlet.demo.evaluation_view import resolve_evaluation_view
+
+DECLARED = {
+    "seed": 7,
+    "epsilon": 0.0,
+    "policy_mode": "greedy_eval",
+    "reward_metric": "extrinsic",
+    "curiosity_initialization": "fresh",
+    "curiosity_update_policy": "reward_statistics_only",
+}
+
+
+def test_reward_metric_vocabulary_is_the_delivered_ledger_without_its_rounding_residual() -> None:
+    """#97: ``composition`` is delivered minus the summed components, float32 rounding only.
+    Ranking policies by it ranks noise, so it is not a selectable metric."""
+    assert get_args(RewardMetric) == ("extrinsic", "intrinsic", "shaping", "total")
+    for metric in get_args(RewardMetric):
+        assert EvaluationConfig.model_validate({**DECLARED, "reward_metric": metric}).reward_metric == metric
+    with pytest.raises(ValidationError, match="reward_metric"):
+        EvaluationConfig.model_validate({**DECLARED, "reward_metric": "composition"})
+
+
+def test_reward_metric_override_cannot_select_composition() -> None:
+    with pytest.raises(ValidationError, match="reward_metric"):
+        resolve_evaluation_view(
+            EvaluationConfig.model_validate(DECLARED),
+            evaluation_hash="e",
+            policy_identity="p",
+            exploration_policy=None,  # type: ignore[arg-type]  # refused before the policy is read
+            time_limit=10,
+            overrides={"reward_metric": "composition"},
+            world_identity="w",
+        )

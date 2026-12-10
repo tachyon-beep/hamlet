@@ -202,8 +202,9 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
                 "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
+                "lane": 0,
                 "compression": "none",
-                "criteria": {"periodic": {"enabled": True, "interval": 1}},
+                "criteria": {"periodic": {"interval": 1}},
             }
         ),
     )

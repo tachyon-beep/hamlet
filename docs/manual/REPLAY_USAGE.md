@@ -44,7 +44,7 @@ npm run dev
 ```javascript
 // Request
 {
-  "type": "list_recordings",
+  "command": "list_recordings",
   "filters": {
     "stage": 2,              // Optional: filter by curriculum stage
     "reason": "periodic", // Optional: filter by recording reason
@@ -79,7 +79,7 @@ npm run dev
 ```javascript
 // Request
 {
-  "type": "load_replay",
+  "command": "load_replay",
   "episode_id": 100
 }
 
@@ -122,7 +122,7 @@ npm run dev
 
 // Seek to specific step
 {
-  "type": "replay_control",
+  "command": "replay_control",
   "action": "seek",
   "seek_step": 25
 }
@@ -237,7 +237,7 @@ toward an unknown episode cap are `null`. Replay adds `replay_metadata`.
 ```javascript
 // 1. List recordings with filters
 ws.send(JSON.stringify({
-  type: "list_recordings",
+  command: "list_recordings",
   filters: {
     stage: 2,
     min_reward: 200.0
@@ -246,7 +246,7 @@ ws.send(JSON.stringify({
 
 // 2. Load specific episode
 ws.send(JSON.stringify({
-  type: "load_replay",
+  command: "load_replay",
   episode_id: 500
 }));
 
@@ -266,7 +266,7 @@ ws.send(JSON.stringify({
 ```javascript
 // Load episode 100
 ws.send(JSON.stringify({
-  type: "load_replay",
+  command: "load_replay",
   episode_id: 100
 }));
 
@@ -277,7 +277,7 @@ ws.send(JSON.stringify({
 
 // Later, load episode 200 for comparison
 ws.send(JSON.stringify({
-  type: "load_replay",
+  command: "load_replay",
   episode_id: 200
 }));
 ```
@@ -287,7 +287,7 @@ ws.send(JSON.stringify({
 ```javascript
 // Find low-reward episodes (failures)
 ws.send(JSON.stringify({
-  type: "list_recordings",
+  command: "list_recordings",
   filters: {
     max_reward: 50.0,  // Failed early
     limit: 20
@@ -337,7 +337,29 @@ The inference server supports two modes:
 1. **Live Inference Mode** (default): Runs agent on latest checkpoint
 2. **Replay Mode**: Streams recorded episodes
 
-Switch by loading a replay. Return to live inference by loading a checkpoint.
+Loading a replay (`load_replay`) pauses live inference and enters replay mode. The
+`refresh_checkpoint` command returns the server to live inference: it loads the latest
+checkpoint if a newer one exists, otherwise it keeps the installed one. It then unloads the
+replay and broadcasts `mode_changed`. Live inference stays paused until a client sends `play`.
+
+```javascript
+// Request
+{ "command": "refresh_checkpoint" }
+
+// Broadcast (preceded by model_loaded when a newer checkpoint was installed)
+{
+  "type": "mode_changed",
+  "mode": "inference",
+  "checkpoint": "checkpoint_ep00005",
+  "checkpoint_episode": 500
+}
+```
+
+The live `connected` message reports the current `mode`.
+
+A command the server cannot accept (an unknown `command`, a missing or empty `command`, invalid
+arguments, a frame that is not a JSON object) is answered on the same connection with
+`{"type": "error", "command": <the command or null>, "message": ...}`. The connection stays open.
 
 ## Troubleshooting
 
@@ -351,7 +373,7 @@ Episode wasn't recorded or database is stale. List recordings to see available e
 
 ```javascript
 ws.send(JSON.stringify({
-  type: "list_recordings",
+  command: "list_recordings",
   filters: {}
 }));
 ```
@@ -382,7 +404,7 @@ ws.send(JSON.stringify({
 ```javascript
 // Jump to midpoint
 ws.send(JSON.stringify({
-  type: "replay_control",
+  command: "replay_control",
   action: "seek",
   seek_step: 25  // Half of 50 total steps
 }));
@@ -395,7 +417,7 @@ The recorder selects episodes by the periodic criterion only, so every recording
 
 ```javascript
 ws.send(JSON.stringify({
-  type: "list_recordings",
+  command: "list_recordings",
   filters: {
     reason: "periodic"
   }

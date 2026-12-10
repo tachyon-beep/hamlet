@@ -18,6 +18,7 @@ import torch
 from tests.test_townlet.utils.builders import TEST_METER_NAMES, make_recording_grid
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.environment.reward_ledger import derive_composition
+from townlet.recording.receipts import RecordingTicket
 
 
 def _stop_writer_for_queue_inspection(recorder):
@@ -29,6 +30,13 @@ def _stop_writer_for_queue_inspection(recorder):
     assert recorder.queue.unfinished_tasks == 0
     # The consumer closed its queue. Capture into a fresh queue owned by the test.
     recorder.queue = queue.Queue(maxsize=recorder.queue.maxsize)
+
+
+def _record(recorder, **frame):
+    """Capture one frame of the bound episode; unspecified optional telemetry is absent."""
+    for name in ("q_values", "epsilon", "action_masks", "time_of_day", "interaction_progress"):
+        frame.setdefault(name, None)
+    return recorder.record_bound_step(**frame)
 
 
 def _take_queue_item(recorder):
@@ -52,8 +60,11 @@ class TestEpisodeRecorder:
             recorder = EpisodeRecorder(
                 config=config,
                 output_dir=Path(tmpdir),
-                database=None,  # Mock
-                curriculum=None,  # Mock
+                database=None,
+                curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
 
             # Verify queue exists and has correct size
@@ -65,7 +76,7 @@ class TestEpisodeRecorder:
             assert recorder.queue.unfinished_tasks == 0
 
     def test_record_step_adds_to_queue(self):
-        """record_step should queue a capture containing the exact RecordedStep."""
+        """record_bound_step should queue a capture containing the exact RecordedStep."""
         from townlet.recording.data_structures import RecordedStep
         from townlet.recording.recorder import EpisodeRecorder
 
@@ -77,14 +88,19 @@ class TestEpisodeRecorder:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
+            recorder.begin_episode(0)
 
             # Record a step
             positions = torch.tensor([3, 5])
             meters = torch.tensor([1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85])
 
-            recorder.record_step(
+            _record(
+                recorder,
                 step=0,
                 positions=positions,
                 meters=meters,
@@ -104,7 +120,7 @@ class TestEpisodeRecorder:
             # Inspect the frame carried by the recorder's private queue entry.
             capture = _take_queue_item(recorder)
             assert capture.sequence == 0
-            assert capture.ticket is None
+            assert capture.ticket == RecordingTicket(sequence=0, episode=0, lane=0)
             item = capture.frame
             assert isinstance(item, RecordedStep)
             assert item.step == 0
@@ -120,7 +136,7 @@ class TestEpisodeRecorder:
             assert recorder.queue.unfinished_tasks == 0
 
     def test_record_step_clones_tensors(self, cpu_device):
-        """record_step should clone tensors to prevent training loop blocking."""
+        """record_bound_step should clone tensors to prevent training loop blocking."""
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -131,14 +147,19 @@ class TestEpisodeRecorder:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
+            recorder.begin_episode(0)
 
             # Create tensors on CPU device for determinism
             positions = torch.tensor([3, 5], device=cpu_device)
             meters = torch.tensor([1.0, 0.9, 0.8, 0.5, 0.7, 0.6, 0.95, 0.85], device=cpu_device)
 
-            recorder.record_step(
+            _record(
+                recorder,
                 step=0,
                 positions=positions,
                 meters=meters,
@@ -166,7 +187,7 @@ class TestEpisodeRecorder:
             assert recorder.queue.unfinished_tasks == 0
 
     def test_record_step_with_q_values(self):
-        """record_step should handle optional Q-values."""
+        """record_bound_step should handle optional Q-values."""
         import numpy as np
 
         from townlet.recording.recorder import EpisodeRecorder
@@ -179,15 +200,20 @@ class TestEpisodeRecorder:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
+            recorder.begin_episode(0)
 
             positions = torch.tensor([0, 0])
             meters = torch.tensor([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
             q_values = torch.tensor([0.8, 0.7, 0.9, 0.6, 1.2, 0.5])
             action_masks = torch.tensor([True, False, True, True, False, True])
 
-            recorder.record_step(
+            _record(
+                recorder,
                 step=10,
                 positions=positions,
                 meters=meters,
@@ -214,7 +240,7 @@ class TestEpisodeRecorder:
             assert recorder.queue.unfinished_tasks == 0
 
     def test_record_step_with_temporal_mechanics(self):
-        """record_step should handle temporal mechanics fields."""
+        """record_bound_step should handle temporal mechanics fields."""
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -225,13 +251,18 @@ class TestEpisodeRecorder:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
+            recorder.begin_episode(0)
 
             positions = torch.tensor([4, 4])
             meters = torch.tensor([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3])
 
-            recorder.record_step(
+            _record(
+                recorder,
                 step=100,
                 positions=positions,
                 meters=meters,
@@ -253,7 +284,7 @@ class TestEpisodeRecorder:
             assert recorder.queue.unfinished_tasks == 0
 
     def test_record_temporal_mechanics_from_environment(self, tmp_path):
-        """record_step should capture temporal state from VectorizedHamletEnv.
+        """record_bound_step should capture temporal state from VectorizedHamletEnv.
 
         Integration test: Verify that temporal mechanics state (time_of_day,
         interaction_progress) from a live environment gets correctly recorded.
@@ -272,9 +303,13 @@ class TestEpisodeRecorder:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
 
             _stop_writer_for_queue_inspection(recorder)
+            recorder.begin_episode(0)
 
             walk_training_lanes(parent, env.affordance_layout["SLEEP"])
             expected = []
@@ -287,7 +322,8 @@ class TestEpisodeRecorder:
                 expected.append((env.time_of_day, env.interaction_progress[0].item() / 10.0))
 
                 # Record step with temporal state
-                recorder.record_step(
+                _record(
+                    recorder,
                     step=i,
                     positions=env.positions[0],
                     meters=env.vfs_registry.agent_state()[0],
@@ -326,8 +362,12 @@ class TestEpisodeRecorder:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                locator_root=Path(tmpdir),
             )
             _stop_writer_for_queue_inspection(recorder)
+            recorder.begin_episode(100)
 
             # Create metadata
             metadata = EpisodeMetadata(
@@ -367,159 +407,18 @@ class TestEpisodeRecorder:
             assert recorder.shutdown() == ()
             assert recorder.queue.unfinished_tasks == 0
 
-    def test_queue_overflow_graceful_degradation(self, caplog):
-        """Legacy overflow should log dropped frames and retain admitted transport entries."""
-        from townlet.recording.receipts import RecordingDrainError
-        from townlet.recording.recorder import EpisodeRecorder
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            # Very small queue
-            config = recording_config(max_queue_size=2)
-
-            recorder = EpisodeRecorder(
-                config=config,
-                output_dir=Path(tmpdir),
-                database=None,
-                curriculum=None,
-            )
-
-            _stop_writer_for_queue_inspection(recorder)
-
-            positions = torch.tensor([0, 0])
-            meters = torch.tensor([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
-
-            # Fill queue
-            recorder.record_step(
-                step=0,
-                positions=positions,
-                meters=meters,
-                action=0,
-                reward=1.0,
-                intrinsic_reward=0.0,
-                done=False,
-                extrinsic_reward=1.0,
-                shaping_reward=0.0,
-                composition_reward=0.0,
-            )
-            recorder.record_step(
-                step=1,
-                positions=positions,
-                meters=meters,
-                action=0,
-                reward=1.0,
-                intrinsic_reward=0.0,
-                done=False,
-                extrinsic_reward=1.0,
-                shaping_reward=0.0,
-                composition_reward=0.0,
-            )
-
-            # Queue is full (size=2)
-            assert recorder.queue.full()
-
-            # Legacy callers retain their no-throw, None-returning overflow path.
-            with caplog.at_level("WARNING", logger="townlet.recording.recorder"):
-                for dropped_frames in range(1, 3):
-                    assert (
-                        recorder.record_step(
-                            step=2,
-                            positions=positions,
-                            meters=meters,
-                            action=0,
-                            reward=1.0,
-                            intrinsic_reward=0.0,
-                            done=False,
-                            extrinsic_reward=1.0,
-                            shaping_reward=0.0,
-                            composition_reward=0.0,
-                        )
-                        is None
-                    )
-                    assert recorder.legacy_dropped_frames == dropped_frames
-                    assert recorder.queue.qsize() == 2
-
-            messages = [record.getMessage().lower() for record in caplog.records if record.name == "townlet.recording.recorder"]
-            assert len(messages) == 2
-            assert all("queue" in message and "full" in message and "dropp" in message for message in messages)
-            with pytest.raises(AttributeError):
-                recorder.legacy_dropped_frames = 0
-            assert recorder.legacy_dropped_frames == 2
-
-            # This stopped-consumer fixture proves only transport preservation.
-            # Both admitted frames remain; neither dropped attempt consumes a sequence.
-            assert recorder.queue.qsize() == 2
-            for sequence in range(2):
-                capture = _take_queue_item(recorder)
-                assert capture.sequence == sequence
-                assert capture.ticket is None
-                assert capture.frame.step == sequence
-                assert capture.frame.position == (0, 0)
-                assert capture.frame.meters == tuple(meters.tolist())
-                assert capture.frame.reward == 1.0
-                assert capture.frame.extrinsic_reward == 1.0
-                assert capture.frame.intrinsic_reward == 0.0
-                assert capture.frame.shaping_reward == 0.0
-                assert capture.frame.done is False
-
-            # A later admitted frame receives the next accepted sequence.
-            assert (
-                recorder.record_step(
-                    step=2,
-                    positions=positions,
-                    meters=meters,
-                    action=0,
-                    reward=1.0,
-                    intrinsic_reward=0.0,
-                    done=False,
-                    extrinsic_reward=1.0,
-                    shaping_reward=0.0,
-                    composition_reward=0.0,
-                )
-                is None
-            )
-            capture = _take_queue_item(recorder)
-            assert capture.sequence == 2
-            assert capture.ticket is None
-            assert capture.frame.step == 2
-            assert capture.frame.position == (0, 0)
-            assert capture.frame.meters == tuple(meters.tolist())
-            assert capture.frame.reward == 1.0
-            assert capture.frame.extrinsic_reward == 1.0
-            assert capture.frame.intrinsic_reward == 0.0
-            assert capture.frame.shaping_reward == 0.0
-            assert capture.frame.done is False
-            assert recorder.legacy_dropped_frames == 2
-
-            # Taking transport entries cannot resolve a producer's incomplete group.
-            with pytest.raises(RecordingDrainError) as failure:
-                recorder.shutdown()
-            assert failure.value.errors
-            assert not any(receipt.status == "persisted" for receipt in failure.value.resolved_receipts)
-            with pytest.raises(RuntimeError, match="admission is closed"):
-                recorder.record_step(
-                    step=3,
-                    positions=positions,
-                    meters=meters,
-                    action=0,
-                    reward=1.0,
-                    intrinsic_reward=0.0,
-                    done=False,
-                    extrinsic_reward=1.0,
-                    shaping_reward=0.0,
-                    composition_reward=0.0,
-                )
-            assert not recorder.writer_thread.is_alive()
-            assert recorder.writer.running is False
-            assert recorder.queue.unfinished_tasks == 0
-
     def test_shutdown_reports_incomplete_accepted_work(self):
         """Closing with an accepted frame and no end marker must report its loss."""
         from townlet.recording.receipts import RecordingDrainError
         from townlet.recording.recorder import EpisodeRecorder
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            recorder = EpisodeRecorder(recording_config(max_queue_size=100), Path(tmpdir), None, None)
-            recorder.record_step(
+            recorder = EpisodeRecorder(
+                recording_config(max_queue_size=100), Path(tmpdir), None, None, run_id="integration-run", lane=0, locator_root=Path(tmpdir)
+            )
+            recorder.begin_episode(0)
+            frame_ticket = _record(
+                recorder,
                 step=0,
                 positions=torch.tensor([0, 0]),
                 meters=torch.ones(8),
@@ -535,9 +434,8 @@ class TestEpisodeRecorder:
             with pytest.raises(RecordingDrainError) as failure:
                 recorder.shutdown()
 
-            assert failure.value.unbound_sequences == (0,)
-            assert failure.value.receipts == ()
-            assert failure.value.resolved_receipts == ()
+            assert [(receipt.ticket, receipt.status) for receipt in failure.value.receipts] == [(frame_ticket, "failed")]
+            assert failure.value.resolved_receipts == failure.value.receipts
             assert len(failure.value.errors) == 1
             assert "Missing episode-end marker" in str(failure.value.errors[0])
             assert not recorder.writer_thread.is_alive()
@@ -562,6 +460,9 @@ class TestRecordingWriter:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                recordings_root=Path(tmpdir),
             )
 
             # Verify writer is ready
@@ -571,7 +472,8 @@ class TestRecordingWriter:
     def test_writer_buffers_steps(self):
         """Writer should buffer RecordedStep items."""
         from townlet.recording.data_structures import RecordedStep
-        from townlet.recording.recorder import RecordingWriter
+        from townlet.recording.receipts import RecordingTicket
+        from townlet.recording.recorder import RecordingWriter, _Capture
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_queue = queue.Queue(maxsize=100)
@@ -583,6 +485,9 @@ class TestRecordingWriter:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                recordings_root=Path(tmpdir),
             )
 
             # Start writer thread
@@ -603,7 +508,8 @@ class TestRecordingWriter:
                 shaping_reward=0.0,
                 composition_reward=0.0,
             )
-            test_queue.put(step)
+            ticket = RecordingTicket(sequence=0, episode=0, lane=0)
+            test_queue.put(_Capture(step, 0, ticket))
 
             # Synchronize with the real consumer before inspecting its buffer.
             test_queue.join()
@@ -620,14 +526,13 @@ class TestRecordingWriter:
             assert test_queue.unfinished_tasks == 0
             assert len(writer.errors) == 1
             assert "Missing episode-end marker" in str(writer.errors[0])
-            assert writer.unbound_sequences == [0]
-            assert writer.receipts == []
+            assert [(receipt.ticket, receipt.status) for receipt in writer.receipts] == [(ticket, "failed")]
 
     def test_writer_clears_buffer_on_episode_end(self):
         """Writer should clear buffer after processing episode end."""
         from townlet.recording.data_structures import EpisodeEndMarker, EpisodeMetadata, RecordedStep
         from townlet.recording.receipts import RecordingTicket
-        from townlet.recording.recorder import RecordingWriter
+        from townlet.recording.recorder import RecordingWriter, _Boundary, _Capture
 
         with tempfile.TemporaryDirectory() as tmpdir:
             test_queue = queue.Queue(maxsize=100)
@@ -639,8 +544,8 @@ class TestRecordingWriter:
                     self.recordings = []
 
                 @contextmanager
-                def recording_publication(self, run_id, episode_id, lane, legacy):
-                    yield 1
+                def recording_publication(self, run_id, episode_id, lane):
+                    yield 0
 
                 def insert_scoped_recording(self, **kwargs):
                     self.recordings.append(kwargs)
@@ -654,6 +559,9 @@ class TestRecordingWriter:
                 output_dir=Path(tmpdir),
                 database=database,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                recordings_root=Path(tmpdir),
             )
 
             # Add step
@@ -670,7 +578,7 @@ class TestRecordingWriter:
                 shaping_reward=0.0,
                 composition_reward=0.0,
             )
-            test_queue.put(step)
+            test_queue.put(_Capture(step, 0, RecordingTicket(sequence=0, episode=1, lane=0)))
 
             # Add episode end marker
             metadata = EpisodeMetadata(
@@ -695,9 +603,9 @@ class TestRecordingWriter:
                 composition_reward=0.0,
             )
             marker = EpisodeEndMarker(metadata=metadata)
-            test_queue.put(marker)
+            test_queue.put(_Boundary(marker, RecordingTicket(sequence=1, episode=1, lane=0), 1))
 
-            # Both raw public queue items must pass through the actual consumer.
+            # Both queue items must pass through the actual consumer.
             writer_thread = threading.Thread(target=writer.writer_loop, daemon=True)
             writer_thread.start()
             test_queue.join()
@@ -716,23 +624,18 @@ class TestRecordingWriter:
             assert indexed["sequence"] == 1
             assert indexed["frame_count"] == 1
             assert indexed["final_done"] is False
-            assert indexed["legacy"] is True
-            assert len(writer.receipts) == 1
-            receipt = writer.receipts[0]
-            assert receipt.ticket == RecordingTicket(sequence=1, episode=1, lane=0)
+            assert "legacy" not in indexed and "legacy_file_path" not in indexed
+            assert [receipt.ticket for receipt in writer.receipts] == [
+                RecordingTicket(sequence=0, episode=1, lane=0),
+                RecordingTicket(sequence=1, episode=1, lane=0),
+            ]
+            receipt = writer.receipts[-1]
             assert receipt.status == "persisted"
             canonical_path = Path(tmpdir) / "episode_000001.msgpack.lz4"
+            assert receipt.path == canonical_path
             assert canonical_path.is_file()
-            assert receipt.path is not None
-            assert receipt.path.is_absolute()
-            assert receipt.path.is_relative_to(Path(tmpdir))
-            assert receipt.path.parent != Path(tmpdir)
-            assert receipt.path.is_file()
-            assert receipt.path.read_bytes() == canonical_path.read_bytes()
-            assert receipt.path.stat().st_ino != canonical_path.stat().st_ino
-            assert indexed["generation"] == 1
-            assert indexed["file_path"] == str(receipt.path.relative_to(tmpdir))
-            assert indexed["legacy_file_path"] == str(canonical_path.relative_to(Path(tmpdir).parent))
+            assert indexed["generation"] == 0
+            assert indexed["file_path"] == "episode_000001.msgpack.lz4"
             assert indexed["file_sha256"] == hashlib.sha256(receipt.path.read_bytes()).hexdigest()
             assert receipt.index_id == 1
             assert receipt.error is None
@@ -752,6 +655,9 @@ class TestRecordingWriter:
                 output_dir=Path(tmpdir),
                 database=None,
                 curriculum=None,
+                run_id="integration-run",
+                lane=0,
+                recordings_root=Path(tmpdir),
             )
 
             assert writer.running is True

@@ -30,12 +30,22 @@ recording:
   max_queue_size: 1000
   compression: lz4
   criteria:
-    periodic: {enabled: true, interval: 1}
+    periodic: {interval: 1}
+  lane: 0
 ```
 
-Only periodic selection is implemented. `compression` is `lz4` or `none`.
-An enabled recorder requires `criteria`. A disabled recorder can declare null
-criteria.
+Only periodic selection is implemented: an enabled recorder records every
+episode whose id is a multiple of `interval`. `enabled` on the recorder is the
+only switch; the criterion has no switch of its own. `compression` is `lz4` or
+`none`. An enabled recorder requires `criteria`. A disabled recorder can
+declare null criteria.
+
+`lane` is required: the world of the batch whose episodes are recorded, as its
+index in the run's world roster (`0 <= lane < identity.worlds`). One world is
+recorded per run; the recording index and the files under `lane-<lane>/` carry
+that lane, and video export (`--lane`) and replay read it back. The envelope
+does not gate resume, so a resumed segment may declare a different lane; each
+recording keeps the lane it was captured from.
 
 `run_hash` covers only `run.identity`. Checkpoints retain that identity and use
 its `episodes` for the declared-horizon verdict. The envelope is stamped and

@@ -305,8 +305,9 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
         "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
+        "lane": 0,
         "compression": "lz4",
-        "criteria": {"periodic": {"enabled": True, "interval": 1}},
+        "criteria": {"periodic": {"interval": 1}},
     }
     write_level_documents(level_dir, document)
     learner_path = level_dir / "learner.yaml"
@@ -506,8 +507,9 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
         "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
+        "lane": 0,
         "compression": "lz4",
-        "criteria": {"periodic": {"enabled": True, "interval": 1}},
+        "criteria": {"periodic": {"interval": 1}},
     }
     write_level_documents(level_dir, document)
     db_path = tmp_path / "demo.db"
@@ -585,8 +587,9 @@ def recorded_vfs_runner(tmp_path: Path):
             "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 100,
+            "lane": 0,
             "compression": "lz4",
-            "criteria": {"periodic": {"enabled": True, "interval": 1}},
+            "criteria": {"periodic": {"interval": 1}},
         }
         write_level_documents(level_dir, config)
 

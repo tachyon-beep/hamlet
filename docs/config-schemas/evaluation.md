@@ -15,9 +15,9 @@ evaluation:
 
 Every field is required. `epsilon` is in [0, 1]. Policy mode is `greedy_eval`
 (inference mode) or `mc_dropout` (dropout active for evaluation). Choose a
-reward metric from `extrinsic`, `intrinsic`, `shaping`, `composition` or
-`total`. Curiosity starts `fresh` or from a `source_snapshot`. The available
-update policies are `reward_statistics_only`, `read_only` and `local_learning`.
+reward metric from `extrinsic`, `intrinsic`, `shaping` or `total`. Curiosity
+starts `fresh` or from a `source_snapshot`. The available update policies are
+`reward_statistics_only`, `read_only` and `local_learning`.
 The episode cap comes from `curriculum.episode.time_limit` unless explicitly
 overridden for evaluation.
 

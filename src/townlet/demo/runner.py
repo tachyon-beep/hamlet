@@ -364,7 +364,7 @@ class DemoRunner:
             if not scoped.resolve().is_relative_to(root):
                 raise ValueError(f"Scoped recording namespace escapes its recording root: {scoped}")
             raise ValueError(f"Scoped recording namespace was redirected: {scoped}")
-        lane = scoped / "lane-0"
+        lane = scoped / f"lane-{recording.lane}"
         if lane.is_symlink():
             raise ValueError(f"Invalid recording lane directory: {lane}")
         sink_truncation.require_output_directory(lane)
@@ -1248,65 +1248,63 @@ class DemoRunner:
         if failures:
             raise failures[0]
 
+    def _lane_rewards(self, prefix: _EpisodePrefix, lane: int) -> tuple[float, float, float, float, float]:
+        event = next((outcome for outcome in prefix.native_outcomes if outcome.outcome.agent_idx == lane), None)
+        return self._episode_rewards(prefix, lane=lane, event=event)
+
     def _publish_observed_episode(
         self,
-        completion: EpisodeCompletion | LaneEnding,
+        completion: EpisodeCompletion | LaneEnding | None,
         prefix: _EpisodePrefix,
         *,
-        curriculum_stage: int,
+        recorded: EpisodeCompletion | LaneEnding | None,
+        curriculum_stages: tuple[int, ...],
         epsilon: float,
         affordance_layout: dict[str, RecordedPosition],
         affordance_transitions: dict[str, dict[str, int]],
         observation_schema_hash: str,
     ) -> None:
+        """Publish lane 0's metrics row and the recorded lane's recording marker.
+
+        ``completion`` is lane 0's ending (the ``episodes`` row); ``recorded`` is the ending of the
+        run's declared recording lane. Either is None when that lane has nothing to publish.
+        """
         timestamp = time.time()
-        event = next((outcome for outcome in prefix.native_outcomes if outcome.outcome.agent_idx == 0), None)
-        reward, extrinsic, intrinsic, shaping, composition = self._episode_rewards(prefix, lane=0, event=event)
-        intrinsic_weight = float(prefix.intrinsic_scales[0].item())
         metrics_error: BaseException | None = None
         try:
-            self.db.insert_episode(
-                episode_id=self.current_episode,
-                timestamp=timestamp,
-                survival_time=completion.survival_time,
-                batch_episode_steps=prefix.vector_steps,
-                live_agent_transitions=prefix.live_transitions,
-                completion_reason=completion.reason,
-                terminal_id=completion.terminal,
-                terminal_outcome=completion.terminal_outcome,
-                total_reward=reward,
-                extrinsic_reward=extrinsic,
-                intrinsic_reward=intrinsic,
-                shaping_reward=shaping,
-                composition_reward=composition,
-                intrinsic_weight=intrinsic_weight,
-                curriculum_stage=curriculum_stage,
-                epsilon=epsilon,
-                observation_schema_hash=observation_schema_hash,
-            )
-            if affordance_transitions:
-                self.db.insert_affordance_visits(episode_id=self.current_episode, transitions=affordance_transitions)
+            if completion is not None:
+                self._insert_metrics_row(
+                    completion,
+                    prefix,
+                    timestamp=timestamp,
+                    curriculum_stage=curriculum_stages[0],
+                    epsilon=epsilon,
+                    affordance_transitions=affordance_transitions,
+                    observation_schema_hash=observation_schema_hash,
+                )
         except BaseException as error:
             metrics_error = error
 
         # Resolve the recording marker even if the independent metrics write failed.
         try:
-            if self.recorder is not None:
+            if self.recorder is not None and recorded is not None:
+                lane = self.recorder.lane
+                reward, extrinsic, intrinsic, shaping, composition = self._lane_rewards(prefix, lane)
                 self.recorder.finish_episode(
                     EpisodeMetadata(
                         episode_id=self.current_episode,
-                        survival_steps=completion.survival_time,
-                        completion_reason=completion.reason,
-                        terminal_id=completion.terminal,
-                        terminal_outcome=completion.terminal_outcome,
+                        survival_steps=recorded.survival_time,
+                        completion_reason=recorded.reason,
+                        terminal_id=recorded.terminal,
+                        terminal_outcome=recorded.terminal_outcome,
                         total_reward=reward,
                         extrinsic_reward=extrinsic,
                         intrinsic_reward=intrinsic,
                         shaping_reward=shaping,
                         composition_reward=composition,
-                        curriculum_stage=curriculum_stage,
+                        curriculum_stage=curriculum_stages[lane],
                         epsilon=epsilon,
-                        intrinsic_weight=intrinsic_weight,
+                        intrinsic_weight=float(prefix.intrinsic_scales[lane].item()),
                         timestamp=timestamp,
                         affordance_layout=affordance_layout,
                         substrate=self.level.substrate.describe(),
@@ -1321,6 +1319,42 @@ class DemoRunner:
             raise
         if metrics_error is not None:
             raise metrics_error
+
+    def _insert_metrics_row(
+        self,
+        completion: EpisodeCompletion | LaneEnding,
+        prefix: _EpisodePrefix,
+        *,
+        timestamp: float,
+        curriculum_stage: int,
+        epsilon: float,
+        affordance_transitions: dict[str, dict[str, int]],
+        observation_schema_hash: str,
+    ) -> None:
+        """Lane 0's ``episodes`` row and affordance transitions."""
+        reward, extrinsic, intrinsic, shaping, composition = self._lane_rewards(prefix, 0)
+        intrinsic_weight = float(prefix.intrinsic_scales[0].item())
+        self.db.insert_episode(
+            episode_id=self.current_episode,
+            timestamp=timestamp,
+            survival_time=completion.survival_time,
+            batch_episode_steps=prefix.vector_steps,
+            live_agent_transitions=prefix.live_transitions,
+            completion_reason=completion.reason,
+            terminal_id=completion.terminal,
+            terminal_outcome=completion.terminal_outcome,
+            total_reward=reward,
+            extrinsic_reward=extrinsic,
+            intrinsic_reward=intrinsic,
+            shaping_reward=shaping,
+            composition_reward=composition,
+            intrinsic_weight=intrinsic_weight,
+            curriculum_stage=curriculum_stage,
+            epsilon=epsilon,
+            observation_schema_hash=observation_schema_hash,
+        )
+        if affordance_transitions:
+            self.db.insert_affordance_visits(episode_id=self.current_episode, transitions=affordance_transitions)
 
     def _commit_episode_to_sinks(self) -> None:
         """Release the buffered events once the runner commits to publishing the episode."""
@@ -1390,11 +1424,16 @@ class DemoRunner:
             except BaseException as error:
                 owned_error = error
         try:
-            if not publication_started and endings and endings[0].agent_idx == 0:
+            by_lane = {ending.agent_idx: ending for ending in endings}
+            recorded: EpisodeCompletion | LaneEnding | None = None
+            if self.recorder is not None and self.recorder.lane in by_lane:
+                recorded = by_lane[self.recorder.lane]
+            if not publication_started and (0 in by_lane or recorded is not None):
                 self._publish_observed_episode(
-                    endings[0],
+                    by_lane.get(0),
                     prefix,
-                    curriculum_stage=curriculum_stages[0],
+                    recorded=recorded,
+                    curriculum_stages=curriculum_stages,
                     epsilon=epsilon,
                     affordance_layout=affordance_layout,
                     affordance_transitions={},
@@ -1564,9 +1603,9 @@ class DemoRunner:
             assert recording_cfg is not None
             from townlet.recording.recorder import EpisodeRecorder
 
-            self.recorder = EpisodeRecorder.for_scope(
+            self.recorder = EpisodeRecorder(
                 run_id=self.training_run.run_id,
-                lane=0,
+                lane=recording_cfg.lane,
                 config=recording_cfg,
                 output_dir=self._recording_output,
                 locator_root=self.recordings_root,
@@ -1645,8 +1684,14 @@ class DemoRunner:
                 initial_stages = tuple(int(self.curriculum.get_stage_info(lane)["current_stage"]) for lane in range(num_agents))
                 entry_epsilon = self.population._get_current_epsilon_value()
                 affordance_layout = {}
+                # The run's declared recording lane (run.envelope.recording.lane), or None when not recording.
+                recorded_lane: int | None = None
                 if self.recorder is not None:
-                    affordance_layout = {name: tuple(position) for name, position in self.env.affordance_map_for_world(lane=0).items()}
+                    recorded_lane = self.recorder.lane
+                if self.recorder is not None:
+                    affordance_layout = {
+                        name: tuple(position) for name, position in self.env.affordance_map_for_world(lane=self.recorder.lane).items()
+                    }
                 episode_intrinsic_scales = torch.zeros(num_agents, device=self.env.device)
                 batch_episode_steps = 0
                 episode_live_agent_transitions = 0
@@ -1745,8 +1790,9 @@ class DemoRunner:
                         native_outcomes=tuple(native_outcomes.values()),
                         intrinsic_scales=episode_intrinsic_scales,
                         epsilon=agent_state.epsilons[0].detach().clone(),
-                        affordance_visits=dict(affordance_visits[0]),
-                        custom_action_uses=dict(custom_action_uses[0]),
+                        # Recording metadata only: the recorded lane's counts.
+                        affordance_visits=dict(affordance_visits[recorded_lane]) if recorded_lane is not None else {},
+                        custom_action_uses=dict(custom_action_uses[recorded_lane]) if recorded_lane is not None else {},
                         vector_steps=batch_episode_steps,
                         live_transitions=episode_live_agent_transitions,
                         clocks=clocks,
@@ -1770,36 +1816,41 @@ class DemoRunner:
                         if training["training_step"] == clocks.vector_ticks and training["td_error"] is not None:
                             prefix = replace(prefix, td_observation=(clocks.optimizer_updates, float(training["td_error"])))
 
-                    # Record step if recording enabled (only agent 0 for now)
-                    if self.recorder is not None and bool(active_on_entry[0].item()):
+                    # Record the run's declared recording lane (run.envelope.recording.lane).
+                    if recorded_lane is not None and bool(active_on_entry[recorded_lane].item()):
+                        assert self.recorder is not None
+                        k = recorded_lane
                         # Get action masks for debugging (which actions were valid)
-                        action_masks = self.env.get_action_masks()[0]  # Agent 0 action masks
+                        action_masks = self.env.get_action_masks()[k]
 
                         if step == 0:
                             self.recorder.begin_episode(self.current_episode)
                         # Derive the frame residual from its stored terms, not the device telemetry.
-                        delivered = float(agent_state.rewards[0].item())
+                        delivered = float(agent_state.rewards[k].item())
                         extrinsic, intrinsic, shaping = (
-                            float(components[name][0].item()) for name in ("extrinsic", "intrinsic", "shaping")
+                            float(components[name][k].item()) for name in ("extrinsic", "intrinsic", "shaping")
                         )
                         self.recorder.record_bound_step(
                             step=step,
-                            positions=self.env.positions[0],  # Agent 0 position
-                            meters=self.env.vfs_registry.agent_state()[0],  # Agent 0 meters
+                            positions=self.env.positions[k],
+                            meters=self.env.vfs_registry.agent_state()[k],
                             action=(
-                                agent_state.actions[0].item() if hasattr(agent_state.actions[0], "item") else int(agent_state.actions[0])
+                                agent_state.actions[k].item() if hasattr(agent_state.actions[k], "item") else int(agent_state.actions[k])
                             ),
                             reward=delivered,
                             extrinsic_reward=extrinsic,
                             intrinsic_reward=intrinsic,
                             shaping_reward=shaping,
                             composition_reward=derive_composition(delivered, extrinsic, intrinsic, shaping),
-                            done=bool(agent_state.dones[0].item()),
-                            q_values=agent_state.info.get("q_values", [None] * num_agents)[0],
-                            epsilon=float(agent_state.epsilons[0].item()),
+                            done=bool(agent_state.dones[k].item()),
+                            q_values=agent_state.info.get("q_values", [None] * num_agents)[k],
+                            epsilon=float(agent_state.epsilons[k].item()),
                             action_masks=action_masks,
-                            time_of_day=self.env.time_of_day,
-                            interaction_progress=self.env.interaction_progress_fraction(lane=0),
+                            # A level without temporal mechanics has no clock or interaction progress.
+                            time_of_day=self.env.time_of_day if self.env.enable_temporal_mechanics else None,
+                            interaction_progress=(
+                                self.env.interaction_progress_fraction(lane=k) if self.env.enable_temporal_mechanics else None
+                            ),
                         )
 
                     alive_agents &= ~agent_state.dones
@@ -1908,7 +1959,8 @@ class DemoRunner:
                 self._publish_observed_episode(
                     completion,
                     prefix,
-                    curriculum_stage=int(stages_cpu[0].item()),
+                    recorded=completions[self.recorder.lane] if self.recorder is not None else None,
+                    curriculum_stages=tuple(int(stage) for stage in stages_cpu.tolist()),
                     epsilon=epsilon_value,
                     affordance_layout=affordance_layout,
                     affordance_transitions={from_aff: dict(to_affs) for from_aff, to_affs in affordance_transitions[0].items()},
