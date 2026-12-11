@@ -28,6 +28,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, action_ids, copy_authored_config
+from tests.test_townlet.utils.demo_db import latest_episodes, owned_batch
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.run_identity import training_event_directory
@@ -116,7 +117,7 @@ def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interr
         runner, env = observed.runner, population.env
         if holder["episode"]:  # The previous outcome as published, read back before the next episode acts.
             previous = holder["episode"] - 1
-            observed.frozen[previous] = (runner.db.get_owned_batch(previous), population.runtime_registry.get_owned_batch(previous))
+            observed.frozen[previous] = (owned_batch(runner.db, previous), population.runtime_registry.get_owned_batch(previous))
         start = env.global_tick
 
         def select(q_values, agent_states, action_masks, *, draws):
@@ -240,8 +241,8 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
     events = EventAccumulator(str(training_event_directory(runner.db_path, run_id=run_id)), size_guidance={"tensors": 0}).Reload()
     registry = runner.population.runtime_registry
     with closing(DemoDatabase(runner.db_path)) as db:
-        sql = [db.get_owned_batch(episode) for episode in range(episodes)]
-        rows = {row["episode_id"]: row for row in db.get_latest_episodes()}
+        sql = [owned_batch(db, episode) for episode in range(episodes)]
+        rows = {row["episode_id"]: row for row in latest_episodes(db, limit=100)}
         index_rows = db.list_scoped_recordings(run_id=run_id, lane=0)
         assert db.get_system_state("training_status") == status
         telemetry = json.loads(db.get_system_state("effective_telemetry"))
@@ -297,7 +298,7 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
     # Selected recordings: one readable file and one committed index row per selected episode,
     # with receipts naming exactly that file and row; unselected work resolves without output.
     selected = [episode for episode in range(episodes) if episode % observed.interval == 0]
-    receipts = drain_error.resolved_receipts if drain_error is not None else runner.recorder.shutdown()
+    receipts = tuple(runner.recorder.writer.receipts) if drain_error is not None else runner.recorder.shutdown()
     by_episode: dict[int, set] = {}
     for receipt in receipts:
         by_episode.setdefault(receipt.ticket.episode, set()).add((receipt.status, receipt.path, receipt.index_id))
@@ -363,13 +364,13 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
     cut = replace(
         batch, lanes=tuple(replace(lane, completion_reason="checkpoint", terminal_id=None, terminal_outcome=None) for lane in batch.lanes)
     )
-    with DemoDatabase(tmp_path / "boundary.db") as db, TensorBoardLogger(tmp_path / "boundary-events", segment=0) as logger:
+    with DemoDatabase(tmp_path / "boundary.db") as db, TensorBoardLogger(tmp_path / "boundary-events", segment=0, flush_every=10) as logger:
         db.insert_owned_batch(cut)
         logger.log_owned_batch(cut, episode_metrics=None)
         logger.flush()
         registry.record_owned_batch(cut, survival_by_agent={lane.agent_id: lane.survival_time for lane in cut.lanes})
         replayed = EventAccumulator(str(tmp_path / "boundary-events"), size_guidance={"tensors": 0}).Reload()
         receipt = verify_owned_sink_reconciliation(
-            cut, sql=db.get_owned_batch(0), tensorboard=_tensorboard_payload(replayed, 0), registry=registry.get_owned_batch(0)
+            cut, sql=owned_batch(db, 0), tensorboard=_tensorboard_payload(replayed, 0), registry=registry.get_owned_batch(0)
         )
     assert {lane["completion_reason"] for lane in receipt["lanes"]} == {"checkpoint"}

@@ -565,7 +565,7 @@ def test_domain_opaque_lineage_and_named_nesting(private_rnd: PrivateRND) -> Non
     _equal(before, _ambient())
 
 
-@pytest.mark.parametrize("mutation", ["service", "manual", "replacement", "ambient", "membership", "fabricated", "foreign", "used"])
+@pytest.mark.parametrize("mutation", ["service", "manual", "replacement", "ambient", "own_membership", "fabricated", "foreign", "used"])
 def test_prepared_identity_freshness_and_one_use(
     private_rnd: PrivateRND, shared_rnd: tuple[SharedWorldBackend, Callable[[], RNDExploration]], mutation: str
 ) -> None:
@@ -584,14 +584,10 @@ def test_prepared_identity_freshness_and_one_use(
         owner.call(replace, lineage=None)
     elif mutation == "ambient":
         shared.call(lambda backend: None, lineage=None)  # unchanged RNG bytes still invalidate domain freshness
-    elif mutation == "membership":
-
-        class RegistrationOwner:
-            pass
-
-        membership_owner = RegistrationOwner()
-        member = process_rng_domain().register(owner=membership_owner, cuda_devices=(), entrypoints=frozenset({"probe"}))
-        process_rng_domain().unregister(participant=member)
+    elif mutation == "own_membership":
+        # The token's own participant leaving membership stales it; unrelated membership does not
+        # (test_prepared_identity_survives_unrelated_membership).
+        process_rng_domain().unregister(participant=owner.rng_participant)
     elif mutation == "fabricated":
         prepared = object.__new__(PreparedWorldBackend)
     elif mutation == "foreign":
@@ -602,9 +598,40 @@ def test_prepared_identity_freshness_and_one_use(
         owner.install(prepared, lineage=None)
     after_mutation = _live_evidence(owner)
     ambient = _ambient()
-    with pytest.raises(ValueError):
+    expected = "^RNG participant is foreign or no longer registered$" if mutation == "own_membership" else None
+    with pytest.raises(ValueError, match=expected):
         owner.install(prepared, lineage=None)
     _equal(after_mutation, _live_evidence(owner))
+    _equal(ambient, _ambient())
+
+
+@pytest.mark.parametrize("change", ["unregistration", "collection"])
+def test_prepared_identity_survives_unrelated_membership(private_rnd: PrivateRND, change: str) -> None:
+    rig, owner = private_rnd, private_rnd.owner
+    reference = WorldRNGState.from_snapshot(owner._rng.snapshot(), descriptor=rig.descriptor, world_id="R0-current", cuda_devices=())
+    with reference.activate("model_init"):
+        rig.factory(reference)
+
+    class RegistrationOwner:
+        pass
+
+    membership_owner = RegistrationOwner()
+    member = process_rng_domain().register(owner=membership_owner, cuda_devices=(), entrypoints=frozenset({"probe"}))
+    prepared = owner.prepare_learning_reset(factory=rig.factory, prepare_native=_reset_rnd, lineage=None)
+    generation = process_rng_domain().status()[0]
+    if change == "unregistration":
+        process_rng_domain().unregister(participant=member)
+    else:
+        alive = weakref.ref(membership_owner)
+        del membership_owner
+        gc.collect()
+        assert alive() is None
+    ambient = _ambient()
+    owner.install(prepared, lineage=None)
+    # Collection can retire other tests' garbage too; require this member's retirement, not an exact count.
+    assert process_rng_domain().status()[0] > generation
+    assert member not in process_rng_domain()._members
+    _equal(reference._components, owner._rng._components)
     _equal(ambient, _ambient())
 
 

@@ -29,10 +29,10 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.run_declaration import declare_training_run
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
-from townlet.demo.run_identity import admit_training_run
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION
 from townlet.training.checkpoint_utils import (
@@ -84,7 +84,7 @@ def _mutate_energy_passive(pack: Path) -> None:
 
 def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
     roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
-    run = admit_training_run(checkpoint_dir.parent / "training.db", world_roster=roster)
+    run = declare_training_run(checkpoint_dir.parent / "training.db", world_roster=roster)
     server = LiveInferenceServer(
         world_roster=roster,
         source_run_id=run.run_id,
@@ -556,7 +556,7 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
     checkpoints.mkdir()
     roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
     metrics_db = tmp_path / "training.db"
-    run = admit_training_run(metrics_db, world_roster=roster)
+    run = declare_training_run(metrics_db, world_roster=roster)
     broken = checkpoint_path(checkpoints, run_id=run.run_id, sequence=1)
     broken.parent.mkdir()
     broken.write_bytes(b"incomplete")
@@ -617,7 +617,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
     monkeypatch.setattr(live_inference, "LiveInferenceServer", _StubInferenceServer)
 
     db_path = tmp_path / "training.db"
-    admit_training_run(db_path, world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
+    declare_training_run(db_path, world_roster=WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8))))
 
     def serve():
         serve_live_viewer(tmp_path / "ckpts", SOURCE_PACK, LEVEL, 1, 8766, db_path, "127.0.0.1", (), on_ready=lambda port: None)

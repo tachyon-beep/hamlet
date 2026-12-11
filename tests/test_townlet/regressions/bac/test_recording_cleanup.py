@@ -15,8 +15,9 @@ import msgpack
 import pytest
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.utils.demo_db import closed_family_paths, recording_index_path, scoped_recording_by_index
 from townlet.config.world_roster import WorldRosterDeclaration
-from townlet.demo.database import DemoDatabase
+from townlet.demo.database import RECORDING_BINDING_KEY, DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.receipts import RecordingDrainError
@@ -73,7 +74,7 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
                 "BEGIN SELECT raise(ABORT, 'terminal status refused'); END"
             )
         if case == "recordings":
-            hold_snapshot(runner.db.owned_family_paths[1], "SELECT count(*) FROM recordings", 1)
+            hold_snapshot(recording_index_path(runner.db), "SELECT count(*) FROM recordings", 1)
         elif case in ("metrics", "status-refused", "learner-metrics"):
             hold_snapshot(runner.db.db_path, status_query, "running")
         return close_logger()
@@ -96,7 +97,7 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
         if case == "ordinary":
             runner.run()
             runner._cleanup()
-            assert len(runner.db.checkpoint_owned_families()) == 2
+            assert len(closed_family_paths(runner.db)) == 2
         else:
             with pytest.raises(RuntimeError) as failed:
                 runner.run()
@@ -117,7 +118,7 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
                 runner.db.close()
             assert db_repeated.value is close_error
             with pytest.raises(RuntimeError, match="requires successful drain/close"):
-                runner.db.checkpoint_owned_families()
+                closed_family_paths(runner.db)
             with closing(sqlite3.connect(runner.db.db_path)) as fresh_reader:
                 assert fresh_reader.execute(status_query).fetchone() == (expected_status,)
 
@@ -126,7 +127,7 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
             connection.execute("SELECT 1")
     with closing(DemoDatabase(runner.db.db_path)) as observed:
         (row,) = observed.list_scoped_recordings(run_id=runner.training_run.run_id, lane=0)
-        assert observed.get_scoped_recording_by_index(index_id=row["index_id"]) == row
+        assert scoped_recording_by_index(observed, index_id=row["index_id"]) == row
         status = observed.get_system_state("training_status")
     compressed = (runner.recordings_root / row["file_path"]).read_bytes()
     assert hashlib.sha256(compressed).hexdigest() == row["file_sha256"]
@@ -238,7 +239,7 @@ def test_sqlite_terminal_publication_commit_boundary(fault, expected_status, err
                 if fault.startswith("publisher-") and expected_status == "completed":
                     assert any("Training status 'completed'" in note for note in reported.value.__notes__)
                 with pytest.raises(RuntimeError, match="requires successful drain/close"):
-                    db.checkpoint_owned_families()
+                    closed_family_paths(db)
             external.rollback()
     assert data_handles == [data]
     assert len(auxiliary_handles) == 2 and set(auxiliary_handles) == {episode, publisher}
@@ -275,7 +276,7 @@ def test_sqlite_admission_failure_closes_open_handles(tmp_path, monkeypatch):
     metrics = tmp_path / "metrics.db"
     with DemoDatabase(metrics) as db:
         db._ensure_recording_index()
-        _, index = db.owned_family_paths
+        index = recording_index_path(db)
     index_uri = index.as_uri() + "?mode=rw"
     connect = sqlite3.connect
     connections = {}
@@ -311,7 +312,7 @@ def test_sqlite_admission_failure_closes_open_handles(tmp_path, monkeypatch):
         with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
             connection.execute("SELECT 1")
     with DemoDatabase(metrics) as reopened:
-        assert reopened.owned_family_paths == (metrics, index)
+        assert json.loads(reopened.get_system_state(RECORDING_BINDING_KEY))["index_name"] == index.name
 
 
 def test_training_status_refuses_replacement_metrics_file(tmp_path, monkeypatch):
@@ -617,7 +618,7 @@ def _exercise_cleanup(case, tmp_path, config_dir, monkeypatch):
             assert [row["episode_id"] for row in rows] == list(range(episodes))
             assert max(i for i, event in enumerate(events) if event == "committed") < events.index("drained")
             for row in rows:
-                assert row["run_id"] == run_id and row["lane"] == row["generation"] == 0
+                assert row["run_id"] == run_id and row["lane"] == 0
                 compressed = (runner.recordings_root / row["file_path"]).read_bytes()
                 assert hashlib.sha256(compressed).hexdigest() == row["file_sha256"]
                 artifact = msgpack.unpackb(lz4.frame.decompress(compressed), raw=False)

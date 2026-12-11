@@ -436,7 +436,7 @@ class TestEpisodeRecorder:
                 recorder.shutdown()
 
             assert [(receipt.ticket, receipt.status) for receipt in failure.value.receipts] == [(frame_ticket, "failed")]
-            assert failure.value.resolved_receipts == failure.value.receipts
+            assert tuple(recorder.writer.receipts) == failure.value.receipts
             assert len(failure.value.errors) == 1
             assert "Missing episode-end marker" in str(failure.value.errors[0])
             assert not recorder.writer_thread.is_alive()
@@ -546,7 +546,7 @@ class TestRecordingWriter:
 
                 @contextmanager
                 def recording_publication(self, run_id, episode_id, lane):
-                    yield 0
+                    yield
 
                 def insert_scoped_recording(self, **kwargs):
                     self.recordings.append(kwargs)
@@ -636,7 +636,7 @@ class TestRecordingWriter:
             canonical_path = Path(tmpdir) / "episode_000001.msgpack.lz4"
             assert receipt.path == canonical_path
             assert canonical_path.is_file()
-            assert indexed["generation"] == 0
+            assert "generation" not in indexed
             assert indexed["file_path"] == "episode_000001.msgpack.lz4"
             assert indexed["file_sha256"] == hashlib.sha256(receipt.path.read_bytes()).hexdigest()
             assert receipt.index_id == 1

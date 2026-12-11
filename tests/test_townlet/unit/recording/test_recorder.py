@@ -514,7 +514,7 @@ class TestRecordingWriterProcessing:
 
     def test_write_episode_with_database_insertion(self, recording_output_dir):
         mock_database = Mock()
-        mock_database.recording_publication.return_value = nullcontext(0)
+        mock_database.recording_publication.return_value = nullcontext()
         mock_database.insert_scoped_recording.return_value = 7
         extra_dir = recording_output_dir / "nested"
         extra_dir.mkdir(exist_ok=True)
@@ -543,7 +543,7 @@ class TestRecordingWriterProcessing:
         assert call_kwargs["reason"] == "periodic"
         assert call_kwargs["lane"] == 0
         assert call_kwargs["sequence"] == ticket.sequence
-        assert call_kwargs["generation"] == 0
+        assert "generation" not in call_kwargs
         assert call_kwargs["file_path"] == "nested/episode_000055.msgpack.lz4"
         assert "legacy" not in call_kwargs and "legacy_file_path" not in call_kwargs
         assert call_kwargs["file_sha256"] == hashlib.sha256(published).hexdigest()

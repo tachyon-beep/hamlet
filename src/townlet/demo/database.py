@@ -21,17 +21,19 @@ from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
 from townlet.recording.codec import RecordingCodec
 from townlet.recording.data_structures import EpisodeMetadata, UnsupportedRecordingFormatError
-from townlet.recording.receipts import LEGACY_RECORDING_RUN, RecordingPublicationError
+from townlet.recording.receipts import RecordingPublicationError
 from townlet.training.episode import CompletionReason, require_terminal_ending
 from townlet.training.load_modes import recording_root_locator
 
-DEMO_SCHEMA_VERSION = 9  # The legacy episode_recordings table is deleted.
+# v10: the position_heatmap table is deleted. v9: the legacy episode_recordings table is deleted.
+DEMO_SCHEMA_VERSION = 10
 CHECKPOINT_FRONTIER_KEY = "checkpoint_frontier"
 RUN_SINK_ENVELOPE_KEY = "run_sink_envelope"
 DEMO_FAMILY_SUFFIXES = ("", "-wal", "-shm", "-journal")
 OWNED_BATCH_PREFIX = "townlet.owned-batch:"
 RECORDING_BINDING_PREFIX = "townlet.recording-index:"
-RECORDING_INDEX_VERSION = 7  # Indexed terminal identity.
+# v8: the always-zero generation column and the legacy reserved run are deleted. v7: indexed terminal identity.
+RECORDING_INDEX_VERSION = 8
 RECORDING_BINDING_KEY = f"townlet.recording-index:v{RECORDING_INDEX_VERSION}"
 RECORDING_BINDING_TAG = f"townlet-recording-index:v{RECORDING_INDEX_VERSION}"
 RECORDING_INDEX_DDL = {
@@ -42,15 +44,14 @@ RECORDING_INDEX_DDL = {
     ),
     "recordings": (
         "CREATE TABLE recordings (index_id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, episode_id INTEGER NOT NULL, "
-        "lane INTEGER NOT NULL CHECK(lane>=0), sequence INTEGER NOT NULL, generation INTEGER NOT NULL CHECK(generation>=0), "
+        "lane INTEGER NOT NULL CHECK(lane>=0), sequence INTEGER NOT NULL, "
         "file_path TEXT NOT NULL, file_sha256 TEXT NOT NULL, codec TEXT NOT NULL CHECK(codec IN('lz4','none')), "
         "frame_count INTEGER NOT NULL, completion_reason TEXT NOT NULL, terminal_id TEXT, terminal_outcome TEXT, "
         "total_reward REAL NOT NULL, extrinsic_reward REAL NOT NULL, "
         "intrinsic_reward REAL NOT NULL, shaping_reward REAL NOT NULL, composition_reward REAL NOT NULL, "
         "final_done INTEGER NOT NULL CHECK(final_done IN(0,1)), "
         "recording_reason TEXT NOT NULL, file_size_bytes INTEGER NOT NULL, compressed_size_bytes INTEGER NOT NULL, "
-        "metadata_json TEXT NOT NULL, CHECK((run_id='townlet:legacy-recording:v1' AND lane=0 AND generation>0) "
-        "OR (run_id<>'townlet:legacy-recording:v1' AND generation=0)), UNIQUE(run_id,episode_id,lane,generation))"
+        "metadata_json TEXT NOT NULL, UNIQUE(run_id,episode_id,lane))"
     ),
 }
 
@@ -209,12 +210,8 @@ def _inspect_recording_connection(connection: sqlite3.Connection, binding: dict[
 def _validate_recording_row(row, *, require_current_metadata: bool):
     if not isinstance(row["run_id"], str) or not row["run_id"]:
         raise ValueError("Recording index has an invalid run identity")
-    if any(
-        type(row[key]) is not int or row[key] < 0 for key in ("index_id", "episode_id", "lane", "sequence", "generation", "frame_count")
-    ):
+    if any(type(row[key]) is not int or row[key] < 0 for key in ("index_id", "episode_id", "lane", "sequence", "frame_count")):
         raise ValueError("Recording index has an invalid integer identity/count")
-    if row["generation"] != 0:
-        raise ValueError("Recording history requires generation zero")
     if not isinstance(row["recording_reason"], str) or not row["recording_reason"]:
         raise ValueError("Recording index requires a selection reason")
     for key in ("file_size_bytes", "compressed_size_bytes"):
@@ -279,13 +276,6 @@ DEMO_TABLE_COLUMNS = {
         ("to_affordance", "TEXT NOT NULL"),
         ("visit_count", "INTEGER NOT NULL"),
     ),
-    "position_heatmap": (
-        ("episode_id", "INTEGER NOT NULL"),
-        ("x", "INTEGER NOT NULL"),
-        ("y", "INTEGER NOT NULL"),
-        ("visit_count", "INTEGER NOT NULL"),
-        ("novelty_value", "REAL"),
-    ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
 }
 DEMO_EXPECTED_COLUMNS: dict[str, tuple[Column, ...]] = {
@@ -325,16 +315,6 @@ DEMO_SCHEMA_DDL = """
                 FOREIGN KEY (episode_id) REFERENCES episodes(episode_id)
             );
             CREATE INDEX idx_visits_episode ON affordance_visits(episode_id);
-
-            CREATE TABLE position_heatmap (
-                episode_id INTEGER NOT NULL,
-                x INTEGER NOT NULL,
-                y INTEGER NOT NULL,
-                visit_count INTEGER NOT NULL,
-                novelty_value REAL,
-                FOREIGN KEY (episode_id) REFERENCES episodes(episode_id)
-            );
-            CREATE INDEX idx_heatmap_episode ON position_heatmap(episode_id);
 
             CREATE TABLE system_state (
                 key TEXT PRIMARY KEY,
@@ -430,6 +410,27 @@ def read_checkpoint_frontier(path: Path) -> CheckpointFrontier:
         raise ValueError(f"Cannot read checkpoint frontier in {path}: {error}") from error
 
 
+def read_recording_roots(path: Path) -> frozenset[Path]:
+    """The recording roots a run's sink binding admits, read without recovering the live SQLite family.
+
+    Each root is a locator relative to the run's checkpoint namespace, the same base every
+    recording index row's ``file_path`` is relative to. Empty when the run never bound a sink.
+    """
+    family = _regular_family(path)
+    if not family or (family == [path] and path.stat().st_size == 0):
+        return frozenset()
+    try:
+        with _private_frontier_connection(path, family) as connection:
+            if _demo_schema_is_empty(connection):
+                return frozenset()
+            row = connection.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
+            if row is None:
+                return frozenset()
+            return _read_run_sink_binding(row[0], path=path)[1]
+    except sqlite3.DatabaseError as error:
+        raise ValueError(f"Cannot read the run sink binding in {path}: {error}") from error
+
+
 def _validate_unbound_index(connection: sqlite3.Connection, path: Path) -> None:
     objects = connection.execute("SELECT type,name FROM sqlite_schema").fetchall()
     tables = {name for kind, name in objects if kind == "table"}
@@ -454,7 +455,7 @@ def _discard_unbound_index(path: Path) -> None:
         member.unlink(missing_ok=True)
 
 
-_METRIC_EPISODE_TABLES = ("affordance_visits", "position_heatmap", "episodes")
+_METRIC_EPISODE_TABLES = ("affordance_visits", "episodes")
 _OWNED_BATCH_CUT = "substr(key,1,?)=? AND CAST(substr(key,?) AS INTEGER)>=?"
 
 
@@ -684,7 +685,7 @@ def read_scoped_recordings(metrics_path: Path, *, run_id: str, lane: int | None)
     """
     metrics = Path(metrics_path).absolute()
     live = Path(str(metrics) + "-wal").exists()
-    query = "SELECT * FROM recordings WHERE run_id=?1 AND (?2 IS NULL OR lane=?2) ORDER BY lane,episode_id,generation,index_id"
+    query = "SELECT * FROM recordings WHERE run_id=?1 AND (?2 IS NULL OR lane=?2) ORDER BY lane,episode_id,index_id"
 
     def selected(connection: sqlite3.Connection, binding: dict[str, str]) -> list[dict[str, Any]]:
         _inspect_recording_connection(connection, binding, require_current_metadata=False)
@@ -770,7 +771,7 @@ class DemoDatabase:
         self._status_conn: sqlite3.Connection | None = None
         self._association = None
         self._index_pending = False
-        self._publication_stack: list[tuple[str, int, int, int]] = []
+        self._publication_stack: list[tuple[str, int, int]] = []
         self.db_path = Path(db_path)
         self._metrics_path = self.db_path.absolute()
         self._index_path = self.db_path.with_name(self.db_path.name + ".recordings.sqlite3")
@@ -981,33 +982,6 @@ class DemoDatabase:
             self._assert_metrics_identity()
 
     @_locked
-    def get_owned_batch(self, batch_episode: int) -> dict[str, Any] | None:
-        encoded = self.get_system_state(f"{OWNED_BATCH_PREFIX}{batch_episode}")
-        if encoded is None:
-            return None
-        payload = json.loads(encoded)
-        if not isinstance(payload, dict) or type(payload.get("batch_episode")) is not int or payload["batch_episode"] != batch_episode:
-            raise ValueError("SQL owned batch receipt has an invalid identity")
-        return payload
-
-    @_locked
-    def get_latest_episodes(self, limit: int = 100) -> list[dict[str, Any]]:
-        """Get most recent episodes.
-
-        Args:
-            limit: Maximum number of episodes to return
-
-        Returns:
-            List of episode dictionaries
-
-        Raises:
-            RuntimeError: If database connection is closed
-        """
-        self._ensure_open()
-        cursor = self.conn.execute("SELECT * FROM episodes ORDER BY episode_id DESC LIMIT ?", (limit,))
-        return [dict(row) for row in cursor.fetchall()]
-
-    @_locked
     def set_system_state(self, key: str, value: str):
         """Set system state key-value pair.
 
@@ -1097,56 +1071,6 @@ class DemoDatabase:
                 "INSERT INTO affordance_visits (episode_id, from_affordance, to_affordance, visit_count) VALUES (?, ?, ?, ?)", rows
             )
 
-    def insert_position_heatmap(
-        self,
-        episode_id: int,
-        positions: dict[tuple[int, int], int],
-        novelty: dict[tuple[int, int], float] | None = None,
-    ):
-        """Insert position visit counts and novelty values for an episode.
-
-        Args:
-            episode_id: Episode number
-            positions: Dict mapping (x, y) -> visit_count
-            novelty: Optional dict mapping (x, y) -> novelty_value
-
-        TODO: Implement in Task 5 for visualization
-        """
-        pass
-
-    def get_position_heatmap(self, episode_id: int) -> list[dict[str, Any]]:
-        """Get position heatmap data for an episode.
-
-        Args:
-            episode_id: Episode number
-
-        Returns:
-            List of position heatmap rows
-
-        TODO: Implement in Task 5 for visualization
-        """
-        raise NotImplementedError("Position heatmap retrieval will be implemented in Task 5.")
-
-    @property
-    def owned_family_paths(self):
-        with self._lock:
-            return (self.db_path, self._index_path) if self._association is not None or self._index_pending else (self.db_path,)
-
-    @_locked
-    def checkpoint_owned_families(self):
-        """Expose only a complete, closed and independently validated family set."""
-        if not self._closed or self._close_errors or self._index_pending:
-            raise RuntimeError("A complete recording-family checkpoint requires successful drain/close and coherent ownership")
-        inspect_existing_demo_schema(self.db_path, DEMO_EXPECTED_COLUMNS, exclusive_custody=True)
-        binding = _read_recording_binding(self.db_path)
-        if binding != self._association:
-            raise ValueError("Recording-index association changed after owner closure")
-        if binding is not None:
-            inspect_recording_index(self._index_path, binding)
-        elif any(member is not None for member in demo_family_snapshot(self._index_path)):
-            raise ValueError("Unexpected recording-index family prevents a complete checkpoint")
-        return self.owned_family_paths
-
     def _ensure_recording_index(self):
         self._ensure_open()
         if self._index_pending:
@@ -1210,17 +1134,14 @@ class DemoDatabase:
             raise
 
     @contextmanager
-    def recording_publication(self, *, run_id: str, episode_id: int, lane: int) -> Iterator[int]:
+    def recording_publication(self, *, run_id: str, episode_id: int, lane: int) -> Iterator[None]:
         with self._lock:
             try:
                 if not isinstance(run_id, str) or not run_id or type(episode_id) is not int or episode_id < 0:
                     raise ValueError("Recording publication requires exact run and episode identity")
-                if run_id == LEGACY_RECORDING_RUN:
-                    raise ValueError("Recording publication cannot use the reserved run identity")
                 if type(lane) is not int or lane < 0:
                     raise ValueError("Recording publication requires a valid lane")
                 connection = self._ensure_recording_index()
-                generation = 0
                 if (
                     connection.execute(
                         "SELECT index_id FROM recordings WHERE run_id=? AND episode_id=? AND lane=?", (run_id, episode_id, lane)
@@ -1233,16 +1154,13 @@ class DemoDatabase:
                     phase="admission",
                     cause=error,
                     path=None,
-                    legacy_alias_path=None,
-                    generation=None,
                     index_id=None,
-                    alias_state="not_attempted",
                     canonical_state="not_attempted",
                     index_state="not_attempted",
                 ) from error
-            self._publication_stack.append((run_id, episode_id, lane, generation))
+            self._publication_stack.append((run_id, episode_id, lane))
             try:
-                yield generation
+                yield
                 self._assert_recording_binding(self._association)
             finally:
                 self._publication_stack.pop()
@@ -1254,7 +1172,6 @@ class DemoDatabase:
         run_id,
         lane,
         sequence,
-        generation,
         file_path,
         file_sha256,
         codec,
@@ -1272,15 +1189,12 @@ class DemoDatabase:
         available for reconciliation; it is never downgraded to file-only.
         """
         self._ensure_open()
-        if run_id == LEGACY_RECORDING_RUN:
-            raise ValueError("Recording publication cannot use the reserved run identity")
         row = {
             "index_id": 0,
             "run_id": run_id,
             "episode_id": metadata.episode_id,
             "lane": lane,
             "sequence": sequence,
-            "generation": generation,
             "file_path": file_path,
             "file_sha256": file_sha256,
             "codec": codec,
@@ -1303,7 +1217,7 @@ class DemoDatabase:
         if self.conn.in_transaction:
             raise RuntimeError("Recording commit cannot take ownership of a pending metric transaction")
         connection = self._ensure_recording_index()
-        identity = (run_id, metadata.episode_id, lane, generation)
+        identity = (run_id, metadata.episode_id, lane)
         if self._publication_stack and self._publication_stack[-1] != identity:
             raise ValueError("Recording insertion differs from its enclosing publication context")
         columns = tuple(key for key in row if key != "index_id")
@@ -1339,10 +1253,7 @@ class DemoDatabase:
                 phase=phase,
                 cause=cause,
                 path=Path(file_path),
-                legacy_alias_path=None,
-                generation=generation,
                 index_id=index_id,
-                alias_state="not_attempted",
                 canonical_state="not_attempted",
                 index_state=index_state,
             ) from error
@@ -1354,7 +1265,7 @@ class DemoDatabase:
         if self._index_conn is None:
             return None
         row = self._index_conn.execute(
-            "SELECT * FROM recordings WHERE run_id=? AND episode_id=? AND lane=? ORDER BY generation DESC,index_id DESC LIMIT 1",
+            "SELECT * FROM recordings WHERE run_id=? AND episode_id=? AND lane=?",
             (run_id, episode_id, lane),
         ).fetchone()
         return None if row is None else dict(row)
@@ -1367,21 +1278,9 @@ class DemoDatabase:
         return [
             dict(row)
             for row in self._index_conn.execute(
-                "SELECT * FROM recordings WHERE run_id=? AND lane=? ORDER BY episode_id,generation,index_id", (run_id, lane)
+                "SELECT * FROM recordings WHERE run_id=? AND lane=? ORDER BY episode_id,index_id", (run_id, lane)
             )
         ]
-
-    @_locked
-    def get_scoped_recording_by_index(self, *, index_id: int) -> dict[str, Any] | None:
-        self._ensure_open()
-        if type(index_id) is not int or index_id <= 0:
-            raise ValueError("Recording history lookup requires an integer index ID")
-        if self._index_conn is None:
-            return None
-        row = self._index_conn.execute("SELECT * FROM recordings WHERE index_id=?", (index_id,)).fetchone()
-        if row is None:
-            return None
-        return dict(row)
 
     def close(self) -> None:
         """Close both owned SQLite families without publishing a training outcome."""

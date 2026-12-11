@@ -5,11 +5,6 @@ from collections.abc import Iterable, Sequence
 
 RewardRow = tuple[float, float, float, float]
 
-# Allow four float32 epsilons at the scale of the terms for delivery rounding,
-# with an absolute allowance near zero.
-REWARD_RTOL = 2**-21
-REWARD_ATOL = 1e-6
-
 
 class NonFiniteRewardError(ValueError):
     """A non-finite reward invalidates the entire open episode."""
@@ -58,14 +53,3 @@ def require_composition(delivered: float, extrinsic: float, intrinsic: float, sh
     expected = derive_composition(delivered, extrinsic, intrinsic, shaping)
     if composition != expected:
         raise ValueError(f"Reward ledger composition_reward {composition!r} differs from derived residual {expected!r}")
-
-
-def reconcile(delivered: float, extrinsic: float, intrinsic: float, shaping: float, composition: float) -> None:
-    """Refuse a published ledger that disagrees beyond term-scaled roundoff."""
-    components = (extrinsic, intrinsic, shaping, composition)
-    terms = (delivered, *components)
-    _require_finite(terms)
-    accounted = accumulate(components)
-    tolerance = REWARD_RTOL * max(map(abs, terms)) + REWARD_ATOL
-    if abs(accounted - delivered) > tolerance:
-        raise ValueError(f"Reward ledger mismatch: component sum {accounted!r} differs from delivered reward {delivered!r}")

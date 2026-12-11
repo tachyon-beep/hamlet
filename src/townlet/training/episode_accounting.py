@@ -137,11 +137,6 @@ def read_run_accounting(run_dir: Path) -> Iterator[tuple[TrainingRun, tuple[Epis
             raise ValueError("TensorBoard event family or run declaration changed during read")
 
 
-def read_episode_accounting(run_dir: Path) -> list[EpisodeAccounting]:
-    with read_run_accounting(run_dir) as (_, rows):
-        return list(rows)
-
-
 def _checkpoint_count(value: object) -> int:
     if type(value) is not int or value < 0:
         raise ValueError("completed_live_agent_steps must be a nonnegative integer")

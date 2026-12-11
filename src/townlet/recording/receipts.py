@@ -4,21 +4,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-LEGACY_RECORDING_RUN = "townlet:legacy-recording:v1"
 StorageMode = Literal["file_only", "indexed"]
 
 
 class RecordingPublicationError(RuntimeError):
     """Read-only observations of a failed, non-atomic publication."""
 
-    def __init__(self, *, phase, cause, path, legacy_alias_path, generation, index_id, alias_state, canonical_state, index_state):
+    def __init__(self, *, phase, cause, path, index_id, canonical_state, index_state):
         self._phase, self._cause = phase, cause
-        self._path, self._legacy_alias_path = path, legacy_alias_path
-        self._generation, self._index_id = generation, index_id
-        self._alias_state, self._canonical_state, self._index_state = alias_state, canonical_state, index_state
-        super().__init__(
-            f"Recording publication failed during {phase}: {cause}; artifact={path}; alias={legacy_alias_path}; generation={generation}"
-        )
+        self._path, self._index_id = path, index_id
+        self._canonical_state, self._index_state = canonical_state, index_state
+        super().__init__(f"Recording publication failed during {phase}: {cause}; artifact={path}")
 
     @property
     def phase(self):
@@ -33,20 +29,8 @@ class RecordingPublicationError(RuntimeError):
         return self._path
 
     @property
-    def legacy_alias_path(self):
-        return self._legacy_alias_path
-
-    @property
-    def generation(self):
-        return self._generation
-
-    @property
     def index_id(self):
         return self._index_id
-
-    @property
-    def alias_state(self):
-        return self._alias_state
 
     @property
     def canonical_state(self):
@@ -75,15 +59,10 @@ class RecordingReceipt:
 
 
 class RecordingDrainError(RuntimeError):
-    """Retain all resolutions and actual failures.
-
-    ``receipts`` contains failed tickets; ``resolved_receipts`` also retains
-    successful tickets from the same closed admission set.
-    """
+    """Retain the failed tickets and the actual failures of one closed admission set."""
 
     def __init__(self, run_id, receipts, errors):
         self._run_id = run_id
-        self._resolved_receipts = tuple(receipts)
         self._receipts = tuple(receipt for receipt in receipts if receipt.status == "failed")
         self._errors = tuple(errors)
         identities = "; ".join(f"{receipt.ticket}: {receipt.path}: {receipt.error}" for receipt in self._receipts)
@@ -96,10 +75,6 @@ class RecordingDrainError(RuntimeError):
     @property
     def receipts(self):
         return self._receipts
-
-    @property
-    def resolved_receipts(self):
-        return self._resolved_receipts
 
     @property
     def errors(self):

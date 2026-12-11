@@ -127,3 +127,46 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
         assert changed["evaluation_hash"] != report["evaluation_hash"]
         assert changed["evaluation_identity"] != report["evaluation_identity"]
         assert changed["epsilon"] == 0.25
+
+
+def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
+    """Per-term values come from the program's own per-step contributions and sum to the reported components."""
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    source = tmp_path / "source"
+    shutil.copytree(PACKS / "feedforward", source, ignore=shutil.ignore_patterns(".compiled"))
+    drive_path = source / "levels" / LEVEL / "drive.yaml"
+    drive = yaml.safe_load(drive_path.read_text())
+    # Two constant terms with distinct values: a mislabelled or swapped term cannot pass.
+    drive["drive"]["extrinsic"] = [
+        {"id": "quarter", "kind": "step", "when": "true", "value": "0.25"},
+        {"id": "half", "kind": "step", "when": "true", "value": "0.5"},
+    ]
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    pack = tmp_path / "pack"
+    shutil.copytree(source, pack)
+    level_dir = pack / "levels" / LEVEL
+    config = read_level_documents(level_dir)
+    config["run"]["identity"]["worlds"] = 2
+    config["curriculum"]["episode"]["time_limit"] = 3
+    config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="total", policy_mode="greedy_eval")
+    write_level_documents(level_dir, config)
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=1, level_name=LEVEL, world_roster=ROSTER) as runner:
+        runner.run()
+    ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
+    assert ref is not None
+    report = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
+    assert report["schema"] == EVALUATION_SCHEMA == "policy-evaluation-v6"
+    program = UniverseCompiler().compile(pack, primary_level=LEVEL).get_level(LEVEL).reward_program
+    for world in report["worlds"]:
+        terms, components = world["reward_terms"], world["reward_components"]
+        assert set(terms) == {"extrinsic", "shaping", "intrinsic"}
+        assert list(terms["extrinsic"]) == ["quarter", "half"]
+        assert list(terms["shaping"]) == [term.id for term in program.terms if term.ledger == "shaping"]
+        assert terms["extrinsic"]["quarter"] > 0 and terms["extrinsic"]["half"] == 2 * terms["extrinsic"]["quarter"]
+        # Each ledger's terms sum to its reported component within float32 rounding of the per-step sums.
+        tolerance = 1e-6 * max(1, world["survival_steps"])
+        assert sum(terms["extrinsic"].values()) == pytest.approx(components["extrinsic"], abs=tolerance)
+        assert sum(terms["shaping"].values()) == pytest.approx(components["shaping"], abs=tolerance)
+        assert terms["intrinsic"] == components["intrinsic"]
+        parts = sum(terms["extrinsic"].values()) + sum(terms["shaping"].values()) + terms["intrinsic"] + components["composition"]
+        assert parts == pytest.approx(world["total_reward"], abs=tolerance)

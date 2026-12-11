@@ -22,10 +22,10 @@ import pytest
 import torch
 
 from tests.test_townlet.utils.builders import TEST_METER_BOUNDS, TEST_METER_NAMES, make_recording_grid
+from tests.test_townlet.utils.demo_db import closed_family_paths, recording_index_path, scoped_recording_by_index
 from tests.test_townlet.utils.recording_config import recording_config
 from townlet.demo.database import DEMO_SCHEMA_VERSION, RECORDING_BINDING_KEY, DemoDatabase, inspect_recording_index
-from townlet.recording.data_structures import RECORDING_FORMAT_VERSION
-from townlet.recording.receipts import LEGACY_RECORDING_RUN
+from townlet.recording.data_structures import RECORDING_FORMAT_VERSION, UnsupportedRecordingFormatError
 from townlet.recording.recorder import EpisodeMetadata, EpisodeRecorder, RecordingWriter
 from townlet.recording.replay import ReplayManager
 
@@ -445,7 +445,7 @@ def test_metric_reads_do_not_create_recording_index(tmp_path):
         assert database.get_system_state("unrelated-history") == "keep"
         assert database.get_scoped_recording(run_id="absent", episode_id=7, lane=0) is None
         assert database.list_scoped_recordings(run_id="absent", lane=0) == []
-        assert database.owned_family_paths == (path,)
+        assert database.get_system_state(RECORDING_BINDING_KEY) is None
         assert database.conn.execute("PRAGMA user_version").fetchone()[0] == DEMO_SCHEMA_VERSION
     assert not index.exists()
 
@@ -475,7 +475,7 @@ def test_run_lane_collisions_preserve_distinct_files_and_indexes(harness_factory
         assert recorder.shutdown() == receipts
         paths.add(path)
     assert len(paths) == 4
-    with closing(sqlite3.connect(harness.database.owned_family_paths[1])) as independent_reader:
+    with closing(sqlite3.connect(recording_index_path(harness.database))) as independent_reader:
         assert independent_reader.execute("SELECT COUNT(*) FROM recordings").fetchone() == (4,)
 
 
@@ -490,12 +490,12 @@ def test_closed_associated_index_export_and_fail_closed_admission(harness_factor
     harness.database.close()
     metric = harness.database.db_path
     index = metric.with_name(metric.name + ".recordings.sqlite3")
-    assert harness.database.owned_family_paths == (metric, index)
-    assert harness.database.checkpoint_owned_families() == (metric, index)
+    assert closed_family_paths(harness.database) == (metric, index)
     assert all(not Path(str(path) + suffix).exists() for path in (metric, index) for suffix in ("-wal", "-shm", "-journal"))
+    with DemoDatabase(metric) as owner:
+        binding = json.loads(owner.get_system_state(RECORDING_BINDING_KEY))
+    inspect_recording_index(index, binding)
     if invalid == "active":
-        with DemoDatabase(metric) as owner:
-            binding = json.loads(owner.get_system_state(RECORDING_BINDING_KEY))
         Path(str(index) + "-wal").write_bytes(b"")
         with pytest.raises(ValueError, match="stopped companion-free"):
             inspect_recording_index(index, binding)
@@ -513,13 +513,19 @@ def test_closed_associated_index_export_and_fail_closed_admission(harness_factor
     with pytest.raises((ValueError, RuntimeError)):
         DemoDatabase(metric)
     assert {path: path.read_bytes() for path in members if path.exists()} == before
-    with pytest.raises((ValueError, RuntimeError)):
-        harness.database.checkpoint_owned_families()
+    # The production stopped-index preflight owns the refusal, each with its own reason.
+    refusal = {
+        "malformed": (ValueError, "Malformed or changing recording-index family"),
+        "version": (UnsupportedRecordingFormatError, "recording-index schema version: 999"),
+        "schema": (ValueError, "closed schema"),
+    }[invalid]
+    with pytest.raises(refusal[0], match=refusal[1]):
+        inspect_recording_index(index, binding)
     assert {path: path.read_bytes() for path in members if path.exists()} == before
 
 
-def test_reading_refuses_legacy_generation_history(harness_factory):
-    """Publication writes only generation 0, so a positive-generation row (the deleted legacy history) is refused on read."""
+def test_reading_refuses_a_v7_recording_index(harness_factory):
+    """v8 deleted the always-zero generation column; an index stamped v7 refuses loudly rather than reopening."""
     harness = harness_factory(16, 7)
     _step(harness.recorder, 0, False)
     _step(harness.recorder, 1, False)
@@ -530,9 +536,9 @@ def test_reading_refuses_legacy_generation_history(harness_factory):
     metric = harness.database.db_path
     index = metric.with_name(metric.name + ".recordings.sqlite3")
     with closing(sqlite3.connect(index)) as connection:
-        connection.execute("UPDATE recordings SET run_id=?, lane=0, generation=1", (LEGACY_RECORDING_RUN,))
+        connection.execute("PRAGMA user_version=7")
         connection.commit()
-    with pytest.raises(ValueError, match="generation zero"):
+    with pytest.raises(UnsupportedRecordingFormatError, match="recording-index schema version: 7"):
         DemoDatabase(metric)
 
 
@@ -623,19 +629,22 @@ def test_publication_requires_committed_binding_and_retains_failed_association(t
     second_receipt = second_errors[0].receipts[-1]
     assert second_receipt.status == "failed" and second_receipt.ticket == second_ticket and second_receipt.path is None
     assert second_errors[0].run_id == error.run_id
+    # The owner refuses every later publication while the failed association is unreconciled.
+    refusal = _cause(second_receipt.error)
+    assert isinstance(refusal, RuntimeError)
+    assert str(refusal) == "An incomplete recording-index association requires explicit reconciliation"
     assert harness.database.get_scoped_recording(run_id=second.run_id, episode_id=14, lane=0) is None
     assert second.queue.unfinished_tasks == 0
     harness.database.close()
-    with pytest.raises((ValueError, RuntimeError)):
-        harness.database.checkpoint_owned_families()
     if binding_witness is None:
         with DemoDatabase(harness.database.db_path) as recovered:
-            assert recovered.owned_family_paths == (recovered.db_path,)
+            assert recovered.get_system_state(RECORDING_BINDING_KEY) is None
     else:
-        before = {path: path.read_bytes() for path in harness.database.owned_family_paths}
+        family = (harness.database.db_path, recording_index_path(harness.database))
+        before = {path: path.read_bytes() for path in family}
         with pytest.raises((ValueError, RuntimeError)):
             DemoDatabase(harness.database.db_path)
-        assert {path: path.read_bytes() for path in harness.database.owned_family_paths} == before
+        assert {path: path.read_bytes() for path in family} == before
 
 
 def _queue_repeat(recorder, total, *, episode=7):
@@ -691,21 +700,17 @@ def test_capacity_is_strict_and_leaves_admission_unchanged(harness_factory, rout
     assert errors and not results and recorder.queue.unfinished_tasks == 0
 
 
-def test_scoped_generation_zero_refuses_repeat(harness_factory):
+def test_scoped_publication_refuses_repeat(harness_factory):
     harness = harness_factory(16, 7)
     harness.close_while_paused()
-    reserved = "townlet:legacy-recording:v1"
-    with pytest.raises(ValueError):
-        EpisodeRecorder(harness.config, harness.output, harness.database, None, run_id=reserved, lane=0, locator_root=harness.output)
     scoped = EpisodeRecorder(
-        harness.config, harness.output, harness.database, None, run_id=reserved + "-user", lane=0, locator_root=harness.output
+        harness.config, harness.output, harness.database, None, run_id="repeat-run", lane=0, locator_root=harness.output
     )
     _queue_repeat(scoped, 4.0)
     receipt = scoped.shutdown()[-1]
     original = _assert_immutable(receipt, 4.0)
-    assert harness.database.get_scoped_recording_by_index(index_id=receipt.index_id)["generation"] == 0
     duplicate = EpisodeRecorder(
-        harness.config, harness.output, harness.database, None, run_id=reserved + "-user", lane=0, locator_root=harness.output
+        harness.config, harness.output, harness.database, None, run_id="repeat-run", lane=0, locator_root=harness.output
     )
     _queue_repeat(duplicate, 6.0)
     with pytest.raises(RuntimeError) as failed:
@@ -747,7 +752,7 @@ def test_later_publication_failure_keeps_prior_immutable_success(harness_factory
     assert not errors
     prior = results[0][-1]
     prior_raw = _assert_immutable(prior, 2.0)
-    prior_row = harness.database.get_scoped_recording_by_index(index_id=prior.index_id)
+    prior_row = scoped_recording_by_index(harness.database, index_id=prior.index_id)
     if fault == "artifact":
 
         def broken_stage(*args, **kwargs):
@@ -787,20 +792,20 @@ def test_later_publication_failure_keeps_prior_immutable_success(harness_factory
     error = receipt.error
     assert type(error).__name__ == "RecordingPublicationError" and receipt.status == "failed" and receipt.storage_mode == "indexed"
     assert error.path == receipt.path and error.cause is not None
-    assert error.legacy_alias_path is None and error.alias_state == error.canonical_state == "not_attempted"
+    assert error.canonical_state == "not_attempted"
     if fault == "artifact":
         assert receipt.path is None and error.index_state == "not_attempted"
     else:
-        assert Path(receipt.path).is_file() and receipt.path != prior.path and error.generation == 0
+        assert Path(receipt.path).is_file() and receipt.path != prior.path
     if fault == "index_commit":
         assert error.index_state == "unconfirmed"
-        with closing(sqlite3.connect(harness.database.owned_family_paths[1])) as reader:
+        with closing(sqlite3.connect(recording_index_path(harness.database))) as reader:
             assert reader.execute("SELECT COUNT(*) FROM recordings").fetchone() == (1,)
     if fault == "index_readback":
         assert error.index_state == "unconfirmed"
         assert len(harness.database.list_scoped_recordings(run_id=harness.recorder.run_id, lane=0)) == 2
     assert Path(prior.path).read_bytes() == prior_raw
-    assert harness.database.get_scoped_recording_by_index(index_id=prior.index_id) == prior_row
+    assert scoped_recording_by_index(harness.database, index_id=prior.index_id) == prior_row
     with pytest.raises((AttributeError, TypeError)):
         error.phase = "confirmed"
     with pytest.raises(type(failed.value)) as repeated:
@@ -830,7 +835,7 @@ def test_committed_index_then_failure_preserves_structured_primary_error(harness
     assert not errors
     prior = results[0][-1]
     prior_bytes = _assert_immutable(prior, 2.0)
-    prior_row = harness.database.get_scoped_recording_by_index(index_id=prior.index_id)
+    prior_row = scoped_recording_by_index(harness.database, index_id=prior.index_id)
     fail_commit.set()
     actor = EpisodeRecorder(
         harness.config, harness.output, harness.database, None, run_id=harness.recorder.run_id, lane=0, locator_root=harness.output
@@ -841,7 +846,7 @@ def test_committed_index_then_failure_preserves_structured_primary_error(harness
     receipt = failed.value.receipts[-1]
     error = receipt.error
     assert error.phase == "index" and error.index_state == "unconfirmed"
-    assert error.index_id == 2 and error.generation == 0 and error.alias_state == error.canonical_state == "not_attempted"
+    assert error.index_id == 2 and error.canonical_state == "not_attempted"
     assert error.path == receipt.path and Path(receipt.path).is_file()
 
     def messages(cause):
@@ -856,8 +861,7 @@ def test_committed_index_then_failure_preserves_structured_primary_error(harness
     assert "companion commit completed" in " ".join(messages(error.cause))
     assert len(harness.database.list_scoped_recordings(run_id=harness.recorder.run_id, lane=0)) == 2
     assert (
-        Path(prior.path).read_bytes() == prior_bytes
-        and harness.database.get_scoped_recording_by_index(index_id=prior.index_id) == prior_row
+        Path(prior.path).read_bytes() == prior_bytes and scoped_recording_by_index(harness.database, index_id=prior.index_id) == prior_row
     )
 
 
@@ -887,14 +891,6 @@ def test_scoped_replay_reads_only_owned_index_and_verified_file(harness_factory,
     assert replay.get_metadata()["total_reward"] == 4.0
 
 
-def test_scoped_replay_rejects_reserved_run(harness_factory):
-    harness = harness_factory(16, 7)
-    _, errors = harness.close_while_paused()
-    assert not errors
-    with pytest.raises(ValueError, match="reserved run identity"):
-        ReplayManager(harness.database, harness.output, run_id=LEGACY_RECORDING_RUN, lane=0)
-
-
 @pytest.mark.parametrize(("codec", "suffix"), [("none", ".msgpack"), ("lz4", ".msgpack.lz4")])
 def test_scoped_replay_uses_indexed_codec(harness_factory, codec, suffix):
     harness = harness_factory(16, 7)
@@ -919,7 +915,7 @@ def test_scoped_replay_uses_indexed_codec(harness_factory, codec, suffix):
 
     # Keep the real bytes, size, digest and frame metadata. Change only the declared encoding.
     other_codec = "none" if codec == "lz4" else "lz4"
-    with closing(sqlite3.connect(harness.database.owned_family_paths[1])) as conn:
+    with closing(sqlite3.connect(recording_index_path(harness.database))) as conn:
         conn.execute("UPDATE recordings SET codec=? WHERE index_id=?", (other_codec, row["index_id"]))
         conn.commit()
         with pytest.raises(sqlite3.IntegrityError):

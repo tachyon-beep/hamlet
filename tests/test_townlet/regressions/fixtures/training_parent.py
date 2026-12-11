@@ -245,7 +245,6 @@ def make_configured_parent(
         run_config=selected.run,
         obs_dim=selected.token_spec.total_dims,
         action_dim=selected.action_metadata.total_actions,
-        tb_logger=None,
     )
     if explicit_replay:
         pop = VectorizedPopulation.for_training(

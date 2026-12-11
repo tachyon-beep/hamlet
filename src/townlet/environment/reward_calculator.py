@@ -112,4 +112,5 @@ class RewardCalculator:
         )
         env.intrinsic_weights = step.intrinsic_weight
         env._last_reward_components = step.components
+        env._last_reward_terms = {"terms": step.terms, "fired": step.fired, "potentials": step.potentials}
         return step.delivered

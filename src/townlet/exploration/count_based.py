@@ -160,6 +160,9 @@ class CountExploration(EpsilonGreedyExploration):
             optimizer_updates=0,
             mandatory_service_updates=0,
             last_loss=0.0,
+            loss_sum=0.0,
+            inverse_loss_sum=0.0,
+            forward_loss_sum=0.0,
         )
 
     def checkpoint_state(self) -> dict[str, Any]:

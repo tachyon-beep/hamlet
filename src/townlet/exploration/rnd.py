@@ -223,6 +223,8 @@ class PredictorServiceReceipt:
     last_loss: float | None
     paced_optimizer_updates: int
     overflow_optimizer_updates: int
+    loss_sum: float
+    """Sum of this call's per-update predictor losses (host floats already read by each update)."""
 
 
 @dataclass
@@ -230,6 +232,19 @@ class _PreparedRND:
     owner: object
     attributes: dict[str, Any]
     consumed: bool
+
+
+def _all_finite(tensors: list[torch.Tensor]) -> bool:
+    """Whether every element of every tensor is finite: one reduction and one host read per device.
+
+    No chunking is needed: ``isfinite`` makes a bool temporary a quarter the size of a float32
+    input (an eighth of float64), and each tensor here is a bounded predictor input, buffer or
+    gradient that the caller already holds in full.
+    """
+    devices = {tensor.device for tensor in tensors}
+    return all(
+        bool(torch.stack([torch.isfinite(tensor).all() for tensor in tensors if tensor.device == device]).all()) for device in devices
+    )
 
 
 class RunningMeanStd:
@@ -467,6 +482,7 @@ class RNDExploration(ExplorationStrategy):
         Returns:
             [batch] normalized intrinsic rewards
         """
+        # Preflight: a non-finite input refuses before any forward or statistics change.
         self._validate_observations(observations)
         if type(update_stats) is not bool:
             raise ValueError("RND update_stats requires bool")
@@ -512,13 +528,30 @@ class RNDExploration(ExplorationStrategy):
         self.admit_and_service(observations, vector_tick=prospective)
         self.step_counter = prospective + 1
 
-    def _validate_buffer(self) -> None:
+    def _validate_buffer(self, *incoming: torch.Tensor) -> None:
+        """Check every pending row, and any ``incoming`` observations, with one finiteness read per device.
+
+        Rows already admitted were checked then, but the public buffer also takes direct appends,
+        so every row is rechecked: structure on the host, finiteness on the device in one reduction.
+        """
+        rows = []
         for row in self.obs_buffer:
             if not isinstance(row, torch.Tensor) or row.ndim != 1:
                 raise ValueError("RND pending observations require owned observation rows")
-            self._validate_observations(row.unsqueeze(0))
+            self._check_rows(row.unsqueeze(0))
+            rows.append(row)
+        for observations in incoming:
+            self._check_rows(observations)
+        if not _all_finite([*incoming, *rows]):
+            raise ValueError("RND observations must be finite floating rows with matching width and dtype")
 
     def _validate_observations(self, observations: torch.Tensor) -> None:
+        self._check_rows(observations)
+        if not _all_finite([observations]):
+            raise ValueError("RND observations must be finite floating rows with matching width and dtype")
+
+    def _check_rows(self, observations: torch.Tensor) -> None:
+        """Structure only (host metadata; no device read)."""
         if (
             not isinstance(observations, torch.Tensor)
             or observations.layout != torch.strided
@@ -528,9 +561,6 @@ class RNDExploration(ExplorationStrategy):
             or observations.dtype != next(self.predictor_network.parameters()).dtype
         ):
             raise ValueError("RND observations must be finite floating rows with matching width and dtype")
-        for chunk in observations.split(self.training_batch_size):
-            if not torch.isfinite(chunk).all().item():
-                raise ValueError("RND observations must be finite floating rows with matching width and dtype")
 
     def predictor_service_counters(self) -> PredictorServiceCounters:
         """Observe native recorded counters and occupancy without servicing work.
@@ -556,8 +586,7 @@ class RNDExploration(ExplorationStrategy):
 
     def admit_and_service_at(self, observations: torch.Tensor, *, clock: ServiceClock) -> PredictorServiceReceipt:
         """Validate the entire call before servicing explicit shared/private clocks."""
-        self._validate_observations(observations)
-        self._validate_buffer()
+        self._validate_buffer(observations)
         if len(self.obs_buffer) > self._pending_capacity:
             raise ValueError("RND existing buffer exceeds bounded service capacity")
         if type(clock) is not ServiceClock:
@@ -584,6 +613,7 @@ class RNDExploration(ExplorationStrategy):
             last_loss=losses[-1] if losses else None,
             paced_optimizer_updates=sum(item.paced_optimizer_updates for item in receipts),
             overflow_optimizer_updates=sum(item.overflow_optimizer_updates for item in receipts),
+            loss_sum=sum(item.loss_sum for item in receipts),
         )
 
     def _admit_service_rows(self, observations: torch.Tensor, position: int) -> PredictorServiceReceipt:
@@ -594,12 +624,14 @@ class RNDExploration(ExplorationStrategy):
         start_consumed, start_dropped = self._consumed_rows, self._dropped_rows
         paced, overflow = 0, 0
         last_loss: float | None = None
+        loss_sum = 0.0
         offset = 0
         while True:
             while len(self.obs_buffer) >= self.training_batch_size:
                 if self._ordinary_updates_at_position == 1:
                     break
                 last_loss = self._update_predictor()
+                loss_sum += last_loss
                 paced += 1
                 self._ordinary_updates_at_position += 1
             if offset == len(observations):
@@ -607,6 +639,7 @@ class RNDExploration(ExplorationStrategy):
             room = capacity - len(self.obs_buffer)
             if room == 0:
                 last_loss = self._update_predictor()
+                loss_sum += last_loss
                 overflow += 1
                 continue
             count = min(room, len(observations) - offset)
@@ -622,6 +655,7 @@ class RNDExploration(ExplorationStrategy):
             last_loss=last_loss,
             paced_optimizer_updates=paced,
             overflow_optimizer_updates=overflow,
+            loss_sum=loss_sum,
         )
 
     def update_predictor(self) -> float:
@@ -650,21 +684,21 @@ class RNDExploration(ExplorationStrategy):
         predicted = self.predictor_network(obs_batch)
         loss = F.mse_loss(predicted, target)
 
-        if not torch.isfinite(loss).item():
+        # One read serves the finiteness check and the returned loss.
+        value = loss.item()
+        if not math.isfinite(value):
             raise ValueError("RND objective is nonfinite")
         # Gradient step
         self.optimizer.zero_grad()
         loss.backward()
-        if any(
-            parameter.grad is not None and not torch.isfinite(parameter.grad).all().item()
-            for parameter in self.predictor_network.parameters()
-        ):
+        grads = [parameter.grad for parameter in self.predictor_network.parameters() if parameter.grad is not None]
+        if not _all_finite(grads):
             raise ValueError("RND objective produced nonfinite gradients")
         self.optimizer.step()
         del self.obs_buffer[: self.training_batch_size]
         self._consumed_rows += self.training_batch_size
         self._optimizer_updates += 1
-        return loss.item()
+        return value
 
     def decay_epsilon(self) -> None:
         """Decay epsilon (call once per episode)."""

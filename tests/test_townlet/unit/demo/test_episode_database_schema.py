@@ -6,7 +6,9 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.test_townlet.utils.demo_db import latest_episodes
 from townlet.demo.database import DEMO_SCHEMA_VERSION, DemoDatabase, inspect_existing_demo_schema
+from townlet.recording.data_structures import UnsupportedRecordingFormatError
 
 
 def family_bytes(path: Path) -> dict[str, bytes | None]:
@@ -78,7 +80,7 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
             epsilon=0.0,
             observation_schema_hash="schema",
         )
-        row = db.get_latest_episodes()[0]
+        row = latest_episodes(db, limit=100)[0]
         assert (row["survival_time"], row["batch_episode_steps"], row["live_agent_transitions"]) == (2, 5, 7)
         assert row["completion_reason"] == "authored_terminal"
         assert row["shaping_reward"] == 0.2
@@ -87,7 +89,7 @@ def test_fresh_schema_stamps_accounting_columns_and_roundtrips_truthful_units(tm
     assert family_bytes(path)["-wal"] is None
     reopened = DemoDatabase(path)
     try:
-        assert reopened.get_latest_episodes()[0]["survival_time"] == 2
+        assert latest_episodes(reopened, limit=100)[0]["survival_time"] == 2
     finally:
         reopened.close()
 
@@ -154,13 +156,6 @@ _SUPPORTED_COLUMNS = {
         ("from_affordance", "TEXT NOT NULL"),
         ("to_affordance", "TEXT NOT NULL"),
         ("visit_count", "INTEGER NOT NULL"),
-    ),
-    "position_heatmap": (
-        ("episode_id", "INTEGER NOT NULL"),
-        ("x", "INTEGER NOT NULL"),
-        ("y", "INTEGER NOT NULL"),
-        ("visit_count", "INTEGER NOT NULL"),
-        ("novelty_value", "REAL"),
     ),
     "system_state": (("key", "TEXT PRIMARY KEY"), ("value", "TEXT NOT NULL")),
 }
@@ -334,6 +329,25 @@ def test_nonempty_unsupported_artifacts_never_become_fresh_databases(tmp_path: P
         DemoDatabase(path)
 
 
+def test_a_v9_database_with_the_deleted_heatmap_table_refuses(tmp_path: Path) -> None:
+    """v10 deleted position_heatmap; a v9 database (which still holds it) refuses loudly, not reopens."""
+    path = tmp_path / "v9.db"
+    _make_closed_supported_database(path, changed_table=None, defect=None)
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute(
+            "CREATE TABLE position_heatmap (episode_id INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, "
+            "visit_count INTEGER NOT NULL, novelty_value REAL)"
+        )
+        connection.execute("PRAGMA user_version=9")
+        connection.commit()
+    finally:
+        connection.close()
+    _assert_refusal_without_original_open(path)
+    with pytest.raises(UnsupportedRecordingFormatError, match="Unsupported demo schema version: 9"):
+        DemoDatabase(path)
+
+
 def test_closed_companion_free_current_wal_file_reopens(tmp_path: Path) -> None:
     path = tmp_path / "current.db"
     _make_closed_supported_database(path, changed_table=None, defect=None)
@@ -375,6 +389,6 @@ def test_episode_database_refuses_a_wrong_residual_at_cancellation_scale(tmp_pat
     with DemoDatabase(tmp_path / "episodes.db") as db:
         with pytest.raises(ValueError, match="composition"):
             db.insert_episode(composition_reward=0.0, **data)
-        assert not db.get_latest_episodes()
+        assert not latest_episodes(db, limit=100)
         db.insert_episode(composition_reward=-1.0, **data)
-        assert db.get_latest_episodes()[0]["composition_reward"] == -1.0
+        assert latest_episodes(db, limit=100)[0]["composition_reward"] == -1.0

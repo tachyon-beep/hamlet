@@ -44,6 +44,14 @@ from townlet.training.replay_contract import (
 from townlet.training.sequential_replay_buffer import SEQUENTIAL_PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION, SequentialReplayBuffer
 from townlet.universe.compiler import UniverseCompiler
 
+
+def _last_update_loss(population) -> float:
+    """The loss of the population's last optimizer update in this batch episode (episode telemetry)."""
+    learner = population.episode_telemetry.learner
+    assert learner.last is not None, "the batch episode made no optimizer update"
+    return float(learner.last[learner.fields.index("loss")])
+
+
 ROOT = Path(__file__).resolve().parents[4]
 LEVEL = "L1_full_observability"
 CPU = torch.device("cpu")
@@ -380,7 +388,7 @@ def test_large_finite_td_mean_is_truthful(tmp_path, monkeypatch, per, alpha, rew
         prediction, target = calls[-1]
         oracle = (target.to(torch.float64) - prediction.to(torch.float64)).abs().mean().item()
         assert np.isfinite(oracle) and pop.get_training_metrics()["td_error"] == pytest.approx(oracle, rel=2e-6)
-        assert np.isfinite(pop.last_loss)
+        assert np.isfinite(_last_update_loss(pop))
         assert any(not torch.equal(a, b) for a, b in zip(before, pop.q_network.parameters(), strict=True))
         assert all(torch.isfinite(p).all() for p in pop.q_network.parameters())
         for state in pop.optimizer.state.values():
@@ -559,6 +567,12 @@ class PrefixNetwork(nn.Module):
         self.width, self.wait, self.alternative = width, wait, alternative
         self.calls = []
 
+    # The learner's network contract: parameter groups for Brain/* telemetry, and no dueling streams.
+    value_stream = None
+
+    def telemetry_groups(self):
+        return (("Head", (self.coefficient,)),)
+
     def initial_hidden(self, batch_size, device):
         return torch.zeros(1, batch_size, 1, device=device), torch.zeros(1, batch_size, 1, device=device)
 
@@ -683,7 +697,7 @@ def test_exact_prefix_bptt_objective_stable_feedback_and_unweighted_td(tmp_path,
         assert sorted(targets.tolist()) == [3.0, 4.0, 6.0, 15.0]
     per_unit = (0.25 * (2 + 3 + 2) / 3 - 0.25**2 / 2) if objective == "window_mean" else (0.25 * 2 - 0.25**2 / 2)
     expected = (2 * per_unit + 0.5 * (0.25 * 10 - 0.25**2 / 2)) / 2
-    assert pop.last_loss == pytest.approx(expected)
+    assert _last_update_loss(pop) == pytest.approx(expected)
     assert pop.last_td_error == pytest.approx(4.25), "all real rows, without IS or anchor weighting"
     assert pop.training_step_counter == 1 and online.coefficient.item() != 1.0
     if per:
@@ -731,7 +745,7 @@ def test_recurrent_large_finite_mean_excludes_padding_and_weights(tmp_path, monk
     real = torch.arange(batch.observations.shape[1])[None, :] < batch.lengths[:, None]
     # Every real residual differs from2e38 by only ordinary finite network Q.
     expected = batch.rewards[real].double().mean().item()
-    assert pop.training_step_counter == 1 and np.isfinite(pop.last_loss)
+    assert pop.training_step_counter == 1 and np.isfinite(_last_update_loss(pop))
     assert pop.last_td_error == pytest.approx(expected, rel=2e-6)
     assert all(torch.isfinite(prediction).all() and torch.isfinite(target).all() for prediction, target in calls)
     assert all(torch.isfinite(p).all() for p in pop.q_network.parameters())
@@ -1024,7 +1038,7 @@ def test_flat_unequal_td_mean_is_unweighted_and_loss_weights_apply_once(tmp_path
     pop.step_population(pop.env)
     assert pop.training_step_counter == 1
     assert pop.last_td_error == pytest.approx(2.0)
-    assert pop.last_loss == pytest.approx((2 * (0.25 - 0.25**2 / 2) + 0.5 * (0.75 - 0.25**2 / 2)) / 2)
+    assert _last_update_loss(pop) == pytest.approx((2 * (0.25 - 0.25**2 / 2) + 0.5 * (0.75 - 0.25**2 / 2)) / 2)
 
 
 @pytest.mark.parametrize("family", ("feedforward", "recurrent"))

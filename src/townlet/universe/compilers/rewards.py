@@ -154,6 +154,12 @@ class RewardStep:
     intrinsic_weight: torch.Tensor
     """float32 [N]: the authored intrinsic weight at the successor, ones without curiosity."""
     components: dict[str, torch.Tensor]
+    terms: torch.Tensor
+    """float32 [T, N], fresh: each authored term's paid contribution, in program term order."""
+    fired: torch.Tensor
+    """bool [T, N], fresh: where each term paid (its eligibility and ``when``; a potential, every active world)."""
+    potentials: torch.Tensor
+    """float32 [P, N], fresh: each potential term's entry Phi(s), in potential order."""
 
 
 class _FoldedEvaluator(Evaluator):
@@ -291,6 +297,7 @@ class RewardRuntime:
         stepping = active & ~done_now
         ledgers: dict[str, torch.Tensor] = {}
         paid: list[tuple[str, torch.Tensor]] = []
+        fired: list[torch.Tensor] = []
         potentials = iter(phi_entry or ())
         for term in program.terms:
             if term.kind == "potential":
@@ -303,6 +310,7 @@ class RewardRuntime:
                 contribution = torch.where(
                     active, program.gamma * torch.where(done_now, self._zero, successor) - next(potentials), self._zero
                 )
+                fired.append(active)
             else:
                 if term.kind == "step":
                     eligible = stepping
@@ -318,6 +326,7 @@ class RewardRuntime:
                     context, evaluator, term.value, site=f"drive:{term.id}:value", term=term.id, live=live, draws=instant
                 )
                 contribution = torch.where(live, value, self._zero)
+                fired.append(live)
             paid.append((term.id, contribution))
             # A ledger's first contribution stands as itself: ``0.0 + x`` would turn a -0.0 into +0.0.
             if term.ledger in ledgers:
@@ -374,7 +383,16 @@ class RewardRuntime:
             # The float32 rounding of the delivered reward.
             "composition": residual,
         }
-        return RewardStep(delivered, weight, components)
+        # Telemetry copies: stacking makes fresh tensors, so no alias of a mask or of the caller's Phi escapes.
+        empty = torch.zeros((0, self.worlds), device=self.device)
+        return RewardStep(
+            delivered,
+            weight,
+            components,
+            terms=torch.stack([contribution for _, contribution in paid]) if paid else empty,
+            fired=torch.stack(fired) if fired else empty.bool(),
+            potentials=torch.stack(phi_entry) if phi_entry else empty,
+        )
 
     def _refuse(
         self,

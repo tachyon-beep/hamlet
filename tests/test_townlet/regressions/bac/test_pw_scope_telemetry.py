@@ -20,6 +20,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.regressions.bac.test_exploration_routing import IDS, _pack, _run
+from tests.test_townlet.utils.demo_db import owned_batch
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -140,7 +141,7 @@ def _scalar(events: EventAccumulator, tag: str, step: int) -> float:
 
 def _sinks(runner: DemoRunner, capture: _Capture, batch_episode: int) -> tuple[dict[str, Any], ...]:
     with DemoDatabase(runner.db_path) as db:
-        sql = db.get_owned_batch(batch_episode)
+        sql = owned_batch(db, batch_episode)
     return sql, _owned_text(_tensorboard(runner), batch_episode), capture.registry[batch_episode]
 
 
@@ -171,7 +172,7 @@ def test_per_world_scales_and_state_units_reach_sinks(private_runs, tmp_path):
         assert summary["value"] == pytest.approx((INITIAL + ANNEALED) / 2, rel=1e-6)
     # The earlier batches carried the same declared ownership with the unannealed private scales.
     with DemoDatabase(runner.db_path) as db:
-        first = db.get_owned_batch(0)
+        first = owned_batch(db, 0)
         effective = json.loads(db.get_system_state("effective_telemetry"))
     assert first["curiosity"] == PRIVATE
     assert [lane["runtime_intrinsic_scale"] for lane in first["lanes"]] == pytest.approx([INITIAL, INITIAL], rel=1e-6)

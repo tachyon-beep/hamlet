@@ -12,9 +12,9 @@ from urllib.parse import unquote, urlsplit
 
 import pytest
 
+from tests.test_townlet.helpers.accounting import read_accounting_rows
 from tests.test_townlet.unit.demo.test_episode_database_schema import _make_closed_supported_database
 from tests.test_townlet.unit.scripts.test_l2_baseline import _write_accounting_run, _write_survival_event
-from townlet.training.episode_accounting import read_episode_accounting
 from townlet.training.tensorboard_segments import event_segment_suffix
 
 
@@ -40,7 +40,7 @@ def _family(path: Path) -> dict[str, tuple[bytes, int, int, int, int, int] | Non
 @pytest.fixture(params=["reader", "baseline", "token_regression"])
 def consume(request):
     if request.param == "reader":
-        return read_episode_accounting
+        return read_accounting_rows
     script = Path(__file__).parents[4] / "scripts" / f"l2_{request.param}.py"
     spec = importlib.util.spec_from_file_location(f"custody_{request.param}", script)
     assert spec is not None and spec.loader is not None
@@ -52,9 +52,9 @@ def consume(request):
 def _prepare(run_dir: Path, control: str) -> None:
     if control in {"absent", "empty", "malformed_current"}:
         from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER
-        from townlet.demo.run_identity import admit_training_run
+        from tests.test_townlet.helpers.run_declaration import declare_training_run
 
-        admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
+        declare_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     if control in {"absent", "empty"}:
         if control == "empty":
             (run_dir / "demo.db").touch()
@@ -144,16 +144,17 @@ def test_reader_uses_only_the_selected_runs_tensorboard_events(tmp_path: Path) -
     from torch.utils.tensorboard import SummaryWriter
 
     from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER
-    from townlet.demo.run_identity import admit_training_run, training_event_directory
+    from tests.test_townlet.helpers.run_declaration import declare_training_run
+    from townlet.demo.run_identity import training_event_directory
 
     run_dir = tmp_path / "run"
     _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
-    foreign = admit_training_run(tmp_path / "other" / "demo.db", world_roster=REPORTING_ROSTER)
+    foreign = declare_training_run(tmp_path / "other" / "demo.db", world_roster=REPORTING_ROSTER)
     with SummaryWriter(
         str(training_event_directory(run_dir / "demo.db", run_id=foreign.run_id)), filename_suffix=event_segment_suffix(0)
     ) as writer:
         _write_survival_event(writer, "agent_0/Episode/Survival_Time", 900, 0)
-    assert [row.live_agent_transitions for row in read_episode_accounting(run_dir)] == [7, 7]
+    assert [row.live_agent_transitions for row in read_accounting_rows(run_dir)] == [7, 7]
 
 
 def test_reader_refuses_unsuffixed_event_file_by_name(tmp_path: Path) -> None:
@@ -163,7 +164,7 @@ def test_reader_refuses_unsuffixed_event_file_by_name(tmp_path: Path) -> None:
     legacy = event_file.with_name(event_file.name.removesuffix(event_segment_suffix(0)))
     event_file.rename(legacy)
     with pytest.raises(ValueError, match=rf"checkpoint segment: .*{legacy.name}"):
-        read_episode_accounting(run_dir)
+        read_accounting_rows(run_dir)
 
 
 def test_snapshot_requires_explicit_exclusive_custody_before_sqlite(tmp_path: Path) -> None:
@@ -271,6 +272,6 @@ def test_reader_and_exporters_refuse_invalid_survival_streams(consume, tmp_path:
 def test_reader_keeps_all_survival_observations_above_chart_reservoir_size(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False, episode_count=521)
-    rows = read_episode_accounting(run_dir)
+    rows = read_accounting_rows(run_dir)
     assert [row.episode_id for row in rows] == list(range(521))
     assert [row.live_agent_transitions for row in rows] == [7] * 521

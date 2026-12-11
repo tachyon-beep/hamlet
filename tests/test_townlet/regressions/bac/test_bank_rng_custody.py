@@ -630,7 +630,9 @@ def test_bank_restore_tokens_authenticate_destination_and_are_single_use(compile
 
 
 @pytest.mark.parametrize("scope", SCOPES)
-def test_membership_change_stales_bank_token_without_native_work(compiled, scope):
+def test_unrelated_unregistration_keeps_bank_token_current(compiled, scope):
+    # A prepared restore token is stale iff its own participant's membership changed. An unrelated
+    # participant registering and unregistering between prepare and install does not stale it.
     from townlet.exploration.rng_custody import process_rng_domain
 
     run, _ = _run(compiled, "none" if scope == "shared" else "count_based", scope)
@@ -642,10 +644,41 @@ def test_membership_change_stales_bank_token_without_native_work(compiled, scope
 
     lifetime = Lifetime()
     domain = process_rng_domain()
+    generation = domain.status()[0]
     participant = domain.register(owner=lifetime, cuda_devices=(), entrypoints=frozenset({"call"}))
     domain.unregister(participant=participant)
-    with pytest.raises(ValueError, match="membership"):
-        run.bank.install_restore(prepared=token)
+    # Drains in the window may also retire other tests' garbage; require this member's change, not an exact count.
+    assert domain.status()[0] > generation
+    assert participant not in domain._members
+    run.bank.install_restore(prepared=token)
+    identity._same(run.bank.checkpoint_state(), saved)
+
+
+@pytest.mark.parametrize("scope", SCOPES)
+def test_unrelated_bank_collection_keeps_bank_token_current(compiled, scope):
+    # Production owners sit in reference cycles and the cyclic collector frees them at arbitrary points,
+    # including between another bank's prepare_restore and install_restore. Their weakref retirement is
+    # drained at the install's idle entry and must not refuse the install.
+    from townlet.exploration.rng_custody import process_rng_domain
+
+    family = "none" if scope == "shared" else "count_based"
+    run, _ = _run(compiled, family, scope)
+    unrelated, _ = _run(compiled, family, scope)
+    unrelated_bank = weakref.ref(unrelated.bank)
+    saved = _bank(run)
+    token = run.bank.prepare_restore(state=saved, mode="initial", accepted=None, parent_restore=None, validate_parent_restore=None)
+    assert unrelated_bank() is not None
+    domain = process_rng_domain()
+    unrelated_participant = unrelated.bank._rng_participant
+    assert unrelated_participant in domain._members
+    del unrelated
+    gc.collect()
+    assert unrelated_bank() is None
+    # Nothing between the collection and the install drains retirements (status() would), so the
+    # participant still being gone afterwards proves the install's own idle entry drained it.
+    assert unrelated_participant in domain._members
+    run.bank.install_restore(prepared=token)
+    assert unrelated_participant not in domain._members
     identity._same(run.bank.checkpoint_state(), saved)
 
 

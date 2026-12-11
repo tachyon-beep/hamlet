@@ -332,8 +332,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         level_name=level,
         world_roster=roster,
         source_run_id=run_id,
-        recordings_dir=recordings,
-        db_path=db_path,
+        source_db_path=db_path,
     )
 
     class ViewerClient:
@@ -353,7 +352,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         assert messages[0]["grid"]["blocked"] == [[3, 0], [3, 2]]
         client = ViewerClient()
         server.clients.add(client)
-        asyncio.run(server._handle_load_replay(client, {"episode_id": 0}))
+        asyncio.run(server._handle_load_replay(client, {"run_id": run_id, "lane": 0, "episode_id": 0}))
         assert client.messages[-2]["type"] == "replay_loaded"
         assert client.messages[-1]["substrate"] == recorded["substrate"]
         assert client.messages[-1]["grid"]["blocked"] == [[3, 0], [3, 2]]

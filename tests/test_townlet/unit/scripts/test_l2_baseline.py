@@ -110,12 +110,13 @@ def _write_accounting_run(
     from torch.utils.tensorboard import SummaryWriter
 
     from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER
+    from tests.test_townlet.helpers.run_declaration import declare_training_run
     from townlet.demo.database import DemoDatabase
-    from townlet.demo.run_identity import admit_training_run, training_event_directory
+    from townlet.demo.run_identity import training_event_directory
 
     survival, batch = lane_steps
     run_dir.mkdir()
-    selected = admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
+    selected = declare_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     if old_columns:
         connection = sqlite3.connect(run_dir / "demo.db")
         try:

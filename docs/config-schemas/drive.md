@@ -116,6 +116,13 @@ The intrinsic term is paid only on step transitions. Each step publishes the com
 rounding of the delivered sum (delivered minus the other three, in float64). A non-finite term
 or delivered reward raises `NonFiniteRewardError` naming the term and the world, and fails the run.
 
+Each term's own per-step contribution is also published, by term id. Training publishes each
+term's episode sum and fire rate to TensorBoard (`Drive/<ledger>/<id>`, `Drive/Fire_Rate/<id>`,
+see [TensorBoard](../manual/TENSORBOARD_INTEGRATION.md)). The evaluation report
+(`policy-evaluation-v6`) gives each world's `reward_terms`: every extrinsic and shaping term's
+sum, plus the weighted intrinsic term. Each ledger's terms sum to its reported component, to
+float32 rounding.
+
 ## 3. What a term may read
 
 `when`, `value` and `intrinsic.weight` read the successor state:

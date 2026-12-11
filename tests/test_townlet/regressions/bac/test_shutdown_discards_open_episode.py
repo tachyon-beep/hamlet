@@ -13,12 +13,12 @@ import pytest
 import torch
 from tensorboard.backend.event_processing.event_file_loader import EventFileLoader
 
+from tests.test_townlet.helpers.accounting import read_accounting_rows
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
-from townlet.training.episode_accounting import read_episode_accounting
 from townlet.training.load_modes import select_latest_checkpoint
 
 EPISODES, HORIZON, LANES = 6, 12, 2
@@ -183,7 +183,7 @@ def test_shutdown_then_resume_equals_the_uninterrupted_run(tmp_path, config_pack
         whole.run()
         assert whole._terminal_status == "completed"
         expected_state = _learning_state(whole)
-    expected_rows = read_episode_accounting(tmp_path / "whole")
+    expected_rows = read_accounting_rows(tmp_path / "whole")
     assert [row.episode_id for row in expected_rows] == list(range(EPISODES))
 
     step = VectorizedPopulation.step_population
@@ -225,8 +225,8 @@ def test_shutdown_then_resume_equals_the_uninterrupted_run(tmp_path, config_pack
     points = _event_points(tmp_path / "cut")
     assert points == _event_points(tmp_path / "whole") and set(points.values()) == {1}
     assert _repeated_points(tmp_path / "cut") == {}
-    assert any(tag.endswith("Rewards/Extrinsic_Mean") for tag, _ in points)
-    assert read_episode_accounting(tmp_path / "cut") == expected_rows
+    assert any(tag.startswith("Drive/Extrinsic/") for tag, _ in points)
+    assert read_accounting_rows(tmp_path / "cut") == expected_rows
     _same(resumed_state, expected_state)
 
 
@@ -246,7 +246,7 @@ def test_hard_kill_inside_an_episode_resumes_as_the_uninterrupted_run(tmp_path, 
     assert child.exitcode == -signal.SIGKILL
     # Leave the crashed SQLite family unopened until the runner admits it.
     assert (tmp_path / "cut" / "demo.db-wal").exists()
-    assert all(step < episode * HORIZON for tag, step in _event_points(tmp_path / "cut") if "Rewards/" in tag)
+    assert all(step < episode for tag, step in _event_points(tmp_path / "cut") if tag.startswith("Drive/"))
 
     with _runner(pack, tmp_path / "cut") as resumed:
         resumed.run()
@@ -258,7 +258,7 @@ def test_hard_kill_inside_an_episode_resumes_as_the_uninterrupted_run(tmp_path, 
     points = _event_points(tmp_path / "cut")
     assert points == _event_points(tmp_path / "whole") and set(points.values()) == {1}
     assert _repeated_points(tmp_path / "cut") == {}
-    assert read_episode_accounting(tmp_path / "cut") == read_episode_accounting(tmp_path / "whole")
+    assert read_accounting_rows(tmp_path / "cut") == read_accounting_rows(tmp_path / "whole")
     _same(resumed_state, expected_state)
 
 

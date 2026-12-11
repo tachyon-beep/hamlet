@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 import torch
 
+from tests.test_townlet.helpers.reward_ledger import reconcile
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     UNEQUAL_ENDINGS,
     build_authored_parent,
@@ -13,7 +14,6 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
     copy_authored_config,
     observe_environment_steps,
 )
-from townlet.environment.reward_ledger import reconcile
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 
 

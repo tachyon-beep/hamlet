@@ -12,8 +12,9 @@ from types import SimpleNamespace
 import pytest
 
 from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER, publish_reporting_boundary
+from tests.test_townlet.helpers.run_declaration import declare_training_run
 from tests.test_townlet.unit.scripts.test_l2_baseline import _write_survival_event
-from townlet.demo.run_identity import admit_training_run, training_event_directory
+from townlet.demo.run_identity import training_event_directory
 
 _SCRIPT = Path(__file__).parents[4] / "scripts" / "l2_token_regression.py"
 
@@ -522,7 +523,7 @@ class TestResume:
         (run_dir / "pack").mkdir(parents=True)
         (run_dir / "checkpoints").mkdir()
         metadata = self._metadata(regression, template)
-        admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
+        declare_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
         (run_dir / "meta.json").write_text(json.dumps(metadata))
         kwargs = {
             "identity": {
@@ -554,7 +555,7 @@ def _write_run_database(run_dir: Path, rows: list[tuple[int, int, int, int, floa
     from townlet.demo.database import DemoDatabase
 
     run_dir.mkdir(parents=True, exist_ok=True)
-    selected = admit_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
+    selected = declare_training_run(run_dir / "demo.db", world_roster=REPORTING_ROSTER)
     with DemoDatabase(run_dir / "demo.db") as database:
         for episode, survival, batch, live, epsilon, weight in rows:
             database.insert_episode(

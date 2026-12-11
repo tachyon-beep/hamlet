@@ -131,6 +131,8 @@ class ICMExploration(EpsilonGreedyExploration):
         self._counters = dict.fromkeys(_COUNTERS, 0)
         self._optimizer_epoch_origin = 0
         self._last_loss = 0.0
+        # Transient per-call loss sums for telemetry; never checkpointed.
+        self._service_losses = (0.0, 0.0, 0.0)
         self._service_position: int | None
         if service_clock_unit == "world_eligible_admission":
             self._service_position = 0
@@ -214,7 +216,8 @@ class ICMExploration(EpsilonGreedyExploration):
         logits = self.inverse_model(torch.cat((features, next_features), dim=1))
         inputs = torch.cat((features, functional.one_hot(actions, self.action_dim).to(features)), dim=1)
         forward_error = (self.forward_model(inputs) - next_features.detach()).square().mean()
-        loss = self.inverse_weight * functional.cross_entropy(logits, actions) + self.forward_weight * forward_error
+        inverse_error = functional.cross_entropy(logits, actions)
+        loss = self.inverse_weight * inverse_error + self.forward_weight * forward_error
         if not torch.isfinite(loss):
             raise ValueError("ICM transition objective is nonfinite")
         self.optimizer.zero_grad(set_to_none=True)
@@ -224,7 +227,14 @@ class ICMExploration(EpsilonGreedyExploration):
         self.optimizer.step()
         for _ in rows:
             self._pending.popleft()
-        self._last_loss = float(loss.detach().item())
+        # One read for the objective and its two parts: the same single sync as reading the loss alone.
+        inverse, forward, total = torch.stack((inverse_error.detach(), forward_error.detach(), loss.detach())).tolist()
+        self._last_loss = total
+        self._service_losses = (
+            self._service_losses[0] + total,
+            self._service_losses[1] + inverse,
+            self._service_losses[2] + forward,
+        )
         self._counters["consumed_rows"] += len(rows)
         self._counters["optimizer_updates"] += 1
         if mandatory:
@@ -256,6 +266,7 @@ class ICMExploration(EpsilonGreedyExploration):
         elif previous is None or clock.position != previous + len(indices):
             raise ValueError("ICM private clock delta must equal actual eligible admissions")
         before = dict(self._counters)
+        self._service_losses = (0.0, 0.0, 0.0)
         if clock.unit == "vector_tick":
             self._admit_rows(predecessor, actions, successor, indices, clock.position)
         else:
@@ -267,6 +278,9 @@ class ICMExploration(EpsilonGreedyExploration):
             **{name: self._counters[name] - before[name] for name in _COUNTERS},
             pending_rows=len(self._pending),
             last_loss=self._last_loss,
+            loss_sum=self._service_losses[0],
+            inverse_loss_sum=self._service_losses[1],
+            forward_loss_sum=self._service_losses[2],
         )
 
     def _admit_rows(self, predecessor: Tensor, actions: Tensor, successor: Tensor, indices: list[int], position: int) -> None:

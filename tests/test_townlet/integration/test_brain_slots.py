@@ -18,6 +18,14 @@ from townlet.training.transfer import TransferIdentity
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
+
+def _last_update_loss(population) -> float:
+    """The loss of the population's last optimizer update in this batch episode (episode telemetry)."""
+    learner = population.episode_telemetry.learner
+    assert learner.last is not None, "the batch episode made no optimizer update"
+    return float(learner.last[learner.fields.index("loss")])
+
+
 _LEVEL = "L0_test"
 _WORLDS = ("one", "two")
 
@@ -201,7 +209,7 @@ def test_learned_slot_identity_compiles_twin_variables_and_trains(tmp_path, row_
         runner.run()
         population = runner.population
         assert population.training_step_counter > 0
-        assert math.isfinite(population.last_loss)
+        assert math.isfinite(_last_update_loss(population))
         tables = population.q_network.token_set_encoder.slot_embeddings
         assert tables is not None
         table = tables["variable_element"]

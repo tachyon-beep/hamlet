@@ -375,6 +375,7 @@ class SequentialReplayBuffer(ReplayCustody):
             "num_transitions": self.num_transitions,
             "retained_transitions": self.retained_transitions,
             "legacy_transport_transitions": self.legacy_transport_transitions,
+            **({} if self._priority is None else {"beta": self._priority.beta, "max_priority": self._priority.max_priority}),
         }
 
     @replay_local(mutation=True, ordinary_serialization=False)

@@ -16,6 +16,7 @@ from tensorboard.compat.proto.types_pb2 import DT_INT64
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.utils.demo_db import latest_episodes
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.run_identity import training_event_directory
@@ -61,7 +62,7 @@ def _read_outputs(runner, *, recorded_lane=0):
     with closing(DemoDatabase(runner.db_path)) as observed:
         return (
             observed.get_system_state("training_status"),
-            observed.get_latest_episodes(),
+            latest_episodes(observed, limit=100),
             observed.list_scoped_recordings(run_id=runner.training_run.run_id, lane=recorded_lane),
         )
 
@@ -233,7 +234,7 @@ def test_run_reports_bound_receipts_when_interrupted_publication_collides(tmp_pa
     drain = caught.value.__cause__
     assert isinstance(drain, RecordingDrainError)
     assert drain.run_id == runner.training_run.run_id
-    assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in drain.resolved_receipts] == [
+    assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in runner.recorder.writer.receipts] == [
         (0, 0, 0, "failed"),
         (1, 0, 0, "failed"),
     ]
@@ -269,7 +270,7 @@ def test_run_refuses_incomplete_recording_after_capture_admission_fails(tmp_path
     drain = caught.value.__cause__
     assert isinstance(drain, RecordingDrainError)
     assert drain.run_id == runner.training_run.run_id
-    assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in drain.resolved_receipts] == [
+    assert [(r.ticket.sequence, r.ticket.episode, r.ticket.lane, r.status) for r in runner.recorder.writer.receipts] == [
         (0, 0, 0, "failed"),
         (1, 0, 0, "failed"),
     ]

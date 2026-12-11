@@ -144,7 +144,7 @@ connects to port 8766. In a second terminal:
 ```bash
 cd frontend
 npm ci
-npm run dev    # then open http://localhost:5173
+npm run dev    # then open http://127.0.0.1:5173
 ```
 
 To serve a saved run's checkpoints without training:

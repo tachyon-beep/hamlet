@@ -31,6 +31,14 @@ from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.prioritized_replay_buffer import PrioritizedReplayBuffer
 from townlet.universe.compiler import UniverseCompiler
 
+
+def _last_update_loss(population) -> float:
+    """The loss of the population's last optimizer update in this batch episode (episode telemetry)."""
+    learner = population.episode_telemetry.learner
+    assert learner.last is not None, "the batch episode made no optimizer update"
+    return float(learner.last[learner.fields.index("loss")])
+
+
 CPU = torch.device("cpu")
 LEVEL = "L1_full_observability"
 
@@ -119,7 +127,7 @@ def _observe_update(
             _report(record_property, f"tick_{tick}_warnings", {"warnings": [str(item.message) for item in observed]})
     metrics = population.get_training_metrics()
     assert population.training_step_counter == tick and metrics["training_step"] == tick
-    assert math.isfinite(metrics["loss"]), "prerequisite: the actual Huber learner loss must remain finite"
+    assert math.isfinite(_last_update_loss(population)), "prerequisite: the actual Huber learner loss must remain finite"
     after = dict(population.q_network.named_parameters())
     assert all(torch.isfinite(value).all() for value in after.values())
     changed = sum(not torch.equal(before[name], value.detach()) for name, value in after.items())
@@ -175,7 +183,7 @@ def _observe_update(
         f"tick_{tick}_actual_update",
         {
             "updates": population.training_step_counter,
-            "loss": metrics["loss"],
+            "loss": _last_update_loss(population),
             "mean_td_logging": str(metrics["td_error"]),
             "pre_q_abs_max": float(q_before.abs().max()),
             "parameter_abs_max_before": before_max,

@@ -117,7 +117,6 @@ def owners(compiled, scope="shared"):
         action_dim=selected.action_metadata.total_actions,
         learner_config=selected.learner,
         run_config=selected.run,
-        tb_logger=None,
         current_vector_tick=0,
     )
     holder["population"] = population

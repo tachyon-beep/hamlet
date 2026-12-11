@@ -175,7 +175,6 @@ def test_ordinary_runner_shutdown_persists_accepted_episode(
         assert rows[0]["episode_id"] == decoded["metadata"]["episode_id"] == 0
         assert rows[0]["run_id"] == runner.training_run.run_id
         assert rows[0]["lane"] == 0
-        assert rows[0]["generation"] == 0
         assert rows[0]["frame_count"] == len(decoded["steps"])
         assert rows[0]["final_done"] == int(decoded["steps"][-1]["done"])
         assert json.loads(rows[0]["metadata_json"]) == decoded["metadata"]

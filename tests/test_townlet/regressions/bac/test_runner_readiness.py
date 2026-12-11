@@ -30,6 +30,14 @@ from townlet.training.sequential_replay_buffer import SEQUENTIAL_PRIORITIZED_REP
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
+
+def _last_update_loss(population) -> float:
+    """The loss of the population's last optimizer update in this batch episode (episode telemetry)."""
+    learner = population.episode_telemetry.learner
+    assert learner.last is not None, "the batch episode made no optimizer update"
+    return float(learner.last[learner.fields.index("loss")])
+
+
 PACKS = Path(__file__).resolve().parents[4] / "configs" / "test" / "bac_remediation"
 LEVEL = "L0_0_minimal"
 LAWS = ("successive_without_replacement", "independent_with_replacement")
@@ -122,7 +130,8 @@ class RunnerAudit:
                     "ready": readiness.ready,
                     "before": before,
                     "after": population.training_step_counter,
-                    "loss": population.last_loss,
+                    # Read only where this opportunity updated; the audit checks loss on those rows.
+                    "loss": _last_update_loss(population) if population.training_step_counter > before else None,
                     "lr": population.optimizer.param_groups[0]["lr"],
                 }
             )
