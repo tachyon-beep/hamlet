@@ -1288,15 +1288,17 @@ class VTCActionWriteProgram:
         write_mask: torch.Tensor,
         priority_state: dict[str, torch.Tensor],
     ) -> torch.Tensor:
+        # The priority record is target-shaped, as a rule's is: an action write and a rule that
+        # store one target in one phase share it cell by cell.
+        cell_mask = self._broadcast_agent_mask(write_mask, phase_value, write).expand(phase_value.shape)
         current_priority = priority_state.get(write.variable_id)
         if current_priority is None:
-            current_priority = torch.full(write_mask.shape, -1, device=write_mask.device, dtype=torch.long)
+            current_priority = torch.full(phase_value.shape, -1, device=write_mask.device, dtype=torch.long)
 
-        write_priority = torch.full(write_mask.shape, write.priority, device=write_mask.device, dtype=torch.long)
-        winning_mask = write_mask & (write_priority >= current_priority)
+        write_priority = torch.full(phase_value.shape, write.priority, device=write_mask.device, dtype=torch.long)
+        winning_mask = cell_mask & (write_priority >= current_priority)
         priority_state[write.variable_id] = torch.where(winning_mask, write_priority, current_priority)
-        broadcast_mask = self._broadcast_agent_mask(winning_mask, phase_value, write)
-        return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, broadcast_mask))
+        return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(phase_value, candidate, winning_mask))
 
     def _build_write_mask(
         self,

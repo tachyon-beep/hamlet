@@ -19,6 +19,14 @@ Pre-release, version 0.2.0.
   token-set brain declares `encoder.slot_identity`. The viewer's meter labels, formats, colours and
   critical thresholds are declared in the observer-only `presentation` family.
 - Each blocked arena cell publishes a `structure` token.
+- Whether a token-set brain can tell two tokens apart is decided per level at compile. A
+  feedforward brain that binds tokens refuses two declarations identical in every declared
+  parameter and trait under `slot_identity: none`; a recurrent one compiles them, stamped
+  `history_only`; a linear row encoder under mean pooling is stamped `sums_only`. The stamps are
+  written to every run record a comparison reads. `slot_identity: learned` gives each declaration
+  its own embedding, keyed by its id, and effects their own table. Designers may name shared roles
+  as `traits` at the root of variables, effects and affordances. Transfer carries learned identity
+  by declaration id and traits by name.
 - A vectorized PyTorch runtime: N independent worlds per batch, token observations, grid,
   N-dimensional, continuous and aspatial substrates, and partial observability.
 - Declarative rewards: a level's drive is authored as expression terms (extrinsic, shaping and a

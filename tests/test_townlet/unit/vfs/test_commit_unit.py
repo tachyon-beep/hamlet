@@ -503,3 +503,86 @@ def test_a_clamp_keeps_the_values_dtype() -> None:
     clamped = clamp_where(value, torch.tensor([True, True, False]), torch.tensor(0.0), torch.tensor(2.0))
     assert clamped.dtype == torch.int32
     assert clamped.tolist() == [2, 0, 1]
+
+
+# --- an action write and a rule store one target by priority --------------------------------
+
+
+def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, rule_priority: int) -> CompiledUniverse:
+    """items_smoke plus an agent variable ``gauge`` that ``STAMP`` stores ``1`` into at priority
+    ``action_priority`` and a rule stores ``2`` into at ``rule_priority`` when STAMP was chosen,
+    both at after_interactions."""
+    pack = _copy(tmp_path, ITEMS, f"mix-{var_type}-{action_priority}-{rule_priority}")
+    variables = _yaml(pack / "variables.yaml")
+    variables["variables"]["declarations"].append(
+        {
+            "id": "gauge",
+            "scope": "agent",
+            "type": var_type,
+            "lifetime": "episode",
+            "semantic_type": "custom",
+            "readable_by": ["engine"],
+            "writable_by": ["engine"],
+            "exposed_to": [],
+            "bounds": None,
+            "initial_value": [0.0, 0.0, 0.0] if var_type == "vec3f" else 0.0,
+        }
+    )
+    _dump(pack / "variables.yaml", variables)
+    actions = _yaml(pack / "actions.yaml")
+    actions["actions"]["custom_actions"].append(
+        {
+            "name": "STAMP",
+            "when": "true",
+            "description": "Store 1 in gauge",
+            "writes": [
+                {
+                    "variable_id": "gauge",
+                    "expression": "1.0",
+                    "condition": None,
+                    "composition": "priority_write",
+                    "phase": "after_interactions",
+                    "priority": action_priority,
+                    "clamp": None,
+                    "telemetry_label": "stamp",
+                }
+            ],
+            "commands": [],
+        }
+    )
+    _dump(pack / "actions.yaml", actions)
+    append_rules(
+        pack,
+        [
+            _rule(
+                "stamp_rule",
+                "after_interactions",
+                _write("gauge", "2.0", composition="priority_write"),
+                condition='acted("STAMP")',
+                priority=rule_priority,
+            )
+        ],
+    )
+    curriculum_path = pack / "levels" / ITEMS_LEVEL / "curriculum.yaml"
+    curriculum = _yaml(curriculum_path)
+    curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
+    _dump(curriculum_path, curriculum)
+    return _compile(pack, ITEMS_LEVEL)
+
+
+@pytest.mark.parametrize("var_type", ["vec3f", "scalar"])
+@pytest.mark.parametrize(("action_priority", "rule_priority", "winner"), [(0, 1, 2.0), (1, 0, 1.0)], ids=["rule_wins", "action_wins"])
+def test_an_action_write_and_a_rule_store_one_target_by_priority(
+    tmp_path: Path, var_type: str, action_priority: int, rule_priority: int, winner: float
+) -> None:
+    """The two writers share one priority record per target cell: the higher priority stores, in
+    either order, on a vector target as on a scalar one, and a world that did not act keeps its
+    value."""
+    universe = _priority_mix_universe(tmp_path, var_type, action_priority, rule_priority)
+    env, step = start_vector_action_episode(universe, level=ITEMS_LEVEL, worlds=("mix-0", "mix-1"))
+    step(torch.tensor([env.action_ids["STAMP"], env.action_ids["WAIT"]]))
+    gauge = env.vfs_registry.get("gauge", reader="engine")
+    shape = (2, 3) if var_type == "vec3f" else (2,)
+    assert tuple(gauge.shape) == shape
+    assert torch.equal(gauge[0], torch.full(shape[1:], winner, dtype=gauge.dtype, device=gauge.device))
+    assert torch.equal(gauge[1], torch.zeros(shape[1:], dtype=gauge.dtype, device=gauge.device))
