@@ -14,7 +14,7 @@ def test_compiler_wires_vfs_and_effects_together():
 
     # Exercise
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Verify: Both artifacts present
     assert compiled.compiled_vfs_profiles is not None
@@ -32,7 +32,7 @@ def test_compiler_handles_a_meters_only_variable_catalog():
 
     # Exercise
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_masking", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Verify: no global state; the agent profile is exactly the meters (stored, no expressions)
     assert compiled.compiled_vfs_profiles is not None
@@ -52,7 +52,7 @@ def test_command_namespace_includes_bars_and_globals():
     from townlet.vfs.namespace import EFFECT_PIPELINE
 
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
-    compiled = UniverseCompiler().compile(config_dir, primary_level="L0_effects", use_cache=False)
+    compiled = UniverseCompiler().compile(config_dir, use_cache=False)
     schema = symbols_for_level(compiled, "L0_effects").namespace.schema(EFFECT_PIPELINE)
     assert schema["energy"] == "float"
     assert schema["health"] == "float"

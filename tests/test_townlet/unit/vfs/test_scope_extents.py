@@ -19,7 +19,7 @@ from tests.test_townlet.helpers.manual_episode import create_world_environment
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
-PRIMARY_LEVEL = "L0_test"
+LEVEL_NAME = "L0_test"
 
 AFFORDANCE_VARIABLE = {
     "readable_by": ["engine", "agent"],
@@ -50,7 +50,7 @@ def test_deleted_zone_and_group_scopes_refuse(temp_config_pack: Path, scope: str
     _add_variable(temp_config_pack, declaration)
 
     with pytest.raises(CompilationError, match=f"{scope}_state|scope"):
-        UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
+        UniverseCompiler().compile(temp_config_pack, use_cache=False)
 
 
 @pytest.mark.parametrize(
@@ -66,7 +66,7 @@ def test_extents_block_refuses_at_parse_with_its_location(temp_config_pack: Path
     ref_path.write_text(yaml.safe_dump(data))
 
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
+        UniverseCompiler().compile(temp_config_pack, use_cache=False)
     message = str(excinfo.value)
     assert "Stage 1" in message and "extents" in message
     assert f"{ref_path}:" in message
@@ -77,8 +77,8 @@ def test_affordance_scope_rows_come_from_the_level(temp_config_pack: Path) -> No
     registry rows are the level's affordance count, the one authority, in every world (S1)."""
     _add_variable(temp_config_pack, AFFORDANCE_VARIABLE)
 
-    universe = UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
-    env = create_world_environment(universe, level=PRIMARY_LEVEL, worlds=("east", "west"), device="cpu")
+    universe = UniverseCompiler().compile(temp_config_pack, use_cache=False)
+    env = create_world_environment(universe, level=LEVEL_NAME, worlds=("east", "west"), device="cpu")
 
     rows = env.vfs_registry.get(AFFORDANCE_VARIABLE["id"], reader="engine")
-    assert rows.shape == (2, universe.metadata.affordance_count)
+    assert rows.shape == (2, universe.level_summary(LEVEL_NAME).affordance_count)

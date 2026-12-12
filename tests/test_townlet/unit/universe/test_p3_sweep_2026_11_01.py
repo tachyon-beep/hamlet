@@ -35,13 +35,13 @@ def _pack(tmp_path: Path, source: Path, name: str = "pack") -> Path:
     return dest
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refusal(pack: Path, level: str) -> CompilationError:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     return caught.value
 
 
@@ -107,7 +107,7 @@ def _two_level_sea(tmp_path: Path) -> Path:
 def test_a_level_scoped_interaction_is_checked_against_its_own_level_only(tmp_path: Path) -> None:
     pack = _two_level_sea(tmp_path)
     _edit(pack / "levels" / SEA_LEVEL / "affordances.yaml", "value: energy + 0.8", 'value: energy + distance_to_affordance("COOK")')
-    assert _compile(pack, SEA_LEVEL).get_level(SEA_LEVEL).level_name == SEA_LEVEL
+    assert _compile(pack).get_level(SEA_LEVEL).level_name == SEA_LEVEL
 
 
 def test_a_level_scoped_interaction_refuses_when_its_own_level_does_not_deploy(tmp_path: Path) -> None:
@@ -133,7 +133,7 @@ def test_a_pack_scoped_expression_is_checked_against_every_level(tmp_path: Path)
 def test_a_description_is_prose_and_never_parsed_as_an_expression(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA)
     _add_variable(pack, "energy", description='distance_to_affordance("NOPE") and uniform(5.0, 2.0)')
-    assert "probe" in {variable.id for variable in _compile(pack, SEA_LEVEL).get_level(SEA_LEVEL).vfs_variables}
+    assert "probe" in {variable.id for variable in _compile(pack).get_level(SEA_LEVEL).vfs_variables}
 
 
 # --- 3. Literal draw arguments that cannot be right -------------------------------------------
@@ -159,7 +159,7 @@ def test_a_literal_draw_range_that_cannot_be_right_refuses_at_the_expression(tmp
 def test_an_admissible_or_computed_draw_range_compiles(tmp_path: Path, expression: str) -> None:
     pack = _pack(tmp_path, SEA)
     _add_variable(pack, expression)
-    _compile(pack, SEA_LEVEL)
+    _compile(pack)
 
 
 def _action_write_site(pack: Path) -> tuple[Path, str]:
@@ -292,7 +292,7 @@ def test_an_unquoted_affordance_name_is_told_to_quote_it(tmp_path: Path) -> None
 
 @pytest.fixture(scope="module")
 def model_pack_payload() -> dict[str, Any]:
-    return _compile(CONFIGS / "reference" / "model_pack", "L0_demo").to_dict()
+    return _compile(CONFIGS / "reference" / "model_pack").to_dict()
 
 
 def test_the_serialized_key_sets_are_the_declared_ones(model_pack_payload: dict[str, Any]) -> None:
@@ -316,12 +316,12 @@ def test_an_unknown_level_key_refuses(model_pack_payload: dict[str, Any]) -> Non
 def test_the_cache_fast_path_recompiles_an_artifact_with_an_unknown_key(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONFIGS / "test" / "model_config")
     compiler = UniverseCompiler()
-    compiled = compiler.compile(pack, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(pack, use_cache=True)
     payload = compiled.to_dict()
     payload["stray"] = 1
-    compiler._cache_artifact_path(pack, "L0_test").write_bytes(msgpack.packb(payload, use_bin_type=True))
+    compiler.cache_artifact_path(pack, compiled.metadata.provenance_id).write_bytes(msgpack.packb(payload, use_bin_type=True))
 
-    recompiled = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=True)
+    recompiled = UniverseCompiler().compile(pack, use_cache=True)
 
     assert recompiled.metadata.universe_name == compiled.metadata.universe_name
     assert "stray" not in recompiled.to_dict()
@@ -333,7 +333,7 @@ def test_the_cache_fast_path_recompiles_an_artifact_with_an_unknown_key(tmp_path
 def test_a_fresh_command_and_its_round_trip_agree_on_delay_commands() -> None:
     node = CommandParser().parse_command(CommandConfig.model_validate({"modify": "energy", "value": "1.0"}))
     assert node.delay_commands == ()
-    universe = _compile(CONFIGS / "test" / "effects_smoke", "L0_effects")
+    universe = _compile(CONFIGS / "test" / "effects_smoke")
     restored = CompiledUniverse.from_dict(json.loads(json.dumps(universe.to_dict())))
     assert restored.compiled_effect_catalog == universe.compiled_effect_catalog
 
@@ -342,7 +342,7 @@ def test_a_fresh_command_and_its_round_trip_agree_on_delay_commands() -> None:
 
 
 def _level_hash(pack: Path, level: str) -> str:
-    return _compile(pack, level).get_level(level).affordances_hash
+    return _compile(pack).get_level(level).affordances_hash
 
 
 def test_respacing_an_interaction_expression_does_not_move_affordances_hash(tmp_path: Path) -> None:
@@ -356,12 +356,12 @@ def test_respacing_an_interaction_expression_does_not_move_affordances_hash(tmp_
 
 
 def test_respacing_an_item_hook_expression_does_not_move_items_hash(tmp_path: Path) -> None:
-    source, level = CONFIGS / "test" / "items_smoke", "L0_smoke"
-    base = _compile(_pack(tmp_path, source, "base"), level).items_hash
+    source, _level = CONFIGS / "test" / "items_smoke", "L0_smoke"
+    base = _compile(_pack(tmp_path, source, "base")).items_hash
     assert base is not None
     respelled = _pack(tmp_path, source, "respelled")
     _edit(respelled / "items.yaml", "value: energy + 0.3", "value: energy+0.3")
-    assert _compile(respelled, level).items_hash == base
+    assert _compile(respelled).items_hash == base
     changed = _pack(tmp_path, source, "changed")
     _edit(changed / "items.yaml", "value: energy + 0.3", "value: energy + 0.4")
-    assert _compile(changed, level).items_hash != base
+    assert _compile(changed).items_hash != base

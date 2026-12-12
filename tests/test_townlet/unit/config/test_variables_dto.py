@@ -147,7 +147,7 @@ def test_item_reference_null_initializes_actual_arena_as_unbound(tmp_path):
     payload = yaml.safe_load(path.read_text())
     payload["variables"]["declarations"].append(variable(id="claimant", scope="item", profile="food", type="agent_ref", initial_value=None))
     path.write_text(yaml.safe_dump(payload))
-    compiled = UniverseCompiler().compile(directory, primary_level="L0_smoke", use_cache=False)
+    compiled = UniverseCompiler().compile(directory, use_cache=False)
     for universe in (compiled, CompiledUniverse.from_dict(compiled.to_dict())):
         env = _reset_compiled_env(universe, "L0_smoke", ("unbound-item",))
         item = env.item_manager.spawn_item(0, item_type="apple", position=(0, 0), current_tick=0)
@@ -198,7 +198,7 @@ def test_float_vector_exposure_preserves_actual_declared_element_axes(tmp_path, 
         ),
     ]
     path.write_text(yaml.safe_dump(payload))
-    compiled = UniverseCompiler().compile(directory, primary_level="L0_simple", use_cache=False)
+    compiled = UniverseCompiler().compile(directory, use_cache=False)
     descriptor = next(v for v in compiled.get_level("L0_simple").vfs_variables if v.id == "state")
     assert variable_element_shape(descriptor) == (width,)
     env = _reset_compiled_env(compiled, "L0_simple", ("vector-first", "vector-second"))

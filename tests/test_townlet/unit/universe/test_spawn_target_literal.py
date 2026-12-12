@@ -67,7 +67,7 @@ def _pack(tmp_path: Path, *, sleep_target: str | None = None, effect_target: str
 
 def _refusal(pack: Path) -> str:
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return str(refusal.value)
 
 
@@ -91,9 +91,9 @@ def test_a_constant_item_hook_spawn_target_is_refused_at_its_line(tmp_path: Path
     text = (pack / "items.yaml").read_text()
     assert "target: target" in text
     (pack / "items.yaml").write_text(text.replace("target: target", "target: '1'", 1))
-    levels = sorted(p.name for p in (pack / "levels").iterdir())
+    sorted(p.name for p in (pack / "levels").iterdir())
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=levels[0], use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     message = str(refusal.value)
     assert "[EFFECT-SPAWN-TARGET]" in message
     assert re.search(r"items\.yaml:\d+", message), message
@@ -106,4 +106,4 @@ def test_an_unparseable_spawn_target_is_refused_at_its_line(tmp_path: Path) -> N
 
 
 def test_self_and_target_still_compile(tmp_path: Path) -> None:
-    UniverseCompiler().compile(_pack(tmp_path, sleep_target="target", effect_target="target"), primary_level=LEVEL, use_cache=False)
+    UniverseCompiler().compile(_pack(tmp_path, sleep_target="target", effect_target="target"), use_cache=False)

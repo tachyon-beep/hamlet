@@ -25,15 +25,15 @@ def _compile_universe() -> callable:
     compiler = UniverseCompiler()
 
     @cache
-    def _compile(config_dir: Path | str, *, primary_level: str):
-        return compiler.compile(Path(config_dir), primary_level=primary_level, use_cache=False)
+    def _compile(config_dir: Path | str):
+        return compiler.compile(Path(config_dir), use_cache=False)
 
     return _compile
 
 
-def _build_env(_compile_universe, config_dir: str, primary_level: str, num_agents: int):
-    universe = _compile_universe(Path(config_dir), primary_level=primary_level)
-    return start_vector_action_episode(universe, level=primary_level, worlds=tuple(f"benchmark-{i}" for i in range(num_agents)))
+def _build_env(_compile_universe, config_dir: str, level_name: str, num_agents: int):
+    universe = _compile_universe(Path(config_dir))
+    return start_vector_action_episode(universe, level=level_name, worlds=tuple(f"benchmark-{i}" for i in range(num_agents)))
 
 
 def _record_scale_axes(benchmark, env, *, label: str) -> None:

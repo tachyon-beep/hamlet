@@ -243,7 +243,7 @@ def test_per_schedule_ignores_stop_limit_and_extension(tmp_path, family):
 
 
 def _compile(pack: Path):
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _replay_options(**updates):

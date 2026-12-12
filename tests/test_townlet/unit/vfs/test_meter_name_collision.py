@@ -40,7 +40,7 @@ def _edit_yaml(path: Path, edit: Any) -> None:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _declaration(variable_id: str, scope: str = "agent", **extra: Any) -> dict[str, Any]:
@@ -152,4 +152,4 @@ def test_item_variable_named_like_a_meter_is_a_separate_namespace(tmp_path: Path
         ),
     )
 
-    UniverseCompiler().compile(pack, primary_level="L0_cold", use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=False)

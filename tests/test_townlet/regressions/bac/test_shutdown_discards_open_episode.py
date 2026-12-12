@@ -14,7 +14,7 @@ import torch
 from tensorboard.backend.event_processing.event_file_loader import EventFileLoader
 
 from tests.test_townlet.helpers.accounting import read_accounting_rows
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
@@ -96,7 +96,7 @@ def _runner(pack: Path, root: Path) -> DemoRunner:
         db_path=root / "demo.db",
         checkpoint_dir=root / "checkpoints",
         world_roster=WorldRosterDeclaration(tuple(f"stop-world-{lane}" for lane in range(LANES))),
-        level_name=PRIMARY_LEVEL_NAME,
+        level_name=TEST_LEVEL_NAME,
         max_episodes=EPISODES,
     )
 
@@ -272,7 +272,7 @@ def test_discard_reports_the_published_boundary_counters(tmp_path, config_pack_f
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",
         world_roster=WorldRosterDeclaration(tuple(f"stop-world-{lane}" for lane in range(LANES))),
-        level_name=PRIMARY_LEVEL_NAME,
+        level_name=TEST_LEVEL_NAME,
         max_episodes=EPISODES,
         max_environment_steps=budget,
     ) as stopped:

@@ -28,7 +28,7 @@ def controller_profile(tmp_path_factory):
     doc = yaml.safe_load((level / "run.yaml").read_text())
     doc["run"]["identity"]["worlds"] = 3
     (level / "run.yaml").write_text(yaml.safe_dump(doc))
-    return UniverseCompiler().compile(path, primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(path, use_cache=False)
 
 
 def controller_parent(profile, worlds, train_frequency):
@@ -43,6 +43,7 @@ def controller_parent(profile, worlds, train_frequency):
         max_episodes=5,
         horizon=6,
         min_transitions=2,
+        level_name="L0_test",
     )
 
 

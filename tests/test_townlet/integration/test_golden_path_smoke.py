@@ -3,8 +3,8 @@
 Named regression baseline from the 2026-05 recovery work.
 
 Asserts the minimum viable Hamlet pipeline still works:
-`configs/default_curriculum` → `UniverseCompiler.compile(...,
-primary_level="L1_full_observability", use_cache=False)` →
+`configs/default_curriculum` → `UniverseCompiler.compile(..., use_cache=False)` →
+level `L1_full_observability` →
 `VectorizedHamletEnv.from_universe(num_agents=2, device="cpu")` → `reset()` →
 five deterministic WAIT steps through an ENV-issued manual physical session.
 
@@ -33,7 +33,6 @@ NUM_STEPS = 5
 def _compile_rescue_universe():
     return UniverseCompiler().compile(
         CONFIG_DIR,
-        primary_level=LEVEL_NAME,
         use_cache=False,
     )
 

@@ -152,7 +152,7 @@ def test_a_constant_reference_initial_value_is_refused_at_its_declaration(tmp_pa
         },
     )
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     message = str(refusal.value)
     assert f"{var_type} initial_value {initial} names one fixed batch row" in message
     assert re.search(r"variables\.yaml:\d+", message), message
@@ -175,7 +175,7 @@ def test_a_null_reference_initial_value_compiles(tmp_path: Path, initial: int | 
             "initial_value": initial,
         },
     )
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, _ = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second", "third"))
     assert env.vfs_registry.get("buddy", reader="engine").tolist() == [-1, -1, -1]
 

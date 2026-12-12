@@ -85,7 +85,7 @@ def _pack(
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _action_write(variable_id: str, expression: str, *, condition: str | None = None) -> dict[str, Any]:

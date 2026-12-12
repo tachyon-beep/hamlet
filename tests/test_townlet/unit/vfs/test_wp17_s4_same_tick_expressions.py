@@ -96,7 +96,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _episode(universe: CompiledUniverse, num_agents: int = 1):

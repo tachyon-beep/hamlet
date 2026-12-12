@@ -42,13 +42,16 @@ PACKS = {
 }
 
 
+LEVEL = "L0_transfer"
+
+
 @pytest.fixture(scope="module")
 def universes():
-    return {name: UniverseCompiler().compile(path, primary_level="L0_transfer", use_cache=False) for name, path in PACKS.items()}
+    return {name: UniverseCompiler().compile(path, use_cache=False) for name, path in PACKS.items()}
 
 
 def _level(universe):
-    return universe.get_level(universe.metadata.primary_level)
+    return universe.get_level(LEVEL)
 
 
 def build_net(pack: str, universes) -> QNetwork:
@@ -59,7 +62,7 @@ def build_net(pack: str, universes) -> QNetwork:
     return NetworkFactory.build(
         brain,
         obs_dim=_level(universe).token_spec.total_dims,
-        action_dim=universe.metadata.action_count,
+        action_dim=universe.level_summary(LEVEL).action_count,
         token_spec=_level(universe).token_spec,
     )
 
@@ -145,7 +148,7 @@ class TestTransferContract:
 
         # Forward cleanly on B's universe.
         q_b = net_b(make_obs(universes["b"], batch_size=4, seed=2))
-        assert q_b.shape == (4, universes["b"].metadata.action_count)
+        assert q_b.shape == (4, universes["b"].level_summary(LEVEL).action_count)
         assert torch.isfinite(q_b).all()
 
     def test_token_gate_passes_across_universes_flat_gate_refuses(self, universes) -> None:
@@ -153,14 +156,14 @@ class TestTransferContract:
         type-schema hash is the engine's, not the pack's) while the flat layout gate
         refuses — the two contracts the gates were split for."""
         checkpoint: dict[str, object] = {}
-        attach_universe_metadata(checkpoint, universes["a"])
+        attach_universe_metadata(checkpoint, universes["a"], LEVEL)
         # The named gates carry the two contracts. (`assert_checkpoint_dimensions`
         # composes the token gate with the same-universe content-hash legs — the
         # RESUME path; a cross-universe load routes through the roster loader and
         # these named gates instead.)
-        assert_checkpoint_token_type_schema_hash(checkpoint, universes["b"])
+        assert_checkpoint_token_type_schema_hash(checkpoint, universes["b"], LEVEL)
         with pytest.raises(ValueError, match="layout_hash mismatch"):
-            assert_checkpoint_layout_hash(checkpoint, universes["b"])
+            assert_checkpoint_layout_hash(checkpoint, universes["b"], LEVEL)
 
     def test_flat_view_forward_feedforward_and_dueling(self, universes) -> None:
         """The flat view is a supported second, universe-bound ABI (spec §4): the same
@@ -174,10 +177,10 @@ class TestTransferContract:
         feedforward = NetworkFactory.build(
             flat_brain(hidden=[32, 16], activation="relu", dropout=0.0, layer_norm=True),
             obs_dim=flat_dim,
-            action_dim=universe.metadata.action_count,
+            action_dim=universe.level_summary(LEVEL).action_count,
             token_spec=None,
         )
-        assert feedforward(obs).shape == (3, universe.metadata.action_count)
+        assert feedforward(obs).shape == (3, universe.level_summary(LEVEL).action_count)
 
         dueling = NetworkFactory.build(
             flat_brain(
@@ -193,11 +196,11 @@ class TestTransferContract:
                 },
             ),
             obs_dim=flat_dim,
-            action_dim=universe.metadata.action_count,
+            action_dim=universe.level_summary(LEVEL).action_count,
             token_spec=None,
         )
         q_values = dueling(obs)
-        assert q_values.shape == (3, universe.metadata.action_count)
+        assert q_values.shape == (3, universe.level_summary(LEVEL).action_count)
         assert torch.isfinite(q_values).all()
 
     def test_payload_schema_mismatch_on_pack_c_refuses_loudly(self, universes) -> None:

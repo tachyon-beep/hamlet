@@ -598,11 +598,9 @@ class _LocalRole:
 
 @pytest.fixture(scope="module")
 def compiled() -> Any:
-    result = UniverseCompiler().compile(
-        Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke", primary_level="L0_test", use_cache=False
-    )
+    result = UniverseCompiler().compile(Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke", use_cache=False)
     assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
-    assert isinstance(result.exploration_policy_for_level(result.metadata.primary_level), ResolvedExplorationPolicy)
+    assert isinstance(result.exploration_policy_for_level("L0_test"), ResolvedExplorationPolicy)
     return result
 
 
@@ -637,7 +635,7 @@ class _Harness:
     ):
         if flagship:
             level = compiled.get_level("L1_full_observability")
-            self.policy = compiled.exploration_policy_for_level(compiled.metadata.primary_level)
+            self.policy = compiled.exploration_policy_for_level("L1_full_observability")
             assert self.policy.strategy == family and self.policy.curiosity_scope == scope
             self.env = _env(compiled, ids, level_name="L1_full_observability", seed=level.run.identity.seed)
             self.descriptor = WorldCuriosityDescriptor.from_policy(
@@ -741,7 +739,6 @@ class _Harness:
 def compiled_flagship() -> Any:
     return UniverseCompiler().compile(
         Path(__file__).resolve().parents[4] / "configs/default_curriculum",
-        primary_level="L1_full_observability",
         use_cache=False,
     )
 

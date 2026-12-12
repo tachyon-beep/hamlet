@@ -57,8 +57,8 @@ def _copy(tmp_path: Path, source: Path, name: str) -> Path:
     return pack
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _declare(pack: Path, var_id: str, initial_value: float) -> None:
@@ -156,7 +156,7 @@ def boost_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
     curriculum = _yaml(curriculum_path)
     curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "BOOST"]}
     _dump(curriculum_path, curriculum)
-    return _compile(pack, ITEMS_LEVEL)
+    return _compile(pack)
 
 
 def _episode(universe: CompiledUniverse, worlds: int = 1):
@@ -174,7 +174,7 @@ def _holding_an_apple(universe: CompiledUniverse):
 
 def test_an_item_command_over_the_bound_commits_clamped_as_an_affordance_command_does() -> None:
     """``energy + 0.3`` at 0.99, then the 0.01 decay: 0.99, whether an apple or an affordance wrote it."""
-    universe = _compile(ITEMS, ITEMS_LEVEL)
+    universe = _compile(ITEMS)
 
     env, step = _holding_an_apple(universe)
     with _set_energy_before(env.item_handler, "handle_use_slot_action", env, 0.99):
@@ -207,7 +207,7 @@ def test_a_command_list_clamps_once_after_its_last_command(tmp_path: Path) -> No
     (station,) = affordances["affordances"]["affordances"]
     station["interactions"]["on_start"] = [{"modify": "energy", "value": "energy + 0.3"}, {"modify": "energy", "value": "energy - 0.3"}]
     _dump(affordances_path, affordances)
-    env, step = _episode(_compile(pack, ITEMS_LEVEL))
+    env, step = _episode(_compile(pack))
     walk_to_affordances(env, step, ("energy_station",))
     with _set_energy_before(env.affordance_engine, "apply_instant_interaction", env, 0.9):
         step(torch.tensor([env.action_ids["INTERACT"]]))
@@ -228,7 +228,7 @@ def test_an_effect_overshoot_is_read_clamped_by_an_after_effects_rule(tmp_path: 
     pack = _copy(tmp_path, EFFECTS, "pack")
     _declare(pack, "seen_energy", 9.0)
     append_rules(pack, [_rule("observe", "after_effects", _write("seen_energy", "energy", composition="overwrite"))])
-    env, step = start_vector_action_episode(_compile(pack, EFFECTS_LEVEL), level=EFFECTS_LEVEL, worlds=("effect-0",))
+    env, step = start_vector_action_episode(_compile(pack), level=EFFECTS_LEVEL, worlds=("effect-0",))
     tick = env.effect_manager.tick
 
     def tick_with_effect(**kwargs: Any) -> Any:
@@ -250,7 +250,7 @@ def test_an_effect_overshoot_is_read_clamped_by_an_after_effects_rule(tmp_path: 
 
 
 def test_a_command_list_that_raises_leaves_the_interaction_uncounted() -> None:
-    env, step = _episode(_compile(ITEMS, ITEMS_LEVEL))
+    env, step = _episode(_compile(ITEMS))
     walk_to_affordances(env, step, ("energy_station",))
 
     def raising(**kwargs: Any) -> None:
@@ -404,7 +404,7 @@ def test_an_authored_drain_composes_with_a_meters_tick_deltas(tmp_path: Path) ->
     shipped = [float(write["expression"].strip("()")) for write in tick_rule["writes"]]
     assert all(write["composition"] == "additive_delta" for write in tick_rule["writes"])
     append_rules(pack, [_rule("drain", "tick", _write("satiation", "-0.25"))])
-    env, step = start_vector_action_episode(_compile(pack, L1), level=L1, worlds=("drain",))
+    env, step = start_vector_action_episode(_compile(pack), level=L1, worlds=("drain",))
     satiation = env.vfs_registry.agent_state_columns["satiation"]
     entry = float(env.vfs_registry.agent_state()[0, satiation])
     step(torch.tensor([env.action_ids["WAIT"]]))
@@ -439,7 +439,7 @@ def _pair_pack(tmp_path: Path, name: str, first: str, second: str, priorities: b
 @pytest.mark.parametrize(("first", "second"), ORDERED_PAIRS)
 def test_an_order_dependent_pair_refuses_unless_each_authors_a_priority(tmp_path: Path, first: str, second: str) -> None:
     with pytest.raises(CompilationError) as refused:
-        _compile(_pair_pack(tmp_path, "implicit", first, second, priorities=False), WITNESS_LEVEL)
+        _compile(_pair_pack(tmp_path, "implicit", first, second, priorities=False))
     message = str(refused.value)
     assert ErrorCode.VTC_WRITE_ORDER.value in message
     assert "rules `a` (" in message and "rules.yaml:" in message and "and `b` (" in message
@@ -447,7 +447,7 @@ def test_an_order_dependent_pair_refuses_unless_each_authors_a_priority(tmp_path
     assert "Use `additive_delta` with value `-c`, or give each a `priority`." in message
     if "overwrite" in (first, second):
         assert "`b` replaces `a` and `a`'s change is lost" in message
-    _compile(_pair_pack(tmp_path, "authored", first, second, priorities=True), WITNESS_LEVEL)
+    _compile(_pair_pack(tmp_path, "authored", first, second, priorities=True))
 
 
 def test_a_clamp_on_an_additive_write_sharing_its_target_refuses(tmp_path: Path) -> None:
@@ -460,20 +460,20 @@ def test_a_clamp_on_an_additive_write_sharing_its_target_refuses(tmp_path: Path)
         ],
     )
     with pytest.raises(CompilationError) as refused:
-        _compile(pack, WITNESS_LEVEL)
+        _compile(pack)
     message = str(refused.value)
     assert ErrorCode.VTC_WRITE_ORDER.value in message
     assert "rule `a` (" in message and "clamps an `additive_delta` on `public_state` in `after_effects`" in message
     alone = _copy(tmp_path, WITNESS, "alone")
     append_rules(alone, [_rule("a", "after_effects", _write("public_state", "0.5", clamp=[0.0, 1.0]))])
-    _compile(alone, WITNESS_LEVEL)
+    _compile(alone)
 
 
 def test_an_authored_overwrite_beside_a_meters_tick_deltas_refuses_naming_both(tmp_path: Path) -> None:
     pack = _copy(tmp_path, CURRICULUM, "pack")
     append_rules(pack, [_rule("reset_energy", "tick", _write("energy", "0.5", composition="overwrite"))])
     with pytest.raises(CompilationError) as refused:
-        _compile(pack, L1)
+        _compile(pack)
     message = str(refused.value)
     assert "rules `energy_drain` (" in message and "and `reset_energy` (" in message
     assert "both store `energy` in `tick`" in message and "`reset_energy` replaces `energy_drain`" in message
@@ -567,7 +567,7 @@ def _priority_mix_universe(tmp_path: Path, var_type: str, action_priority: int, 
     curriculum = _yaml(curriculum_path)
     curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "STAMP"]}
     _dump(curriculum_path, curriculum)
-    return _compile(pack, ITEMS_LEVEL)
+    return _compile(pack)
 
 
 @pytest.mark.parametrize("var_type", ["vec3f", "scalar"])

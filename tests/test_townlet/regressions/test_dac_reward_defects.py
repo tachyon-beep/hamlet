@@ -76,7 +76,7 @@ def _pack(tmp_path: Path, *, drive: Edit | None = None, variables: Edit | None =
 
 
 def _start(pack: Path, worlds: int = 1):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"w{i}" for i in range(worlds)))
 
 
@@ -86,7 +86,7 @@ def _act(env, step, name: str):
 
 def _refusal(pack: Path) -> str:
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return str(refusal.value)
 
 
@@ -237,7 +237,7 @@ def test_non_finite_intrinsic_base_weight_is_refused(tmp_path: Path) -> None:
 def test_shipped_pack_pays_its_vfs_variable_extrinsic() -> None:
     """`configs/test/drive_vfs_variable` declares a = 10, b = a + 5, c = b * 2 and rewards c."""
     pack = SOURCE_PACK.parent / "drive_vfs_variable"
-    universe = UniverseCompiler().compile(pack, primary_level="L0_deps", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level="L0_deps", worlds=("w0", "w1"))
     # The level enables no custom action; take each world's first legal one.
     result = step(env._build_action_masks().int().argmax(dim=1))
@@ -257,7 +257,7 @@ def _edited_drive(tmp_path: Path, source: Path, level: str, edit: Edit) -> str:
     pay_unpaid_terminals(document["drive"], pack / "levels" / level)
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return str(refusal.value)
 
 

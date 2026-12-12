@@ -32,12 +32,12 @@ def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_
     training = yaml.safe_load(path.read_text())
     training["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(training, sort_keys=False))
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     if cached:
         artifact = tmp_path / "world.msgpack"
         universe.save_to_cache(artifact)
         universe = CompiledUniverse.load_from_cache(artifact)
-    parent = build_compiled_parent(universe, ("first", "second"))
+    parent = build_compiled_parent(universe, ("first", "second"), level_name=LEVEL)
     env = parent.env
     bindings = env.token_spec.get_type("variable_element").slot_bindings
     # Every exposed variable publishes, in declaration order: the pack's four meters, then the
@@ -83,5 +83,5 @@ def test_exposure_contradiction_refuses_at_declared_source(tmp_path):
     next(d for d in payload["variables"]["declarations"] if d["id"] == "public_state")["readable_by"] = ["engine"]
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert any(str(path) in issue.location and "exposure requires read" in issue.message for issue in caught.value.issues)

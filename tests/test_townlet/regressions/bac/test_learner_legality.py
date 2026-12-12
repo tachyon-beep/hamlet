@@ -156,7 +156,7 @@ def _make(
     if lethal_first_tick:
         set_meter_tick_rule(pack / "levels" / LEVEL, "health", "health - 1.0")
         edit_meter_variable(pack, "health", initial_value=0.001)
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     parent = make_configured_parent(
         universe,
         tuple(f"agent_{i}" for i in range(n)),
@@ -170,6 +170,7 @@ def _make(
         min_transitions=minimum,
         explicit_replay=explicit,
         current_vector_tick=initial_tick,
+        level_name=LEVEL,
     )
 
     place_layout = parent.env._place_episode_layout
@@ -179,7 +180,7 @@ def _make(
 
     parent.env._place_episode_layout = corner
     pop = parent.population
-    expected = universe.brain
+    expected = universe.get_level(LEVEL).brain
     assert pop.brain_config == expected
     pop.test_parent = parent
     if enter_episode:

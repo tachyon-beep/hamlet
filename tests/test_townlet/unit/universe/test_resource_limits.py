@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -90,7 +90,7 @@ def test_item_catalog_rejects_more_than_max_item_types(tmp_path: Path) -> None:
 
     compiler = UniverseCompiler()
     with pytest.raises(CompilationError, match="item_types exceeds safety limit"):
-        compiler.compile(config_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        compiler.compile(config_dir, use_cache=False)
 
 
 def test_item_catalog_limit_is_enforced_by_limits_validation_after_dto_load(tmp_path: Path) -> None:
@@ -117,7 +117,7 @@ def test_item_profile_group_count_is_capped(tmp_path: Path) -> None:
 
     compiler = UniverseCompiler()
     with pytest.raises(CompilationError, match="Variables item profile count exceeds safety limit") as caught:
-        compiler.compile(config_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        compiler.compile(config_dir, use_cache=False)
     assert f"{MAX_VFS_PROFILES + 1} (max {MAX_VFS_PROFILES})" in str(caught.value)
     assert caught.value.issues[0].code == "CONFIG_LIMIT_EXCEEDED"
     assert caught.value.issues[0].location == f"{config_dir / 'variables.yaml'}:1"

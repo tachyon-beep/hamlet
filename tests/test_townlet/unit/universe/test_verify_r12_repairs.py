@@ -38,8 +38,8 @@ def _edit(pack: Path, file: str, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1))
 
 
-def _compile(pack: Path, level: str):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path):
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _env(universe, level: str, num_agents: int = 2):
@@ -73,7 +73,7 @@ def _next_placement(parent, batch, steps):
 
 def _refused(pack: Path, level: str, code: ErrorCode, located_in: str) -> CompilationError:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     issues = [issue for issue in caught.value.issues if issue.code == code]
     assert issues, f"expected {code}; got {caught.value}"
     location = issues[0].location
@@ -125,7 +125,7 @@ def test_d1_keyword_prefixed_ids_declare_and_read_their_own_value(tmp_path: Path
     readers = [_agent_variable(f"read_{name}", "scalar", 0.0, f"{name} + 100.0") for name in KEYWORD_PREFIXED]
     # `nothing` beside `hing`: once read as `not hing`.
     _declare(pack, *declarations, *readers, _agent_variable("hing", "scalar", -5.0))
-    universe = _compile(pack, SEA[1])
+    universe = _compile(pack)
     env, step = _env(universe, SEA[1])
     _step(env, step)
     registry = env.vfs_registry
@@ -145,7 +145,7 @@ def test_d1_notable_beside_able_reads_notable_not_not_able(tmp_path: Path) -> No
         _agent_variable("mix", "bool", "true", "notable and not able"),
         _agent_variable("mix_or", "bool", "false", "able or not notable"),
     )
-    universe = _compile(pack, SEA[1])
+    universe = _compile(pack)
     env, step = _env(universe, SEA[1])
     _step(env, step)
     registry = env.vfs_registry
@@ -217,7 +217,7 @@ def test_d2_capacity_is_per_world_not_per_population(tmp_path: Path) -> None:
     """A population far larger than the grid compiles: worlds do not share cells."""
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, f"levels/{SEA[1]}/run.yaml", "    worlds: 1\n", "    worlds: 4096\n")
-    _compile(pack, SEA[1])
+    _compile(pack)
 
 
 # --- D3: a write to a meter is held to the meter's bounds when its phase commits --------
@@ -246,7 +246,7 @@ def _rules_pack(tmp_path: Path, rules: list[dict], name: str) -> Path:
 
 
 def _meters_after_one_wait(pack: Path) -> dict[str, float]:
-    universe = _compile(pack, L1)
+    universe = _compile(pack)
     env, step = _env(universe, L1, num_agents=1)
     wait = next(index for index, action in enumerate(env.action_space.actions) if action.name == "WAIT")
     before = {name: float(env.vfs_registry.agent_state()[0, index]) for name, index in env.vfs_registry.agent_state_columns.items()}
@@ -351,7 +351,7 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
     curriculum = yaml.safe_load(curriculum_path.read_text())
     curriculum["curriculum"]["enabled_actions"]["custom"].append("DRAIN")
     curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
-    universe = _compile(pack, L1)
+    universe = _compile(pack)
     env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
     satiation = env.vfs_registry.agent_state_columns["satiation"]
@@ -412,7 +412,7 @@ def test_d4_continuousnd_interaction_radius_refuses_at_arena(tmp_path: Path) -> 
 def test_d4_positive_control_radius_equal_to_the_span_compiles_and_steps(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, "stratum.yaml", "interaction_radius: 1.0", "interaction_radius: 10.0")
-    env, step = _env(_compile(pack, CONTINUOUS[1]), CONTINUOUS[1])
+    env, step = _env(_compile(pack), CONTINUOUS[1])
     _step(env, step)
 
 
@@ -445,8 +445,8 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
     document = yaml.safe_load(arena_path.read_text())
     document["arena"]["axes"] = [{"size": 2, "boundary": "clamp"}] * 8
     arena_path.write_text(yaml.safe_dump(document, sort_keys=False))
-    universe = _compile(pack, GRIDND[1])
-    shipped = _compile(CONFIGS / GRIDND[0], GRIDND[1]).get_level(GRIDND[1])  # the rank-4 pack as shipped
+    universe = _compile(pack)
+    shipped = _compile(CONFIGS / GRIDND[0]).get_level(GRIDND[1])  # the rank-4 pack as shipped
     assert universe.get_level(GRIDND[1]).token_type_schema_hash == shipped.token_type_schema_hash
 
 
@@ -492,13 +492,13 @@ def test_aspatial_positive_control_non_positional_expressions_compile_and_step(t
     pack = _pack(tmp_path, ASPATIAL[0])
     declaration = _ASPATIAL_VARIABLE.format(kind="scalar", initial=0.0, expression="energy * 2.0")
     _append_declaration(pack, declaration)
-    _step(*_env(_compile(pack, ASPATIAL[1]), ASPATIAL[1]))
+    _step(*_env(_compile(pack), ASPATIAL[1]))
 
 
 def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     _declare(pack, _agent_variable("to_sleep", "scalar", 0.0, "'distance_to_affordance(\"SLEEP\")'"))
-    env, step = _env(_compile(pack, SEA[1]), SEA[1])
+    env, step = _env(_compile(pack), SEA[1])
     _step(env, step)
     assert bool((env.vfs_registry.get("to_sleep", reader="engine") >= 0.0).all())
 
@@ -550,26 +550,26 @@ def _split_food_decay(pack: Path, fragment: str) -> None:
 
 @pytest.mark.parametrize("fragment", ["aa_more_effects.yaml", "zz_more_effects.yaml"])
 def test_p3c_moving_an_effect_to_another_fragment_keeps_effects_hash(tmp_path: Path, fragment: str) -> None:
-    base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]), ITEMS_SMOKE[1])
+    base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]))
     moved_pack = _pack(tmp_path / "moved", ITEMS_SMOKE[0])
     _split_food_decay(moved_pack, fragment)
-    moved = _compile(moved_pack, ITEMS_SMOKE[1])
+    moved = _compile(moved_pack)
     assert base.effects_hash is not None
     assert moved.effects_hash == base.effects_hash
 
 
 def test_p3c_swapping_effect_definitions_keeps_effects_hash_and_a_body_edit_moves_it(tmp_path: Path) -> None:
-    base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]), ITEMS_SMOKE[1])
+    base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]))
     swapped_pack = _pack(tmp_path / "swapped", ITEMS_SMOKE[0])
     effects = swapped_pack / "effects.yaml"
     text = effects.read_text()
     first, second, third = (text.index(f'  - id: "{name}"') for name in ("wear_and_tear", "item_degradation", "item_break"))
     effects.write_text(text[:first] + text[second:third] + text[first:second] + text[third:])
-    assert _compile(swapped_pack, ITEMS_SMOKE[1]).effects_hash == base.effects_hash
+    assert _compile(swapped_pack).effects_hash == base.effects_hash
 
     edited_pack = _pack(tmp_path / "edited", ITEMS_SMOKE[0])
     _edit(edited_pack, "effects.yaml", "(1.0 * intensity)", "(1.5 * intensity)")
-    assert _compile(edited_pack, ITEMS_SMOKE[1]).effects_hash != base.effects_hash
+    assert _compile(edited_pack).effects_hash != base.effects_hash
 
 
 def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_does(tmp_path: Path) -> None:
@@ -579,10 +579,10 @@ def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_doe
 
     parser = ExpressionParser()
     assert identity(parser.parse("x * 1.0")) != identity(parser.parse("x * 1"))
-    base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]), ITEMS_SMOKE[1])
+    base = _compile(_pack(tmp_path / "base", ITEMS_SMOKE[0]))
     edited_pack = _pack(tmp_path / "edited", ITEMS_SMOKE[0])
     _edit(edited_pack, "effects.yaml", "(1.0 * intensity)", "(1 * intensity)")
-    assert _compile(edited_pack, ITEMS_SMOKE[1]).effects_hash != base.effects_hash
+    assert _compile(edited_pack).effects_hash != base.effects_hash
 
 
 # --- P3(g): a persistent reference to an episode row refuses at its declaration ---------
@@ -609,7 +609,7 @@ def test_p3g_persistent_episode_row_reference_refuses_at_the_declaration_line(tm
 def test_p3g_episode_lifetime_references_compile_and_step(tmp_path: Path, kind: str) -> None:
     pack = _pack(tmp_path, SEA[0])
     _declare(pack, _ref_variable("held", kind, "agent", "episode"))
-    _step(*_env(_compile(pack, SEA[1]), SEA[1]))
+    _step(*_env(_compile(pack), SEA[1]))
 
 
 # --- P3(f): the schema docs' examples are what they claim to be -------------------------

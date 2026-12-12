@@ -14,6 +14,7 @@ from townlet.effects.compiler import CommandListChecker, spawn_target_literal_re
 from townlet.effects.parser import CommandParser
 from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
+from townlet.identity import identity
 from townlet.universe.compilers.effects import EFFECT_HOOKS, interaction_pipelines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
@@ -46,6 +47,10 @@ class CheckedExpressions:
     sites: Mapping[str, Expr]
     levels: Mapping[str, Mapping[str, Expr]]
     commands: Mapping[str, tuple[CommandNode, ...]]
+    #: Operands of pack-scope declarations (custom actions, item commands) that are checked in
+    #: each level's namespace. They are required to check identically at every level, so the
+    #: pack families' identities resolve against them without naming a level.
+    pack_operands: Mapping[str, Expr]
 
     def target_types(self) -> dict[str, str]:
         """The checked type of every expression ``spawn_effect`` target, by its authored key.
@@ -86,7 +91,7 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
     )
 
 
-def _namespace(raw: RawConfigsV21, name: str, facts: FunctionFacts) -> Namespace:
+def _namespace(raw: RawConfigsV21, facts: FunctionFacts) -> Namespace:
     item_profiles = {profile: {v.id: v.type for v in raw.variables.for_item_profile(profile)} for profile in raw.variables.item_profiles}
     return Namespace(variables=_registry_roster(raw), item_profiles=item_profiles).with_function_facts(facts)
 
@@ -94,17 +99,39 @@ def _namespace(raw: RawConfigsV21, name: str, facts: FunctionFacts) -> Namespace
 def level_namespace(raw: RawConfigsV21, name: str) -> Namespace:
     """The namespace a level's own expressions resolve in: only its deployed affordances."""
     facts = _function_facts(raw)
-    return _namespace(raw, name, replace(facts, deployed={name: facts.deployed[name]}))
+    return _namespace(raw, replace(facts, deployed={name: facts.deployed[name]}))
 
 
-def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primary_level: str) -> CheckedExpressions:
+def _pack_operands(levels: Mapping[str, Mapping[str, Expr]]) -> dict[str, Expr]:
+    """The pack-family operands, as every level checks them.
+
+    A pack operand is checked once per level, in a namespace that differs between levels only in
+    which affordances that level deploys (``level_namespace``). Deployment only adds refusals; the
+    checked form (ast, type, rows, reads, context) carries no level fact, so every level that
+    accepts an operand checks it to the same identity, and the first level's form stands for all.
+    """
+    operands: dict[str, Expr] = {}
+    for name, table in levels.items():
+        for key, expr in table.items():
+            if key.startswith("levels/"):
+                continue
+            if key not in operands:
+                operands[key] = expr
+                continue
+            # An engine defect, never an authored error: no pack can make a pack operand check
+            # differently by level unless a level fact has leaked into a per-level namespace.
+            assert identity(expr) == identity(operands[key]), (key, name)
+    return operands
+
+
+def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> CheckedExpressions:
     """Check every authored operand in the namespace that will supply its reads."""
     errors = CompilationErrorCollector(stage="Expression resolution")
     roster = raw.variables.declarations
     registry = _registry_roster(raw)
     agent_expressions = frozenset(v.id for v in roster if v.scope == VariableScope.AGENT and v.expression is not None)
     facts = _function_facts(raw)
-    pack_namespace = _namespace(raw, primary_level, facts)
+    pack_namespace = _namespace(raw, facts)
     sites: dict[str, Expr] = {}
     levels: dict[str, Mapping[str, Expr]] = {}
 
@@ -236,7 +263,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
 
     for name, level in raw.levels.items():
         level_facts = replace(facts, deployed={name: facts.deployed[name]})
-        level_ns = _namespace(raw, name, level_facts)
+        level_ns = _namespace(raw, level_facts)
         checked: dict[str, Expr] = {}
         for index, action in enumerate(raw.actions.actions.custom_actions):
             key = f"actions:custom_actions[{index}].when"
@@ -325,7 +352,10 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
             pipeline(checked, interaction.commands, interaction.location, interaction.label, interaction.context, ns, interaction.site)
         levels[name] = MappingProxyType(checked)
 
+    pack_operands = _pack_operands(levels)
     # Several levels can surface the same pack-scoped refusal at the same origin.
     if errors.issues:
         raise CompilationError(errors.stage, dict.fromkeys(errors.issues))
-    return CheckedExpressions(MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees))
+    return CheckedExpressions(
+        MappingProxyType(sites), MappingProxyType(levels), MappingProxyType(command_trees), MappingProxyType(pack_operands)
+    )

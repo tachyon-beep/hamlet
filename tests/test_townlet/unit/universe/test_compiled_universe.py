@@ -17,32 +17,31 @@ from townlet.universe.dto.token_spec import MAX_POSITION_RANK
 
 @pytest.fixture(scope="module")
 def compiled_payload() -> dict[str, Any]:
-    compiled = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
+    compiled = UniverseCompiler().compile(Path("configs/default_curriculum"))
     return compiled.to_dict()
 
 
-def _primary_token_spec(payload: dict[str, Any]) -> dict[str, Any]:
-    primary_level = payload["metadata"]["primary_level"]
-    return payload["all_levels"][primary_level]["token_spec"]
+def _minimal_token_spec(payload: dict[str, Any]) -> dict[str, Any]:
+    return payload["all_levels"]["L0_0_minimal"]["token_spec"]
 
 
 def _token_type(payload: dict[str, Any], type_name: str) -> dict[str, Any]:
-    return next(entry for entry in _primary_token_spec(payload)["types"] if entry["type_name"] == type_name)
+    return next(entry for entry in _minimal_token_spec(payload)["types"] if entry["type_name"] == type_name)
 
 
 def test_compiler_returns_compiled_universe() -> None:
     compiler = UniverseCompiler()
-    compiled = compiler.compile(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
+    compiled = compiler.compile(Path("configs/default_curriculum"))
 
     assert isinstance(compiled, CompiledUniverse)
     # v2.1: universe_name comes from experiment.yaml metadata.name
     assert compiled.metadata.universe_name == "Complete Reference Example"
-    assert compiled.get_level(compiled.metadata.primary_level).token_spec.total_dims == compiled.metadata.observation_dim
+    assert compiled.get_level("L0_0_minimal").token_spec.total_dims == compiled.level_summary("L0_0_minimal").observation_dim
 
 
 def test_compiled_universe_is_frozen() -> None:
     compiler = UniverseCompiler()
-    compiled = compiler.compile(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
+    compiled = compiler.compile(Path("configs/default_curriculum"))
 
     try:
         compiled.metadata = None  # type: ignore[attr-defined]
@@ -64,7 +63,7 @@ def test_compiled_universe_is_frozen() -> None:
 )
 def test_compiled_token_artifact_rejects_unknown_and_legacy_keys(compiled_payload: dict[str, Any], case: str) -> None:
     payload = deepcopy(compiled_payload)
-    token_spec = _primary_token_spec(payload)
+    token_spec = _minimal_token_spec(payload)
     token_type = _token_type(payload, "self")
     binding = token_type["slot_bindings"][0]
 
@@ -106,7 +105,7 @@ def test_compiled_token_artifact_rejects_invalid_rank_and_transport_version(
     compiled_payload: dict[str, Any], case: str, value: object
 ) -> None:
     payload = deepcopy(compiled_payload)
-    token_spec = _primary_token_spec(payload)
+    token_spec = _minimal_token_spec(payload)
     token_spec.setdefault("position_rank", 2)
     token_spec.setdefault("transport_version", "compact-1")
 
@@ -169,7 +168,7 @@ def test_compiled_token_artifact_rejects_invalid_context_tables(compiled_payload
 def test_schema_version_refuses_before_invalid_token_payload(compiled_payload: dict[str, Any], tmp_path: Path, load_mode: str) -> None:
     payload = deepcopy(compiled_payload)
     payload["compiled_schema_version"] = "1.25"
-    _primary_token_spec(payload).pop("types")
+    _minimal_token_spec(payload).pop("types")
 
     with pytest.raises(ValueError, match="schema mismatch"):
         if load_mode == "from_dict":

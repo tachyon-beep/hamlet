@@ -75,7 +75,7 @@ def _set(row_encoder: dict[str, Any], aggregator: dict[str, Any], slot_identity:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _yield_slots(level: Any) -> list[int]:
@@ -154,7 +154,7 @@ def test_uniform_rows_compile_under_learned_and_a_train_step_moves_their_slot_em
     brain = BrainConfig.model_validate(yaml.safe_load((pack / "brain.yaml").read_text())["brain"])
     torch.manual_seed(3)
     net = NetworkFactory.build(
-        brain, obs_dim=level.token_spec.total_dims, action_dim=universe.metadata.action_count, token_spec=level.token_spec
+        brain, obs_dim=level.token_spec.total_dims, action_dim=universe.level_summary(LEVEL).action_count, token_spec=level.token_spec
     )
 
     # Real observations from the level: walk world 0 onto SLEEP, so its row is present.
@@ -173,5 +173,5 @@ def test_uniform_rows_compile_under_learned_and_a_train_step_moves_their_slot_em
     loss.backward()
     optimizer.step()
     assert torch.isfinite(loss)
-    sleep = _yield_slots(level)[universe.metadata.affordance_id_to_index["SLEEP"]]
+    sleep = _yield_slots(level)[universe.level_summary(LEVEL).affordance_id_to_index["SLEEP"]]
     assert not torch.equal(rows[sleep], before[sleep]), "the present SLEEP row's slot embedding must train"

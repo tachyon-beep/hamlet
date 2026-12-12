@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.environment.action_config import ActionConfig
 from townlet.identity import identity
@@ -158,22 +158,22 @@ def test_compiler_surfaces_variable_schema_hash(tmp_path: Path) -> None:
     }
     (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    level = compiled.get_level(PRIMARY_LEVEL_NAME)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
+    level = compiled.get_level(TEST_LEVEL_NAME)
 
     assert level.variable_schema_hash == compute_variable_schema_hash(level.vfs_variables, compiled.compiled_vfs_profiles.item_profiles)
-    assert compiled.to_dict()["all_levels"][PRIMARY_LEVEL_NAME]["variable_schema_hash"] == level.variable_schema_hash
+    assert compiled.to_dict()["all_levels"][TEST_LEVEL_NAME]["variable_schema_hash"] == level.variable_schema_hash
 
 
 def test_compiler_surfaces_observation_schema_hash(tmp_path: Path) -> None:
     """UniverseCompiler should emit the observation schema hash on the compiled artifact."""
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    level = compiled.get_level(PRIMARY_LEVEL_NAME)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
+    level = compiled.get_level(TEST_LEVEL_NAME)
 
     assert level.observation_schema_hash == compute_observation_schema_hash(level.token_spec)
-    assert compiled.to_dict()["all_levels"][PRIMARY_LEVEL_NAME]["observation_schema_hash"] == level.observation_schema_hash
+    assert compiled.to_dict()["all_levels"][TEST_LEVEL_NAME]["observation_schema_hash"] == level.observation_schema_hash
 
 
 def test_canonical_action_schema_uses_action_abi_fields() -> None:
@@ -250,11 +250,11 @@ def test_compiler_surfaces_action_schema_hash(tmp_path: Path) -> None:
     """UniverseCompiler should emit the action schema hash on the compiled artifact."""
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    level = compiled.get_level(PRIMARY_LEVEL_NAME)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
+    level = compiled.get_level(TEST_LEVEL_NAME)
 
     assert level.action_schema_hash == compute_action_schema_hash(level.runtime_action_space.actions, level.level_expressions)
-    assert compiled.to_dict()["all_levels"][PRIMARY_LEVEL_NAME]["action_schema_hash"] == level.action_schema_hash
+    assert compiled.to_dict()["all_levels"][TEST_LEVEL_NAME]["action_schema_hash"] == level.action_schema_hash
 
 
 def test_transition_graph_hash_binds_phases_and_compiled_rule_fields() -> None:
@@ -390,8 +390,8 @@ def test_compiler_surfaces_vfs_hash(tmp_path: Path) -> None:
     """UniverseCompiler should emit the combined VFS hash on compiled artifacts."""
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    level = compiled.get_level(PRIMARY_LEVEL_NAME)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
+    level = compiled.get_level(TEST_LEVEL_NAME)
     profiles = compiled.compiled_vfs_profiles
     assert profiles is not None
     schedule = level.transition_schedule
@@ -410,7 +410,7 @@ def test_compiler_surfaces_vfs_hash(tmp_path: Path) -> None:
     assert level.transition_graph_hash != ""
     assert level.transition_graph_hash == identity(level.transition_schedule)
     assert level.vfs_hash == expected
-    level_payload = compiled.to_dict()["all_levels"][PRIMARY_LEVEL_NAME]
+    level_payload = compiled.to_dict()["all_levels"][TEST_LEVEL_NAME]
     assert level_payload["transition_graph_hash"] == level.transition_graph_hash
     assert level_payload["vfs_hash"] == level.vfs_hash
 

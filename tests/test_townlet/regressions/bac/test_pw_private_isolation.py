@@ -41,6 +41,7 @@ def make_rig(universe, ids, family, scope, *, q_updates, selected=None, episodes
         max_episodes=episodes,
         horizon=20,
         min_transitions=2,
+        level_name="L0_test",
     )
     rig.enter()
     return rig
@@ -195,7 +196,7 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
     spec["run"]["identity"]["worlds"] = size
     training.write_text(yaml.safe_dump(spec))
     include_end_lane_action(root, level.name)
-    return UniverseCompiler().compile(root, primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(root, use_cache=False)
 
 
 @pytest.mark.parametrize("family", ("rnd", "icm"))
@@ -289,7 +290,7 @@ def test_private_reward_and_state_match_across_real_updates(monkeypatch, tmp_pat
 
 def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path):
     universe = compile_population(tmp_path, len(IDS))
-    selected = universe.get_level(universe.metadata.primary_level)
+    selected = universe.get_level("L0_test")
     config = resolve_exploration_policy(
         declare_intrinsic("rnd", scope="shared", predictor_batch_size=64),
         behaviour=selected.learner.behaviour,
@@ -319,7 +320,7 @@ def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path):
 
 def test_count_lru_anneal_and_idle_worlds_are_private(monkeypatch, tmp_path):
     universe = compile_population(tmp_path, len(IDS))
-    selected = universe.get_level(universe.metadata.primary_level)
+    selected = universe.get_level("L0_test")
     count = resolve_exploration_policy(
         declare_intrinsic("count_based", scope="per_world", max_entries=2),
         behaviour=selected.learner.behaviour,

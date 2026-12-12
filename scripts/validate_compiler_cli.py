@@ -32,17 +32,9 @@ def iter_config_dirs(base: Path) -> list[Path]:
     return dirs
 
 
-def resolve_primary_level(config_dir: Path) -> str:
-    """Return the first discovered level directory; ``levels/`` is the level authority."""
-    levels = sorted(entry.name for entry in (config_dir / "levels").iterdir() if entry.is_dir())
-    if not levels:
-        raise ValueError(f"{config_dir / 'levels'} contains no level directories")
-    return levels[0]
-
-
 def run_cli_validate(config_dir: Path, expect_failure: bool = False) -> None:
-    primary_level = resolve_primary_level(config_dir)
-    cmd = [sys.executable, "-m", "townlet.universe", "validate", str(config_dir), "--primary-level", primary_level]
+    """Validate every level of the pack (one artifact per pack, so there is no level to choose)."""
+    cmd = [sys.executable, "-m", "townlet.universe", "validate", str(config_dir)]
     result = subprocess.run(cmd, cwd=REPO_ROOT)
     if expect_failure:
         if result.returncode == 0:

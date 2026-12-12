@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from townlet.config.resolved_launch import resolve_launch
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
@@ -47,7 +48,7 @@ WITNESSES = {
     ErrorCode.DECLARATION_COLLISION: "duplicate_drive",
     ErrorCode.DECLARATION_MISSING: "missing_brain",
     ErrorCode.CLOCK_REFERENCE: "unknown_clock",
-    ErrorCode.PRIMARY_LEVEL_UNKNOWN: "unknown_primary_level",
+    ErrorCode.LEVEL_UNKNOWN: "unknown_level",
     ErrorCode.LOAD_ERROR: "invalid_experiment",
     ErrorCode.LEVEL_LOAD_ERROR: "invalid_curriculum",
     ErrorCode.NO_CURRICULUM_LEVELS: "absent_levels",
@@ -83,8 +84,7 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
     source = Path("configs/test/items_smoke" if item_case else "configs/test/model_config")
     root = tmp_path / "pack"
     shutil.copytree(source, root, ignore=shutil.ignore_patterns(".compiled"))
-    primary = "L0_smoke" if item_case else "L0_test"
-    level = root / "levels" / primary
+    level = root / "levels" / ("L0_smoke" if item_case else "L0_test")
     target = root
 
     if case == "absent_pack":
@@ -101,9 +101,8 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         shutil.copyfile(level / "drive.yaml", level / "duplicate.yml")
     elif case == "missing_brain":
         (root / "brain.yaml").unlink()
-    elif case == "unknown_primary_level":
+    elif case == "unknown_level":
         (root / "levels" / "README.md").write_text("a stray file is not a level\n")
-        primary = "README.md"
     elif case == "unknown_clock":
         change_document(
             level / "curriculum.yaml", lambda doc: doc["curriculum"].update(active_temporal=True, day_length={"period_of": "missing_clock"})
@@ -128,7 +127,11 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         pytest.fail(f"No actual negative input for {family}:{code}")
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(target, primary_level=primary, use_cache=False)
+        if case == "unknown_level":
+            # Compilation selects no level; the launch resolver is where a level is named.
+            resolve_launch(target, level_name="README.md")
+        else:
+            UniverseCompiler().compile(target, use_cache=False)
 
     assert code in {issue.code for issue in caught.value.issues}, str(caught.value)
     for issue in caught.value.issues:

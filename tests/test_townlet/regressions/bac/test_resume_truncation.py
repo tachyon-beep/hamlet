@@ -694,7 +694,13 @@ def test_transfer_does_not_inherit_failed_donor_horizon(tmp_path, monkeypatch):
         ]
         == "failed"
     )
-    source = TransferArtifact(donor_ref.path, source_db=donor.db_path, source_run_id=donor_ref.run_id, source_universe=donor.compiled)
+    source = TransferArtifact(
+        donor_ref.path,
+        source_db=donor.db_path,
+        source_run_id=donor_ref.run_id,
+        source_universe=donor.compiled,
+        source_level=donor.level_name,
+    )
 
     target = _runner(pack, tmp_path / "target", 2)
     capture = target._capture_native_boundary

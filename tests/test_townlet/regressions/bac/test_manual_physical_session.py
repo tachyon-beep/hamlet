@@ -36,7 +36,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 @pytest.fixture(scope="module")
 def compiled():
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
 
 
 class Rig(BankRig):
@@ -695,7 +695,7 @@ class LocalTemporalController:
 
 def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(monkeypatch):
     """Authored time reaches DAC; a real compiled command changes only live A."""
-    universe = UniverseCompiler().compile(Path("configs/reference/model_pack"), primary_level="L0_demo", use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/reference/model_pack"), use_cache=False)
     rig = LocalTemporalController(universe)
     env = rig.env
     assert env.universe is universe

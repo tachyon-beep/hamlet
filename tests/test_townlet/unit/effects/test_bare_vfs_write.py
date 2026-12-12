@@ -78,7 +78,7 @@ def _effect(scope: str, on_tick: list[dict]) -> dict:
 
 
 def _env(pack: Path, num_agents: int):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     worlds = tuple(f"effect-world-{i}" for i in range(num_agents))
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=worlds)
     walk_to_affordances(env, step, ("SLEEP",) * num_agents)
@@ -140,7 +140,7 @@ def test_global_bare_write_lands_in_each_interactors_own_world(tmp_path: Path) -
 @pytest.mark.parametrize("scope", ["global", "item", "affordance"])
 def test_every_effect_scope_compiles_a_bare_agent_write_to_its_worlds_agent(tmp_path: Path, scope: str) -> None:
     pack = _pack(tmp_path, effects=[_effect(scope, BARE_INCREMENT)])
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     assert universe.compiled_effect_catalog is not None
     (command,) = universe.compiled_effect_catalog.get(f"{scope}_probe").on_tick
     assert command.path == "public_state"
@@ -148,7 +148,7 @@ def test_every_effect_scope_compiles_a_bare_agent_write_to_its_worlds_agent(tmp_
 
 def test_agent_scoped_effect_compiles_bare_agent_write(tmp_path: Path) -> None:
     pack = _pack(tmp_path, effects=[_effect("agent", BARE_INCREMENT)])
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     assert universe.compiled_effect_catalog is not None
     (command,) = universe.compiled_effect_catalog.get("agent_probe").on_tick
     assert command.path == "public_state"

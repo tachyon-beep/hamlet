@@ -1,6 +1,6 @@
 # Static epistemic access witness
 
-Compile with primary level `L0_simple`. `ADVANCE` increases public state and the
+Its one level is `L0_simple`. `ADVANCE` increases public state and the
 engine-only `hidden_score`; `WAIT` leaves both unchanged. Extrinsic reward reads
 `hidden_score` by its declared name and multiplies it by 0.5. The global
 `immutable_scale` and agent-scoped `readable_unexposed` are runtime-immutable literals.

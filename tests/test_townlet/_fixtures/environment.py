@@ -13,7 +13,7 @@ import torch
 
 from tests.test_townlet._fixtures.config import _apply_config_overrides
 from tests.test_townlet.helpers.config_builder import (
-    _get_primary_level_dir,
+    _get_level_dir,
     mutate_level_documents,
     set_meter_action_costs,
     set_meter_tick_rates,
@@ -77,7 +77,7 @@ def pomdp_env(
     Returns:
         VectorizedHamletEnv instance with POMDP
     """
-    universe = compile_universe(Path("configs/default_curriculum"), primary_level="L2_partial_observability")
+    universe = compile_universe(Path("configs/default_curriculum"))
     return env_factory(universe=universe, level_name="L2_partial_observability", num_agents=1, device_override=device)
 
 
@@ -99,7 +99,7 @@ def temporal_env(
     Returns:
         VectorizedHamletEnv instance with temporal mechanics
     """
-    universe = compile_universe(Path("configs/default_curriculum"), primary_level="L3_temporal_mechanics")
+    universe = compile_universe(Path("configs/default_curriculum"))
     return env_factory(universe=universe, level_name="L3_temporal_mechanics", num_agents=1, device_override=device)
 
 
@@ -150,7 +150,7 @@ def env_factory(
         target_universe = universe
         if target_universe is None:
             pack_path = Path(config_dir) if config_dir is not None else test_config_pack_path
-            target_universe = compile_universe(pack_path, primary_level=level_name)
+            target_universe = compile_universe(pack_path)
 
         target_device = device_override if device_override is not None else device
         target_level = level_name or target_universe.available_levels[0]
@@ -200,7 +200,7 @@ def custom_env_builder(
         shutil.copytree(source_path, target_dir)
 
         if overrides:
-            level_dir = target_dir / "levels" / level_name if level_name is not None else _get_primary_level_dir(target_dir)
+            level_dir = target_dir / "levels" / level_name if level_name is not None else _get_level_dir(target_dir)
             mutate_level_documents(level_dir, lambda data: _apply_config_overrides(data, overrides))
 
         return env_factory(
@@ -238,7 +238,7 @@ def grid2d_3x3_env(
     Returns:
         VectorizedHamletEnv with 3×3 Grid2D substrate
     """
-    universe = compile_universe(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
+    universe = compile_universe(Path("configs/default_curriculum"))
     return env_factory(universe=universe, level_name="L0_0_minimal", num_agents=1, device_override=device)
 
 
@@ -319,7 +319,7 @@ def aspatial_env(
     drive_path.write_text(yaml.safe_dump(drive_data, sort_keys=False))
 
     universe = compile_universe(aspatial_config_path)
-    target_level = universe.metadata.primary_level
+    (target_level,) = universe.all_levels
     roster = WorldRosterDeclaration(("aspatial-test-world",))
     return VectorizedHamletEnv.from_universe(
         universe,

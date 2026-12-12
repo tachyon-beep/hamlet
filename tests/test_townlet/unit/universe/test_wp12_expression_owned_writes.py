@@ -48,7 +48,7 @@ def _declaration_line(pack: Path) -> int:
 
 def _refusal(pack: Path) -> str:
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return str(excinfo.value)
 
 
@@ -144,6 +144,6 @@ def test_affordance_interaction_write_to_an_expression_variable_refuses_at_compi
 
 def test_writing_an_input_of_the_expression_still_compiles(tmp_path: Path) -> None:
     """The witness pack's own ADVANCE writes `public_state`, an input of `scaled_public`: admitted."""
-    universe = UniverseCompiler().compile(_pack(tmp_path), primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(_pack(tmp_path), use_cache=False)
     writes = universe.get_level(LEVEL).transition_schedule.action_write_program.writes
     assert {write.variable_id for write in writes} == {"public_state", "hidden_score"}

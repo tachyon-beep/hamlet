@@ -48,13 +48,13 @@ def _copy(tmp_path: Path, source: Path) -> Path:
     return pack
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refused(pack: Path, level: str, *needles: str) -> str:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     message = str(caught.value)
     for needle in needles:
         assert needle in message, message
@@ -189,7 +189,7 @@ def test_a_bar_spelling_in_a_legality_predicate_refuses_at_its_line(tmp_path: Pa
 def test_the_bare_meter_id_reads_the_meter(tmp_path: Path) -> None:
     pack = _copy(tmp_path, TIE)
     _add_variables(pack, _decl("fuel_seen", expression="fuel"))
-    universe = _compile(pack, TIE_LEVEL)
+    universe = _compile(pack)
     env, act = start_named_action_episode(universe, level=TIE_LEVEL, worlds=("w",))
     act("ADVANCE")
     assert env.vfs_registry.get("fuel_seen", reader="engine").tolist() == env.vfs_registry.get("fuel", reader="engine").tolist() == [3.0]
@@ -215,7 +215,7 @@ def test_a_former_meter_is_an_ordinary_variable(tmp_path: Path, fields: dict[str
     """No meter role remains: a variable the rules and terminals drive may be unbounded, hidden or global."""
     pack = _copy(tmp_path, TIE)
     _edit_variable(pack, "fuel", **fields)
-    level = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
+    level = _compile(pack).get_level(TIE_LEVEL)
     (fuel,) = [variable for variable in level.vfs_variables if variable.id == "fuel"]
     assert fuel.scope.value == fields.get("scope", "agent")
     assert (fuel.bounds is None) == ("bounds" in fields)
@@ -225,7 +225,7 @@ def test_an_exposure_problem_is_one_diagnostic_at_the_variable(tmp_path: Path) -
     pack = _copy(tmp_path, TIE)
     _edit_variable(pack, "fuel", bounds=None, normalization={"kind": "zscore", "mean": 0.0, "std": 1.0})
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, TIE_LEVEL)
+        _compile(pack)
     (issue,) = [issue for issue in caught.value.issues if issue.code == "TOKEN-EXPOSURE"]
     assert "Variable 'fuel' exposes with normalization kind 'zscore'" in issue.message
     assert _located_line(str(caught.value), "TOKEN-EXPOSURE") == "- id: fuel"
@@ -251,7 +251,7 @@ def test_presentation_draws_a_bounded_variable_no_bars_drives(tmp_path: Path) ->
         }
     }
     _dump(pack / "display.yaml", display)
-    _compile(pack, TIE_LEVEL)
+    _compile(pack)
     _add_variables(pack, _decl("loose"))
     display["presentation"]["meters"] = {"loose": display["presentation"]["meters"]["charge"]}
     _dump(pack / "display.yaml", display)
@@ -271,7 +271,7 @@ def test_presentation_draws_a_bounded_variable_no_bars_drives(tmp_path: Path) ->
 def test_a_meter_observes_as_one_variable_row_under_each_bounded_kind(tmp_path: Path, normalization: dict[str, Any]) -> None:
     pack = _copy(tmp_path, TIE)
     _edit_variable(pack, "fuel", normalization=normalization)
-    level = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
+    level = _compile(pack).get_level(TIE_LEVEL)
     (fuel,) = [variable for variable in level.vfs_variables if variable.id == "fuel"]
     assert fuel.normalization is not None and fuel.normalization.kind == normalization["kind"]
     rows = level.token_spec.get_type("variable_element")
@@ -339,10 +339,10 @@ def test_a_meter_state_refusal_locates_at_the_variable_and_a_dynamics_refusal_at
 def test_a_bounded_exposed_variable_adds_one_variable_row(tmp_path: Path) -> None:
     """Every exposed variable observes the same way; a new bounded one adds one variable row and moves no other."""
     pack = _copy(tmp_path, TIE)
-    before = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
+    before = _compile(pack).get_level(TIE_LEVEL)
     normalization = {"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
     _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], exposed_to=["agent"], normalization=normalization))
-    level = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
+    level = _compile(pack).get_level(TIE_LEVEL)
     refs = [b.filler_ref for b in level.token_spec.get_type("variable_element").slot_bindings]
     assert refs == [b.filler_ref for b in before.token_spec.get_type("variable_element").slot_bindings] + ["stamina"]
     assert level.token_spec.census["variable_element"] == before.token_spec.census.get("variable_element", 0) + 1
@@ -435,7 +435,7 @@ def test_a_bounded_affordance_variable_takes_one_initial_value_per_affordance(tm
     names = [entry["name"] for entry in _yaml(pack / "affordances.yaml")["affordances"]["affordances"]]
     initial = {name: 2.0 + index * 0.25 for index, name in enumerate(names)}
     _add_variables(pack, _decl("wear", scope="affordance", bounds=[2.0, 8.0], initial_value=initial))
-    universe = _compile(pack, WITHOUT_SHOWER)
+    universe = _compile(pack)
     env, _ = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a",))
     slots = [affordance.name for affordance in universe.get_level(WITHOUT_SHOWER).affordance_metadata.affordances]
     assert env.vfs_registry.get("wear", reader="engine")[0].tolist() == [initial[name] for name in slots]
@@ -454,7 +454,7 @@ def test_an_undeployed_row_of_a_bounded_affordance_variable_starts_inside_its_bo
     names = [entry["name"] for entry in _yaml(pack / "affordances.yaml")["affordances"]["affordances"]]
     initial = {name: 4.0 for name in names if name != "SHOWER"}
     _add_variables(pack, _decl("wear", scope="affordance", bounds=[2.0, 8.0], initial_value=initial))
-    universe = _compile(pack, WITHOUT_SHOWER)
+    universe = _compile(pack)
     env, _ = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a",))
     slots = [affordance.name for affordance in universe.get_level(WITHOUT_SHOWER).affordance_metadata.affordances]
     assert "SHOWER" in slots
@@ -483,7 +483,7 @@ def test_fraction_scales_any_bounded_variable_by_its_declared_bounds(tmp_path: P
     pack = _copy(tmp_path, TIE)
     _add_variables(pack, _decl("charge", bounds=[2.0, 6.0], initial_value=5.0), first=True)
     _add_variables(pack, _decl("charge_fraction", expression="fraction(charge)"), _decl("fuel_fraction", expression="fraction(fuel)"))
-    universe = _compile(pack, TIE_LEVEL)
+    universe = _compile(pack)
     env, act = start_named_action_episode(universe, level=TIE_LEVEL, worlds=("w",))
     assert env.vfs_registry.agent_state_names == ("charge", "fuel", "progress")
     assert env.vfs_registry.agent_state_columns["fuel"] == 1
@@ -517,8 +517,8 @@ def test_a_stored_agent_scalar_declared_ahead_of_the_meters_joins_the_roster_and
     base = _copy(tmp_path / "base", CURRICULUM)
     ahead = _copy(tmp_path / "ahead", CURRICULUM)
     _add_variables(ahead, _decl("ledger", initial_value=7.0), first=True)
-    before_meters, before_obs = _meters_and_observations(_compile(base, WITHOUT_SHOWER), WITHOUT_SHOWER)
-    universe = _compile(ahead, WITHOUT_SHOWER)
+    before_meters, before_obs = _meters_and_observations(_compile(base), WITHOUT_SHOWER)
+    universe = _compile(ahead)
     env, _ = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a",))
     assert env.vfs_registry.agent_state_names[0] == "ledger"
     meters = _meter_names(universe, WITHOUT_SHOWER)
@@ -539,8 +539,8 @@ def test_declaration_order_is_identity(tmp_path: Path) -> None:
     declarations = payload["variables"]["declarations"]
     declarations[0], declarations[1] = declarations[1], declarations[0]
     _dump(swapped / "variables.yaml", payload)
-    before = _compile(pack, WITHOUT_SHOWER)
-    after = _compile(swapped, WITHOUT_SHOWER)
+    before = _compile(pack)
+    after = _compile(swapped)
     assert before.get_level(WITHOUT_SHOWER).vfs_variables != after.get_level(WITHOUT_SHOWER).vfs_variables
     assert before.variables_hash != after.variables_hash
 
@@ -580,7 +580,7 @@ def test_a_write_to_a_bounded_non_meter_variable_clamps(tmp_path: Path) -> None:
             }
         },
     )
-    universe = _compile(pack, TIE_LEVEL)
+    universe = _compile(pack)
     env, act = start_named_action_episode(universe, level=TIE_LEVEL, worlds=("w",))
     act("ADVANCE")
     assert env.vfs_registry.get("charge", reader="engine").tolist() == [1.0]
@@ -624,7 +624,7 @@ def test_fraction_reads_in_an_action_write(tmp_path: Path) -> None:
     (advance,) = [action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE"]
     advance["writes"][0]["expression"] = "progress + fraction(fuel)"
     _dump(pack / "actions.yaml", actions)
-    env, act = start_named_action_episode(_compile(pack, TIE_LEVEL), level=TIE_LEVEL, worlds=("a", "b"))
+    env, act = start_named_action_episode(_compile(pack), level=TIE_LEVEL, worlds=("a", "b"))
     act("ADVANCE")  # the write runs at after_interactions, before the tick drains fuel
     assert env.vfs_registry.get("progress", reader="engine").tolist() == [0.5, 0.5]
 
@@ -633,7 +633,7 @@ def test_fraction_reads_in_a_transition_rule(tmp_path: Path) -> None:
     pack = _copy(tmp_path, TIE)
     _add_variables(pack, _decl("seen"))
     _write_rules(pack, TIE_LEVEL, _rule("look", "after_effects", "seen", "fraction(fuel)", composition="overwrite"))
-    env, act = start_named_action_episode(_compile(pack, TIE_LEVEL), level=TIE_LEVEL, worlds=("a", "b"))
+    env, act = start_named_action_episode(_compile(pack), level=TIE_LEVEL, worlds=("a", "b"))
     act("WAIT")
     assert env.vfs_registry.get("seen", reader="engine").tolist() == [0.375, 0.375]
 
@@ -645,7 +645,7 @@ def test_fraction_reads_in_a_terminal_predicate(tmp_path: Path) -> None:
     (goal,) = [condition for condition in terminals["terminals"]["conditions"] if condition["id"] == "goal"]
     goal["when"] = "fraction(fuel) < 0.3"
     _dump(path, terminals)
-    env, act = start_named_action_episode(_compile(pack, TIE_LEVEL), level=TIE_LEVEL, worlds=("a",))
+    env, act = start_named_action_episode(_compile(pack), level=TIE_LEVEL, worlds=("a",))
     assert not bool(act("WAIT").dones[0])  # fuel 3: 0.375
     assert bool(act("WAIT").dones[0])  # fuel 2: 0.25, before the tick-4 deadline
 
@@ -656,7 +656,7 @@ def test_fraction_reads_in_an_action_legality_predicate(tmp_path: Path) -> None:
     (advance,) = [action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE"]
     advance["when"] = "fraction(fuel) > 0.4"
     _dump(pack / "actions.yaml", actions)
-    env, act = start_named_action_episode(_compile(pack, TIE_LEVEL), level=TIE_LEVEL, worlds=("a",))
+    env, act = start_named_action_episode(_compile(pack), level=TIE_LEVEL, worlds=("a",))
     advance_id = env.action_ids["ADVANCE"]
     assert bool(env.get_action_masks()[0, advance_id])  # fuel 4: 0.5
     act("WAIT")
@@ -672,7 +672,7 @@ def test_fraction_reads_in_an_item_spawn_predicate(tmp_path: Path, initial: floa
     (apple,) = [rule for rule in appearance["items_appearance"]["items"] if rule["item_type"] == "apple"]
     apple["when"] = "fraction(energy) > 0.5"
     _dump(path, appearance)
-    env, _ = start_vector_action_episode(_compile(pack, ITEMS_LEVEL), level=ITEMS_LEVEL, worlds=("a",))
+    env, _ = start_vector_action_episode(_compile(pack), level=ITEMS_LEVEL, worlds=("a",))
     assert env.item_manager is not None
     active = env.item_manager.worlds[0].active
     assert sum(1 for item in active.values() if item.item_type == "apple") == apples
@@ -704,7 +704,7 @@ def test_a_bounded_global_clamps_and_reads_through_fraction_in_a_global_expressi
         _decl("heat_fraction", scope="global", expression="fraction(heat)"),
     )
     _write_rules(pack, TIE_LEVEL, _rule("cool", "after_effects", "heat", "-5.0"))
-    universe = _compile(pack, TIE_LEVEL)
+    universe = _compile(pack)
     env, act = start_named_action_episode(universe, level=TIE_LEVEL, worlds=("a", "b"))
     # (2 - 1) / (3 - 1) at reset; the rule's write past the floor holds at it, (1 - 1) / (3 - 1) after.
     assert env.vfs_registry.get("heat_fraction", reader="engine").tolist() == [0.5, 0.5]
@@ -721,7 +721,7 @@ def test_a_bounded_variable_nothing_writes_steps_and_reads_through_fraction(tmp_
         _decl("reserve", bounds=[0.0, 4.0], initial_value=1.0, writable_by=[]),
         _decl("reserve_fraction", expression="fraction(reserve)"),
     )
-    env, act = start_named_action_episode(_compile(pack, TIE_LEVEL), level=TIE_LEVEL, worlds=("a",))
+    env, act = start_named_action_episode(_compile(pack), level=TIE_LEVEL, worlds=("a",))
     act("ADVANCE")
     assert env.vfs_registry.get("reserve_fraction", reader="engine").tolist() == [0.25]
 
@@ -748,7 +748,7 @@ def test_a_bounded_affordance_variable_clamps_and_reads_through_fraction_in_its_
     sleep["interactions"]["on_start"].append({"modify": "seen", "value": "fraction(grit)"})
     _dump(pack / "affordances.yaml", affordances)
     _write_rules(pack, WITHOUT_SHOWER, _rule("wear_out", "after_effects", "wear", "-5.0"))
-    universe = _compile(pack, WITHOUT_SHOWER)
+    universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a", "b"))
     step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long, device=env.device))
     wear = env.vfs_registry.get("wear", reader="engine")
@@ -772,7 +772,7 @@ def test_an_affordance_command_writing_a_bounded_global_is_held_to_its_bounds_wh
     sleep["interactions"]["on_start"].append({"modify": "charge", "value": "charge + 5.0"})
     _dump(pack / "affordances.yaml", affordances)
     _write_rules(pack, WITHOUT_SHOWER, _rule("look", "after_completions", "charge_seen", "charge", composition="overwrite"))
-    universe = _compile(pack, WITHOUT_SHOWER)
+    universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a", "b"))
     walk_to_affordances(env, step, ("SLEEP", "WORK"))
     step(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long, device=env.device))
@@ -820,7 +820,7 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
     curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_SLEEP")
     _dump(pack / "levels" / WITNESS_LEVEL / "curriculum.yaml", curriculum)
     _write_rules(pack, WITNESS_LEVEL, _rule("look", "after_effects", "seen_occupied", "occupied_by", composition="overwrite"))
-    return _compile(pack, WITNESS_LEVEL)
+    return _compile(pack)
 
 
 def _claim(universe: CompiledUniverse, worlds: int, claimers: set[int]) -> tuple[torch.Tensor, torch.Tensor]:
@@ -869,7 +869,7 @@ def _item_pack(tmp_path: Path, bounded_profiles: tuple[str, ...]) -> Path:
 
 def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_effect(tmp_path: Path) -> None:
     pack = _item_pack(tmp_path, ("food", "medical", "currency"))
-    universe = _compile(pack, ITEMS_LEVEL)
+    universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level=ITEMS_LEVEL, worlds=("a", "b"))
     medkits = [env.item_manager.spawn_item(world, "medkit", (4, 4), current_tick=0) for world in range(2)]
     assert all(medkit is not None for medkit in medkits)
@@ -887,7 +887,7 @@ def test_a_bounded_item_variable_clamps_and_reads_through_fraction_in_an_item_ef
 
 def test_the_item_clamp_gathers_rows_once_per_row_map_change(tmp_path: Path) -> None:
     """clamp_item_state reuses its row index until an item spawns, despawns or the map is restored."""
-    universe = _compile(_item_pack(tmp_path, ("food", "medical", "currency")), ITEMS_LEVEL)
+    universe = _compile(_item_pack(tmp_path, ("food", "medical", "currency")))
     env, _ = start_vector_action_episode(universe, level=ITEMS_LEVEL, worlds=("a",))
     registry = env.vfs_registry
     first = registry._bounded_item_rows()
@@ -950,12 +950,12 @@ def test_the_pack_omits_shower_at_one_level_only() -> None:
 
 @pytest.mark.parametrize("level", [WITHOUT_SHOWER, WITH_SHOWER])
 def test_interaction_and_range_reads_compile_at_every_level(tmp_path: Path, level: str) -> None:
-    universe = _compile(_shower_probes(tmp_path), level)
+    universe = _compile(_shower_probes(tmp_path))
     assert set(READ_FALSE) <= {variable.id for variable in universe.get_level(level).vfs_variables}
 
 
 def test_interaction_and_range_reads_are_false_where_the_affordance_is_not_deployed(tmp_path: Path) -> None:
-    universe = _compile(_shower_probes(tmp_path), WITHOUT_SHOWER)
+    universe = _compile(_shower_probes(tmp_path))
     env, step = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a", "b"))
     assert "SHOWER" not in env.affordance_layout.slots
     # Interact with a deployed affordance: the SHOWER reads stay false while another one is used.
@@ -968,7 +968,7 @@ def test_interaction_and_range_reads_are_false_where_the_affordance_is_not_deplo
 
 def test_in_range_reads_true_where_the_affordance_is_deployed(tmp_path: Path) -> None:
     """The same probe has a value where SHOWER is deployed: a radius covering the arena is in range."""
-    universe = _compile(_shower_probes(tmp_path), WITH_SHOWER)
+    universe = _compile(_shower_probes(tmp_path))
     env, act = start_named_action_episode(universe, level=WITH_SHOWER, worlds=("a", "b"))
     act("WAIT")
     assert env.vfs_registry.get("probe_in_range", reader="engine").tolist() == [True, True]
@@ -997,6 +997,6 @@ def test_a_position_read_has_no_value_there_and_refuses_located(tmp_path: Path, 
 
 
 def test_interaction_slots_are_empty_for_an_undeployed_affordance(tmp_path: Path) -> None:
-    universe = _compile(_shower_probes(tmp_path), WITHOUT_SHOWER)
+    universe = _compile(_shower_probes(tmp_path))
     env, _ = start_named_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a",))
     assert torch.equal(env.vfs_registry.get("probe_interacted", reader="engine"), torch.zeros(1, dtype=torch.bool))

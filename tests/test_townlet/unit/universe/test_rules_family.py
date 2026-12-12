@@ -55,7 +55,7 @@ def _witness(tmp_path: Path, name: str) -> Path:
 
 
 def _public_state_after_wait(pack: Path) -> float:
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("witness",))
     before = env.vfs_registry.get("public_state", reader="engine").item()
     step("WAIT")
@@ -63,7 +63,7 @@ def _public_state_after_wait(pack: Path) -> float:
 
 
 def _rule_ids(pack: Path, level: str) -> tuple[str, ...]:
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return tuple(rule.rule_id for rule in universe.get_level(level).transition_schedule.transition_rule_program.rules)
 
 
@@ -98,9 +98,9 @@ def test_each_level_takes_its_own_rules_or_the_packs(tmp_path: Path) -> None:
 def test_the_level_rules_hash_follows_the_effective_declaration(tmp_path: Path) -> None:
     pack = _witness(tmp_path, "hashes")
     (pack / "rules.yaml").write_text(_declaration(_rule("bump", 1.0)))
-    pack_default = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    pack_default = UniverseCompiler().compile(pack, use_cache=False)
     (pack / "levels" / LEVEL / "rules.yaml").write_text(_declaration(_rule("bump", 2.0)))
-    replaced = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    replaced = UniverseCompiler().compile(pack, use_cache=False)
     before = pack_default.get_level(LEVEL).family_hashes["rules_hash"]
     after = replaced.get_level(LEVEL).family_hashes["rules_hash"]
     assert before is not None and after is not None and before != after

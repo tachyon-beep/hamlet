@@ -26,7 +26,7 @@ MODEL_CONFIG = Path("configs/test/model_config")
 
 @pytest.fixture(scope="module")
 def compiled_universe() -> CompiledUniverse:
-    return UniverseCompiler().compile(MODEL_CONFIG, primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(MODEL_CONFIG, use_cache=False)
 
 
 def test_variables_hash_is_a_pack_hash_and_a_checkpoint_key() -> None:
@@ -37,20 +37,20 @@ def test_variables_hash_is_a_pack_hash_and_a_checkpoint_key() -> None:
 
 def test_variables_hash_is_stamped_and_hard_compared(compiled_universe: CompiledUniverse) -> None:
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, compiled_universe)
+    attach_universe_metadata(checkpoint, compiled_universe, "L0_test")
     assert checkpoint["variables_hash"] == compiled_universe.variables_hash
     assert isinstance(compiled_universe.variables_hash, str) and len(compiled_universe.variables_hash) == 64
-    assert assert_checkpoint_identity(checkpoint, compiled_universe) is True
+    assert assert_checkpoint_identity(checkpoint, compiled_universe, "L0_test") is True
 
     mismatched = dict(checkpoint)
     mismatched["variables_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="variables_hash mismatch"):
-        assert_checkpoint_identity(mismatched, compiled_universe)
+        assert_checkpoint_identity(mismatched, compiled_universe, "L0_test")
 
     missing = dict(checkpoint)
     del missing["variables_hash"]
     with pytest.raises(ValueError, match="missing variables_hash"):
-        assert_checkpoint_identity(missing, compiled_universe)
+        assert_checkpoint_identity(missing, compiled_universe, "L0_test")
 
 
 def test_variables_hash_survives_the_artifact_round_trip(compiled_universe: CompiledUniverse) -> None:

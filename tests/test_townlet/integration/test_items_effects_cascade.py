@@ -39,7 +39,7 @@ def universe(tmp_path_factory):
     effects.write_text(yaml.safe_dump({"effects": data}))
 
     append_rules(pack, [cascade_rule("energy", "health", threshold=0.5, strength=0.1, bounds=(0.0, 1.0))])
-    return UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _pickup(universe):

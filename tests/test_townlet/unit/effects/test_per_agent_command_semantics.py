@@ -297,7 +297,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
 def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path, monkeypatch) -> None:
     """probe_b.py F: health [1.0, 0.1, 1.0]; only agent 1 loses 0.5 energy."""
     pack = _pack(tmp_path, [{"if": "health < 0.5", "then": [{"modify": "energy", "value": "energy - 0.5"}], "else": []}])
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "low", "right"))
     health, energy = env.vfs_registry.agent_state_columns["health"], env.vfs_registry.agent_state_columns["energy"]
     execute = env._action_executor.move

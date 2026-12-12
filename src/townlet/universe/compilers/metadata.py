@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -45,16 +45,16 @@ class MetadataCompiler:
     def build_universe_metadata(
         self,
         raw: RawConfigsV21,
-        primary_meta: CompiledUniverse.LevelMetadata,
+        all_levels: Mapping[str, CompiledUniverse.LevelMetadata],
         *,
         experiment_dir: Path,
         config_hash: str,
         config_mtime: float,
         provenance_id: str,
     ) -> UniverseMetadata:
-        """Construct UniverseMetadata summary."""
+        """Construct the pack-scope UniverseMetadata summary."""
         return UniverseMetadata(
-            **self.derive_universe_summary(raw, primary_meta, experiment_dir=experiment_dir),
+            **self.derive_universe_summary(raw, all_levels, experiment_dir=experiment_dir),
             schema_version=self._schema_version,
             compiler_version=self._compiler_version,
             compiled_at=datetime.now(UTC).isoformat(),
@@ -70,33 +70,27 @@ class MetadataCompiler:
     @staticmethod
     def derive_universe_summary(
         raw: RawConfigsV21,
-        primary_meta: CompiledUniverse.LevelMetadata,
+        all_levels: Mapping[str, CompiledUniverse.LevelMetadata],
         *,
         experiment_dir: Path,
     ) -> dict[str, Any]:
-        """Project the metadata recoverable from declarations, without compilation provenance."""
-        affordance_ids = tuple(a.id for a in primary_meta.affordance_metadata.affordances)
-        affordance_id_to_index = {a.id: idx for idx, a in enumerate(primary_meta.affordance_metadata.affordances)}
+        """Project the pack-scope metadata recoverable from declarations, without compilation provenance.
 
-        # Shape facts come from the substrate instance, not substrate.type
-        # switches. Axis dimensions stay on that instance; this summary carries
-        # only the exact finite-cell count.
-        substrate_cfg = raw.stratum.stratum.substrate
-        substrate_type = substrate_cfg.type
-        substrate_instance = primary_meta.substrate
-        position_dim = substrate_instance.position_dim
-        if primary_meta.token_spec.position_rank != position_dim:
-            raise ValueError(
-                f"Compiled TokenSpec position_rank {primary_meta.token_spec.position_rank} disagrees with "
-                f"substrate position_dim {position_dim} for level {primary_meta.level_name!r}"
-            )
-        # Finite substrates report their cell count; continuous/aspatial None.
-        grid_cells = substrate_instance.get_capacity() if position_dim else None
-        curriculum_day_length = primary_meta.curriculum.curriculum.day_length
+        Every level is checked: its TokenSpec position rank must equal its substrate's, and an
+        active temporal level must carry a positive day length. Nothing here is projected from
+        one level: the position rank is the pack stratum's (every level's substrate is built from
+        that stratum, and ``SubstrateFactory`` refuses an arena of another rank).
+        """
         temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
-        temporal_active = primary_meta.curriculum.curriculum.active_temporal
-        if temporal_supported and temporal_active:
-            if curriculum_day_length is None or curriculum_day_length <= 0:
+        for level_name, level in all_levels.items():
+            position_dim = level.substrate.position_dim
+            if level.token_spec.position_rank != position_dim:
+                raise ValueError(
+                    f"Compiled TokenSpec position_rank {level.token_spec.position_rank} disagrees with "
+                    f"substrate position_dim {position_dim} for level {level_name!r}"
+                )
+            curriculum = level.curriculum.curriculum
+            if temporal_supported and curriculum.active_temporal and (curriculum.day_length is None or curriculum.day_length <= 0):
                 raise CompilationError(
                     CompilationStage.LEVELS.label,
                     [
@@ -105,16 +99,13 @@ class MetadataCompiler:
                             message=(
                                 "Missing curriculum.day_length for temporal-enabled stratum.\n"
                                 f"  Experiment: {experiment_dir}\n"
-                                f"  Level: {primary_meta.level_name}\n"
+                                f"  Level: {level_name}\n"
                                 "Provide an explicit positive day_length; no defaults are applied."
                             ),
-                            location=locate(raw.source_map, f"levels/{primary_meta.level_name}/curriculum:day_length"),
+                            location=locate(raw.source_map, f"levels/{level_name}/curriculum:day_length"),
                         )
                     ],
                 )
-            ticks_per_day = curriculum_day_length
-        else:
-            ticks_per_day = 0
 
         config_version = raw.experiment.experiment.version
         if not config_version:
@@ -131,15 +122,7 @@ class MetadataCompiler:
 
         return {
             "universe_name": raw.experiment.experiment.metadata.name,
-            "primary_level": primary_meta.level_name,
-            "substrate_type": substrate_type,
-            "position_dim": position_dim,
-            "affordance_count": len(affordance_ids),
-            "affordance_ids": affordance_ids,
-            "affordance_id_to_index": affordance_id_to_index,
-            "action_count": primary_meta.action_metadata.total_actions,
-            "observation_dim": primary_meta.token_spec.total_dims,
-            "grid_cells": grid_cells,
-            "ticks_per_day": ticks_per_day,
+            "substrate_type": raw.stratum.stratum.substrate.type,
+            "position_dim": raw.stratum.stratum.substrate.rank,
             "config_version": config_version,
         }

@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -29,7 +28,7 @@ def test_unbounded_zscore_refuses_at_exposure(tmp_path: Path) -> None:
     variable["normalization"] = {"kind": "zscore", "mean": 50.0, "std": 25.0}
     path.write_text(yaml.safe_dump(data))
     with pytest.raises((ValueError, CompilationError), match="bounded normalization kind"):
-        UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_old_normalization_method_shape_refuses_with_source(tmp_path: Path) -> None:
@@ -41,5 +40,5 @@ def test_old_normalization_method_shape_refuses_with_source(tmp_path: Path) -> N
     variable["normalization"] = {"method": "standardize", "range": [0.0, 100.0], "mean": 50.0, "std": 25.0}
     path.write_text(yaml.safe_dump(data))
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
     assert str(path) in str(caught.value)

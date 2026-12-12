@@ -21,6 +21,13 @@ def snapshot_api():
     return world_snapshot
 
 
+def profile_level(profile: str) -> str:
+    """The level each profile's pack runs: build_profile compiles a whole pack."""
+    if profile.startswith("minimal"):
+        return "L0_test"
+    return "L0_demo" if profile == "items" else "L5_multi_agent"
+
+
 def build_profile(profile, compiled, tmp_path, *, end_lane=False):
     if profile.startswith("minimal"):
         return compiled
@@ -31,7 +38,7 @@ def build_profile(profile, compiled, tmp_path, *, end_lane=False):
             shutil.copytree(source, target, ignore=shutil.ignore_patterns(".compiled"))
             include_end_lane_action(target, "L0_demo")
             source = target
-        return UniverseCompiler().compile(source, primary_level="L0_demo", use_cache=False)
+        return UniverseCompiler().compile(source, use_cache=False)
     source = Path("configs/L5_multi_agent")
     target = tmp_path / source.name
     shutil.copytree(source, target)
@@ -45,7 +52,7 @@ def build_profile(profile, compiled, tmp_path, *, end_lane=False):
         expression = "where(delta(energy) > 0.0, 0.0, lag(time_since_last_sleep, 1) + 1.0)"
         assert authored_variables.count(expression) == 1
         variables.write_text(authored_variables.replace(expression, f"where(ema(energy, 0.5) >= 0.0, {expression}, 0.0)"))
-    return UniverseCompiler().compile(target, primary_level="L5_multi_agent", use_cache=False)
+    return UniverseCompiler().compile(target, use_cache=False)
 
 
 def actual_step(rig, monkeypatch):
@@ -107,7 +114,7 @@ def test_next_effect_id_changes_only_the_owning_world_snapshot(compiled, monkeyp
 def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monkeypatch, tmp_path):
     api = snapshot_api()
     scope = "shared" if profile == "minimal-shared" else "per_world"
-    rig = make_parent(build_profile(profile, compiled, tmp_path), family="rnd", scope=scope)
+    rig = make_parent(build_profile(profile, compiled, tmp_path), family="rnd", scope=scope, level_name=profile_level(profile))
     rig.enter()
     env = rig.env
     row = 2
@@ -251,7 +258,7 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
 @pytest.mark.parametrize("scope", ("per_world", "shared"))
 def test_owned_snapshot_is_immutable_and_world_indexed(monkeypatch, tmp_path, compiled, scope):
     api = snapshot_api()
-    rig = make_parent(build_profile("items", compiled, tmp_path, end_lane=True), family="rnd", scope=scope)
+    rig = make_parent(build_profile("items", compiled, tmp_path, end_lane=True), family="rnd", scope=scope, level_name="L0_demo")
     rig.enter()
     env = rig.env
     expected = api.SnapshotInventory(items=True, effects=True, history=False, curiosity_scope=scope, ema_keys=frozenset())

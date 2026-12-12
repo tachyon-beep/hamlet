@@ -415,13 +415,13 @@ def test_dimension_checks_provably_cannot_catch_a_universe_swap(tmp_path: Path) 
     mutated_pack = _copy_pack(tmp_path, "mutated")
     _mutate_energy_passive(mutated_pack)
 
-    base = UniverseCompiler().compile(base_pack, primary_level=LEVEL, use_cache=False)
-    mutated = UniverseCompiler().compile(mutated_pack, primary_level=LEVEL, use_cache=False)
-    base_level = base.get_level(base.metadata.primary_level)
-    mutated_level = mutated.get_level(mutated.metadata.primary_level)
+    base = UniverseCompiler().compile(base_pack, use_cache=False)
+    mutated = UniverseCompiler().compile(mutated_pack, use_cache=False)
+    base_level = base.get_level(LEVEL)
+    mutated_level = mutated.get_level(LEVEL)
 
-    assert base.metadata.observation_dim == mutated.metadata.observation_dim
-    assert base.metadata.action_count == mutated.metadata.action_count
+    assert base.level_summary(LEVEL).observation_dim == mutated.level_summary(LEVEL).observation_dim
+    assert base.level_summary(LEVEL).action_count == mutated.level_summary(LEVEL).action_count
     assert base_level.token_type_schema_hash == mutated_level.token_type_schema_hash
     assert base_level.layout_hash == mutated_level.layout_hash
     assert base_level.transition_graph_hash != mutated_level.transition_graph_hash

@@ -66,7 +66,7 @@ def main() -> int:
     seed_all(args.seed)
 
     device = torch.device("cpu")
-    universe = UniverseCompiler().compile(args.config, primary_level=args.level, use_cache=False)
+    universe = UniverseCompiler().compile(args.config, use_cache=False)
     env = VectorizedHamletEnv(
         universe=universe,
         level_name=args.level,

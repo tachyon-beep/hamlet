@@ -12,7 +12,7 @@ import pytest
 
 from tests.test_townlet._fixtures.command_namespace import command_symbols
 from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
-from tests.test_townlet.unit.effects.test_bare_vfs_write import BARE_INCREMENT, LEVEL, _effect, _pack
+from tests.test_townlet.unit.effects.test_bare_vfs_write import BARE_INCREMENT, _effect, _pack
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -25,7 +25,7 @@ def test_effect_compile_error_names_the_refused_command(tmp_path: Path) -> None:
     failing_line = next(i for i, line in enumerate(effects_text, start=1) if "modify: vfs.public_state" in line)
 
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     (message,) = refusal.value.issues
     assert message.code == "EFFECT-COMPILE"

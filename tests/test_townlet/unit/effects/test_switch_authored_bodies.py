@@ -91,7 +91,7 @@ def test_a_bad_command_in_a_switch_body_of_an_interaction_cites_its_own_line(tmp
     pack = _pack(tmp_path, sleep_on_start=[command])
     affordances = pack / "levels" / LEVEL / "affordances.yaml"
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     (issue,) = refusal.value.issues
     assert issue.code == "EFFECT-COMPILE"
     assert f"SLEEP:on_start[0].{path}: MODIFY target 'nope'" in issue.message
@@ -104,7 +104,7 @@ def test_a_bad_command_in_a_switch_body_of_an_effect_cites_its_own_line(tmp_path
     pack = _pack(tmp_path, effects=[_effect("agent", [command])])
     effects = pack / "effects.yaml"
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     (issue,) = refusal.value.issues
     assert issue.code == "EFFECT-COMPILE"
     assert f"on_tick[0].{path}: MODIFY target 'nope'" in issue.message

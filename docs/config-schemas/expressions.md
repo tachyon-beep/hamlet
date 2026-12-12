@@ -1180,7 +1180,7 @@ value: "if energy < 0.1 then 2.0 else (if energy < 0.2 then 1.5 else 1.0)"
 
 ### 7. Test Expressions Where They Run
 
-In a scratch copy of the pack, `python -m townlet.universe validate <pack> --primary-level <level>`
+In a scratch copy of the pack, `python -m townlet.universe validate <pack>` compiles every level and
 refuses a type or reference error at the expression's line. `python -m townlet.universe check`
 then steps the level and reports, among other things, a rule whose condition never held and a
 `requires` that never held or never failed.

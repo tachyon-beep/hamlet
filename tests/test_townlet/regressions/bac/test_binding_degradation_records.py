@@ -103,7 +103,7 @@ def test_the_lines_reach_every_record(tmp_path, monkeypatch, name):
     source, level, lines = PACKS[name]
     pack = _pack(tmp_path, source, level)
 
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     compiled = universe.get_level(level)
     assert [degradation.line for degradation in compiled.binding_degradations] == lines
     reloaded = CompiledUniverse.from_dict(universe.to_dict()).get_level(level)
@@ -148,11 +148,11 @@ def test_the_checkpoint_copy_gates_nothing_and_a_resume_recomputes_it(tmp_path, 
     run_id, ref = _train(tmp_path, pack, level, episodes=1)
     published = hashlib.sha256(ref.path.read_bytes()).hexdigest()
     _ref, checkpoint = load_checkpoint_publication(ref.path, source_run_id=run_id, requested_mode="inference")
-    universe = UniverseCompiler().compile(pack, primary_level=level)
+    universe = UniverseCompiler().compile(pack)
     for replacement in ([], ["degraded: some other line"]):
         edited = copy.copy(checkpoint)
         edited["binding_degradations"] = replacement
-        assert assert_checkpoint_identity(edited, universe) is True
+        assert assert_checkpoint_identity(edited, universe, level) is True
     assert hashlib.sha256(ref.path.read_bytes()).hexdigest() == published
 
     _run_id, resumed = _train(tmp_path, pack, level, episodes=2)
@@ -197,7 +197,8 @@ def test_a_transfer_made_checkpoint_carries_the_receiving_levels_lines(tmp_path,
         donor_ref.path,
         source_db=donor_dir / "run.db",
         source_run_id=donor_run,
-        source_universe=UniverseCompiler().compile(donor_pack, primary_level=level),
+        source_universe=UniverseCompiler().compile(donor_pack),
+        source_level=level,
     )
     pack = _pack(receiver_dir, source, level)
     runner = DemoRunner(pack, receiver_dir / "run.db", receiver_dir / "models", max_episodes=1, level_name=level, world_roster=ROSTER)

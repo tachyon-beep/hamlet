@@ -19,7 +19,7 @@ def pack(tmp_path: Path) -> Path:
 
 
 def _compile(pack: Path) -> None:
-    UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _edit(path: Path, old: str, new: str) -> str:
@@ -170,19 +170,19 @@ def test_registered_family_flows_through_compilation(pack: Path) -> None:
     origin = decl.origins["humidity"]
     assert (origin.path, origin.line, origin.column, origin.pointer) == (path, 2, 3, "humidity")
     compiler = UniverseCompiler()
-    compiled = compiler.compile(pack, primary_level="L0_test", use_cache=False)
+    compiled = compiler.compile(pack, use_cache=False)
     encoded = compiled.to_dict()
     restored = CompiledUniverse.from_dict(encoded)
     assert restored.to_dict() == encoded
     assert encoded["climate"]["humidity"] == 60
     before = encoded["climate_hash"]
     path.write_text(CLIMATE.replace("60", "61"))
-    changed = compiler.compile(pack, primary_level="L0_test", use_cache=False)
+    changed = compiler.compile(pack, use_cache=False)
     assert changed.to_dict()["climate_hash"] != before
     checkpoint = {}
-    attach_universe_metadata(checkpoint, restored)
+    attach_universe_metadata(checkpoint, restored, "L0_test")
     with pytest.raises(ValueError, match="climate_hash mismatch"):
-        assert_checkpoint_pack_hashes(checkpoint, changed)
+        assert_checkpoint_pack_hashes(checkpoint, changed, "L0_test")
 
 
 @pytest.mark.usefixtures("climate_family")
@@ -190,7 +190,7 @@ def test_registered_family_survives_compile_cache(pack: Path) -> None:
     from townlet.universe.compiled import CompiledUniverse
 
     (pack / "arbitrary.yml").write_text(CLIMATE)
-    compiled = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
     path = pack / "climate.msgpack"
     compiled.save_to_cache(path)
     restored = CompiledUniverse.load_from_cache(path)

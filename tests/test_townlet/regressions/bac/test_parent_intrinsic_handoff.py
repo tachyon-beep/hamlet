@@ -34,10 +34,12 @@ UNITS = {
 }
 
 
-def make_parent(compiled: Any, family: str = "none", scope: str = "shared", *, selected_policy: Any = None) -> ParentFixture:
-    selected = compiled.get_level(compiled.metadata.primary_level)
+def make_parent(
+    compiled: Any, family: str = "none", scope: str = "shared", *, selected_policy: Any = None, level_name: str = "L0_test"
+) -> ParentFixture:
+    selected = compiled.get_level(level_name)
     if selected_policy is None:
-        if compiled.metadata.primary_level == "L0_test":
+        if level_name == "L0_test":
             selected_policy = policy(compiled, family, scope)
         else:
             drive = declare_intrinsic(family, scope=scope)
@@ -58,6 +60,7 @@ def make_parent(compiled: Any, family: str = "none", scope: str = "shared", *, s
         max_episodes=2,
         horizon=20,
         min_transitions=2,
+        level_name=level_name,
     )
 
 

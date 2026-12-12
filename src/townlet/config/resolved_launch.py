@@ -59,14 +59,14 @@ def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
 
     if level_name is not None and level_name not in available:
         raise _located_error(
-            ErrorCode.PRIMARY_LEVEL_UNKNOWN,
-            f"Primary level '{level_name}' not found. Available: {list(available)}",
+            ErrorCode.LEVEL_UNKNOWN,
+            f"Level '{level_name}' not found. Available: {list(available)}",
             levels_path,
         )
     if direct_level is not None:
         if direct_level not in available:
             raise _located_error(
-                ErrorCode.PRIMARY_LEVEL_UNKNOWN,
+                ErrorCode.LEVEL_UNKNOWN,
                 f"Direct-level input '{direct_level}' is not declared. Available: {list(available)}",
                 entry,
             )
@@ -91,7 +91,7 @@ def resolve_launch(path: Path, *, level_name: str | None) -> ResolvedLaunch:
         )
 
     # Launch validation must not create a compiled artifact in the authored pack.
-    compiled = UniverseCompiler().compile(root, primary_level=selected, write_cache=False)
+    compiled = UniverseCompiler().compile(root, write_cache=False)
     return ResolvedLaunch(
         root=root,
         level_name=selected,

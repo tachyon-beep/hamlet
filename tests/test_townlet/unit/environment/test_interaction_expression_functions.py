@@ -48,14 +48,14 @@ def _decl(var_id: str, type_: str, expression: str) -> dict:
     }
 
 
-def _universe(source: Path, level: str, tmp_path: Path, declarations: list[dict]):
+def _universe(source: Path, tmp_path: Path, declarations: list[dict]):
     pack = tmp_path / source.name
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 def _world(universe, level: str) -> ViewerWorld:
@@ -112,7 +112,7 @@ WATCHED = [declaration["id"] for declaration in INTERACTION_VARIABLES]
 
 @pytest.fixture(scope="module")
 def interaction_universe(tmp_path_factory: pytest.TempPathFactory):
-    return _universe(MODEL_PACK, MODEL_LEVEL, tmp_path_factory.mktemp("interactions"), INTERACTION_VARIABLES)
+    return _universe(MODEL_PACK, tmp_path_factory.mktemp("interactions"), INTERACTION_VARIABLES)
 
 
 class _Driver:
@@ -212,7 +212,7 @@ def test_the_slot_tensors_decode_to_the_executor_interaction_sets(source: Path, 
 
     A successful interaction completed when its affordance is instant, or when the progress
     program ended it this step (which clears the world's last interaction affordance)."""
-    env = _world(_universe(source, level, tmp_path, []), level)
+    env = _world(_universe(source, tmp_path, []), level)
     interact = env.action_ids["INTERACT"]
     rngs = [random.Random(f"slots:{world}") for world in range(N)]
     seen = {"progress": 0, "completed": 0}
@@ -236,7 +236,7 @@ def test_the_slot_tensors_decode_to_the_executor_interaction_sets(source: Path, 
 
 
 def test_fraction_is_the_reward_normalisation_bitwise(tmp_path: Path) -> None:
-    universe = _universe(MONEY_PACK, MONEY_LEVEL, tmp_path, [_decl("wealth", "scalar", "fraction(money)")])
+    universe = _universe(MONEY_PACK, tmp_path, [_decl("wealth", "scalar", "fraction(money)")])
     env = _world(universe, MONEY_LEVEL)
     column = env.vfs_registry.agent_state_columns["money"]
     assert (float(env.vfs_registry.agent_state_bounds[0][column]), float(env.vfs_registry.agent_state_bounds[1][column])) == (1.0, 1e6)
@@ -255,7 +255,7 @@ def test_affordance_geometry_on_a_wrap_arena_is_the_substrate_distance(tmp_path:
         _decl("to_eat", "scalar", 'distance_to_affordance("EAT")'),
         _decl("near_eat", "bool", 'in_range("EAT", 2.0)'),
     ]
-    env = _world(_universe(WRAP_PACK, WRAP_LEVEL, tmp_path, declarations), WRAP_LEVEL)
+    env = _world(_universe(WRAP_PACK, tmp_path, declarations), WRAP_LEVEL)
     assert set(env.substrate.boundaries) == {"wrap"}
     rngs = [random.Random(f"wrap:{world}") for world in range(N)]
     wrapped = 0

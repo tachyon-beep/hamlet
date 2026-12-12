@@ -68,18 +68,16 @@ def _pack(tmp_path: Path, initial: dict[str, float], *, deployed: list[str]) -> 
 
 def _refusal(pack: Path) -> str:
     with pytest.raises(CompilationError) as refused:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return str(refused.value)
 
 
 def test_reset_writes_each_row_its_declared_value_on_a_level_that_deploys_a_subset(tmp_path: Path) -> None:
     initial = {"SLEEP": 1.0, "WORK": 22.5, "DOCTOR": -3.0}
-    universe = UniverseCompiler().compile(
-        _pack(tmp_path, initial, deployed=["SLEEP", "WORK", "DOCTOR"]), primary_level=LEVEL, use_cache=False
-    )
+    universe = UniverseCompiler().compile(_pack(tmp_path, initial, deployed=["SLEEP", "WORK", "DOCTOR"]), use_cache=False)
     worlds = ("a", "b", "c")
     env, advance = start_vector_action_episode(universe, level=LEVEL, worlds=worlds)
-    slots = universe.metadata.affordance_ids
+    slots = universe.level_summary(LEVEL).affordance_ids
     assert "COOK" in slots  # declared by the level, deployed by nobody, named by no key
     expected = torch.tensor([initial.get(name, UNDEPLOYED_AFFORDANCE_ROW) for name in slots]).expand(len(worlds), -1)
     assert torch.equal(env.vfs_registry.get("yield_amount", reader="engine"), expected)

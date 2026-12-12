@@ -48,7 +48,7 @@ presentation:
 
 @pytest.fixture(scope="module")
 def universe(test_config_pack_path: Path):
-    return UniverseCompiler().compile(test_config_pack_path, primary_level=LEVEL)
+    return UniverseCompiler().compile(test_config_pack_path)
 
 
 def _pack_with_presentation(src: Path, dst: Path, text: str) -> Path:
@@ -58,7 +58,7 @@ def _pack_with_presentation(src: Path, dst: Path, text: str) -> Path:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_bar_roster_without_presentation_is_every_exposed_bounded_agent_scalar(universe) -> None:
@@ -200,11 +200,11 @@ def test_presentation_enters_no_semantic_hash(universe, test_config_pack_path: P
     declaration yields identical behavioural provenance."""
     with_declaration = _compile(_pack_with_presentation(test_config_pack_path, tmp_path / "pack", DECLARED))
     assert with_declaration.presentation is not None
-    for field in ("experiment_hash", "stratum_hash", "environment_hash", "actions_hash", "items_hash", "variables_hash", "brain_hash"):
+    for field in ("experiment_hash", "stratum_hash", "environment_hash", "actions_hash", "items_hash", "variables_hash", "pack_brain_hash"):
         assert getattr(with_declaration, field) == getattr(universe, field), field
 
-    declared_level = with_declaration.get_level(with_declaration.metadata.primary_level)
-    universe_level = universe.get_level(universe.metadata.primary_level)
+    declared_level = with_declaration.get_level(LEVEL)
+    universe_level = universe.get_level(LEVEL)
     for field in (
         "affordances_hash",
         "vfs_hash",
@@ -212,6 +212,7 @@ def test_presentation_enters_no_semantic_hash(universe, test_config_pack_path: P
         "action_schema_hash",
         "transition_graph_hash",
         "drive_hash",
+        "brain_hash",
     ):
         assert getattr(declared_level, field) == getattr(universe_level, field), field
 
@@ -297,7 +298,7 @@ def test_flagship_presentation_reproduces_the_former_viewer(level_name: str) -> 
     with the capitalised id, chose decimals from the range width (<= 1: 2, <= 100: 1, else 0),
     coloured it by value, and marked it critical within 20% of the range of a lethal bound.
     """
-    universe = UniverseCompiler().compile(FLAGSHIP, primary_level=level_name)
+    universe = UniverseCompiler().compile(FLAGSHIP)
     level = universe.get_level(level_name)
     floors, ceilings = _floor_and_ceiling_terminals(level)
     assert floors == {"energy", "health"} and not ceilings
@@ -326,21 +327,25 @@ def test_an_edited_presentation_is_not_served_stale_from_the_compile_cache(tmp_p
     """Presentation enters no hash, but the compile cache keys on every discovered document."""
     pack = tmp_path / "pack"
     shutil.copytree(FLAGSHIP, pack, ignore=shutil.ignore_patterns(".compiled"))
-    level = "L1_full_observability"
-    first = UniverseCompiler().compile(pack, primary_level=level)
+    first = UniverseCompiler().compile(pack)
     assert first.presentation is not None and first.presentation.meters["energy"].critical_below == 0.2
 
     with caplog.at_level(logging.INFO, logger="townlet.universe.compiler"):
         caplog.clear()
-        again = UniverseCompiler().compile(pack, primary_level=level)
+        again = UniverseCompiler().compile(pack)
         assert "Loading compiled universe from cache" in caplog.text  # the cache path is exercised
         assert again.presentation == first.presentation
 
         path = pack / "presentation.yaml"
         path.write_text(path.read_text().replace("critical_below: 0.2", "critical_below: 0.35", 1))
         caplog.clear()
-        edited = UniverseCompiler().compile(pack, primary_level=level)
-        assert "Cache stale" in caplog.text
+        edited = UniverseCompiler().compile(pack)
+        # The artifact is content-addressed: the edit moves its name, so the old one is not read.
+        assert "Loading compiled universe from cache" not in caplog.text
+        assert "Parse" in caplog.text
+    (artifact,) = (pack / ".compiled").glob("universe-*.msgpack")
+    assert artifact == UniverseCompiler().cache_artifact_path(pack, edited.metadata.provenance_id)
+    assert edited.metadata.provenance_id != first.metadata.provenance_id
     assert edited.presentation is not None
     assert edited.presentation.meters["energy"].critical_below == 0.35
     assert edited.presentation.meters["health"].critical_below == 0.2

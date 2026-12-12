@@ -236,7 +236,7 @@ def test_world_lifetime_layout_is_rederived_after_checkpoint(tmp_path, monkeypat
     for lane in range(len(WORLDS)):
         assert len({tuple(tick["positions"][lane].tolist()) for tick in starts}) > 1
 
-    universe = UniverseCompiler().compile(tmp_path / "whole" / "pack", primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(tmp_path / "whole" / "pack", use_cache=False)
     solo, _ = start_vector_action_episode(universe, level=LEVEL, worlds=(WORLDS[1],))
     # The solo helper builds its world on CPU; training ran on the run's device. The layout is a
     # pure function of (seed, world ID), so it must match bitwise across devices.

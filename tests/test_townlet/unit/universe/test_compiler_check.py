@@ -30,7 +30,7 @@ def test_check_replays_across_terminated_and_truncated_episodes(capsys):
     from townlet.universe.behavior_check import check
     from townlet.universe.compiler import UniverseCompiler
 
-    universe = UniverseCompiler().compile(Path("configs/test/terminal_goal"), primary_level="L0_goal", use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/test/terminal_goal"), use_cache=False)
     findings = check(universe, level_name="L0_goal", ticks=40, seed=1)  # time_limit is 10: several episodes
     assert findings.never_fired == ()  # both terminals fired, so replays crossed terminated episodes
     assert findings.indistinguishable == ()
@@ -238,7 +238,7 @@ def test_check_names_the_lethal_terminals_that_never_fired_on_l0_5():
     from townlet.universe.behavior_check import check
     from townlet.universe.compiler import UniverseCompiler
 
-    universe = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level="L0_5_dual_resource", use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
     entries = universe.get_level("L0_5_dual_resource").terminal_program.entries
     lethal = {entry.id for entry in entries if entry.outcome == "failure"}
     assert lethal, "L0_5 declares no failure terminal; re-derive this test"

@@ -191,13 +191,13 @@ def _twin_effects(pack: Path, *, observable: bool = True) -> None:
     _edit(pack / "effects.yaml", add)
 
 
-def _compile(pack: Path, *, level: str = LEVEL) -> Any:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> Any:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refusal(pack: Path, *, level: str = LEVEL) -> str:
     with pytest.raises(CompilationError) as excinfo:
-        _compile(pack, level=level)
+        _compile(pack)
     assert excinfo.value.stage.startswith("Stage 7"), excinfo.value.stage
     return str(excinfo.value)
 
@@ -299,14 +299,14 @@ def test_twin_affordances_on_an_aspatial_substrate_compile_when_the_twin_is_not_
     # An affordance outside enabled_affordances publishes presence 0 forever: padding, not a twin.
     pack = _pack(tmp_path, token_brain=True, base=ASPATIAL_PACK)
     _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot", enable=False)
-    universe = _compile(pack, level=ASPATIAL_LEVEL)
+    universe = _compile(pack)
     assert "Cot" not in universe.get_level(ASPATIAL_LEVEL).curriculum.curriculum.enabled_affordances
 
 
 def test_twin_affordances_on_an_aspatial_substrate_compile_under_a_flat_brain(tmp_path: Path) -> None:
     pack = _pack(tmp_path, token_brain=False, base=ASPATIAL_PACK)
     _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot")
-    universe = _compile(pack, level=ASPATIAL_LEVEL)
+    universe = _compile(pack)
     refs = [binding.filler_ref for binding in universe.get_level(ASPATIAL_LEVEL).token_spec.get_type("affordance").slot_bindings]
     assert refs == ["Bed", "Cot"]
 
@@ -432,7 +432,7 @@ def test_twin_affordances_on_an_aspatial_substrate_compile_under_learned_slot_id
     pack = _pack(tmp_path, token_brain=True, base=ASPATIAL_PACK)
     _slot_identity(pack, "learned")
     _twin_affordances(pack, level=ASPATIAL_LEVEL, original="Bed", twin_name="Cot")
-    universe = _compile(pack, level=ASPATIAL_LEVEL)
+    universe = _compile(pack)
     refs = [binding.filler_ref for binding in universe.get_level(ASPATIAL_LEVEL).token_spec.get_type("affordance").slot_bindings]
     assert refs == ["Bed", "Cot"]
 

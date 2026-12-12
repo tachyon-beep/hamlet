@@ -34,7 +34,7 @@ WORLDS = ("zero", "one", "two")
 
 @pytest.fixture(scope="module")
 def universe() -> CompiledUniverse:
-    return UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(PACK, use_cache=False)
 
 
 def _term(term_id: str, text: str) -> RewardTerm:
@@ -68,7 +68,7 @@ def _potential_pack(root: Path, phi: str, *, gamma: float | None = None, lethal:
                 extrinsic=[t for t in drive["drive"]["extrinsic"] if t.get("terminal") != "out_of_fuel"] + [pay]
             ),
         )
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 def _start(universe: CompiledUniverse, program: CompiledRewards):
@@ -133,7 +133,7 @@ def test_domain_error_on_a_live_world_is_a_named_nonfinite_reward(universe):
 @pytest.mark.parametrize(("level", "weight"), [("L0_5_dual_resource", 0.0), ("L0_0_minimal", 1.0)])
 def test_delirium_intrinsic_weight_at_low_energy(level, weight):
     """L0_5 suppresses curiosity below 0.2 energy; L0_0 never does."""
-    curriculum = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level)
+    curriculum = UniverseCompiler().compile(Path("configs/default_curriculum"))
     env, step = start_vector_action_episode(curriculum, level=level, worlds=("delirium",))
     env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]] = 0.1
     calculator = env._reward_calculator
@@ -154,7 +154,7 @@ def test_delirium_intrinsic_weight_at_low_energy(level, weight):
 
 def test_delirium_pair_stays_authored_and_contrasting():
     """The lesson is a one-file swap: each level authors its own drive, and they differ in the three knobs."""
-    curriculum = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level="L0_0_minimal")
+    curriculum = UniverseCompiler().compile(Path("configs/default_curriculum"))
     bug, fix = (curriculum.get_level(name) for name in ("L0_0_minimal", "L0_5_dual_resource"))
     for name in ("L0_0_minimal", "L0_5_dual_resource"):
         assert Path(f"configs/default_curriculum/levels/{name}/drive.yaml").is_file()

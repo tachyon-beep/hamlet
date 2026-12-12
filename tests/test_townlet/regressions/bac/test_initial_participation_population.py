@@ -59,9 +59,9 @@ def begin(rig: ParentFixture, retired: tuple[str, ...] = RETIRED, batch: int = 0
     return reservation, activation
 
 
-def unowned(compiled: Any) -> ParentFixture:
+def unowned(compiled: Any, level_name: str = "L0_test") -> ParentFixture:
     """Real ENV reset supplies inference data without manufacturing POP episode authority."""
-    rig = make_parent(compiled)
+    rig = make_parent(compiled, level_name=level_name)
     rig.bind()
     rig.release = rig.boundary.bootstrap()
     rig.env.install_boundary_release(rig.release)
@@ -670,13 +670,13 @@ def test_reset_prepublication_state_mutation_fails_closed_without_an_activation(
 
 @pytest.fixture(scope="module")
 def recurrent_compiled() -> Any:
-    return UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), primary_level="L0_0_minimal", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/bac_remediation/recurrent"), use_cache=False)
 
 
 @pytest.mark.parametrize("owned", (False, True))
 @pytest.mark.parametrize("kind", ("greedy", "0.5"))
 def test_recurrent_reading_keeps_one_forward_hidden_advance_and_q_display(recurrent_compiled: Any, owned: bool, kind: str) -> None:
-    rig = make_parent(recurrent_compiled) if owned else unowned(recurrent_compiled)
+    rig = make_parent(recurrent_compiled, level_name="L0_0_minimal") if owned else unowned(recurrent_compiled, "L0_0_minimal")
     if owned:
         begin(rig)
     pop = rig.population

@@ -42,7 +42,7 @@ def edit(path: Path) -> Iterator[dict[str, Any]]:
 
 
 def episode(pack: Path, *, cached: bool = False):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     if cached:
         artifact = pack.parent / "uac-universe.msgpack"
         universe.save_to_cache(artifact)
@@ -286,7 +286,7 @@ def test_approach_reward_uses_the_authored_distance_metric(pack: Path, metric: s
 
 
 def test_reordering_lanes_preserves_random_item_placement_by_world_id(pack: Path) -> None:
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
 
     def reset_positions(lanes: tuple[str, ...], *, ambient_seed: int, training_seed: int):
         roster = WorldRosterDeclaration(tuple(sorted(lanes)))

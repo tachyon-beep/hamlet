@@ -56,8 +56,8 @@ green on 2026-10-31 (§5).
     - Then, in order: one store; names; then dynamics, affordances and the hash move as one landing.
   - **Intended, not scheduled:** a learner reward transform (clip or running scale), after meters unless the
     learning check shows reward-scale trouble.
-- After rewards: meters as variables (moves `token_type_schema_hash`; a recorded design decision since 2026-12-10), then #19 (drop
-  `primary_level`), then #8 (final gate and learning check). `docs/remediation` and this file are folded into
+- After rewards: meters as variables (moves `token_type_schema_hash`; a recorded design decision since 2026-12-10), then #19 (done:
+  one artifact per pack, `primary_level` dropped, every consumer names its level), then #8 (final gate and learning check). `docs/remediation` and this file are folded into
   normal homes and deleted at the end.
 
 Read this first when resuming on another machine or in a cloud session. It is self-contained:
@@ -144,8 +144,8 @@ identity derives from every resume-gating family hash. Recording recovery uses o
 Brain slots are merged: a brain declares `encoder` (flat_mlp | token_set), `memory` (none | lstm) and
 `head` (q | dueling_q), and rules that keyed on the old architecture type key on a slot (replay kind on memory;
 token identity, observation contract and transfer on the encoder). All eight combinations train, save and
-resume. Separate later packages: drive lowering under UAC, and dropping `primary_level` for one artifact per
-pack. Compiler step 4 is merged: affordance, item and effect lifecycle commands and spawn predicates are checked
+resume. Separate later packages: drive lowering under UAC, and one artifact per pack (#19, since done).
+Compiler step 4 is merged: affordance, item and effect lifecycle commands and spawn predicates are checked
 and lowered by the compiler; the artifact carries checked trees (origins pack-relative) and load re-checks each
 declaration and binds every tree to exactly one site before lowering; runtime modules compile nothing. Drive still
 compiles at runtime until UAC. Open: load still trusts some derived products (findings, save/resume table).

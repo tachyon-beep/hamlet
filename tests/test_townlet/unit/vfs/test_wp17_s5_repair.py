@@ -136,13 +136,13 @@ def _pack(
     return pack
 
 
-def _compile(pack: Path, level: str = LEVEL) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refusal(pack: Path, level: str = LEVEL) -> CompilationError:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     return caught.value
 
 
@@ -180,7 +180,7 @@ def test_item_state_may_reuse_a_reserved_name(tmp_path: Path) -> None:
     variables = _yaml(pack / "variables.yaml")
     variables["variables"]["declarations"].append(_decl("intensity", scope="item", profile="food"))
     _dump(pack / "variables.yaml", variables)
-    _compile(pack, ITEMS_LEVEL)
+    _compile(pack)
 
 
 def test_the_namespace_refuses_a_reserved_variable_id() -> None:
@@ -249,13 +249,13 @@ def test_a_hook_naming_another_profiles_state_refuses_at_the_command_line(tmp_pa
 
 
 def test_a_hook_reads_its_own_profiles_state(tmp_path: Path) -> None:
-    _compile(_items_pack(tmp_path, [{"modify": "item.freshness", "value": "item.freshness - 1.0"}]), ITEMS_LEVEL)
+    _compile(_items_pack(tmp_path, [{"modify": "item.freshness", "value": "item.freshness - 1.0"}]))
 
 
 def test_an_item_scoped_effect_reads_only_state_every_profile_declares(tmp_path: Path) -> None:
     """An item-scoped effect's item is chosen at run time: the intersection of the profiles is readable."""
     shared = _items_pack(tmp_path, [], effects=[_effect([{"modify": "item.condition", "value": "item.condition - 1.0"}], scope="item")])
-    _compile(shared, ITEMS_LEVEL)
+    _compile(shared)
     shutil.rmtree(tmp_path / "items")
     partial = _items_pack(tmp_path, [], effects=[_effect([{"modify": "item.durability", "value": "1.0"}], scope="item")])
     assert "every item profile declares" in str(_refusal(partial, ITEMS_LEVEL))

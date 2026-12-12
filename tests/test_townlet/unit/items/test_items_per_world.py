@@ -458,7 +458,7 @@ def _pack_with_apple_placement(tmp_path: Path, placement: dict) -> Path:
 )
 def test_a_placement_cell_that_is_not_a_grid_cell_refuses_at_compile(tmp_path: Path, placement: dict) -> None:
     with pytest.raises(CompilationError, match="ITEM-PLACEMENT-SUBSTRATE"):
-        UniverseCompiler().compile(_pack_with_apple_placement(tmp_path, placement), primary_level=LEVEL)
+        UniverseCompiler().compile(_pack_with_apple_placement(tmp_path, placement))
 
 
 def test_a_fixed_cell_inside_the_grid_compiles_and_spawns_there_in_every_world(tmp_path: Path) -> None:

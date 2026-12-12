@@ -32,15 +32,15 @@ def recurrent_packs(tmp_path: Path) -> tuple[Any, Any]:
         sampling_mode="independent_with_replacement",
     )
     return (
-        UniverseCompiler().compile(source, primary_level="L0_0_minimal", use_cache=False),
-        UniverseCompiler().compile(destination, primary_level="L0_0_minimal", use_cache=False),
+        UniverseCompiler().compile(source, use_cache=False),
+        UniverseCompiler().compile(destination, use_cache=False),
     )
 
 
 def test_nonpristine_captured_uniform_to_per_preserves_rows_and_masks(recurrent_packs: tuple[Any, Any]) -> None:
     """Missing ordinary-operation lineage must not break POP's actual conversion branch."""
     uniform, prioritized = recurrent_packs
-    source = make_parent(uniform)
+    source = make_parent(uniform, level_name="L0_0_minimal")
     source.enter()
     for _ in range(3):
         source.population.step_population(source.env)
@@ -52,7 +52,7 @@ def test_nonpristine_captured_uniform_to_per_preserves_rows_and_masks(recurrent_
     assert all(episode["legality_recorded"].all() for episode in captured["episodes"])
     assert all(episode["next_action_masks"].shape[1] == source.population.action_dim for episode in captured["episodes"])
 
-    target = make_parent(prioritized)
+    target = make_parent(prioritized, level_name="L0_0_minimal")
     pop = target.population
     assert target.boundary is None
     installed = SequentialReplayBuffer.for_replay(
@@ -94,7 +94,7 @@ def test_nonpristine_captured_uniform_to_per_preserves_rows_and_masks(recurrent_
 def test_raw_uncaptured_replay_refuses_ordinary_training_binding(recurrent_packs):
     """Unrecorded transitions cannot bind to a learner."""
     uniform, prioritized = recurrent_packs
-    source = make_parent(uniform)
+    source = make_parent(uniform, level_name="L0_0_minimal")
     source.enter()
     for _ in range(2):
         source.population.step_population(source.env)
@@ -112,7 +112,7 @@ def test_raw_uncaptured_replay_refuses_ordinary_training_binding(recurrent_packs
     old.store_episode({key: current[key] for key in fields if current[key] is not None})
     before = copy.deepcopy(old.serialize())
     assert before["format_version"] == 6 and before["num_transitions"] > 0
-    receiver = make_parent(prioritized)
+    receiver = make_parent(prioritized, level_name="L0_0_minimal")
     receiver.population.replay_buffer = old
     with pytest.raises(ValueError):
         receiver.population._bind_training()

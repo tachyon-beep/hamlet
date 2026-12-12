@@ -47,13 +47,13 @@ def _set_traits(path: Path, text: str | None) -> int:
     return index + 1
 
 
-def _compile(pack: Path, level: str):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path):
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _issues(pack: Path, level: str) -> list[tuple[str | None, str, str | None]]:
     with pytest.raises(CompilationError) as exc:
-        _compile(pack, level)
+        _compile(pack)
     return [(issue.code, issue.message, issue.location) for issue in exc.value.issues]
 
 
@@ -177,7 +177,7 @@ def test_declared_traits_compile_on_every_family_including_hidden_entities(tmp_p
     _set_traits(pack / FILES["variables"], "traits: {vital: [energy, day_phase], counted: [steps_taken, energy]}")
     _set_traits(pack / FILES["effects"], "traits: {soothing: [warmth, fullness]}")
     _set_traits(pack / FILES["affordances"], "traits: {restful: [BED]}")
-    universe = _compile(pack, EFFECTS_LEVEL)
+    universe = _compile(pack)
     assert universe.get_level(EFFECTS_LEVEL) is not None
 
 
@@ -185,7 +185,7 @@ def test_an_item_profile_variable_is_named_profile_colon_id(tmp_path):
     pack = _copy(tmp_path, ITEMS_PACK)
     path = pack / "variables.yaml"
     _set_traits(path, "traits:\n  stored:\n  - cell:charge\n  carried: [cell:charge, energy]")
-    _compile(pack, ITEMS_LEVEL)
+    _compile(pack)
 
     path.write_text(path.read_text().replace("carried: [cell:charge, energy]", "carried: [cell.charge]"))
     (refusal,) = _refusals(pack, ITEMS_LEVEL, "TRAIT-DECLARATION")
@@ -217,7 +217,7 @@ def _split_variables(pack: Path, first: str, second: str) -> tuple[Path, Path]:
 def test_fragments_merge_traits_by_role_and_resolve_across_fragments(tmp_path):
     pack = _copy(tmp_path, EFFECTS_PACK)
     _split_variables(pack, "traits: {vital: [energy, day_phase]}", "traits: {clock: [day_phase, steps_taken]}")
-    _compile(pack, EFFECTS_LEVEL)
+    _compile(pack)
 
 
 def test_a_role_declared_in_two_fragments_is_refused_naming_both(tmp_path):
@@ -250,6 +250,6 @@ def test_list_order_moves_no_hash_and_membership_does(tmp_path):
     ):
         pack = _copy(tmp_path / label, EFFECTS_PACK)
         _set_traits(pack / FILES["variables"], traits)
-        hashes[label] = _compile(pack, EFFECTS_LEVEL).family_hashes["variables_hash"]
+        hashes[label] = _compile(pack).family_hashes["variables_hash"]
     assert hashes["a"] == hashes["b"]
     assert hashes["a"] != hashes["c"]

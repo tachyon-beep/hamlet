@@ -70,7 +70,7 @@ def _pack(tmp_path: Path, yields: dict[str, float] = YIELDS, name: str = "pack")
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refusal(pack: Path) -> str:
@@ -125,7 +125,7 @@ def test_the_own_row_read_survives_the_compiled_artifact(tmp_path: Path) -> None
     (read,) = gate.expression.reads
     assert read.name == "yield_amount" and read.own_row
     assert gate.expression.context.affordance_row
-    assert gate.affordance_row == loaded.metadata.affordance_id_to_index["SLEEP"]
+    assert gate.affordance_row == loaded.level_summary(LEVEL).affordance_id_to_index["SLEEP"]
 
 
 def test_a_command_cannot_write_its_affordance_row(tmp_path: Path) -> None:

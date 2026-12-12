@@ -12,6 +12,7 @@ from pathlib import Path
 
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.dto import UniverseMetadata
 from townlet.universe.dto.token_spec import SlotBinding, degraded_lines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
@@ -28,9 +29,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    compile_parser = subparsers.add_parser("compile", help="Compile a config pack and optionally cache the artifact.")
+    compile_parser = subparsers.add_parser("compile", help="Compile every level of a config pack and optionally cache the artifact.")
     compile_parser.add_argument("config_dir", help="Path to config pack (nested YAML declarations, with levels/<id> scope)")
-    compile_parser.add_argument("--primary-level", required=True, help="Curriculum level to compile as the primary level.")
     compile_parser.add_argument(
         "--no-cache",
         action="store_true",
@@ -41,13 +41,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "inspect",
         help="Inspect a compiled universe artifact (MessagePack file).",
     )
+    inspect_parser.add_argument("artifact", help="Path to a .compiled/universe-<id>.msgpack artifact, or a config directory")
     inspect_parser.add_argument(
-        "artifact", help="Path to a .compiled/universe-<level>.msgpack artifact, or a config directory (then --primary-level is required)"
-    )
-    inspect_parser.add_argument(
-        "--primary-level",
+        "--level",
         default=None,
-        help="Level to inspect. Required when ARTIFACT is a config directory, because one artifact exists per level.",
+        help="Level to show in detail. Without it, one row per level.",
     )
     inspect_parser.add_argument(
         "--format",
@@ -56,9 +54,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Output format for inspection (default: table)",
     )
 
-    validate_parser = subparsers.add_parser("validate", help="Run compilation without touching the cache (lint-style check).")
+    validate_parser = subparsers.add_parser("validate", help="Compile every level without touching the cache (lint-style check).")
     validate_parser.add_argument("config_dir", help="Path to config directory to validate")
-    validate_parser.add_argument("--primary-level", required=True, help="Curriculum level to validate as the primary level.")
 
     check_parser = subparsers.add_parser(
         "check", exit_on_error=False, help="Sample a world and compare the successors of its legal actions."
@@ -71,51 +68,89 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _format_metadata_lines(metadata) -> list[str]:
-    rows: list[tuple[str, str]] = [
-        ("Universe", metadata.universe_name),
-        ("Substrate", metadata.substrate_type),
-        ("Affordances", f"{metadata.affordance_count}"),
-        ("Actions", f"{metadata.action_count}"),
-        ("Observation Dim", f"{metadata.observation_dim}"),
-        ("Grid Cells", metadata.grid_cells if metadata.grid_cells is not None else "N/A"),
-        ("Config Hash", metadata.config_hash[:16] if metadata.config_hash else ""),
-        ("Compiled At", metadata.compiled_at),
-    ]
+def _aligned(rows: list[tuple[str, object]]) -> list[str]:
     width = max(len(label) for label, _ in rows)
     return [f"  {label.ljust(width)} : {value}" for label, value in rows]
 
 
-def _print_summary(metadata) -> None:
+def _print_summary(metadata: UniverseMetadata) -> None:
     print("Summary:")
-    for line in _format_metadata_lines(metadata):
+    for line in _aligned(
+        [
+            ("Universe", metadata.universe_name),
+            ("Substrate", metadata.substrate_type),
+            ("Config Hash", metadata.config_hash[:16]),
+            ("Compiled At", metadata.compiled_at),
+        ]
+    ):
         print(line)
+
+
+def _print_level_table(compiled: CompiledUniverse) -> None:
+    """One row per level: its shape and the hashes a checkpoint or a transfer compares."""
+    header = ("Level", "Affordances", "Actions", "Obs Dim", "Cells", "VFS Hash", "Token Type Schema", "Layout Hash")
+    rows = [header]
+    for name in compiled.available_levels:
+        summary = compiled.level_summary(name)
+        level = compiled.get_level(name)
+        rows.append(
+            (
+                name,
+                str(summary.affordance_count),
+                str(summary.action_count),
+                str(summary.observation_dim),
+                "N/A" if summary.grid_cells is None else str(summary.grid_cells),
+                level.vfs_hash[:16],
+                level.token_type_schema_hash[:16],
+                level.layout_hash[:16],
+            )
+        )
+    widths = [max(len(row[column]) for row in rows) for column in range(len(header))]
+    print("Levels:")
+    for row in rows:
+        print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip())
+    for name in compiled.available_levels:
+        for line in degraded_lines(compiled.get_level(name).binding_degradations):
+            print(f"[{name}] {line}")
+
+
+def _print_level_detail(compiled: CompiledUniverse, level_name: str) -> None:
+    summary = compiled.level_summary(level_name)
+    level = compiled.get_level(level_name)
+    print(f"Level {level_name}:")
+    for line in _aligned(
+        [
+            ("Affordances", summary.affordance_count),
+            ("Actions", summary.action_count),
+            ("Observation Dim", summary.observation_dim),
+            ("Grid Cells", "N/A" if summary.grid_cells is None else summary.grid_cells),
+            ("Agent State", ", ".join(agent_state_roster(level.vfs_variables))),
+            ("VFS Hash", level.vfs_hash[:16]),
+            ("Action Schema Hash", level.action_schema_hash[:16]),
+            ("Observation Schema Hash", level.observation_schema_hash[:16]),
+            ("Variable Schema Hash", level.variable_schema_hash[:16]),
+            ("Transition Graph Hash", _format_transition_hash(level.transition_graph_hash)),
+        ]
+    ):
+        print(line)
+    _print_token_census(compiled, level_name)
 
 
 def _cmd_compile(args: argparse.Namespace) -> int:
     config_dir = Path(args.config_dir).resolve()
     compiler = UniverseCompiler()
     start = time.perf_counter()
-    compiled = compiler.compile(config_dir, primary_level=args.primary_level, use_cache=not args.no_cache)
-    level = compiled.get_level(compiled.metadata.primary_level)
+    compiled = compiler.compile(config_dir, use_cache=not args.no_cache)
     elapsed_ms = (time.perf_counter() - start) * 1000.0
 
     _print_summary(compiled.metadata)
-    print(f"  Agent State : {', '.join(agent_state_roster(level.vfs_variables))}")
-    print(f"  VFS Hash : {level.vfs_hash[:16]}")
-    print(f"  Action Schema Hash : {level.action_schema_hash[:16]}")
-    print(f"  Observation Schema Hash : {level.observation_schema_hash[:16]}")
-    print(f"  Variable Schema Hash : {level.variable_schema_hash[:16]}")
-    print(f"  Transition Graph Hash : {_format_transition_hash(level.transition_graph_hash)}")
-    for line in degraded_lines(level.binding_degradations):
-        print(line)
+    _print_level_table(compiled)
     print(f"Compilation succeeded in {elapsed_ms:.1f} ms")
 
     if not args.no_cache:
         # compile() either reused a fingerprint-validated artifact or wrote a fresh
         # one; a failed write raises CompilationError, so this path always exists here.
-        cache_path = config_dir / ".compiled" / f"universe-{args.primary_level}.msgpack"
-        print(f"Cache artifact: {cache_path}")
+        print(f"Cache artifact: {compiler.cache_artifact_path(config_dir, compiled.metadata.provenance_id)}")
 
     return 0
 
@@ -141,9 +176,9 @@ def _format_transition_hash(transition_graph_hash: str) -> str:
     return transition_graph_hash[:16]
 
 
-def _print_token_census(compiled: CompiledUniverse) -> None:
+def _print_token_census(compiled: CompiledUniverse, level_name: str) -> None:
     """The per-type token census (token-obs spec §2: published in the artifact and here)."""
-    level = compiled.get_level(compiled.metadata.primary_level)
+    level = compiled.get_level(level_name)
     spec = level.token_spec
     compact_layout = spec.compact_layout()
     print("Token census:")
@@ -171,14 +206,14 @@ def _refusal(stage: str, code: ErrorCode, location: Path | str, message: str) ->
     return CompilationError(stage, [CompilationMessage(code=code, message=message, location=f"{location}:1")])
 
 
-def _token_layout_payload(compiled: CompiledUniverse) -> dict:
+def _token_layout_payload(compiled: CompiledUniverse, level_name: str) -> dict:
     """Where every token row lands in the flat view, and what fills it.
 
     ``token_rows`` joins ``row_layout()`` (compact transport offsets) and
     ``fixed_row_layout()`` (network-boundary offsets) with each slot's binding, so
     "where did my variable land" is answerable without Python.
     """
-    spec = compiled.get_level(compiled.metadata.primary_level).token_spec
+    spec = compiled.get_level(level_name).token_spec
     compact_layout = spec.compact_layout()
     token_types = []
     bindings: list[SlotBinding] = []
@@ -219,32 +254,52 @@ def _token_layout_payload(compiled: CompiledUniverse) -> dict:
     return {"token_types": token_types, "token_rows": token_rows}
 
 
-def _freshness(compiled: CompiledUniverse, source_pack: Path | None, requested_level: str | None) -> dict:
+def _freshness(compiled: CompiledUniverse, source_pack: Path | None) -> dict:
     """Check the artifact against its source pack with the compile cache's own rule."""
     if source_pack is None:
         return {"status": "unknown", "source_pack": None, "reasons": ["artifact records no source pack"]}
     if not source_pack.is_dir():
         return {"status": "unknown", "source_pack": str(source_pack), "reasons": [f"source pack {source_pack} not found"]}
     reasons = UniverseCompiler().cache_staleness(compiled, source_pack)
-    assert requested_level is None or compiled.metadata.primary_level == requested_level
     return {"status": "stale" if reasons else "fresh", "source_pack": str(source_pack), "reasons": reasons}
+
+
+def _level_payload(compiled: CompiledUniverse, level_name: str) -> dict:
+    level = compiled.get_level(level_name)
+    return {
+        "summary": _metadata_to_dict(compiled.level_summary(level_name)),
+        "vfs_hash": level.vfs_hash,
+        "action_schema_hash": level.action_schema_hash,
+        "observation_schema_hash": level.observation_schema_hash,
+        "variable_schema_hash": level.variable_schema_hash,
+        "transition_graph_hash": level.transition_graph_hash,
+        "token_census": level.token_spec.census,
+        "token_compact_total_dims": level.token_spec.total_dims,
+        "token_fixed_boundary_total_dims": level.token_spec.fixed_total_dims,
+        "token_type_schema_hash": level.token_type_schema_hash,
+        "layout_hash": level.layout_hash,
+        "token_advisories": list(level.token_advisories),
+        "binding_degradations": list(degraded_lines(level.binding_degradations)),
+    }
 
 
 def _cmd_inspect(args: argparse.Namespace) -> int:
     artifact_path = Path(args.artifact).resolve()
     source_pack: Path | None = None
 
-    # A config directory resolves to its per-level artifact.
+    # A config directory resolves to its one artifact.
     if artifact_path.is_dir():
-        if not args.primary_level:
+        source_pack = artifact_path
+        artifacts = sorted((artifact_path / ".compiled").glob("universe-*.msgpack"))
+        if len(artifacts) > 1:
             raise _refusal(
                 INSPECT_STAGE,
-                ErrorCode.CLI_PRIMARY_LEVEL_REQUIRED,
-                artifact_path,
-                "This is a config directory and holds one artifact per level; pass --primary-level to say which one to inspect.",
+                ErrorCode.ARTIFACT_LOAD_REFUSED,
+                artifact_path / ".compiled",
+                f"Expected one compiled artifact, found {len(artifacts)}: {[path.name for path in artifacts]}. "
+                "Run `python -m townlet.universe compile`, which keeps only the current one.",
             )
-        source_pack = artifact_path
-        artifact_path = artifact_path / ".compiled" / f"universe-{args.primary_level}.msgpack"
+        artifact_path = artifacts[0] if artifacts else artifact_path / ".compiled"
 
     if not artifact_path.is_file():
         raise _refusal(
@@ -262,15 +317,12 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         # artifact — wrong schema, wrong types, not msgpack at all — is a coded refusal.
         raise _refusal(INSPECT_STAGE, ErrorCode.ARTIFACT_LOAD_REFUSED, artifact_path, f"{type(exc).__name__}: {exc}") from exc
 
-    # An artifact is one level's projection; asked for another level, it is the wrong
-    # artifact, not a stale one (the cache fast-path refuses the same mislabelling).
-    if args.primary_level is not None and compiled.metadata.primary_level != args.primary_level:
+    if args.level is not None and args.level not in compiled.all_levels:
         raise _refusal(
             INSPECT_STAGE,
-            ErrorCode.ARTIFACT_LOAD_REFUSED,
+            ErrorCode.LEVEL_UNKNOWN,
             artifact_path,
-            f"Compiled artifact declares primary_level '{compiled.metadata.primary_level}' but was requested for "
-            f"'{args.primary_level}'; inspect the artifact for that level instead.",
+            f"Level '{args.level}' not found. Available: {compiled.available_levels}",
         )
 
     # Given a pack directory, freshness is checked against it; given an artifact file,
@@ -278,7 +330,7 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
     source_origin = "argument" if source_pack is not None else "recorded in artifact"
     if source_pack is None:
         source_pack = recorded_pack
-    freshness = _freshness(compiled, source_pack, args.primary_level)
+    freshness = _freshness(compiled, source_pack)
     freshness["source_pack_origin"] = source_origin
     checked = f"checked against {freshness['source_pack']} ({source_origin})"
     if freshness["status"] != "fresh":
@@ -287,36 +339,25 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
 
-    level = compiled.get_level(compiled.metadata.primary_level)
     if args.format == "json":
-        payload = {
+        payload: dict = {
             "artifact": str(artifact_path),
             "freshness": freshness,
             "metadata": _metadata_to_dict(compiled.metadata),
-            "vfs_hash": level.vfs_hash,
-            "action_schema_hash": level.action_schema_hash,
-            "observation_schema_hash": level.observation_schema_hash,
-            "variable_schema_hash": level.variable_schema_hash,
-            "transition_graph_hash": level.transition_graph_hash,
-            "token_census": level.token_spec.census,
-            "token_compact_total_dims": level.token_spec.total_dims,
-            "token_fixed_boundary_total_dims": level.token_spec.fixed_total_dims,
-            "token_type_schema_hash": level.token_type_schema_hash,
-            "layout_hash": level.layout_hash,
-            "token_advisories": list(level.token_advisories),
-            "binding_degradations": list(degraded_lines(level.binding_degradations)),
-            **_token_layout_payload(compiled),
         }
+        if args.level is None:
+            payload["levels"] = {name: _level_payload(compiled, name) for name in compiled.available_levels}
+        else:
+            payload["level"] = args.level
+            payload.update(_level_payload(compiled, args.level))
+            payload.update(_token_layout_payload(compiled, args.level))
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         _print_summary(compiled.metadata)
-        print(f"  Agent State : {', '.join(agent_state_roster(level.vfs_variables))}")
-        print(f"  VFS Hash : {level.vfs_hash[:16]}")
-        print(f"  Action Schema Hash : {level.action_schema_hash[:16]}")
-        print(f"  Observation Schema Hash : {level.observation_schema_hash[:16]}")
-        print(f"  Variable Schema Hash : {level.variable_schema_hash[:16]}")
-        print(f"  Transition Graph Hash : {_format_transition_hash(level.transition_graph_hash)}")
-        _print_token_census(compiled)
+        if args.level is None:
+            _print_level_table(compiled)
+        else:
+            _print_level_detail(compiled, args.level)
         freshness_line = f"{freshness['status'].upper()}, {checked}"
         if freshness["reasons"]:
             freshness_line += " - " + "; ".join(freshness["reasons"])
@@ -329,8 +370,9 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     config_dir = Path(args.config_dir).resolve()
     compiler = UniverseCompiler()
     start = time.perf_counter()
-    compiler.compile(config_dir, primary_level=args.primary_level, use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
     elapsed_ms = (time.perf_counter() - start) * 1000.0
+    _print_level_table(compiled)
     print(f"Validation succeeded in {elapsed_ms:.1f} ms (no cache artifacts written)")
     return 0
 
@@ -342,7 +384,11 @@ def _cmd_check(args: argparse.Namespace) -> int:
     if args.ticks < 1 or args.seed < 0:
         raise _refusal(CHECK_STAGE, ErrorCode.CLI_CHECK_ARGUMENT, config_dir, "--ticks must be positive and --seed nonnegative.")
 
-    compiled = UniverseCompiler().compile(config_dir, primary_level=args.level, use_cache=False)
+    compiled = UniverseCompiler().compile(config_dir, use_cache=False)
+    if args.level not in compiled.all_levels:
+        raise _refusal(
+            CHECK_STAGE, ErrorCode.LEVEL_UNKNOWN, config_dir, f"Level '{args.level}' not found. Available: {compiled.available_levels}"
+        )
     try:
         findings = check(compiled, level_name=args.level, ticks=args.ticks, seed=args.seed)
     except (ValueError, RuntimeError) as exc:

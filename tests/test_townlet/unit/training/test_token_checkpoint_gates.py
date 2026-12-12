@@ -54,25 +54,25 @@ from townlet.universe.dto.token_spec import (
 
 @pytest.fixture(scope="module")
 def compiled_universe():
-    return UniverseCompiler().compile(Path("configs/test/model_config"), primary_level="L0_test")
+    return UniverseCompiler().compile(Path("configs/test/model_config"))
 
 
 @pytest.fixture(scope="module")
 def token_set_universe():
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test")
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"))
 
 
 @pytest.fixture()
 def token_set_checkpoint(token_set_universe) -> dict[str, object]:
     payload: dict[str, object] = {}
-    attach_universe_metadata(payload, token_set_universe)
+    attach_universe_metadata(payload, token_set_universe, "L0_test")
     return payload
 
 
 @pytest.fixture()
 def checkpoint(compiled_universe) -> dict[str, object]:
     payload: dict[str, object] = {}
-    attach_universe_metadata(payload, compiled_universe)
+    attach_universe_metadata(payload, compiled_universe, "L0_test")
     return payload
 
 
@@ -135,14 +135,14 @@ def make_net(spec: TokenSpec, *, action_dim: int = 5) -> QNetwork:
 
 class TestAttachStampsTokenHashes:
     def test_both_hashes_stamped(self, checkpoint, compiled_universe) -> None:
-        level = compiled_universe.get_level(compiled_universe.metadata.primary_level)
+        level = compiled_universe.get_level("L0_test")
         assert checkpoint["token_type_schema_hash"] == level.token_type_schema_hash
         assert checkpoint["layout_hash"] == level.layout_hash
 
     def test_the_provenance_fields_all_stay(self, checkpoint, compiled_universe) -> None:
         """Everything but the two ObservationSpec-derived fields and the cache fingerprint survives."""
         for field in (
-            "primary_level",
+            "level_name",
             "action_dim",
             "agent_state_names",
             "observation_schema_hash",
@@ -183,7 +183,7 @@ class TestCompactReplayArtifactCut:
     @pytest.mark.parametrize("obsolete", (6, 9, 10, 22))
     def test_identity_refuses_obsolete_version_before_reading_state(self, compiled_universe, obsolete) -> None:
         with pytest.raises(ValueError, match=rf"Unsupported checkpoint version: {obsolete}\nExpected version {CHECKPOINT_FORMAT_VERSION}"):
-            assert_checkpoint_identity({"version": obsolete}, compiled_universe)
+            assert_checkpoint_identity({"version": obsolete}, compiled_universe, "L0_test")
 
     @pytest.mark.parametrize("obsolete", (6, 9, 10, 22))
     def test_outer_version_refuses_before_reading_keys_or_nested_state(self, obsolete) -> None:
@@ -201,43 +201,43 @@ class TestTokenNetGate:
         """The token path gates on the TYPE-SCHEMA hash alone; a moved LAYOUT (capacities,
         slot bindings) is entity variation a token net absorbs by design."""
         token_set_checkpoint["layout_hash"] = "deadbeef" * 8
-        assert_checkpoint_dimensions(token_set_checkpoint, token_set_universe)
+        assert_checkpoint_dimensions(token_set_checkpoint, token_set_universe, "L0_test")
 
     def test_mismatch_produces_the_banner(self, token_set_checkpoint, token_set_universe) -> None:
         token_set_checkpoint["token_type_schema_hash"] = "deadbeef" * 8
         with pytest.raises(ValueError, match="token_type_schema_hash mismatch"):
-            assert_checkpoint_dimensions(token_set_checkpoint, token_set_universe)
+            assert_checkpoint_dimensions(token_set_checkpoint, token_set_universe, "L0_test")
 
     def test_missing_hash_refuses(self, token_set_checkpoint, token_set_universe) -> None:
         del token_set_checkpoint["token_type_schema_hash"]
         with pytest.raises(ValueError, match="missing token_type_schema_hash"):
-            assert_checkpoint_token_type_schema_hash(token_set_checkpoint, token_set_universe)
+            assert_checkpoint_token_type_schema_hash(token_set_checkpoint, token_set_universe, "L0_test")
 
     def test_action_dim_still_gated_on_the_token_path(self, token_set_checkpoint, token_set_universe) -> None:
         token_set_checkpoint["action_dim"] = 999
         with pytest.raises(ValueError, match="action_dim mismatch"):
-            assert_checkpoint_dimensions(token_set_checkpoint, token_set_universe)
+            assert_checkpoint_dimensions(token_set_checkpoint, token_set_universe, "L0_test")
 
     def test_live_identity_gate_threads_the_compiled_token_set_type(self, token_set_universe) -> None:
         checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-        attach_universe_metadata(checkpoint, token_set_universe)
+        attach_universe_metadata(checkpoint, token_set_universe, "L0_test")
         checkpoint["layout_hash"] = "deadbeef" * 8
-        assert assert_checkpoint_identity(checkpoint, token_set_universe) is True
+        assert assert_checkpoint_identity(checkpoint, token_set_universe, "L0_test") is True
 
 
 class TestFlatNetLayoutGate:
     def test_matching_layout_passes(self, checkpoint, compiled_universe) -> None:
-        assert_checkpoint_dimensions(checkpoint, compiled_universe)
+        assert_checkpoint_dimensions(checkpoint, compiled_universe, "L0_test")
 
     def test_layout_mismatch_refuses_for_flat_nets(self, checkpoint, compiled_universe) -> None:
         checkpoint["layout_hash"] = "deadbeef" * 8
         with pytest.raises(ValueError, match="layout_hash mismatch"):
-            assert_checkpoint_dimensions(checkpoint, compiled_universe)
+            assert_checkpoint_dimensions(checkpoint, compiled_universe, "L0_test")
 
     def test_missing_layout_hash_refuses(self, checkpoint, compiled_universe) -> None:
         del checkpoint["layout_hash"]
         with pytest.raises(ValueError, match="missing layout_hash"):
-            assert_checkpoint_layout_hash(checkpoint, compiled_universe)
+            assert_checkpoint_layout_hash(checkpoint, compiled_universe, "L0_test")
 
 
 class TestLoadByTypeKey:

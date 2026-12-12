@@ -26,7 +26,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 
 def controlled_policy(compiled: Any, scope: str, scale: float) -> Any:
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    selected = compiled.get_level("L0_test")
     drive = declare_intrinsic("icm", scope=scope, base_weight=0.25, initial_weight=scale)
     resolved = resolve_exploration_policy(
         drive,
@@ -183,12 +183,12 @@ def test_claim_refusal_precedes_first_physical_write(compiled: Any) -> None:
 
 @pytest.fixture(scope="module")
 def temporal_compiled() -> Any:
-    return UniverseCompiler().compile(Path("configs/reference/model_pack"), primary_level="L0_demo", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/reference/model_pack"), use_cache=False)
 
 
 @pytest.mark.parametrize("terminal", (False, True))
 def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled: Any, monkeypatch: Any, terminal: bool) -> None:
-    rig = make_parent(temporal_compiled)
+    rig = make_parent(temporal_compiled, level_name="L0_demo")
     env = rig.env
     manager = env.effect_manager
     effect_layout = env.token_spec.compact_layout().get_type("effect")

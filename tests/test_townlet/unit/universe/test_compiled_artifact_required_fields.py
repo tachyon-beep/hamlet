@@ -15,8 +15,9 @@ import yaml
 
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 
-PRIMARY_LEVEL_ALIAS_FIELDS = (
+LEVEL_PRODUCT_FIELDS = (
     "brain",
+    "brain_hash",
     "token_spec",
     "token_type_schema_hash",
     "layout_hash",
@@ -38,8 +39,8 @@ PRIMARY_LEVEL_ALIAS_FIELDS = (
     "evaluation_hash",
 )
 
-PRIMARY_LEVEL_PAYLOAD_FIELDS = tuple(
-    "action_metadata" if field_name == "action_space_metadata" else field_name for field_name in PRIMARY_LEVEL_ALIAS_FIELDS
+LEVEL_PAYLOAD_FIELDS = tuple(
+    "action_metadata" if field_name == "action_space_metadata" else field_name for field_name in LEVEL_PRODUCT_FIELDS
 )
 
 COMMAND_NODE_FIELDS = (
@@ -131,16 +132,16 @@ LEVEL_FIELDS = (
 
 @pytest.fixture(scope="module")
 def artifact_payload(compile_universe) -> dict[str, Any]:
-    compiled: CompiledUniverse = compile_universe(Path("configs/reference/model_pack"), primary_level="L0_demo")
+    compiled: CompiledUniverse = compile_universe(Path("configs/reference/model_pack"))
     return compiled.to_dict()
 
 
-def test_primary_level_products_exist_only_on_level_metadata(artifact_payload: dict[str, Any]) -> None:
+def test_level_products_exist_only_on_level_metadata(artifact_payload: dict[str, Any]) -> None:
     compiled_fields = {field.name for field in fields(CompiledUniverse)}
 
-    assert compiled_fields.isdisjoint(PRIMARY_LEVEL_ALIAS_FIELDS)
-    assert set(artifact_payload).isdisjoint(PRIMARY_LEVEL_ALIAS_FIELDS)
-    assert set(PRIMARY_LEVEL_PAYLOAD_FIELDS) <= set(artifact_payload["all_levels"]["L0_demo"])
+    assert compiled_fields.isdisjoint(LEVEL_PRODUCT_FIELDS)
+    assert set(artifact_payload).isdisjoint(LEVEL_PRODUCT_FIELDS)
+    assert set(LEVEL_PAYLOAD_FIELDS) <= set(artifact_payload["all_levels"]["L0_demo"])
 
 
 @pytest.mark.parametrize(
@@ -407,7 +408,7 @@ def test_artifact_refuses_missing_checked_tree(artifact_payload):
 
 
 def test_artifact_refuses_vfs_profile_text_drift(compile_universe):
-    payload = compile_universe(Path("configs/default_curriculum"), primary_level="L1_full_observability").to_dict()
+    payload = compile_universe(Path("configs/default_curriculum")).to_dict()
     variables = payload["compiled_vfs_profiles"]["global_profile"]["variables"]
     day_phase = next(variable for variable in variables if variable["name"] == "day_phase")
     assert day_phase["expression"] == "tick"
@@ -497,7 +498,7 @@ def test_artifact_refuses_swapped_runtime_action_ids(compile_universe):
 
 
 def test_artifact_refuses_missing_evaluation_mark(compile_universe):
-    payload = compile_universe(Path("configs/default_curriculum"), primary_level="L1_full_observability").to_dict()
+    payload = compile_universe(Path("configs/default_curriculum")).to_dict()
     payload["vfs_evaluation_marks"]["global"].remove("day_phase")
 
     with pytest.raises(ValueError, match=r"vfs_evaluation_marks\.global"):
@@ -557,8 +558,7 @@ def test_family_hashes_ignore_pack_directory(compile_universe, tmp_path, pack_na
     packs = [tmp_path / "left", tmp_path / "right"]
     for directory in packs:
         shutil.copytree(Path("configs") / pack_name, directory, ignore=shutil.ignore_patterns(".compiled"))
-    primary = sorted(p.name for p in (packs[0] / "levels").iterdir() if p.is_dir())[0]
-    left, right = (compile_universe(directory, primary_level=primary) for directory in packs)
+    left, right = (compile_universe(directory) for directory in packs)
     assert left.metadata.provenance_id != right.metadata.provenance_id
     assert left.family_hashes == right.family_hashes
     assert {name: level.family_hashes for name, level in left.all_levels.items()} == {

@@ -71,8 +71,8 @@ def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) 
     _write_transition_rule(social_dir, delta=0.1)
 
     compiler = UniverseCompiler()
-    baseline = compiler.compile(baseline_dir, primary_level=LEVEL_NAME, use_cache=False)
-    social = compiler.compile(social_dir, primary_level=LEVEL_NAME, use_cache=False)
+    baseline = compiler.compile(baseline_dir, use_cache=False)
+    social = compiler.compile(social_dir, use_cache=False)
     baseline_level = baseline.get_level(LEVEL_NAME)
     social_level = social.get_level(LEVEL_NAME)
 
@@ -124,7 +124,7 @@ def test_transition_rules_typo_key_fails_at_load_not_silently(tmp_path: Path) ->
     (config_dir / "rules.yaml").write_text(yaml.safe_dump({"rules": payload}, sort_keys=False))
 
     with pytest.raises(Exception, match="condtion"):
-        UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_transition_rules_missing_version_fails_at_load(tmp_path: Path) -> None:
@@ -135,7 +135,7 @@ def test_transition_rules_missing_version_fails_at_load(tmp_path: Path) -> None:
     (config_dir / "rules.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
 
     with pytest.raises(Exception, match="version"):
-        UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_transition_rules_fail_loudly_for_unknown_targets(tmp_path: Path) -> None:
@@ -143,7 +143,7 @@ def test_transition_rules_fail_loudly_for_unknown_targets(tmp_path: Path) -> Non
     _write_transition_rule(config_dir, variable_id="missing_social_variable")
 
     with pytest.raises(CompilationError, match="the write target 'missing_social_variable' names no variable") as refusal:
-        UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
     (issue,) = refusal.value.issues
     assert issue.location is not None and "rules.yaml" in issue.location
 

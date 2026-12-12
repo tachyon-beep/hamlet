@@ -55,7 +55,7 @@ def _with_rules(tmp_path: Path, source: Path, name: str, *rules: dict[str, Any])
 
 def _resolved_after_one_interact(pack: Path) -> list[str]:
     """Which co-located affordance each world's INTERACT resolved at, one step from reset."""
-    universe = UniverseCompiler().compile(pack, primary_level=COLOCATED_LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=COLOCATED_LEVEL, worlds=("w0", "w1"))
     step("INTERACT")
     by_slot = {slot: name for name, slot in env.affordance_slots.items()}
@@ -126,7 +126,7 @@ def test_the_move_cost_rule_commits_with_after_movement(tmp_path: Path) -> None:
     """World 0 moves; world 1 waits. The move cost is the pack's ``after_movement`` rule on
     ``acted_movement()``. A phase's rules all read its entry state and commit together, so a sibling
     rule at ``after_movement`` reads energy before the cost, and the next phase reads it paid."""
-    universe = UniverseCompiler().compile(_witness_with_probes(tmp_path), primary_level=WITNESS_LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(_witness_with_probes(tmp_path), use_cache=False)
     env, step = start_vector_action_episode(universe, level=WITNESS_LEVEL, worlds=("mover", "waiter"))
     masks = env.get_action_masks()
     move = next(a.id for a in env.action_space.actions if a.type == "movement" and bool(masks[0, a.id]))

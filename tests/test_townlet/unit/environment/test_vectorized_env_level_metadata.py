@@ -2,7 +2,7 @@
 
 These tests ensure the vectorized environment respects per-level action
 metadata (enabled_actions) and aligns temporal affordance masks with the
-level's affordance ordering rather than the primary level's vocabulary.
+level's affordance ordering rather than a sibling level's vocabulary.
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
 
 def _compile_two_level_pack(tmp_path: Path, config_pack_factory, compile_universe) -> CompiledUniverse:
     pack_dir = _build_two_level_pack(tmp_path, config_pack_factory)
-    return compile_universe(pack_dir, primary_level="L0_test")
+    return compile_universe(pack_dir)
 
 
 def test_level_action_metadata_respected(tmp_path, config_pack_factory, compile_universe, cpu_device):
@@ -117,7 +117,7 @@ def test_level_action_metadata_respected(tmp_path, config_pack_factory, compile_
 
 
 def test_affordance_availability_uses_selected_level_order(tmp_path, config_pack_factory, compile_universe, cpu_device):
-    """Availability predicates bind from the selected level, not the primary level."""
+    """Availability predicates bind from the selected level, not a sibling."""
 
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
     level0 = compiled.get_level("L0_test")
@@ -133,26 +133,26 @@ def test_affordance_availability_uses_selected_level_order(tmp_path, config_pack
     assert set(env._availability_predicates) <= set(level1_affordances)
 
 
-def test_selected_non_primary_level_carries_its_own_meter_runtime_declarations(
+def test_selected_sibling_level_carries_its_own_meter_runtime_declarations(
     tmp_path,
     config_pack_factory,
     compile_universe,
     cpu_device,
 ):
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
-    primary = compiled.get_level("L0_test")
+    sibling = compiled.get_level("L0_test")
     selected = compiled.get_level("L1_alt")
     env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
-    assert primary.token_spec.total_dims == selected.token_spec.total_dims
-    assert tick_drain(primary, "energy") == 0.01
+    assert sibling.token_spec.total_dims == selected.token_spec.total_dims
+    assert tick_drain(sibling, "energy") == 0.01
     assert tick_drain(selected, "energy") == 0.0125
-    assert primary.transition_schedule != selected.transition_schedule
+    assert sibling.transition_schedule != selected.transition_schedule
     assert env.level.transition_schedule is selected.transition_schedule
     assert tick_drain(env.level, "energy") == 0.0125
 
 
-def test_reward_program_and_bar_indices_come_from_selected_non_primary_level(
+def test_reward_program_and_bar_indices_come_from_selected_sibling_level(
     tmp_path,
     config_pack_factory,
     compile_universe,
@@ -169,7 +169,7 @@ def test_reward_program_and_bar_indices_come_from_selected_non_primary_level(
     assert selected.reward_program.level == "L1_alt"
 
 
-def test_environment_metadata_matches_selected_non_primary_level(tmp_path, cpu_device):
+def test_environment_metadata_matches_the_selected_level(tmp_path, cpu_device):
     pack_dir = tmp_path / "default_curriculum"
     shutil.copytree(Path("configs/default_curriculum"), pack_dir)
     stratum_path = pack_dir / "stratum.yaml"
@@ -178,28 +178,26 @@ def test_environment_metadata_matches_selected_non_primary_level(tmp_path, cpu_d
 
     compiled = UniverseCompiler().compile(
         pack_dir,
-        primary_level="L1_full_observability",
         use_cache=False,
     )
 
     env = create_world_environment(compiled, level="L2_partial_observability", worlds=("metadata-world",), device=cpu_device)
 
-    # The env's metadata is the SELECTED level's, not the compiled primary's. Observation
-    # width is deliberately NOT the discriminator any more: level specs share one layout,
-    # and POMDP changes the visibility radius rather than the layout (token-obs spec §3).
-    # Static declaration identity can still differ, so the encoder must use the selected
-    # level's TokenSpec rather than the universe's primary-level alias.
-    assert env.metadata.primary_level == "L2_partial_observability"
-    assert compiled.metadata.primary_level == "L1_full_observability"
-    assert env.token_spec.total_dims == compiled.metadata.observation_dim
+    # The env's metadata is the SELECTED level's summary. Observation width is deliberately
+    # NOT the discriminator: level specs share one layout, and POMDP changes the visibility
+    # radius rather than the layout (token-obs spec §3). Static declaration identity can
+    # still differ, so the encoder must use the selected level's TokenSpec, not a sibling's.
+    assert env.metadata.level_name == "L2_partial_observability"
+    assert env.metadata == compiled.level_summary("L2_partial_observability")
+    assert env.token_spec.total_dims == compiled.level_summary("L1_full_observability").observation_dim
     assert env.metadata.observation_dim == env.token_spec.total_dims
     assert env._observation_encoder._spec is env.level.token_spec
-    assert env._observation_encoder._spec is not compiled.get_level(compiled.metadata.primary_level).token_spec
+    assert env._observation_encoder._spec is not compiled.get_level("L1_full_observability").token_spec
     assert env.partial_observability
     assert env.metadata.action_count == env.level.action_metadata.total_actions
 
 
-def test_token_set_population_builds_from_selected_non_primary_level(
+def test_token_set_population_builds_from_selected_sibling_level(
     tmp_path,
     config_pack_factory,
     compile_universe,
@@ -213,9 +211,9 @@ def test_token_set_population_builds_from_selected_non_primary_level(
     brain = token_brain(embed_dim=16, head_width=32, aggregator={"type": "mean"})
 
     assert env.token_spec is env.level.token_spec
-    primary_spec = compiled.get_level(compiled.metadata.primary_level).token_spec
-    assert env.token_spec is not primary_spec
-    assert compute_token_layout_hash(env.token_spec) != compute_token_layout_hash(primary_spec)
+    sibling_spec = compiled.get_level("L0_test").token_spec
+    assert env.token_spec is not sibling_spec
+    assert compute_token_layout_hash(env.token_spec) != compute_token_layout_hash(sibling_spec)
 
     population = _make_authored_population(
         env=env,

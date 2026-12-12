@@ -53,7 +53,7 @@ COMPARED = frozenset(
         "action_dim",
         "layout_hash",
         "token_type_schema_hash",
-        "primary_level",
+        "level_name",
         *(key for key, _ in LEVEL_HASH_KEYS),
         *PACK_HASH_KEYS,
     }
@@ -107,12 +107,12 @@ def _declaration(var_id: str, **extra: Any) -> dict[str, Any]:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _stamped(universe: CompiledUniverse) -> dict[str, object]:
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, LEVEL)
     return checkpoint
 
 
@@ -148,9 +148,9 @@ def test_r8_every_semantic_edit_moves_vfs_hash_and_variables_hash_and_refuses_re
     assert {"vfs_hash", "variables_hash"} <= moved, f"{line}: moved={sorted(moved)}"
 
     # The unedited pack resumes; the edited universe is refused through the composed gate.
-    assert assert_checkpoint_identity(_stamped(base), base) is True
+    assert assert_checkpoint_identity(_stamped(base), base, LEVEL) is True
     with pytest.raises(ValueError, match="mismatch"):
-        assert_checkpoint_identity(_stamped(base), mutated)
+        assert_checkpoint_identity(_stamped(base), mutated, LEVEL)
 
 
 def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward(tmp_path: Path) -> None:
@@ -179,7 +179,7 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
     moved = _moved(x1, x3)
     assert {"vfs_hash", "variables_hash"} <= moved, f"moved={sorted(moved)}"
     with pytest.raises(ValueError, match="mismatch"):
-        assert_checkpoint_identity(_stamped(x1), x3)
+        assert_checkpoint_identity(_stamped(x1), x3, LEVEL)
 
 
 def test_removing_an_expression_moves_vfs_hash(tmp_path: Path) -> None:
@@ -310,7 +310,7 @@ def test_variables_hash_is_canonical_content_of_the_parsed_declaration(tmp_path:
     raw = RawConfigsV21.from_experiment_dir(universe.experiment_dir)
     from townlet.universe.compilers.expressions import resolve_expressions
 
-    checked = resolve_expressions(raw, raw.source_map, next(iter(raw.levels)))
+    checked = resolve_expressions(raw, raw.source_map)
     assert universe.variables_hash == identity(
         resolve_value(raw.variables, site="variables:", operands={k: v for k, v in checked.sites.items() if k.startswith("variables:")})
     )

@@ -53,7 +53,9 @@ def donor(tmp_path_factory):
 
 def _artifact(donor):
     runner, path, run_id = donor
-    return TransferArtifact(path, source_db=runner.db_path, source_run_id=run_id, source_universe=runner.compiled)
+    return TransferArtifact(
+        path, source_db=runner.db_path, source_run_id=run_id, source_universe=runner.compiled, source_level=runner.level_name
+    )
 
 
 def _change_yaml(path, edit):
@@ -75,7 +77,7 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
     before = {k: v.clone() for k, v in net.named_parameters()}
     assert {k: v.shape for k, v in before.items()} == {k: v.shape for k, v in donor[0].population.q_network.named_parameters()}
     with pytest.raises(TransferCompatibilityError, match=meaning) as refusal:
-        prepare_transfer(_artifact(donor), target.compiled, net, parameter_policy="strict_complete")
+        prepare_transfer(_artifact(donor), target.compiled, target.level_name, net, parameter_policy="strict_complete")
     receiver = _snapshot(target.population)
     with pytest.raises(TransferCompatibilityError, match=meaning) as live:
         transfer_artifact(target.population, _artifact(donor), parameter_policy="strict_complete", state_policy="fresh_target")
@@ -97,7 +99,7 @@ def test_clean_transfer_stages_only_learned_state(donor):
             p.add_(5)
     before = {k: v.clone() for k, v in target.named_buffers()}
     assert set(before) - set(target.state_dict())
-    stage = prepare_transfer(artifact, runner.compiled, target, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, runner.compiled, runner.level_name, target, parameter_policy="strict_complete")
     assert stage.parameters.is_clean
     assert set(stage.parameters.loaded_parameters) == set(desired)
     assert all(torch.equal(p, desired[k]) for k, p in stage.online.named_parameters())
@@ -108,7 +110,9 @@ def test_clean_transfer_stages_only_learned_state(donor):
 def test_unproven_source_and_unknown_policies_refuse(donor):
     runner, path, _ = donor
     with pytest.raises(ValueError, match="source run"):
-        TransferArtifact(path, source_db=runner.db_path, source_run_id="0" * 32, source_universe=runner.compiled)
+        TransferArtifact(
+            path, source_db=runner.db_path, source_run_id="0" * 32, source_universe=runner.compiled, source_level=runner.level_name
+        )
     artifact = _artifact(donor)
     for parameter, state in (("bad", "fresh_target"), ("partial", "bad")):
         with pytest.raises(ValueError, match="policy"):
@@ -126,8 +130,8 @@ def test_compatible_roster_change(donor, tmp_path, reverse):
     net = receiver.population.q_network
     artifact = _artifact(source)
     with pytest.raises(ValueError, match=r"complete parameter match.*encoders\.structure\."):
-        prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
-    stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
+        prepare_transfer(artifact, receiver.compiled, receiver.level_name, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, receiver.compiled, receiver.level_name, net, parameter_policy="partial")
     assert not stage.parameters.is_clean
     assert (stage.parameters.cold_started_types if reverse else stage.parameters.dropped_types) == ("structure",)
     assert all(h.disposition == "matched" for h in stage.heads)
@@ -219,9 +223,9 @@ def test_late_missing_parameters_report_target_retained_values(tmp_path, monkeyp
         for p in target.parameters():
             p.fill_(27)
     with pytest.raises(ValueError, match="complete parameter match"):
-        prepare_transfer(artifact, runner.compiled, target, parameter_policy="strict_complete")
+        prepare_transfer(artifact, runner.compiled, runner.level_name, target, parameter_policy="strict_complete")
     assert all(torch.all(p == 27) for p in target.parameters())
-    stage = prepare_transfer(artifact, runner.compiled, target, parameter_policy="partial")
+    stage = prepare_transfer(artifact, runner.compiled, runner.level_name, target, parameter_policy="partial")
     assert stage.parameters.partial_types == ("variable_element",)
     assert stage.parameters.missing_parameters == stage.parameters.cold_started_parameters == missing
     assert not stage.parameters.is_clean
@@ -257,12 +261,12 @@ def test_selected_encoder_and_recurrent_family(donor, tmp_path, family, mode):
     (path,) = (tmp_path / "checkpoints").rglob("*.pt")
     artifact = _artifact((runner, path, read_training_run(runner.db_path).run_id))
     net = runner.population.q_network
-    stage = prepare_transfer(artifact, runner.compiled, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, runner.compiled, runner.level_name, net, parameter_policy="strict_complete")
     assert stage.parameters.is_clean
     assert set(stage.parameters.loaded_parameters) == set(dict(net.named_parameters()))
     assert all(torch.equal(v, dict(stage.online.named_buffers())[k]) for k, v in net.named_buffers())
     with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
-        prepare_transfer(_artifact(donor), runner.compiled, net, parameter_policy="partial")
+        prepare_transfer(_artifact(donor), runner.compiled, runner.level_name, net, parameter_policy="partial")
 
 
 def test_same_geometry_payload_vocabulary_change(donor, tmp_path, monkeypatch):
@@ -280,15 +284,15 @@ def test_same_geometry_payload_vocabulary_change(donor, tmp_path, monkeypatch):
     net = donor[0].population.q_network
     assert {k: p.shape for k, p in runner.population.q_network.named_parameters()} == {k: p.shape for k, p in net.named_parameters()}
     with pytest.raises(TransferCompatibilityError, match="schema"):
-        prepare_transfer(artifact, donor[0].compiled, net, parameter_policy="strict_complete")
+        prepare_transfer(artifact, donor[0].compiled, donor[0].level_name, net, parameter_policy="strict_complete")
 
 
 def test_flat_encoder_refuses(donor):
     from townlet.universe.compiler import UniverseCompiler
 
-    target = UniverseCompiler().compile(Path("configs/simple"), primary_level="L0_simple", use_cache=False)
+    target = UniverseCompiler().compile(Path("configs/simple"), use_cache=False)
     with pytest.raises(ValueError, match=r"brain\.encoder\.type"):
-        prepare_transfer(_artifact(donor), target, donor[0].population.q_network, parameter_policy="partial")
+        prepare_transfer(_artifact(donor), target, "L0_simple", donor[0].population.q_network, parameter_policy="partial")
 
 
 def test_changed_source_tensor_refuses_before_staging(donor, monkeypatch):
@@ -304,10 +308,10 @@ def test_changed_source_tensor_refuses_before_staging(donor, monkeypatch):
         return loader(*args, **kwargs)
 
     monkeypatch.setattr(transfer, "load_token_network_state_by_type_with_policy", change_original)
-    stage = prepare_transfer(artifact, donor[0].compiled, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, donor[0].compiled, donor[0].level_name, net, parameter_policy="strict_complete")
     assert all(torch.equal(p, before[k]) for k, p in stage.online.named_parameters())
     with pytest.raises(ValueError, match="parameter digest"):
-        prepare_transfer(artifact, donor[0].compiled, net, parameter_policy="partial")
+        prepare_transfer(artifact, donor[0].compiled, donor[0].level_name, net, parameter_policy="partial")
     assert all(torch.equal(p, before[k]) for k, p in net.named_parameters())
 
 
@@ -348,7 +352,9 @@ def test_replacement_during_verified_read_uses_original_bytes(donor, monkeypatch
     monkeypatch.setattr(torch, "load", replace_and_load)
     try:
         artifact = _artifact(donor)
-        stage = prepare_transfer(artifact, runner.compiled, runner.population.q_network, parameter_policy="strict_complete")
+        stage = prepare_transfer(
+            artifact, runner.compiled, runner.level_name, runner.population.q_network, parameter_policy="strict_complete"
+        )
         assert stage.parameters.is_clean
     finally:
         path.write_bytes(original)
@@ -586,12 +592,12 @@ def test_learned_slot_embeddings_carry_by_declaration(donor, tmp_path, monkeypat
     # source's row of that declaration, and what only the source declares is dropped.
     receiver = _run(packs["token_transfer_c"], tmp_path / "token_transfer_c")
     net = receiver.population.q_network
-    assert artifact.identity.layout_hash != TransferIdentity.from_universe(receiver.compiled).layout_hash
+    assert artifact.identity.layout_hash != TransferIdentity.from_universe(receiver.compiled, receiver.level_name).layout_hash
     with pytest.raises(
         ValueError, match=re.escape("different `variable_element` identities. Only in the source: ['threat_level']. Only in the target: []")
     ):
-        prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
-    stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
+        prepare_transfer(artifact, receiver.compiled, receiver.level_name, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, receiver.compiled, receiver.level_name, net, parameter_policy="partial")
     assert stage.parameters.carried_keys["variable_element"] == ("energy", "health")
     assert stage.parameters.dropped_keys["variable_element"] == ("threat_level",)
     assert "encoder.slot_embeddings.structure" in stage.parameters.dropped_parameters
@@ -610,13 +616,13 @@ def test_learned_slot_embeddings_carry_by_declaration(donor, tmp_path, monkeypat
     with torch.no_grad():
         for parameter in target.parameters():
             parameter.add_(5)
-    stage = prepare_transfer(artifact, source.compiled, target, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, source.compiled, source.level_name, target, parameter_policy="strict_complete")
     assert stage.parameters.is_clean and source_slots <= set(stage.parameters.loaded_parameters)
     assert all(torch.equal(p, source_parameters[k]) for k, p in stage.online.named_parameters())
 
     # A `none` brain never receives a `learned` checkpoint.
     with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
-        prepare_transfer(artifact, donor[0].compiled, donor[0].population.q_network, parameter_policy="partial")
+        prepare_transfer(artifact, donor[0].compiled, donor[0].level_name, donor[0].population.q_network, parameter_policy="partial")
 
 
 def test_traits_and_the_effect_table_carry_through_prepare_transfer(tmp_path, monkeypatch):
@@ -642,8 +648,8 @@ def test_traits_and_the_effect_table_carry_through_prepare_transfer(tmp_path, mo
             "Learned identity is carried by declaration id and traits by name."
         ),
     ):
-        prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
-    stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
+        prepare_transfer(artifact, receiver.compiled, receiver.level_name, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, receiver.compiled, receiver.level_name, net, parameter_policy="partial")
 
     report = stage.parameters
     assert {t: names for t, names in report.cold_keys.items() if names} == {"variable_element": ("armor", "reserve_fuel")}

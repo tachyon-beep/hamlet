@@ -22,7 +22,7 @@ L1 = "L1_full_observability"
 
 
 def _env(pack: Path):
-    universe = UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, _step = start_vector_action_episode(universe, level=L1, worlds=("w",))
     return env
 

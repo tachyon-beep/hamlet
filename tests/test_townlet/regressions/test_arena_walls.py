@@ -54,7 +54,7 @@ def test_wall_masks_only_moves_ending_in_it_and_executor_cannot_enter(effects, r
         for entry in arena["placement"]["affordances"].values():
             entry["at"] = [3, 3, *tail]
         arena["spawn"] = {"type": "fixed", "at": origin}
-    env, _ = start_vector_action_episode(_compile(pack, EFFECTS_LEVEL), level=EFFECTS_LEVEL, worlds=("a",))
+    env, _ = start_vector_action_episode(_compile(pack), level=EFFECTS_LEVEL, worlds=("a",))
     blocked_moves = {travel}
     if diagonals:
         blocked_moves.add(f"DOWN_{travel}")
@@ -121,7 +121,7 @@ def test_map_lowers_like_explicit_axes_walls_and_box_zones(effects):
     pack, path = effects
     with edit(path) as doc:
         _map(doc["arena"])
-    mapped = _compile(pack, EFFECTS_LEVEL)
+    mapped = _compile(pack)
     restored = CompiledUniverse.from_dict(mapped.to_dict())
     with edit(path) as doc:
         arena = doc["arena"]
@@ -129,7 +129,7 @@ def test_map_lowers_like_explicit_axes_walls_and_box_zones(effects):
         arena["axes"] = [{"size": size, "boundary": "clamp"} for size in (5, 3)]
         arena["blocked"] = [[2, 2], [2, 0]]
         arena["zones"] = {"home": {"box": [[0, 0], [1, 2]]}, "work": {"box": [[3, 0], [4, 2]]}}
-    explicit = _compile(pack, EFFECTS_LEVEL).get_level(EFFECTS_LEVEL)
+    explicit = _compile(pack).get_level(EFFECTS_LEVEL)
     for universe in (mapped, restored):
         level = universe.get_level(EFFECTS_LEVEL)
         assert level.arena == explicit.arena
@@ -137,7 +137,7 @@ def test_map_lowers_like_explicit_axes_walls_and_box_zones(effects):
         assert level.substrate.apply_movement(torch.tensor([[1, 2]]), torch.tensor([[1, 0]])).tolist() == [[1, 2]]
     with edit(path) as doc:
         doc["arena"]["blocked"] = []
-    open_grid = _compile(pack, EFFECTS_LEVEL).get_level(EFFECTS_LEVEL)
+    open_grid = _compile(pack).get_level(EFFECTS_LEVEL)
     assert open_grid.arena_hash != explicit.arena_hash
     # Each wall cell is a structure token, so the walls are part of the layout; the type system is not.
     assert explicit.token_spec.census["structure"] == 2 and open_grid.token_spec.census["structure"] == 0
@@ -150,7 +150,7 @@ def test_two_rooms_run_through_door_then_closed_door_refuses_food(effects):
     with edit(path) as doc:
         _map(doc["arena"])
         doc["arena"]["spawn"] = {"type": "fixed", "at": [0, 1]}
-    env, step = start_vector_action_episode(_compile(pack, EFFECTS_LEVEL), level=EFFECTS_LEVEL, worlds=("a",))
+    env, step = start_vector_action_episode(_compile(pack), level=EFFECTS_LEVEL, worlds=("a",))
     for x in range(1, 5):
         step(torch.tensor([env.action_ids["RIGHT"]]))
         assert env.positions.tolist() == [[x, 1]]
@@ -235,7 +235,7 @@ def test_reachability_follows_wrap_and_diagonal_deltas(effects, rule, expected):
         arena["placement"]["affordances"] = {name: {"type": "fixed", "at": target} for name in ("BED", "FOOD")}
         arena["spawn"] = {"type": "fixed", "at": [0, 0]}
     if expected:
-        _compile(pack, EFFECTS_LEVEL)
+        _compile(pack)
     else:
         _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [2, 0] is unreachable", ErrorCode.ARENA_INVALID)
 
@@ -263,7 +263,7 @@ def test_walled_worlds_preserve_s1_and_batch_size_independence(effects):
     pack, path = effects
     with edit(path) as doc:
         _map(doc["arena"])
-    universe = _compile(pack, EFFECTS_LEVEL)
+    universe = _compile(pack)
     a, step_a = start_vector_action_episode(universe, level=EFFECTS_LEVEL, worlds=WORLDS)
     b, step_b = start_vector_action_episode(universe, level=EFFECTS_LEVEL, worlds=WORLDS)
     single, step_single = start_vector_action_episode(universe, level=EFFECTS_LEVEL, worlds=(WORLDS[1],))
@@ -430,7 +430,7 @@ def test_an_unused_pocket_is_allowed_without_scattered_items(effects):
         arena["map"]["rows"][1] = "aa#bb"
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [0, 0]}, "FOOD": {"type": "fixed", "at": [0, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 0]}
-    _compile(pack, EFFECTS_LEVEL)
+    _compile(pack)
 
 
 def test_an_enclosed_pocket_refuses_when_random_items_may_land_there(tmp_path):
@@ -522,7 +522,7 @@ def test_fully_walled_zones_and_arenas_refuse_located(effects, case):
             arena["placement"]["affordances"] = {"BED": {"type": "random", "zone": None}, "FOOD": {"type": "random", "zone": None}}
             arena["spawn"] = {"type": "random", "zone": None, "avoid_affordances": True}
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, EFFECTS_LEVEL)
+        _compile(pack)
     assert caught.value.issues and all(str(path) in str(issue.location) for issue in caught.value.issues), caught.value
 
 
@@ -537,13 +537,13 @@ def test_reachability_uses_only_the_levels_enabled_moves(effects):
         arena["blocked"] = [[x, y] for x in range(5) for y in (0, 2)]
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [4, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 1]}
-    _compile(pack, EFFECTS_LEVEL)  # every move enabled: the corridor is two-way
+    _compile(pack)  # every move enabled: the corridor is two-way
     with edit(path.parent / "curriculum.yaml") as doc:
         doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
     with edit(path.parent / "curriculum.yaml") as doc:
         doc["curriculum"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "INTERACT", "WAIT"]}
-    _compile(pack, EFFECTS_LEVEL)  # UP and DOWN are disabled, but they only led into walls
+    _compile(pack)  # UP and DOWN are disabled, but they only led into walls
 
 
 @pytest.mark.parametrize(
@@ -577,7 +577,7 @@ def test_open_grid_with_disabled_moves_checks_two_way_reachability(effects):
         arena["blocked"] = []
         arena["placement"]["affordances"] = {"BED": {"type": "fixed", "at": [1, 1]}, "FOOD": {"type": "fixed", "at": [4, 1]}}
         arena["spawn"] = {"type": "fixed", "at": [0, 1]}
-    _compile(pack, EFFECTS_LEVEL)
+    _compile(pack)
     with edit(path.parent / "curriculum.yaml") as doc:
         doc["curriculum"]["enabled_actions"] = {"custom": ["RIGHT", "INTERACT", "WAIT"]}
     _refuses_at(pack, EFFECTS_LEVEL, path, "Affordance 'BED' fixed position [1, 1] cannot be left back", ErrorCode.ARENA_INVALID)
@@ -597,7 +597,7 @@ def test_grid_items_cannot_land_in_a_pocket_off_the_spacing_lattice(tmp_path):
     with edit(next(level.glob("items*.yaml"))) as doc:
         for rule in doc["items_appearance"]["items"]:
             rule["placement"] = {"mode": "grid", "grid_spacing": 2}
-    _compile(pack, "L0_smoke")
+    _compile(pack)
     with edit(next(level.glob("items*.yaml"))) as doc:
         doc["items_appearance"]["items"][0]["placement"]["grid_spacing"] = 1
     _refuses_at(pack, "L0_smoke", level / "arena.yaml", "Free cell [1, 1] is unreachable", ErrorCode.ARENA_INVALID)

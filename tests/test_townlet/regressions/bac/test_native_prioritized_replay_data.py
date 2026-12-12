@@ -37,7 +37,7 @@ def per_compiled(tmp_path_factory: pytest.TempPathFactory) -> Any:
     config = tmp_path_factory.mktemp("native-per") / "config"
     shutil.copytree(root / "configs/test/bac_remediation/feedforward", config)
     enable_per(config)
-    return UniverseCompiler().compile(config, primary_level="L0_0_minimal", use_cache=False)
+    return UniverseCompiler().compile(config, use_cache=False)
 
 
 def enable_per(config: Path) -> None:
@@ -68,7 +68,7 @@ def assert_equal(left: Any, right: Any) -> None:
 
 
 def prepared_parent(compiled: Any) -> tuple[Any, Any, dict[str, Any]]:
-    source, target = make_parent(compiled), make_parent(compiled)
+    source, target = make_parent(compiled, level_name="L0_0_minimal"), make_parent(compiled, level_name="L0_0_minimal")
     assert isinstance(source.population.replay_buffer, PrioritizedReplayBuffer)
     assert isinstance(target.population.replay_buffer, PrioritizedReplayBuffer)
     saved = source.population.get_checkpoint_state()
@@ -89,7 +89,7 @@ def refuse_without_finalizer(target: Any, plan: Any, data: Any) -> None:
 
 
 def test_native_per_rejects_unissued_parent(per_compiled: Any) -> None:
-    target = make_parent(per_compiled)
+    target = make_parent(per_compiled, level_name="L0_0_minimal")
     replay = target.population.replay_buffer
     before = replay.serialize()
     with pytest.raises(ValueError):

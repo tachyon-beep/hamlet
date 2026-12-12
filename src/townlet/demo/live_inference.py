@@ -308,7 +308,7 @@ class LiveInferenceServer:
         if self.compiled_universe is None:
             return {"meters": [], "presentation": None}
         return {
-            "meters": build_bar_roster(self.compiled_universe, self.compiled_universe.metadata.primary_level),
+            "meters": build_bar_roster(self.compiled_universe, self.level_name),
             "presentation": presentation_payload(self.compiled_universe.presentation),
         }
 
@@ -349,7 +349,7 @@ class LiveInferenceServer:
     def _initialize_components(self):
         """Initialize environment and agent components."""
         logger.info("Compiling universe for live inference from %s", self.config_dir)
-        self.compiled_universe = self.compiler.compile(self.config_dir, primary_level=self.level_name)
+        self.compiled_universe = self.compiler.compile(self.config_dir)
 
         level_meta = self.compiled_universe.get_level(self.level_name)
 
@@ -498,7 +498,7 @@ class LiveInferenceServer:
             raise RuntimeError("curriculum is None: _initialize_components() must run before a checkpoint can be validated.")
 
         validate_demo_checkpoint_payload(checkpoint)
-        assert_checkpoint_identity(checkpoint, self.compiled_universe)
+        assert_checkpoint_identity(checkpoint, self.compiled_universe, self.level_name)
 
         # Validate every outer and nested runtime-bound value before the serving
         # path mutates anything. Stage the selected viewer curriculum independently.

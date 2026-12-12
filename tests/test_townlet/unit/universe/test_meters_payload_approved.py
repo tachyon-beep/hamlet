@@ -62,7 +62,7 @@ def test_compiled_type_schema_matches_the_approved_prediction() -> None:
     """Prediction: the shipped default_curriculum level compiles to the approved payload."""
     approved = json.loads(ASSET.read_text())["payload"]
     level_name = "L1_full_observability"
-    level = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level_name, use_cache=False).get_level(level_name)
+    level = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False).get_level(level_name)
     compiled = canonical_token_type_schema(level.token_spec)
 
     diff = _named_diff(approved, compiled)

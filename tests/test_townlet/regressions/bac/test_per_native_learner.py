@@ -220,8 +220,8 @@ def test_public_learner_two_finite_priority_updates(
         np.random.seed(731)
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(731)
-            compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-            parent = build_compiled_parent(compiled, ("first", "second"))
+            compiled = UniverseCompiler().compile(pack, use_cache=False)
+            parent = build_compiled_parent(compiled, ("first", "second"), level_name=LEVEL)
             selected = compiled.get_level(LEVEL)
             learner, brain = selected.learner, selected.brain
             loop = learner.update

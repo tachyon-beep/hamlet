@@ -40,7 +40,6 @@ def compiled():
 
     result = UniverseCompiler().compile(
         Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke",
-        primary_level="L0_test",
         use_cache=False,
     )
     assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
@@ -166,7 +165,7 @@ class _Run:
         self.boundary = self.population = self
         seed = env.vfs_random_state()["training_seed"]
         learner = learner_input
-        brain = env.universe.brain
+        brain = env.universe.get_level(env.level_name).brain
 
         self.q = NetworkFactory.build(brain, obs_dim=env.token_spec.total_dims, action_dim=env.action_dim, token_spec=env.token_spec).to(
             env.device

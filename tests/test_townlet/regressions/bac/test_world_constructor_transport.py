@@ -22,7 +22,7 @@ ROUTES = ("factory", "classmethod")
 @pytest.fixture(scope="module")
 def compiled() -> CompiledUniverse:
     """Compile the actual current authored pack, without using mutable caches."""
-    result = UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    result = UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
     assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
     return result
 

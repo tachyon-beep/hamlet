@@ -154,7 +154,7 @@ class TestVectorizedHamletEnvInitialization:
         (config_pack / "stratum.yaml").unlink()
 
         with pytest.raises(CompilationError) as caught:
-            UniverseCompiler().compile(config_pack, primary_level="L0_test")
+            UniverseCompiler().compile(config_pack)
         assert len(caught.value.issues) == 1
         issue = caught.value.issues[0]
         assert issue.code == ErrorCode.DECLARATION_MISSING
@@ -403,8 +403,8 @@ class TestVectorizedHamletEnvStep:
         (vtc_pack / "actions.yaml").write_text(yaml.safe_dump(actions_doc, sort_keys=False))
 
         for level_name in DEFAULT_CURRICULUM_LEVELS:
-            universe = compile_universe(pack, primary_level=level_name)
-            vtc_universe = compile_universe(vtc_pack, primary_level=level_name)
+            universe = compile_universe(pack)
+            vtc_universe = compile_universe(vtc_pack)
             control_env = env_factory(universe=universe, level_name=level_name, num_agents=3, device_override=cpu_device)
             vtc_env = env_factory(universe=vtc_universe, level_name=level_name, num_agents=3, device_override=cpu_device)
 

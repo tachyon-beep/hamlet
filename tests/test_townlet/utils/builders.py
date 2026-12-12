@@ -52,7 +52,7 @@ def item_world_context(count: int, *, episode: int = 0) -> VFSWorldContext:
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _CONFIGS_ROOT = (_REPO_ROOT / "configs").resolve()
 _COMPILER = UniverseCompiler()
-_UNIVERSE_CACHE: dict[tuple[Path, str], CompiledUniverse] = {}
+_UNIVERSE_CACHE: dict[Path, CompiledUniverse] = {}
 
 
 def _resolve_config_path(config_dir: Path | str) -> Path:
@@ -67,17 +67,16 @@ def _is_repo_config(path: Path) -> bool:
         return False
 
 
-def _compile_universe(config_dir: Path | str, *, primary_level: str) -> CompiledUniverse:
+def _compile_universe(config_dir: Path | str) -> CompiledUniverse:
     path = _resolve_config_path(config_dir)
     cacheable = _is_repo_config(path)
-    cache_key = (path, primary_level)
 
-    if cacheable and cache_key in _UNIVERSE_CACHE:
-        return _UNIVERSE_CACHE[cache_key]
+    if cacheable and path in _UNIVERSE_CACHE:
+        return _UNIVERSE_CACHE[path]
 
-    compiled = _COMPILER.compile(path, primary_level=primary_level)
+    compiled = _COMPILER.compile(path)
     if cacheable:
-        _UNIVERSE_CACHE[cache_key] = compiled
+        _UNIVERSE_CACHE[path] = compiled
     return compiled
 
 
@@ -243,7 +242,7 @@ def make_vectorized_env_from_pack(
 ) -> VectorizedHamletEnv:
     """Instantiate VectorizedHamletEnv from a compiled config pack."""
 
-    universe = _compile_universe(config_dir, primary_level=level_name)
+    universe = _compile_universe(config_dir)
     roster = WorldRosterDeclaration(tuple(f"builder-world-{i}" for i in range(num_agents)))
     return VectorizedHamletEnv.from_universe(
         universe,

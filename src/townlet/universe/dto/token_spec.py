@@ -1371,7 +1371,7 @@ def self_capacity() -> int:
 
 
 def affordance_capacity(*, affordance_count: int) -> int:
-    """Count of affordance instances — the runtime count from `metadata.affordance_count`
+    """Count of affordance instances — the runtime count from `level_summary(name).affordance_count`
     (affordances.yaml), the only authority for affordance-scope rows."""
     if affordance_count < 0:
         raise ValueError("affordance_count must be >= 0")

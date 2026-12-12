@@ -108,7 +108,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     curriculum = _yaml(pack / "levels" / LEVEL / "curriculum.yaml")
     curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
     _dump(pack / "levels" / LEVEL / "curriculum.yaml", curriculum)
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _snapshot(env, world: int, obs: torch.Tensor, rewards: torch.Tensor) -> dict[str, Any]:

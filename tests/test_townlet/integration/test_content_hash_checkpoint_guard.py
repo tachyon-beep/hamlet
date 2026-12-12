@@ -59,8 +59,8 @@ def _edit(pack: Path, level: str, filename: str, mutator: Callable[[dict], None]
     path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _affordance(data: dict, name: str) -> dict:
@@ -74,10 +74,10 @@ def _affordance(data: dict, name: str) -> dict:
 _PRE_EXISTING = ("vfs_hash", "observation_schema_hash", "transition_graph_hash", "action_schema_hash")
 
 
-def _preexisting_hash_witness(base: CompiledUniverse, mutated: CompiledUniverse, movers: frozenset[str]) -> None:
+def _preexisting_hash_witness(base: CompiledUniverse, mutated: CompiledUniverse, level: str, movers: frozenset[str]) -> None:
     assert movers <= frozenset(_PRE_EXISTING)
-    base_level = base.get_level(base.metadata.primary_level)
-    mutated_level = mutated.get_level(mutated.metadata.primary_level)
+    base_level = base.get_level(level)
+    mutated_level = mutated.get_level(level)
     for field in _PRE_EXISTING:
         if field in movers:
             assert getattr(base_level, field) != getattr(mutated_level, field), f"{field} did not move"
@@ -102,8 +102,8 @@ def _six_legs(
     if arena_mutator is not None:
         _edit(mut_pack, level, "arena.yaml", arena_mutator)
 
-    base = _compile(base_pack, level)
-    mutated = _compile(mut_pack, level)
+    base = _compile(base_pack)
+    mutated = _compile(mut_pack)
     base_level = base.get_level(level)
     mutated_level = mutated.get_level(level)
 
@@ -115,7 +115,7 @@ def _six_legs(
         runtime_leg(base_env, mut_env)
 
     # LEG 2 — pre-existing identity witness. Pin every older mover and non-mover.
-    _preexisting_hash_witness(base, mutated, preexisting_movers)
+    _preexisting_hash_witness(base, mutated, level, preexisting_movers)
 
     # LEG 3 — mover. The target hash does move.
     assert base_level.family_hashes[hash_field] is not None, f"{hash_field} is not stamped at all"
@@ -123,15 +123,15 @@ def _six_legs(
 
     # LEG 4 — stamp. It reaches the checkpoint.
     checkpoint: dict = {}
-    attach_universe_metadata(checkpoint, base)
+    attach_universe_metadata(checkpoint, base, level)
     assert checkpoint[hash_field] == base_level.family_hashes[hash_field]
 
     # LEG 5 — negative control. An unedited pack still resumes.
-    assert_checkpoint_dimensions(checkpoint, base)
+    assert_checkpoint_dimensions(checkpoint, base, level)
 
     # LEG 6 — guard. The edited universe is rejected, and the message names the field.
     with pytest.raises(ValueError, match=f"{hash_field} mismatch"):
-        assert_checkpoint_dimensions(checkpoint, mutated)
+        assert_checkpoint_dimensions(checkpoint, mutated, level)
 
     return base, mutated
 
@@ -245,12 +245,12 @@ def test_global_vision_radius_edit_refuses_instead_of_moving_curriculum_hash(tmp
     that changes nothing at runtime would still move the resume-gating `curriculum_hash`.
     """
     pack = _pack(tmp_path)
-    level = _compile(pack, L1).get_level(L1)
+    level = _compile(pack).get_level(L1)
     assert level.curriculum.curriculum.active_vision == "global", "fixture drifted: L1 is not a global-vision level"
 
     _edit(pack, L1, "curriculum.yaml", lambda d: d["curriculum"].__setitem__("vision_range", 0.25))
     with pytest.raises(CompilationError, match=r"vision_range must be null when active_vision=global.*vision_range: null"):
-        _compile(pack, L1)
+        _compile(pack)
 
 
 def test_target_sync_cadence_moves_learner_hash_not_brain_hash(tmp_path: Path) -> None:
@@ -262,15 +262,15 @@ def test_target_sync_cadence_moves_learner_hash_not_brain_hash(tmp_path: Path) -
     data["learner"]["algorithm"]["target_sync_updates"] += 1
     path.write_text(yaml.safe_dump(data, sort_keys=False))
 
-    base = _compile(base_pack, L0)
-    mutated = _compile(mut_pack, L0)
-    assert base.brain_hash == identity(base.brain) == mutated.brain_hash
+    base = _compile(base_pack)
+    mutated = _compile(mut_pack)
+    assert base.get_level(L0).brain_hash == identity(base.get_level(L0).brain) == mutated.get_level(L0).brain_hash
     assert base.get_level(L0).learner_hash != mutated.get_level(L0).learner_hash
 
     checkpoint: dict = {}
-    attach_universe_metadata(checkpoint, base)
+    attach_universe_metadata(checkpoint, base, L0)
     with pytest.raises(ValueError, match="learner_hash"):
-        assert_checkpoint_dimensions(checkpoint, mutated)
+        assert_checkpoint_dimensions(checkpoint, mutated, L0)
 
 
 def test_episode_time_limit_edit_is_caught(tmp_path: Path) -> None:
@@ -289,7 +289,7 @@ def test_optimizer_learning_rate_edit_is_caught(tmp_path: Path) -> None:
         data["learner"]["optimizer"]["learning_rate"] *= 2
 
     base, edited = _six_legs(tmp_path, L1, "learner.yaml", increase_rate, "learner_hash", frozenset(), None)
-    assert base.brain_hash == edited.brain_hash
+    assert base.get_level(L1).brain_hash == edited.get_level(L1).brain_hash
     assert edited.get_level(L1).learner.optimizer.learning_rate == 2 * base.get_level(L1).learner.optimizer.learning_rate
 
 
@@ -300,7 +300,7 @@ def test_authored_run_horizon_edit_is_caught(tmp_path: Path) -> None:
     _six_legs(tmp_path, L1, "run.yaml", extend_horizon, "run_hash", frozenset(), None)
 
 
-def test_cross_level_resume_is_rejected_by_primary_level(tmp_path: Path) -> None:
+def test_cross_level_resume_is_rejected_by_level_name(tmp_path: Path) -> None:
     """Even where the registered gates collide, level selection is independent."""
     pack = _pack(tmp_path)
     sibling = "L1_sibling"
@@ -310,21 +310,20 @@ def test_cross_level_resume_is_rejected_by_primary_level(tmp_path: Path) -> None
     run = yaml.safe_load(run_path.read_text())
     run["run"]["envelope"]["output_subdir"] = sibling
     run_path.write_text(yaml.safe_dump(run, sort_keys=False))
-    a = _compile(pack, L1)
-    b = _compile(pack, sibling)
-    a_level = a.get_level(L1)
-    b_level = b.get_level(sibling)
+    universe = _compile(pack)
+    a_level = universe.get_level(L1)
+    b_level = universe.get_level(sibling)
 
     assert a_level.run.envelope.output_subdir != b_level.run.envelope.output_subdir
-    assert a.resume_hash_for_level(L1) == b.resume_hash_for_level(sibling)
+    assert universe.resume_hash_for_level(L1) == universe.resume_hash_for_level(sibling)
     assert a_level.vfs_hash == b_level.vfs_hash
 
     checkpoint: dict = {"version": CHECKPOINT_FORMAT_VERSION, "episode": 1}
-    attach_universe_metadata(checkpoint, a)
+    attach_universe_metadata(checkpoint, universe, L1)
 
     # The honest resume is accepted...
-    assert assert_checkpoint_identity(checkpoint, a) is True
+    assert assert_checkpoint_identity(checkpoint, universe, L1) is True
 
     # ...and the cross-level resume is rejected, by the ONE check that can see it.
-    with pytest.raises(ValueError, match="primary_level"):
-        assert_checkpoint_identity(checkpoint, b)
+    with pytest.raises(ValueError, match=f"Checkpoint level mismatch: checkpoint={L1}, selected={sibling}"):
+        assert_checkpoint_identity(checkpoint, universe, sibling)

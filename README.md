@@ -57,15 +57,13 @@ uv sync --all-extras --locked
 ### Check and compile a pack
 
 ```bash
-# Compile every level and report errors, without writing a cache
-uv run python -m townlet.universe validate configs/default_curriculum \
-    --primary-level L1_full_observability
+# Compile every level and report errors, one row per level, without writing a cache
+uv run python -m townlet.universe validate configs/default_curriculum
 
-# Compile and cache the artifact, then summarize it (add --format json for the full layout)
-uv run python -m townlet.universe compile configs/default_curriculum \
-    --primary-level L1_full_observability
-uv run python -m townlet.universe inspect configs/default_curriculum \
-    --primary-level L1_full_observability
+# Compile and cache the pack's one artifact, then summarize it (add --level <name> for one
+# level's token layout, --format json for the full layout)
+uv run python -m townlet.universe compile configs/default_curriculum
+uv run python -m townlet.universe inspect configs/default_curriculum
 
 # Step sampled worlds and report actions that are never legal, actions with identical
 # outcomes, terminals that never fire, states with no legal action, and rules, variables
@@ -86,8 +84,7 @@ pack. Do not copy them from documentation. Ask the artifact:
 from pathlib import Path
 from townlet.universe.compiler import UniverseCompiler
 
-universe = UniverseCompiler().compile(Path("configs/default_curriculum"),
-                                      primary_level="L1_full_observability")
+universe = UniverseCompiler().compile(Path("configs/default_curriculum"))  # every level
 level = universe.get_level("L1_full_observability")
 spec = level.token_spec
 print(spec.total_dims)               # width of the flat observation
@@ -193,8 +190,8 @@ configs/default_curriculum/
 | Capability | Status | What it does |
 | --- | --- | --- |
 | `validate`, `compile`, `inspect` | Shipped | Discover, check and compile a pack; cache and summarize the artifact. CI runs `validate` over every shipped pack. |
+| One artifact per pack | Shipped | A pack compiles once, to one artifact that serves every level; the cache is `.compiled/universe-<provenance>.msgpack`. Consumers name the level they run. |
 | `check` | Shipped | Sample worlds and report never-legal actions, indistinguishable actions, never-fired terminals and dead ends. Sampling only. |
-| One artifact per pack | Intended | Today `compile` needs an explicit `--primary-level` and caches one artifact per level. |
 
 ### Space
 
@@ -353,7 +350,6 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 
 | Capability | The gap |
 | --- | --- |
-| One artifact per pack | `compile` needs an explicit primary level; artifacts are cached per level. |
 | Several agents per world, and communication | Not declarable; a batch is N independent single-agent worlds. |
 | Brain action filters and decision trace | No filter or trace exists; a brain is a network and a learner. |
 | Learner reward transform | Not built: clipping or running reward-scale normalisation, declared on the learner and applied where training targets are built, so the logged reward stays the authored one. The old drive `composition` block did a fixed form of this in the wrong place and is gone. |

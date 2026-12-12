@@ -21,7 +21,7 @@ from tests.test_townlet.helpers.manual_episode import start_vector_action_episod
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
-PRIMARY_LEVEL = "L0_test"
+LEVEL_NAME = "L0_test"
 
 OCCUPIED_BY_VARIABLE = {
     "readable_by": ["engine", "agent"],
@@ -68,7 +68,7 @@ def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP"
     }
     actions["actions"]["custom_actions"].append(action)
     actions_path.write_text(yaml.safe_dump(actions))
-    curriculum_path = pack / "levels" / PRIMARY_LEVEL / "curriculum.yaml"
+    curriculum_path = pack / "levels" / LEVEL_NAME / "curriculum.yaml"
     curriculum = yaml.safe_load(curriculum_path.read_text())
     curriculum["curriculum"]["enabled_actions"]["custom"].append("CLAIM_BED")
     curriculum_path.write_text(yaml.safe_dump(curriculum))
@@ -79,10 +79,10 @@ def test_claim_action_compiles_into_schedule_with_affordance_row(temp_config_pac
     program with its source affordance resolved to a registry row index."""
     _declare_claim_action(temp_config_pack)
 
-    universe = UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
-    level = universe.get_level(PRIMARY_LEVEL)
+    universe = UniverseCompiler().compile(temp_config_pack, use_cache=False)
+    level = universe.get_level(LEVEL_NAME)
 
-    sleep_index = universe.metadata.affordance_id_to_index["SLEEP"]
+    sleep_index = universe.level_summary(LEVEL_NAME).affordance_id_to_index["SLEEP"]
     claim_writes = [w for w in level.transition_schedule.action_write_program.writes if w.action_name == "CLAIM_BED"]
     assert len(claim_writes) == 1
     write = claim_writes[0]
@@ -97,15 +97,15 @@ def test_each_world_claims_its_own_bed(temp_config_pack: Path) -> None:
     neither claim reaches the other world, and no other affordance row moves."""
     _declare_claim_action(temp_config_pack)
 
-    universe = UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
-    env, step = start_vector_action_episode(universe, level=PRIMARY_LEVEL, worlds=("a", "b"))
+    universe = UniverseCompiler().compile(temp_config_pack, use_cache=False)
+    env, step = start_vector_action_episode(universe, level=LEVEL_NAME, worlds=("a", "b"))
 
-    claim_id = universe.get_level(PRIMARY_LEVEL).runtime_action_space.action_ids["CLAIM_BED"]
+    claim_id = universe.get_level(LEVEL_NAME).runtime_action_space.action_ids["CLAIM_BED"]
     step(torch.tensor([claim_id, claim_id]))
 
     occupied = env.vfs_registry.get("occupied_by", reader="engine")
-    sleep_index = universe.metadata.affordance_id_to_index["SLEEP"]
-    assert occupied.shape == (2, universe.metadata.affordance_count)
+    sleep_index = universe.level_summary(LEVEL_NAME).affordance_id_to_index["SLEEP"]
+    assert occupied.shape == (2, universe.level_summary(LEVEL_NAME).affordance_count)
     assert occupied[:, sleep_index].tolist() == [0.0, 1.0]
     others = [index for index in range(occupied.shape[1]) if index != sleep_index]
     assert bool((occupied[:, others] == -1.0).all())
@@ -115,7 +115,7 @@ def test_unknown_source_affordance_fails_at_compile(temp_config_pack: Path) -> N
     _declare_claim_action(temp_config_pack, source_affordance="NO_SUCH_AFFORDANCE")
 
     with pytest.raises((CompilationError, ValueError)) as excinfo:
-        UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
+        UniverseCompiler().compile(temp_config_pack, use_cache=False)
     assert "NO_SUCH_AFFORDANCE" in str(excinfo.value)
 
 
@@ -125,7 +125,7 @@ def test_claim_write_without_source_affordance_fails_at_compile(temp_config_pack
     _declare_claim_action(temp_config_pack, source_affordance=None)
 
     with pytest.raises((CompilationError, ValueError)) as excinfo:
-        UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
+        UniverseCompiler().compile(temp_config_pack, use_cache=False)
     assert "source_affordance" in str(excinfo.value)
 
 
@@ -133,5 +133,5 @@ def test_write_targeting_unknown_variable_fails_at_compile(temp_config_pack: Pat
     _declare_claim_action(temp_config_pack, variable_id="no_such_variable")
 
     with pytest.raises((CompilationError, ValueError)) as excinfo:
-        UniverseCompiler().compile(temp_config_pack, primary_level=PRIMARY_LEVEL, use_cache=False)
+        UniverseCompiler().compile(temp_config_pack, use_cache=False)
     assert "no_such_variable" in str(excinfo.value)

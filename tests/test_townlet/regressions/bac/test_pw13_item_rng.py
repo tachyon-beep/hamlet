@@ -12,7 +12,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 def test_item_positions_and_future_draws_follow_world_identity() -> None:
     level = "L0_demo"
-    universe = UniverseCompiler().compile(Path("configs/reference/model_pack"), primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/reference/model_pack"), use_cache=False)
     roster = WorldRosterDeclaration(("peer", "target", "other"))
 
     def capture(ids: tuple[str, ...], seed: int, ambient: int):

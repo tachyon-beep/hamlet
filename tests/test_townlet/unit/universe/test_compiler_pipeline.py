@@ -38,17 +38,10 @@ def test_stage3_resolves_invalid_affordance_reference(tmp_path: Path) -> None:
 
     compiler = UniverseCompiler()
     with pytest.raises(CompilationError) as excinfo:
-        compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
+        compiler.compile(config_dir, use_cache=False)
 
     assert "Stage 5: Resolve references" in str(excinfo.value)
     assert "ghost_item" in str(excinfo.value)
-
-
-def test_compile_requires_explicit_primary_level(tmp_path: Path) -> None:
-    config_dir = _copy_experiment(tmp_path)
-
-    with pytest.raises(ValueError, match="requires an explicit primary_level"):
-        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_compile_rejects_level_directory_input(tmp_path: Path) -> None:
@@ -56,4 +49,4 @@ def test_compile_rejects_level_directory_input(tmp_path: Path) -> None:
     level_dir = config_dir / "levels" / "L0_test"
 
     with pytest.raises(CompilationError, match="Cannot validate level directory directly"):
-        UniverseCompiler().compile(level_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(level_dir, use_cache=False)

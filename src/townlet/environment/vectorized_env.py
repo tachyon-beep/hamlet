@@ -401,7 +401,7 @@ class VectorizedHamletEnv:
         self.device = torch_device
         self._action_executor = ActionExecutor(self)
         self._reward_calculator = RewardCalculator(self)
-        self.metadata = self.universe.metadata_for_level(level_name)
+        self.metadata = self.universe.level_summary(level_name)
 
         curriculum = level.curriculum.curriculum
         self.partial_observability = curriculum.active_vision != "global"
@@ -426,7 +426,7 @@ class VectorizedHamletEnv:
             # Temporal inactive: allow day_length to be null; use metadata ticks_per_day (may be 0) when absent.
             inactive_day_length = level.curriculum.curriculum.day_length
             if inactive_day_length is None:
-                self.day_length = getattr(self.metadata, "ticks_per_day", 0) or 0
+                self.day_length = self.metadata.ticks_per_day
             else:
                 self.day_length = inactive_day_length
 
@@ -463,7 +463,7 @@ class VectorizedHamletEnv:
         # The compiled token artifact IS the observation ABI (unit-3 Task-10 cut).
         # Layout is stable across curriculum levels, while level-authored meter and
         # affordance parameters can change compiled static identity. The encoder must
-        # therefore consume this selected level's spec, never the primary-level alias.
+        # therefore consume this selected level's spec.
         self.token_spec = level.token_spec
 
         # Serialization width of the compiled token observation.

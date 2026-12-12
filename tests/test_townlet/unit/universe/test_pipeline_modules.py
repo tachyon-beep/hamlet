@@ -14,7 +14,7 @@ from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 from townlet.universe.loaders.v21 import load_v21_configs
 from townlet.universe.validation.references import build_symbol_table, resolve_references
-from townlet.universe.validation.semantics import select_primary_level, validate_v21_semantics
+from townlet.universe.validation.semantics import validate_v21_semantics
 
 
 def _copy_experiment(tmp_path: Path) -> Path:
@@ -73,18 +73,13 @@ def test_discovery_rejects_level_directory_directly(tmp_path: Path) -> None:
     assert any(issue.code == ErrorCode.SCOPING_LEVEL_DIRECTORY for issue in caught.value.issues)
 
 
-def test_select_primary_level_rejects_unknown_level() -> None:
-    levels = {"L0_test": object()}
+def test_get_level_rejects_unknown_level(tmp_path: Path) -> None:
+    compiled = UniverseCompiler().compile(_copy_experiment(tmp_path), use_cache=False)
 
-    with pytest.raises(ValueError, match="Primary level 'missing' not found"):
-        select_primary_level(levels, "missing")
-
-
-def test_select_primary_level_requires_explicit_level() -> None:
-    levels = {"L0_test": object()}
-
-    with pytest.raises(ValueError, match="explicit primary_level"):
-        select_primary_level(levels, None)
+    with pytest.raises(ValueError, match="Level 'missing' not found"):
+        compiled.get_level("missing")
+    with pytest.raises(ValueError, match="Level 'missing' not found"):
+        compiled.level_summary("missing")
 
 
 @pytest.mark.parametrize(("key", "value"), [("costs", {"energy": 1.0}), ("enabled_by_default", False)])
@@ -111,7 +106,7 @@ def test_level_rules_reject_duplicate_rule(tmp_path: Path) -> None:
     rules_path.write_text(yaml.safe_dump(rules_doc, sort_keys=False))
 
     with pytest.raises(CompilationError, match="Duplicate.*rule"):
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_level_rules_need_no_pack_declaration(tmp_path: Path) -> None:
@@ -122,7 +117,7 @@ def test_level_rules_need_no_pack_declaration(tmp_path: Path) -> None:
     doc["rules"]["rules"] = []
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
-    UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+    UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_a_rule_writing_an_undeclared_variable_refuses_at_its_line(tmp_path: Path) -> None:
@@ -136,7 +131,7 @@ def test_a_rule_writing_an_undeclared_variable_refuses_at_its_line(tmp_path: Pat
     rules_path.write_text(yaml.safe_dump(rules_doc, sort_keys=False))
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
     (issue,) = [issue for issue in caught.value.issues if issue.code == "UAC-STATIC-WRITE"]
     assert "'ghost' names no variable" in issue.message
     assert issue.location is not None and issue.location.startswith(f"{rules_path}:")
@@ -164,7 +159,7 @@ def test_validate_v21_semantics_rejects_affordance_interaction_with_unknown_mete
 
     # A write target is a variable: the one namespace refuses an unknown one at reference resolution.
     with pytest.raises(CompilationError, match="'bogus_meter' names no variable"):
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_validate_v21_semantics_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:

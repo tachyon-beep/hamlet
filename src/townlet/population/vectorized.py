@@ -3526,8 +3526,8 @@ class VectorizedPopulation(PopulationManager):
         if self._failed_step or self._owned_reset_pending or self._pending_batch_commit is not None or self._vector_steps:
             raise ValueError("Unfinished or failed population work cannot transfer")
         universe = self.env.universe
-        if self.env.level_name != universe.metadata.primary_level or self.brain_config != universe.brain:
-            raise ValueError("Receiving level or brain differs from the compiled transfer identity")
+        if self.brain_config != universe.get_level(self.env.level_name).brain:
+            raise ValueError("Receiving brain differs from the compiled transfer identity")
         bank = self.exploration.checkpoint_state()["bank"]
         policy = universe.exploration_policy_for_level(self.env.level_name)
         if bank["policy"] != policy.to_dict():
@@ -3538,7 +3538,7 @@ class VectorizedPopulation(PopulationManager):
         self._step_active = True
         try:
             with self._native_device_scope({}) as devices:
-                staged = prepare_transfer(source, universe, self.q_network, parameter_policy=parameter_policy)
+                staged = prepare_transfer(source, universe, self.env.level_name, self.q_network, parameter_policy=parameter_policy)
                 incoming = dict(staged.online.named_parameters())
                 copies = []
                 for network in (self.q_network, self.target_network):

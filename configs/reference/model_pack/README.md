@@ -25,5 +25,5 @@ Layout:
 How to validate:
 
 ```
-uv run python -m townlet.universe validate configs/reference/model_pack --primary-level L0_demo
+uv run python -m townlet.universe validate configs/reference/model_pack
 ```

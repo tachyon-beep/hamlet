@@ -64,5 +64,5 @@ def test_preflight_path_refusals_have_source_and_code(tmp_path: Path, exists: bo
     if exists:
         origin.write_text("file, not a pack directory")
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(origin, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(origin, use_cache=False)
     assert all(issue.code == "CONFIG_PATH_INVALID" and issue.location == f"{origin}:1" for issue in caught.value.issues)

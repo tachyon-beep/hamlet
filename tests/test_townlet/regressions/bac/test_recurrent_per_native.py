@@ -158,9 +158,9 @@ def current_transport(tmp_path_factory):
     learner["replay"].update(batch_size=2, min_size=2)
     with_priority(learner, alpha=0.6, beta=0.4, annealing=True, sampling_mode="independent_with_replacement")
     write_level_documents(level_dir, documents)
-    compiled = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
     worlds = ("left", "right")
-    source = build_compiled_parent(compiled, worlds)
+    source = build_compiled_parent(compiled, worlds, level_name=level)
     for batch in range(2):
         source.enter(batch=batch)
         for _ in range(3):
@@ -179,7 +179,7 @@ def test_recurrent_priority_checkpoint_relocates_and_resaves(current_transport, 
     incoming = initial
     for label in ("first", "second"):
         transport = _relocate(incoming, tmp_path, label)
-        receiver = build_compiled_parent(compiled, worlds)
+        receiver = build_compiled_parent(compiled, worlds, level_name="L0_0_minimal")
         receiver.restore_completed(transport)
         incoming = receiver.completed_transport()
         _exact(incoming["population_state"], initial["population_state"])
@@ -253,7 +253,7 @@ def test_native_malformed_priority_refuses_before_learned_mutation(current_trans
     compiled, worlds, original = current_transport
     incoming = copy.deepcopy(original)
     diagnostic = _corrupt(incoming["population_state"], defect)
-    receiver = build_compiled_parent(compiled, worlds)
+    receiver = build_compiled_parent(compiled, worlds, level_name="L0_0_minimal")
     before = copy.deepcopy(receiver.population.get_checkpoint_state())
     incoming_before = copy.deepcopy(incoming)
     with pytest.raises(ValueError, match=diagnostic):
@@ -279,7 +279,7 @@ def test_incompatible_native_replay_refuses_atomically(current_transport, change
         replay["format_version"] = SEQUENTIAL_REPLAY_BUFFER_FORMAT_VERSION
     else:
         replay["format_version"] = 7
-    receiver = build_compiled_parent(compiled, worlds)
+    receiver = build_compiled_parent(compiled, worlds, level_name="L0_0_minimal")
     before = copy.deepcopy(receiver.population.get_checkpoint_state())
     incoming_before = copy.deepcopy(incoming)
     with pytest.raises(ValueError, match="version|priorit|origin|alpha|sequential|replay|capacity|dimension"):

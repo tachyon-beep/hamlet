@@ -81,7 +81,7 @@ def _when_location(pack: Path) -> str:
 
 
 def _apples_after_reset(pack: Path) -> int:
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard",))
     return sum(1 for item in env.item_manager.items_in_world(0) if item.item_type == "apple")
 
@@ -107,7 +107,7 @@ SEASON = _global("season", initial=1.0)
 def test_unserved_read_refuses_at_compile_with_file_line(tmp_path, when, extra, temporal, needle):
     pack = _pack(tmp_path, when, extra, temporal=temporal)
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(pack, primary_level=LEVEL)
+        UniverseCompiler().compile(pack)
     (issue,) = excinfo.value.issues
     assert issue.code == ErrorCode.ITEM_SPAWN_CONDITION
     assert issue.location == _when_location(pack)
@@ -118,7 +118,7 @@ def test_unserved_read_refuses_at_compile_with_file_line(tmp_path, when, extra, 
 def test_non_bool_predicate_refuses_with_file_line(tmp_path):
     pack = _pack(tmp_path, "season + 1.0", (SEASON,))
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(pack, primary_level=LEVEL)
+        UniverseCompiler().compile(pack)
     (issue,) = excinfo.value.issues
     assert issue.code == ErrorCode.ITEM_SPAWN_CONDITION
     assert issue.location == _when_location(pack)
@@ -149,7 +149,7 @@ def test_spawn_predicate_reads_expression_value_evaluated_at_reset(tmp_path):
 def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
     """Every spelling the compiler admits resolves in the runtime context, and the context serves nothing else."""
     pack = _pack(tmp_path, "season > 0.5", (SEASON,))
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
 
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(pack))
@@ -171,7 +171,7 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
 def test_agent_scope_read_decides_per_world(tmp_path):
     """S1: each world's spawn follows its own agent's value; there is no all-worlds reduction."""
     pack = _pack(tmp_path, "energy > 0.5")
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard", "grove"))
     rule = next(rule for rule in env.level.spawn_program.items if rule.item_type == "apple")
     live = torch.ones(2, dtype=torch.bool)
@@ -185,7 +185,7 @@ def test_a_done_worlds_marked_predicate_does_not_stop_a_live_worlds_respawn(tmp_
     """S1: world 0 is done and its frozen energy puts `1.0 / energy` outside the domain;
     world 1 is live and due a respawn. Only a live world's marked value raises."""
     pack = _pack(tmp_path, "1.0 / energy > 0.5")
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    universe = UniverseCompiler().compile(pack)
     env, _ = start_vector_action_episode(universe, level=LEVEL, worlds=("done", "live"))
     manager = env.item_manager
     env.vfs_registry.set("energy", torch.tensor([0.0, 0.9]), writer="engine")
@@ -214,7 +214,7 @@ def test_rejected_initial_spawn_retries_on_its_declared_period(tmp_path):
             rule["schedule"] = {"type": "periodic", "period": 5}
     items_path.write_text(yaml.safe_dump({"items_appearance": items}, sort_keys=False))
 
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    universe = UniverseCompiler().compile(pack)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("orchard",))
     wait = next(i for i, action in enumerate(env.action_space.actions) if action.name == "WAIT")
     apples_by_tick = {0: sum(1 for item in env.item_manager.items_in_world(0) if item.item_type == "apple")}

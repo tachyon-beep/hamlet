@@ -41,7 +41,7 @@ def authored_pack(tmp_path: Path) -> Path:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 @pytest.mark.parametrize(

@@ -145,7 +145,8 @@ SINGLETON = None
 class HashContext:
     shared: Mapping[str, Expr]
     level: Mapping[str, Expr]
-    level_name: str
+    #: The level being hashed; None for pack-scope families, whose operands carry no level prefix.
+    level_name: str | None
     #: The level's lowered rule program: the ``rules`` identity (None outside a level).
     rule_program: VTCTransitionRuleProgram | None
 
@@ -203,6 +204,7 @@ class Family[M: BaseModel]:
             return None
         scoped = f"{self.key}:"
         if level:
+            assert ctx.level_name is not None, f"level-scope {self.key} identity needs its level"
             scoped = f"levels/{ctx.level_name}/{scoped}"
         operands = {key: expr for key, expr in chain(ctx.shared.items(), ctx.level.items()) if key.startswith(scoped)}
         projected: object = value
@@ -566,21 +568,14 @@ def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
     return _scope_hashes(values, ctx, level=True)
 
 
-def pack_hashes(pack: FamilyValues, primary: FamilyHashes, ctx: HashContext) -> FamilyHashes:
-    hashes = _scope_hashes(pack, ctx, level=False)
-    for family in scoped_families(False):
-        if family.identity is not Role.NONE and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
-            key = family.hash_field(True)
-            hashes[key] = primary[key]
-    return hashes
+def pack_hashes(pack: FamilyValues, ctx: HashContext) -> FamilyHashes:
+    return _scope_hashes(pack, ctx, level=False)
 
 
 def artifact_hash_fields(level: bool) -> Iterable[tuple[str, Family[Any]]]:
     for family in scoped_families(level):
         if family.identity is not Role.NONE:
             yield family.hash_field(level), family
-            if not level and family.scope is Scope.PACK_REPLACEABLE_PER_LEVEL:
-                yield family.hash_field(True), family
 
 
 def replacement_field(family: Family[Any]) -> str:
@@ -654,7 +649,7 @@ def decode_families(
                 replacements.add(family.key)
     for key, family in artifact_hash_fields(level):
         digest = payload[key]
-        required = family.required and (level or family.scope is Scope.PACK or key == family.hash_field(True))
+        required = family.required and (level or family.scope is Scope.PACK)
         if not isinstance(digest, str) and (digest is not None or required):
             raise ValueError(f"{field_name}.{key}: expected a declaration hash")
         hashes[key] = digest

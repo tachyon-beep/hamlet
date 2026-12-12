@@ -75,7 +75,7 @@ def pack_at(tmp_path, spec, dim=2, preset="gaming"):
 
 
 def session(pack):
-    u = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    u = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(u, level=LEVEL, worlds=("actor", "peer"))
 
 
@@ -344,7 +344,7 @@ def test_gridnd_rejects_level_with_only_singleton_axis_moves(tmp_path, mode):
     with edit(pack / f"levels/{LEVEL}/curriculum.yaml") as doc:
         doc["curriculum"]["enabled_actions"] = {"custom": ["DIM3_NEG", "DIM3_POS"]}
     with pytest.raises(CompilationError, match="Spawn zone: null is not connected"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 @pytest.mark.parametrize("mode", ["clamp", "wrap", "bounce"])

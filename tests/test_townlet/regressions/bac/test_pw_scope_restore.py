@@ -182,7 +182,7 @@ class RecordedIssuer:
 
 @pytest.fixture(scope="module")
 def compiled():
-    result = UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    result = UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
     assert result.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
     return result
 

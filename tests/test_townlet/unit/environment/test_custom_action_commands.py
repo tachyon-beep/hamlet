@@ -112,7 +112,7 @@ def _pack(
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _run(universe: CompiledUniverse, plan: list[list[str]]):
@@ -241,8 +241,8 @@ def test_every_site_reads_the_admission_table(tmp_path: Path, site: str) -> None
 
 def test_a_custom_actions_list_compiles_into_a_reloaded_artifact(tmp_path: Path) -> None:
     pack = _pack(tmp_path, EAT_AN_APPLE)
-    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=True)
-    reloaded = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=True)
+    compiled = UniverseCompiler().compile(pack, use_cache=True)
+    reloaded = UniverseCompiler().compile(pack, use_cache=True)
     assert compiled.get_level(LEVEL).interactions.custom_actions == reloaded.get_level(LEVEL).interactions.custom_actions
     assert len(reloaded.get_level(LEVEL).interactions.custom_actions["EAT"]) == 2
     env = _run(reloaded, [["EAT", "WAIT"]])

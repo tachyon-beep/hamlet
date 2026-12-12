@@ -42,8 +42,8 @@ def source_and_fixture_preflight(tmp_path_factory):
     assert "learner" in _read(original / "learner.yaml")
     pack = tmp_path_factory.mktemp("numerics-preflight") / "pack"
     shutil.copytree(original, pack)
-    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    assert compiled.brain.encoder.type == "flat_mlp"
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    assert compiled.get_level(LEVEL).brain.encoder.type == "flat_mlp"
     learner_dto(pack / "levels" / LEVEL)
 
 
@@ -55,7 +55,7 @@ def pack(tmp_path):
 
 
 def _compile(pack):
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _learner(pack):
@@ -201,7 +201,7 @@ def test_level_brain_remains_complete_replacement(pack):
     data["head"] = _dueling_head()
     data["description"] = "complete level replacement"
     _write(pack / "levels" / LEVEL / "brain.yaml", {"brain": data})
-    brain = _compile(pack).brain
+    brain = _compile(pack).get_level(LEVEL).brain
     assert brain.description == "complete level replacement"
     assert brain.head.type == "dueling_q"
 

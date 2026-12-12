@@ -398,7 +398,7 @@ def test_build_agent_telemetry_payload_uses_episode_index(live_server: LiveInfer
 
 def _compile_for(server: LiveInferenceServer, level: str = "L0_test") -> None:
     server.level_name = level
-    server.compiled_universe = server.compiler.compile(server.config_dir, primary_level=level, use_cache=False)
+    server.compiled_universe = server.compiler.compile(server.config_dir, use_cache=False)
 
 
 def test_observer_metadata_carries_declared_bounds_and_no_presentation_by_default(live_server: LiveInferenceServer) -> None:

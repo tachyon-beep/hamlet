@@ -44,7 +44,7 @@ LEVEL_TEMPLATE_SRC = CONFIGS_DIR / "test" / "model_config" / "levels" / "L0_test
 TEMPLATE_CURIOSITY_SCOPE = "per_world"
 
 # Single-level test packs use this level name (matches experiment.yaml in the skeleton).
-PRIMARY_LEVEL_NAME = "L0_test"
+TEST_LEVEL_NAME = "L0_test"
 
 
 def _copy_top_level_files(dest_dir: Path) -> None:
@@ -88,9 +88,9 @@ def write_level_documents(level_dir: Path, documents: dict) -> None:
         (level_dir / f"{family}.yaml").write_text(yaml.safe_dump({family: payload}, sort_keys=False))
 
 
-def _get_primary_level_dir(config_dir: Path) -> Path:
-    """Resolve the primary level directory of a pack built by ``prepare_config_dir``."""
-    return config_dir / "levels" / PRIMARY_LEVEL_NAME
+def _get_level_dir(config_dir: Path) -> Path:
+    """Resolve the level directory of a single-level pack built by ``prepare_config_dir``."""
+    return config_dir / "levels" / TEST_LEVEL_NAME
 
 
 def prepare_config_dir(tmp_path: Path, modifier: Callable[[dict], None] | None = None, name: str = "config") -> Path:
@@ -100,7 +100,7 @@ def prepare_config_dir(tmp_path: Path, modifier: Callable[[dict], None] | None =
 
     _copy_top_level_files(config_dir)
 
-    level_dir = config_dir / "levels" / PRIMARY_LEVEL_NAME
+    level_dir = config_dir / "levels" / TEST_LEVEL_NAME
     _copy_level_support_files(level_dir)
 
     if modifier is not None:
@@ -135,8 +135,8 @@ def mutate_stratum_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> No
 
 
 def mutate_curriculum_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
-    """Load the primary level's curriculum.yaml, apply mutator, and write back."""
-    level_dir = _get_primary_level_dir(config_dir)
+    """Load the test level's curriculum.yaml, apply mutator, and write back."""
+    level_dir = _get_level_dir(config_dir)
     curriculum_yaml = level_dir / "curriculum.yaml"
     data = yaml.safe_load(curriculum_yaml.read_text())
     mutator(data)
@@ -180,8 +180,8 @@ def use_fixed_survival_arena(level_dir: Path) -> None:
 
 
 def mutate_drive_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
-    """Load the primary level's drive.yaml, apply mutator, and write back."""
-    level_dir = _get_primary_level_dir(config_dir)
+    """Load the test level's drive.yaml, apply mutator, and write back."""
+    level_dir = _get_level_dir(config_dir)
     drive_yaml = level_dir / "drive.yaml"
     data = yaml.safe_load(drive_yaml.read_text())
     mutator(data)
@@ -211,13 +211,13 @@ def mutate_affordances_yaml(
     """Load a level's affordances.yaml, apply mutator, and write back.
 
     `level_name` selects the level in a multi-level pack; it defaults to the
-    primary level, matching the other mutators. Note that the affordance
+    test level, matching the other mutators. Note that the affordance
     *vocabulary* is cross-validated against environment.yaml — the compiler
     rejects an added or renamed affordance with AFFORDANCE_VOCAB_MISMATCH — so
     a mutator may change an affordance's parameters but must not change the set
     of names.
     """
-    level_dir = (config_dir / "levels" / level_name) if level_name else _get_primary_level_dir(config_dir)
+    level_dir = (config_dir / "levels" / level_name) if level_name else _get_level_dir(config_dir)
     affordances_yaml = editable_level_document_path(level_dir, "affordances.yaml")
     if not affordances_yaml.exists():
         raise FileNotFoundError(f"affordances.yaml not found in {level_dir}")

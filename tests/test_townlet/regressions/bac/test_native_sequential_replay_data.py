@@ -34,11 +34,11 @@ def recurrent_compiled(request: Any, tmp_path: Path) -> Any:
             annealing=True,
             sampling_mode="independent_with_replacement",
         )
-    return UniverseCompiler().compile(selected, primary_level="L0_0_minimal", use_cache=False)
+    return UniverseCompiler().compile(selected, use_cache=False)
 
 
 def native_pair(compiled: Any, *, populated: bool = False) -> tuple[Any, Any, Any, dict[str, Any]]:
-    source, target = make_parent(compiled), make_parent(compiled)
+    source, target = make_parent(compiled, level_name="L0_0_minimal"), make_parent(compiled, level_name="L0_0_minimal")
     assert isinstance(source.population.replay_buffer, SequentialReplayBuffer)
     assert isinstance(target.population.replay_buffer, SequentialReplayBuffer)
     mode = "initial"

@@ -42,9 +42,10 @@ Other dated architecture descriptions below are not a current symbol inventory.
   compiler — the brain rides *inside* the artifact as a validated `BrainConfig` plus
   `brain_hash`, not as an artifact of its own (`BAC.md` §2.4).
 
-`compile()` requires an explicit `primary_level`; implicit selection raises. `CompiledUniverse`
-is single-level by construction — `get_level` / `all_levels` navigate; there is no
-`.levels` mapping.
+`compile()` compiles the whole pack: one `CompiledUniverse` serves every level. Its
+`metadata` (`UniverseMetadata`) is pack-scope only; a level's products live in `all_levels` and are
+reached with `get_level(name)`, and its public shape with `level_summary(name)` (`LevelSummary`).
+There is no `.levels` mapping and no selected level; every consumer names the level it runs.
 
 ---
 
@@ -193,9 +194,10 @@ compiler assessment and is slated for deletion by the in-flight cleanup (§7).
 
 ## 5. Caching and provenance
 
-- Cache artifacts live at `<pack_dir>/.compiled/universe-<primary_level>.msgpack` — **one
-  artifact per primary level**. Each artifact also carries the base brain selected for each
-  level. Environments bind their execution identity to the effective run of the level they instantiate.
+- A pack's cache artifact lives at `<pack_dir>/.compiled/universe-<provenance_id[:16]>.msgpack` —
+  **one artifact per pack**, named by its content. Writing it removes every other
+  `universe-*.msgpack` in that directory. The artifact carries the pack brain (`pack_brain`,
+  `pack_brain_hash`) and each level's effective brain and `brain_hash`. Environments bind their execution identity to the effective run of the level they instantiate.
 - Compilation and hashing consume the same captured declaration text. The compiler checks the pack
   again before publishing a cache entry and refuses a concurrent edit. It normalizes YAML (sorted keys) before hashing,
   then folds in file names to avoid collisions, producing `config_hash` (pack content only: two identical packs share it).
@@ -240,10 +242,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
-compiled = UniverseCompiler().compile(
-    Path("configs/default_curriculum"),
-    primary_level="L1_full_observability",
-)
+compiled = UniverseCompiler().compile(Path("configs/default_curriculum"))  # every level
 
 worlds = ("w0", "w1", "w2", "w3")
 env = VectorizedHamletEnv.from_universe(    # every argument after the universe is keyword-only and required
@@ -266,26 +265,26 @@ Never copy a dimension number out of a run into a document — ask the artifact
 
 ### CLI
 
-**`--primary-level` is required**, on every subcommand that takes a config directory — there is
-no implicit level selection anywhere, CLI included. (The archived guide's examples omit it and
-will fail.)
+`compile`, `validate` and `inspect` work on the whole pack and print one row per level. `inspect`
+takes an optional `--level` for one level's token layout and hashes; `check` samples one level
+and requires `--level`. An unknown level is refused `LEVEL_UNKNOWN`.
 
 ```bash
-# Compile a pack (writes .compiled/universe-<level>.msgpack)
-python -m townlet.universe compile configs/default_curriculum \
-    --primary-level L1_full_observability
+# Compile a pack (writes .compiled/universe-<provenance>.msgpack)
+python -m townlet.universe compile configs/default_curriculum
 
-# Inspect: either a config dir (then --primary-level is required) …
+# Inspect: either a config dir (its one artifact) …
+python -m townlet.universe inspect configs/default_curriculum --format table
+
+# … one level of it …
 python -m townlet.universe inspect configs/default_curriculum \
-    --primary-level L1_full_observability --format table
+    --level L1_full_observability --format json
 
 # … or the artifact path directly
-python -m townlet.universe inspect \
-    configs/default_curriculum/.compiled/universe-L1_full_observability.msgpack
+python -m townlet.universe inspect configs/default_curriculum/.compiled/universe-<provenance>.msgpack
 
 # Validate without touching the cache — the CI lint-style check
-python -m townlet.universe validate configs/default_curriculum \
-    --primary-level L1_full_observability
+python -m townlet.universe validate configs/default_curriculum
 # → "Validation succeeded in 1072.7 ms (no cache artifacts written)"
 
 # Sample and compare legal action successors (no cache)
@@ -321,7 +320,7 @@ uv run pytest tests/test_townlet/unit/universe/
 ```
 
 That directory holds the per-stage suites (pipeline, symbol table, validation, cache, CLI,
-serialization, compiled-universe identity, primary-level selection, brain level override,
+serialization, compiled-universe identity, brain level override,
 observation spec). Runtime integration is covered by
 `tests/test_townlet/unit/environment/test_vectorized_env_runtime.py`, and
 `scripts/validate_substrate_runtime.py` smoke-tests packs end to end.

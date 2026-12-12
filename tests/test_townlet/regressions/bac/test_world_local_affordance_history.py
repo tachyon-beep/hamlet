@@ -45,7 +45,7 @@ def authored_pack(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def universe(authored_pack):
-    return UniverseCompiler().compile(authored_pack, primary_level="L0", use_cache=False)
+    return UniverseCompiler().compile(authored_pack, use_cache=False)
 
 
 def _actions(env, *action_names):
@@ -103,7 +103,7 @@ def test_terminal_causing_interaction_records_and_freezes_its_world(authored_pac
     document = yaml.safe_load(path.read_text())
     document["affordances"]["affordances"][0]["interactions"]["on_start"].append({"modify": "health", "value": "health - 1.0"})
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level="L0", worlds=("finish", "keep-going"))
     terminal = _advance(env, step, "INTERACT", "WAIT")
     assert terminal.info["active_on_entry"].tolist() == [True, True]

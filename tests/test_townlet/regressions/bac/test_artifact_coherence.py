@@ -7,7 +7,7 @@ import msgpack
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from townlet.config.brain_config import BrainConfig
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
@@ -19,18 +19,18 @@ SECONDARY = "secondary"
 @pytest.fixture
 def pack(config_pack_factory):
     directory = config_pack_factory()
-    shutil.copytree(directory / "levels" / PRIMARY_LEVEL_NAME, directory / "levels" / SECONDARY)
+    shutil.copytree(directory / "levels" / TEST_LEVEL_NAME, directory / "levels" / SECONDARY)
     return directory
 
 
 def compile_pack(pack, *, use_cache=False):
-    return UniverseCompiler().compile(pack, primary_level=PRIMARY_LEVEL_NAME, use_cache=use_cache)
+    return UniverseCompiler().compile(pack, use_cache=use_cache)
 
 
 def write_replacement(pack, *, edit):
     brain = yaml.safe_load((pack / "brain.yaml").read_text())["brain"]
     edit(brain)
-    (pack / "levels" / PRIMARY_LEVEL_NAME / "brain.yaml").write_text(yaml.safe_dump({"brain": brain}))
+    (pack / "levels" / TEST_LEVEL_NAME / "brain.yaml").write_text(yaml.safe_dump({"brain": brain}))
 
 
 @pytest.mark.parametrize("replacement", ["inherited", "equal", "distinct"])
@@ -40,19 +40,19 @@ def test_declared_brain_and_stamps_survive_standalone_transport(pack, tmp_path, 
     elif replacement == "distinct":
         write_replacement(pack, edit=lambda brain: brain["encoder"].update(dropout=0.125))
     compiled = compile_pack(pack)
-    primary = compiled.get_level(PRIMARY_LEVEL_NAME)
+    level = compiled.get_level(TEST_LEVEL_NAME)
     pack_brain = BrainConfig.model_validate(yaml.safe_load((pack / "brain.yaml").read_text())["brain"])
     expected_pack_hash = identity(pack_brain)
-    expected_brain_hash = identity(primary.brain)
+    expected_brain_hash = identity(level.brain)
     path = tmp_path / "export.msgpack"
     compiled.save_to_cache(path)
     pack.rename(pack.with_name(pack.name + "-removed"))
     payload = compiled.to_dict()
     for observed in (compiled, compiled.clone(), CompiledUniverse.from_dict(payload), CompiledUniverse.load_from_cache(path)):
-        assert observed.brain_hash == expected_brain_hash
+        assert observed.get_level(TEST_LEVEL_NAME).brain_hash == expected_brain_hash
         assert observed.pack_brain_hash == expected_pack_hash
-        assert observed.get_level(PRIMARY_LEVEL_NAME).brain_replaced is (replacement != "inherited")
-        assert observed.brain_forked is (replacement == "distinct")
+        assert observed.get_level(TEST_LEVEL_NAME).brain_replaced is (replacement != "inherited")
+        assert (observed.pack_brain_hash != observed.get_level(TEST_LEVEL_NAME).brain_hash) is (replacement == "distinct")
         assert observed.to_dict() == payload
         assert all(observed.get_level(name).level_name == name for name in observed.available_levels)
 
@@ -60,12 +60,12 @@ def test_declared_brain_and_stamps_survive_standalone_transport(pack, tmp_path, 
 @pytest.mark.parametrize(
     ("field_path", "expected"),
     [
-        (("brain_hash",), "brain_hash"),
+        (("all_levels", TEST_LEVEL_NAME, "brain_hash"), "brain_hash"),
+        (("all_levels", SECONDARY, "brain_hash"), "brain_hash"),
         (("pack_brain_hash",), "pack_brain_hash"),
-        (("all_levels", PRIMARY_LEVEL_NAME, "learner_hash"), "learner_hash"),
+        (("all_levels", TEST_LEVEL_NAME, "learner_hash"), "learner_hash"),
         (("all_levels", SECONDARY, "learner_hash"), "learner_hash"),
-        (("authored_brain_hash",), "authored_brain_hash"),
-        (("all_levels", PRIMARY_LEVEL_NAME, "run_hash"), "run_hash"),
+        (("all_levels", TEST_LEVEL_NAME, "run_hash"), "run_hash"),
         (("all_levels", SECONDARY, "evaluation_hash"), "evaluation_hash"),
     ],
 )
@@ -85,6 +85,16 @@ def test_stale_stamps_are_rejected_in_standalone_import(pack, tmp_path, field_pa
         CompiledUniverse.load_from_cache(path)
 
 
+@pytest.mark.parametrize("stamp", ["brain_hash", "authored_brain_hash"])
+def test_deleted_pack_brain_stamps_are_refused_as_stale(pack, stamp):
+    """The pack-scope copies of one level's brain stamp are gone; an artifact carrying one is stale."""
+    payload = compile_pack(pack).to_dict()
+    assert stamp not in payload
+    payload[stamp] = payload["all_levels"][TEST_LEVEL_NAME]["brain_hash"]
+    with pytest.raises(ValueError, match=rf"unknown field\(s\) \['{stamp}'\]"):
+        CompiledUniverse.from_dict(payload)
+
+
 def test_foreign_run_aggregate_is_refused(pack):
     payload = compile_pack(pack).to_dict()
     payload["effective_run"] = {}
@@ -99,14 +109,10 @@ def test_modified_payload_identity_is_diagnosed(pack):
     )
     compiled = compile_pack(pack)
     payload = compiled.to_dict()
-    brain = payload["all_levels"][PRIMARY_LEVEL_NAME]["brain"]
+    brain = payload["all_levels"][TEST_LEVEL_NAME]["brain"]
     brain["encoder"]["activation"] = "gelu"
-    with pytest.raises(ValueError, match="brain_hash"):
-        CompiledUniverse.from_dict(payload)
-
-    payload["brain_hash"] = identity(BrainConfig.model_validate(brain))
-    payload["all_levels"][PRIMARY_LEVEL_NAME]["brain_hash"] = payload["brain_hash"]
-    with pytest.raises(ValueError, match="authored_brain_hash"):
+    # A replaced level's brain_hash is recomputed from its stored declaration on load, not trusted.
+    with pytest.raises(ValueError, match=rf"'all_levels\.{TEST_LEVEL_NAME}\.brain_hash' disagrees with its checked declaration"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -114,14 +120,14 @@ def test_network_replacement_identity_roundtrip(pack, tmp_path):
     before = compile_pack(pack)
     write_replacement(pack, edit=lambda brain: brain["encoder"].update(dropout=0.375))
     after = compile_pack(pack)
-    assert after.authored_brain_hash != before.authored_brain_hash
+    assert after.get_level(TEST_LEVEL_NAME).brain_hash != before.get_level(TEST_LEVEL_NAME).brain_hash
     assert after.pack_brain_hash == before.pack_brain_hash
-    assert after.brain_hash != before.brain_hash
+    assert after.get_level(SECONDARY).brain_hash == before.get_level(SECONDARY).brain_hash
     path = tmp_path / "network.msgpack"
     after.save_to_cache(path)
     for observed in (after.clone(), CompiledUniverse.from_dict(after.to_dict()), CompiledUniverse.load_from_cache(path)):
-        assert observed.authored_brain_hash == after.authored_brain_hash
-        assert observed.resume_hash_for_level(PRIMARY_LEVEL_NAME) == after.resume_hash_for_level(PRIMARY_LEVEL_NAME)
+        assert observed.get_level(TEST_LEVEL_NAME).brain_hash == after.get_level(TEST_LEVEL_NAME).brain_hash
+        assert observed.resume_hash_for_level(TEST_LEVEL_NAME) == after.resume_hash_for_level(TEST_LEVEL_NAME)
 
 
 def test_mismatched_authored_training_and_selected_brain_are_refused(pack):
@@ -133,18 +139,19 @@ def test_mismatched_authored_training_and_selected_brain_are_refused(pack):
         CompiledUniverse.from_dict(payload)
 
     payload = compiled.to_dict()
-    payload["all_levels"][PRIMARY_LEVEL_NAME]["brain"]["encoder"]["dropout"] = 0.125
-    brain = BrainConfig.model_validate(payload["all_levels"][PRIMARY_LEVEL_NAME]["brain"])
-    payload["brain_hash"] = identity(brain)
-    with pytest.raises(ValueError, match="brain"):
+    payload["all_levels"][TEST_LEVEL_NAME]["brain"]["encoder"]["dropout"] = 0.125
+    brain = BrainConfig.model_validate(payload["all_levels"][TEST_LEVEL_NAME]["brain"])
+    payload["all_levels"][TEST_LEVEL_NAME]["brain_hash"] = identity(brain)
+    with pytest.raises(ValueError, match="inherited brain disagrees with pack_brain"):
         CompiledUniverse.from_dict(payload)
 
 
 def test_replacement_rejects_pack_stamp_computed_from_selected_brain(pack):
     write_replacement(pack, edit=lambda brain: brain["encoder"].update(dropout=0.125))
     payload = compile_pack(pack).to_dict()
-    assert payload["brain_hash"] != payload["pack_brain_hash"]
-    payload["pack_brain_hash"] = payload["brain_hash"]
+    level_brain_hash = payload["all_levels"][TEST_LEVEL_NAME]["brain_hash"]
+    assert level_brain_hash != payload["pack_brain_hash"]
+    payload["pack_brain_hash"] = level_brain_hash
     with pytest.raises(ValueError, match="pack_brain_hash"):
         CompiledUniverse.from_dict(payload)
 
@@ -159,7 +166,7 @@ def test_inherited_brain_is_bound_to_pack_brain(pack):
 
 def test_cache_reuses_coherent_artifact_and_recompiles_stale_schema_or_stamp(pack, monkeypatch):
     original = compile_pack(pack, use_cache=True)
-    path = pack / ".compiled" / f"universe-{PRIMARY_LEVEL_NAME}.msgpack"
+    path = UniverseCompiler().cache_artifact_path(pack, original.metadata.provenance_id)
 
     def reject_recompile(*args):
         pytest.fail("matching cache should avoid the compilation stages")
@@ -188,7 +195,7 @@ def test_token_identity_remains_checked_during_brain_and_training_reconciliation
         CompiledUniverse.from_dict(payload)
 
 
-@pytest.mark.parametrize(("name", "other"), [(PRIMARY_LEVEL_NAME, SECONDARY), (SECONDARY, PRIMARY_LEVEL_NAME)])
+@pytest.mark.parametrize(("name", "other"), [(TEST_LEVEL_NAME, SECONDARY), (SECONDARY, TEST_LEVEL_NAME)])
 @pytest.mark.parametrize("transport", ["dictionary", "messagepack"])
 def test_embedded_level_name_matches_lookup_key_on_import(pack, tmp_path, name, other, transport):
     write_replacement(pack, edit=lambda brain: None)
@@ -203,7 +210,7 @@ def test_embedded_level_name_matches_lookup_key_on_import(pack, tmp_path, name, 
             CompiledUniverse.load_from_cache(path)
 
 
-@pytest.mark.parametrize(("name", "other"), [(PRIMARY_LEVEL_NAME, SECONDARY), (SECONDARY, PRIMARY_LEVEL_NAME)])
+@pytest.mark.parametrize(("name", "other"), [(TEST_LEVEL_NAME, SECONDARY), (SECONDARY, TEST_LEVEL_NAME)])
 @pytest.mark.parametrize("operation", ["clone", "to_dict", "save_to_cache"])
 def test_embedded_level_name_matches_lookup_key_before_copy_or_export(pack, tmp_path, name, other, operation):
     compiled = compile_pack(pack)
@@ -226,7 +233,7 @@ def test_embedded_level_name_matches_lookup_key_before_copy_or_export(pack, tmp_
 )
 def test_standalone_run_requires_typed_validation_and_complete_payload(pack, tmp_path, transport, mutation, expected):
     payload = compile_pack(pack).to_dict()
-    run = payload["all_levels"][PRIMARY_LEVEL_NAME]["learner"]
+    run = payload["all_levels"][TEST_LEVEL_NAME]["learner"]
     match mutation:
         case "nan" | "positive_infinity" | "negative_infinity":
             nonfinite = {"nan": float("nan"), "positive_infinity": float("inf"), "negative_infinity": -float("inf")}

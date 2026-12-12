@@ -81,7 +81,7 @@ def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggr
 
 
 def _compile(pack):
-    return UniverseCompiler().compile(pack, primary_level=_LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 @pytest.mark.parametrize(
@@ -239,13 +239,13 @@ def test_checkpoint_observation_and_transfer_require_the_right_encoder(tmp_path,
     pack = _pack(tmp_path, encoder=encoder, memory="lstm", head="dueling_q", sequential=True)
     universe = _compile(pack)
     checkpoint = {}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, _LEVEL)
     required = "layout_hash" if encoder == "flat_mlp" else "token_type_schema_hash"
     checkpoint[required] = "unrelated geometry"
     with pytest.raises(ValueError, match=required):
-        assert_checkpoint_dimensions(checkpoint, universe)
+        assert_checkpoint_dimensions(checkpoint, universe, _LEVEL)
     if encoder == "flat_mlp":
         with pytest.raises(ValueError, match=r"encoder.type.*flat_mlp"):
-            TransferIdentity.from_universe(universe)
+            TransferIdentity.from_universe(universe, _LEVEL)
     else:
-        TransferIdentity.from_universe(universe)
+        TransferIdentity.from_universe(universe, _LEVEL)

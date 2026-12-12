@@ -40,7 +40,7 @@ COMPARED = frozenset(
         "token_type_schema_hash",
         "drive_hash",
         "brain_hash",
-        "primary_level",
+        "level_name",
         *(key for key, _ in LEVEL_HASH_KEYS),
         *PACK_HASH_KEYS,
     }
@@ -93,12 +93,12 @@ def _apply(pack: Path, edit: Edit) -> None:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
-def _stamped(universe: CompiledUniverse) -> dict[str, object]:
+def _stamped(universe: CompiledUniverse, level: str = LEVEL) -> dict[str, object]:
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, level)
     return checkpoint
 
 
@@ -127,11 +127,11 @@ def test_effect_or_appearance_edit_moves_a_compared_hash_and_refuses_resume(tmp_
         assert moved == {edit.mover}, f"edit is no longer narrow: moved={sorted(moved)}"
 
     # LEG 3 — negative control: the unedited pack resumes.
-    assert assert_checkpoint_identity(base_checkpoint, base) is True
+    assert assert_checkpoint_identity(base_checkpoint, base, LEVEL) is True
 
     # LEG 4 — guard: the edited universe is refused through the composed gate, by name.
     with pytest.raises(ValueError, match=f"{edit.mover} mismatch"):
-        assert_checkpoint_identity(base_checkpoint, mutated)
+        assert_checkpoint_identity(base_checkpoint, mutated, LEVEL)
 
 
 def test_effect_expression_respelling_moves_nothing(tmp_path: Path) -> None:
@@ -144,7 +144,7 @@ def test_effect_expression_respelling_moves_nothing(tmp_path: Path) -> None:
     )
     respelled = _compile(respelled_pack)
     assert respelled.effects_hash == base.effects_hash
-    assert assert_checkpoint_identity(_stamped(base), respelled) is True
+    assert assert_checkpoint_identity(_stamped(base), respelled, LEVEL) is True
 
 
 def test_none_versus_value_is_a_change_for_both_nullable_hashes(tmp_path: Path) -> None:
@@ -155,19 +155,19 @@ def test_none_versus_value_is_a_change_for_both_nullable_hashes(tmp_path: Path) 
     effects_vanished = dict(checkpoint)
     effects_vanished["effects_hash"] = None
     with pytest.raises(ValueError, match="effects_hash mismatch: checkpoint=None, current="):
-        assert_checkpoint_identity(effects_vanished, base)
+        assert_checkpoint_identity(effects_vanished, base, LEVEL)
 
     rules_vanished = dict(checkpoint)
     rules_vanished["items_appearance_hash"] = None
     with pytest.raises(ValueError, match="items_appearance_hash mismatch: checkpoint=None, current="):
-        assert_checkpoint_identity(rules_vanished, base)
+        assert_checkpoint_identity(rules_vanished, base, LEVEL)
 
     # A pack without effects or spawn rules stamps None for both and resumes against itself.
-    bare = UniverseCompiler().compile(REPO / "configs" / "test" / "token_transfer_a", primary_level="L0_transfer", use_cache=False)
+    bare = UniverseCompiler().compile(REPO / "configs" / "test" / "token_transfer_a", use_cache=False)
     assert bare.effects_hash is None and bare.get_level("L0_transfer").items_appearance_hash is None
-    bare_checkpoint = _stamped(bare)
+    bare_checkpoint = _stamped(bare, "L0_transfer")
     assert bare_checkpoint["effects_hash"] is None and bare_checkpoint["items_appearance_hash"] is None
-    assert assert_checkpoint_identity(bare_checkpoint, bare) is True
+    assert assert_checkpoint_identity(bare_checkpoint, bare, "L0_transfer") is True
 
 
 def test_both_hashes_survive_the_artifact_round_trip(tmp_path: Path) -> None:

@@ -111,7 +111,7 @@ def _pack(tmp_path: Path, rules: dict[str, Any] | None, name: str, initial: floa
 
 
 def _state_after_steps(pack: Path, targets: set[str], steps: int) -> dict[str, torch.Tensor]:
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     torch.manual_seed(0)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("example-world",))
     for _ in range(steps):

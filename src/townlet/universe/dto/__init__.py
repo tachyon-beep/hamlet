@@ -5,6 +5,7 @@ from townlet.universe.dto.affordance_metadata import (
     AffordanceInfo,
     AffordanceMetadata,
 )
+from townlet.universe.dto.level_summary import LevelSummary
 from townlet.universe.dto.universe_metadata import UniverseMetadata
 
 __all__ = [
@@ -14,5 +15,6 @@ __all__ = [
     "RuntimeActionSpace",
     "AffordanceInfo",
     "AffordanceMetadata",
+    "LevelSummary",
     "UniverseMetadata",
 ]

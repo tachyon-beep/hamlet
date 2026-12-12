@@ -76,9 +76,9 @@ def _new(compiled, family, scope):
         drive = declare_intrinsic("count_based", scope=scope, quantization_width=1.0, max_entries=3)
         selected = resolve_exploration_policy(
             drive,
-            behaviour=compiled.get_level(compiled.metadata.primary_level).learner.behaviour,
-            worlds=compiled.get_level(compiled.metadata.primary_level).run.identity.worlds,
-            max_episode_length=compiled.get_level(compiled.metadata.primary_level).curriculum.curriculum.episode.time_limit,
+            behaviour=compiled.get_level("L0_test").learner.behaviour,
+            worlds=compiled.get_level("L0_test").run.identity.worlds,
+            max_episode_length=compiled.get_level("L0_test").curriculum.curriculum.episode.time_limit,
         )
         assert selected.provider_parameters["quantization_width"] == 1.0
         assert selected.provider_parameters["max_entries"] == 3

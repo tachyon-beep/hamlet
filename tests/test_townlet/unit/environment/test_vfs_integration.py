@@ -34,12 +34,12 @@ class TestVariableMeterVFSIntegration:
 
         # Universe metadata
         assert len(meter_roster(compiled.get_level(task001_env_4meter.level_name))) == 4
-        assert compiled.metadata.observation_dim > 0
+        assert compiled.level_summary(task001_env_4meter.level_name).observation_dim > 0
 
         # Environment should agree with compiled universe
         assert task001_env_4meter.vfs_registry.agent_state().shape[1] == len(task001_env_4meter.vfs_registry.agent_state_names)
         assert len(meter_columns(task001_env_4meter)) == 4
-        assert task001_env_4meter.observation_dim == compiled.metadata.observation_dim
+        assert task001_env_4meter.observation_dim == compiled.level_summary(task001_env_4meter.level_name).observation_dim
 
         obs, _ = start_manual_episode(task001_env_4meter)
         assert obs.shape[1] == task001_env_4meter.observation_dim
@@ -54,11 +54,11 @@ class TestVariableMeterVFSIntegration:
         compiled: CompiledUniverse = compile_universe(task001_config_12meter)
 
         assert len(meter_roster(compiled.get_level(task001_env_12meter.level_name))) == 12
-        assert compiled.metadata.observation_dim > 0
+        assert compiled.level_summary(task001_env_12meter.level_name).observation_dim > 0
 
         assert task001_env_12meter.vfs_registry.agent_state().shape[1] == len(task001_env_12meter.vfs_registry.agent_state_names)
         assert len(meter_columns(task001_env_12meter)) == 12
-        assert task001_env_12meter.observation_dim == compiled.metadata.observation_dim
+        assert task001_env_12meter.observation_dim == compiled.level_summary(task001_env_12meter.level_name).observation_dim
 
         obs, _ = start_manual_episode(task001_env_12meter)
         assert obs.shape[1] == task001_env_12meter.observation_dim
@@ -73,9 +73,11 @@ class TestVariableMeterVFSIntegration:
         compiled_4 = compile_universe(task001_config_4meter)
         compiled_12 = compile_universe(task001_config_12meter)
 
-        assert len(meter_roster(compiled_4.get_level(compiled_4.metadata.primary_level))) == 4
-        assert len(meter_roster(compiled_12.get_level(compiled_12.metadata.primary_level))) == 12
-        assert compiled_12.metadata.observation_dim > compiled_4.metadata.observation_dim
+        (level_4,) = compiled_4.all_levels
+        (level_12,) = compiled_12.all_levels
+        assert len(meter_roster(compiled_4.get_level(level_4))) == 4
+        assert len(meter_roster(compiled_12.get_level(level_12))) == 12
+        assert compiled_12.level_summary(level_12).observation_dim > compiled_4.level_summary(level_4).observation_dim
 
 
 def test_meter_affordance_mismatch_fails_fast(tmp_path: Path, compile_universe: callable, test_config_pack_path: Path) -> None:

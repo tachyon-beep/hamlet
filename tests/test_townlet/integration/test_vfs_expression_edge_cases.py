@@ -18,7 +18,7 @@ def test_circular_dependency_detected_at_compile_time():
     # Exercise & Verify: Compilation should fail with clear error
     with pytest.raises(CompilationError, match="[Cc]ircular"):
         compiler = UniverseCompiler()
-        compiler.compile(config_dir, primary_level="L0_circular", use_cache=False)
+        compiler.compile(config_dir, use_cache=False)
 
 
 def test_missing_vfs_variable_reference():
@@ -30,7 +30,7 @@ def test_missing_vfs_variable_reference():
     # Exercise & Verify: Compilation should fail
     with pytest.raises(CompilationError, match="names no variable"):
         compiler = UniverseCompiler()
-        compiler.compile(config_dir, primary_level="L0_undefined", use_cache=False)
+        compiler.compile(config_dir, use_cache=False)
 
 
 def test_type_mismatch_in_vfs_expression():
@@ -41,4 +41,4 @@ def test_type_mismatch_in_vfs_expression():
     # Exercise & Verify: Compilation should fail with type error
     with pytest.raises(CompilationError, match="declared as scalar but expression returns bool"):
         compiler = UniverseCompiler()
-        compiler.compile(config_dir, primary_level="L0_type_mismatch", use_cache=False)
+        compiler.compile(config_dir, use_cache=False)

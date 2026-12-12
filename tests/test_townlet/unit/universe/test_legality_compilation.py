@@ -14,8 +14,8 @@ PACK = Path("configs/test/legality_trade")
 LEVEL = "L0_trade"
 
 
-def _compile(pack, level=LEVEL):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+def _compile(pack):
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 @pytest.mark.parametrize(
@@ -79,4 +79,4 @@ def test_compile_refuses_when_all_actions_are_provably_false(tmp_path, predicate
     actions = pack / "actions.yaml"
     actions.write_text(actions.read_text().replace('when: "true"', f'when: "{predicate}"'))
     with pytest.raises(CompilationError, match="NO_LEGAL_ACTION"):
-        _compile(pack, "L0_check")
+        _compile(pack)

@@ -14,7 +14,7 @@ WORLDS = ("north", "east", "south")
 
 def test_fixed_map_first_spawn_and_action_mask():
     level = "L0_smoke"
-    universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), use_cache=False)
     # Use the authored seed (42) and the world IDs from the fixed-placement parity probe.
     worlds = ("w0", "w1", "w2", "w3")
     pair, _ = start_vector_action_episode(universe, level=level, worlds=worlds[:2])

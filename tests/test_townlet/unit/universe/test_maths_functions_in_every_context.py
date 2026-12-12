@@ -139,7 +139,7 @@ def _pack(root: Path, contexts: list[str], number: str = NUMBER) -> Path:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 @pytest.mark.parametrize("context", sorted(CONTEXTS))

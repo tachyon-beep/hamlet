@@ -20,7 +20,7 @@ CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 
 
 def _compile_symbols(pack: str, level: str):
-    universe = UniverseCompiler().compile(CONFIGS / pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(CONFIGS / pack, use_cache=False)
     return universe, symbols_for_level(universe, level)
 
 
@@ -120,4 +120,4 @@ def test_canonical_vector_type_is_preserved_before_command_compilation(tmp_path)
     effects["max_active_effects"] = {"global": 1, "agent": 0, "item": 0, "affordance": 0}
     effects_path.write_text(yaml.safe_dump({"effects": effects}))
     with pytest.raises(CompilationError, match="expected float, got vec2f"):
-        UniverseCompiler().compile(pack, primary_level="L0_effects", use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)

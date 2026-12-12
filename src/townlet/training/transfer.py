@@ -67,11 +67,11 @@ class TransferIdentity:
     trait_names: tuple[tuple[str, tuple[str, ...]], ...]
 
     @classmethod
-    def from_universe(cls, universe: CompiledUniverse) -> TransferIdentity:
+    def from_universe(cls, universe: CompiledUniverse, level_name: str) -> TransferIdentity:
         payload = universe.to_dict()
         # Run the compiler owner's coherent import on precisely the bytes being described.
         CompiledUniverse.from_dict(payload)
-        name = universe.metadata.primary_level
+        name = level_name
         level = payload["all_levels"][name]
         brain = universe.get_level(name).brain
         if brain.encoder.type != "token_set":
@@ -93,7 +93,7 @@ class TransferIdentity:
         spec = level["token_spec"]
         token_spec = universe.get_level(name).token_spec
         metadata: dict[str, Any] = {}
-        attach_universe_metadata(metadata, universe)
+        attach_universe_metadata(metadata, universe, name)
         return cls(
             universe.resume_hash_for_level(name),
             canonical_hash(metadata),
@@ -101,7 +101,7 @@ class TransferIdentity:
             name,
             level["token_type_schema_hash"],
             (spec["transport_version"], spec["encoding_version"]),
-            universe.authored_brain_hash,
+            level["brain_hash"],
             heads,
             tuple(t["type_name"] for t in spec["types"] if t["capacity"]),
             tuple(sorted(identity_table_keys(token_spec).items())),
@@ -183,7 +183,7 @@ def _emit_transfer_projection(run_id: str, expected_digest: str) -> None:
         checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
     _validate_native_tree(checkpoint)
     boundary = _validate_source(checkpoint, run_id=run_id)
-    fields = {"primary_level", "action_dim", "agent_state_names"}
+    fields = {"level_name", "action_dim", "agent_state_names"}
     header = {k: v for k, v in checkpoint.items() if k in fields or k.endswith("_hash")}
     header["execution_identity"] = checkpoint["native_boundary"]["world_state"]["execution_identity"]
     projection = (header, checkpoint["population_state"]["q_network"], boundary.checkpoint_sequence, boundary.next_episode)
@@ -199,7 +199,7 @@ class TransferArtifact:
     _parameters: Mapping[str, torch.Tensor]
     _family_hashes: Mapping[str, str | None]
 
-    def __init__(self, path: Path, *, source_db: Path, source_run_id: str, source_universe: CompiledUniverse) -> None:
+    def __init__(self, path: Path, *, source_db: Path, source_run_id: str, source_universe: CompiledUniverse, source_level: str) -> None:
         # The caller identifies a trusted run history independently of the proposed checkpoint.
         logical_db = source_db.resolve(strict=True)
         run = read_training_run(logical_db)
@@ -223,9 +223,9 @@ class TransferArtifact:
         checkpoint, state, sequence, next_episode = torch.load(io.BytesIO(process.stdout), weights_only=True, map_location="cpu")
         if sequence != expected_sequence:
             raise ValueError("transfer checkpoint boundary disagrees with filename sequence")
-        identity = TransferIdentity.from_universe(source_universe)
+        identity = TransferIdentity.from_universe(source_universe, source_level)
         expected: dict[str, Any] = {}
-        attach_universe_metadata(expected, source_universe)
+        attach_universe_metadata(expected, source_universe, source_level)
         execution = checkpoint["execution_identity"]
         seed = source_universe.get_level(identity.level).run.identity.seed
         world_identity = world_execution_identity(identity.execution, run.world_roster, seed)
@@ -324,13 +324,13 @@ def _heads(source: TransferIdentity, target: TransferIdentity) -> tuple[HeadDisp
 
 
 def prepare_transfer(
-    source: TransferArtifact, universe: CompiledUniverse, online: torch.nn.Module, *, parameter_policy: ParameterPolicy
+    source: TransferArtifact, universe: CompiledUniverse, level_name: str, online: torch.nn.Module, *, parameter_policy: ParameterPolicy
 ) -> PreparedTransfer:
     """Compare the verified identities, then stage the T28 parameter load on a target-owned copy."""
     if not isinstance(source, TransferArtifact):
         raise TypeError("transfer requires a verified TransferArtifact")
-    assert_checkpoint_transfer_families(source._family_hashes, universe)
-    target = TransferIdentity.from_universe(universe)
+    assert_checkpoint_transfer_families(source._family_hashes, universe, level_name)
+    target = TransferIdentity.from_universe(universe, level_name)
     origin = source.identity
     heads = _heads(origin, target)
     if (origin.schema_versions, origin.schema_hash) != (target.schema_versions, target.schema_hash):

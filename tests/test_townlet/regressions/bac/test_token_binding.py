@@ -158,7 +158,7 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     config = BrainConfig.model_validate(yaml_document(pack / "brain.yaml")["brain"])
     assert config is not None
     assert config.encoder.row_encoder == InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1)
-    universe = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     worlds = ("binding-left", "binding-right")
     env = VectorizedHamletEnv.from_universe(
         universe,

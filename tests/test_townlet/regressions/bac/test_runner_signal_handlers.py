@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
 from townlet.demo.runner import DemoRunner
@@ -31,7 +31,7 @@ def _make_runner(tmp_path, config_pack_factory):
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
         world_roster=WorldRosterDeclaration(("signal-world-0",)),
-        level_name=PRIMARY_LEVEL_NAME,
+        level_name=TEST_LEVEL_NAME,
         max_episodes=1,
     )
 
@@ -132,7 +132,7 @@ def test_real_sigint_stops_a_running_runner_as_interrupted(tmp_path, config_pack
 
     repository = Path(__file__).resolve().parents[4]
     child = subprocess.Popen(
-        [sys.executable, "-c", _CHILD, str(config_pack_factory(modifier=configure)), str(tmp_path), PRIMARY_LEVEL_NAME],
+        [sys.executable, "-c", _CHILD, str(config_pack_factory(modifier=configure)), str(tmp_path), TEST_LEVEL_NAME],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

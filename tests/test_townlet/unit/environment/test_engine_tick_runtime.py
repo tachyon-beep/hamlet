@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 import torch
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 
 
 def _start(tmp_path):
-    parent = build_authored_parent(prepare_config_dir(tmp_path), tuple(f"tick-{i}" for i in range(8)), level_name=PRIMARY_LEVEL_NAME)
+    parent = build_authored_parent(prepare_config_dir(tmp_path), tuple(f"tick-{i}" for i in range(8)), level_name=TEST_LEVEL_NAME)
     parent.enter()
     return parent
 

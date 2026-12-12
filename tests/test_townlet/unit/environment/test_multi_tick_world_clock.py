@@ -110,7 +110,7 @@ def _pack(root: Path, *, stage: str, commands: list[dict], medkit: dict | None =
 
 
 def _start(pack: Path):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_named_action_episode(universe, level=LEVEL, worlds=("clock-0",))
 
 

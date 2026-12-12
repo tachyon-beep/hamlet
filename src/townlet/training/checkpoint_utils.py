@@ -81,7 +81,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 32: a completion's agent-state reading is `final_state` (was `final_meters`).
 # 33: no `bars` family hash; the gated family set derives from the registry.
 # 34: the level's binding degradations (`degraded:` lines) are recorded, never compared.
-CHECKPOINT_FORMAT_VERSION = 34
+# 35: the trained level is stamped as `level_name` (was `primary_level`); there is no primary level.
+CHECKPOINT_FORMAT_VERSION = 35
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -116,7 +117,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "declared_horizon_verdict",
         "run_identity",
         "sink_envelope",
-        "primary_level",
+        "level_name",
         "action_dim",
         "agent_state_names",
         "observation_schema_hash",
@@ -395,7 +396,7 @@ def attach_binding_degradations(checkpoint: dict[str, Any], level: CompiledUnive
     checkpoint["binding_degradations"] = list(degraded_lines(level.binding_degradations))
 
 
-def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUniverse) -> None:
+def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """Stamp every identity field `assert_checkpoint_identity` compares.
 
     `metadata.config_hash` is deliberately NOT stamped: it is the compile-cache
@@ -411,11 +412,10 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for metadata attachment")
 
-    level = universe.get_level(universe.metadata.primary_level)
+    level = universe.get_level(level_name)
 
-    # D5. The only field separating two levels that collide on every content hash.
-    # Stamped here; compared on resume by assert_checkpoint_identity (task 5).
-    checkpoint["primary_level"] = universe.metadata.primary_level
+    # The level the checkpoint was trained at; compared on resume by assert_checkpoint_identity.
+    checkpoint["level_name"] = level_name
     checkpoint["action_dim"] = level.action_metadata.total_actions
     checkpoint["agent_state_names"] = list(agent_state_roster(level.vfs_variables))
     checkpoint["observation_schema_hash"] = level.observation_schema_hash
@@ -428,7 +428,7 @@ def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUnive
     checkpoint["layout_hash"] = level.layout_hash
     for is_level in (False, True):
         for field in checkpoint_fields(is_level):
-            checkpoint[field.key] = _family_digest(universe, field)
+            checkpoint[field.key] = _family_digest(universe, level_name, field)
 
 
 def _require_hash_match(checkpoint: Mapping[str, Any], key: str, current: str | None, subject: str) -> None:
@@ -451,7 +451,7 @@ def _short(value: object) -> str:
     return "None" if value is None else f"{str(value)[:16]}..."
 
 
-def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> None:
+def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """The TOKEN-NET checkpoint gate (token-obs spec §4): compare the TokenSpec
     type-schema hash — payload-schema CONTENTS (closed-vocabulary members,
     MAX_POSITION_RANK, VALUE_BLOCK_WIDTH, spelled out through the feature names) —
@@ -461,7 +461,7 @@ def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], univ
 
     Used by token nets (``brain.encoder.type='token_set'``).
     """
-    level = universe.get_level(universe.metadata.primary_level)
+    level = universe.get_level(level_name)
     checkpoint_hash = checkpoint.get("token_type_schema_hash")
     if checkpoint_hash is None:
         raise ValueError("Checkpoint missing token_type_schema_hash; regenerate the checkpoint with the latest compiler.")
@@ -475,7 +475,7 @@ def assert_checkpoint_token_type_schema_hash(checkpoint: Mapping[str, Any], univ
         )
 
 
-def assert_checkpoint_layout_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> None:
+def assert_checkpoint_layout_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """The FLAT-NET checkpoint gate capability (token-obs spec §5): compare the
     TokenSpec serialization-layout hash — type order, capacities, slot-binding
     identity, ``total_dims``. A flat reader's dims are positional, so a re-bound
@@ -483,7 +483,7 @@ def assert_checkpoint_layout_hash(checkpoint: Mapping[str, Any], universe: Compi
     that catches it. Since the unit-3 cut this is THE flat-reader observation gate:
     the obs-dim and field-uuid legs retired with their producer.
     """
-    level = universe.get_level(universe.metadata.primary_level)
+    level = universe.get_level(level_name)
     checkpoint_hash = checkpoint.get("layout_hash")
     if checkpoint_hash is None:
         raise ValueError("Checkpoint missing layout_hash; regenerate the checkpoint with the latest compiler.")
@@ -500,6 +500,7 @@ def assert_checkpoint_layout_hash(checkpoint: Mapping[str, Any], universe: Compi
 def assert_checkpoint_dimensions(
     checkpoint: Mapping[str, Any],
     universe: CompiledUniverse,
+    level_name: str,
 ) -> None:
     """Raise ValueError when checkpoint observation/action dims mismatch universe.
 
@@ -523,31 +524,33 @@ def assert_checkpoint_dimensions(
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for dimension validation")
 
-    level = universe.get_level(universe.metadata.primary_level)
+    level = universe.get_level(level_name)
 
     action_dim = checkpoint.get("action_dim")
     if action_dim is not None and action_dim != level.action_metadata.total_actions:
         raise ValueError(f"Checkpoint action_dim mismatch: checkpoint={action_dim}, current={level.action_metadata.total_actions}")
 
     if level.brain.encoder.type == "token_set":
-        assert_checkpoint_token_type_schema_hash(checkpoint, universe)
+        assert_checkpoint_token_type_schema_hash(checkpoint, universe, level_name)
     else:
-        assert_checkpoint_layout_hash(checkpoint, universe)
+        assert_checkpoint_layout_hash(checkpoint, universe, level_name)
 
-    _require_family_matches(checkpoint, universe, level=True, roles={Role.GATES_RESUME, Role.GATES_TRANSFER})
+    _require_family_matches(checkpoint, universe, level_name, level=True, roles={Role.GATES_RESUME, Role.GATES_TRANSFER})
 
 
-def _family_digest(universe: CompiledUniverse, field: CheckpointField) -> str | None:
+def _family_digest(universe: CompiledUniverse, level_name: str, field: CheckpointField) -> str | None:
     if field.stored_at_level:
-        return universe.get_level(universe.metadata.primary_level).family_hashes[field.key]
+        return universe.get_level(level_name).family_hashes[field.key]
     return universe.family_hashes[field.key]
 
 
-def _require_family_matches(checkpoint: Mapping[str, Any], universe: CompiledUniverse, *, level: bool, roles: set[Role]) -> None:
+def _require_family_matches(
+    checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str, *, level: bool, roles: set[Role]
+) -> None:
     for field in checkpoint_fields(level):
         if field.role not in roles:
             continue
-        current = _family_digest(universe, field)
+        current = _family_digest(universe, level_name, field)
         if current is None and not field.nullable:
             raise ValueError(f"Universe missing {field.key}; recompile the config pack.")
         family_name = field.family.key
@@ -555,15 +558,15 @@ def _require_family_matches(checkpoint: Mapping[str, Any], universe: CompiledUni
         _require_hash_match(checkpoint, field.key, current, description)
 
 
-def assert_checkpoint_pack_hashes(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> None:
+def assert_checkpoint_pack_hashes(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """Compare every registered pack family that participates in resume."""
-    _require_family_matches(checkpoint, universe, level=False, roles={Role.GATES_RESUME, Role.GATES_TRANSFER})
+    _require_family_matches(checkpoint, universe, level_name, level=False, roles={Role.GATES_RESUME, Role.GATES_TRANSFER})
 
 
-def assert_checkpoint_transfer_families(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> None:
+def assert_checkpoint_transfer_families(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> None:
     """Compare any authored families that also bind a deliberate weight transfer."""
     for is_level in (False, True):
-        _require_family_matches(checkpoint, universe, level=is_level, roles={Role.GATES_TRANSFER})
+        _require_family_matches(checkpoint, universe, level_name, level=is_level, roles={Role.GATES_TRANSFER})
 
 
 def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
@@ -586,16 +589,16 @@ def surface_brain_lineage(checkpoint: Mapping[str, Any]) -> None:
             "interchangeable with unforked artifacts of the same pack.",
             str(effective_hash)[:16],
             str(pack_hash)[:16],
-            checkpoint.get("primary_level"),
+            checkpoint["level_name"],
         )
 
 
-def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> bool:
+def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> bool:
     """Require the selected checkpoint to have the current VFS identity."""
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for VFS hash validation")
 
-    level = universe.get_level(universe.metadata.primary_level)
+    level = universe.get_level(level_name)
 
     checkpoint_vfs_hash = checkpoint.get("vfs_hash")
     if checkpoint_vfs_hash is None:
@@ -612,7 +615,7 @@ def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: Compiled
     raise ValueError(message)
 
 
-def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: CompiledUniverse) -> bool:
+def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> bool:
     """The single identity gate every checkpoint consumer routes through.
 
     WS-1 task 5 (hamlet-1029f99f4b): both DemoRunner (training resume) and
@@ -620,7 +623,7 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     enforced on both paths at once. Do not hand-roll this chain at a call site.
 
     Checks the format, reports brain lineage, and compares VFS, action and
-    observation products plus registered resume family hashes and the primary
+    observation products plus registered resume family hashes and the selected
     level. The transport fingerprint is deliberately not part of identity.
 
     Returns True when the checkpoint may be resumed. Every mismatch raises ValueError.
@@ -629,24 +632,25 @@ def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: Compiled
     if universe is None:
         raise ValueError("universe parameter cannot be None - compiled universe required for identity validation")
 
+    # The level is checked first: every later gate compares against that level's products,
+    # and the lineage report names it.
+    checkpoint_level = checkpoint.get("level_name")
+    if checkpoint_level is None:
+        raise ValueError("Checkpoint missing level_name; regenerate the checkpoint.")
+    if checkpoint_level != level_name:
+        raise ValueError(
+            f"Checkpoint level mismatch: checkpoint={checkpoint_level}, selected={level_name}. "
+            "A checkpoint trained at one level does not resume into another level of the same pack."
+        )
+
     # Report a lineage fork before comparing hashes, but only after validating the
     # format. An unsupported format need not carry the lineage stamp.
     surface_brain_lineage(checkpoint)
 
-    assert_checkpoint_vfs_hash(checkpoint, universe)
+    assert_checkpoint_vfs_hash(checkpoint, universe, level_name)
 
-    assert_checkpoint_dimensions(checkpoint, universe)
-    assert_checkpoint_pack_hashes(checkpoint, universe)
-
-    checkpoint_primary_level = checkpoint.get("primary_level")
-    if checkpoint_primary_level is None:
-        raise ValueError("Checkpoint missing primary_level; regenerate the checkpoint with the latest compiler.")
-    if checkpoint_primary_level != universe.metadata.primary_level:
-        raise ValueError(
-            f"Checkpoint primary_level mismatch: checkpoint={checkpoint_primary_level}, "
-            f"current={universe.metadata.primary_level}. "
-            "A checkpoint trained at one level must not resume into a different level of the same pack."
-        )
+    assert_checkpoint_dimensions(checkpoint, universe, level_name)
+    assert_checkpoint_pack_hashes(checkpoint, universe, level_name)
 
     return True
 
@@ -1316,12 +1320,12 @@ def authorize_checkpoint_scope(
     *,
     run_id: str,
     universe: CompiledUniverse,
+    level_name: str,
     descriptor: WorldCuriosityDescriptor,
 ) -> None:
     """Bind the saved runtime, BANK and world to the receiving training scope."""
     from townlet.exploration.curiosity_checkpoint import CURIOSITY_BANK_SCHEMA
 
-    level_name = universe.metadata.primary_level
     identity = universe.get_level(level_name).run.identity
     if checkpoint["run_id"] != run_id or checkpoint["run_identity"] != identity.model_dump():
         raise ValueError("checkpoint source run identity mismatch")

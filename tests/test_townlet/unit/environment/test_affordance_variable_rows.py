@@ -46,7 +46,7 @@ TOURS = (
 
 @pytest.fixture(scope="module")
 def universe() -> CompiledUniverse:
-    return UniverseCompiler().compile(PACK, primary_level=PARTIAL, use_cache=False)
+    return UniverseCompiler().compile(PACK, use_cache=False)
 
 
 def _rows(universe: CompiledUniverse, level: str, type_name: str) -> dict[int, tuple[int, int]]:
@@ -138,25 +138,25 @@ def test_an_unexposed_affordance_scope_variable_adds_no_row(universe: CompiledUn
     declaration["exposed_to"] = []
     del declaration["normalization"]
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    hidden = UniverseCompiler().compile(pack, primary_level=PARTIAL, use_cache=False).get_level(PARTIAL).token_spec
+    hidden = UniverseCompiler().compile(pack, use_cache=False).get_level(PARTIAL).token_spec
     exposed = universe.get_level(PARTIAL).token_spec
     # The meters publish as agent-scope variable_element rows in both; only the affordance rows go.
     hidden_scopes = [binding.scope for binding in hidden.get_type("variable_element").slot_bindings]
     exposed_scopes = [binding.scope for binding in exposed.get_type("variable_element").slot_bindings]
     assert VariableScope.AFFORDANCE not in hidden_scopes
-    assert exposed_scopes.count(VariableScope.AFFORDANCE) == len(universe.metadata.affordance_ids)
+    assert exposed_scopes.count(VariableScope.AFFORDANCE) == len(universe.level_summary(PARTIAL).affordance_ids)
     assert [scope for scope in exposed_scopes if scope != VariableScope.AFFORDANCE] == hidden_scopes
-    assert exposed.census["variable_element"] - hidden.census["variable_element"] == len(universe.metadata.affordance_ids)
+    assert exposed.census["variable_element"] - hidden.census["variable_element"] == len(universe.level_summary(PARTIAL).affordance_ids)
     ((start, end),) = {(start, end) for name, slot, start, end in exposed.row_layout() if name == "variable_element" and slot == 0}
     width = end - start  # presence + value lanes
-    assert exposed.total_dims - hidden.total_dims == len(universe.metadata.affordance_ids) * width
+    assert exposed.total_dims - hidden.total_dims == len(universe.level_summary(PARTIAL).affordance_ids) * width
 
 
 def test_a_command_reads_its_own_row_and_the_value_is_in_that_affordances_row(universe: CompiledUniverse) -> None:
     env, step = start_vector_action_episode(universe, level=GLOBAL, worlds=("a",))
     element_rows = _rows(universe, GLOBAL, "variable_element")
     by_owner = {owner: element_rows[slot] for slot, owner in _yield_rows(universe, GLOBAL).items()}
-    slot_of = universe.metadata.affordance_id_to_index
+    slot_of = universe.level_summary(GLOBAL).affordance_id_to_index
     energy = env.vfs_registry.agent_state_columns["energy"]
 
     # The first observation, before any write, shows each deployed row's declared value.
@@ -241,7 +241,7 @@ def _live_rows(universe: CompiledUniverse) -> tuple[torch.Tensor, torch.Tensor, 
     targets = [TOURS[0][0], TOURS[1][1], TOURS[2][0]]
     for _ in range(8):
         step(_toward(env, targets))
-    worlds, affordances = env.num_agents, len(universe.metadata.affordance_ids)
+    worlds, affordances = env.num_agents, len(universe.level_summary(PARTIAL).affordance_ids)
     storage = 0.05 + 0.03 * torch.arange(worlds).unsqueeze(1) + 0.2 * torch.arange(affordances).unsqueeze(0)
     env.vfs_registry.set_engine_value("yield_amount", storage.to(dtype=torch.float32, device=env.device))
     obs = env._observation_encoder.encode(env.num_agents, env._build_token_publish_context())

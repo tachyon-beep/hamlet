@@ -547,7 +547,7 @@ def task001_env_4meter(
         VectorizedHamletEnv instance with 4 meters
     """
     universe = compile_universe(task001_config_4meter)
-    target_level = universe.metadata.primary_level
+    (target_level,) = universe.all_levels
     return env_factory(universe=universe, level_name=target_level, num_agents=1, device_override=cpu_device)
 
 
@@ -568,5 +568,5 @@ def task001_env_12meter(
         VectorizedHamletEnv instance with 12 meters
     """
     universe = compile_universe(task001_config_12meter)
-    target_level = universe.metadata.primary_level
+    (target_level,) = universe.all_levels
     return env_factory(universe=universe, level_name=target_level, num_agents=1, device_override=cpu_device)

@@ -9,7 +9,7 @@ from townlet.universe.compiler import UniverseCompiler
 def test_item_durability_roundtrips_through_vfs_registry(monkeypatch):
     """Item durability should round-trip through the item VFS registry."""
     compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    universe = compiler.compile(Path("configs/test/items_smoke"), use_cache=False)
 
     env, step = start_named_action_episode(universe, level="L0_smoke", worlds=("owner",))
     (item,) = [item for item in env.item_manager.worlds[0].active.values() if item.item_type == "medkit"]

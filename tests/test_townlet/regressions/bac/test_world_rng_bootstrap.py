@@ -122,7 +122,6 @@ def _no_rng_or_native_effects() -> Iterator[None]:
 def compiled() -> Any:
     return UniverseCompiler().compile(
         experiment_dir=Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke",
-        primary_level="L0_test",
         use_cache=False,
     )
 
@@ -852,7 +851,6 @@ def _poison_child(queue: Any, kind: str) -> None:
     qualified = _child_identity(role)
     compiled = UniverseCompiler().compile(
         experiment_dir=Path(__file__).resolve().parents[4] / "configs/test/token_set_smoke",
-        primary_level="L0_test",
         use_cache=False,
     )
     policy, descriptor, original, payload, gradients = _source(compiled, "none")

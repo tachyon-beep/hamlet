@@ -21,7 +21,7 @@ def universe():
 
 
 def _compile(pack):
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 def _world(universe):

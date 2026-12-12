@@ -950,7 +950,7 @@ class DemoRunner:
 
         # WS-1 task 5: unconditional. The old `if universe is not None:` skip meant a
         # checkpoint could be written with ZERO provenance keys, making every guard vacuous.
-        attach_universe_metadata(checkpoint, self.compiled)
+        attach_universe_metadata(checkpoint, self.compiled, self.level_name)
         attach_binding_degradations(checkpoint, self.level)
         self._stamp_capture(checkpoint)
         validate_demo_checkpoint_payload(checkpoint)
@@ -1040,11 +1040,12 @@ class DemoRunner:
                 f"Cannot resume with curiosity scope changed from {saved_scope} to {requested_scope}. "
                 "A scope change requires a new run: fork into a new output directory and start fresh."
             )
-        assert_checkpoint_identity(checkpoint, self.compiled)
+        assert_checkpoint_identity(checkpoint, self.compiled, self.level_name)
         authorize_checkpoint_scope(
             checkpoint,
             run_id=latest.run_id,
             universe=self.compiled,
+            level_name=self.level_name,
             descriptor=self.curiosity_bank.descriptor,
         )
 
@@ -1623,7 +1624,7 @@ class DemoRunner:
                 key: digest if digest is not None else "absent"
                 for key, digest in self.compiled.resume_family_hashes_for_level(self.level_name).items()
             },
-            "grid_cells": self.compiled.metadata.grid_cells,
+            "grid_cells": self.compiled.level_summary(self.level_name).grid_cells,
             "partial_observability": curriculum.active_vision != "global",
             "vision_range": curriculum.vision_range,
             "enable_temporal": curriculum.active_temporal,

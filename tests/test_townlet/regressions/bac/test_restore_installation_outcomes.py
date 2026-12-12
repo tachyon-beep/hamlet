@@ -52,17 +52,17 @@ def install_pack(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def compiled(install_pack):
-    return UniverseCompiler().compile(install_pack, primary_level="L0_0_minimal", use_cache=False)
+    return UniverseCompiler().compile(install_pack, use_cache=False)
 
 
 def owners(compiled, scope="shared"):
     """Fresh production owners with genuine POP cadence validators; no controller."""
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    selected = compiled.get_level("L0_0_minimal")
     device = torch.device("cpu")
     env = VectorizedHamletEnv.from_universe(
         compiled,
         num_agents=len(IDS),
-        level_name=compiled.metadata.primary_level,
+        level_name="L0_0_minimal",
         device=device,
         world_roster=WorldRosterDeclaration(IDS),
         training_seed=selected.run.identity.seed,
@@ -113,7 +113,7 @@ def owners(compiled, scope="shared"):
         exploration=runtime,
         agent_ids=list(IDS),
         device=device,
-        brain_config=compiled.brain,
+        brain_config=compiled.get_level("L0_0_minimal").brain,
         obs_dim=selected.token_spec.total_dims,
         action_dim=selected.action_metadata.total_actions,
         learner_config=selected.learner,
@@ -372,7 +372,7 @@ def component_world(compiled, runtime, bank, population):
         "world_roster": roster.to_dict(),
         "manifest_digest": roster.manifest_digest,
         "roster_semantic_identity": roster.semantic_identity,
-        "training_seed": compiled.get_level(compiled.metadata.primary_level).run.identity.seed,
+        "training_seed": compiled.get_level("L0_0_minimal").run.identity.seed,
         "execution_identity": env.semantic_execution_identity,
         "saved_lane_binding": None,
         "destination_lane_binding": world_binding(IDS),
@@ -628,7 +628,7 @@ def test_data_preflight_retires_partial_private_construction(compiled, monkeypat
 
 
 def _bank_completion_failure(pack):
-    compiled = UniverseCompiler().compile(pack, primary_level="L0_0_minimal", use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
     monkeypatch = pytest.MonkeyPatch()
     _, bank, _ = owners(compiled)
     prepared = prepare(bank)

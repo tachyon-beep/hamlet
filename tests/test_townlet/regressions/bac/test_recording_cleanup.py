@@ -14,7 +14,7 @@ import lz4.frame
 import msgpack
 import pytest
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from tests.test_townlet.utils.demo_db import closed_family_paths, recording_index_path, scoped_recording_by_index
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import RECORDING_BINDING_KEY, DemoDatabase
@@ -47,7 +47,7 @@ def test_real_sqlite_close_owns_training_status(case, tmp_path, config_pack_fact
         checkpoint_dir=tmp_path / "checkpoints",
         world_roster=WorldRosterDeclaration(("authored-world",)),
         max_episodes=1,
-        level_name=PRIMARY_LEVEL_NAME,
+        level_name=TEST_LEVEL_NAME,
     )
     metric, index = None, None
     open_outputs = runner._open_training_outputs
@@ -384,7 +384,7 @@ def _exercise_cleanup(case, tmp_path, config_dir, monkeypatch):
         checkpoint_dir=tmp_path / "checkpoints",
         world_roster=WorldRosterDeclaration(("authored-world",)),
         max_episodes=episodes,
-        level_name=PRIMARY_LEVEL_NAME,
+        level_name=TEST_LEVEL_NAME,
     )
     events = []
     terminal_states = []

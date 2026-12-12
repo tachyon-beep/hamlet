@@ -34,7 +34,7 @@ COMPARED = frozenset(
         "items_appearance_hash",
         "learner_hash",
         "run_hash",
-        "primary_level",
+        "level_name",
         *PACK_HASH_KEYS,
     }
 )
@@ -130,13 +130,13 @@ def _apply(pack: Path, edit: Edit) -> None:
     path.write_text(text.replace(edit.old, edit.new, 1))
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
-def _stamped(universe: CompiledUniverse) -> dict[str, object]:
+def _stamped(universe: CompiledUniverse, level: str) -> dict[str, object]:
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, level)
     return checkpoint
 
 
@@ -146,10 +146,10 @@ def test_pack_edit_moves_a_compared_hash_and_refuses_resume(tmp_path: Path, edit
     mutated_pack = _pack(tmp_path, edit.pack, "mutated")
     _apply(mutated_pack, edit)
 
-    base = _compile(base_pack, edit.level)
-    mutated = _compile(mutated_pack, edit.level)
-    base_checkpoint = _stamped(base)
-    mutated_checkpoint = _stamped(mutated)
+    base = _compile(base_pack)
+    mutated = _compile(mutated_pack)
+    base_checkpoint = _stamped(base, edit.level)
+    mutated_checkpoint = _stamped(mutated, edit.level)
 
     # LEG 1 — mover: the named pack hash moves and the stamp carries it.
     assert base_checkpoint[edit.mover] == getattr(base, edit.mover)
@@ -161,13 +161,13 @@ def test_pack_edit_moves_a_compared_hash_and_refuses_resume(tmp_path: Path, edit
         assert moved == {edit.mover}, f"edit is no longer narrow: moved={sorted(moved)}"
 
     # LEG 3 — negative control: the unedited pack resumes.
-    assert assert_checkpoint_identity(base_checkpoint, base) is True
+    assert assert_checkpoint_identity(base_checkpoint, base, edit.level) is True
 
     # LEG 4 — guard: the edited universe is refused through the composed gate. A narrow
     # edit is refused by the pack-hash leg itself, by name.
     expected = f"{edit.mover} mismatch" if edit.only_mover else "mismatch"
     with pytest.raises(ValueError, match=expected):
-        assert_checkpoint_identity(base_checkpoint, mutated)
+        assert_checkpoint_identity(base_checkpoint, mutated, edit.level)
 
 
 def test_experiment_rename_is_stamped_without_gating_resume_or_world_identity(tmp_path: Path) -> None:
@@ -179,9 +179,9 @@ def test_experiment_rename_is_stamped_without_gating_resume_or_world_identity(tm
     assert after != before
     experiment.write_text(after)
     level = "L0_simple"
-    base = _compile(base_pack, level)
-    renamed = _compile(renamed_pack, level)
+    base = _compile(base_pack)
+    renamed = _compile(renamed_pack)
     assert base.experiment_hash != renamed.experiment_hash
-    assert _stamped(renamed)["experiment_hash"] == renamed.experiment_hash
-    assert assert_checkpoint_identity(_stamped(base), renamed)
+    assert _stamped(renamed, level)["experiment_hash"] == renamed.experiment_hash
+    assert assert_checkpoint_identity(_stamped(base, level), renamed, level)
     assert base.resume_hash_for_level(level) == renamed.resume_hash_for_level(level)

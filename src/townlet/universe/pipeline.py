@@ -20,9 +20,8 @@ class SharedCompilerArtifacts:
 
 @dataclass(frozen=True)
 class CompiledLevelBundle:
-    """Per-level compiled metadata plus primary-level derived schemas."""
+    """Per-level compiled metadata plus the pack-scope summary derived from every level."""
 
     all_levels: dict[str, CompiledUniverse.LevelMetadata]
-    primary_meta: CompiledUniverse.LevelMetadata
     universe_metadata: UniverseMetadata
     vfs_evaluation_marks: dict[str, set[str]] | None

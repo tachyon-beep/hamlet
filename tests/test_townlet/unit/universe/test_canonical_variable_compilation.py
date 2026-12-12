@@ -6,7 +6,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.meter_variables import declared_meters, keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
@@ -45,7 +45,7 @@ def test_compiler_lowers_authored_global_state_to_internal_expression_product(tm
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
     _declare(experiment_dir, [_variable("day_count", "global", "persistent", "scalar", initial_value=0)])
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
 
     assert compiled.compiled_vfs_profiles is not None
     assert compiled.compiled_vfs_profiles.global_profile is not None
@@ -66,8 +66,8 @@ def test_compiler_emits_registry_variables_from_the_same_canonical_roster(tmp_pa
         ],
     )
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    variables_by_id = {var.id: var for var in compiled.get_level(PRIMARY_LEVEL_NAME).vfs_variables}
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
+    variables_by_id = {var.id: var for var in compiled.get_level(TEST_LEVEL_NAME).vfs_variables}
     assert variables_by_id["day_count"].scope == "global"
     assert variables_by_id["day_count"].type == "scalar"
     assert variables_by_id["day_count"].default == 0
@@ -81,10 +81,10 @@ def test_compiler_emits_registry_variables_from_the_same_canonical_roster(tmp_pa
 def test_a_meters_only_catalog_compiles_with_no_other_registry_state(tmp_path: Path):
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
     _declare(experiment_dir, [])
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
     assert compiled.compiled_vfs_profiles is not None
     assert compiled.compiled_vfs_profiles.global_profile is None
-    level = compiled.get_level(PRIMARY_LEVEL_NAME)
+    level = compiled.get_level(TEST_LEVEL_NAME)
     # The only authored state is the meters (stored agent variables): the agent profile holds them and nothing else.
     meters = list(declared_meters(experiment_dir))
     assert meters
@@ -101,7 +101,7 @@ def test_missing_canonical_catalog_refuses_instead_of_inserting_empty_state(tmp_
     experiment_dir = prepare_config_dir(tmp_path, name="experiment")
     (experiment_dir / "variables.yaml").unlink()
     with pytest.raises(CompilationError, match="variables"):
-        UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(experiment_dir, use_cache=False)
 
 
 def test_exposed_expression_keeps_its_declared_reset_value_and_identity(tmp_path: Path):
@@ -118,18 +118,18 @@ def test_exposed_expression_keeps_its_declared_reset_value_and_identity(tmp_path
     )
     _declare(experiment_dir, [phase])
     with pytest.raises(CompilationError, match=r"phase.*initial_value"):
-        UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(experiment_dir, use_cache=False)
 
     phase["initial_value"] = 0.0
     _declare(experiment_dir, [phase])
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
-    spec = compiled.get_level(PRIMARY_LEVEL_NAME).token_spec
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
+    spec = compiled.get_level(TEST_LEVEL_NAME).token_spec
     # The pack's meters are exposed variables too; they publish ahead of phase, in declaration order.
     assert [binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings] == [
         *declared_meters(experiment_dir),
         "phase",
     ]
-    declared = next(var for var in compiled.get_level(PRIMARY_LEVEL_NAME).vfs_variables if var.id == "phase")
+    declared = next(var for var in compiled.get_level(TEST_LEVEL_NAME).vfs_variables if var.id == "phase")
     assert declared.default == 0.0
     assert declared.semantic_type == "temporal"
     assert declared.exposed_to == ["agent"]
@@ -160,13 +160,13 @@ def test_exposed_deterministic_tensor_lowers_to_one_literal_default(tmp_path: Pa
             )
         ],
     )
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
     for universe in [compiled, CompiledUniverse.from_dict(compiled.to_dict())]:
-        tensor = next(variable for variable in universe.get_level(PRIMARY_LEVEL_NAME).vfs_variables if variable.id == "tensor")
+        tensor = next(variable for variable in universe.get_level(TEST_LEVEL_NAME).vfs_variables if variable.id == "tensor")
         assert tensor.default == expected_default
         assert tensor.initial_value_mode is None
         assert tensor.initial_value_params is None
-        env, _ = start_vector_action_episode(universe, level=PRIMARY_LEVEL_NAME, worlds=("tensor-left", "tensor-right"))
+        env, _ = start_vector_action_episode(universe, level=TEST_LEVEL_NAME, worlds=("tensor-left", "tensor-right"))
         expected = torch.tensor(expected_default).unsqueeze(0).expand(2, *shape)
         assert torch.equal(env.vfs_registry.get("tensor", reader="engine"), expected)
 
@@ -191,7 +191,7 @@ def test_exposed_random_tensor_refuses_before_runtime_allocation(tmp_path: Path,
         ],
     )
     with pytest.raises(CompilationError, match=r"random_tensor.*random initialization.*exposed"):
-        UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(experiment_dir, use_cache=False)
 
 
 def test_static_policy_survives_cold_and_messagepack_reload(tmp_path):
@@ -206,11 +206,11 @@ def test_static_policy_survives_cold_and_messagepack_reload(tmp_path):
             ),
         ],
     )
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
     cache = tmp_path / "policy.msgpack"
     compiled.save_to_cache(cache)
     for universe in (compiled, CompiledUniverse.load_from_cache(cache)):
-        definitions = {v.id: v for v in universe.get_level(PRIMARY_LEVEL_NAME).vfs_variables}
+        definitions = {v.id: v for v in universe.get_level(TEST_LEVEL_NAME).vfs_variables}
         assert definitions["literal"].readable_by == ["engine"]
         assert definitions["literal"].writable_by == []
         assert definitions["agent_literal"].writable_by == []

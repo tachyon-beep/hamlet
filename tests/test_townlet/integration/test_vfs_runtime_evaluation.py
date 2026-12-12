@@ -18,7 +18,7 @@ def test_vfs_expressions_evaluated_at_runtime():
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Create environment
     env, step = start_vector_action_episode(compiled, level="L0_effects", worlds=("a", "b", "c", "d"))
@@ -45,7 +45,7 @@ def test_mark_and_sweep_evaluates_unexposed_authored_expressions(tmp_path):
     variables_path.write_text(yaml.safe_dump(variables))
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Track which variables are evaluated
     evaluated_vars = []
@@ -83,7 +83,7 @@ def test_vfs_expression_dependency_chain():
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "vfs_dependency_chain"
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_deps", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Create environment
     env, step = start_vector_action_episode(compiled, level="L0_deps", worlds=("a", "b", "c", "d"))
@@ -141,7 +141,7 @@ def test_vfs_expressions_access_bars(tmp_path):
     curriculum = yaml.safe_load(curriculum_path.read_text())
     curriculum["curriculum"]["enabled_actions"]["custom"].extend(["ENERGIZE", "DEPLETE"])
     curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
-    compiled = UniverseCompiler().compile(pack, primary_level="L0_bars", use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(compiled, level="L0_bars", worlds=("a", "b", "c", "d"))
     high, low = env.action_ids["ENERGIZE"], env.action_ids["DEPLETE"]
     for actions in ((high,) * 4, (low,) * 4, (low, high, low, high)):

@@ -49,8 +49,8 @@ def _copy(source: Path, root: Path) -> Path:
     return shutil.copytree(source, root / source.name, ignore=shutil.ignore_patterns(".compiled"))
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 # -- telescoping ---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ def _recipe_pack(root: Path, ending: str) -> CompiledUniverse:
             ),
         )
         edit_meter_variable(pack, "energy", initial_value=0.1)
-    return _compile(pack, RECIPE_LEVEL)
+    return _compile(pack)
 
 
 def _wander(env, rng: random.Random) -> list[str]:
@@ -165,7 +165,7 @@ def test_shaping_follows_the_level_learner_gamma(tmp_path):
     for gamma in (0.9, 0.5):
         pack = _copy(RECIPES, tmp_path / str(gamma))
         _edit(pack / "levels" / RECIPE_LEVEL / "learner.yaml", lambda learner, g=gamma: learner["learner"]["algorithm"].update(gamma=g))
-        universes[gamma] = _compile(pack, RECIPE_LEVEL)
+        universes[gamma] = _compile(pack)
     runs = {}
     for gamma, universe in universes.items():
         env, step = start_vector_action_episode(universe, level=RECIPE_LEVEL, worlds=("a", "b"))
