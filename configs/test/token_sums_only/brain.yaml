@@ -1,0 +1,16 @@
+brain:
+  description: A linear row encoder under mean with nothing per slot; it reads sums of every token type
+  encoder:
+    type: token_set
+    slot_identity: none
+    row_encoder:
+      mode: linear
+    token_embed_dim: 16
+    aggregator:
+      type: mean
+  memory:
+    type: none
+  head:
+    type: q
+    hidden:
+    - 32

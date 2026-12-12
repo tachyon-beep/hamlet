@@ -1,0 +1,10 @@
+experiment:
+  version: "1.0"
+  experiment_name: "token_sums_only"
+  metadata:
+    name: "Sums-only brain"
+    description: >-
+      Two always-present twin gauges, energy and health, read by a linear row encoder under mean.
+      The level compiles, and every record of a run on it says the brain reads sums only.
+      L1_sums_only_traits gives BED and FOOD one trait, which this brain cannot use: both are
+      always present, so the trait adds the same constant to every frame's mean.

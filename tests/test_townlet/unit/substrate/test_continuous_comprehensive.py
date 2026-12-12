@@ -146,7 +146,7 @@ class TestContinuousActionGeneration:
         assert actions[5].delta == [0, 0, 1], "DOWN_Z delta should be [0, 0, 1]"
 
     def test_get_default_actions_interact_and_wait(self):
-        """INTERACT and WAIT should have no deltas and appropriate costs.
+        """INTERACT and WAIT should have no deltas and no costs.
 
         Coverage target: INTERACT and WAIT generation
         """
@@ -159,7 +159,7 @@ class TestContinuousActionGeneration:
         assert interact.name == "INTERACT"
         assert interact.type == "interaction"
         assert interact.delta is None
-        assert interact.costs == {}
+        assert not hasattr(interact, "costs")
 
 
 class TestContinuousBounceEdgeCases:

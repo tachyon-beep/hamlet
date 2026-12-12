@@ -29,24 +29,15 @@ from __future__ import annotations
 
 import math
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
+from dataclasses import field as dataclass_field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, Literal, get_args
 
 from townlet.config.affordances_v2_config import AffordanceParamConfig
-from townlet.config.bars_v2_config import METER_NORMALIZATION_KINDS
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.config.stratum_config import MAX_POSITION_RANK
-from townlet.effects.affordance_identity import (
-    AFFORDANCE_WRITE_SOURCES,
-    AFFORDANCE_WRITE_TARGETS,
-    AffordanceIdentityError,
-    AffordanceMeterWrite,
-    EffectCommandReader,
-    MeterExpressionReader,
-    extract_affordance_meter_writes,
-    opening_hours_signature,
-)
 from townlet.numeric import require_float32
 from townlet.universe.error_codes import ErrorCode
 from townlet.vfs.access_policy import validate_static_access
@@ -57,12 +48,11 @@ if TYPE_CHECKING:
     from townlet.config.affordances_v2_config import AffordancesV2Config
     from townlet.config.items_config import ItemsCatalogConfig
     from townlet.effects.catalog import EffectCatalog
-    from townlet.effects.schema import CommandNode
     from townlet.universe.compiled import CompiledVFSProfiles
 
 # --------------------------------------------------------------------------- refusals
 
-TokenSubjectKind = Literal["variable", "affordance", "effect", "meter", "effects", "stratum"]
+TokenSubjectKind = Literal["variable", "affordance", "effect", "effects", "stratum", "brain"]
 
 
 @dataclass(frozen=True)
@@ -72,7 +62,7 @@ class TokenSubject:
     The token derivations know declarations, not files: the universe compiler maps a
     subject to the author's ``file:line`` through its source map. ``profile`` is the
     item profile of an item-scoped variable and None for every other subject; ``name``
-    is None for the two declaration-level subjects (``effects``, ``stratum``).
+    is None for the declaration-level subjects (``effects``, ``stratum``, ``brain``).
     """
 
     kind: TokenSubjectKind
@@ -84,15 +74,15 @@ class TokenSubject:
         if self.kind == "variable":
             if self.profile is None:
                 return f"Variable '{self.name}'"
-            return f"Item variable '{self.profile}.{self.name}'"
+            return f"Item variable '{self.profile}:{self.name}'"
         if self.kind == "affordance":
             return f"Affordance '{self.name}'"
         if self.kind == "effect":
             return f"Effect '{self.name}'"
-        if self.kind == "meter":
-            return f"Meter '{self.name}'"
         if self.kind == "effects":
             return "The effects declaration"
+        if self.kind == "brain":
+            return "The brain declaration"
         return "The stratum declaration"
 
 
@@ -125,18 +115,16 @@ _STRATUM_SUBJECT: Final = TokenSubject("stratum", None, None)
 #: 0–1 of ONE token (spec §1 width rule). A width-used feature accompanies the lanes.
 VALUE_BLOCK_WIDTH: Final[int] = 2
 
-#: Affordance effect summary capacity measured from the executable fleet census. Canonical
-#: ordering retains all five admitted entries; more than five refuses instead of truncating.
-EFFECT_SUMMARY_K: Final[int] = 5
-
 #: Compiling ``{type: mean}`` against a census where any one type exceeds this many tokens
 #: emits a loud compile-time advisory (spec §2, "token census").
 MEAN_CENSUS_ADVISORY: Final[int] = 64
 
-TokenType = Literal["self", "meter", "affordance", "agent", "item", "effect", "variable_element"]
+TokenType = Literal["self", "affordance", "agent", "item", "effect", "variable_element", "structure"]
 
 #: The seven live token types in engine-canonical order (spec §1 table). Serialization rows
-#: concatenate in this order; the order is part of the layout hash.
+#: concatenate in this order; the order is part of the layout hash. A variable of any kind —
+#: what earlier encodings called a meter included — is a ``variable_element``; ``structure``
+#: is one blocked arena cell.
 TOKEN_TYPE_ROSTER: Final[tuple[TokenType, ...]] = get_args(TokenType)
 
 #: Reserved names (spec §1): intent only, NOT settled shapes. They refuse instantiation.
@@ -149,15 +137,15 @@ RESERVED_TOKEN_TYPE_NAMES: Final[frozenset[str]] = frozenset({"relation", "messa
 FillerKind = Literal["static", "dynamic"]
 TOKEN_TYPE_FILLER_KIND: Final[Mapping[str, FillerKind]] = {
     "self": "static",
-    "meter": "static",
     "affordance": "static",
     "agent": "dynamic",
     "item": "dynamic",
     "effect": "dynamic",
     "variable_element": "static",
+    "structure": "static",
 }
 
-ENCODING_VERSION: Final[str] = "token-1.1"
+ENCODING_VERSION: Final[str] = "token-2.0"
 TOKEN_TRANSPORT_VERSION: Final[str] = "compact-1"
 
 # --------------------------------------------------------------------------- vocabularies (read, not written)
@@ -206,10 +194,13 @@ NORMALIZATION_PARAM_SLOTS: Final[tuple[str, ...]] = ("min", "max", "clip", "scal
 NORMALIZATION_PARAM_VECTOR_WIDTH: Final[int] = len(NORMALIZATION_PARAM_SLOTS) + 1
 DTYPE_FLAG_WIDTH: Final[int] = len(DTYPE_VOCABULARY)
 LIFETIME_ONE_HOT_WIDTH: Final[int] = len(LIFETIME_VOCABULARY)
-DECLARED_INITIAL_WIDTH: Final[int] = 1
-ELEMENT_COUNT_WIDTH: Final[int] = 1
 #: (normalized owner slot, applicable flag) — item-profile state carries its owner slot.
 OWNER_SLOT_COORDINATE_WIDTH: Final[int] = 2
+
+#: A variable's declared bounds (state, not observation: normalization is a separate block).
+#: Each side reads its encoded value, or 0 with its ``_absent`` lane set when the variable is
+#: unbounded, so an absent bound is never an infinity.
+BOUNDS_FEATURES: Final[tuple[str, ...]] = ("bounds_low", "bounds_high", "bounds_low_absent", "bounds_high_absent")
 
 DESCRIPTOR_BLOCK_FEATURES: Final[tuple[str, ...]] = (
     tuple(f"scope_{s}" for s in SCOPE_VOCABULARY)
@@ -217,6 +208,7 @@ DESCRIPTOR_BLOCK_FEATURES: Final[tuple[str, ...]] = (
     + tuple(f"norm_kind_{k}" for k in NORMALIZATION_KIND_VOCABULARY)
     + tuple(f"norm_param_{p}" for p in NORMALIZATION_PARAM_SLOTS)
     + ("norm_param_absent",)
+    + BOUNDS_FEATURES
     + tuple(f"dtype_{d}" for d in DTYPE_VOCABULARY)
     + tuple(f"lifetime_{lt}" for lt in LIFETIME_VOCABULARY)
     + ("declared_initial", "log_element_count", "owner_slot", "owner_slot_applicable")
@@ -224,36 +216,6 @@ DESCRIPTOR_BLOCK_FEATURES: Final[tuple[str, ...]] = (
 DESCRIPTOR_BLOCK_WIDTH: Final[int] = len(DESCRIPTOR_BLOCK_FEATURES)
 
 # --------------------------------------------------------------------------- payload schemas
-
-#: The meter surface is deliberately narrower than the general VFS vocabulary: every
-#: member is bounded and fits VALUE_BLOCK_WIDTH (``METER_NORMALIZATION_KINDS``, one vocabulary).
-METER_NORMALIZATION_KIND_VOCABULARY: Final[tuple[str, ...]] = METER_NORMALIZATION_KINDS
-
-#: Meter declared-parameter signature (spec §1 "identity = declared payload, applied
-#: recursively"): what an affordance effect entry carries for its TARGET, and what the meter
-#: token carries for itself. Built from bars.yaml + range_type declared parameters, no
-#: names. Every feature is bounded into [-1, 1] (spec §1 boundedness, applied to anything entering a
-#: payload): initial as position within the declared range, rates as range-relative
-#: fractions per tick saturated by x/(1+x), the range itself as a saturated log.
-METER_SIGNATURE_FEATURES: Final[tuple[str, ...]] = (
-    (
-        "initial",
-        "lethal_min",
-        "lethal_max",
-        "passive_depletion",
-        "move_depletion",
-        "interact_depletion",
-        "natural_recovery",
-        "range",
-    )
-    + tuple(f"normalization_kind_{kind}" for kind in METER_NORMALIZATION_KIND_VOCABULARY)
-    + (
-        "normalization_min",
-        "normalization_max",
-        "normalization_scale",
-    )
-)
-METER_SIGNATURE_WIDTH: Final[int] = len(METER_SIGNATURE_FEATURES)
 
 #: Effect static payload (declared identity of an `EffectDefinitionConfig`): scope one-hot,
 #: declared duration (saturated log), and reapply-policy one-hot. Spawn intensity is live
@@ -371,60 +333,23 @@ def element_coordinate_block(shape: tuple[int, ...], element_index: int) -> tupl
 VALUE_BLOCK_FEATURES: Final[tuple[str, ...]] = tuple(f"value_{i}" for i in range(VALUE_BLOCK_WIDTH)) + ("value_width_used",)
 
 
-# Fixed by the transfer contract until the meters-as-variables package.
-_AFFORDANCE_TOKEN_STAGES: Final = ("on_start", "per_tick", "on_completion", "on_early_exit", "on_failure")
-
-
-def _effect_summary_features() -> tuple[str, ...]:
-    out: list[str] = []
-    for k in range(EFFECT_SUMMARY_K):
-        out.append(f"effect_{k}_form")
-        out.extend(f"effect_{k}_stage_{stage}" for stage in _AFFORDANCE_TOKEN_STAGES)
-        out.extend(f"effect_{k}_source_{source}" for source in AFFORDANCE_WRITE_SOURCES)
-        out.extend(f"effect_{k}_write_target_{target}" for target in AFFORDANCE_WRITE_TARGETS)
-        out.extend(f"effect_{k}_{feature}" for feature in SPAWN_EFFECT_IDENTITY_FEATURES)
-        out.append(f"effect_{k}_magnitude")
-        out.append(f"effect_{k}_sign")
-        out.extend(f"effect_{k}_target_{f}" for f in METER_SIGNATURE_FEATURES)
-    return tuple(out)
-
-
 AFFORDANCE_DURATION_FEATURES: Final[tuple[str, ...]] = ("duration_applicable", "duration_ticks")
-OPENING_HOURS_FEATURES: Final[tuple[str, ...]] = tuple(f"open_hour_{hour}" for hour in range(24))
-SPAWN_EFFECT_IDENTITY_FEATURES: Final[tuple[str, ...]] = (
-    ("spawn_intensity", "spawn_duration")
-    + tuple(f"spawn_scope_{scope}" for scope in EFFECT_SCOPE_VOCABULARY)
-    + tuple(f"spawn_reapply_{policy}" for policy in REAPPLY_POLICY_VOCABULARY)
-    + ("spawn_observable",)
-)
-AFFORDANCE_EFFECT_MAGNITUDE_OFFSET: Final[int] = (
-    1 + len(_AFFORDANCE_TOKEN_STAGES) + len(AFFORDANCE_WRITE_SOURCES) + len(AFFORDANCE_WRITE_TARGETS) + len(SPAWN_EFFECT_IDENTITY_FEATURES)
-)
-AFFORDANCE_EFFECT_METER_OFFSET: Final[int] = AFFORDANCE_EFFECT_MAGNITUDE_OFFSET + 2
-AFFORDANCE_EFFECT_ENTRY_WIDTH: Final[int] = AFFORDANCE_EFFECT_METER_OFFSET + METER_SIGNATURE_WIDTH
 
-
-#: Immutable affordance identity stored on each compiled slot: interaction type,
-#: duration, exact opening-hours behavior, recursively declared meter-effect targets,
-#: and declared effect count. Positions and visibility are dynamic and excluded.
-AFFORDANCE_SIGNATURE_WIDTH: Final[int] = (
-    len(INTERACTION_TYPE_VOCABULARY) + len(AFFORDANCE_DURATION_FEATURES) + len(OPENING_HOURS_FEATURES) + len(_effect_summary_features()) + 1
-)
+#: Immutable affordance identity stored on each compiled slot: interaction type and duration.
+#: What an affordance does is authored commands and `available_when`, which no token encodes;
+#: positions and visibility are dynamic and excluded.
+AFFORDANCE_SIGNATURE_WIDTH: Final[int] = len(INTERACTION_TYPE_VOCABULARY) + len(AFFORDANCE_DURATION_FEATURES)
 
 #: Per-type payload schema: feature names in order. Presence is NOT a payload feature — it
 #: leads every serialized row (spec §1 "presence is explicit"). Width is fixed per type across
 #: all universes (spec §1 first invariant); entity variation goes into token count.
 PAYLOAD_SCHEMAS: Final[Mapping[str, tuple[str, ...]]] = {
     "self": position_features("position", with_rank=True) + position_features("velocity", with_rank=False),
-    "meter": VALUE_BLOCK_FEATURES + METER_SIGNATURE_FEATURES,
     "affordance": (
         tuple(f"interaction_type_{t}" for t in INTERACTION_TYPE_VOCABULARY)
         + AFFORDANCE_DURATION_FEATURES
-        + OPENING_HOURS_FEATURES
         + position_features("position", with_rank=True)
         + position_features("egocentric", with_rank=False)
-        + _effect_summary_features()
-        + ("effect_count",)
     ),
     "agent": position_features("position", with_rank=True) + position_features("egocentric", with_rank=False),
     "item": (
@@ -434,6 +359,7 @@ PAYLOAD_SCHEMAS: Final[Mapping[str, tuple[str, ...]]] = {
     ),
     "effect": EFFECT_STATIC_FEATURES + ("remaining_fraction", "live_intensity", "owner_slot", "owner_slot_applicable"),
     "variable_element": position_features("position", with_rank=True) + VALUE_BLOCK_FEATURES + DESCRIPTOR_BLOCK_FEATURES,
+    "structure": position_features("position", with_rank=True) + position_features("egocentric", with_rank=False),
 }
 
 # --------------------------------------------------------------------------- declaration inputs
@@ -456,6 +382,8 @@ class ExposedVariable:
     default: object
     shape: tuple[int, ...]
     normalization: NormalizationSpec | None
+    #: The declared inclusive ``(low, high)`` bounds of a numeric scalar, or None when unbounded.
+    bounds: tuple[float, float] | None
     owner_slot: int | None = None
     #: The item profile of an item-scoped variable (its ``id`` is then ``"<profile>.<name>"``).
     profile: str | None = None
@@ -463,18 +391,25 @@ class ExposedVariable:
     #: Its ``default`` is then that row's declared initial value.
     affordance_slot: int | None = None
 
+    @property
+    def reference(self) -> str:
+        """How a report names this variable: its id, or ``profile:name`` for an item-profile variable."""
+        if self.profile is None:
+            return self.id
+        return f"{self.profile}:{self.id.removeprefix(f'{self.profile}.')}"
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "shape", tuple(self.shape))
         if self.profile is not None and not self.id.startswith(f"{self.profile}."):
             raise ValueError(f"Variable '{self.id}': an item-profile variable's id must be qualified by its profile {self.profile!r}")
         if self.scope not in SCOPE_VOCABULARY:
-            raise ValueError(f"Variable '{self.id}': scope {self.scope!r} is not a VariableScope member {SCOPE_VOCABULARY}")
+            raise ValueError(f"Variable '{self.reference}': scope {self.scope!r} is not a VariableScope member {SCOPE_VOCABULARY}")
         if self.semantic_type not in SEMANTIC_TYPE_VOCABULARY:
-            raise ValueError(f"Variable '{self.id}': semantic_type {self.semantic_type!r} is not in {SEMANTIC_TYPE_VOCABULARY}")
+            raise ValueError(f"Variable '{self.reference}': semantic_type {self.semantic_type!r} is not in {SEMANTIC_TYPE_VOCABULARY}")
         if self.type not in _VARIABLE_TYPE_DTYPE:
-            raise ValueError(f"Variable '{self.id}': type {self.type!r} is not a VariableDef type")
+            raise ValueError(f"Variable '{self.reference}': type {self.type!r} is not a VariableDef type")
         if self.lifetime not in LIFETIME_VOCABULARY:
-            raise ValueError(f"Variable '{self.id}': lifetime {self.lifetime!r} is not in {LIFETIME_VOCABULARY}")
+            raise ValueError(f"Variable '{self.reference}': lifetime {self.lifetime!r} is not in {LIFETIME_VOCABULARY}")
 
     @property
     def element_count(self) -> int:
@@ -491,104 +426,6 @@ class ExposedVariable:
         if self.profile is None:
             return TokenSubject("variable", self.id, None)
         return TokenSubject("variable", self.id[len(self.profile) + 1 :], self.profile)
-
-
-@dataclass(frozen=True)
-class MeterDeclaration:
-    """A bars.yaml meter's declared parameters — the inputs to `meter_signature`."""
-
-    name: str
-    normalization: NormalizationSpec
-    initial: float
-    min: float
-    max: float
-    lethal_min: bool
-    lethal_max: bool
-    passive_depletion: float
-    move_depletion: float
-    interact_depletion: float
-    natural_recovery: float
-
-    @property
-    def subject(self) -> TokenSubject:
-        return TokenSubject("meter", self.name, None)
-
-    @property
-    def variable_subject(self) -> TokenSubject:
-        """The meter's variable declaration, which owns its initial value, bounds and normalization."""
-        return TokenSubject("variable", self.name, None)
-
-    def __post_init__(self) -> None:
-        # The bars entry owns the dynamics; the variable declaration owns the state. Each refusal
-        # names the declaration that has to change.
-        try:
-            self._check_dynamics()
-        except ValueError as exc:
-            raise TokenSpecRefusalError(ErrorCode.TOKEN_SPEC, self.subject, str(exc), related=None) from exc
-        try:
-            self._check_state()
-        except TokenSpecRefusalError:
-            raise
-        except ValueError as exc:
-            raise TokenSpecRefusalError(ErrorCode.TOKEN_SPEC, self.variable_subject, str(exc), related=None) from exc
-
-    def _check_dynamics(self) -> None:
-        for field_name, value in (
-            ("passive_depletion", self.passive_depletion),
-            ("move_depletion", self.move_depletion),
-            ("interact_depletion", self.interact_depletion),
-            ("natural_recovery", self.natural_recovery),
-        ):
-            object.__setattr__(self, field_name, require_float32(value, field=f"Meter '{self.name}' {field_name}"))
-
-    def _check_state(self) -> None:
-        authored_values = {"initial": self.initial, "min": self.min, "max": self.max}
-        for field_name, value in authored_values.items():
-            runtime_value = require_float32(value, field=f"Meter '{self.name}' {field_name}")
-            object.__setattr__(self, field_name, runtime_value)
-
-        minimum, maximum, _span = _float32_range(
-            authored_values["min"],
-            authored_values["max"],
-            field=f"Meter '{self.name}' bounds",
-            logarithmic=False,
-        )
-        initial = self.initial
-        if not minimum <= initial <= maximum:
-            raise ValueError(f"Meter '{self.name}' initial must lie within its float32 bounds [{minimum}, {maximum}], got {initial}")
-        if authored_values["min"] < authored_values["initial"] < authored_values["max"] and not minimum < initial < maximum:
-            raise ValueError(
-                f"Meter '{self.name}' initial is strictly interior in the authored declaration but collapses "
-                f"to a bound in float32: {authored_values['initial']!r} -> {initial!r}"
-            )
-
-        spec = require_exposure_normalization(self.variable_subject, self.normalization)
-        if spec.kind not in METER_NORMALIZATION_KIND_VOCABULARY:
-            raise ValueError(
-                f"Meter '{self.name}': normalization kind {spec.kind!r} is not in the bounded "
-                f"two-lane meter vocabulary {METER_NORMALIZATION_KIND_VOCABULARY}"
-            )
-        if spec.kind in _RANGE_KINDS:
-            if not isinstance(spec.min, float) or not isinstance(spec.max, float):
-                raise ValueError(f"Meter '{self.name}': range normalization bounds must be scalar floats")
-            normalized_min, normalized_max, _normalization_span = _float32_range(
-                spec.min,
-                spec.max,
-                field=f"Meter '{self.name}' normalization",
-                logarithmic=spec.kind == "log_scaled",
-            )
-            if normalized_min != self.min or normalized_max != self.max:
-                raise ValueError(
-                    f"Meter '{self.name}': normalization bounds ({spec.min}, {spec.max}) do not match "
-                    f"its declared bounds ({self.min}, {self.max})"
-                )
-        elif spec.kind == "cyclical_sin_cos":
-            assert spec.period is not None
-            period32 = require_float32(spec.period, field=f"Meter '{self.name}' cyclical period")
-            require_float32(2.0 * math.pi / period32, field=f"Meter '{self.name}' cyclical float32 factor")
-        elif spec.kind == "binary":
-            assert spec.threshold is not None
-            require_float32(spec.threshold, field=f"Meter '{self.name}' binary threshold")
 
 
 @dataclass(frozen=True)
@@ -793,6 +630,108 @@ def build_token_type(
     )
 
 
+#: The token types that carry traits, and the declaration family whose `traits` they read.
+TRAIT_FAMILIES: Final[Mapping[str, str]] = {"variable_element": "variables", "affordance": "affordances", "effect": "effects"}
+
+
+@dataclass(frozen=True)
+class TypeTraits:
+    """The traits one token type's published tokens carry.
+
+    ``names`` are the traits at least one published token of the type carries, sorted. ``rows``
+    hold one tuple of indices into ``names`` per identity key of the type: per slot for a
+    statically bound type, per catalog entry for ``effect``."""
+
+    names: tuple[str, ...]
+    rows: tuple[tuple[int, ...], ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "names", tuple(self.names))
+        object.__setattr__(self, "rows", tuple(tuple(row) for row in self.rows))
+        if not self.names:
+            raise ValueError("TypeTraits needs at least one trait; a type that carries none has no entry")
+        if list(self.names) != sorted(set(self.names)):
+            raise ValueError(f"TypeTraits names must be sorted and unique, got {self.names!r}")
+        used: set[int] = set()
+        for row in self.rows:
+            if list(row) != sorted(set(row)) or any(not 0 <= index < len(self.names) for index in row):
+                raise ValueError(f"TypeTraits row {row!r} must be sorted unique indices into {self.names!r}")
+            used.update(row)
+        if used != set(range(len(self.names))):
+            raise ValueError(f"TypeTraits names {self.names!r} include a trait no row carries")
+
+    def to_plain(self) -> dict[str, object]:
+        return {"names": list(self.names), "rows": [list(row) for row in self.rows]}
+
+
+@dataclass(frozen=True)
+class DeclaredTraits:
+    """The traits each declared thing carries, per family: entity -> trait names. A variable is
+    named by its id, or ``profile:id`` for an item-profile variable."""
+
+    variables: Mapping[str, frozenset[str]]
+    effects: Mapping[str, frozenset[str]]
+    affordances: Mapping[str, frozenset[str]]
+
+    @classmethod
+    def from_roles(
+        cls,
+        *,
+        variables: Mapping[str, Sequence[str]],
+        effects: Mapping[str, Sequence[str]],
+        affordances: Mapping[str, Sequence[str]],
+    ) -> DeclaredTraits:
+        return cls(_carried_by(variables), _carried_by(effects), _carried_by(affordances))
+
+    def of(self, family: str, entity: str) -> frozenset[str]:
+        carried: Mapping[str, frozenset[str]] = getattr(self, family)
+        if entity in carried:
+            return carried[entity]
+        return frozenset()
+
+    @property
+    def any(self) -> bool:
+        return bool(self.variables or self.effects or self.affordances)
+
+
+def _carried_by(roles: Mapping[str, Sequence[str]]) -> dict[str, frozenset[str]]:
+    carried: dict[str, set[str]] = {}
+    for trait, entities in roles.items():
+        for entity in entities:
+            if entity not in carried:
+                carried[entity] = set()
+            carried[entity].add(trait)
+    return {entity: frozenset(traits) for entity, traits in carried.items()}
+
+
+def trait_entity(key: IdentityKey) -> str:
+    """How a trait names the declared thing behind an identity key. An affordance-scope variable's
+    row is its variable: it carries the variable's traits, never its affordance's."""
+    if key.owner_kind == "item_profile":
+        return f"{key.owner}:{key.name}"
+    return key.name
+
+
+def type_traits(spec: TokenSpec, declared: DeclaredTraits, *, published: Mapping[str, Sequence[bool]]) -> dict[str, TypeTraits]:
+    """The traits per token type, from each identity key's declared traits. ``published[type]``
+    says, per identity key, whether that token is ever published on this level; a trait only
+    unpublished tokens carry is not a name of the type."""
+    keys = identity_keys(spec)
+    result: dict[str, TypeTraits] = {}
+    for type_name, family in TRAIT_FAMILIES.items():
+        if type_name not in keys:
+            continue
+        carried = [declared.of(family, trait_entity(key)) for key in keys[type_name]]
+        names = sorted(set().union(*(traits for traits, shown in zip(carried, published[type_name], strict=True) if shown)))
+        if not names:
+            continue
+        index = {name: position for position, name in enumerate(names)}
+        result[type_name] = TypeTraits(
+            tuple(names), tuple(tuple(sorted(index[name] for name in traits if name in index)) for traits in carried)
+        )
+    return result
+
+
 @dataclass(frozen=True)
 class CompactTokenTypeLayout:
     """Immutable compact and fixed-row metadata for one token type."""
@@ -832,6 +771,9 @@ class TokenSpec:
     types: tuple[TokenTypeSchema, ...]
     position_rank: int
     transport_version: str
+    #: The traits each published token carries, per token type that carries any (only
+    #: ``variable_element``, ``affordance`` and ``effect`` can). ``{}`` when the level publishes none.
+    traits: Mapping[str, TypeTraits]
     encoding_version: str = ENCODING_VERSION
 
     def __post_init__(self) -> None:
@@ -856,6 +798,24 @@ class TokenSpec:
         order = [TOKEN_TYPE_ROSTER.index(n) for n in names]
         if order != sorted(order):
             raise ValueError(f"TokenSpec types must follow engine roster order {TOKEN_TYPE_ROSTER}; got {names}")
+        object.__setattr__(self, "traits", MappingProxyType(dict(sorted(self.traits.items()))))
+        if self.traits:
+            keys = identity_keys(self)
+            for type_name, type_traits in self.traits.items():
+                if type_name not in TRAIT_FAMILIES:
+                    raise ValueError(f"TokenSpec traits: token type {type_name!r} carries no traits; only {sorted(TRAIT_FAMILIES)} do")
+                if type_name not in keys:
+                    raise ValueError(f"TokenSpec traits: token type {type_name!r} is not in this spec")
+                if len(type_traits.rows) != len(keys[type_name]):
+                    raise ValueError(
+                        f"TokenSpec traits: {type_name} has {len(type_traits.rows)} trait rows for {len(keys[type_name])} identity keys"
+                    )
+
+    def __reduce__(self) -> tuple[type[TokenSpec], tuple[object, ...]]:
+        """Rebuild through the constructor: ``traits`` is a read-only view, which neither
+        ``copy.deepcopy`` nor pickle can copy, and the constructor re-installs it."""
+        values = [getattr(self, member.name) for member in fields(self)]
+        return (TokenSpec, tuple(dict(value) if isinstance(value, MappingProxyType) else value for value in values))
 
     @property
     def total_dims(self) -> int:
@@ -920,7 +880,6 @@ class TokenSpec:
         egocentric = tuple(f"egocentric_{index}" for index in range(rank))
         dynamic_features: dict[str, tuple[str, ...]] = {
             "self": ("presence",) + position + velocity,
-            "meter": ("presence", "value_0", "value_1"),
             "affordance": ("presence",) + position + egocentric,
             "agent": ("presence",) + position + egocentric,
             "item": ("presence",) + position + egocentric + ("carried", "owner_slot", "owner_slot_applicable"),
@@ -933,6 +892,8 @@ class TokenSpec:
                 "owner_slot_applicable",
             ),
             "variable_element": ("presence", "value_0", "value_1"),
+            # A blocked cell's position is static context; what moves is where it is from the agent.
+            "structure": ("presence",) + egocentric,
         }
         type_layouts: list[CompactTokenTypeLayout] = []
         offset = 0
@@ -1158,6 +1119,23 @@ def normalization_param_vector(spec: NormalizationSpec, *, element_index: int, e
     return _float32_tuple(bounded + (1.0 if absent else 0.0,), field="normalization descriptor")
 
 
+def encode_bound(value: float) -> float:
+    """One declared bound as a bounded lane: the signed log1p magnitude, saturated by x/(1+x).
+
+    The log keeps neighbouring integer bounds apart in float32 up to about 1e5 (plain saturation
+    first merges two neighbours at 4140; ``10001`` and ``10002`` saturate to one float32 without
+    the log), so the encoder can tell apart what the declarations tell apart."""
+    return saturate_signed(math.copysign(math.log1p(abs(value)), value))
+
+
+def bounds_vector(bounds: tuple[float, float] | None) -> tuple[float, ...]:
+    """``(bounds_low, bounds_high, bounds_low_absent, bounds_high_absent)`` for the descriptor."""
+    if bounds is None:
+        return (0.0, 0.0, 1.0, 1.0)
+    low, high = bounds
+    return _float32_tuple((encode_bound(float(low)), encode_bound(float(high)), 0.0, 0.0), field="bounds descriptor")
+
+
 def affordance_rows(var: ExposedVariable, affordance_bindings: Sequence[SlotBinding]) -> tuple[ExposedVariable, ...]:
     """An exposed affordance-scope variable as its rows: one per affordance token slot, each
     carrying that affordance's declared initial value. The rows reuse the affordance token's
@@ -1191,6 +1169,7 @@ def affordance_rows(var: ExposedVariable, affordance_bindings: Sequence[SlotBind
             values[binding.slot_index],
             var.shape,
             var.normalization,
+            var.bounds,
             None,
             None,
             binding.slot_index,
@@ -1220,6 +1199,7 @@ def describe_variable(var: ExposedVariable, *, element_index: int, owner_capacit
             + _one_hot(SEMANTIC_TYPE_VOCABULARY, var.semantic_type)
             + _one_hot(NORMALIZATION_KIND_VOCABULARY, spec.kind)
             + normalization_param_vector(spec, element_index=element_index, element_count=count)
+            + bounds_vector(var.bounds)
             + _one_hot(DTYPE_VOCABULARY, _VARIABLE_TYPE_DTYPE[var.type])
             + _one_hot(LIFETIME_VOCABULARY, var.lifetime)
             + (initial, saturate(math.log1p(var.element_count)))
@@ -1274,72 +1254,15 @@ class TokenIdentity:
 _IDENTITY_TOKEN_TYPE: Final[Mapping[str, str]] = {"variable": "variable_element", "affordance": "affordance", "effect": "effect"}
 
 
-#: What each token kind's static identity is built from — named in the refusal so the author
-#: knows which declared parameters the encoder can tell apart.
-_IDENTITY_CARRIES: Final[Mapping[str, str]] = {
-    "variable": (
-        "scope, semantic type, normalization kind and bounds, dtype, lifetime, declared initial value, " "element count and tensor shape"
-    ),
-    "affordance": "interaction type, duration, opening hours and the reachable meter writes (target meter, direction, magnitude)",
-    "effect": "scope, duration and reapply policy — not what the effect writes",
-}
-
-#: Why the refusal is specific to token_set encoders, per kind, and the way out that works on the
-#: declared brain: variable and affordance slots are compile-time static, so a flat brain reads
-#: them apart by position and ``slot_identity: learned`` gives each its own embedding where the
-#: brain has a nonlinearity for it to bind at; effect slots are bound dynamically and get no slot
-#: embedding, so the refusal stands under ``learned`` too.
-_FLAT_READS_BY_POSITION: Final[str] = (
-    "A flat_mlp encoder tells these statically bound slots apart by position and compiles these declarations unchanged."
-)
-#: The way out when the declared set brain can take ``slot_identity: learned`` as it stands.
-_LEARNED_WAY_OUT: Final[str] = (
-    "This refusal applies to a token_set encoder (any memory or head) with slot_identity: none. Declare a real "
-    "difference, or declare encoder.slot_identity: learned to give every static slot its own learned embedding "
-    "(slot embeddings transfer only between identical slot bindings; per-type weights transfer). " + _FLAT_READS_BY_POSITION
-)
-#: The way out on a linear row encoder under mean, where ``learned`` alone is itself refused.
-_LEARNED_NEEDS_A_NONLINEARITY: Final[str] = (
-    "This refusal applies to a token_set encoder (any memory or head) with slot_identity: none. Declare a real "
-    "difference between the two. slot_identity: learned alone is refused on this brain: a linear row encoder under "
-    "aggregator mean has no nonlinearity before pooling where a slot embedding could bind. It works together with "
-    "row_encoder: {mode: interaction_mlp, hidden_width: <n>} or aggregator: {type: attention, num_heads: <n>} (slot "
-    "embeddings transfer only between identical slot bindings; per-type weights transfer). " + _FLAT_READS_BY_POSITION
-)
-_NO_POSITION_LANES: Final[str] = (
-    "On this aspatial substrate affordance tokens carry no position lanes, so nothing at runtime separates them either. "
-)
-_EFFECT_WHY: Final[str] = (
-    "The effect payload carries scope, duration and reapply policy, not what the effect writes, so a set encoder sees one "
-    "effect wherever either is active. This refusal applies to every token_set encoder (any memory or head), "
-    "slot_identity: learned included: effect slots are assigned at runtime and get no slot embedding. Declare a real "
-    "difference. It is not applied to a flat_mlp encoder."
-)
-
-
-def _identity_why(kind: str, *, learned_binds: bool) -> str:
-    """Why the refusal holds for this kind, and the way out that works on the declared brain."""
-    if kind == "effect":
-        return _EFFECT_WHY
-    if learned_binds:
-        way_out = _LEARNED_WAY_OUT
-    else:
-        way_out = _LEARNED_NEEDS_A_NONLINEARITY
-    if kind == "affordance":
-        return _NO_POSITION_LANES + way_out
-    return way_out
-
-
 def token_identities(
     *,
-    meter_declarations: tuple[MeterDeclaration, ...],
     affordances: AffordancesV2Config,
     enabled_affordances: Collection[str],
     position_rank: int,
     compiled_effect_catalog: EffectCatalog | None,
     compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
-    meter_writes: Mapping[str, tuple[AffordanceMeterWrite, ...]],
+    traits: DeclaredTraits,
 ) -> tuple[TokenIdentity, ...]:
     """The static identity of every declaration whose token a set encoder could not tell from
     another's, in authored order: exposed variables (one per declaration; an item variable's
@@ -1347,31 +1270,30 @@ def token_identities(
     lanes two affordances differ by where they are, every episode, whatever the deployment
     mode; an affordance outside ``enabled_affordances`` publishes presence 0 forever and is
     padding); observable catalogued effects (an unobservable effect is never published).
-    Meters are not here: they are the next ruling's pointers to variables."""
+    Each signature ends with the declaration's traits: a set encoder reads them too. An
+    affordance-scope variable's rows carry the variable's traits."""
     identities: list[TokenIdentity] = []
     deployed = set(enabled_affordances)
     bindings = affordance_slot_bindings(affordances)
     for var in exposed_variable_declarations(compiled_vfs_profiles, vfs_variables):
+        entity = var.reference
+        carried = _trait_signature(traits.of("variables", entity))
         if var.scope != VariableScope.AFFORDANCE.value:
-            identities.append(TokenIdentity(var.subject, ("variable", *static_payload_signature(var, owner_capacity=None))))
+            identities.append(TokenIdentity(var.subject, ("variable", *static_payload_signature(var, owner_capacity=None), carried)))
             continue
         # One identity per deployed row: rows equal in every declared parameter alias. An
         # undeployed row is padding, absent forever.
         for row, binding in zip(affordance_rows(var, bindings), bindings, strict=True):
             if binding.filler_ref in deployed:
-                signature = ("variable", *static_payload_signature(row, owner_capacity=None))
+                signature = ("variable", *static_payload_signature(row, owner_capacity=None), carried)
                 identities.append(TokenIdentity(var.subject, signature, binding.filler_ref))
     if position_rank == 0:
-        meters_by_name = {meter.name: meter for meter in meter_declarations}
         for affordance in affordances.affordances:
             if affordance.name not in deployed:
                 continue
-            signature = affordance_signature(
-                affordance=affordance,
-                effect_deltas=meter_writes[affordance.name],
-                meters=meters_by_name,
-            )
-            identities.append(TokenIdentity(TokenSubject("affordance", affordance.name, None), ("affordance", signature)))
+            signature = affordance_signature(affordance)
+            carried = _trait_signature(traits.of("affordances", affordance.name))
+            identities.append(TokenIdentity(TokenSubject("affordance", affordance.name, None), ("affordance", signature, carried)))
     if compiled_effect_catalog is not None:
         for effect in compiled_effect_catalog.effects.values():
             if not effect.observable:
@@ -1379,95 +1301,36 @@ def token_identities(
             declaration = EffectDeclaration(
                 id=effect.id, scope=effect.scope, duration=effect.duration, reapply_policy=effect.reapply_policy
             )
-            identities.append(TokenIdentity(TokenSubject("effect", effect.id, None), ("effect", effect_static_payload(declaration))))
+            carried = _trait_signature(traits.of("effects", effect.id))
+            identities.append(
+                TokenIdentity(TokenSubject("effect", effect.id, None), ("effect", effect_static_payload(declaration), carried))
+            )
     return tuple(identities)
 
 
-def check_indistinguishability(identities: Iterable[TokenIdentity], *, learned_binds: bool) -> None:
-    """Compile-time indistinguishability check (spec §1) for permutation-invariant brains.
+def _trait_signature(traits: frozenset[str]) -> tuple[str, ...]:
+    return ("traits", *sorted(traits))
 
-    Two declarations of one kind with equal static identity would be pooled as the same
-    token for every weight setting, so a set encoder with nothing per slot cannot learn to
-    tell them apart. A flat brain reads by slot position and needs no check; a token_set
-    brain with ``slot_identity: learned`` reads a learned embedding per static slot and needs
-    it only for dynamically bound types. The observation compiler selects the identities.
-    ``learned_binds`` says whether the declared brain could take ``slot_identity: learned`` as
-    it stands, so the refusal never points the author at a declaration that is itself refused.
-    """
-    seen: dict[tuple[object, ...], TokenIdentity] = {}
+
+def twin_groups(identities: Iterable[TokenIdentity]) -> tuple[tuple[TokenIdentity, ...], ...]:
+    """Declarations of one kind whose static identities are equal, in authored order.
+
+    A set encoder with nothing per slot pools two such tokens as the same token for every
+    weight setting. Which brains that matters for, and how, is the observation compiler's
+    decision (``binding_findings``)."""
+    groups: dict[tuple[object, ...], list[TokenIdentity]] = {}
     for identity in identities:
-        other = seen.get(identity.signature)
-        if other is not None:
-            kind = identity.subject.kind
-            raise TokenSpecRefusalError(
-                ErrorCode.TOKEN_IDENTITY,
-                identity.subject,
-                f"{other.display} and {identity.display} are identical as a permutation-invariant "
-                f"token encoder sees them. The {kind} token's static identity is its {_IDENTITY_CARRIES[kind]}; every one of "
-                f"those is equal here, so the two tokens alias for every weight setting. "
-                f"{_identity_why(kind, learned_binds=learned_binds)}",
-                related=other.subject,
-            )
-        seen[identity.signature] = identity
+        if identity.signature not in groups:
+            groups[identity.signature] = []
+        groups[identity.signature].append(identity)
+    return tuple(tuple(group) for group in groups.values() if len(group) > 1)
 
 
-# --------------------------------------------------------------------------- meter / affordance payload math
+# --------------------------------------------------------------------------- affordance payload math
 
 
-def meter_signature(meter: MeterDeclaration) -> tuple[float, ...]:
-    """A meter's declared-parameter features (METER_SIGNATURE_WIDTH wide), every one bounded
-    into [-1, 1]: the initial as its position within [min, max]; each declared rate (meter units
-    per tick) as a fraction of the declared range, saturated by x/(1+x) so a money-scale rate
-    cannot blow up the token; the range itself as a saturated log1p. Absolute normalization
-    bounds/scale deliberately carry the declared units, while the behavioral-rate portion is
-    scale-free."""
-    span = meter.max - meter.min
-    if span <= 0:
-        raise TokenSpecRefusalError(
-            ErrorCode.TOKEN_SPEC, meter.subject, f"{meter.subject.display}: bounds must satisfy min < max", related=None
-        )
-    initial = min(max((meter.initial - meter.min) / span, 0.0), 1.0)
-    spec = meter.normalization
-    if spec.kind in _RANGE_KINDS:
-        assert isinstance(spec.min, float) and isinstance(spec.max, float)
-        normalization_min = saturate_signed(spec.min)
-        normalization_max = saturate_signed(spec.max)
-    else:
-        normalization_min = 0.0
-        normalization_max = 0.0
-    if spec.kind == "cyclical_sin_cos":
-        assert spec.period is not None
-        normalization_scale = saturate(spec.period)
-    elif spec.kind == "binary":
-        assert spec.threshold is not None
-        normalization_scale = saturate_signed(spec.threshold)
-    else:
-        normalization_scale = 0.0
-    signature = (
-        initial,
-        1.0 if meter.lethal_min else 0.0,
-        1.0 if meter.lethal_max else 0.0,
-        saturate_signed(meter.passive_depletion / span),
-        saturate_signed(meter.move_depletion / span),
-        saturate_signed(meter.interact_depletion / span),
-        saturate_signed(meter.natural_recovery / span),
-        saturate(math.log1p(span)),
-        *_one_hot(METER_NORMALIZATION_KIND_VOCABULARY, spec.kind),
-        normalization_min,
-        normalization_max,
-        normalization_scale,
-    )
-    assert len(signature) == METER_SIGNATURE_WIDTH
-    return _float32_tuple(signature, field=f"Meter '{meter.name}' static signature")
-
-
-def affordance_signature(
-    *,
-    affordance: AffordanceParamConfig,
-    effect_deltas: Sequence[AffordanceMeterWrite],
-    meters: Mapping[str, MeterDeclaration],
-) -> tuple[float, ...]:
-    """Immutable compiled identity for one affordance slot."""
+def affordance_signature(affordance: AffordanceParamConfig) -> tuple[float, ...]:
+    """Immutable compiled identity for one affordance slot: interaction type and duration."""
     name = affordance.name
     subject = TokenSubject("affordance", name, None)
     interaction_type = str(affordance.interaction_type)
@@ -1478,23 +1341,12 @@ def affordance_signature(
             f"{subject.display}: interaction_type {interaction_type!r} is not in {INTERACTION_TYPE_VOCABULARY}",
             related=None,
         )
-    try:
-        write_summary = effect_summary(effect_deltas, meters)
-    except ValueError as exc:
-        raise TokenSpecRefusalError(ErrorCode.TOKEN_SPEC, subject, f"{subject.display}: {exc}", related=None) from exc
     duration_applicable = affordance.duration_ticks is not None
     if affordance.duration_ticks is not None:
         duration = saturate(float(affordance.duration_ticks))
     else:
         duration = 0.0
-    signature = (
-        *_one_hot(INTERACTION_TYPE_VOCABULARY, interaction_type),
-        float(duration_applicable),
-        duration,
-        *opening_hours_signature(affordance.opening_hours),
-        *write_summary,
-        saturate(float(len(effect_deltas))),
-    )
+    signature = (*_one_hot(INTERACTION_TYPE_VOCABULARY, interaction_type), float(duration_applicable), duration)
     assert len(signature) == AFFORDANCE_SIGNATURE_WIDTH
     return _float32_tuple(signature, field=f"Affordance {name!r} static signature")
 
@@ -1511,84 +1363,11 @@ def effect_static_payload(effect: EffectDeclaration) -> tuple[float, ...]:
     )
 
 
-def effect_summary(deltas: Sequence[AffordanceMeterWrite], meters: Mapping[str, MeterDeclaration]) -> tuple[float, ...]:
-    """Encode the fixed-K affordance write summary.
-
-    Unknown magnitudes rank first in stable declaration order. Every known magnitude
-    follows in descending target-relative order, stable for ties. More than K reachable
-    writes refuse: silently omitting behavior would alias distinct affordances.
-    """
-    if len(deltas) > EFFECT_SUMMARY_K:
-        raise ValueError(
-            f"declares {len(deltas)} reachable meter writes; EFFECT_SUMMARY_K={EFFECT_SUMMARY_K} "
-            "permits at most that many without aliasing behavior"
-        )
-    unknown_entries: list[tuple[AffordanceMeterWrite, float, float, MeterDeclaration]] = []
-    known_entries: list[tuple[AffordanceMeterWrite, float, float, MeterDeclaration]] = []
-    for write in deltas:
-        meter = meters.get(write.meter_name)
-        if meter is None:
-            raise ValueError(f"Effect targets meter '{write.meter_name}' which is not declared")
-        if write.delta is None:
-            magnitude = 0.0
-            sign = 0.0
-        else:
-            if not math.isfinite(write.delta):
-                raise ValueError(f"Effect delta targeting meter '{write.meter_name}' must be finite, got {write.delta}")
-            magnitude = min(abs(write.delta) / (meter.max - meter.min), 1.0)
-            if write.delta != 0:
-                sign = math.copysign(1.0, write.delta)
-            else:
-                sign = 0.0
-        entry = (write, magnitude, sign, meter)
-        if write.delta is None:
-            unknown_entries.append(entry)
-        else:
-            known_entries.append(entry)
-    known_entries.sort(key=lambda entry: entry[1], reverse=True)
-    ranked = unknown_entries + known_entries
-    out: list[float] = []
-    for k in range(EFFECT_SUMMARY_K):
-        if k < len(ranked):
-            write, magnitude, sign, meter = ranked[k]
-            spawned = write.spawned_effect
-            if spawned is not None:
-                spawn_identity = (
-                    saturate_signed(spawned.intensity),
-                    saturate(math.log1p(spawned.duration)),
-                    *_one_hot(EFFECT_SCOPE_VOCABULARY, spawned.scope),
-                    *_one_hot(REAPPLY_POLICY_VOCABULARY, spawned.reapply_policy),
-                    float(spawned.observable),
-                )
-            else:
-                spawn_identity = (0.0,) * len(SPAWN_EFFECT_IDENTITY_FEATURES)
-            out.extend(
-                (
-                    float(write.form),
-                    *_one_hot(_AFFORDANCE_TOKEN_STAGES, write.stage),
-                    *_one_hot(AFFORDANCE_WRITE_SOURCES, write.source),
-                    *_one_hot(AFFORDANCE_WRITE_TARGETS, write.target),
-                    *spawn_identity,
-                    magnitude,
-                    sign,
-                    *meter_signature(meter),
-                )
-            )
-        else:
-            out.extend((0.0,) * AFFORDANCE_EFFECT_ENTRY_WIDTH)
-    return tuple(out)
-
-
 # --------------------------------------------------------------------------- capacity (spec §2 table)
 
 
 def self_capacity() -> int:
     return 1
-
-
-def meter_capacity(meters: Sequence[MeterDeclaration]) -> int:
-    """Count of declared meters (bars.yaml)."""
-    return len(meters)
 
 
 def affordance_capacity(*, affordance_count: int) -> int:
@@ -1760,6 +1539,7 @@ def exposed_variable_declarations(
                 var_def.default,
                 variable_element_shape(var_def),
                 var_def.normalization,
+                None if var_def.bounds is None else (float(var_def.bounds[0]), float(var_def.bounds[1])),
             )
         )
 
@@ -1789,6 +1569,7 @@ def exposed_variable_declarations(
                         compiled_var.initial_value,
                         (),
                         compiled_var.normalization,
+                        compiled_var.bounds,
                         profile=profile_name,
                     )
                 )
@@ -1802,7 +1583,7 @@ def _require_static_access(
     if subject.profile is None:
         variable_id = subject.name
     else:
-        variable_id = f"{subject.profile}.{subject.name}"
+        variable_id = f"{subject.profile}:{subject.name}"
     try:
         validate_static_access(variable_id, readable_by, writable_by, exposed_to)
     except ValueError as exc:
@@ -1821,7 +1602,7 @@ def _variable_element_artifacts(
     declarations = exposed_variable_declarations(compiled_vfs_profiles, vfs_variables)
     item_declarations = [exposed for exposed in declarations if exposed.profile is not None]
     if item_declarations and item_capacity_value <= 0:
-        names = ", ".join(exposed.id for exposed in item_declarations)
+        names = ", ".join(exposed.reference for exposed in item_declarations)
         raise TokenSpecRefusalError(
             ErrorCode.TOKEN_CAPACITY,
             item_declarations[0].subject,
@@ -1914,9 +1695,14 @@ def affordance_slot_bindings(affordances: AffordancesV2Config) -> tuple[SlotBind
     )
 
 
+def structure_ref(cell: Sequence[int]) -> str:
+    """The binding reference of one blocked cell: its coordinates."""
+    return "cell:" + ",".join(str(int(axis)) for axis in cell)
+
+
 def canonical_token_bindings(
     *,
-    meter_declarations: tuple[MeterDeclaration, ...],
+    structure_cells: tuple[tuple[int, ...], ...],
     affordances: AffordancesV2Config,
     items_catalog: ItemsCatalogConfig | None,
     compiled_effect_catalog: EffectCatalog | None,
@@ -1928,12 +1714,11 @@ def canonical_token_bindings(
     This is the single compiler/loader boundary for token capacity, binding order,
     references, and static signatures. It never reads an existing ``TokenSpec``.
     """
-    meter_names = [meter.name for meter in meter_declarations]
-    if len(set(meter_names)) != len(meter_names):
-        raise ValueError("meter declarations contain duplicate names; meter token identity must be unique")
-    meter_bindings = tuple(
-        SlotBinding(slot_index=index, filler_kind="static", filler_ref=meter.name, scope=None)
-        for index, meter in enumerate(meter_declarations)
+    if len(set(structure_cells)) != len(structure_cells):
+        raise ValueError("blocked cells contain duplicates; each structure token is one cell")
+    structure_bindings = tuple(
+        SlotBinding(slot_index=index, filler_kind="static", filler_ref=structure_ref(cell), scope=None)
+        for index, cell in enumerate(structure_cells)
     )
 
     affordance_bindings = affordance_slot_bindings(affordances)
@@ -1980,7 +1765,6 @@ def canonical_token_bindings(
 
     by_type: Mapping[TokenType, tuple[SlotBinding, ...]] = {
         "self": (SlotBinding(slot_index=0, filler_kind="static", filler_ref="self", scope=None),),
-        "meter": meter_bindings,
         "affordance": affordance_bindings,
         "agent": (),
         "item": item_bindings,
@@ -1988,6 +1772,7 @@ def canonical_token_bindings(
         "variable_element": variable_element_bindings(
             compiled_vfs_profiles, vfs_variables, item_capacity_value=item_capacity_value, affordance_bindings=affordance_bindings
         ),
+        "structure": structure_bindings,
     }
     return tuple((type_name, by_type[type_name]) for type_name in TOKEN_TYPE_ROSTER)
 
@@ -1997,29 +1782,6 @@ def _fixed_payload(type_name: str, values: Mapping[str, float]) -> tuple[float, 
     for feature, value in values.items():
         payload[PAYLOAD_SCHEMAS[type_name].index(feature)] = value
     return _float32_tuple(payload, field=f"Token type {type_name!r} fixed payload")
-
-
-def affordance_meter_writes(
-    affordance: AffordanceParamConfig,
-    compiled_effect_catalog: EffectCatalog | None,
-    commands_by_hook: Mapping[str, Sequence[CommandNode]],
-    read_effect: EffectCommandReader,
-    read_value: MeterExpressionReader,
-    meters: frozenset[str],
-) -> tuple[AffordanceMeterWrite, ...]:
-    try:
-        return extract_affordance_meter_writes(
-            affordance,
-            commands_by_hook=commands_by_hook,
-            effect_catalog=compiled_effect_catalog,
-            read_effect=read_effect,
-            read_value=read_value,
-            meters=meters,
-        )
-    except AffordanceIdentityError as exc:
-        raise TokenSpecRefusalError(
-            ErrorCode.TOKEN_SPEC, TokenSubject("affordance", exc.affordance_name, None), str(exc), related=None
-        ) from exc
 
 
 def _effect_declarations(compiled_effect_catalog: EffectCatalog | None) -> tuple[EffectDeclaration, ...]:
@@ -2041,55 +1803,28 @@ def _effect_declarations(compiled_effect_catalog: EffectCatalog | None) -> tuple
 def lower_token_contexts(
     *,
     position_rank: int,
-    meter_declarations: tuple[MeterDeclaration, ...],
+    structure_positions: tuple[tuple[float, ...], ...],
     affordances: AffordancesV2Config,
     items_catalog: ItemsCatalogConfig | None,
     compiled_effect_catalog: EffectCatalog | None,
     compiled_vfs_profiles: CompiledVFSProfiles | None,
     vfs_variables: tuple[VariableDef, ...],
-    meter_writes: Mapping[str, tuple[AffordanceMeterWrite, ...]],
 ) -> tuple[tuple[TokenType, tuple[tuple[float, ...], ...], tuple[TokenContext, ...]], ...]:
     """Derive each type's immutable fixed payload table from persisted declarations."""
     rank = require_position_rank(position_rank, substrate_type="compiled TokenSpec")
     rank_value = rank / MAX_POSITION_RANK
     rank_context = {"position_rank": rank_value}
 
-    meter_contexts = tuple(
-        _fixed_payload(
-            "meter",
-            {
-                "value_width_used": value_block_width_used(meter.normalization) / VALUE_BLOCK_WIDTH,
-                **dict(zip(METER_SIGNATURE_FEATURES, meter_signature(meter), strict=True)),
-            },
-        )
-        for meter in meter_declarations
-    )
-
-    meters_by_name = {meter.name: meter for meter in meter_declarations}
     affordance_static_features = (
-        tuple(f"interaction_type_{member}" for member in INTERACTION_TYPE_VOCABULARY)
-        + AFFORDANCE_DURATION_FEATURES
-        + OPENING_HOURS_FEATURES
-        + _effect_summary_features()
-        + ("effect_count",)
+        tuple(f"interaction_type_{member}" for member in INTERACTION_TYPE_VOCABULARY) + AFFORDANCE_DURATION_FEATURES
     )
     affordance_contexts = tuple(
-        _fixed_payload(
-            "affordance",
-            rank_context
-            | dict(
-                zip(
-                    affordance_static_features,
-                    affordance_signature(
-                        affordance=affordance,
-                        effect_deltas=meter_writes[affordance.name],
-                        meters=meters_by_name,
-                    ),
-                    strict=True,
-                )
-            ),
-        )
+        _fixed_payload("affordance", rank_context | dict(zip(affordance_static_features, affordance_signature(affordance), strict=True)))
         for affordance in affordances.affordances
+    )
+
+    structure_contexts = tuple(
+        _fixed_payload("structure", rank_context | structure_position(position, rank)) for position in structure_positions
     )
 
     if items_catalog is None:
@@ -2119,14 +1854,211 @@ def lower_token_contexts(
 
     by_type: Mapping[TokenType, tuple[tuple[tuple[float, ...], ...], tuple[TokenContext, ...]]] = {
         "self": ((_fixed_payload("self", rank_context),), ()),
-        "meter": (meter_contexts, ()),
         "affordance": (affordance_contexts, ()),
         "agent": ((), ()),
         "item": (item_contexts, ()),
         "effect": ((), effect_contexts),
         "variable_element": (variable_contexts, ()),
+        "structure": (structure_contexts, ()),
     }
     return tuple((type_name, *by_type[type_name]) for type_name in TOKEN_TYPE_ROSTER)
+
+
+def structure_position(position: Sequence[float], rank: int) -> dict[str, float]:
+    """One blocked cell's normalized position as static context lanes."""
+    if len(position) != rank:
+        raise ValueError(f"a blocked cell's normalized position has {len(position)} axes, expected rank {rank}")
+    return {f"position_{axis}": float(value) for axis, value in enumerate(position)}
+
+
+# --------------------------------------------------------------------------- identity keys
+
+IdentityKind = Literal["variable", "affordance", "effect", "structure", "self"]
+OwnerKind = Literal["none", "item_profile", "affordance"]
+
+
+@dataclass(frozen=True)
+class IdentityKey:
+    """The declared thing a token stands for, independent of its slot index.
+
+    ``name`` is the variable id, affordance name or effect id, a blocked cell's coordinates
+    joined by ``,``, or ``""`` for ``self``. ``element`` is the element index of a tensor
+    variable and 0 otherwise. An item-profile variable's rows share one key whatever their
+    owner slot (the owner slot is a payload lane); an affordance-scope variable's row is owned
+    by its affordance. ``label`` is how reports name the key; it takes no part in equality.
+    """
+
+    kind: IdentityKind
+    name: str
+    element: int
+    owner_kind: OwnerKind
+    owner: str
+    label: str = dataclass_field(compare=False)
+
+    def to_plain(self) -> dict[str, object]:
+        return {
+            "kind": self.kind,
+            "name": self.name,
+            "element": self.element,
+            "owner_kind": self.owner_kind,
+            "owner": self.owner,
+            "label": self.label,
+        }
+
+
+def _ref_base_and_index(filler_ref: str) -> tuple[str, int | None]:
+    """Split ``id`` or ``id[n]`` into the id and the bracketed integer (None without one)."""
+    if filler_ref.endswith("]") and "[" in filler_ref:
+        base, _, index = filler_ref[:-1].rpartition("[")
+        return base, int(index)
+    return filler_ref, None
+
+
+def catalog_selected_types(spec: TokenSpec) -> frozenset[str]:
+    """The token types whose rows name a catalog entry in a ``context_index`` lane: their slots
+    are assigned at runtime, and what a slot holds is the catalog entry it selects."""
+    return frozenset(layout.type_name for layout in spec.compact_layout().types if "context_index" in layout.dynamic_features)
+
+
+def identity_keys(spec: TokenSpec) -> dict[str, tuple[IdentityKey, ...]]:
+    """Each token type's identity keys: one per slot for a statically bound type, one per
+    catalog entry for a catalog-selected type (``effect``), none for the other dynamically bound
+    types (their slots are assigned at runtime, and a slot is not an identity)."""
+    affordance_names: tuple[str, ...] = ()
+    affordance_type = spec.get_type("affordance")
+    if affordance_type is not None:
+        affordance_names = tuple(binding.filler_ref for binding in affordance_type.slot_bindings)
+    catalog_selected = catalog_selected_types(spec)
+    keys: dict[str, tuple[IdentityKey, ...]] = {}
+    for token_type in spec.types:
+        type_name = token_type.type_name
+        if type_name in catalog_selected:
+            keys[type_name] = tuple(_catalog_identity_key(type_name, context) for context in token_type.effect_catalog_contexts)
+            continue
+        if TOKEN_TYPE_FILLER_KIND[type_name] == "dynamic":
+            keys[type_name] = ()
+            continue
+        keys[type_name] = tuple(_slot_identity_key(type_name, binding, affordance_names) for binding in token_type.slot_bindings)
+    return keys
+
+
+def _catalog_identity_key(type_name: str, context: TokenContext) -> IdentityKey:
+    if type_name != "effect":
+        raise ValueError(f"Token type {type_name!r} has no catalog identity key")
+    name = context.context_ref.removeprefix("effect:")
+    return IdentityKey("effect", name, 0, "none", "", name)
+
+
+def _slot_identity_key(type_name: str, binding: SlotBinding, affordance_names: tuple[str, ...]) -> IdentityKey:
+    ref = binding.filler_ref
+    if type_name == "self":
+        return IdentityKey("self", "", 0, "none", "", "self")
+    if type_name == "affordance":
+        return IdentityKey("affordance", ref, 0, "none", "", ref)
+    if type_name == "structure":
+        cell = ref.removeprefix("cell:")
+        return IdentityKey("structure", cell, 0, "none", "", f"cell {cell}")
+    if type_name != "variable_element":
+        raise ValueError(f"Token type {type_name!r} has no static identity key")
+    base, index = _ref_base_and_index(ref)
+    if binding.scope is VariableScope.ITEM:
+        profile, _, name = base.partition(".")
+        return IdentityKey("variable", name, 0, "item_profile", profile, f"{profile}:{name}")
+    if binding.scope is VariableScope.AFFORDANCE:
+        assert index is not None
+        owner = affordance_names[index]
+        return IdentityKey("variable", base, 0, "affordance", owner, f"{base}@{owner}")
+    if index is None:
+        return IdentityKey("variable", base, 0, "none", "", base)
+    return IdentityKey("variable", base, index, "none", "", ref)
+
+
+def identity_table_types(spec: TokenSpec) -> tuple[str, ...]:
+    """The token types that ``slot_identity: learned`` gives a learned embedding table, in roster
+    order: every statically bound type the level publishes, and every catalog-selected type with a
+    catalog. Any other dynamically bound type's slots are assigned at runtime and get none."""
+    catalog_selected = catalog_selected_types(spec)
+    keys = identity_keys(spec)
+    return tuple(
+        t.type_name
+        for t in spec.types
+        if t.capacity > 0 and (TOKEN_TYPE_FILLER_KIND[t.type_name] == "static" or (t.type_name in catalog_selected and keys[t.type_name]))
+    )
+
+
+def identity_table_keys(spec: TokenSpec) -> dict[str, tuple[IdentityKey, ...]]:
+    """Each tabled type's table rows: its distinct identity keys in first-slot order. Rows of one
+    item-profile variable share a key, so they share a row whatever their owner slot."""
+    keys = identity_keys(spec)
+    return {type_name: tuple(dict.fromkeys(keys[type_name])) for type_name in identity_table_types(spec)}
+
+
+def published_trait_names(spec: TokenSpec) -> dict[str, tuple[str, ...]]:
+    """Per published token type that carries traits, the trait names it has a learned vector for."""
+    published = {t.type_name for t in spec.types if t.capacity > 0}
+    return {type_name: tuple(traits.names) for type_name, traits in spec.traits.items() if type_name in published}
+
+
+def slot_key_rows(spec: TokenSpec) -> dict[str, tuple[int, ...]]:
+    """For each tabled, statically bound type, the table row each slot reads. A catalog-selected
+    type has none: its row is the catalog entry the slot's ``context_index`` selects."""
+    keys = identity_keys(spec)
+    catalog_selected = catalog_selected_types(spec)
+    rows: dict[str, tuple[int, ...]] = {}
+    for type_name, table in identity_table_keys(spec).items():
+        if type_name in catalog_selected:
+            continue
+        index = {key: row for row, key in enumerate(table)}
+        rows[type_name] = tuple(index[key] for key in keys[type_name])
+    return rows
+
+
+DegradationKind = Literal["sums_only", "history_only"]
+
+
+@dataclass(frozen=True)
+class BindingDegradation:
+    """A brain that compiles on this level but cannot bind what it reads.
+
+    ``sums_only``: a linear row encoder under mean averages every present token, so it cannot
+    tell which token of ``token_type`` holds which value. ``history_only``: a recurrent set
+    encoder under ``slot_identity: none`` sees ``members`` identical in every frame and can tell
+    them apart only from how they change over time. ``members`` are rendered declaration names,
+    sorted."""
+
+    kind: DegradationKind
+    token_type: str
+    members: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if self.kind not in get_args(DegradationKind):
+            raise ValueError(f"BindingDegradation kind must be one of {get_args(DegradationKind)}, got {self.kind!r}")
+        if self.token_type not in TOKEN_TYPE_ROSTER:
+            raise ValueError(f"BindingDegradation token_type {self.token_type!r} is not in the roster {TOKEN_TYPE_ROSTER}")
+        object.__setattr__(self, "members", tuple(self.members))
+        if list(self.members) != sorted(self.members):
+            raise ValueError(f"BindingDegradation members must be sorted, got {self.members!r}")
+
+    @property
+    def line(self) -> str:
+        """The one line every record of a degraded run carries."""
+        if self.kind == "sums_only":
+            return (
+                "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which "
+                f"{self.token_type} token holds which value"
+            )
+        return (
+            f"degraded: a recurrent set encoder under slot_identity none can tell {self.token_type} "
+            f"{', '.join(self.members)} apart only from history"
+        )
+
+    def to_plain(self) -> dict[str, object]:
+        return {"kind": self.kind, "token_type": self.token_type, "members": list(self.members)}
+
+
+def degraded_lines(degradations: Iterable[BindingDegradation]) -> tuple[str, ...]:
+    """The rendered ``degraded:`` lines of a level, in its degradations' order."""
+    return tuple(degradation.line for degradation in degradations)
 
 
 # --------------------------------------------------------------------------- census advisory
@@ -2150,30 +2082,22 @@ def mean_census_advisory(spec: TokenSpec, *, aggregator: str) -> str | None:
 
 __all__ = [
     "AFFORDANCE_DURATION_FEATURES",
-    "AFFORDANCE_EFFECT_ENTRY_WIDTH",
-    "AFFORDANCE_EFFECT_MAGNITUDE_OFFSET",
-    "AFFORDANCE_EFFECT_METER_OFFSET",
     "AFFORDANCE_SIGNATURE_WIDTH",
+    "BOUNDS_FEATURES",
     "DESCRIPTOR_BLOCK_FEATURES",
     "DESCRIPTOR_BLOCK_WIDTH",
     "DTYPE_FLAG_WIDTH",
     "EFFECT_STATIC_FEATURES",
-    "EFFECT_SUMMARY_K",
     "ENCODING_VERSION",
     "LIFETIME_ONE_HOT_WIDTH",
     "MAX_POSITION_RANK",
     "MEAN_CENSUS_ADVISORY",
-    "METER_NORMALIZATION_KIND_VOCABULARY",
-    "METER_SIGNATURE_FEATURES",
-    "METER_SIGNATURE_WIDTH",
     "NORMALIZATION_KIND_ONE_HOT_WIDTH",
     "NORMALIZATION_PARAM_VECTOR_WIDTH",
     "OWNER_SLOT_COORDINATE_WIDTH",
-    "OPENING_HOURS_FEATURES",
     "PAYLOAD_SCHEMAS",
     "REAPPLY_POLICY_VOCABULARY",
     "RESERVED_TOKEN_TYPE_NAMES",
-    "SPAWN_EFFECT_IDENTITY_FEATURES",
     "SCOPE_ONE_HOT_WIDTH",
     "SEMANTIC_TYPE_ONE_HOT_WIDTH",
     "TOKEN_TYPE_FILLER_KIND",
@@ -2185,9 +2109,10 @@ __all__ = [
     "CompactTokenTypeLayout",
     "EffectDeclaration",
     "ExposedVariable",
-    "MeterDeclaration",
     "SlotBinding",
     "TokenContext",
+    "BindingDegradation",
+    "IdentityKey",
     "TokenIdentity",
     "TokenSpec",
     "TokenSpecRefusalError",
@@ -2198,21 +2123,30 @@ __all__ = [
     "affordance_rows",
     "affordance_slot_bindings",
     "affordance_signature",
+    "bounds_vector",
     "agent_capacity",
     "build_token_type",
     "canonical_token_bindings",
-    "check_indistinguishability",
     "describe_variable",
     "effect_capacity",
     "effect_slot_refs",
     "effect_static_payload",
-    "effect_summary",
     "element_coordinate_block",
+    "encode_bound",
     "exposed_variable_declarations",
+    "degraded_lines",
+    "identity_keys",
+    "trait_entity",
+    "type_traits",
+    "DeclaredTraits",
+    "TypeTraits",
+    "TRAIT_FAMILIES",
+    "identity_table_keys",
+    "identity_table_types",
+    "slot_key_rows",
+    "catalog_selected_types",
     "item_capacity",
     "mean_census_advisory",
-    "meter_capacity",
-    "meter_signature",
     "normalization_param_vector",
     "normalize_declared_scalar",
     "position_features",
@@ -2222,7 +2156,10 @@ __all__ = [
     "saturate_signed",
     "self_capacity",
     "static_payload_signature",
+    "structure_position",
+    "structure_ref",
     "token_identities",
+    "twin_groups",
     "value_block_width_used",
     "variable_element_capacity",
     "variable_element_bindings",

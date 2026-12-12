@@ -4,8 +4,10 @@ actions:
   - name: WAIT
     when: "true"
     description: Wait
+    commands: []
   - name: PAUSE
     when: "true"
     description: Another way to wait
+    commands: []
   labels:
     preset: gaming

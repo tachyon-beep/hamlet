@@ -1,20 +1,17 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: EAT
     interaction_type: instant
-    costs:
-      energy: 0.05
-      money: 5.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
-      schedule:
-      - start: 6
-        end: 22
+    requires: "energy >= 0.05 and money >= 5.0"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.05
+      - modify: money
+        value: money - 5.0
       - modify: energy
         value: energy + 0.4
       - modify: mood
@@ -23,12 +20,8 @@ affordances:
       on_completion: []
   - name: SLEEP
     interaction_type: instant
-    costs:
-      energy: 0.0
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - modify: energy
@@ -39,33 +32,30 @@ affordances:
       on_completion: []
   - name: WORK
     interaction_type: instant
-    costs:
-      energy: 0.3
-      mood: 0.1
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
-      schedule:
-      - start: 9
-        end: 17
+    requires: "energy >= 0.3 and mood >= 0.1"
     interactions:
       on_start:
+      - let: eff
+        value: clamp(clamp(where(energy < 0.3, 0.5 + 0.5 * (energy / 0.3), 1.0), 0.0, 1.0) * where(mood < 0.4, 0.7 + 0.30000000000000004 * (mood / 0.4), 1.0), 0.0, 1.0)
+      - modify: energy
+        value: energy - 0.3
+      - modify: mood
+        value: mood - 0.1
       - modify: money
-        value: money + 22.5
+        value: money + ((money + 22.5) - money) * eff
       per_tick: []
       on_completion: []
   - name: SHOWER
     interaction_type: instant
-    costs:
-      energy: 0.05
-      money: 1.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.05 and money >= 1.0"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.05
+      - modify: money
+        value: money - 1.0
       - modify: health
         value: health + 0.2
       - modify: mood
@@ -74,15 +64,12 @@ affordances:
       on_completion: []
   - name: EXERCISE
     interaction_type: instant
-    costs:
-      energy: 0.2
-      money: 0.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.2"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.2
       - modify: health
         value: health + 0.15
       - modify: mood
@@ -91,86 +78,78 @@ affordances:
       on_completion: []
   - name: SOCIALIZE
     interaction_type: instant
-    costs:
-      energy: 0.1
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.1"
     interactions:
       on_start:
+      - let: eff
+        value: clamp(where(mood < 0.4, 0.7 + 0.30000000000000004 * (mood / 0.4), 1.0), 0.0, 1.0)
+      - modify: energy
+        value: energy - 0.1
       - modify: mood
-        value: mood + 0.3
+        value: mood + ((mood + 0.3) - mood) * eff
       per_tick: []
       on_completion: []
   - name: MEDITATE
     interaction_type: instant
-    costs:
-      energy: 0.05
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.05"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.05
       - modify: mood
         value: mood + 0.2
       per_tick: []
       on_completion: []
   - name: DRINK_WATER
     interaction_type: instant
-    costs:
-      energy: 0.01
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.01"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.01
       - modify: energy
         value: energy + 0.1
       per_tick: []
       on_completion: []
   - name: BRUSH_TEETH
     interaction_type: instant
-    costs:
-      energy: 0.02
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.02"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.02
       - modify: health
         value: health + 0.1
       per_tick: []
       on_completion: []
   - name: LAUNDRY
     interaction_type: instant
-    costs:
-      energy: 0.1
-      money: 2.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.1 and money >= 2.0"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.1
+      - modify: money
+        value: money - 2.0
       - modify: mood
         value: mood + 0.1
       per_tick: []
       on_completion: []
   - name: COOK
     interaction_type: instant
-    costs:
-      energy: 0.15
-      money: 3.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.15 and money >= 3.0"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.15
+      - modify: money
+        value: money - 3.0
       - modify: energy
         value: energy + 0.5
       - modify: mood
@@ -179,62 +158,41 @@ affordances:
       on_completion: []
   - name: CLEAN_HOUSE
     interaction_type: instant
-    costs:
-      energy: 0.15
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.15"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.15
       - modify: mood
         value: mood + 0.05
       per_tick: []
       on_completion: []
   - name: ENTERTAINMENT
     interaction_type: instant
-    costs:
-      energy: 0.05
-      money: 5.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.05 and money >= 5.0"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.05
+      - modify: money
+        value: money - 5.0
       - modify: mood
         value: mood + 0.25
       per_tick: []
       on_completion: []
   - name: DOCTOR
     interaction_type: instant
-    costs:
-      energy: 0.1
-      money: 20.0
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
-      schedule:
-      - start: 8
-        end: 18
+    requires: "energy >= 0.1 and money >= 20.0"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.1
+      - modify: money
+        value: money - 20.0
       - modify: health
         value: health + 0.4
       per_tick: []
       on_completion: []
-  modulations:
-  - bar: energy
-    affordances:
-    - WORK
-    type: linear_multiplier
-    threshold: 0.3
-    min_multiplier: 0.5
-  - bar: mood
-    affordances:
-    - SOCIALIZE
-    - WORK
-    type: linear_multiplier
-    threshold: 0.4
-    min_multiplier: 0.7

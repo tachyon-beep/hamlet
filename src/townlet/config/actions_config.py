@@ -13,6 +13,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from townlet.config.effects_config import CommandConfig
 from townlet.vfs.schema import WriteSpec
 
 _AFFORDANCE_ROW_COMPOSITIONS = {"claim_if_free", "capacity_claim"}
@@ -42,6 +43,13 @@ class CustomActionConfig(StrictBaseModel):
     writes: list[WriteSpec] = Field(
         default_factory=list,
         description="VFS transition writes this action performs, scheduled by each write's phase.",
+    )
+    commands: list[CommandConfig] = Field(
+        ...,
+        description=(
+            "Command list this action runs in the movement engine step, in each world where it "
+            "acted, committed as one unit before its writes. `[]` runs none."
+        ),
     )
 
     @model_validator(mode="after")

@@ -25,10 +25,10 @@ MAX_EPISODES = 24
 RECURRENT_SLOTS = {
     "encoder": {
         "type": "token_set",
-        "row_encoder": {"mode": "linear"},
+        "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},
         "token_embed_dim": 32,
         "aggregator": {"type": "mean"},
-        "slot_identity": "none",
+        "slot_identity": "learned",
     },
     "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
     "head": {"type": "q", "hidden": [64]},

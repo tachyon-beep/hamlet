@@ -1,6 +1,6 @@
 """Branch one seeded physical world to compare legal actions, not their observations."""
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from itertools import combinations
 from random import Random
@@ -10,10 +10,27 @@ from typing import Any
 import torch
 from pydantic import BaseModel
 
+from townlet.config.arena_config import RandomPlacement
+from townlet.config.effects_config import EffectsConfig
+from townlet.config.variables_config import VariablesConfig
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.effects.schema import CommandNode, CommandType
 from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.viewer_world import ViewerWorld
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.compilers.observation import (
+    AnonymousAffordancesReport,
+    HistoryOnlyReport,
+    NearTwinReport,
+    SumsOnlyReport,
+    TokenIdentityReports,
+    declared_traits,
+    observable_effect_ids,
+    token_identity_reports,
+)
+from townlet.universe.dto.token_spec import degraded_lines
+from townlet.vfs.schema import VariableDef, VariableScope
+from townlet.vfs.vtc import PhaseWrite
 
 
 def _bitwise(value: Any) -> Any:
@@ -50,13 +67,15 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
         terminal=env._terminal_winner,
         reward_components=env._last_reward_components,
         interactions=env._action_executor.completed_slot,
-        affordance_gate=(env._affordance_gate_hour, env._affordance_gate_values),
     )
     if env.vfs_evaluator is not None and (history := env.vfs_evaluator._history) is not None:
         state["history"] = (history._buffers, history._cursor, history._ema, history._commits)
     items = env.item_manager
     if items is not None:
         state["items"] = (items.worlds, items.live_items, items.inventory.slots, items.next_instance_id, items.world_rngs)
+    state["command_streams"] = (env.command_streams.episode_seqs, env.command_streams.world_rngs)
+    scheduler = env.delayed_commands.scheduler
+    state["delayed_commands"] = (scheduler.current_tick, scheduler.pending)
     effects = env.effect_manager
     if effects is not None:
         state["effects"] = (
@@ -67,10 +86,6 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
             effects.spawn_refusals,
             effects.next_instance_ids,
             effects.current_step,
-            effects._episode_seqs,
-            effects.world_rngs,
-            effects.scheduler.current_tick,
-            effects.scheduler.pending,
         )
     return {key: _bitwise(value) for key, value in state.items()}
 
@@ -104,12 +119,119 @@ class CheckDeadEnd:
 
 
 @dataclass(frozen=True)
+class CheckBoundSat:
+    variable: str
+    bound: str  # "lower" or "upper"
+    value: float
+
+
+@dataclass(frozen=True)
+class CheckSaturation:
+    variable: str
+    normalized: tuple[float, float]
+    bounds: tuple[float, float]
+
+
+@dataclass(frozen=True)
 class CheckFindings:
     indistinguishable: tuple[tuple[str, ...], ...]
     never_legal: tuple[str, ...]
     never_fired: tuple[str, ...]
     dead_ends: tuple[CheckDeadEnd, ...]
     sampled_ticks: int
+    # Sampled on every branch of the rollout:
+    rule_conditions_never_held: tuple[str, ...]
+    never_changed: tuple[str, ...]
+    sat_on_bound: tuple[CheckBoundSat, ...]
+    requires_never_evaluated: tuple[str, ...]
+    requires_never_held: tuple[str, ...]
+    requires_never_failed: tuple[str, ...]
+    # Read from the compiled level:
+    structure_tokens: int
+    saturating_observations: tuple[CheckSaturation, ...]
+    commands_and_writes: tuple[tuple[str, str], ...]
+    sums_only: SumsOnlyReport | None
+    near_twins: tuple[NearTwinReport, ...]
+    anonymous_affordances: tuple[AnonymousAffordancesReport, ...]
+    history_only_twins: tuple[HistoryOnlyReport, ...]
+    traits: tuple[str, ...]
+    degraded: tuple[str, ...]
+
+
+def _command_targets(nodes: Iterable[CommandNode]) -> Iterator[str]:
+    """Every variable a command list can write: `modify` paths and `sample` stores, nested lists included."""
+    for node in nodes:
+        if node.type is CommandType.MODIFY and node.path is not None:
+            yield node.path
+        if node.type is CommandType.SAMPLE and node.sample_store_path is not None:
+            yield node.sample_store_path
+        nested: list[Sequence[CommandNode]] = [
+            node.then_commands,
+            node.else_commands,
+            node.body,
+            node.default_commands,
+            node.parallel_commands,
+            node.delay_commands,
+        ]
+        nested.extend(commands for _, commands in node.cases)
+        for commands in nested:
+            yield from _command_targets(commands)
+
+
+def _commands_and_writes(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> tuple[tuple[str, str], ...]:
+    """Custom actions that target one variable through both `commands` and `writes`."""
+    written = {action.name: {write.variable_id for write in action.writes} for action in universe.actions.actions.custom_actions}
+    found: list[tuple[str, str]] = []
+    for name, commands in level.interactions.custom_actions.items():
+        found.extend((name, variable) for variable in sorted(written[name] & set(_command_targets(commands))))
+    return tuple(found)
+
+
+def _saturating_observations(variables: Mapping[str, VariableDef]) -> tuple[CheckSaturation, ...]:
+    """Exposed bounded variables whose clipped normalization range is narrower than their bounds."""
+    found: list[CheckSaturation] = []
+    for name, variable in variables.items():
+        spec = variable.normalization
+        if "agent" not in variable.exposed_to or variable.bounds is None or spec is None:
+            continue
+        if spec.kind not in ("minmax", "log_scaled") or not spec.clip:
+            continue
+        if not isinstance(spec.min, (int, float)) or not isinstance(spec.max, (int, float)):
+            continue
+        low, high = variable.bounds
+        if spec.min > low or spec.max < high:
+            found.append(CheckSaturation(name, (float(spec.min), float(spec.max)), (float(low), float(high))))
+    return tuple(found)
+
+
+def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelMetadata) -> TokenIdentityReports:
+    """What the level's set encoder cannot bind, from the compiled level alone."""
+    random_placement: tuple[str, ...] = ()
+    if level.arena is not None:
+        placements = level.arena.arena.placement.affordances
+        random_placement = tuple(name for name, placement in placements.items() if isinstance(placement, RandomPlacement))
+    variables = universe.family_values["variables"]
+    effects = universe.family_values["effects"]
+    assert isinstance(variables, VariablesConfig)
+    assert effects is None or isinstance(effects, EffectsConfig)
+    return token_identity_reports(
+        level.token_spec,
+        level.brain,
+        declared=declared_traits(variables, effects, level.affordances),
+        deployed=level.curriculum.curriculum.enabled_affordances,
+        random_placement=random_placement,
+        observable_effects=observable_effect_ids(universe.compiled_effect_catalog),
+        partial_vision=level.curriculum.curriculum.active_vision == "partial",
+    )
+
+
+def _stored_variables(variables: Mapping[str, VariableDef]) -> tuple[str, ...]:
+    """Registry variables the engine stores (not computed from an expression), outside item scope."""
+    return tuple(name for name, variable in variables.items() if not variable.computed and variable.scope is not VariableScope.ITEM)
+
+
+def _variable_values(env: ViewerWorld, names: Iterable[str]) -> dict[str, torch.Tensor]:
+    return {name: env.vfs_registry.get(name, reader="engine").detach().cpu().clone() for name in names}
 
 
 def _apply(env: ViewerWorld, action: int, cap: int) -> tuple[torch.Tensor, bool, bool, torch.Tensor]:
@@ -142,15 +264,53 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     entries = level.terminal_program.entries
     world_ids = ("check",)
     roster = WorldRosterDeclaration(world_ids)
+    conditioned_rules = tuple(
+        dict.fromkeys(rule.rule_id for rule in level.transition_schedule.transition_rule_program.rules if rule.condition_ast is not None)
+    )
+    required = tuple(name for name, _ in level.legality_program.requirements)
+    rules_held: set[str] = set()
+    requires_evaluated: set[str] = set()
+    requires_held: set[str] = set()
+    requires_failed: set[str] = set()
+
+    # Observers see every branch, replays included: a replay repeats a step already seen, so the
+    # sets below are what the sampled steps did, whichever world ran them.
+    def observe_write(write: PhaseWrite) -> None:
+        if write.rule_id is not None and bool(write.mask.any()):
+            rules_held.add(write.rule_id)
+
+    def observe_requirement(affordance: str, resolving: torch.Tensor, held: torch.Tensor) -> None:
+        if bool(resolving.any()):
+            requires_evaluated.add(affordance)
+        if bool((resolving & held).any()):
+            requires_held.add(affordance)
+        if bool((resolving & ~held).any()):
+            requires_failed.add(affordance)
 
     def make_world() -> ViewerWorld:
         env = ViewerWorld.from_universe(
             universe, level_name=level_name, num_agents=1, device="cpu", world_roster=roster, training_seed=seed, lane_world_ids=world_ids
         )
+        env.vtc_transition_runner.write_observer = observe_write
+        env.requirement_observer = observe_requirement
         env.begin_viewer_episode()
         return env
 
     env = make_world()
+    variables = env.vfs_registry.variables
+    stored = _stored_variables(variables)
+    changed: set[str] = set()
+    bounded = {name: variables[name].bounds for name in stored if variables[name].bounds is not None}
+    at_low = dict.fromkeys(bounded, True)
+    at_high = dict.fromkeys(bounded, True)
+
+    def observe_values(values: Mapping[str, torch.Tensor]) -> None:
+        for name, bounds in bounded.items():
+            assert bounds is not None
+            value = values[name]
+            at_low[name] = at_low[name] and bool((value == bounds[0]).all())
+            at_high[name] = at_high[name] and bool((value == bounds[1]).all())
+
     rng = Random(seed)
     prefix: list[tuple[int, bool, bool]] = []
     ever_legal: set[int] = set()
@@ -168,6 +328,8 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         ever_legal.update(legal)
         selected = rng.choice(legal)
         predecessor = _world_state(env)
+        before = _variable_values(env, stored)
+        observe_values(before)
         successors = {}
         for action in legal:
             if action == selected:
@@ -185,6 +347,9 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
                 dead_ends.append(CheckDeadEnd(sampled_tick, branch.global_tick, names[action]))
                 continue
             fired |= terminals
+            after = _variable_values(branch, stored)
+            observe_values(after)
+            changed.update(name for name in stored if not torch.equal(before[name], after[name]))
             successors[action] = (_world_state(branch), _bitwise(reward), terminated, truncated)
         for pair in combinations(legal, 2):
             a, b = pair
@@ -199,12 +364,34 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         if terminated or truncated:
             env.end_viewer_episode()
             env.begin_viewer_episode()
+    identity = _identity_reports(universe, level)
     return CheckFindings(
         indistinguishable=tuple(tuple(names[action] for action in group) for group in sorted(_matching_groups(same - different))),
         never_legal=tuple(name for action, name in sorted(names.items()) if action not in ever_legal),
-        never_fired=tuple(
-            entry.id for entry, observed in zip(entries, fired.tolist(), strict=True) if entry.origin == "authored" and not observed
-        ),
+        never_fired=tuple(entry.id for entry, observed in zip(entries, fired.tolist(), strict=True) if not observed),
         dead_ends=tuple(dead_ends),
         sampled_ticks=sampled_ticks,
+        rule_conditions_never_held=tuple(rule for rule in conditioned_rules if rule not in rules_held),
+        never_changed=tuple(name for name in stored if name not in changed),
+        sat_on_bound=tuple(
+            CheckBoundSat(name, side, float(bounds[index]))
+            for name, bounds in bounded.items()
+            if bounds is not None and sampled_ticks
+            for side, index, sat in (("lower", 0, at_low[name]), ("upper", 1, at_high[name]))
+            if sat
+        ),
+        requires_never_evaluated=tuple(name for name in required if name not in requires_evaluated),
+        requires_never_held=tuple(name for name in required if name in requires_evaluated and name not in requires_held),
+        requires_never_failed=tuple(name for name in required if name in requires_held and name not in requires_failed),
+        structure_tokens=level.token_spec.census["structure"],
+        saturating_observations=_saturating_observations(variables),
+        commands_and_writes=_commands_and_writes(universe, level),
+        sums_only=identity.sums_only,
+        near_twins=identity.near_twins,
+        anonymous_affordances=identity.anonymous_affordances,
+        history_only_twins=tuple(
+            HistoryOnlyReport(degradation.members) for degradation in level.binding_degradations if degradation.kind == "history_only"
+        ),
+        traits=identity.trait_lines,
+        degraded=degraded_lines(level.binding_degradations),
     )

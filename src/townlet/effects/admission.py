@@ -245,8 +245,8 @@ class EffectAdmissionSnapshot:
             item_manager=None if item_manager is None else _ItemSpawnState.capture(item_manager),
             cpu_rng=torch.get_rng_state(),
             cuda_rng=torch.cuda.get_rng_state_all() if torch.cuda.is_initialized() else None,
-            world_rngs=manager.world_rngs,
-            world_rng_entries={world: (generator, generator.get_state()) for world, generator in manager.world_rngs.items()},
+            world_rngs=manager.streams.world_rngs,
+            world_rng_entries={world: (generator, generator.get_state()) for world, generator in manager.streams.world_rngs.items()},
         )
 
     def restore(self) -> None:
@@ -276,7 +276,7 @@ class EffectAdmissionSnapshot:
         torch.set_rng_state(self.cpu_rng)
         if self.cuda_rng is not None:
             torch.cuda.set_rng_state_all(self.cuda_rng)
-        self.manager.world_rngs = self.world_rngs
+        self.manager.streams.world_rngs = self.world_rngs
         self.world_rngs.clear()
         for world, (generator, state) in self.world_rng_entries.items():
             generator.set_state(state)

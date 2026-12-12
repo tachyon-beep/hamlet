@@ -68,18 +68,21 @@ def _copy_pack(tmp_path: Path, name: str) -> Path:
 
 
 def _mutate_energy_passive(pack: Path) -> None:
-    """``bars.yaml`` energy ``depletion.passive`` 0.01 → 0.03 — keep this edit exactly.
+    """The ``tick_energy`` rule's drain 0.01 → 0.03 — keep this edit exactly.
 
-    It is pinned because the compiled meter signature is network-visible: observation
-    identity and ``vfs_hash`` move while dimensions, the transfer schema and positional
-    layout remain unchanged.
+    It is pinned because the compiled dynamics are content identity: the transition graph
+    and ``vfs_hash`` move while dimensions, the transfer schema and positional layout
+    remain unchanged.
     """
-    bars_path = pack / "levels" / LEVEL / "bars.yaml"
-    data = yaml.safe_load(bars_path.read_text())
-    meter = next(m for m in data["bars"]["meters"] if m["name"] == "energy")
-    assert meter["depletion"]["passive"] == 0.01, "test pack changed under this pin — re-derive the edit"
-    meter["depletion"]["passive"] = 0.03
-    bars_path.write_text(yaml.safe_dump(data, sort_keys=False))
+    rules_path = pack / "levels" / LEVEL / "rules.yaml"
+    data = yaml.safe_load(rules_path.read_text())
+    (write,) = (write for rule in data["rules"]["rules"] if rule["id"] == "tick_energy" for write in rule["writes"])
+    assert (write["expression"], write["composition"]) == (
+        "(-0.01)",
+        "additive_delta",
+    ), "test pack changed under this pin — re-derive the edit"
+    write["expression"] = "(-0.03)"
+    rules_path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
 def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
@@ -421,7 +424,7 @@ def test_dimension_checks_provably_cannot_catch_a_universe_swap(tmp_path: Path) 
     assert base.metadata.action_count == mutated.metadata.action_count
     assert base_level.token_type_schema_hash == mutated_level.token_type_schema_hash
     assert base_level.layout_hash == mutated_level.layout_hash
-    assert base_level.observation_schema_hash != mutated_level.observation_schema_hash
+    assert base_level.transition_graph_hash != mutated_level.transition_graph_hash
     assert base_level.vfs_hash != mutated_level.vfs_hash
 
 

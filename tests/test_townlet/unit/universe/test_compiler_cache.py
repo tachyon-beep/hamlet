@@ -196,7 +196,6 @@ def test_direct_cache_load_rejects_missing_current_schema_optional_value_fields(
         ("runtime_action_space", "custom_action_count"),
         ("runtime_action_space", "affordance_action_count"),
         ("runtime_action_space", "enabled_action_names"),
-        ("meter_metadata", "meters"),
         ("affordance_metadata", "affordances"),
     ],
 )
@@ -216,7 +215,7 @@ def test_direct_cache_load_rejects_missing_metadata_collection_fields(tmp_path: 
 
 @pytest.mark.parametrize(
     "missing_field",
-    ["drive_hash", "curriculum_hash", "bars_hash", "affordances_hash", "learner_hash", "run_hash", "evaluation_hash"],
+    ["drive_hash", "curriculum_hash", "affordances_hash", "learner_hash", "run_hash", "evaluation_hash"],
 )
 def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
@@ -244,7 +243,6 @@ def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Pat
         "action_schema_hash",
         "transition_graph_hash",
         "vfs_hash",
-        "meter_declarations",
     ],
 )
 def test_direct_cache_load_rejects_missing_required_level_fields(tmp_path: Path, missing_field: str) -> None:

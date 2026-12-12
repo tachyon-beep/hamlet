@@ -27,6 +27,7 @@ from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -49,7 +50,8 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
 
 def _worlds(universe: CompiledUniverse, count: int, device: str, seed: int):
     ids = tuple(f"trace-world-{lane}" for lane in range(count))
-    return universe.create_environment(
+    return VectorizedHamletEnv.from_universe(
+        universe,
         level_name=L1,
         num_agents=count,
         device=torch.device(device),

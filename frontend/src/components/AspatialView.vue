@@ -146,8 +146,8 @@ function presentationEntry(name) {
 }
 
 // One row per declared meter present in the payload, in compiled order. Everything shown is
-// a declared fact: label, formatted value, percentage of declared range, lethal-bound
-// criticality. No metadata → no rows.
+// a declared fact: label, formatted value, percentage of declared range, and criticality
+// from the presentation's declared thresholds. No metadata → no rows.
 const meterRows = computed(() => {
   const values = props.meters && props.meters.agent_0 ? props.meters.agent_0.meters : null
   if (!values) return []
@@ -163,7 +163,7 @@ const meterRows = computed(() => {
       display: formatMeterValue(value, meta.bounds, entry),
       percentage,
       color: entry ? entry.color : null,
-      stateClass: isMeterCritical(value, meta)
+      stateClass: isMeterCritical(value, meta.bounds, entry)
         ? 'meter-critical'
         : (percentage < 50 ? 'meter-warning' : 'meter-healthy')
     })

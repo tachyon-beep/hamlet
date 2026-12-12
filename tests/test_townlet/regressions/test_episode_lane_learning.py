@@ -88,14 +88,19 @@ class AdmissionWitness:
         drive = env.level.drive
         assert drive.intrinsic.base_weight == 0.1
         assert drive.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
-        assert [(term.kind, term.when, term.value) for term in drive.extrinsic] == [("step", "true", "0.01 + 0.5 * energy + 0.5 * health")]
+        # A lethal ending pays its 0.0 terminal term, so ``extrinsic`` below is zero on an authored terminal.
+        assert [(term.kind, getattr(term, "terminal", None), term.when, term.value) for term in drive.extrinsic] == [
+            ("step", None, "true", "0.01 + 0.5 * energy + 0.5 * health"),
+            ("terminal", "energy_lethal_min", "true", "0.0"),
+            ("terminal", "health_lethal_min", "true", "0.0"),
+        ]
         components = state.info["reward_components"]
         active_agents = set()
         for coordinate, _ in self.current:
             agent = coordinate[2]
             active_agents.add(agent)
-            energy = float(env.vfs_registry.agent_state()[agent, env.meter_name_to_index["energy"]])
-            health = float(env.vfs_registry.agent_state()[agent, env.meter_name_to_index["health"]])
+            energy = float(env.vfs_registry.agent_state()[agent, env.vfs_registry.agent_state_columns["energy"]])
+            health = float(env.vfs_registry.agent_state()[agent, env.vfs_registry.agent_state_columns["health"]])
             authored_terminal = bool(state.info["newly_terminal"][agent])
             raw_weighted = self.current_normalized[coordinate] * 0.1
             modifier = 0.0 if 0.0 <= energy < 0.2 else 1.0

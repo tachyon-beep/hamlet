@@ -11,6 +11,7 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from townlet.agent.token_input import TokenInputAssembler as _TokenInputAssembler
 from townlet.config.brain_config import Activation, BrainConfig, TokenSetConfig
+from townlet.universe.dto.token_spec import catalog_selected_types, identity_table_keys, slot_key_rows
 
 if TYPE_CHECKING:
     from townlet.universe.dto.token_spec import TokenSpec
@@ -27,13 +28,6 @@ class _TokenTypeLayout(NamedTuple):
     end: int
 
 
-def _filler_kind(token_spec: TokenSpec, type_name: str) -> str:
-    """The compiled filler kind of a live type's slots (every binding of a type shares it)."""
-    token_type = token_spec.get_type(type_name)
-    assert token_type is not None and token_type.slot_bindings
-    return token_type.slot_bindings[0].filler_kind
-
-
 class TokenSetEncoder(nn.Module):
     """Permutation-invariant encoder over the compiled TokenSpec serialization.
 
@@ -46,7 +40,7 @@ class TokenSetEncoder(nn.Module):
        would re-bind weights silently on roster differences — spec §4);
     2. a learned per-type embedding added post-projection (type-keyed, transfers); under
        ``slot_identity: learned`` also a learned per-static-slot embedding at the token's
-       first nonlinearity before pooling (transfers only between identical slot bindings);
+       first nonlinearity before pooling (transfers row by declaration identity);
     3. all tokens pooled into ONE mixed set;
     4. the declared aggregator — ``mean`` (masked mean-pool) or ``attention``
        (explicit QKV + ``F.scaled_dot_product_attention`` per the unit-3 Global
@@ -116,28 +110,70 @@ class TokenSetEncoder(nn.Module):
         # Learned per-type embedding, added post-projection. Zero-init: deterministic,
         # and the per-type projection weights already break type symmetry at step 0.
         self.type_embeddings = nn.ParameterDict({layout.type_name: nn.Parameter(torch.zeros(token_embed_dim)) for layout in self._layouts})
-        # `slot_identity: learned`: one learned embedding per STATIC slot, sized from the compiled
-        # capacity and injected at the token's first nonlinearity before pooling, so it combines
+        # `slot_identity: learned`: one learned embedding per declared thing (identity key), not per
+        # slot index: a static slot reads its key's row (`_slot_key_index_<type>`; the rows of one
+        # item-profile variable share a key whatever their owner slot), and a catalog-selected
+        # type's slot reads the row of the catalog entry its `context_index` lane selects. The
+        # embedding is injected at the token's first nonlinearity before pooling, so it combines
         # with the token's content rather than adding a constant to the pool: inside an
-        # interaction_mlp row encoder ahead of its ReLU ([capacity, hidden_width]); after a linear
-        # projection ahead of attention ([capacity, token_embed_dim]). A linear row encoder under
-        # mean has no such point and the brain declaration refuses it. Dynamic slots are assigned
+        # interaction_mlp row encoder ahead of its ReLU ([keys, hidden_width]); after a linear
+        # projection ahead of attention ([keys, token_embed_dim]). A linear row encoder under mean
+        # has no such point: there it says only which tokens are present, and the compiler refuses
+        # it on a level where no embedded slot's presence varies. Other dynamic slots are assigned
         # at runtime and get none. Zero-init draws no RNG, so every other parameter is seeded
         # exactly as under `none`; slot symmetry breaks through each slot's runtime content.
         # Under `none` nothing is registered: parameters, init RNG and forward are untouched.
         self.slot_embeddings: nn.ParameterDict | None = None
         self._slot_inside_row_encoder = row_encoder.mode == "interaction_mlp"
+        # The width at the injection point: the interaction MLP's hidden layer, else the projection.
+        match row_encoder.mode:
+            case "interaction_mlp":
+                slot_width = row_encoder.hidden_width
+            case "linear":
+                slot_width = token_embed_dim
         if config.slot_identity == "learned":
-            # The width at the injection point: the interaction MLP's hidden layer, else the projection.
-            match row_encoder.mode:
-                case "interaction_mlp":
-                    slot_width = row_encoder.hidden_width
-                case "linear":
-                    slot_width = token_embed_dim
-            static_layouts = [layout for layout in self._layouts if _filler_kind(token_spec, layout.type_name) == "static"]
+            table_keys = identity_table_keys(token_spec)
             self.slot_embeddings = nn.ParameterDict(
-                {layout.type_name: nn.Parameter(torch.zeros(layout.capacity, slot_width)) for layout in static_layouts}
+                {
+                    layout.type_name: nn.Parameter(torch.zeros(len(table_keys[layout.type_name]), slot_width))
+                    for layout in self._layouts
+                    if layout.type_name in table_keys
+                }
             )
+            for type_name, rows in slot_key_rows(token_spec).items():
+                self.register_buffer(f"_slot_key_index_{type_name}", torch.tensor(rows, dtype=torch.long), persistent=False)
+        # Traits: one learned vector per (token type, trait), shared by every token of the type that
+        # carries the trait; a token adds the sum of its traits' vectors at the same injection point
+        # as a slot embedding, under `none` and `learned` alike. `_trait_member_<type>` is the 0/1
+        # membership of each identity key (a slot, or an effect's catalog entry) in the type's traits.
+        # Only traits a published token carries get a vector; the `trait_` prefix keeps a trait named
+        # like a ParameterDict attribute (`items`, `type`) a legal key. Zero-init draws no RNG, and a
+        # level whose tokens carry no trait registers nothing, so its parameters, init RNG and forward
+        # are exactly those of a build without traits.
+        self.trait_embeddings: nn.ModuleDict | None = None
+        traited = [layout.type_name for layout in self._layouts if layout.type_name in token_spec.traits]
+        if traited:
+            self.trait_embeddings = nn.ModuleDict(
+                {
+                    type_name: nn.ParameterDict(
+                        {f"trait_{name}": nn.Parameter(torch.zeros(slot_width)) for name in token_spec.traits[type_name].names}
+                    )
+                    for type_name in traited
+                }
+            )
+            for type_name in traited:
+                type_traits = token_spec.traits[type_name]
+                member = torch.zeros(len(type_traits.rows), len(type_traits.names))
+                for row, indices in enumerate(type_traits.rows):
+                    member[row, list(indices)] = 1.0
+                self.register_buffer(f"_trait_member_{type_name}", member, persistent=False)
+        # The types whose rows select their identity row (table or traits) through a `context_index` lane.
+        identified: set[str] = set()
+        if self.slot_embeddings is not None:
+            identified |= set(self.slot_embeddings)
+        if self.trait_embeddings is not None:
+            identified |= set(self.trait_embeddings)
+        self._selected_tables: frozenset[str] = frozenset(catalog_selected_types(token_spec) & identified)
 
         self.aggregator_type = config.aggregator.type
         if config.aggregator.type == "attention":
@@ -177,7 +213,10 @@ class TokenSetEncoder(nn.Module):
             dynamic_rows = obs[:, layout.start : layout.end].view(batch_size, layout.capacity, layout.compact_row_width)
             rows = self.input_assembler.expand_type(layout.type_name, dynamic_rows)
             presence_parts.append(rows[:, :, 0] > 0.5)
-            embedded = self._encode_rows(layout.type_name, rows[:, :, 1:]) + self.type_embeddings[layout.type_name]
+            selector = None
+            if layout.type_name in self._selected_tables:
+                selector = self.input_assembler.context_indices(layout.type_name, dynamic_rows)
+            embedded = self._encode_rows(layout.type_name, rows[:, :, 1:], selector) + self.type_embeddings[layout.type_name]
             embedded_parts.append(embedded)
             del rows
         return torch.cat(embedded_parts, dim=1), torch.cat(presence_parts, dim=1)
@@ -191,16 +230,42 @@ class TokenSetEncoder(nn.Module):
             parts.append(self.input_assembler.expand_type(layout.type_name, dynamic_rows)[:, :, 0] > 0.5)
         return torch.cat(parts, dim=1)
 
-    def _encode_rows(self, type_name: str, payload: torch.Tensor) -> torch.Tensor:
-        """Project one type's rows, injecting its slot embedding where it binds to content."""
+    def _encode_rows(self, type_name: str, payload: torch.Tensor, selector: torch.Tensor | None) -> torch.Tensor:
+        """Project one type's rows, injecting each row's identity embedding where it binds to content.
+
+        ``selector`` is the catalog entry each row of a catalog-selected type names ([batch,
+        capacity]); a static type's rows read their keys' rows instead."""
         encoder = self.encoders[type_name]
-        if self.slot_embeddings is None or type_name not in self.slot_embeddings:
+        slots = self._identity_rows(type_name, selector)
+        if slots is None:
             return cast(torch.Tensor, encoder(payload))
-        slots: torch.Tensor = self.slot_embeddings[type_name]
         if self._slot_inside_row_encoder:
             first, activation, last = cast(nn.Sequential, encoder)
             return cast(torch.Tensor, last(activation(first(payload) + slots)))
         return cast(torch.Tensor, encoder(payload)) + slots
+
+    def _identity_rows(self, type_name: str, selector: torch.Tensor | None) -> torch.Tensor | None:
+        """What each row of a type adds at the injection point: its learned slot embedding and the
+        sum of its traits' vectors, or None when the type has neither."""
+        parts: list[torch.Tensor] = []
+        if self.slot_embeddings is not None and type_name in self.slot_embeddings:
+            table: torch.Tensor = self.slot_embeddings[type_name]
+            if selector is not None:
+                parts.append(table[selector])
+            else:
+                parts.append(table[cast(torch.Tensor, getattr(self, f"_slot_key_index_{type_name}"))])
+        if self.trait_embeddings is not None and type_name in self.trait_embeddings:
+            vectors = torch.stack(list(cast(nn.ParameterDict, self.trait_embeddings[type_name]).values()))
+            member = cast(torch.Tensor, getattr(self, f"_trait_member_{type_name}"))
+            if selector is not None:
+                member = member[selector]
+            parts.append(member @ vectors)
+        if not parts:
+            return None
+        total = parts[0]
+        for part in parts[1:]:
+            total = total + part
+        return total
 
     def pooled_embedding(self, obs: torch.Tensor) -> torch.Tensor:
         """The permutation-invariant pooled set embedding, [batch, token_embed_dim].
@@ -387,7 +452,12 @@ class QNetwork(nn.Module):
                 slots = None
                 if encoder.slot_embeddings is not None and type_name in encoder.slot_embeddings:
                     slots = encoder.slot_embeddings[type_name]
-                groups.append((f"Encoder/{type_name}", parameters(encoder.encoders[type_name], encoder.type_embeddings[type_name], slots)))
+                traits = None
+                if encoder.trait_embeddings is not None and type_name in encoder.trait_embeddings:
+                    traits = encoder.trait_embeddings[type_name]
+                groups.append(
+                    (f"Encoder/{type_name}", parameters(encoder.encoders[type_name], encoder.type_embeddings[type_name], slots, traits))
+                )
             if encoder.q_proj is not None:
                 groups.append(("Encoder/Aggregator", parameters(encoder.q_proj, encoder.k_proj, encoder.v_proj, encoder.out_proj)))
         if self.lstm is not None:

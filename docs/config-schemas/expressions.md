@@ -242,6 +242,7 @@ not (health > 50)                           # Health not above 50
 # doc-guard: skip
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: []
   declarations:
   - id: is_critical
@@ -265,6 +266,7 @@ so an increment reads its target:
 ```yaml
 effects:
   version: "1.0"
+  traits: {}
   max_active_effects:
     global: 0
     agent: 1
@@ -455,7 +457,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-64 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+65 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -538,7 +540,7 @@ Boolean combination and masked selection; `gather`/`scatter` index rows of a per
 
 ### Temporal
 
-History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window` measures a 24-tick day.
+History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `rising_edge`, `falling_edge`) run only in global and agent variable expressions. Their first argument names a variable (a meter is one) or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per tick, which is episode-scoped and seeded with the value the argument held when the episode began. See [variables.md](variables.md#history-operators). `time_in_window` measures the period it is given: write the period of the clock it reads.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -551,7 +553,7 @@ History operators (`lag`, `delta`, `moving_average`, `ema`, `rate_of_change`, `r
 | `phase_sin(time, period)` | float | `sin(2π · time / period)`. | — |
 | `rate_of_change(x, window)` | float | `(x - lag(x, window)) / window` (`window` a literal, 1 to 256). | temporal history on the context |
 | `rising_edge(flag)` | bool | `flag and not lag(flag, 1)`: true on the tick `flag` turns from false to true. | temporal history on the context |
-| `time_in_window(time, start, end)` | bool | True when `time` modulo a 24-tick day lies in `[start, end)`, wrapping past midnight. | — |
+| `time_in_window(time, start, end, period)` | bool | True when `time` modulo `period` lies in `[start, end)`, wrapping past the period's end; a window of a whole period is always open. `period` is a positive number literal. | — |
 
 ### Spatial
 
@@ -572,6 +574,7 @@ The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affo
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
 | `acted("NAME")` | bool | True in a world that acted with the named action this step: the action was chosen, the world was live on entry, and the action was legal at entry. False at reset. | this step's actions on the context |
+| `acted_movement()` | bool | True in a world that acted with one of the substrate's movement actions this step (as `acted`: chosen, live on entry and legal at entry), even where the move changed nothing. False at reset, and on a substrate with no movement. | this step's actions on the context |
 | `completed("NAME")` | bool | True in a world whose interaction with the named affordance completed this step: an instant success, or the final tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
 | `direction_to_affordance("NAME")` | vecNf of the substrate's position width | Each agent's shortest displacement to the named affordance (around a `wrap` axis), divided by `distance_to_affordance(NAME)`: unit length in the declared metric, zero at the affordance. Refused at compile in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `distance_to_affordance("NAME")` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). Refused at compile in a level that does not deploy the affordance: it has no position there. | agent and affordance positions on the context |
@@ -1030,7 +1033,7 @@ schema = {
 
 **Execution context caching**:
 - ExecutionContext reused across steps
-- Tensors updated in-place (bars, vfs, temporal)
+- Tensors updated in-place (variables, temporal)
 - No garbage collection overhead
 
 **Impact**: Training performance unaffected by expression complexity. 10M steps with complex expressions has same performance as simple expressions.
@@ -1162,27 +1165,12 @@ Add YAML comments explaining non-obvious expressions:
 value: "if energy < 0.1 then 2.0 else (if energy < 0.2 then 1.5 else 1.0)"
 ```
 
-### 7. Test Expressions in Isolation
+### 7. Test Expressions Where They Run
 
-Use integration tests to verify expression behavior:
-
-```python
-# Test crisis detection
-parser = ExpressionParser()
-ast = parser.parse("energy < 0.2 or health < 0.2")
-
-schema = {"energy": "float", "health": "float"}
-type_checker = TypeChecker(schema)
-type_checker.check(ast)  # Verify type correctness
-
-context = ExecutionContext(
-    bars={"energy": torch.tensor(0.1), "health": torch.tensor(0.8)},
-    vfs={}, affordances={}, temporal={}
-)
-evaluator = Evaluator(context)
-result = evaluator.evaluate(ast)
-assert result.item() is True  # Energy crisis detected
-```
+In a scratch copy of the pack, `python -m townlet.universe validate <pack> --primary-level <level>`
+refuses a type or reference error at the expression's line. `python -m townlet.universe check`
+then steps the level and reports, among other things, a rule whose condition never held and a
+`requires` that never held or never failed.
 
 ### 8. Avoid Division by Zero
 

@@ -1,9 +1,9 @@
 """The compiled reward program: authored drive terms lowered to checked expressions and evaluated.
 
 Pins ``lower_drive`` plus ``RewardRuntime.apply`` on synthetic contexts. A "dead" world is one that
-ends on the step at a lowered lethal terminal, which pays nothing; its step terms, shaping and
-intrinsic term are masked. Each case is the authored form of a formula the deleted strategy menu
-computed, with its values unchanged.
+ends on the step at the authored lethal terminal ``energy_lethal_min``, which pays its ``0.0`` term
+as a pack's lethal bound does; its step terms, shaping and intrinsic term are masked. Each case is
+the authored form of a formula the deleted strategy menu computed, with its values unchanged.
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ import torch
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.drive import (
     authored_drive,
+    lethal_terminal,
+    pay_every_terminal,
     potential_term,
     step_term,
     synthetic_context,
@@ -26,7 +28,7 @@ from tests.test_townlet.helpers.drive import (
 from tests.test_townlet.utils.builders import make_grid2d_substrate
 from townlet.config.drive_config import DriveConfig, IntrinsicStrategyConfig
 from townlet.universe.compilers.rewards import CompiledRewards, RewardStep
-from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals, LethalBound, LoweredTerminal
+from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals
 from townlet.universe.errors import CompilationError
 from townlet.vfs.namespace import REWARD_POTENTIAL, REWARD_TERM, Namespace
 from townlet.world.affordance_layout import AffordanceLayout
@@ -34,8 +36,8 @@ from townlet.world.expression.ast_nodes import Constant
 from townlet.world.expression.checked import ExpressionCheckError, Origin, check_expr
 from townlet.world.expression.functions import FunctionFacts
 
-# One lowered lethal terminal, index 0: a world whose winner is 0 ends on this step and is paid nothing.
-_LETHAL = CompiledTerminals((LoweredTerminal("energy_lethal_min", LethalBound("energy", "<=", 0.0)),))
+# One lethal terminal, index 0: a world whose winner is 0 ends on this step and is paid its 0.0 term.
+_LETHAL = CompiledTerminals((lethal_terminal("energy"),))
 
 _CRISIS = "where(energy >= 0.3, 1.0, 0.0)"
 
@@ -50,6 +52,7 @@ def _intrinsic(strategy: str = "rnd", **fields: Any) -> IntrinsicStrategyConfig:
 def _program(
     drive: DriveConfig, *, meters=("energy",), affordances=("Bed",), variables=(), terminals=_LETHAL, gamma=_GAMMA
 ) -> CompiledRewards:
+    drive = pay_every_terminal(drive, CompiledTerminals(tuple(entry for entry in terminals.entries if entry.id == "energy_lethal_min")))
     return synthetic_program(drive, meters=meters, affordances=affordances, variables=variables, terminals=terminals, gamma=gamma)
 
 
@@ -92,6 +95,10 @@ def _step(
     )
 
 
+def _term(program, term_id: str):
+    return next(term for term in program.terms if term.id == term_id)
+
+
 def _alive(value: str = "1.0 * energy") -> list:
     return [step_term("alive", value)]
 
@@ -107,10 +114,11 @@ class TestLowering:
         )
         assert [(term.id, term.ledger, term.kind) for term in program.terms] == [
             ("alive", "extrinsic", "step"),
+            ("energy_lethal_min_pay", "extrinsic", "terminal"),
             ("completed_bed", "shaping", "step"),
         ]
         assert program.terms[0].when is None  # literal true folds to unconditional
-        assert program.terms[1].when is not None
+        assert program.terms[2].when is not None
         assert program.intrinsic == "curiosity" and program.base_weight == 0.1 and program.weight is not None
 
     @pytest.mark.parametrize("weight", ["1.0", "1"])
@@ -129,7 +137,7 @@ class TestLowering:
     def test_terminal_term_binds_its_terminal_index(self):
         terminals = CompiledTerminals((*_LETHAL.entries, AuthoredTerminal("goal", "success", Constant(True))))
         program = _program(authored_drive(extrinsic=[*_alive(), terminal_term("arrived", "goal", "1.0")]), terminals=terminals)
-        assert [(term.kind, term.terminal_index) for term in program.terms] == [("step", None), ("terminal", 1)]
+        assert [(term.kind, term.terminal_index) for term in program.terms] == [("step", None), ("terminal", 1), ("terminal", 0)]
 
     def test_undeclared_bar_refuses_at_compile(self):
         """A drive reading a meter the level does not declare is refused when lowered, naming it and the term path."""
@@ -233,7 +241,7 @@ class TestExtrinsicTerms:
         )
         step = _step(program, meters={"energy": [1.0] * 4}, variables={"custom_reward": [0.5, 1.0, 1.5, 2.0]})
         assert torch.allclose(step.components["extrinsic"], torch.tensor([0.5, 1.0, 1.5, 2.0], dtype=torch.float64))
-        assert [term.id for term in program.terms] == ["custom_reward"]
+        assert [term.id for term in program.terms] == ["custom_reward", "energy_lethal_min_pay"]
 
     def test_gated_step_term_pays_only_where_its_gate_holds(self):
         program = _program(authored_drive(extrinsic=[step_term("rich", "0.25", when="energy > 0.5")]))
@@ -440,7 +448,7 @@ class TestPotentialAdmission:
     @pytest.mark.parametrize("text", ['where(completed("Bed"), 1.0, 0.0)', 'where(interacted("Bed"), 1.0, 0.0)', "normal_dist(0.0, 1.0)"])
     def test_lowering_checks_a_potential_in_the_potential_context(self, text):
         """The same text lowers as a step term and refuses as a potential, at the potential's value."""
-        assert _program(authored_drive(shaping=[step_term("phi", text)])).terms[0].kind == "step"
+        assert _term(_program(authored_drive(shaping=[step_term("phi", text)])), "phi").kind == "step"
         with pytest.raises(CompilationError) as excinfo:
             _program(authored_drive(shaping=[potential_term("phi", text)]))
         assert "drive:shaping[0].value" in str(excinfo.value)
@@ -451,7 +459,7 @@ class TestPotentialAdmission:
 
     def test_potential_lowers_ungated_without_draws_and_binds_gamma(self):
         program = _program(authored_drive(extrinsic=_alive(), shaping=[potential_term("phi", "2.0 * energy")]), gamma=0.75)
-        phi = program.terms[1]
+        phi = _term(program, "phi")
         assert (phi.kind, phi.ledger, phi.when, phi.uses_draws, phi.terminal_index) == ("potential", "shaping", None, False, None)
         assert phi.value.origin.pointer == "levels/test/drive:shaping[0].value"
         assert program.gamma == 0.75

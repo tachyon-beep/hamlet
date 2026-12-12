@@ -5,7 +5,6 @@ from townlet.universe.dto.affordance_metadata import (
     AffordanceInfo,
     AffordanceMetadata,
 )
-from townlet.universe.dto.meter_metadata import MeterInfo, MeterMetadata
 from townlet.universe.dto.universe_metadata import UniverseMetadata
 
 __all__ = [
@@ -15,7 +14,5 @@ __all__ = [
     "RuntimeActionSpace",
     "AffordanceInfo",
     "AffordanceMetadata",
-    "MeterInfo",
-    "MeterMetadata",
     "UniverseMetadata",
 ]

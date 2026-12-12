@@ -13,7 +13,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import read_level_documents, terminal_pay_terms, write_level_documents
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.policy_evaluation import EVALUATION_SCHEMA, QUALIFICATION, evaluate_policy
 from townlet.demo.run_identity import read_training_run
@@ -140,6 +140,7 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     drive["drive"]["extrinsic"] = [
         {"id": "quarter", "kind": "step", "when": "true", "value": "0.25"},
         {"id": "half", "kind": "step", "when": "true", "value": "0.5"},
+        *terminal_pay_terms(source / "levels" / LEVEL),
     ]
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     pack = tmp_path / "pack"
@@ -155,12 +156,14 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
     assert ref is not None
     report = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
-    assert report["schema"] == EVALUATION_SCHEMA == "policy-evaluation-v6"
+    assert report["schema"] == EVALUATION_SCHEMA == "policy-evaluation-v7"
     program = UniverseCompiler().compile(pack, primary_level=LEVEL).get_level(LEVEL).reward_program
     for world in report["worlds"]:
         terms, components = world["reward_terms"], world["reward_components"]
         assert set(terms) == {"extrinsic", "shaping", "intrinsic"}
-        assert list(terms["extrinsic"]) == ["quarter", "half"]
+        lethal = [term["id"] for term in terminal_pay_terms(source / "levels" / LEVEL)]
+        assert list(terms["extrinsic"]) == ["quarter", "half", *lethal]
+        assert all(terms["extrinsic"][term_id] == 0.0 for term_id in lethal)
         assert list(terms["shaping"]) == [term.id for term in program.terms if term.ledger == "shaping"]
         assert terms["extrinsic"]["quarter"] > 0 and terms["extrinsic"]["half"] == 2 * terms["extrinsic"]["quarter"]
         # Each ledger's terms sum to its reported component within float32 rounding of the per-step sums.

@@ -71,13 +71,6 @@ VALID_CASCADE_PARAMS = {
     "strength": 0.004,
 }
 
-VALID_AFFORDANCE_PARAMS = {
-    "id": "0",
-    "name": "Bed",
-    "costs": [{"meter": "money", "amount": 0.05}],
-    "effects": [{"meter": "energy", "amount": 0.50}],
-}
-
 # ==============================================================================
 # UTILITY FUNCTIONS
 # ==============================================================================

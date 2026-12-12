@@ -15,6 +15,7 @@ def test_catalog_from_config():
     config = EffectsConfig(
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
         version="1.0",
+        traits={},
         effect_definitions=[
             {
                 "id": "ate_food",
@@ -75,6 +76,7 @@ def test_catalog_get_effect():
     config = EffectsConfig(
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
         version="1.0",
+        traits={},
         effect_definitions=[
             {
                 "id": "ate_food",
@@ -99,7 +101,7 @@ def test_catalog_get_effect():
 
 def test_catalog_get_missing_effect_raises():
     """EffectCatalog.get() raises KeyError for missing effect."""
-    catalog = compile_effect_catalog(EffectsConfig(version="1.0", effect_definitions=[]))
+    catalog = compile_effect_catalog(EffectsConfig(version="1.0", traits={}, effect_definitions=[]))
 
     with pytest.raises(KeyError, match="unknown_effect"):
         catalog.get("unknown_effect")
@@ -110,6 +112,7 @@ def test_catalog_contains():
     config = EffectsConfig(
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
         version="1.0",
+        traits={},
         effect_definitions=[
             {
                 "id": "ate_food",
@@ -136,6 +139,7 @@ def test_catalog_len():
     config = EffectsConfig(
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
         version="1.0",
+        traits={},
         effect_definitions=[
             {
                 "id": "effect1",

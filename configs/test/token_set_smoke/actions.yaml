@@ -6,9 +6,11 @@ actions:
     - name: WAIT
       when: "true"
       description: "Do nothing (pass turn)"
+      commands: []
     - name: REST
       when: "true"
       description: "Passive energy recovery (test action)"
+      commands: []
 
   labels:
     preset: gaming

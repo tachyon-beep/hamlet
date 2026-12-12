@@ -12,6 +12,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import set_meter_tick_rates, terminal_pay_terms
 from tests.test_townlet.helpers.manual_episode import (
     start_manual_episode,
     start_vector_action_episode,
@@ -20,6 +21,7 @@ from tests.test_townlet.helpers.manual_episode import (
 )
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -67,7 +69,7 @@ def test_dropping_an_item_executes_its_hook_once_in_the_owning_world(pack: Path,
     targets = torch.tensor([[1, 1], [1, 1]])
     walk_to_positions(env, step, targets)
     apple = env.item_manager.items_in_world(0)[0]
-    money = env.meter_name_to_index["money"]
+    money = env.vfs_registry.agent_state_columns["money"]
     before = env.vfs_registry.agent_state()[:, money].clone()
     step(action_pair(env, "GET", "WAIT"))
     assert env.item_inventory.get_item(0, 0) == apple.instance_id
@@ -86,30 +88,29 @@ def test_authored_reward_base_survives_a_live_wait(pack: Path, base: float, form
         drive = doc["drive"]
         drive["shaping"] = []
         drive["extrinsic"] = [{"id": "alive", "kind": "step", "when": "true", "value": formula.format(base=base)}]
+        drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     env, step = episode(pack)
     result = step(action_pair(env, "WAIT", "WAIT"))
     assert not result.dones.any()
-    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]].tolist() == [1.0, 1.0]
+    assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["health"]].tolist() == [1.0, 1.0]
     assert result.info["reward_components"]["extrinsic"].tolist() == [base, base]
     assert result.rewards.tolist() == [base, base]
 
 
 @pytest.mark.parametrize("natural", [0.0, 0.125])
 def test_authored_recovery_changes_meter_and_published_value(pack: Path, natural: float) -> None:
-    with edit(pack / "levels" / LEVEL / "bars.yaml") as doc:
-        health = next(meter for meter in doc["bars"]["meters"] if meter["name"] == "health")
-        health["recovery"]["natural"] = natural
+    set_meter_tick_rates(pack / "levels" / LEVEL, "health", passive=0.0, natural=natural)
     edit_meter_variable(pack, "health", initial_value=0.5)
 
     env, step = episode(pack)
     result = step(action_pair(env, "WAIT", "WAIT"))
     assert not result.dones.any()
     expected = [0.5 + natural] * len(WORLDS)
-    schema = env.token_spec.get_type("meter")
-    layout = env.token_spec.compact_layout().get_type("meter")
+    schema = env.token_spec.get_type("variable_element")
+    layout = env.token_spec.compact_layout().get_type("variable_element")
     slot = next(binding.slot_index for binding in schema.slot_bindings if binding.filler_ref == "health")
     rows = result.observations[:, layout.start : layout.end].reshape(len(WORLDS), layout.capacity, layout.compact_row_width)
-    actual_meter = env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]].tolist()
+    actual_meter = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["health"]].tolist()
     actual_token = rows[:, slot, layout.dynamic_features.index("value_0")].tolist()
     assert (actual_meter, actual_token) == (expected, expected)
 
@@ -127,9 +128,10 @@ def test_reward_ranges_read_the_same_fraction_of_a_minmax_meter(pack: Path, ceil
         drive = doc["drive"]
         drive["shaping"] = []
         drive["extrinsic"] = [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * where(fraction(money) >= 0.25, 1.0, 0.5)"}]
+        drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     env, step = episode(pack)
     reading = step(action_pair(env, "WAIT", "WAIT"))
-    assert (env.vfs_registry.agent_state()[:, env.meter_name_to_index["money"]] / ceiling).tolist() == [0.125, 0.125]
+    assert (env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["money"]] / ceiling).tolist() == [0.125, 0.125]
     assert reading.info["reward_components"]["extrinsic"].tolist() == [0.5, 0.5]
 
 
@@ -171,7 +173,7 @@ def test_reported_interaction_accounts_for_the_money_received(pack: Path, second
 
     env, step = episode(pack)
     walk_to_affordances(env, step, ("energy_station", "energy_station"))
-    money = env.meter_name_to_index["money"]
+    money = env.vfs_registry.agent_state_columns["money"]
     before = env.vfs_registry.agent_state()[:, money].clone()
     reading = step(action_pair(env, "INTERACT", "WAIT"))
     event = reading.info["successful_interactions"]
@@ -290,7 +292,8 @@ def test_reordering_lanes_preserves_random_item_placement_by_world_id(pack: Path
         roster = WorldRosterDeclaration(tuple(sorted(lanes)))
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(ambient_seed)
-            env = universe.create_environment(
+            env = VectorizedHamletEnv.from_universe(
+                universe,
                 num_agents=len(lanes),
                 level_name=LEVEL,
                 device="cpu",

@@ -233,6 +233,7 @@ def test_effects_config_minimal():
     config = EffectsConfig(
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
         version="1.0",
+        traits={},
         effect_definitions=[
             {
                 "id": "ate_food",
@@ -260,6 +261,7 @@ def test_effects_config_rejects_duplicate_ids():
     with pytest.raises(ValidationError, match="Duplicate effect"):
         EffectsConfig(
             version="1.0",
+            traits={},
             effect_definitions=[
                 {
                     "id": "poisoned",
@@ -295,6 +297,7 @@ def test_effects_config_from_yaml():
 
     yaml_content = """
 version: "1.0"
+traits: {}
 
 max_active_effects: {global: 8, agent: 8, item: 8, affordance: 8}
 effect_definitions:
@@ -361,11 +364,11 @@ def test_command_config_accepts_complete_all_agents_and_spawn_item() -> None:
     assert spawn.quantity == 2
 
 
-@pytest.mark.parametrize("missing", ["version", "effect_definitions"])
+@pytest.mark.parametrize("missing", ["version", "traits", "effect_definitions"])
 def test_effects_config_top_level_fields_are_required(missing: str) -> None:
     from townlet.config.effects_config import EffectsConfig
 
-    payload = {"version": "1.0", "effect_definitions": []}
+    payload = {"version": "1.0", "traits": {}, "effect_definitions": []}
     del payload[missing]
     with pytest.raises(ValidationError, match=missing):
         EffectsConfig.model_validate(payload)

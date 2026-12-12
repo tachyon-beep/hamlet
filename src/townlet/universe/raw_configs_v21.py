@@ -8,7 +8,6 @@ from pathlib import Path
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
-from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import CurriculumConfig
 from townlet.config.drive_config import DriveConfig
@@ -37,7 +36,6 @@ class CurriculumLevel:
     family_values: FamilyValues
     curriculum: CurriculumConfig
     arena = OptionalConfig("arena", ArenaConfig)
-    bars = RequiredConfig("bars", BarsV2Config)
     affordances = RequiredConfig("affordances", AffordancesV2Config)
     rules = OptionalConfig("rules", RulesConfig)
     terminals = OptionalConfig("terminals", TerminalsConfig)

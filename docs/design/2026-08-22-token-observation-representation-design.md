@@ -8,6 +8,21 @@
 > transfer schema. Delete the old full-payload transition ABI; do not support both. This amendment
 > supersedes contrary transport and unit-sequencing text below.
 
+> **Current shape (2026-12):** the code differs from this design in four places, and the code
+> is right.
+> - **Token types.** The roster is `self`, `affordance`, `agent`, `item`, `effect`,
+>   `variable_element` and `structure` (`universe/dto/token_spec.py`). There is no `meter` token.
+>   A meter is a bounded variable and publishes as a `variable_element` row. Nothing reads a
+>   `bars.yaml`.
+> - **Scopes.** Variable scopes are `global`, `agent`, `item` and `affordance`, so the scope
+>   one-hot is four wide, not nine. `agent_private`, `pair`, `group`, `zone` and `message` are
+>   deleted. Affordance-scope variables publish.
+> - **Brain.** A token brain is `encoder.type: token_set` with a required `slot_identity`, not
+>   `architecture.type: token_set` (`config/brain_config.py`).
+> - **Width.** `total_dims` is the compact dynamic width: each type's capacity times its compact
+>   row width. Σ N × (1 + payload) is `fixed_total_dims`, the network-boundary width
+>   ([STRATA §6.3](../architecture/STRATA.md)).
+
 **Status:** Design notes. The compact replay layout above supersedes the older
 transport details below. Fix reachable defects in the surface being changed rather
 than adding workarounds that preserve them.

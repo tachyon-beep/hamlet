@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -97,7 +98,7 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
             }
         ],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
     _assert_cites_both_origins(_refusal(pack), pack, "rules.yaml")
 
 
@@ -119,6 +120,7 @@ def test_effect_write_to_an_expression_variable_refuses_at_compile(tmp_path: Pat
             {
                 "effects": {
                     "version": "1.0",
+                    "traits": {},
                     "effect_definitions": [effect],
                     "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
                 }

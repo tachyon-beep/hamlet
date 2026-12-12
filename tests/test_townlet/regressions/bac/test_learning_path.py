@@ -11,7 +11,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import append_rules, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.bac.test_shutdown_discards_open_episode import _same as _same_checkpoint
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
@@ -145,7 +145,7 @@ def _die_on_second_tick(root: Path) -> None:
             }
         ],
     }
-    (root / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}))
+    append_rules(root, [rule], path=root / "levels" / LEVEL / "rules.yaml")
 
 
 def _beta(population: VectorizedPopulation) -> float:

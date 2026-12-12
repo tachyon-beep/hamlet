@@ -19,7 +19,7 @@ import torch
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.meter_registry import env_field
 from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration
-from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.universe.compiler import UniverseCompiler
 
 DOMAIN = "townlet.simulator.vfs.world-draw.v1"
@@ -380,8 +380,8 @@ class LocalProducerOwners:
 
 def bound(compiled, ids, lanes, seed=731):
     roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(ids)})
-    env = compiled.create_environment(
-        num_agents=len(lanes), level_name="L0_test", device="cpu", world_roster=roster, training_seed=seed, lane_world_ids=lanes
+    env = VectorizedHamletEnv.from_universe(
+        compiled, num_agents=len(lanes), level_name="L0_test", device="cpu", world_roster=roster, training_seed=seed, lane_world_ids=lanes
     )
     return LocalProducerOwners(compiled, env, roster, seed)
 

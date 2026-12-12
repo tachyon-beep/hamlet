@@ -14,8 +14,8 @@ document and a reference doc disagree, the reference doc — and above it, the s
 
 `docs/config-schemas/` is the live reference tier. The 2026-08-24 recut (commit `c4e8bd58`)
 swept it into the archive; it was restored on 2026-08-26 and is maintained. Trust a file there
-unless it opens with its own staleness banner. Today `affordances.md`, `effects.md`,
-`enabled_actions.md` and `items.md` carry one. (Corrected 2026-10-31: this note used to call the
+unless it opens with its own staleness banner. Today `effects.md`, `enabled_actions.md` and
+`items.md` carry one. (Corrected 2026-10-31: this note used to call the
 whole directory archived and unmaintained.)
 
 ---
@@ -38,7 +38,7 @@ layer**. All three compile through the Universe Compiler
 hash-carrying `CompiledUniverse`.
 
 **UAC's ABI is VFS.** The Variable & Feature System is the typed state / observation /
-transition contract that everything in UAC compiles down to: bars are variables, observations
+transition contract that everything in UAC compiles down to: meters are variables, observations
 are typed tokens over exposed state (no activity mask; that framing died at the 2026-08-26
 token cut), effects and affordances read and write variables,
 transitions are VTC programs over variables, rewards (DAC) read variables. There is no second
@@ -51,8 +51,9 @@ recipe book over VFS than to an independent specification. See `VFS.md`.
 ## 2. The contract: why "compiled" matters
 
 A pack compiles to a `CompiledUniverse` carrying provenance hashes. The full declared-vs-enforced
-picture is in `HLD.md` §5.2 — seventeen declared `*_hash` fields, ten hash stamps entering a
-checkpoint, seven hard-compared by `assert_checkpoint_identity`. From UAC's side, the two that
+picture is in `HLD.md` §5.2. Which family hashes a checkpoint stamps, and which of them gate
+resume, is declared once in `universe/families.py` (`checkpoint_fields` and each family's role);
+do not count them here. From UAC's side, the two that
 matter most are `vfs_hash` (variables + observation + actions + transition graph) and
 `drive_hash` (DAC); both are enforced.
 
@@ -70,7 +71,7 @@ What that buys:
   is not yet built (`hamlet-0cdb8a6d1a`).
 
 Never quote observation-dimension literals in docs — ask the compiled artifact
-(`observation_spec.total_dims` / `observation_activity.active_mask`). See `HLD.md` §5.3.
+(`token_spec.total_dims`, `token_spec.census`, `token_spec.row_layout()`). See `HLD.md` §5.3.
 
 ---
 
@@ -102,7 +103,7 @@ configs/<pack>/
 ├── rules.yaml              # rules:       transition rules, a level may replace  (optional)
 └── levels/<level>/
     ├── arena.yaml          # arena:       extent and boundaries (spatial levels only)
-    ├── bars.yaml           # bars:        meter rates, cascades, lethal bounds
+    ├── terminals.yaml      # terminals:   success and failure conditions        (optional)
     ├── affordances.yaml    # affordances: interactable world actions
     ├── drive.yaml          # drive:       DAC reward specification
     ├── learner.yaml        # learner:     algorithm, optimization, update and replay
@@ -115,8 +116,9 @@ Constraints worth stating because they are easy to get wrong:
 
 - **Required means a required declaration, not a required file.** The required pack families
   are `experiment`, `stratum`, `environment`, `actions`, `brain` and `variables`. Every level
-  requires `curriculum`, `bars`, `affordances`, `drive`, `learner`, `run` and
-  `evaluation`. Spatial levels require `arena`, which aspatial levels refuse.
+  requires `curriculum`, `affordances`, `drive`, `learner`, `run` and `evaluation`; `rules`,
+  `terminals` and `items_appearance` are optional. Every level family but `run` may be declared
+  once at pack scope instead. Spatial levels require `arena`, which aspatial levels refuse.
   A missing one, a duplicate
   one (with both `file:line` origins), or an unknown shape is a compile error.
 - **Scope is enforced.** A pack-only family found under `levels/<level>/` (for example
@@ -153,15 +155,15 @@ scope rules and examples.
 
 | v2.5 chapter said | where it actually lives now | reference |
 | --- | --- | --- |
-| meters/bars, depletion, "physics are data" | VFS variables + VTC programs (`VTCPassiveDepletionProgram`, `VTCBoundsClampProgram`) | `docs/config-schemas/bars.md`, `VFS.md` §11–13 |
-| `cascades.yaml`, cross-meter dynamics, modulations | VTC (`VTCThresholdCascadeProgram`, `VTCModulationProgram`) | `VFS.md` §14 |
-| terminal conditions, end-of-life | Level `CompiledTerminals` after expression evaluation, lowered lethal bounds first. A drive's `kind: terminal` terms pay the winner; its `kind: potential` terms pay `−Φ(s)` on any ending. | [Terminals](../config-schemas/terminals.md), [Drive](../config-schemas/drive.md) |
-| affordances, costs, effects, multi-tick | `affordances.yaml` + VTC action writes, occupancy, interaction progress | `docs/config-schemas/affordances.md`, `docs/config-schemas/effects.md` (both carry staleness banners) |
+| meters/bars, depletion, "physics are data" | VFS variables + authored `rules` (depletion and cascades) + `VTCBoundsClampProgram` | `docs/config-schemas/variables.md`, `docs/config-schemas/rules.md`, `VFS.md` §11–13 |
+| `cascades.yaml`, cross-meter dynamics, modulations | Authored `rules` (dynamics, cascades, costs of acting); a scaling is a `let` in the affordance's commands | `VFS.md` §14, `docs/config-schemas/affordances.md` |
+| terminal conditions, end-of-life | Level `CompiledTerminals` after expression evaluation, in authored order; a lethal bound is an authored failure terminal. A drive's `kind: terminal` terms pay the winner; its `kind: potential` terms pay `−Φ(s)` on any ending. | [Terminals](../config-schemas/terminals.md), [Drive](../config-schemas/drive.md) |
+| affordances, costs, effects, multi-tick | `affordances.yaml` (a price is a `requires` conjunct and a command) + VTC action writes, occupancy, interaction progress | `docs/config-schemas/affordances.md`, `docs/config-schemas/effects.md` (the latter carries a staleness banner) |
 | `reward_model`, episodic scoring | **deleted** → DAC (`drive.yaml`: authored terms lowered to a checked reward program, `drive_hash`) | `docs/config-schemas/drive.md` |
 | observability levels | compiled `TokenSpec`: declared exposure + normalization; `active_vision: partial` zeroes out-of-range spatial tokens without changing the width | `VFS.md` §8, `docs/config-schemas/variables.md` (current Cut B contract) |
-| time of day, action masks | `curriculum.yaml` enables actions and the clock. An enabled custom action also needs its world-local `actions.yaml` `when` to hold. INTERACT combines the affordance's `available_when` with its opening hours when the clock is active. | `docs/config-schemas/enabled_actions.md`, `docs/config-schemas/affordances.md` (both carry staleness banners) |
+| time of day, action masks | `curriculum.yaml` enables actions and the clock. An enabled custom action also needs its world-local `actions.yaml` `when` to hold. INTERACT reads the affordance's `available_when`, where opening hours are a `time_in_window` conjunct. | `docs/config-schemas/enabled_actions.md` (carries a staleness banner), `docs/config-schemas/affordances.md` |
 | grid, positions | **Strata** (promoted out of UAC) | `STRATA.md`; `archive/substrate-system.md` for history |
-| money ≈ $100 at 1.0, clamped | **dead** — the `[0,1]` clamps were removed in WS-1(e); money is a bounded variable like any other | `docs/config-schemas/bars.md` |
+| money ≈ $100 at 1.0, clamped | **dead** — the `[0,1]` clamps were removed in WS-1(e); money is a bounded variable like any other | `docs/config-schemas/variables.md` |
 | ageing, retirement, Bed/Job/Hospital/Bar set | never shipped; the shipped demonstration pack is `configs/default_curriculum` (14 affordances) | `CLAUDE.md` "State Representation" |
 | expression snippets in YAML | the closed, typed expression language | `docs/config-schemas/expressions.md` |
 
@@ -222,9 +224,8 @@ Summarised only far enough to route:
   `variables` declaration; see `docs/config-schemas/variables.md`.)*
 - A handful of **compile-green / crash-at-step-1 seams**: VTC modulation `condition:`, three of
   the transition-rule write composition modes, zero-affordance packs, and `num_agents`-shaped global
-  tensors. These violate the project's own fail-loud-at-compile discipline. *(Partly superseded
-  2026-10-31: the modulation surface in the affordances declaration carries no `condition` and
-  the compiler fixes the composition, so that seam is unreachable from a pack. The two occupancy
+  tensors. These violate the project's own fail-loud-at-compile discipline. *(Partly superseded:
+  the modulation surface is deleted; a scaling is a `let`. The two occupancy
   claims on a transition-rule write fail at parse, and the rest compile and run. See `VFS.md`
   §14.4 and §16.3.)*
 
@@ -256,7 +257,8 @@ natural carrier, so any design here follows the token migration rather than prec
   `check --level L --ticks N --seed S` steps one seeded world with random legal actions and
   branches every legal action at each sampled state. It reports groups of actions that always
   produced identical successors, actions never legal, terminals never fired and states with no
-  legal action; it exits 1 on an identical group or a dead end
+  legal action, plus advisory reports on rules, variables, `requires`, observation ranges and
+  structure tokens; it exits 1 on an identical group or a dead end
   ([declarations](../config-schemas/declarations.md#checking-pack-behavior)).
 - **VFS (the ABI)**: `VFS.md`; implementation map in
   `archive/vfs-current-implementation.md` (accurate per the 2026-08-24 audit on everything
@@ -264,9 +266,7 @@ natural carrier, so any design here follows the token migration rather than prec
 - **Strata**: `STRATA.md`; history in `archive/substrate-system.md`
 - **Brain**: `BAC.md`, `docs/config-schemas/brain.md`
 - **Schemas** (one per declaration family): `docs/config-schemas/` — the live reference
-  tier (restored 2026-08-26; `affordances.md`, `effects.md`, `enabled_actions.md` and
-  `items.md` open with staleness banners) — affordances, bars, brain, declarations,
-  drive, effects, enabled_actions, expressions, items, presentation, rules, training,
-  variables
-  (⚠ stale, 2025-11), vfs-profiles
+  tier (restored 2026-08-26; `effects.md`, `enabled_actions.md` and `items.md` open with
+  staleness banners) — affordances, brain, declarations, drive, effects, enabled_actions,
+  evaluation, expressions, items, learner, presentation, rules, run, terminals, variables
 - **Status**: `README.md` — authoritative over this document where they disagree

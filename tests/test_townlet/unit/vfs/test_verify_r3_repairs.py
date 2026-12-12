@@ -15,11 +15,12 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import mutate_arena_yaml
+from tests.test_townlet.helpers.config_builder import append_rules, mutate_arena_yaml
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -32,7 +33,8 @@ MINMAX = {"kind": "minmax", "min": 0.0, "max": 3.0, "clip": True}
 def _environment(universe, num_agents: int, seed: int):
     ids = tuple(f"repair-world-{index}" for index in range(num_agents))
     roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(ids)})
-    return universe.create_environment(
+    return VectorizedHamletEnv.from_universe(
+        universe,
         num_agents=num_agents,
         level_name=LEVEL,
         device="cpu",
@@ -91,7 +93,7 @@ def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None 
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
+        append_rules(pack, rules)
     return pack
 
 
@@ -236,7 +238,7 @@ def test_v3_moving_or_reordering_declarations_rerolls_nothing(tmp_path: Path) ->
 
     moved_pack = _pack(tmp_path, [d for d in V3_DECLS if d["id"] != "a_two"], rules=V3_RULES, name="moved")
     (moved_pack / "aaa").mkdir()
-    early = {"variables": {"version": "1.0", "declarations": [d for d in V3_DECLS if d["id"] == "a_two"]}}
+    early = {"variables": {"version": "1.0", "traits": {}, "declarations": [d for d in V3_DECLS if d["id"] == "a_two"]}}
     (moved_pack / "aaa" / "early.yaml").write_text(yaml.safe_dump(early, sort_keys=False))
     assert _same(base, _trajectory(_compile(moved_pack), V3_VARS, num_agents=3, steps=6))
 

@@ -17,11 +17,9 @@ from ..utils.assertions import (
     assert_valid_rewards,
 )
 from ..utils.builders import (
-    make_bars_config,
     make_grid2d_substrate,
     make_grid3d_substrate,
     make_positions,
-    make_standard_8meter_config,
 )
 
 # =============================================================================
@@ -82,69 +80,6 @@ def test_make_grid3d_substrate_custom():
     assert substrate.depth == 2
     assert substrate.boundaries == ("bounce",) * 3
     assert substrate.distance_metric == "chebyshev"
-
-
-def test_make_bars_config_defaults():
-    """Test make_bars_config with default parameters."""
-    config = make_bars_config()
-
-    assert config.meter_count == 8
-    assert len(config.bars) == 8
-    assert config.version == "2.0"
-    assert config.description == "Test universe"
-
-
-def test_make_bars_config_4_meters():
-    """Test make_bars_config with 4 meters."""
-    config = make_bars_config(meter_count=4)
-
-    assert config.meter_count == 4
-    assert len(config.bars) == 4
-    assert config.meter_names == ["meter_0", "meter_1", "meter_2", "meter_3"]
-
-    # First two are pivotal
-    assert config.bars[0].tier == "pivotal"
-    assert config.bars[1].tier == "pivotal"
-    assert config.bars[2].tier == "secondary"
-    assert config.bars[3].tier == "secondary"
-
-    # Terminal conditions for first two meters
-    assert len(config.terminal_conditions) == 2
-    assert config.terminal_conditions[0].meter == "meter_0"
-    assert config.terminal_conditions[1].meter == "meter_1"
-
-
-def test_make_bars_config_validation():
-    """Test make_bars_config validation."""
-    # Should raise for invalid meter counts
-    with pytest.raises(ValueError, match="meter_count must be >= 1"):
-        make_bars_config(meter_count=0)
-
-    with pytest.raises(ValueError, match="meter_count must be <= 32"):
-        make_bars_config(meter_count=33)
-
-
-def test_make_standard_8meter_config():
-    """Test make_standard_8meter_config."""
-    config = make_standard_8meter_config()
-
-    assert config.meter_count == 8
-    assert config.meter_names == [
-        "energy",
-        "health",
-        "satiation",
-        "money",
-        "mood",
-        "social",
-        "fitness",
-        "hygiene",
-    ]
-
-    # Check energy and health are pivotal
-    assert config.bars[0].name == "energy"
-    assert config.bars[0].tier == "pivotal"
-    assert config.bars[1].name == "health"
-    assert config.bars[1].tier == "pivotal"
 
 
 def test_make_positions():

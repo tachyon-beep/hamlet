@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters_text
 from townlet.universe.__main__ import main
@@ -56,6 +57,7 @@ def test_check_distinguishes_a_random_write_to_hidden_state(tmp_path, capsys):
             """
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: []
   declarations:
   - id: hidden
@@ -118,3 +120,152 @@ def test_check_requires_all_sampling_options(missing, capsys):
             argv.extend((option, value))
     assert main(argv) == 2
     assert "[CLI_CHECK_ARGUMENT]" in capsys.readouterr().err
+
+
+def _reporting_pack(tmp_path: Path) -> Path:
+    """The check fixture plus one subject per report: a rule whose condition cannot hold, an unwritten
+    variable, one held at its upper bound and observed over half its range, two `requires`
+    (one that cannot hold, one that cannot fail) and an action writing one variable both ways."""
+    pack = tmp_path / "reporting"
+    shutil.copytree(FIXTURE, pack)
+    variables = yaml.safe_load((pack / "variables.yaml").read_text())
+    common = {
+        "readable_by": ["engine", "agent"],
+        "writable_by": ["engine"],
+        "scope": "agent",
+        "type": "scalar",
+        "lifetime": "episode",
+        "semantic_type": "custom",
+    }
+    variables["variables"]["declarations"] += [
+        {"id": "hidden", **common, "exposed_to": [], "initial_value": 0.0, "bounds": None},
+        {"id": "tally", **common, "exposed_to": [], "initial_value": 0.0, "bounds": None},
+        {
+            "id": "gauge",
+            **common,
+            "exposed_to": ["agent"],
+            "initial_value": 10.0,
+            "bounds": [0.0, 10.0],
+            "normalization": {"kind": "minmax", "clip": True, "min": 0.0, "max": 5.0},
+        },
+    ]
+    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    rules = yaml.safe_load((pack / "levels/L0_check/rules.yaml").read_text())
+
+    def conditioned_rule(rule_id: str, condition: str) -> dict:
+        write = {
+            "variable_id": "fuel",
+            "expression": "0.0",
+            "composition": "additive_delta",
+            "condition": None,
+            "clamp": None,
+            "effect": None,
+        }
+        return {"id": rule_id, "phase": "tick", "condition": condition, "writes": [write]}
+
+    rules["rules"]["rules"] += [conditioned_rule("never_rule", "fuel > 100.0"), conditioned_rule("held_rule", "fuel <= 10.0")]
+    (pack / "levels/L0_check/rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+    actions = yaml.safe_load((pack / "actions.yaml").read_text())
+    (pause,) = [action for action in actions["actions"]["custom_actions"] if action["name"] == "PAUSE"]
+    pause["commands"] = [{"modify": "tally", "value": "tally + 1.0"}]
+    pause["writes"] = [
+        {
+            "variable_id": "tally",
+            "expression": "tally + 1.0",
+            "condition": None,
+            "composition": "overwrite",
+            "phase": "after_interactions",
+            "priority": 0,
+            "clamp": None,
+            "telemetry_label": "tally_write",
+        }
+    ]
+    (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
+
+    def affordance(name: str, requires: str) -> dict:
+        return {
+            "name": name,
+            "interaction_type": "instant",
+            "available_when": "true",
+            "requires": requires,
+            "interactions": {"on_start": [{"modify": "hidden", "value": "hidden"}], "per_tick": [], "on_completion": []},
+        }
+
+    affordances = {
+        "affordances": {
+            "version": "1.0",
+            "traits": {},
+            "affordances": [affordance("Locked", "fuel > 100.0"), affordance("Open", "fuel >= 0.0")],
+        }
+    }
+    (pack / "levels/L0_check/affordances.yaml").write_text(yaml.safe_dump(affordances, sort_keys=False))
+    environment = pack / "environment.yaml"
+    environment.write_text(environment.read_text().replace("affordances: []", "affordances: [{name: Locked}, {name: Open}]"))
+    curriculum = pack / "levels/L0_check/curriculum.yaml"
+    curriculum.write_text(curriculum.read_text().replace("enabled_affordances: []", "enabled_affordances: [Locked, Open]"))
+    return pack
+
+
+def test_check_reports_rules_variables_requires_and_observation_ranges(tmp_path, capsys):
+    pack = _reporting_pack(tmp_path)
+    _check(pack, "L0_check", 12, 7)
+    out = capsys.readouterr().out
+    sample = "in 12 ticks from seed 7"
+    assert f"Rule condition never held: never_rule (not observed {sample})" in out
+    assert "Rule condition never held: held_rule" not in out
+    assert "Rule condition never held: tick_fuel" not in out  # unconditional
+    assert f"Variable never changed: hidden (not observed {sample})" in out
+    assert f"Variable never changed: gauge (not observed {sample})" in out
+    assert "Variable never changed: fuel" not in out
+    assert "Variable never changed: tally" not in out
+    assert f"Variable sat on its upper bound 10 throughout: gauge ({sample})" in out
+    assert "bound 0 throughout: fuel" not in out
+    assert f"Requires never held: Locked (not observed {sample})" in out
+    assert f"Requires never failed: Open (not observed {sample})" in out
+    assert "Requires never evaluated:" not in out
+    assert "Observation saturates inside declared bounds: gauge normalizes over [0, 5] with bounds [0, 10]" in out
+    assert "Observation saturates inside declared bounds: fuel" not in out
+    assert "Action targets one variable through both commands and writes: PAUSE -> tally" in out
+    assert "Structure tokens: 0" in out
+
+
+def test_check_reports_structure_tokens(capsys):
+    assert _check(Path("configs/test/two_rooms"), "L1_two_rooms", 2, 0) in (0, 1)
+    assert "Structure tokens: 2" in capsys.readouterr().out
+
+
+def test_check_names_the_lethal_terminals_that_never_fired_on_l0_5():
+    from townlet.universe.behavior_check import check
+    from townlet.universe.compiler import UniverseCompiler
+
+    universe = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level="L0_5_dual_resource", use_cache=False)
+    entries = universe.get_level("L0_5_dual_resource").terminal_program.entries
+    lethal = {entry.id for entry in entries if entry.outcome == "failure"}
+    assert lethal, "L0_5 declares no failure terminal; re-derive this test"
+    findings = check(universe, level_name="L0_5_dual_resource", ticks=3, seed=7)
+    assert lethal <= set(findings.never_fired)
+
+
+def test_check_reports_what_a_linear_mean_brain_cannot_bind(capsys, tmp_path):
+    """A linear row encoder under mean reads sums; the report is read from the compiled level."""
+    pack = tmp_path / "pack"
+    shutil.copytree(Path("configs/test/token_transfer_a"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    brain = yaml.safe_load((pack / "brain.yaml").read_text())
+    brain["brain"]["encoder"].update(row_encoder={"mode": "linear"}, slot_identity="none")
+    (pack / "brain.yaml").write_text(yaml.safe_dump(brain, sort_keys=False))
+    assert _check(pack, "L0_transfer", 2, 0) in (0, 1)
+    out = capsys.readouterr().out
+    assert (
+        "Brain reads sums only: a linear row encoder under aggregator mean adds every present token's projected lanes together "
+        "and divides by the number of present tokens of all types." in out
+    )
+    assert "On this level that merges up to 1 self, 2 affordance, 3 variable_element and 1 structure tokens." in out
+    assert "Near-twins" not in out
+    assert "Anonymous affordances" not in out
+
+
+def test_check_reports_nothing_for_a_flat_brain(capsys):
+    assert _check(Path("configs/test/two_rooms"), "L1_two_rooms", 2, 0) in (0, 1)
+    out = capsys.readouterr().out
+    assert "Brain reads sums only" not in out
+    assert "Near-twins" not in out

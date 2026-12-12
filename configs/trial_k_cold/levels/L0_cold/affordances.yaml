@@ -1,5 +1,6 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   # The only way found to bring the winter process into existence. This is the
   # cheat-#2 route and it is recorded as such: an agent must act for the world
@@ -7,11 +8,8 @@ affordances:
   # The winter it spawns lives in the interacting agent's world only.
   - name: WINTER_ONSET
     interaction_type: instant
-    costs: {}
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - spawn_effect: winter
@@ -25,13 +23,9 @@ affordances:
   # affordance-buff out as a route to F7.
   - name: HEARTH
     interaction_type: instant
-    costs: {}
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start: []
       per_tick: []
       on_completion: []
-  modulations: []

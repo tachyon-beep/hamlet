@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet._fixtures.declaration_docs import evaluation_dto, learner_dto, run_dto, yaml_document
+from tests.test_townlet.helpers.config_builder import terminal_pay_terms
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER, DriveConfig
 from townlet.config.evaluation_config import EvaluationConfig
@@ -41,7 +42,7 @@ def _intrinsic(strategy: str, **fields) -> dict:
 
 def _drive(intrinsic: dict) -> dict:
     return {
-        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * energy"}],
+        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": "1.0 * energy"}, *terminal_pay_terms(LEVEL)],
         "intrinsic": intrinsic,
         "shaping": [],
     }
@@ -284,6 +285,9 @@ def test_encoder_geometry_is_compiler_owned(pack, family, mode, key):
     declaration = _brain(pack)
     encoder = {"mode": mode, **({"hidden_width": 4} if mode == "interaction_mlp" else {})}
     declaration["encoder"]["row_encoder"] = encoder
+    if mode == "linear" and declaration["encoder"]["aggregator"]["type"] == "mean":
+        # A learned slot identity is refused under linear + mean; this test is about the row encoder's keys.
+        declaration["encoder"]["slot_identity"] = "none"
     BrainConfig.model_validate(declaration)
     encoder[key] = 4
     with pytest.raises(ValidationError, match=rf"row_encoder\.{mode}\.{key}\n\s+Extra inputs are not permitted"):

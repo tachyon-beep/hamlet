@@ -1,4 +1,4 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances: []
-  modulations: []

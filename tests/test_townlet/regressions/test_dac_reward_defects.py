@@ -17,7 +17,13 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import (
+    append_rules,
+    drop_lethal_terminals,
+    pay_unpaid_terminals,
+    read_level_documents,
+    write_level_documents,
+)
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.replay_config import author_recurrent_pack, prioritize_level
 from tests.test_townlet.utils.demo_db import latest_episodes, owned_batch
@@ -63,6 +69,8 @@ def _pack(tmp_path: Path, *, drive: Edit | None = None, variables: Edit | None =
         if edit is not None:
             document = yaml.safe_load(path.read_text())
             edit(document[key])
+            if key == "drive":
+                pay_unpaid_terminals(document[key], pack / "levels" / LEVEL)
             path.write_text(yaml.safe_dump(document, sort_keys=False))
     return pack
 
@@ -246,6 +254,7 @@ def _edited_drive(tmp_path: Path, source: Path, level: str, edit: Edit) -> str:
     path = editable_level_document_path(pack / "levels" / level, "drive.yaml")
     document = yaml.safe_load(path.read_text())
     edit(document["drive"])
+    pay_unpaid_terminals(document["drive"], pack / "levels" / level)
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     with pytest.raises(CompilationError) as refusal:
         UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
@@ -390,6 +399,13 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
     brain = yaml.safe_load(brain_path.read_text())["brain"]
     if recurrent:
         brain.update(RECURRENT_SLOTS)
+        # The pack's energy and health are declared twins; a token_set brain tells them apart
+        # with a learned slot embedding, which binds under a nonlinear row encoder.
+        brain["encoder"] = {
+            **brain["encoder"],
+            "slot_identity": "learned",
+            "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},
+        }
         author_recurrent_pack(pack, length=1, sequence_mode="fixed_full", retention_mode="whole_episode", objective="window_mean")
     if prioritized:
         prioritize_level(level_dir / "learner.yaml", alpha=0.6, beta=0.4, annealing=False, sampling_mode="successive_without_replacement")
@@ -433,11 +449,7 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
     pack = _pack(tmp_path, drive=lambda d: _constant_drive(d, base_reward=0.1))
     level_dir = pack / "levels" / LEVEL
     # This test needs a live prefix even after the meters are depleted.
-    bars_path = level_dir / "bars.yaml"
-    bars = yaml.safe_load(bars_path.read_text())
-    for meter in bars["bars"]["meters"]:
-        meter["bounds"].update(lethal_min=False, lethal_max=False)
-    bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+    drop_lethal_terminals(level_dir)
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 1
     config["curriculum"]["episode"]["time_limit"] = 101
@@ -606,6 +618,9 @@ def recorded_vfs_runner(tmp_path: Path):
                 "id": f"reward_input_{tick}",
                 "phase": "after_effects",
                 "condition": f"tick == {tick}",
+                # The conditions never hold together, but the compile check cannot prove it: each
+                # storing rule on `signal` authors a priority, or the set refuses as order-dependent.
+                "priority": tick,
                 "writes": [
                     {
                         "variable_id": "signal",
@@ -619,7 +634,7 @@ def recorded_vfs_runner(tmp_path: Path):
             }
             for tick, value in enumerate(values)
         ]
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}))
+        append_rules(pack, rules)
         return DemoRunner(
             config_dir=pack,
             db_path=tmp_path / "demo.db",

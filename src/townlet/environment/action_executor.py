@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from townlet.vfs.bounds import clamp_where
+from townlet.effects.context import ExecutionContext
+from townlet.environment.null_managers import NullItemManager
 
 if TYPE_CHECKING:
     from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -29,12 +30,16 @@ class ActionExecutor:
         # This step's action per world where it acted (chosen, live on entry and legal at
         # entry), or -1. The expression function `acted()` reads it.
         self.acted_action = torch.full((env.num_agents,), -1, dtype=torch.long, device=env.device)
+        # Where a world acted (as `acted_action`) with a movement action this step, whether or
+        # not the move changed its position. The expression function `acted_movement()` reads it.
+        self.moved = torch.zeros((env.num_agents,), dtype=torch.bool, device=env.device)
 
     def reset_interactions(self) -> None:
         """No interaction, and no action, at the episode's first instant."""
         self.interacted_slot = torch.full_like(self.interacted_slot, -1)
         self.completed_slot = torch.full_like(self.completed_slot, -1)
         self.acted_action = torch.full_like(self.acted_action, -1)
+        self.moved = torch.zeros_like(self.moved)
 
     def _execute_actions(self, actions: torch.Tensor) -> dict:
         """Execute directly from the current world state."""
@@ -48,13 +53,18 @@ class ActionExecutor:
         ``move`` at the movement phase, ``interact`` at the interaction phase.
         """
         self.reset_interactions()
+        if self._env._custom_action_lists:
+            # Only a custom action's list reads the verdict here: no phase runs outside the schedule.
+            self.acted_action = self._env._acted_on_entry(actions)
         self.move(actions)
         return self.interact(actions, availability=availability)
 
     def move(self, actions: torch.Tensor) -> None:
-        """The movement engine step: movement and its costs, velocity, and item actions.
+        """The movement engine step: movement and its costs, velocity, item actions and custom
+        actions' command lists.
 
-        The caller resets this step's interaction slots first (``reset_interactions``).
+        The caller resets this step's interaction slots first (``reset_interactions``) and records
+        where each world acted (``acted_action``).
         """
         env = self._env
         custom_action_start_id = env.action_space.substrate_action_count
@@ -76,23 +86,9 @@ class ActionExecutor:
         velocity = env.substrate.egocentric_delta(old_positions, env.positions.unsqueeze(1)).squeeze(1)
         env._velocity = torch.where(active_on_entry.unsqueeze(-1), velocity, env._velocity)
 
-        movement_actions = env._movement_deltas.ne(0).any(dim=1)
-        movement_mask = torch.zeros(env.num_agents, dtype=torch.bool, device=env.device)
-        if active_substrate_mask.any():
-            movement_mask[active_substrate_mask] = movement_actions[actions[active_substrate_mask]]
-        if movement_mask.any():
-            movement_costs = torch.zeros(len(env.vfs_registry.agent_state_names), device=env.device)
-            for meter in env.bars_config.meters:
-                idx = env.meter_name_to_index.get(meter.name)
-                if idx is not None:
-                    movement_costs[idx] = float(meter.depletion.move)
-
-            state = env.vfs_registry.agent_state()
-            state[movement_mask] -= movement_costs.unsqueeze(0)
-            state.copy_(clamp_where(state, movement_mask, *env.vfs_registry.agent_state_bounds))
-
+        # The worlds whose item or custom-action list runs this step: committed once, below.
+        listed = torch.zeros_like(active_on_entry)
         if env.item_handler is not None:
-            current_ticks = env.step_counts.clone()
             try:
                 get_action = env.action_space.get_action_by_name("GET")
             except ValueError:
@@ -101,12 +97,13 @@ class ActionExecutor:
             if get_action is not None:
                 get_action_id = get_action.id
                 get_mask = (actions == get_action_id) & active_on_entry
+                listed = listed | get_mask
                 if get_mask.any():
                     for agent_idx in torch.where(get_mask)[0]:
                         env.item_handler.handle_get_action(
                             agent_idx=int(agent_idx.item()),
                             agent_position=env.positions[agent_idx],
-                            current_tick=int(current_ticks[agent_idx].item()),
+                            current_tick=env.global_tick,
                         )
 
             if env.item_inventory is not None:
@@ -120,12 +117,13 @@ class ActionExecutor:
                     if use_action is not None:
                         use_action_id = use_action.id
                         use_mask = (actions == use_action_id) & active_on_entry
+                        listed = listed | use_mask
                         if use_mask.any():
                             for agent_idx in torch.where(use_mask)[0]:
                                 env.item_handler.handle_use_slot_action(
                                     agent_idx=int(agent_idx.item()),
                                     slot_idx=slot_idx,
-                                    current_tick=int(current_ticks[agent_idx].item()),
+                                    current_tick=env.global_tick,
                                 )
 
                 for slot_idx in range(env.item_inventory.max_items_per_agent):
@@ -138,13 +136,14 @@ class ActionExecutor:
                     if drop_action is not None:
                         drop_action_id = drop_action.id
                         drop_mask = (actions == drop_action_id) & active_on_entry
+                        listed = listed | drop_mask
                         if drop_mask.any():
                             for agent_idx in torch.where(drop_mask)[0]:
                                 env.item_handler.handle_drop_slot_action(
                                     agent_idx=int(agent_idx.item()),
                                     slot_idx=slot_idx,
                                     agent_position=env.positions[agent_idx],
-                                    current_tick=int(current_ticks[agent_idx].item()),
+                                    current_tick=env.global_tick,
                                 )
 
             for action_name in env.item_handler.custom_action_specs.keys():
@@ -153,14 +152,53 @@ class ActionExecutor:
                 except ValueError:
                     continue
                 action_mask = (actions == action_id) & active_on_entry
+                listed = listed | action_mask
                 if action_mask.any():
                     for agent_idx in torch.where(action_mask)[0]:
                         env.item_handler.handle_custom_action(
                             action_name=action_name,
                             agent_idx=int(agent_idx.item()),
                             agent_position=env.positions[agent_idx],
-                            current_tick=int(current_ticks[agent_idx].item()),
+                            current_tick=env.global_tick,
                         )
+
+        if env._custom_action_lists:
+            listed = listed | self._run_custom_action_lists()
+
+        if env.item_handler is not None or env._custom_action_lists:
+            # Every list has run: commit those worlds once (declared bounds, every scope).
+            env.vfs_registry.commit_worlds(listed)
+
+    def _run_custom_action_lists(self) -> torch.Tensor:
+        """Run each custom action's command list in the worlds where it acted; those worlds.
+
+        The command executor runs one world per call, so the worlds are read to the host once
+        per action, and the tick once per step.
+        """
+        env = self._env
+        ran = torch.zeros_like(self.acted_action, dtype=torch.bool)
+        for action_id, commands in env._custom_action_lists:
+            acted = self.acted_action == action_id
+            ran = ran | acted
+            worlds = torch.nonzero(acted).flatten().tolist()
+            if not worlds:
+                continue
+            for world in worlds:
+                context = ExecutionContext(
+                    vfs_registry=env.vfs_registry,
+                    self_index=None,
+                    target_index=world,
+                    effect_manager=env.effect_manager,
+                    streams=env.command_streams,
+                    item_manager=env.item_manager or NullItemManager(),
+                    scheduler=env.delayed_commands.scheduler,
+                    current_tick=env.global_tick,
+                    agent_positions=env.positions,
+                    affordance_layout=env.affordance_layout,
+                    substrate=env.substrate,
+                )
+                env.command_executor.execute_commands(commands, context)
+        return ran
 
     def interact(self, actions: torch.Tensor, *, availability: Mapping[str, torch.Tensor] | None) -> dict:
         """The interaction engine step: INTERACT's base cost, then each co-located affordance
@@ -178,16 +216,6 @@ class ActionExecutor:
             interact_intent = (actions == interact_action_idx) & substrate_mask
             interact_mask = interact_intent & active_on_entry
             if interact_intent.any():
-                interaction_costs = torch.zeros(len(env.vfs_registry.agent_state_names), device=env.device)
-                for meter in env.bars_config.meters:
-                    idx = env.meter_name_to_index.get(meter.name)
-                    if idx is not None:
-                        interaction_costs[idx] = float(meter.depletion.interact)
-
-                state = env.vfs_registry.agent_state()
-                state[interact_mask] -= interaction_costs.unsqueeze(0)
-                state.copy_(clamp_where(state, interact_mask, *env.vfs_registry.agent_state_bounds))
-
                 if availability is None:
                     successful_interactions = env._handle_interactions(interact_mask)
                 else:
@@ -216,6 +244,7 @@ class ActionExecutor:
         successful_interactions: dict[int, str] = {}
         multi_tick_interactions: dict[int, str] = {}
         interaction_agents_by_affordance: dict[str, list[int]] = {}
+        multi_tick_slots: list[tuple[torch.Tensor, int]] = []
 
         layout = env.affordance_layout
         for affordance_name, affordance_pos in layout.items():
@@ -227,15 +256,8 @@ class ActionExecutor:
                 continue
 
             is_multi_tick = env.vtc_interaction_progress_program.contains_affordance(affordance_name)
-            cost_mode = "per_tick" if is_multi_tick else "instant"
-            # Gate on EVERY declared cost, not just money. The previous form read a
-            # single hardcoded money meter, so an affordance declaring energy or mood
-            # costs was affordable to an agent who could not pay them. Then the
-            # affordance's `requires`, over the state as it stands now.
-            state = env.vfs_registry.agent_state()
-            at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, state, cost_mode=cost_mode)
-            if at_affordance.any():
-                at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
+            # The affordance's `requires`, over the state as it stands now, is the only gate.
+            at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
 
             if not at_affordance.any():
                 continue
@@ -243,9 +265,7 @@ class ActionExecutor:
             # Declaration order breaks ties between eligible co-located affordances.
             interact_mask = interact_mask & ~at_affordance
             slot = layout.slots[affordance_name]
-            self.interacted_slot.masked_fill_(at_affordance, slot)
             if not is_multi_tick:
-                self.completed_slot.masked_fill_(at_affordance, slot)
                 agent_indices = torch.where(at_affordance)[0]
                 for agent_idx in agent_indices:
                     successful_interactions[int(agent_idx.item())] = affordance_name
@@ -254,7 +274,11 @@ class ActionExecutor:
                     agent_mask=at_affordance,
                     current_tick=env.global_tick,
                 )
+                # The interaction's list has run and committed: count it.
+                self.interacted_slot.masked_fill_(at_affordance, slot)
+                self.completed_slot.masked_fill_(at_affordance, slot)
                 continue
+            multi_tick_slots.append((at_affordance, slot))
 
             agent_indices = torch.where(at_affordance)[0]
 
@@ -265,8 +289,6 @@ class ActionExecutor:
                 interaction_agents_by_affordance.setdefault(affordance_name, []).append(agent_idx_int)
 
         progress_result = self._advance_vtc_interaction_progress(multi_tick_interactions)
-        # A multi-tick completion is the final tick of this step's own interaction.
-        self.completed_slot = torch.where(progress_result.completion_mask, self.interacted_slot, self.completed_slot)
 
         for affordance_name, grouped_agent_indices in interaction_agents_by_affordance.items():
             agent_mask = torch.zeros(env.num_agents, dtype=torch.bool, device=env.device)
@@ -279,10 +301,16 @@ class ActionExecutor:
                 completion_mask = tick_mask & progress_result.completion_mask
                 env.affordance_engine.apply_vtc_multi_tick_effects(
                     affordance_name=affordance_name,
-                    current_tick=int(ticks_done.item()) - 1,
+                    current_tick=env.global_tick,
                     agent_mask=tick_mask,
                     completion_mask=completion_mask,
                 )
+
+        # Every multi-tick list has run and committed: count the interactions, and a completion
+        # as the final tick of this step's own interaction.
+        for at_affordance, slot in multi_tick_slots:
+            self.interacted_slot.masked_fill_(at_affordance, slot)
+        self.completed_slot = torch.where(progress_result.completion_mask, self.interacted_slot, self.completed_slot)
 
         return successful_interactions
 
@@ -320,22 +348,14 @@ class ActionExecutor:
             if not at_affordance.any():
                 continue
 
-            # Gate on EVERY declared cost. get_affordance_cost() returned only the
-            # money component — and, despite its docstring promising a normalized
-            # [0,1] value, returned the raw declared amount. Then the affordance's
-            # `requires`, over the state as it stands now.
-            state = env.vfs_registry.agent_state()
-            at_affordance = at_affordance & env.affordance_engine.can_afford(affordance_name, state, cost_mode="instant")
-            if at_affordance.any():
-                at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
+            # The affordance's `requires`, over the state as it stands now, is the only gate.
+            at_affordance = env._affordance_requirement_mask(affordance_name, at_affordance)
 
             if not at_affordance.any():
                 continue
 
             interact_mask = interact_mask & ~at_affordance
             slot = layout.slots[affordance_name]
-            self.interacted_slot.masked_fill_(at_affordance, slot)
-            self.completed_slot.masked_fill_(at_affordance, slot)
             agent_indices = torch.where(at_affordance)[0]
             for agent_idx in agent_indices:
                 successful_interactions[agent_idx.item()] = affordance_name
@@ -345,5 +365,8 @@ class ActionExecutor:
                 agent_mask=at_affordance,
                 current_tick=env.global_tick,
             )
+            # The interaction's list has run and committed: count it.
+            self.interacted_slot.masked_fill_(at_affordance, slot)
+            self.completed_slot.masked_fill_(at_affordance, slot)
 
         return successful_interactions

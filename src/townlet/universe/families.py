@@ -13,7 +13,6 @@ from pydantic import BaseModel, ConfigDict, StrictInt
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
-from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import AuthoredCurriculumConfig
 from townlet.config.drive_config import DriveConfig
@@ -31,7 +30,6 @@ from townlet.config.terminals_config import TerminalsConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.identity import ResolvedValue, identity, resolve_value
 from townlet.universe.source_map import variable_location_key
-from townlet.world.expression.references import IDENTIFIER_GRAMMAR, is_identifier
 
 if TYPE_CHECKING:
     from townlet.universe.declarations import Decl, DeclarationStore
@@ -130,10 +128,14 @@ Identity = Callable[[Any], str | tuple[str, str] | None]
 
 @dataclass(frozen=True)
 class Catalog:
-    """Declare how each list independently identifies and merges its members."""
+    """Declare how each list independently identifies and merges its members.
+
+    ``keyed`` names mappings that every fragment writes and that merge by key: a key in two
+    fragments is refused, naming both."""
 
     identity: Mapping[str, Identity]
     headers: frozenset[str]
+    keyed: frozenset[str]
 
 
 SINGLETON = None
@@ -253,30 +255,103 @@ def _variable(value: Any) -> str | tuple[str, str] | None:
     return identity
 
 
-def _edge(value: Any) -> tuple[str, str] | None:
-    if isinstance(value, Mapping) and isinstance(value.get("source"), str) and isinstance(value.get("target"), str):
-        return value["source"], value["target"]
-    return None
-
-
 def _profile(value: Any) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _validate_meter_names(names: Iterable[str], declaration: Decl[BaseModel], store: DeclarationStore) -> None:
+def _variable_entity(value: Any) -> str | None:
+    """How a trait names a variable: its id, or ``profile:id`` for an item-profile variable."""
+    identity = _variable(value)
+    if isinstance(identity, tuple):
+        return f"{identity[0]}:{identity[1]}"
+    return identity
+
+
+#: Family -> (what it declares, the list declaring it, how a trait names one of them). Item types
+#: carry no traits; they are here so a trait that names one is told so.
+_TRAIT_ENTITIES: Mapping[str, tuple[str, str, Identity]] = {
+    "variables": ("variable", "declarations", _variable_entity),
+    "effects": ("effect", "effect_definitions", _field("id")),
+    "affordances": ("affordance", "affordances", _field("name")),
+    "items": ("item type", "item_types", _field("id")),
+}
+_TRAITED = frozenset({"variables", "effects", "affordances"})
+
+
+def _entities(key: str, value: Mapping[str, Any]) -> list[str]:
+    _noun, field, entity = _TRAIT_ENTITIES[key]
+    members = value.get(field)
+    if not isinstance(members, list):
+        return []
+    return [name for name in map(entity, members) if isinstance(name, str)]
+
+
+def _listing(names: list[str]) -> str:
+    if not names:
+        return "none"
+    return ", ".join(names)
+
+
+def _article(noun: str) -> str:
+    return "an" if noun[0] in "aeiou" else "a"
+
+
+def _check_traits(declaration: Decl[Mapping[str, Any]], store: DeclarationStore) -> None:
+    """Every trait is an identifier listing, once each, at least one entity this declaration declares."""
     from townlet.universe.error_codes import ErrorCode
+    from townlet.world.expression.references import IDENTIFIER_GRAMMAR, is_identifier
 
-    for index, name in enumerate(names):
-        if not is_identifier(name):
-            store.errors.add(
-                f"Meter name {name!r} is not an expression identifier ({IDENTIFIER_GRAMMAR}, excluding expression keywords)",
-                code=ErrorCode.LOAD_ERROR if declaration.scope is None else ErrorCode.LEVEL_LOAD_ERROR,
-                location=declaration.at(f"meters[{index}].name").location,
-            )
+    family = declaration.family.key
+    noun = _TRAIT_ENTITIES[family][0]
+    traits = declaration.value.get("traits")
+    if not isinstance(traits, Mapping):
+        return  # The schema reports a missing or malformed mapping.
+    own = _entities(family, declaration.value)
+    elsewhere = {
+        name: other
+        for (_scope, other), raw in store.declarations.items()
+        if other != family and other in _TRAIT_ENTITIES
+        for name in _entities(other, raw.value)
+    }
 
+    def refuse(message: str, pointer: str) -> None:
+        store.errors.add(message, code=ErrorCode.TRAIT_DECLARATION, location=declaration.at(pointer).location)
 
-def _validate_meters(declaration: Decl[BarsV2Config], store: DeclarationStore) -> None:
-    _validate_meter_names((meter.name for meter in declaration.value.meters), declaration, store)
+    for trait, members in traits.items():
+        pointer = f"traits.{trait}"
+        where = f"Trait '{trait}' in {family}.traits"
+        if not isinstance(trait, str) or not is_identifier(trait):
+            refuse(f"Trait {trait!r} in {family}.traits is not an identifier ({IDENTIFIER_GRAMMAR}).", pointer)
+            continue
+        if not isinstance(members, list):
+            continue  # The schema reports a list that is not one.
+        if not members:
+            refuse(f"{where} lists no {noun}s. List the {noun}s that play it, or delete the trait.", pointer)
+        seen: set[str] = set()
+        for index, member in enumerate(members):
+            if not isinstance(member, str):
+                continue  # The schema reports a name that is not a string.
+            at = f"{pointer}[{index}]"
+            if member in seen:
+                refuse(f"{where} lists '{member}' twice.", at)
+                continue
+            seen.add(member)
+            if member in own:
+                continue
+            if (other := elsewhere.get(member)) is not None:
+                other_noun = _TRAIT_ENTITIES[other][0]
+                if other in _TRAITED:
+                    remedy = f"Name it under {other}.traits."
+                else:
+                    remedy = f"{other_noun.capitalize()}s carry no traits."
+                refuse(
+                    f"{where} names '{member}', which is {_article(other_noun)} {other_noun}, not {_article(noun)} {noun}. {remedy}",
+                    at,
+                )
+            elif family == "variables" and (spelled := member.replace(".", ":", 1)) in own:
+                refuse(f"{where} names '{member}'; an item-profile variable is named '{spelled}'.", at)
+            else:
+                refuse(f"{where} names '{member}', which is not a declared {noun}. Declared {noun}s: {_listing(own)}.", at)
 
 
 def _variable_key(identity: str | tuple[str, str]) -> str:
@@ -352,7 +427,7 @@ FAMILIES: tuple[Family[Any], ...] = (
         ItemsCatalogConfig,
         Scope.PACK,
         False,
-        Catalog({"item_types": _field("id")}, frozenset({"version", "max_items_in_world", "max_items_per_agent"})),
+        Catalog({"item_types": _field("id")}, frozenset({"version", "max_items_in_world", "max_items_per_agent"}), frozenset()),
         Role.GATES_RESUME,
         pack_field="items_catalog",
         project_identity=lambda value, _: value if value.has_arena else None,
@@ -362,17 +437,19 @@ FAMILIES: tuple[Family[Any], ...] = (
         VariablesConfig,
         Scope.PACK,
         True,
-        Catalog({"declarations": _variable, "item_profiles": _profile}, frozenset({"version"})),
+        Catalog({"declarations": _variable, "item_profiles": _profile}, frozenset({"version"}), frozenset({"traits"})),
         Role.GATES_RESUME,
         entity_key=_variable_key,
+        validate_input=_check_traits,
     ),
     Family(
         "effects",
         EffectsConfig,
         Scope.PACK,
         False,
-        Catalog({"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects"})),
+        Catalog({"effect_definitions": _field("id")}, frozenset({"version", "max_active_effects"}), frozenset({"traits"})),
         Role.GATES_RESUME,
+        validate_input=_check_traits,
     ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
@@ -387,28 +464,20 @@ FAMILIES: tuple[Family[Any], ...] = (
         lower=_lower_curriculum,
     ),
     Family(
-        "bars",
-        BarsV2Config,
-        Scope.LEVEL_WITH_PACK_DEFAULT,
-        True,
-        Catalog({"meters": _field("name"), "cascades": _edge}, frozenset({"version"})),
-        Role.GATES_RESUME,
-        validate=_validate_meters,
-    ),
-    Family(
         "affordances",
         AffordancesV2Config,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
-        Catalog({"affordances": _field("name")}, frozenset({"version"})),
+        Catalog({"affordances": _field("name")}, frozenset({"version"}), frozenset({"traits"})),
         Role.GATES_RESUME,
+        validate_input=_check_traits,
     ),
     Family(
         "rules",
         RulesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         False,
-        Catalog({"rules": _field("id")}, frozenset({"version"})),
+        Catalog({"rules": _field("id")}, frozenset({"version"}), frozenset()),
         Role.GATES_RESUME,
         project_identity=_resolved_rule_identity,
     ),

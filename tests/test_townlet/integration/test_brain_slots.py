@@ -10,6 +10,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
@@ -33,6 +34,11 @@ _WORLDS = ("one", "two")
 def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggregator=None, row_encoder=None):
     pack = root / "pack"
     shutil.copytree(Path("configs/test/episode_lanes"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    # Six of the pack's meters are declared identical (bounds [0, 1], initial 1.0). A token_set brain
+    # with slot_identity: none refuses twins, and this test enumerates that brain, so each twin gets
+    # its own initial value.
+    for offset, meter in enumerate(("health", "satiation", "hygiene", "mood", "social"), start=1):
+        edit_meter_variable(pack, meter, initial_value=1.0 - 0.01 * offset)
     brain = {
         "description": "Slot composition",
         "encoder": (
@@ -151,16 +157,22 @@ def test_replay_kind_and_sequence_length_must_match_memory_slot(tmp_path, memory
 
 
 @pytest.mark.parametrize("memory", ["none", "lstm"])
-def test_token_identity_refuses_under_dueling_head_regardless_of_memory(tmp_path, memory):
-    pack = _pack(tmp_path, encoder="token_set", memory=memory, head="dueling_q", sequential=memory == "lstm")
+def test_token_identity_under_a_dueling_head_follows_the_memory(tmp_path, memory):
+    """A binding brain reads twins as one token in every frame: without memory it refuses them;
+    with memory it compiles them, stamped as telling them apart only from history."""
+    pack = _pack(tmp_path, encoder="token_set", memory=memory, head="dueling_q", sequential=memory == "lstm", row_encoder=_MLP)
     variables = pack / "variables.yaml"
     doc = yaml.safe_load(variables.read_text())
     declarations = doc["variables"]["declarations"]
     twin = copy.deepcopy(next(d for d in declarations if d["id"] == "deficit_energy"))
     declarations.append({**twin, "id": "duplicate_deficit"})
     variables.write_text(yaml.safe_dump(doc, sort_keys=False))
-    with pytest.raises(CompilationError, match=r"\[TOKEN-IDENTITY\]"):
-        _compile(pack)
+    if memory == "none":
+        with pytest.raises(CompilationError, match=r"\[TOKEN-IDENTITY\]"):
+            _compile(pack)
+        return
+    level = _compile(pack).get_level(_LEVEL)
+    assert [(d.kind, d.members) for d in level.binding_degradations] == [("history_only", ("deficit_energy", "duplicate_deficit"))]
 
 
 def _twin_deficit(pack):
@@ -185,13 +197,17 @@ _MLP = {"mode": "interaction_mlp", "hidden_width": 8}
 )
 def test_learned_slot_identity_compiles_twin_variables_and_trains(tmp_path, row_encoder, aggregator, memory):
     """(b) Every combination in which the slot-swap test shows `learned` binding: the twin-variable
-    level refuses under `none`, compiles under `learned`, and trains with a finite loss while the
-    zero-initialised slot embedding moves."""
+    level refuses under `none` (a recurrent brain compiles it stamped history_only), compiles
+    under `learned`, and trains with a finite loss while the zero-initialised slot embedding moves."""
     common = dict(encoder="token_set", memory=memory, head="q", sequential=memory == "lstm", aggregator=aggregator, row_encoder=row_encoder)
     refused = _pack(tmp_path / "none", **common)
     _twin_deficit(refused)
-    with pytest.raises(CompilationError, match=r"\[TOKEN-IDENTITY\]"):
-        _compile(refused)
+    if memory == "none":
+        with pytest.raises(CompilationError, match=r"\[TOKEN-IDENTITY\]"):
+            _compile(refused)
+    else:
+        degradations = _compile(refused).get_level(_LEVEL).binding_degradations
+        assert [d.kind for d in degradations] == ["history_only"]
 
     pack = _pack(tmp_path / "learned", slot_identity="learned", **common)
     _twin_deficit(pack)

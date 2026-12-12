@@ -61,14 +61,6 @@ class ComposedActionSpace:
         """Get only disabled actions."""
         return [a for a in self.actions if not a.enabled]
 
-    def get_substrate_actions(self) -> list[ActionConfig]:
-        """Get only substrate-provided actions."""
-        return [a for a in self.actions if a.source == "substrate"]
-
-    def get_custom_actions(self) -> list[ActionConfig]:
-        """Get only custom actions."""
-        return [a for a in self.actions if a.source == "custom"]
-
     def get_base_action_mask(self, num_agents: int, device: torch.device) -> torch.Tensor:
         """Get base action mask (disabled actions masked out).
 

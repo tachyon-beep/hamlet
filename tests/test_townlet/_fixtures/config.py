@@ -8,18 +8,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
 from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 __all__ = [
-    "mock_config_path",
     "test_config_pack_path",
     "temp_config_pack",
     "config_pack_factory",
-    "mock_config",
     "compile_universe",
     "_apply_config_overrides",
 ]
@@ -32,13 +29,6 @@ def _apply_config_overrides(config_data: dict[str, Any], overrides: dict[str, An
             _apply_config_overrides(config_data[key], value)
         else:
             config_data[key] = value
-
-
-@pytest.fixture(scope="session")
-def mock_config_path() -> Path:
-    """Path to frozen mock configuration for exact-value assertions."""
-
-    return Path(__file__).parent.parent / "fixtures" / "mock_config.yaml"
 
 
 @pytest.fixture(scope="session")
@@ -76,14 +66,6 @@ def config_pack_factory(tmp_path: Path):
         return prepare_config_dir(tmp_path, modifier=modifier, name=pack_name)
 
     return _build
-
-
-@pytest.fixture
-def mock_config(mock_config_path: Path) -> dict[str, Any]:
-    """Load the frozen mock configuration as a dictionary."""
-
-    with open(mock_config_path) as f:
-        return yaml.safe_load(f)
 
 
 @pytest.fixture(scope="session")

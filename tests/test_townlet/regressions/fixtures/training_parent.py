@@ -11,7 +11,7 @@ from townlet.config.exploration_policy import build_exploration
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo.runner import _restore_training_boundary
-from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.episode import freeze_lane_outcome
@@ -178,7 +178,8 @@ def make_configured_parent(
     level_name = compiled.metadata.primary_level if level_name is None else level_name
     selected = compiled.get_level(level_name)
     assert selected.run.identity.worlds == len(worlds)
-    env = compiled.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        compiled,
         num_agents=len(worlds),
         level_name=level_name,
         device=device,

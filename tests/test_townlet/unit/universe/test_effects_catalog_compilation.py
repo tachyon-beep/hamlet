@@ -18,6 +18,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {
@@ -41,6 +42,7 @@ def test_compiler_compiles_effects_catalog_per_level(tmp_path: Path):
     effects = {
         "version": "1.0",
         "max_active_effects": {"global": 8, "agent": 8, "item": 8, "affordance": 8},
+        "traits": {},
         "effect_definitions": [
             {
                 "id": "energy_regen",
@@ -76,6 +78,7 @@ def test_compiler_allows_missing_effects_yaml(tmp_path: Path):
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {

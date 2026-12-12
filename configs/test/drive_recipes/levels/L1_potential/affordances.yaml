@@ -1,11 +1,10 @@
 affordances:
   version: "1.0"
+  traits: {}
 
   affordances:
     - name: EAT
       interaction_type: instant
-      costs: {}
-      costs_per_tick: {}
       interactions:
         on_start:
           - modify: "energy"
@@ -14,27 +13,19 @@ affordances:
         on_completion: []
       available_when: "true"
       requires: "true"
-      opening_hours:
-        enabled: false
 
     - name: SLEEP
       interaction_type: multi_tick
       duration_ticks: 3
-      costs: {}
-      costs_per_tick: {}
       interactions:
         on_start: []
         per_tick: []
         on_completion: []
       available_when: "true"
       requires: "true"
-      opening_hours:
-        enabled: false
 
     - name: WORK
       interaction_type: instant
-      costs: {}
-      costs_per_tick: {}
       interactions:
         on_start:
           - modify: "money"
@@ -43,7 +34,4 @@ affordances:
         on_completion: []
       available_when: "true"
       requires: "true"
-      opening_hours:
-        enabled: false
 
-  modulations: []

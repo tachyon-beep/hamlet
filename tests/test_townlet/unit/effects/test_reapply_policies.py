@@ -5,6 +5,8 @@ import pytest
 from tests.test_townlet._fixtures.lifecycle_programs import compile_effect_catalog
 from townlet.config.effects_config import EffectDefinitionConfig, EffectsConfig, EffectScope, ReapplyPolicy
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
+from townlet.effects.streams import CommandStreams
 
 
 @pytest.fixture
@@ -13,6 +15,7 @@ def catalog_with_policies():
     config = EffectsConfig(
         max_active_effects={"global": 8, "agent": 8, "item": 8, "affordance": 8},
         version="1.0",
+        traits={},
         effect_definitions=[
             EffectDefinitionConfig(
                 id="shield",
@@ -54,7 +57,12 @@ def catalog_with_policies():
 
 def test_renew_policy_resets_duration(catalog_with_policies):
     """Renew policy resets duration_remaining to full."""
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog_with_policies,
+        device="cpu",
+        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
 
     # Spawn initial effect
     effect1 = manager.spawn_effect("shield", 2, 1.0, 1000)
@@ -71,7 +79,12 @@ def test_renew_policy_resets_duration(catalog_with_policies):
 
 def test_merge_policy_adds_intensity(catalog_with_policies):
     """Merge policy accumulates intensity."""
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog_with_policies,
+        device="cpu",
+        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
 
     effect1 = manager.spawn_effect("poison", 4, 1.0, 500)
     effect2 = manager.spawn_effect("poison", 4, 0.5, 510)
@@ -82,7 +95,12 @@ def test_merge_policy_adds_intensity(catalog_with_policies):
 
 
 def test_merge_policy_rejects_float32_overflow_transactionally(catalog_with_policies):
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog_with_policies,
+        device="cpu",
+        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     existing = manager.spawn_effect("poison", 4, 2e38, 500)
     original_intensity = existing.intensity
 
@@ -94,7 +112,12 @@ def test_merge_policy_rejects_float32_overflow_transactionally(catalog_with_poli
 
 def test_replace_policy_despawns_old(catalog_with_policies):
     """Replace policy removes old instance and creates new."""
-    manager = EffectManager(catalog=catalog_with_policies, device="cpu", world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog_with_policies,
+        device="cpu",
+        streams=CommandStreams(world_ids=tuple(f"agent-{i}" for i in range(8)), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
 
     effect1 = manager.spawn_effect("buff", 7, 2.0, 200)
     effect2 = manager.spawn_effect("buff", 7, 3.0, 210)

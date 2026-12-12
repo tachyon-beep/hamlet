@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import importlib.util
 import json
 from argparse import Namespace
@@ -30,6 +31,16 @@ def _load_module():
 @pytest.fixture(scope="module")
 def regression():
     return _load_module()
+
+
+_BENCHMARK = _SCRIPT.parents[1] / "configs" / "benchmarks" / "l2_token_regression"
+_BRAIN_TEMPLATES = sorted((_BENCHMARK / "brain_templates").glob("*.yaml"))
+
+
+def _learner_template_sha256(architecture: str) -> str | None:
+    if architecture != "token_recurrent":
+        return None
+    return hashlib.sha256((_BENCHMARK / "learner_templates" / "token_recurrent.yaml").read_bytes()).hexdigest()
 
 
 def _write_brain_template(path: Path, *, architecture: str, aggregator: str) -> None:
@@ -104,6 +115,7 @@ def _write_cell_result(
     seed: int,
     mean: float,
     budget_shortfall: int = 0,
+    degraded: tuple[str, ...] = (),
 ) -> None:
     run_dir = root / f"{architecture}-{aggregator}" / f"seed_{seed}"
     run_dir.mkdir(parents=True)
@@ -124,12 +136,14 @@ def _write_cell_result(
                 "harness_blob": "harness-blob",
                 "brain_templates_tree": "templates-tree",
                 "brain_template_sha256": f"template-{architecture}-{aggregator}",
+                "learner_template_sha256": _learner_template_sha256(architecture),
                 "parameter_count": 1_000 + (100 if architecture == "token_recurrent" else 0) + (10 if aggregator == "attention" else 0),
                 "compiled_brain_hash": f"brain-{architecture}-{aggregator}",
                 "compiled_pack_brain_hash": "pack-brain",
                 "compiled_token_type_schema_hash": "token-schema",
                 "compiled_token_layout_hash": "token-layout",
                 "compiled_observation_schema_hash": "observation-schema",
+                "degraded": list(degraded),
             }
         )
     )
@@ -190,6 +204,45 @@ class TestSummary:
             "compiled_token_layout_hash": "token-layout",
             "compiled_observation_schema_hash": "observation-schema",
         }
+
+    def test_each_cell_carries_and_prints_what_its_brain_cannot_bind(self, regression, tmp_path, capsys):
+        line = "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which affordance token holds which value"
+        for architecture in regression.ARCHITECTURES:
+            for aggregator in regression.AGGREGATORS:
+                _write_cell_result(
+                    tmp_path,
+                    architecture=architecture,
+                    aggregator=aggregator,
+                    seed=regression.REPRESENTATIVE_SEED,
+                    mean=regression.BASELINE_SEED_MEANS[regression.REPRESENTATIVE_SEED],
+                    degraded=(line,) if (architecture, aggregator) == ("token_feedforward", "mean") else (),
+                )
+        regression.cmd_summarize(Namespace(run_root=str(tmp_path), output=None))
+        summary = json.loads((tmp_path / "summary.json").read_text())
+        assert {(cell["architecture"], cell["aggregator"]): cell["degraded"] for cell in summary["cells"]} == {
+            ("token_feedforward", "mean"): [line],
+            ("token_feedforward", "attention"): [],
+            ("token_recurrent", "mean"): [],
+            ("token_recurrent", "attention"): [],
+        }
+        assert capsys.readouterr().err.splitlines()[:-1] == [f"[l2_token_regression] token_feedforward/mean {line}"]
+
+    def test_a_meta_without_degraded_lines_is_refused(self, regression, tmp_path):
+        for architecture in regression.ARCHITECTURES:
+            for aggregator in regression.AGGREGATORS:
+                _write_cell_result(
+                    tmp_path,
+                    architecture=architecture,
+                    aggregator=aggregator,
+                    seed=regression.REPRESENTATIVE_SEED,
+                    mean=regression.BASELINE_SEED_MEANS[regression.REPRESENTATIVE_SEED],
+                )
+        meta_path = tmp_path / "token_feedforward-mean" / f"seed_{regression.REPRESENTATIVE_SEED}" / "meta.json"
+        metadata = json.loads(meta_path.read_text())
+        del metadata["degraded"]
+        meta_path.write_text(json.dumps(metadata))
+        with pytest.raises(ValueError, match="degraded must be a list"):
+            regression.summarize_results(tmp_path)
 
     def test_sub_vector_shortfall_is_compliant_and_recorded(self, regression, tmp_path):
         for architecture in regression.ARCHITECTURES:
@@ -324,6 +377,7 @@ class TestRuntimeIdentity:
             token_type_schema_hash="token-schema",
             layout_hash="token-layout",
             observation_schema_hash="observation-schema",
+            binding_degradations=(SimpleNamespace(line="degraded: a line"),),
         )
 
         assert regression.runtime_model_metadata(runner) == {
@@ -333,6 +387,7 @@ class TestRuntimeIdentity:
             "compiled_token_type_schema_hash": "token-schema",
             "compiled_token_layout_hash": "token-layout",
             "compiled_observation_schema_hash": "observation-schema",
+            "degraded": ["degraded: a line"],
         }
 
 
@@ -434,7 +489,7 @@ class TestInvocationTiming:
 class TestResume:
     def _metadata(self, regression, template: Path) -> dict[str, object]:
         return {
-            "format": "l2-token-regression-1",
+            "format": "l2-token-regression-2",
             "architecture": "token_feedforward",
             "aggregator": "mean",
             "seed": 45,
@@ -447,6 +502,7 @@ class TestResume:
             "brain_templates_tree": "templates-tree",
             "brain_template": str(template.resolve()),
             "brain_template_sha256": regression.hashlib.sha256(template.read_bytes()).hexdigest(),
+            "learner_template_sha256": None,
             "world_roster": REPORTING_ROSTER.to_dict(),
             "world_roster_manifest_digest": REPORTING_ROSTER.manifest_digest,
         }
@@ -486,6 +542,7 @@ class TestResume:
             ({"architecture": "token_recurrent"}, "architecture"),
             ({"requested_live_agent_steps": 1}, "requested_live_agent_steps"),
             ({"brain_template_sha256": "wrong"}, "brain_template_sha256"),
+            ({"learner_template_sha256": "wrong"}, "learner_template_sha256"),
         ],
     )
     def test_resume_refuses_identity_cell_budget_or_template_mismatch(self, regression, tmp_path, mutation, message):
@@ -754,3 +811,95 @@ class TestSummaryTransitionArtifact:
         broken.write_text("episode,completed_live_agent_steps\n0,1\n")
         with pytest.raises(ValueError, match="transitions.csv"):
             regression.summarize_results(root)
+
+
+def _cell(template: Path) -> tuple[str, str]:
+    """The cell a committed template declares: its memory picks the architecture."""
+    import yaml
+
+    brain = yaml.safe_load(template.read_text())["brain"]
+    architecture = "token_recurrent" if brain["memory"]["type"] == "lstm" else "token_feedforward"
+    return architecture, brain["encoder"]["aggregator"]["type"]
+
+
+class TestCommittedTemplates:
+    def test_the_directory_holds_every_cell(self, regression):
+        cells = {_cell(template) for template in _BRAIN_TEMPLATES}
+        assert cells == {(architecture, aggregator) for architecture in regression.ARCHITECTURES for aggregator in regression.AGGREGATORS}
+
+    @pytest.mark.parametrize("template", _BRAIN_TEMPLATES, ids=[template.stem for template in _BRAIN_TEMPLATES])
+    def test_every_brain_template_compiles_installed_by_the_harness(self, regression, tmp_path, template):
+        """Every file in brain_templates, installed by the harness's own path into its level, compiles."""
+        import shutil
+
+        from townlet.universe.compiler import UniverseCompiler
+
+        architecture, aggregator = _cell(template)
+        regression.validate_brain_template(template, architecture=architecture, aggregator=aggregator)
+        pack = tmp_path / "pack"
+        shutil.copytree(regression.PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+        diff, learner = regression.install_templates(pack, template, architecture)
+        assert "levels/L2_partial_observability/brain.yaml" in diff
+        assert (learner is not None) == (architecture == "token_recurrent")
+        level = (
+            UniverseCompiler().compile(pack, primary_level=regression.LEVEL, use_cache=False, write_cache=False).get_level(regression.LEVEL)
+        )
+        assert level.brain.encoder.type == "token_set"
+        assert (level.brain.memory.type == "lstm") == (architecture == "token_recurrent")
+        if architecture == "token_recurrent":
+            assert level.learner.replay.type.startswith("sequential_")
+
+    @pytest.mark.parametrize("template", _BRAIN_TEMPLATES, ids=[template.stem for template in _BRAIN_TEMPLATES])
+    def test_every_brain_template_tells_l2s_declarations_apart(self, regression, tmp_path, template):
+        """L2's meters are declared alike. Each template binds tokens and gives each declaration its
+        own learned embedding, so its level compiles with nothing degraded: no sums-only stamp, and
+        no recurrent brain left to tell twins apart from history alone."""
+        import shutil
+
+        from townlet.universe.compiler import UniverseCompiler
+
+        architecture, _aggregator = _cell(template)
+        pack = tmp_path / "pack"
+        shutil.copytree(regression.PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+        regression.install_templates(pack, template, architecture)
+        level = (
+            UniverseCompiler().compile(pack, primary_level=regression.LEVEL, use_cache=False, write_cache=False).get_level(regression.LEVEL)
+        )
+        assert level.brain.encoder.slot_identity == "learned"
+        assert level.binding_degradations == ()
+
+    @pytest.mark.parametrize("architecture", ["token_feedforward", "token_recurrent"])
+    def test_the_harness_installs_the_learner_template_for_recurrent_cells_only(self, regression, tmp_path, architecture):
+        import shutil
+
+        template = next(t for t in _BRAIN_TEMPLATES if _cell(t)[0] == architecture)
+        pack = tmp_path / "pack"
+        shutil.copytree(regression.PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
+        diff, learner = regression.install_templates(pack, template, architecture)
+        installed = pack / "levels" / regression.LEVEL / "learner.yaml"
+        assert "levels/L2_partial_observability/brain.yaml" in diff
+        if architecture == "token_recurrent":
+            assert learner == regression.LEARNER_TEMPLATES["token_recurrent"]
+            assert installed.read_bytes() == learner.read_bytes()
+            assert "levels/L2_partial_observability/learner.yaml" in diff
+            assert regression.LearnerConfig.model_validate(regression.yaml.safe_load(installed.read_text())["learner"]).replay.type == (
+                "sequential_uniform"
+            )
+        else:
+            assert learner is None and not installed.exists()
+
+    def test_a_recurrent_cell_without_its_learner_template_refuses(self, regression, tmp_path, monkeypatch):
+        monkeypatch.setattr(regression, "LEARNER_TEMPLATES", {"token_recurrent": tmp_path / "missing.yaml"})
+        with pytest.raises(FileNotFoundError, match="token_recurrent cells install the learner template"):
+            regression.learner_template_for("token_recurrent")
+        monkeypatch.setattr(regression, "LEARNER_TEMPLATES", {})
+        with pytest.raises(ValueError, match="need a learner template with sequential replay"):
+            regression.learner_template_for("token_recurrent")
+        assert regression.learner_template_for("token_feedforward") is None
+
+    def test_a_recurrent_learner_template_with_flat_replay_refuses(self, regression, tmp_path, monkeypatch):
+        flat = tmp_path / "flat.yaml"
+        flat.write_text((regression.PACK / "learner.yaml").read_text())
+        monkeypatch.setattr(regression, "LEARNER_TEMPLATES", {"token_recurrent": flat})
+        with pytest.raises(ValueError, match="needs sequential replay"):
+            regression.learner_template_for("token_recurrent")

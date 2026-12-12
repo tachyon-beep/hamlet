@@ -23,7 +23,7 @@ def test_authored_pack_compiles(tmp_path) -> None:
     env = population.env
     assert env.universe.brain.encoder.type == "flat_mlp"
     assert population.brain_config.encoder.hidden == [256, 128]
-    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
+    assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]].tolist() == [1.0, 1.0]
     forwards = []
 
     def observe_forward(_module, _args, output):

@@ -17,6 +17,26 @@ python -m townlet.universe check configs/default_curriculum --level L1_full_obse
 are pairwise indistinguishable wherever they were legal together. An indistinguishable group
 makes the command exit 1. Actions not seen legal and declared terminals not seen firing
 are reported as “not observed” for that sample and do not affect the exit code.
+
+The other reports are advisory too. From every sampled step, branches included, `check` reports:
+
+- a rule whose condition never held (rules without a condition are not listed);
+- a stored variable whose value never changed, and a bounded variable that sat on one bound
+  throughout (the comparison is by value: a write of the same value is not a change);
+- an affordance `requires` that was never evaluated (no interaction reached it), never held, or
+  never failed.
+
+From the compiled level it reports:
+
+- an exposed bounded variable whose clipped `minmax` or `log_scaled` range is narrower than its
+  bounds ("observation saturates inside declared bounds");
+- a custom action that targets one variable through both `commands` and `writes`;
+- the number of `structure` tokens;
+- on a `token_set` brain, what it cannot bind: a linear row encoder under `mean` reads sums only;
+  under `slot_identity: none`, declarations closer than 0.5 in every lane of their token (or
+  three or more that differ in one lane only) are near-twins a binding brain may not learn to
+  tell apart, and randomly placed affordances with equal declared lanes are anonymous.
+
 See the [compiler CLI](../architecture/COMPILER.md#cli).
 
 ## Scope and discovery
@@ -66,7 +86,6 @@ declarations, not required filenames.
 | `presentation` | Pack | No | Singleton | None |
 | `arena` | Level or pack | Spatial levels only (refused on aspatial) | Singleton | Resume |
 | `curriculum` | Level or pack | Yes | Singleton | Resume |
-| `bars` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
 | `affordances` | Level or pack | Yes | Catalog at level, singleton at pack | Resume |
 | [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
 | `drive` | Level or pack | Yes | Singleton | Resume |
@@ -86,9 +105,9 @@ A file combining two wrapped sections can look like this schematic excerpt:
 
 ```yaml
 # levels/L0/mechanics.yml — include every field required by each family DTO
-bars:
+rules:
   version: "1.0"
-  # ... complete meter and cascade declarations ...
+  # ... complete transition rule declarations ...
 ---
 drive:
   # ... complete reward declaration ...
@@ -162,8 +181,8 @@ axis) and one `boundary` mode. It requires `zones: {}` and refuses `blocked`,
   `curriculum.enabled_affordances` exactly. Use `{}` when none are enabled.
 - Fixed and random entries can be mixed. A fixed `at` must be a free grid cell or a
   coordinate within the continuous bounds. Fixed entries may share a position.
-  The first eligible, affordable entry in affordance declaration order receives
-  INTERACT. Opening hours apply when temporal mechanics are active.
+  The first entry in affordance declaration order whose `available_when` and `requires`
+  hold receives INTERACT ([affordances](affordances.md#interaction-selection)).
 - Random entries and random spawn require a `zone`. Use a declared zone name
   or `null` for the whole arena. Continuous random positions use `null` and
   draw coordinates independently within the bounds.
@@ -218,16 +237,17 @@ changing the pack's `stratum_hash`.
 ## Identity, fragments and order
 
 Singleton identity is `(scope, family)`. Two singleton declarations collide even when their
-values are identical. Named catalog entries (meters, affordances, cascades, item types, effect
+values are identical. Named catalog entries (affordances, item types, effect
 definitions, variables, item profiles and transition rules) use the existing
-identifier (`name`, `id` or profile name), qualified by family/profile; cascades use their
-ordered source/target pair. Duplicate entries fail with **both actual declaring `file:line`
+identifier (`name`, `id` or profile name), qualified by family/profile. Duplicate entries fail with **both actual declaring `file:line`
 origins**. Different families and distinct
 profile namespaces retain their own identities; filename changes do not create new entities.
 
 Catalog fragments merge in sorted pack-relative path order, then document order within each
 file. Each authored array keeps its order. Repeated structural headers must agree; fragments are
-not last-writer-wins patches. Item appearance is a singleton in either scope. Within it, each
+not last-writer-wins patches. The `traits` mapping of `variables`, `effects` and `affordances`
+is written by every fragment and merges by trait name; a trait in two fragments is refused with
+both locations (see [traits](variables.md#traits)). Item appearance is a singleton in either scope. Within it, each
 rule is identified by its `item_type`: a second rule for one type is refused, naming both
 `file:line` origins.
 

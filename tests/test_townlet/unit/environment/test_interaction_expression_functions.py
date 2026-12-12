@@ -238,7 +238,7 @@ def test_the_slot_tensors_decode_to_the_executor_interaction_sets(source: Path, 
 def test_fraction_is_the_reward_normalisation_bitwise(tmp_path: Path) -> None:
     universe = _universe(MONEY_PACK, MONEY_LEVEL, tmp_path, [_decl("wealth", "scalar", "fraction(money)")])
     env = _world(universe, MONEY_LEVEL)
-    column = env.meter_name_to_index["money"]
+    column = env.vfs_registry.agent_state_columns["money"]
     assert (float(env.vfs_registry.agent_state_bounds[0][column]), float(env.vfs_registry.agent_state_bounds[1][column])) == (1.0, 1e6)
     rngs = [random.Random(f"fraction:{world}") for world in range(N)]
     for _ in range(40):

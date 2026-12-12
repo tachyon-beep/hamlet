@@ -23,6 +23,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -177,6 +178,7 @@ def test_affordance_occupancy_claim_is_the_one_affordance_write(tmp_path: Path) 
                         expression="agent_id",
                     )
                 ],
+                "commands": [],
             }
         )
 
@@ -207,7 +209,7 @@ def _rule_pack(tmp_path: Path, phase: str) -> Path:
             }
         ],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
     return pack
 
 

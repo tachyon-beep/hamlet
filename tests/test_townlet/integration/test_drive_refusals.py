@@ -224,7 +224,7 @@ def test_potential_with_a_when_is_refused_at_its_term(tmp_path):
 
 def test_potential_in_extrinsic_is_refused_at_its_term(tmp_path):
     """The extrinsic union has no potential member: a potential is shaping."""
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["extrinsic"].append(dict(_POTENTIAL)))
+    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["extrinsic"].insert(1, dict(_POTENTIAL)))
     issue = _one(
         issues, "LEVEL_LOAD_ERROR", "Input tag 'potential' found using 'kind' does not match any of the expected tags: 'step', 'terminal'"
     )

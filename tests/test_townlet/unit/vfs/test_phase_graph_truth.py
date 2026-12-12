@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules, authored_rules_path
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.identity import identity
@@ -78,10 +79,13 @@ def _action_write_pack(tmp_path: Path, phase: str) -> Path:
 
 def _transition_rule_pack(tmp_path: Path, phase: str, *, variable_id: str = "public_state") -> Path:
     pack = _pack(tmp_path, f"rule_{phase}")
+    # The witness's ADVANCE also writes public_state (at after_completions): a storing rule
+    # beside it in one phase authors a priority, or the pair refuses as order-dependent.
     rule = {
         "id": "inc",
         "phase": phase,
         "condition": None,
+        "priority": 0,
         "writes": [
             {
                 "variable_id": variable_id,
@@ -93,7 +97,7 @@ def _transition_rule_pack(tmp_path: Path, phase: str, *, variable_id: str = "pub
             }
         ],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
     return pack
 
 
@@ -148,7 +152,7 @@ def test_deleted_phantom_phases_refuse_with_origin(tmp_path: Path, phase: str) -
     rule_pack = _transition_rule_pack(tmp_path, phase)
     with pytest.raises(CompilationError, match=f"phase '{phase}', which is not a transition phase") as rule_refusal:
         _compile(rule_pack)
-    assert f"{rule_pack / 'rules.yaml'}:" in str(rule_refusal.value)
+    assert f"{authored_rules_path(rule_pack)}:" in str(rule_refusal.value)
 
 
 def test_transition_graph_hash_carries_no_reward_program(tmp_path: Path) -> None:

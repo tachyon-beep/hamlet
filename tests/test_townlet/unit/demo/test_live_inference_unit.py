@@ -14,6 +14,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import terminal_pay_terms
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
@@ -405,7 +406,14 @@ def test_observer_metadata_carries_declared_bounds_and_no_presentation_by_defaul
     meta = live_server._build_observer_metadata()
     assert meta["presentation"] is None, "no presentation declaration → the honest default"
     names = [row["name"] for row in meta["meters"]]
-    assert names == list(live_server.compiled_universe.metadata.meter_names)
+    # Without a presentation declaration the bars are the exposed bounded agent scalars, in declaration order.
+    level = live_server.compiled_universe.get_level(live_server.level_name)
+    assert names == [
+        variable.id
+        for variable in level.vfs_variables
+        if variable.scope == "agent" and variable.type == "scalar" and variable.bounds is not None and variable.exposed_to
+    ]
+    assert names
     money = next(row for row in meta["meters"] if row["name"] == "money")
     assert money["bounds"]["max"] == 999999.0
     assert live_server._affordance_icon("EAT") is None
@@ -425,7 +433,8 @@ def test_declared_icons_and_formats_reach_the_payload(tmp_path: Path, test_confi
     (pack / "display.yaml").write_text(
         'presentation:\n  version: "1.0"\n'
         "  meters:\n"
-        "    money: {label: Money, format: {kind: currency, symbol: '$', decimals: 0}, color: '#fbbf24'}\n"
+        "    money: {label: Money, format: {kind: currency, symbol: '$', decimals: 0}, color: '#fbbf24',\n"
+        "            critical_below: null, critical_above: null}\n"
         "  affordances:\n"
         "    EAT: {label: Eat, icon: 'E'}\n"
     )
@@ -480,7 +489,6 @@ async def test_real_replay_prefix_and_components_project_through_actual_broadcas
             enable_diagonals=True,
             blocked=(),
         ),
-        bars_config=SimpleNamespace(meter_names=[f"meter_{index}" for index in range(8)]),
     )
     with DemoDatabase(tmp_path / "demo.db") as db:
         root = _serve_recordings_from(live_server, db)
@@ -559,7 +567,10 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
     # The approach bonus is just under 1.0 anywhere on the grid: the delivered float32 total differs from the
     # extrinsic metric, and on top of 2**48 it rounds away entirely, leaving it in the composition component.
     document["drive"] = {
-        "extrinsic": [{"id": "alive", "kind": "step", "when": "true", "value": f"({float(base)!r}) * ({float(multiplier)!r})"}],
+        "extrinsic": [
+            {"id": "alive", "kind": "step", "when": "true", "value": f"({float(base)!r}) * ({float(multiplier)!r})"},
+            *terminal_pay_terms(pack / "levels/L0_test"),
+        ],
         "intrinsic": {"strategy": "none"},
         "shaping": [
             {

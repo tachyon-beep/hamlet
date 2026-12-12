@@ -1,0 +1,23 @@
+rules:
+  version: "1.0"
+  rules:
+  - id: travel_burns_fuel
+    phase: after_movement
+    condition: acted("TRAVEL")
+    writes:
+    - {variable_id: fuel, expression: (-0.05), composition: additive_delta, condition: null, clamp: null, effect: null}
+  - id: travel_risks_hull
+    phase: after_movement
+    condition: acted("TRAVEL")
+    writes:
+    - {variable_id: armor, expression: (-0.03), composition: additive_delta, condition: null, clamp: null, effect: null}
+  - id: drift
+    phase: tick
+    condition: null
+    writes:
+    - {variable_id: fuel, expression: (-0.01), composition: additive_delta, condition: null, clamp: null, effect: null}
+  - id: reserve_leaks
+    phase: tick
+    condition: null
+    writes:
+    - {variable_id: reserve_fuel, expression: (-0.005), composition: additive_delta, condition: null, clamp: null, effect: null}

@@ -13,7 +13,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
 from tests.test_townlet.regressions.bac.test_pw_backend_factory import ACTION_DIM, OBS_DIM, _policy
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.evaluation_view import EvaluationRunView, ServingCuriosity
@@ -44,11 +44,7 @@ def _pack(root, seed):
     drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     write_level_documents(level_dir, config)
-    bars = pack / "levels" / LEVEL / "bars.yaml"
-    spec = yaml.safe_load(bars.read_text())
-    for meter in spec["bars"]["meters"]:
-        meter["bounds"].update(lethal_min=False, lethal_max=False)
-    bars.write_text(yaml.safe_dump(spec))
+    drop_lethal_terminals(pack / "levels" / LEVEL)
     return pack
 
 

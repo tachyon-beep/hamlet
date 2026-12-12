@@ -1,17 +1,14 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: Bed
     interaction_type: instant
-    costs: {}
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - modify: energy
         value: energy + 0.1
       per_tick: []
       on_completion: []
-  modulations: []

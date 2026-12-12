@@ -16,6 +16,8 @@ CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 def test_token_brains_require_one_encoder_variant(pack):
     declaration = yaml.safe_load((CONFIGS / pack / "brain.yaml").read_text())["brain"]
     network = declaration["encoder"]
+    # Both variants are valid only where slot identity does not need a nonlinearity to bind.
+    network["slot_identity"] = "none"
     network.pop("row_encoder", None)
     with pytest.raises(ValidationError, match="row_encoder"):
         BrainConfig.model_validate(declaration)

@@ -1,7 +1,7 @@
 actions:
   version: '1.0'
   custom_actions:
-  - {name: WAIT, when: 'true', description: Do nothing}
+  - {name: WAIT, when: 'true', description: Do nothing, commands: []}
   - name: BUY
     when: gold >= 2.0
     description: Spend gold for energy
@@ -10,4 +10,5 @@ actions:
       priority: 0, clamp: null, telemetry_label: buy_gold}
     - {variable_id: energy, expression: energy + 0.25, condition: null, composition: overwrite, phase: after_interactions,
       priority: 0, clamp: null, telemetry_label: buy_energy}
+    commands: []
   labels: {preset: gaming}

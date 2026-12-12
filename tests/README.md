@@ -56,10 +56,8 @@ Fixtures are defined in `tests/test_townlet/conftest.py` and automatically avail
 
 | Fixture | Scope | Description |
 |---------|-------|-------------|
-| `mock_config_path` | session | Path to frozen mock config (locked, don't modify) |
 | `test_config_pack_path` | session | Path to canonical v2.1 test config pack (`configs/test/model_config`) |
 | `temp_config_pack` | function | Writable copy of test config pack |
-| `mock_config` | function | Loaded mock config as dict |
 
 **Example:**
 ```python
@@ -182,19 +180,6 @@ def test_substrate():
 
     # Create Grid3D
     substrate = make_grid3d_substrate(width=5, height=5, depth=3)
-```
-
-**Bars Config Builders:**
-
-```python
-from tests.test_townlet.utils.builders import make_bars_config, make_standard_8meter_config
-
-def test_bars_config():
-    # Create minimal config with 4 meters (meter_0, meter_1, meter_2, meter_3)
-    config = make_bars_config(meter_count=4)
-
-    # Create standard 8-meter config (energy, health, satiation, etc.)
-    config = make_standard_8meter_config()
 ```
 
 **Position Builders:**

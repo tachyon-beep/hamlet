@@ -12,7 +12,7 @@ import torch
 import yaml
 
 from townlet.config.arena_config import ArenaConfig, GridArena
-from townlet.config.bars_v2_config import resolve_meters
+from townlet.config.rules_config import effective_rule_sources
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.schema import CommandNode
 from townlet.identity import identity
@@ -21,6 +21,7 @@ from townlet.substrate.factory import SubstrateFactory
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.dto import UniverseMetadata
+from townlet.universe.dto.token_spec import degraded_lines, identity_keys
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.families import (
     FamilyHashes,
@@ -45,18 +46,18 @@ from townlet.vfs.schema_hashes import (
     compute_variable_schema_hash,
     compute_vfs_hash,
 )
-from townlet.vfs.transition_schedule import lower_transition_schedule
+from townlet.vfs.transition_schedule import WriteOrderRefusal, lower_transition_schedule, write_order_refusals
 from townlet.vfs.vtc import VTCWriteRefusalError
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.type_checker import TypeCheckError
 
 from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
-from .compilers.effects import EffectCompileError, EffectsCompiler
+from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, resolve_expressions
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
-from .compilers.observation import ObservationCompiler
+from .compilers.observation import ObservationCompiler, declared_traits
 from .compilers.rewards import lower_rewards
 from .compilers.terminals import lower_terminals
 from .compilers.vfs import VFSCompiler, compile_item_spawn_conditions
@@ -75,6 +76,49 @@ from .validation.semantics import select_primary_level, validate_arena_reachabil
 logger = logging.getLogger(__name__)
 
 COMPILER_VERSION = "0.1.0"
+
+
+def _write_ref_location(ref: tuple[str, str | int, int], raw: RawConfigsV21, level_name: str) -> str:
+    """``file:line`` of one write a write-order refusal names."""
+    kind, owner, write_index = ref
+    if kind == "action":
+        custom = [action.name for action in raw.actions.actions.custom_actions]
+        if owner in custom:
+            return locate(raw.source_map, f"actions:custom_actions[{custom.index(str(owner))}].writes[{write_index}]")
+        # An engine action (an affordance's or the substrate's): its writes are not authored
+        # in actions.yaml, so the action's own name is the location.
+        return f"action `{owner}`"
+    level_key = f"levels/{level_name}/rules:rules[{owner}].writes[{write_index}]"
+    if raw.source_map is not None and raw.source_map.exact(level_key) is not None:
+        return locate(raw.source_map, level_key)
+    return locate(raw.source_map, f"rules:rules[{owner}].writes[{write_index}]")
+
+
+def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_name: str) -> str:
+    """The located message for one write-order refusal."""
+    first_at = _write_ref_location(refusal.first_ref, raw, level_name)
+    second_at = _write_ref_location(refusal.second_ref, raw, level_name)
+    first_name = refusal.first.split("`")[1]
+    second_name = refusal.second.split("`")[1]
+    if refusal.composition == "clamp":
+        return (
+            f"{refusal.first} ({first_at}) clamps an `additive_delta` on `{refusal.target}` in `{refusal.phase}`, which "
+            f"{refusal.second} ({second_at}) also writes. The deltas on one target are summed and the declared bounds "
+            "clamp once when the phase commits, so a clamp between them would make the result depend on their order. "
+            f"Remove the `clamp:`, or declare bounds on `{refusal.target}`."
+        )
+    if refusal.first.startswith("rule ") and refusal.second.startswith("rule "):
+        pair = f"rules `{first_name}` ({first_at}) and `{second_name}` ({second_at})"
+    else:
+        pair = f"{refusal.first} ({first_at}) and {refusal.second} ({second_at})"
+    if refusal.composition == "overwrite":
+        consequence = f"if both fire, `{second_name}` replaces `{first_name}` and `{first_name}`'s change is lost"
+    else:
+        consequence = f"if both fire, the result depends on which of `{first_name}` and `{second_name}` composes first"
+    return (
+        f"{pair} both store `{refusal.target}` in `{refusal.phase}`. They read one snapshot, so {consequence}. "
+        "Use `additive_delta` with value `-c`, or give each a `priority`."
+    )
 
 
 class UniverseCompiler:
@@ -177,9 +221,11 @@ class UniverseCompiler:
         checked = resolve_expressions(raw, source_map, primary_level)
         self._resolve_presentation(raw, source_map)
 
+        from townlet.universe.validation.spawn_cycles import validate_spawn_cycles
         from townlet.universe.validation.static_access import validate_static_write_targets
 
         validate_static_write_targets(raw, source_map, checked.target_types())
+        validate_spawn_cycles(raw.effects, source_map)
 
         temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
 
@@ -301,8 +347,7 @@ class UniverseCompiler:
         """Stage 5 – a presentation entry must name a variable it can draw, or an affordance the pack declares.
 
         ``presentation.meters`` lists variables to draw as bars: each names a bounded agent-scope
-        scalar of the pack's ``variables`` (a bar needs a range), whether or not a level's
-        ``bars`` drives it.
+        scalar of the pack's ``variables`` (a bar needs a range).
 
         Presentation is observer-only: it rides on the artifact so the observer reads
         one vocabulary, but it enters no semantic hash. Resolving its references here is what
@@ -314,17 +359,35 @@ class UniverseCompiler:
             return
         env = raw.environment.environment
         drawable = {
-            variable.id
+            variable.id: variable.bounds
             for variable in raw.variables.declarations
             if variable.scope == VariableScope.AGENT and variable.type == "scalar" and variable.bounds is not None
         }
         affordance_names = {affordance.name for affordance in env.affordances}
         errors = CompilationErrorCollector(stage=CompilationStage.RESOLVE.label)
-        for name in presentation.meters:
+        for name, entry in presentation.meters.items():
             if name not in drawable:
                 errors.add(
                     f"Presentation draws '{name}' as a bar, but the pack's variables declare no bounded agent-scope scalar "
                     f"'{name}' (drawable: {sorted(drawable)}).",
+                    code=ErrorCode.UAC_RES_PRESENTATION,
+                    location=locate(source_map, f"presentation:meters.{name}"),
+                )
+                continue
+            low, high = drawable[name]
+            thresholds = {"critical_below": entry.critical_below, "critical_above": entry.critical_above}
+            for field, threshold in thresholds.items():
+                if threshold is not None and not low <= threshold <= high:
+                    errors.add(
+                        f"Presentation marks '{name}' critical {field.removeprefix('critical_')} {threshold!r}, outside its "
+                        f"declared bounds [{low!r}, {high!r}]: the value could never cross it.",
+                        code=ErrorCode.UAC_RES_PRESENTATION,
+                        location=locate(source_map, f"presentation:meters.{name}"),
+                    )
+            if entry.critical_below is not None and entry.critical_above is not None and entry.critical_below >= entry.critical_above:
+                errors.add(
+                    f"Presentation marks '{name}' critical below {entry.critical_below!r} and above {entry.critical_above!r}: "
+                    "every value would be critical. critical_below must be less than critical_above.",
                     code=ErrorCode.UAC_RES_PRESENTATION,
                     location=locate(source_map, f"presentation:meters.{name}"),
                 )
@@ -366,7 +429,7 @@ class UniverseCompiler:
         temporal_supported: bool,
         checked: CheckedExpressions,
     ) -> SharedCompilerArtifacts:
-        """Stage 6 – build shared schemas (bars/VFS) and compile effects catalog."""
+        """Stage 6 – build shared schemas (VFS) and compile effects catalog."""
         compiled_vfs_profiles = self._vfs_compiler.compile_profiles(raw.variables, checked.sites)
 
         # Every history ring either profile reads, at its deepest lag (WP14). The profile
@@ -483,8 +546,6 @@ class UniverseCompiler:
         runtime_action_space = self._action_compiler.build_runtime_action_space(action_metadata)
         legality = lower_legality(level, runtime_action_space, checked.levels[level_name], source_map=raw.source_map, substrate=substrate)
         action_schema_hash = compute_action_schema_hash(runtime_action_space.actions, checked.levels[level_name])
-        meters = resolve_meters(level.bars, raw.variables.declarations)
-        meter_metadata = self._metadata_compiler.build_meter_metadata(meters, raw.variables)
         affordance_metadata = self._metadata_compiler.build_affordance_metadata(level.affordances)
 
         level_values, replacements = effective_values(raw.family_values, level.family_values)
@@ -493,7 +554,6 @@ class UniverseCompiler:
         brain = raw.brain_for_level(level)
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
-            meters=tuple(meter.name for meter in meters),
             affordances=[affordance.name for affordance in level.affordances.affordances],
             deployed=level.curriculum.curriculum.enabled_affordances,
         )
@@ -504,15 +564,8 @@ class UniverseCompiler:
         # VFS identity alongside the action, state and dynamics products.
         # Token-spec refusals (exposure, capacity, identity) leave the observation
         # compiler as located LEVELS-stage CompilationErrors with their error code.
-        meter_declarations = self._observation_compiler.compile_meter_declarations(
-            meters,
-            raw.variables,
-            level_name=level_name,
-            source_map=raw.source_map,
-        )
-        token_spec, token_advisories = self._observation_compiler.build_token_spec(
+        token_spec, token_advisories, binding_degradations = self._observation_compiler.build_token_spec(
             substrate,
-            meter_declarations,
             level.affordances,
             raw.items,
             effect_metadata,
@@ -520,17 +573,18 @@ class UniverseCompiler:
             vfs_variables,
             # The level's effective brain determines whether the token identity check applies.
             brain,
+            traits=declared_traits(raw.variables, raw.effects, level.affordances),
             enabled_affordances=level.curriculum.curriculum.enabled_affordances,
+            partial_vision=level.curriculum.curriculum.active_vision == "partial",
             level_name=level_name,
             source_map=raw.source_map,
-            level_expressions=checked.levels[level_name],
-            effect_expressions=checked.sites,
-            commands=checked.commands,
         )
         token_type_schema_hash = compute_token_type_schema_hash(token_spec)
         layout_hash = compute_token_layout_hash(token_spec)
         for advisory in token_advisories:
             logger.warning("[%s] %s", level_name, advisory)
+        for line in degraded_lines(binding_degradations):
+            logger.warning("[%s] %s", level_name, line)
 
         observation_schema_hash = compute_observation_schema_hash(token_spec)
         assert compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None
@@ -539,7 +593,6 @@ class UniverseCompiler:
             transition_schedule = lower_transition_schedule(
                 runtime_action_space=runtime_action_space,
                 level=level,
-                meters=meters,
                 level_name=level_name,
                 vfs_variables=vfs_variables,
                 expression_profiles=(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile),
@@ -563,6 +616,19 @@ class UniverseCompiler:
                     for refusal in exc.refusals
                 ],
             ) from exc
+        order_refusals = write_order_refusals(transition_schedule, rule_sources=effective_rule_sources(level.rules))
+        if order_refusals:
+            raise CompilationError(
+                CompilationStage.LEVELS.label,
+                [
+                    CompilationMessage(
+                        code=ErrorCode.VTC_WRITE_ORDER,
+                        message=_write_order_message(refusal, raw, level_name),
+                        location=_write_ref_location(refusal.second_ref, raw, level_name),
+                    )
+                    for refusal in order_refusals
+                ],
+            )
         transition_graph_hash = identity(transition_schedule)
         expression_schema_hash = compute_expression_schema_hash(
             global_profile=compiled_vfs_profiles.global_profile,
@@ -577,12 +643,13 @@ class UniverseCompiler:
             HashContext(checked.sites, checked.levels[level_name], level_name, transition_schedule.transition_rule_program),
         )
         level_expressions = dict(checked.levels[level_name])
-        level_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith(("items:", f"levels/{level_name}/"))}
+        level_commands = {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(level_name))}
         sources = expression_sources((compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile))
         interactions = self._effects_compiler.lower_interactions(
             level_name,
             level.affordances.affordances,
             raw.items,
+            raw.actions.actions.custom_actions,
             self._effects_compiler.build_symbols(
                 variables=vfs_variables,
                 compiled_vfs_profiles=compiled_vfs_profiles,
@@ -593,7 +660,7 @@ class UniverseCompiler:
             checked=level_expressions,
             commands=level_commands,
         )
-        terminal_program = lower_terminals(level, meters, level_expressions)
+        terminal_program = lower_terminals(level, level_expressions)
         spawn_program = (
             None
             if level.items_appearance is None
@@ -624,17 +691,17 @@ class UniverseCompiler:
             action_schema_hash=action_schema_hash,
             transition_graph_hash=transition_graph_hash,
             vfs_hash=vfs_hash,
-            meter_metadata=meter_metadata,
             affordance_metadata=affordance_metadata,
             observation_schema_hash=observation_schema_hash,
             vfs_variables=vfs_variables,
             variable_schema_hash=variable_schema_hash,
             transition_schedule=transition_schedule,
-            meter_declarations=meter_declarations,
             token_spec=token_spec,
             token_type_schema_hash=token_type_schema_hash,
             layout_hash=layout_hash,
             token_advisories=token_advisories,
+            binding_degradations=binding_degradations,
+            identity_keys=identity_keys(token_spec),
         )
 
     def _stage_8_emit_artifact(

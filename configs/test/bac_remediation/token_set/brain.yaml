@@ -2,9 +2,10 @@ brain:
   description: Brain config for default_curriculum (migrated from agent.yaml)
   encoder:
     type: token_set
-    slot_identity: none
+    slot_identity: learned
     row_encoder:
-      mode: linear
+      mode: interaction_mlp
+      hidden_width: 16
     token_embed_dim: 16
     aggregator:
       type: mean

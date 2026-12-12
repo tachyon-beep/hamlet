@@ -17,10 +17,11 @@ import msgpack
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from townlet.config.curriculum_config import EnabledActionsConfig
 from townlet.config.effects_config import CommandConfig
 from townlet.effects.parser import CommandParser
-from townlet.universe.compiled import COMPILED_LEVEL_FIELDS, REQUIRED_COMPILED_UNIVERSE_FIELDS, CompiledUniverse
+from townlet.universe.compiled import CompiledUniverse, compiled_level_fields, compiled_universe_fields
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -186,7 +187,7 @@ def _transition_rule_site(pack: Path) -> tuple[Path, str]:
             }
         ],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
     return pack, SEA_LEVEL
 
 
@@ -295,8 +296,8 @@ def model_pack_payload() -> dict[str, Any]:
 
 
 def test_the_serialized_key_sets_are_the_declared_ones(model_pack_payload: dict[str, Any]) -> None:
-    assert set(model_pack_payload) == set(REQUIRED_COMPILED_UNIVERSE_FIELDS)
-    assert set(model_pack_payload["all_levels"]["L0_demo"]) == set(COMPILED_LEVEL_FIELDS)
+    assert set(model_pack_payload) == set(compiled_universe_fields())
+    assert set(model_pack_payload["all_levels"]["L0_demo"]) == set(compiled_level_fields())
 
 
 def test_an_unknown_top_level_key_refuses(model_pack_payload: dict[str, Any]) -> None:
@@ -352,21 +353,6 @@ def test_respacing_an_interaction_expression_does_not_move_affordances_hash(tmp_
     changed = _pack(tmp_path, SEA, "changed")
     _edit(changed / "levels" / SEA_LEVEL / "affordances.yaml", "value: energy + 0.8", "value: energy + 0.9")
     assert _level_hash(changed, SEA_LEVEL) != base
-
-
-def test_reordering_a_costs_mapping_does_not_move_affordances_hash(tmp_path: Path) -> None:
-    level = "L1_full_observability"
-    base_pack = _pack(tmp_path, CONFIGS / "default_curriculum", "base")
-    path = base_pack / "affordances.yaml"
-    payload = yaml.safe_load(path.read_text())
-    affordance = next(entry for entry in payload["affordances"]["affordances"] if len(entry["costs"]) >= 2)
-    path.write_text(yaml.safe_dump(payload, sort_keys=False))
-    base = _level_hash(base_pack, level)
-
-    reordered_pack = _pack(tmp_path, base_pack, "reordered")
-    affordance["costs"] = dict(reversed(list(affordance["costs"].items())))
-    (reordered_pack / "levels" / level / "affordances.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
-    assert _level_hash(reordered_pack, level) == base
 
 
 def test_respacing_an_item_hook_expression_does_not_move_items_hash(tmp_path: Path) -> None:

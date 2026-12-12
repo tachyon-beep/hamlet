@@ -68,6 +68,7 @@ def test_scalar_social_write_respects_active_selection(active, condition, attemp
         vfs_state={"state": torch.tensor([5.0])},
         active_mask=torch.tensor([active]),
         device=torch.device("cpu"),
+        literals=program.bind_literals(torch.device("cpu")),
         interactions=None,
         draws=None,
     )

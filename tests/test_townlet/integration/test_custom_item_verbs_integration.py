@@ -52,7 +52,7 @@ def test_custom_item_verbs_flow_from_config_to_runtime(tmp_path, monkeypatch):
     env = make_vectorized_env_from_pack(config_pack, level_name="L0_smoke", num_agents=1, device="cpu")
     place_agents_at_origin(env, monkeypatch)
     _, step = start_manual_episode(env)
-    energy_idx = env.meter_name_to_index["energy"]
+    energy_idx = env.vfs_registry.agent_state_columns["energy"]
 
     masks = env.get_action_masks()
     local_id = env.action_space.get_action_by_name(local_action).id

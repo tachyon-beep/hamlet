@@ -1,64 +1,54 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: SLEEP
     interaction_type: instant
-    costs:
-      money: 0.05
     available_when: 'true'
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "money >= 0.05"
     interactions:
       on_start:
+      - modify: money
+        value: money - 0.05
       - modify: energy
         value: energy + yield_amount
       per_tick: []
       on_completion: []
   - name: WORK
     interaction_type: instant
-    costs:
-      energy: 0.1
     available_when: 'true'
-    requires: "true"
-    opening_hours:
-      enabled: false
-      schedule:
-      - start: 0
-        end: 24
+    requires: "energy >= 0.1"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.1
       - modify: money
         value: money + yield_amount
       per_tick: []
       on_completion: []
   - name: DOCTOR
     interaction_type: instant
-    costs:
-      money: 0.1
     available_when: 'true'
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "money >= 0.1"
     interactions:
       on_start:
+      - modify: money
+        value: money - 0.1
       - modify: health
         value: health + yield_amount
       per_tick: []
       on_completion: []
   - name: COOK
     interaction_type: instant
-    costs:
-      energy: 0.15
-      money: 0.03
     available_when: 'true'
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "energy >= 0.15 and money >= 0.03"
     interactions:
       on_start:
+      - modify: energy
+        value: energy - 0.15
+      - modify: money
+        value: money - 0.03
       - modify: sustenance
         value: sustenance + 0.5
       per_tick: []
       on_completion: []
-  modulations: []

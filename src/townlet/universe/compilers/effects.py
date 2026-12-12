@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from pyparsing import ParseBaseException
 
+from townlet.config.actions_config import CustomActionConfig
 from townlet.config.affordances_v2_config import AffordanceParamConfig
 from townlet.config.effects_config import CommandConfig, EffectsConfig, EffectScope
 from townlet.config.items_config import ItemsCatalogConfig
@@ -15,6 +16,7 @@ from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.compiler import CommandCompileError, CommandCompiler
 from townlet.effects.programs import CompiledAffordance, CompiledItemType, ItemCatalogProgram, LevelInteractions
 from townlet.effects.schema import CommandNode
+from townlet.effects.sites import CommandSite
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.source_map import SourceMap, locate
@@ -64,6 +66,18 @@ def affordance_key(level: str, position: int, hook: str) -> str:
 
 def item_key(position: int, field: str) -> str:
     return f"items:item_types[{position}].interactions.{field}"
+
+
+def custom_action_key(name: str) -> str:
+    """A custom action's list is keyed by the action's name, as its other operands are, so the
+    actions family identity reads it where the action's ``when`` and ``writes`` are read."""
+    return f"actions:{name}:commands"
+
+
+def level_command_prefixes(level: str) -> tuple[str, ...]:
+    """The command-tree key prefixes one level runs: its own affordances, and the pack's items
+    and custom actions."""
+    return ("items:", "actions:", f"levels/{level}/")
 
 
 class EffectsCompiler:
@@ -129,10 +143,12 @@ class EffectsCompiler:
                 lowered: list[CommandNode] = []
                 programs[hook] = lowered
                 key = effect_key(position, hook)
+                binding = compiler.context
                 for index, node in enumerate(commands[key]):
                     origin = f"{key}[{index}]"
                     try:
-                        program = compiler.compile_at(node, origin)
+                        program = compiler.compile_at(node, origin, binding)
+                        binding = compiler.binding_after(node, binding, origin)
                     except (TypeCheckError, ValueError) as exc:
                         suffix = exc.suffix if isinstance(exc, CommandCompileError) else ""
                         raise EffectCompileError(
@@ -153,6 +169,7 @@ class EffectsCompiler:
         level_name: str,
         affordances: Sequence[AffordanceParamConfig],
         items: ItemsCatalogConfig | None,
+        custom_actions: Sequence[CustomActionConfig],
         symbols: CommandSymbols,
         *,
         source_map: SourceMap | None,
@@ -162,17 +179,19 @@ class EffectsCompiler:
         """Lower every checked pipeline once and keep nested refusals at their authored positions."""
         programs: dict[str, list[CommandNode]] = {}
         issues: list[CompilationMessage] = []
-        for pipeline in interaction_pipelines(level_name, affordances, items):
+        for pipeline in interaction_pipelines(level_name, affordances, items, custom_actions):
             compiler = CommandCompiler(
                 symbols.namespace, context=pipeline.context, time_enabled=symbols.time_enabled, expressions=symbols.expressions
             )
             compiler.using_checked(checked)
             lowered: list[CommandNode] = []
             programs[pipeline.location] = lowered
+            binding = compiler.context
             for index, command in enumerate(commands[pipeline.location]):
                 suffix = ""
                 try:
-                    lowered.append(compiler.compile_at(command, f"{pipeline.location}[{index}]"))
+                    lowered.append(compiler.compile_at(command, f"{pipeline.location}[{index}]", binding))
+                    binding = compiler.binding_after(command, binding, f"{pipeline.location}[{index}]")
                 except CommandCompileError as exc:
                     suffix = exc.suffix
                     message = str(exc)
@@ -230,7 +249,8 @@ class EffectsCompiler:
         item_catalog = (
             None if items is None else ItemCatalogProgram(tuple(item_programs), items.max_items_in_world, items.max_items_per_agent)
         )
-        return LevelInteractions(affordance_programs, item_catalog)
+        custom_action_programs = {action.name: programs[custom_action_key(action.name)] for action in custom_actions}
+        return LevelInteractions(affordance_programs, item_catalog, custom_action_programs)
 
 
 @dataclass(frozen=True)
@@ -241,17 +261,32 @@ class InteractionPipeline:
     location: str
     context: ReadContext
     commands: list[CommandConfig]
+    site: CommandSite
 
 
 def interaction_pipelines(
-    level_name: str, affordances: Sequence[AffordanceParamConfig], items: ItemsCatalogConfig | None
+    level_name: str,
+    affordances: Sequence[AffordanceParamConfig],
+    items: ItemsCatalogConfig | None,
+    custom_actions: Sequence[CustomActionConfig],
 ) -> list[InteractionPipeline]:
     """Every authored interaction pipeline of one level.
 
     An item interaction is bound to its item type's static profile (``item.<x>`` reads
-    that profile's state only); an affordance interaction is bound to no item.
+    that profile's state only); an affordance interaction and a custom action's list are bound
+    to no item. A custom action's list reads like an item's: the acting agent's world, no item.
     """
     pipelines: list[InteractionPipeline] = []
+    for action in custom_actions:
+        pipelines.append(
+            InteractionPipeline(
+                label=f"actions:{action.name}:commands",
+                location=custom_action_key(action.name),
+                context=INTERACTION_PIPELINE,
+                commands=list(action.commands),
+                site=CommandSite.CUSTOM_ACTION,
+            )
+        )
     for position, affordance in enumerate(affordances):
         for stage, commands in affordance.interactions.items():
             pipelines.append(
@@ -260,6 +295,7 @@ def interaction_pipelines(
                     location=affordance_key(level_name, position, stage),
                     context=AFFORDANCE_PIPELINE,
                     commands=list(commands),
+                    site=CommandSite.AFFORDANCE,
                 )
             )
     if items is not None:
@@ -272,6 +308,7 @@ def interaction_pipelines(
                         location=item_key(position, stage),
                         context=context,
                         commands=[CommandConfig.model_validate(command) for command in getattr(item.interactions, stage)],
+                        site=CommandSite.ITEM,
                     )
                 )
             for stage in ("local_commands", "inventory_commands"):
@@ -282,6 +319,7 @@ def interaction_pipelines(
                             location=item_key(position, f"{stage}[{verb_position}].effects"),
                             context=context,
                             commands=[CommandConfig.model_validate(command) for command in verb.effects],
+                            site=CommandSite.ITEM,
                         )
                     )
     return pipelines

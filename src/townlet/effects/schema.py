@@ -20,6 +20,7 @@ class CommandType(enum.Enum):
     """Type of command in effect pipeline."""
 
     MODIFY = "modify"
+    LET = "let"
     SPAWN_EFFECT = "spawn_effect"
     SPAWN_ITEM = "spawn_item"
     SAMPLE = "sample"
@@ -39,8 +40,8 @@ class CommandNode:
 
     type: CommandType
 
-    # modify command fields
-    path: str | None = None  # Target path (e.g., "energy")
+    # modify and let command fields
+    path: str | None = None  # modify: the target path (e.g., "energy"); let: the name it binds
     value_expr: str | None = None  # Expression string (for debugging/serialization)
     value_ast: Any | None = None  # ✅ Pre-compiled AST (from Phase 1 expression language)
 

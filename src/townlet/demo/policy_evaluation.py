@@ -31,9 +31,10 @@ from townlet.demo.live_inference import LiveInferenceServer
 from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.training.checkpoint_utils import load_checkpoint_publication
+from townlet.universe.dto.token_spec import degraded_lines
 
 # v6: per-world ``reward_terms`` (reward by drive term id) beside ``reward_components``.
-EVALUATION_SCHEMA = "policy-evaluation-v6"
+EVALUATION_SCHEMA = "policy-evaluation-v7"
 QUALIFICATION = "measurement of one checkpoint under one declared view; not a learning-quality claim"
 
 
@@ -130,6 +131,8 @@ def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int
         "qualification": QUALIFICATION,
         "evaluation_hash": view.evaluation_hash,
         "evaluation_identity": view.evaluation_identity,
+        # What the evaluated level's brain cannot bind, from the compiled level; `[]` when nothing.
+        "degraded": list(degraded_lines(selected.binding_degradations)),
         "policy": {
             "identity": view.policy_identity,
             "encoder": selected.brain.encoder.type,

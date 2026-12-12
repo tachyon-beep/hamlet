@@ -79,7 +79,7 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     shutil.copytree(level_dir, other_level)
     defaults = config_dir / "mechanics"
     defaults.mkdir()
-    for family in ("bars", "arena", "curriculum", "drive"):
+    for family in ("rules", "arena", "curriculum", "drive"):
         (level_dir / f"{family}.yaml").rename(defaults / f"{family}.yml")
     for family in ("arena", "curriculum", "drive"):
         (other_level / f"{family}.yaml").unlink()
@@ -95,7 +95,7 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
     inherited = compiled.get_level("L0_test")
     override = compiled.get_level("L1_override")
-    for family in ("bars", "arena", "curriculum"):
+    for family in ("rules", "arena", "curriculum"):
         key = f"{family}_hash"
         assert inherited.family_hashes[key] == original.get_level("L0_test").family_hashes[key]
     inherited_ids = {term.id for term in inherited.drive.shaping}
@@ -108,25 +108,26 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
 
 
 def test_pack_fields_do_not_complete_a_partial_level_declaration(config_dir: Path) -> None:
-    level_bars = config_dir / "levels/L0_test/bars.yaml"
-    shutil.copyfile(level_bars, config_dir / "bars.yaml")
-    partial = yaml.safe_load(level_bars.read_text())
-    del partial["bars"]["cascades"]
-    level_bars.write_text(yaml.safe_dump(partial))
+    level_rules = config_dir / "levels/L0_test/rules.yaml"
+    shutil.copyfile(level_rules, config_dir / "rules.yaml")
+    partial = yaml.safe_load(level_rules.read_text())
+    del partial["rules"]["rules"]
+    level_rules.write_text(yaml.safe_dump(partial))
 
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
     (issue,) = caught.value.issues
-    assert issue.location == f"{level_bars}:1"
-    assert "cascades" in issue.message and "Field required" in issue.message
+    assert issue.location == f"{level_rules}:1"
+    assert "rules" in issue.message and "Field required" in issue.message
 
 
 def test_pack_default_catalog_duplicates_name_both_wrappers(config_dir: Path) -> None:
     level = config_dir / "levels/L0_test"
-    first = level.joinpath("bars.yaml").rename(config_dir / "a.yaml")
+    first = level.joinpath("rules.yaml").rename(config_dir / "a.yaml")
+    first_line = first.read_text().splitlines().index("rules:") + 1
     second = config_dir / "b.yml"
-    second.write_text("\n# Even disjoint catalog fragments collide at pack scope.\nbars:\n  cascades: []\n")
+    second.write_text("\n# Even disjoint catalog fragments collide at pack scope.\nrules:\n  rules: []\n")
 
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
@@ -134,7 +135,7 @@ def test_pack_default_catalog_duplicates_name_both_wrappers(config_dir: Path) ->
     (issue,) = caught.value.issues
     assert issue.code == ErrorCode.DECLARATION_COLLISION
     assert issue.location == f"{second}:3"
-    assert f"{first}:1" in issue.message
+    assert f"{first}:{first_line}" in issue.message
 
 
 def test_run_is_level_only(config_dir: Path) -> None:
@@ -151,16 +152,17 @@ def test_run_is_level_only(config_dir: Path) -> None:
 
 
 def test_pack_default_semantic_error_points_to_pack_file(config_dir: Path) -> None:
-    pack_bars = (config_dir / "levels/L0_test/bars.yaml").rename(config_dir / "shared.yml")
-    source = pack_bars.read_text().split("  cascades:", 1)[0]
-    source += "  cascades:\n    - source: energy\n      target: unknown_meter\n      threshold: 0.3\n      strength: 0.1\n"
-    pack_bars.write_text(source)
-    line = next(number for number, text in enumerate(source.splitlines(), 1) if "target: unknown_meter" in text)
+    pack_rules = (config_dir / "levels/L0_test/rules.yaml").rename(config_dir / "shared.yml")
+    source = pack_rules.read_text()
+    source += "  - id: stray\n    phase: tick\n    condition: null\n    writes:\n"
+    source += "    - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, condition: null, clamp: null, effect: null}\n"
+    pack_rules.write_text(source)
+    line = next(number for number, text in enumerate(source.splitlines(), 1) if "id: stray" in text)
 
     with pytest.raises(CompilationError) as caught:
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
-    assert any(issue.location == f"{pack_bars}:{line}" and "unknown_meter" in issue.message for issue in caught.value.issues)
+    assert any(issue.location == f"{pack_rules}:{line}" and "unknown_meter" in issue.message for issue in caught.value.issues)
 
 
 def test_brain_need_not_have_a_pack_baseline(config_dir: Path) -> None:

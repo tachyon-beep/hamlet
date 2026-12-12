@@ -12,9 +12,10 @@ from pathlib import Path
 
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto.token_spec import SlotBinding
+from townlet.universe.dto.token_spec import SlotBinding, degraded_lines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
+from townlet.vfs.schema import agent_state_roster
 
 INSPECT_STAGE = "Inspect"
 CHECK_STAGE = "Check"
@@ -74,7 +75,6 @@ def _format_metadata_lines(metadata) -> list[str]:
     rows: list[tuple[str, str]] = [
         ("Universe", metadata.universe_name),
         ("Substrate", metadata.substrate_type),
-        ("Meters", f"{metadata.meter_count}"),
         ("Affordances", f"{metadata.affordance_count}"),
         ("Actions", f"{metadata.action_count}"),
         ("Observation Dim", f"{metadata.observation_dim}"),
@@ -101,11 +101,14 @@ def _cmd_compile(args: argparse.Namespace) -> int:
     elapsed_ms = (time.perf_counter() - start) * 1000.0
 
     _print_summary(compiled.metadata)
+    print(f"  Agent State : {', '.join(agent_state_roster(level.vfs_variables))}")
     print(f"  VFS Hash : {level.vfs_hash[:16]}")
     print(f"  Action Schema Hash : {level.action_schema_hash[:16]}")
     print(f"  Observation Schema Hash : {level.observation_schema_hash[:16]}")
     print(f"  Variable Schema Hash : {level.variable_schema_hash[:16]}")
     print(f"  Transition Graph Hash : {_format_transition_hash(level.transition_graph_hash)}")
+    for line in degraded_lines(level.binding_degradations):
+        print(line)
     print(f"Compilation succeeded in {elapsed_ms:.1f} ms")
 
     if not args.no_cache:
@@ -159,6 +162,8 @@ def _print_token_census(compiled: CompiledUniverse) -> None:
         print(f"  Layout Hash : {level.layout_hash[:16]}")
     for advisory in level.token_advisories:
         print(f"  ADVISORY: {advisory}")
+    for line in degraded_lines(level.binding_degradations):
+        print(line)
 
 
 def _refusal(stage: str, code: ErrorCode, location: Path | str, message: str) -> CompilationError:
@@ -299,11 +304,13 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
             "token_type_schema_hash": level.token_type_schema_hash,
             "layout_hash": level.layout_hash,
             "token_advisories": list(level.token_advisories),
+            "binding_degradations": list(degraded_lines(level.binding_degradations)),
             **_token_layout_payload(compiled),
         }
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         _print_summary(compiled.metadata)
+        print(f"  Agent State : {', '.join(agent_state_roster(level.vfs_variables))}")
         print(f"  VFS Hash : {level.vfs_hash[:16]}")
         print(f"  Action Schema Hash : {level.action_schema_hash[:16]}")
         print(f"  Observation Schema Hash : {level.observation_schema_hash[:16]}")
@@ -356,6 +363,40 @@ def _cmd_check(args: argparse.Namespace) -> int:
         if dead_end.after_action is not None:
             reached = f"after {dead_end.after_action}"
         print(f"No legal action {reached} (tick={dead_end.world_tick}, sample={dead_end.sampled_tick}, seed={args.seed})")
+    for rule in findings.rule_conditions_never_held:
+        print(f"Rule condition never held: {rule} (not observed {sample})")
+    for name in findings.never_changed:
+        print(f"Variable never changed: {name} (not observed {sample})")
+    for sat in findings.sat_on_bound:
+        print(f"Variable sat on its {sat.bound} bound {sat.value:g} throughout: {sat.variable} ({sample})")
+    for name in findings.requires_never_evaluated:
+        print(f"Requires never evaluated: {name} (no interaction reached it {sample})")
+    for name in findings.requires_never_held:
+        print(f"Requires never held: {name} (not observed {sample})")
+    for name in findings.requires_never_failed:
+        print(f"Requires never failed: {name} (not observed {sample})")
+    for saturation in findings.saturating_observations:
+        low, high = saturation.normalized
+        bound_low, bound_high = saturation.bounds
+        print(
+            f"Observation saturates inside declared bounds: {saturation.variable} normalizes over "
+            f"[{low:g}, {high:g}] with bounds [{bound_low:g}, {bound_high:g}]"
+        )
+    for action, variable in findings.commands_and_writes:
+        print(f"Action targets one variable through both commands and writes: {action} -> {variable}")
+    print(f"Structure tokens: {findings.structure_tokens}")
+    if findings.sums_only is not None:
+        print(findings.sums_only.text)
+    for near_twin in findings.near_twins:
+        print(near_twin.text)
+    for anonymous in findings.anonymous_affordances:
+        print(anonymous.text)
+    for twins in findings.history_only_twins:
+        print(twins.text)
+    for line in findings.traits:
+        print(line)
+    for line in findings.degraded:
+        print(line)
     if not findings.indistinguishable:
         print(f"No indistinguishable actions {sample}")
     return int(bool(findings.indistinguishable or findings.dead_ends))

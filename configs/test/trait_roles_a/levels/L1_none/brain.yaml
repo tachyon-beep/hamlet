@@ -1,0 +1,17 @@
+brain:
+  description: A binding set encoder (interaction MLP under mean) with nothing per slot; the traits tell the twins apart
+  encoder:
+    type: token_set
+    slot_identity: none
+    row_encoder:
+      mode: interaction_mlp
+      hidden_width: 16
+    token_embed_dim: 16
+    aggregator:
+      type: mean
+  memory:
+    type: none
+  head:
+    type: q
+    hidden:
+    - 32

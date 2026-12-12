@@ -20,7 +20,12 @@ import torch.nn.functional as F  # noqa: N812
 import yaml
 from torch import nn
 
-from tests.test_townlet.helpers.config_builder import mutate_level_documents, use_fixed_survival_arena
+from tests.test_townlet.helpers.config_builder import (
+    mutate_level_documents,
+    set_meter_tick_rule,
+    terminal_pay_terms,
+    use_fixed_survival_arena,
+)
 from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     LEVEL_NAME,
@@ -140,7 +145,7 @@ def _make(
 
     def drive_edit(data):
         d = data["drive"]
-        d["extrinsic"] = author_test_extrinsic(pack, reward)
+        d["extrinsic"] = author_test_extrinsic(pack, reward) + terminal_pay_terms(pack / "levels" / LEVEL)
         d["intrinsic"] = {"strategy": "none"}
         d["shaping"] = []
 
@@ -149,13 +154,7 @@ def _make(
     use_fixed_survival_arena(pack / "levels" / LEVEL)
     _yaml_edit(pack / "levels" / LEVEL / "drive.yaml", drive_edit)
     if lethal_first_tick:
-
-        def deplete_health(data):
-            health = next(meter for meter in data["bars"]["meters"] if meter["name"] == "health")
-            health["depletion"]["passive"] = 1.0
-            health["recovery"]["natural"] = 0.0
-
-        _yaml_edit(pack / "levels" / LEVEL / "bars.yaml", deplete_health)
+        set_meter_tick_rule(pack / "levels" / LEVEL, "health", "health - 1.0")
         edit_meter_variable(pack, "health", initial_value=0.001)
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     parent = make_configured_parent(
@@ -827,7 +826,6 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
     def raw_receiver_state(pop):
         # Beta is a function of the ledger and the declared run, so an attached replay captures.
         pop.get_checkpoint_state()
-        bars = pop.env.bars_config
         return copy.deepcopy(
             {
                 "replay": pop.replay_buffer.serialize(),
@@ -840,9 +838,7 @@ def test_load_before_first_step_adopts_current_replay_and_clocks(tmp_path, monke
                 "exploration": pop.exploration.checkpoint_state(),
                 "vector_step_progress": pop.vector_step_progress,
                 "universe_metadata": {
-                    "meter_count": len(bars.meters),
-                    "meter_names": tuple(meter.name for meter in bars.meters),
-                    "version": bars.version,
+                    "agent_state_names": tuple(pop.env.vfs_registry.agent_state_names),
                     "obs_dim": pop.env.observation_dim,
                     "observation_schema_hash": pop.env.level.observation_schema_hash,
                     "action_dim": pop.action_dim,

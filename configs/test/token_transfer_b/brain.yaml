@@ -1,10 +1,11 @@
 brain:
-  description: token transfer fixture — drives encoder.type token_set (token-obs unit 3 Task 9, hamlet-fa6bb6da4a)
+  description: Token transfer fixture, a binding set encoder (interaction MLP under mean) with a learned embedding per declaration
   encoder:
     type: token_set
-    slot_identity: none
+    slot_identity: learned
     row_encoder:
-      mode: linear
+      mode: interaction_mlp
+      hidden_width: 16
     token_embed_dim: 16
     aggregator:
       type: mean

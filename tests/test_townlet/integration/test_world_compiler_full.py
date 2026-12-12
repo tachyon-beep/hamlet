@@ -47,14 +47,15 @@ class TestWorldCompilerPipeline:
         universe = compiler.compile(integration_config_dir, primary_level=PRIMARY_LEVEL)
 
         # Check metadata structure
-        assert hasattr(universe.metadata, "meter_names")
+        assert not hasattr(universe.metadata, "meter_names")  # a meter is a variable: see level.vfs_variables
         assert hasattr(universe.metadata, "affordance_ids")
         assert hasattr(universe.metadata, "action_count")
 
         # Check level structure
         level = universe.get_level(PRIMARY_LEVEL)
         assert hasattr(level, "affordances")
-        assert hasattr(level, "bars")
+        assert hasattr(level, "rules") and hasattr(level, "terminal_program") and hasattr(level, "vfs_variables")
+        assert not hasattr(level, "bars")
         assert level.learner.algorithm.type == "dqn"
         assert level.run.identity.worlds > 0
         assert level.evaluation.seed != level.run.identity.seed
@@ -71,13 +72,11 @@ class TestWorldCompilerPipeline:
         assert hasattr(eat_affordance, "interactions")
         assert "on_start" in eat_affordance.interactions
 
-        # Verify on_start has effect commands
+        # The whole list, in order: EAT's price commands lead, then its benefits.
         on_start_commands = eat_affordance.interactions["on_start"]
-        assert len(on_start_commands) > 0
-
-        # Verify command structure (first command modifies satiation)
-        cmd = on_start_commands[0]
-        assert hasattr(cmd, "modify")
-        assert hasattr(cmd, "value")
-        assert cmd.modify == "satiation"
-        assert "satiation + 0.4" in cmd.value
+        assert [(cmd.modify, cmd.value) for cmd in on_start_commands] == [
+            ("energy", "energy - 0.05"),
+            ("money", "money - 5.0"),
+            ("satiation", "satiation + 0.4"),
+            ("mood", "mood + 0.05"),
+        ]

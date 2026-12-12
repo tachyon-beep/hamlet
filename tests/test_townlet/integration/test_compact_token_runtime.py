@@ -50,16 +50,16 @@ def test_l1_compact_vertical_trace() -> None:
 
     from townlet.agent.token_input import TokenInputAssembler
 
-    meter_type = env.token_spec.get_type("meter")
-    meter_layout = env.token_spec.compact_layout().get_type("meter")
-    assert meter_type is not None and meter_layout is not None
-    compact_meter_rows = batch["observations"][:, meter_layout.start : meter_layout.end].view(
+    variable_type = env.token_spec.get_type("variable_element")
+    variable_layout = env.token_spec.compact_layout().get_type("variable_element")
+    assert variable_type is not None and variable_layout is not None
+    compact_variable_rows = batch["observations"][:, variable_layout.start : variable_layout.end].view(
         2,
-        meter_layout.capacity,
-        meter_layout.compact_row_width,
+        variable_layout.capacity,
+        variable_layout.compact_row_width,
     )
-    fixed_meter_rows = TokenInputAssembler(env.token_spec).expand_type("meter", compact_meter_rows)
-    projection = nn.Linear(len(meter_type.payload_features), 8)
-    projected = projection(fixed_meter_rows[:, :, 1:])
-    assert fixed_meter_rows.shape == (2, meter_type.capacity, meter_type.fixed_row_width)
-    assert projected.shape == (2, meter_type.capacity, 8)
+    fixed_variable_rows = TokenInputAssembler(env.token_spec).expand_type("variable_element", compact_variable_rows)
+    projection = nn.Linear(len(variable_type.payload_features), 8)
+    projected = projection(fixed_variable_rows[:, :, 1:])
+    assert fixed_variable_rows.shape == (2, variable_type.capacity, variable_type.fixed_row_width)
+    assert projected.shape == (2, variable_type.capacity, 8)

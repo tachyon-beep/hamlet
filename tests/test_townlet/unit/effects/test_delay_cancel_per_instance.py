@@ -12,12 +12,14 @@ from __future__ import annotations
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet._fixtures.delayed_ticks import tick_with_delays
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
 from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.vfs.registry import VariableRegistry
 
 SCHEMA = {"a": "float", "b": "float"}
@@ -58,8 +60,7 @@ def _manager(*, interrupt: bool) -> tuple[EffectManager, VariableRegistry, dict[
         catalog=catalog,
         command_executor=CommandExecutor(),
         scheduler=Scheduler(time_enabled=True),
-        world_ids=("first", "second"),
-        training_seed=16,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
     )
     store, bars = meter_registry({"a": torch.zeros(2), "b": torch.zeros(2)})
     return manager, store, bars
@@ -71,7 +72,7 @@ def _run(interrupt: bool) -> dict[str, torch.Tensor]:
     manager.spawn_effect("second", 0, 1.0, 0, vfs_registry=store, world=0)
     manager.cancel_effect(first.instance_id, vfs_registry=store, current_step=0)
     for step in range(4):
-        manager.tick(vfs_registry=store, current_step=step)
+        tick_with_delays(manager, vfs_registry=store, current_step=step)
     return bars
 
 
@@ -97,6 +98,6 @@ def test_effect_identity_and_delayed_work_are_world_local() -> None:
     assert second.instance_id == expected.instance_id
     manager.cancel_effect(first.instance_id, vfs_registry=store, current_step=0)
     for step in range(4):
-        manager.tick(vfs_registry=store, current_step=step)
+        tick_with_delays(manager, vfs_registry=store, current_step=step)
     assert bars["a"].tolist() == [0.0, 0.0]
     assert bars["b"].tolist() == [0.0, 5.0]

@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
@@ -90,6 +91,7 @@ def declare_action(pack, expression, condition):
                         "telemetry_label": "probe",
                     }
                 ],
+                "commands": [],
             }
         ),
     )
@@ -120,17 +122,16 @@ def declare_rule(pack, target, expression, condition):
             ],
         }
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump(document, sort_keys=False))
+    append_rules(pack, document["rules"]["rules"])
 
 
 def declare_terminal(pack, predicate, reward):
-    level = pack / "levels" / LEVEL
-    (level / "terminals.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "terminals": {"conditions": [{"id": "probe", "when": predicate, "outcome": "success"}]},
-            }
-        )
+    # After the level's own terminals (its lethal bounds), as the probe followed them before.
+    edit(
+        pack,
+        f"levels/{LEVEL}/terminals.yaml",
+        "terminals",
+        lambda body: body["conditions"].append({"id": "probe", "when": predicate, "outcome": "success"}),
     )
     edit(
         pack,

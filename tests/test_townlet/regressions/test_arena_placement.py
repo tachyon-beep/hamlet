@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 import torch
 
+from tests.test_townlet.helpers.config_builder import drop_meter_tick_drain
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
+from tests.test_townlet.helpers.meter_variables import declared_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
 from townlet.universe.compiler import UniverseCompiler
@@ -352,9 +354,8 @@ def _walled_items_pack(tmp_path):
         doc["arena"]["blocked"] = [[x, y] for x in range(5) for y in range(5) if (x, y) not in free]
     with edit(level / "curriculum.yaml") as doc:
         doc["curriculum"]["episode"]["time_limit"] = 450  # outlast the 100- and 200-tick respawn periods
-    with edit(level / "bars.yaml") as doc:
-        for meter in doc["bars"]["meters"]:
-            meter["depletion"]["passive"] = 0.0  # a waiting agent lives through every respawn
+    for meter in declared_meters(pack):
+        drop_meter_tick_drain(level, meter)  # a waiting agent lives through every respawn
     return pack, level
 
 

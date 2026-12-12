@@ -31,8 +31,6 @@ def _action(**overrides) -> ActionConfig:
         id=0,
         name="REST",
         type="passive",
-        costs={},
-        effects={},
         delta=None,
         enabled=True,
         description=None,
@@ -49,7 +47,7 @@ class TestActionConfigWritesField:
 
     def test_action_config_with_writes(self):
         write_spec = make_write_spec(variable_id="position", expression="home_pos", telemetry_label="teleport_home_position")
-        action = _action(name="MOVE_HOME", type="movement", costs={"energy": 0.05}, delta=[1, 0], writes=[write_spec])
+        action = _action(name="MOVE_HOME", type="movement", delta=[1, 0], writes=[write_spec])
 
         assert len(action.writes) == 1
         assert action.writes[0].variable_id == "position"
@@ -67,14 +65,14 @@ class TestActionConfigWritesField:
         assert action.writes[1].variable_id == "mood"
 
     def test_action_config_with_empty_writes(self):
-        action = _action(name="WAIT", source="substrate", costs={"energy": 0.001}, writes=[])
+        action = _action(name="WAIT", source="substrate", writes=[])
         assert action.writes == []
 
 
 class TestActionConfigSerialization:
     def test_action_config_serialization_with_writes(self):
         write_spec = make_write_spec(variable_id="energy", expression="energy - 0.1", telemetry_label="rest_energy_cost")
-        action = _action(effects={"energy": 0.02}, writes=[write_spec])
+        action = _action(writes=[write_spec])
 
         data = action.model_dump()
         assert "writes" in data
@@ -86,7 +84,7 @@ class TestActionConfigSerialization:
         assert action2.writes[0].variable_id == "energy"
 
     def test_action_config_serialization_omitted_writes(self):
-        action = _action(name="UP", type="movement", source="substrate", costs={"energy": 0.005}, delta=[0, -1])
+        action = _action(name="UP", type="movement", source="substrate", delta=[0, -1])
         assert action.model_dump()["writes"] == []
 
 

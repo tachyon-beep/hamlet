@@ -13,6 +13,7 @@ from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.references import Reference, ReferenceKind, parse_reference
 
 if TYPE_CHECKING:
+    from townlet.effects.streams import CommandStreams
     from townlet.substrate.base import SpatialSubstrate
 
 __all__ = ["ExecutionContext"]
@@ -54,10 +55,11 @@ class ExecutionContext:
     interrupt_reason: str | None = None
     current_tick: int = 0
     target_is_item: bool = False
-    iterator_value: Any | None = None
     inventory: Any | None = None
     scheduler: Any | None = None  # Scheduler for delay commands
     rng: torch.Generator | None = None
+    # The environment's per-world command streams: the bound world's is the pipeline's stream.
+    streams: CommandStreams | None = None
     # The enclosing tick's liveness mask. Every write checks its bound world's row.
     write_mask: torch.Tensor | None = None
     # The slot of the affordance whose own pipeline this is (None outside one): an

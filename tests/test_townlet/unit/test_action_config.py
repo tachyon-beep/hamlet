@@ -12,8 +12,6 @@ def test_action_config_basic():
         name="UP",
         type="movement",
         delta=[0, -1],
-        costs={"energy": 0.005},
-        effects={},
         enabled=True,
         description="Move up",
         icon=None,
@@ -25,7 +23,6 @@ def test_action_config_basic():
     assert action.name == "UP"
     assert action.type == "movement"
     assert action.delta == [0, -1]
-    assert action.costs["energy"] == 0.005
     assert action.enabled is True
 
 
@@ -36,8 +33,6 @@ def test_action_config_disabled():
         name="REST",
         type="passive",
         delta=None,
-        costs={"energy": -0.002},
-        effects={},
         enabled=False,  # Disabled in L0, enabled in L1
         description="Rest",
         icon=None,
@@ -55,8 +50,6 @@ def test_action_config_default_enabled():
         name="UP",
         type="movement",
         delta=[0, -1],
-        costs={},
-        effects={},
         enabled=True,
         description="Move up",
         icon=None,
@@ -75,8 +68,6 @@ def test_movement_action_requires_delta():
         name="UP",
         type="movement",
         delta=[0, -1],
-        costs={},
-        effects={},
         enabled=True,
         description="Move up",
         icon=None,
@@ -91,8 +82,6 @@ def test_movement_action_requires_delta():
             name="INVALID",
             type="movement",
             delta=None,
-            costs={},
-            effects={},
             enabled=True,
             description="Invalid",
             icon=None,
@@ -109,8 +98,6 @@ def test_non_movement_cannot_have_delta():
             name="INTERACT",
             type="interaction",
             delta=[0, 0],
-            costs={},
-            effects={},
             enabled=True,
             description="Interact",
             icon=None,
@@ -119,21 +106,19 @@ def test_non_movement_cannot_have_delta():
         )
 
 
-def test_negative_costs_allowed():
-    """Negative costs (restoration) should be allowed."""
-    action = ActionConfig(
-        id=0,
-        name="REST",
-        type="passive",
-        delta=None,
-        costs={"energy": -0.002, "mood": -0.01},  # Restores meters
-        effects={},
-        enabled=True,
-        description="Rest",
-        icon=None,
-        source="custom",
-        source_affordance=None,
-    )
-
-    assert action.costs["energy"] == -0.002
-    assert action.costs["mood"] == -0.01
+def test_an_action_has_no_costs_or_effects_field():
+    """A cost of acting is a rule on `acted(...)` or `acted_movement()`; the fields refuse."""
+    for field in ("costs", "effects"):
+        with pytest.raises(ValueError, match=field):
+            ActionConfig(
+                id=0,
+                name="REST",
+                type="passive",
+                delta=None,
+                enabled=True,
+                description="Rest",
+                icon=None,
+                source="custom",
+                source_affordance=None,
+                **{field: {"energy": -0.002}},
+            )

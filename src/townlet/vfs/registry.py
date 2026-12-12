@@ -31,7 +31,7 @@ from typing import Any
 import torch
 
 from townlet.vfs.access_policy import validate_static_access
-from townlet.vfs.bounds import clamp_where
+from townlet.vfs.bounds import clamp_where, world_cells
 from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef, VariableScope, agent_state_roster
 from townlet.vfs.schema_hashes import compute_variable_schema_hash
@@ -408,7 +408,22 @@ class VariableRegistry:
         """
         for var_id in self._world_bounded:
             low, high = self.variable_bounds[var_id]
-            self._write_storage(var_id, clamp_where(self._storage[var_id], worlds, low, high))
+            storage = self._storage[var_id]
+            self._write_storage(var_id, clamp_where(storage, world_cells(worlds, storage), low, high))
+
+    def commit_worlds(self, worlds: torch.Tensor) -> None:
+        """Hold every bounded variable to its declared bounds in the ``worlds`` rows: the commit
+        that closes one engine step's command lists (an interaction, an item or custom-action
+        list, the effects tick).
+
+        The agent state roster, every bounded global and affordance variable, and every bounded
+        item row the worlds own are clamped once, after the lists have run, never per command.
+        Only those worlds are touched: a world that ran nothing keeps its values (S1).
+        """
+        roster = self.agent_state()
+        roster.copy_(clamp_where(roster, world_cells(worlds, roster), *self.agent_state_bounds))
+        self.clamp_world_rows(worlds)
+        self._clamp_item_rows(worlds)
 
     def clamp_item_state(self) -> None:
         """Hold every bounded item variable to its profile's declared bounds, in every item row of that profile.
@@ -421,7 +436,21 @@ class VariableRegistry:
         for profile_name, index in self._bounded_item_rows().items():
             for name, (low, high) in self.item_bounds[profile_name].items():
                 column = self.item_profile_map[profile_name][name]
-                self.item_vfs[index, column] = torch.clamp(self.item_vfs[index, column], min=low, max=high)
+                current = self.item_vfs[index, column]
+                self.item_vfs[index, column] = torch.clamp(current, min=low, max=high).to(dtype=current.dtype)
+
+    def _clamp_item_rows(self, worlds: torch.Tensor) -> None:
+        """Hold the bounded item rows of the ``worlds`` to their profiles' declared bounds."""
+        if self.item_vfs is None or self.items_per_world == 0:
+            return
+        selected = worlds.to(device=self.item_vfs.device, dtype=torch.bool)
+        for profile_name, index in self._bounded_item_rows().items():
+            owned = selected[torch.div(index, self.items_per_world, rounding_mode="floor")]
+            for name, (low, high) in self.item_bounds[profile_name].items():
+                column = self.item_profile_map[profile_name][name]
+                current = self.item_vfs[index, column]
+                clamped = torch.clamp(current, min=low, max=high).to(dtype=current.dtype)
+                self.item_vfs[index, column] = torch.where(owned, clamped, current)
 
     def _bounded_item_rows(self) -> dict[str, torch.Tensor]:
         """Each bounded profile's registered item rows, ascending, as a device index: built once per row-map change."""
@@ -1213,11 +1242,6 @@ class VariableRegistry:
             vfs_index: Item VFS index
         """
         self.item_vfs_index_to_profile.pop(vfs_index, None)
-
-    def get_variable_type(self, variable_id: str) -> str | None:
-        """Return declared type for a variable (agent/global scopes)."""
-        var = self._definitions.get(variable_id)
-        return getattr(var, "type", None) if var else None
 
     def get_item_variable_type(self, profile_name: str, variable_id: str) -> str | None:
         """Return declared type for an item-scoped variable."""

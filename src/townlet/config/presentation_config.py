@@ -10,14 +10,18 @@ renders from its declared bounds, uniformly, and no site may infer presentation 
 name.
 
 A pack that opts in declares presentation per meter and per affordance. Each entry must
-specify all its fields. Only the `currency` format carries a symbol.
+specify all its fields. Only the `currency` format carries a symbol. A meter's
+`critical_below` / `critical_above` are the viewer's critical cue, in the variable's own units
+and inside its declared bounds; null declares no cue on that side. They change nothing the
+agent sees or the engine does: an ending is an authored terminal.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator
 
 __all__ = [
     "PlainFormat",
@@ -61,6 +65,29 @@ class CurrencyFormat(BaseModel):
 MeterFormat = Annotated[PlainFormat | PercentFormat | CurrencyFormat, Field(discriminator="kind")]
 
 
+#: CSS named colours (CSS Color Module Level 4), plus ``transparent``.
+_CSS_COLOR_NAMES = frozenset("""
+    aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown
+    burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue
+    darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange
+    darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise
+    darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia
+    gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo
+    ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+    lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue
+    lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon
+    mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue
+    mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin
+    navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen
+    paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red
+    rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue
+    slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white
+    whitesmoke yellow yellowgreen transparent
+    """.split())
+_CSS_HEX = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+_CSS_FUNCTION = re.compile(r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)")
+
+
 class MeterPresentation(BaseModel):
     """How one meter is shown. Keyed by meter name in `PresentationConfig.meters`."""
 
@@ -68,7 +95,25 @@ class MeterPresentation(BaseModel):
 
     label: str = Field(min_length=1, description="Display label")
     format: MeterFormat = Field(description="Value format")
-    color: str = Field(min_length=1, description="CSS colour for the meter's bar")
+    color: str | None = Field(description="CSS colour for the meter's bar, or null: the viewer colours the bar by its value")
+    critical_below: FiniteFloat | None = Field(
+        description="The viewer marks the meter critical while its value is below this (null: never from below)"
+    )
+    critical_above: FiniteFloat | None = Field(
+        description="The viewer marks the meter critical while its value is above this (null: never from above)"
+    )
+
+    @field_validator("color")
+    @classmethod
+    def _css_colour(cls, color: str | None) -> str | None:
+        if color is None:
+            return None
+        if color.lower() in _CSS_COLOR_NAMES or _CSS_HEX.fullmatch(color) or _CSS_FUNCTION.fullmatch(color):
+            return color
+        raise ValueError(
+            f"color {color!r} is not a CSS colour: use a hex colour (#rgb, #rrggbb, with optional alpha), "
+            "a CSS named colour, an rgb()/hsl()-style function, or null for the viewer's colour by value"
+        )
 
 
 class AffordancePresentation(BaseModel):

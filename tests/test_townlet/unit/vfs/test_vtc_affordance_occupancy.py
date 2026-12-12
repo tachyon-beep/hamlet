@@ -44,8 +44,6 @@ def _affordance_action(
         id=action_id,
         name=name,
         type="interaction",
-        costs={},
-        effects={},
         delta=None,
         enabled=True,
         description=None,

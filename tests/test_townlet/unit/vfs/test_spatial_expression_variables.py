@@ -17,6 +17,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import create_world_environment, start_manual_episode
 from townlet.determinism import seed_all
 from townlet.universe.compiler import UniverseCompiler
@@ -79,7 +80,7 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
+        append_rules(pack, rules)
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -239,7 +240,7 @@ def test_a_position_function_in_a_global_expression_refuses_and_names_scope_agen
 
 
 def test_an_agent_expression_over_world_state_only_refuses_and_names_scope_global(tmp_path: Path) -> None:
-    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="time_in_window(tick, 2, 6)")]))
+    message = _refusal(_pack(tmp_path, [_decl("night", type_="bool", expression="time_in_window(tick, 2, 6, 24)")]))
     assert "Variable 'night' is agent-scope but its expression" in message
     assert "scope: global" in message
 
@@ -248,7 +249,9 @@ def test_a_stacked_function_joins_a_literal_with_a_per_agent_argument(tmp_path: 
     """`mean(energy, 0.5)` is each agent's mean; the runtime broadcasts, so the proof joins."""
     universe = _compile(_pack(tmp_path, [_decl("half", expression="mean(energy, 0.5)")]))
     env, observation, advance = _episode(universe)
-    assert torch.allclose(_reg(env, "half"), (env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] + 0.5) / 2.0)
+    assert torch.allclose(
+        _reg(env, "half"), (env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]] + 0.5) / 2.0
+    )
 
 
 def test_a_position_function_in_a_rule_refuses_at_the_rule_and_names_the_expression_variable_route(tmp_path: Path) -> None:

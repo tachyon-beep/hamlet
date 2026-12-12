@@ -24,7 +24,9 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
     pack = tmp_path / "successor_pack"
     shutil.copytree(source, pack)
     actions = yaml.safe_load((pack / "actions.yaml").read_text())
-    actions["actions"]["custom_actions"].append({"name": "DISABLED", "description": "Global disabled control", "when": "true"})
+    actions["actions"]["custom_actions"].append(
+        {"name": "DISABLED", "description": "Global disabled control", "when": "true", "commands": []}
+    )
     _write(pack / "actions.yaml", actions)
     _write(
         pack / "items.yaml",
@@ -57,6 +59,7 @@ def _write_pack(tmp_path: Path, *, only_get: bool, terminal: bool, lifespan: int
             {
                 "variables": {
                     "version": "1.0",
+                    "traits": {},
                     "item_profiles": ["default_item"],
                     "declarations": [
                         {

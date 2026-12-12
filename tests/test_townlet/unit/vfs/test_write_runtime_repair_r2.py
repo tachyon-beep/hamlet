@@ -15,6 +15,7 @@ serve is the defect class these pin.
 from __future__ import annotations
 
 import shutil
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,7 @@ from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
-from townlet.vfs.vtc import compile_vtc_interaction_progress, compile_vtc_modulations
+from townlet.vfs.vtc import compile_vtc_interaction_progress
 
 CONFIGS = Path(__file__).resolve().parents[4] / "configs"
 CURRICULUM = CONFIGS / "default_curriculum"
@@ -37,6 +38,7 @@ WITNESS = CONFIGS / "static_epistemic_access"
 WITNESS_LEVEL = "L0_simple"
 ITEMS = CONFIGS / "test" / "items_smoke"
 ITEMS_LEVEL = "L0_smoke"
+_LEVEL_OF = {CURRICULUM: CURRICULUM_LEVEL, WITNESS: WITNESS_LEVEL, ITEMS: ITEMS_LEVEL}
 
 
 # -- pack helpers ----------------------------------------------------------------------
@@ -105,13 +107,27 @@ def _pack(
         variables["variables"]["declarations"] += declarations
         _dump(pack / "variables.yaml", variables)
     if rules is not None:
-        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
+        _append_rules(pack, _LEVEL_OF[base], rules)
     if writes is not None:
         actions = _yaml(pack / "actions.yaml")
         advance = next(action for action in actions["actions"]["custom_actions"] if action["name"] == "ADVANCE")
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     return pack
+
+
+def _rules_path(pack: Path, level: str) -> Path:
+    """The ``rules`` declaration ``level`` runs: its own, else its pack's."""
+    local = pack / "levels" / level / "rules.yaml"
+    return local if local.exists() else pack / "rules.yaml"
+
+
+def _append_rules(pack: Path, level: str, rules: list[dict[str, Any]]) -> None:
+    """Add ``rules`` after the ones ``level`` already runs (its meter dynamics)."""
+    path = _rules_path(pack, level)
+    document = _yaml(path) if path.exists() else {"rules": {"version": "1.0", "rules": []}}
+    document["rules"]["rules"] += deepcopy(rules)
+    _dump(path, document)
 
 
 def _compile(pack: Path, level: str) -> CompiledUniverse:
@@ -123,7 +139,7 @@ def _env(universe: CompiledUniverse, level: str, num_agents: int = 2):
 
 
 def _meter(env: VectorizedHamletEnv, name: str) -> torch.Tensor:
-    return env.vfs_registry.agent_state()[:, env.meter_name_to_index[name]].clone()
+    return env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns[name]].clone()
 
 
 def _refusal(pack: Path, level: str) -> CompilationError:
@@ -190,7 +206,8 @@ def test_a_meter_rule_at_the_deleted_phase_refuses_at_its_line(tmp_path: Path) -
     (issue,) = refusal.issues
     assert "unknown phase 'evaluate_terminal_conditions'" in issue.message
     assert "schedule the write at 'clamp_and_validate' or earlier" in issue.message
-    assert issue.location == f"{pack / 'rules.yaml'}:{_line_of(pack / 'rules.yaml', 'id: r')}"
+    path = _rules_path(pack, CURRICULUM_LEVEL)
+    assert issue.location == f"{path}:{_line_of(path, 'id: r')}"
 
 
 def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: Path) -> None:
@@ -274,11 +291,11 @@ _VECTORS = [
 def test_a_per_row_value_into_a_vector_target_refuses_in_both_programs(tmp_path: Path, program: str, expression: str) -> None:
     if program == "action":
         pack = _pack(tmp_path, WITNESS, declarations=_VECTORS, writes=[_write("vec", expression)])
-        # An action write is located at its action's entry.
-        path, needle = pack / "actions.yaml", "name: ADVANCE"
+        # An action write is located at the write's own entry.
+        path, needle = pack / "actions.yaml", "variable_id: vec"
     else:
         pack = _pack(tmp_path, WITNESS, declarations=_VECTORS, rules=[_rule("vec", expression, composition="overwrite")])
-        path, needle = pack / "rules.yaml", "id: r"
+        path, needle = _rules_path(pack, WITNESS_LEVEL), "id: r"
     refusal = _refusal(pack, WITNESS_LEVEL)
     (issue,) = refusal.issues
     assert issue.code == "VTC-WRITE-TYPE"
@@ -313,11 +330,11 @@ def test_clamp_on_a_bool_or_reference_target_refuses_at_compile(
 ) -> None:
     if program == "action":
         pack = _pack(tmp_path, WITNESS, declarations=_FLAGS, writes=[_write(target, expression, clamp=[0.0, 10.0])])
-        path, needle = pack / "actions.yaml", "name: ADVANCE"
+        path, needle = pack / "actions.yaml", f"variable_id: {target}"
     else:
         rule = _rule(target, expression, composition="overwrite", clamp=[0.0, 0.5])
         pack = _pack(tmp_path, WITNESS, declarations=_FLAGS, rules=[rule])
-        path, needle = pack / "rules.yaml", "id: r"
+        path, needle = _rules_path(pack, WITNESS_LEVEL), "id: r"
     refusal = _refusal(pack, WITNESS_LEVEL)
     (issue,) = refusal.issues
     assert issue.code == "VTC-WRITE-TYPE"
@@ -362,12 +379,6 @@ def test_a_persistent_agent_ref_compiles_and_survives_reset(tmp_path: Path) -> N
 
 
 # -- A6: vocabulary refusals name the vocabulary -----------------------------------------
-
-
-def test_an_unknown_modulation_type_names_the_admitted_one() -> None:
-    modulation = {"bar": "energy", "affordances": ["SLEEP"], "type": "quadratic", "threshold": 0.5, "min_multiplier": 0.2}
-    with pytest.raises(ValueError, match="Declare type: linear_multiplier"):
-        compile_vtc_modulations([modulation])
 
 
 @pytest.mark.parametrize(("duration", "needle"), [(None, "Declare duration_ticks"), (0, "must be a positive integer")])

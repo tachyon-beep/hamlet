@@ -15,14 +15,12 @@ from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.observation import ObservationCompiler
 from townlet.universe.dto.token_spec import (
-    METER_SIGNATURE_FEATURES,
     PAYLOAD_SCHEMAS,
     TOKEN_TYPE_ROSTER,
     SlotBinding,
     TokenSpec,
     TokenTypeSchema,
     build_token_type,
-    meter_signature,
     variable_element_bindings,
 )
 from townlet.universe.token_hashes import (
@@ -56,32 +54,41 @@ class TestL1TokenEmission:
     def test_census_matches_task6_worked_table(self, l1_universe):
         assert _selected(l1_universe).token_spec.census == {
             "self": 1,
-            "meter": 8,
             "affordance": 14,
             "agent": 0,  # no shared-world declaration exists; never keyed on num_agents
             "item": 0,  # no item catalog or arena
             "effect": 0,
-            # The authored day_phase clock is one exposed cyclical token.
-            "variable_element": 1,
+            # The eight bounded variables (former meters) and the authored day_phase clock.
+            "variable_element": 9,
+            "structure": 0,  # the 8x8 arena blocks no cell
         }
 
     def test_total_dims_is_task6_measurement(self, l1_universe):
         # Compact dynamic transport excludes immutable context and rank padding.
-        assert _selected(l1_universe).token_spec.census["variable_element"] == 1
+        assert _selected(l1_universe).token_spec.census["variable_element"] == 9
         assert _selected(l1_universe).token_spec.total_dims == 102
         # The fixed width derives from the census pinned above and the per-type payload
         # schemas; this is the ONE literal pin of the shipped width, so vocabulary drift is loud.
         spec = _selected(l1_universe).token_spec
-        assert spec.fixed_total_dims == fixed_width_for(spec.census) == 3951
+        assert spec.fixed_total_dims == fixed_width_for(spec.census) == 749
 
     def test_all_roster_types_present_in_engine_order(self, l1_universe):
         assert tuple(t.type_name for t in _selected(l1_universe).token_spec.types) == TOKEN_TYPE_ROSTER
 
-    def test_meter_slots_bind_bars_declaration_order(self, l1_universe):
-        meter_type = _selected(l1_universe).token_spec.get_type("meter")
-        bound = [b.filler_ref for b in meter_type.slot_bindings]
-        declared = [m.name for m in l1_universe.get_level("L1_full_observability").bars.meters]
+    def test_variable_element_slots_bind_variable_declaration_order(self, l1_universe):
+        """Former meters publish as variable_element rows in the variables' declaration order.
+        This pins the row order a flat brain reads (it moved with token-2.0)."""
+        element_type = _selected(l1_universe).token_spec.get_type("variable_element")
+        bound = [b.filler_ref for b in element_type.slot_bindings]
+        declared = [v.id for v in _selected(l1_universe).vfs_variables if v.exposed_to]
         assert bound == declared
+        assert bound == ["energy", "health", "satiation", "hygiene", "money", "fitness", "mood", "social", "day_phase"]
+
+    def test_every_level_binds_its_exposed_variables_in_declaration_order(self, l1_universe):
+        for name in l1_universe.available_levels:
+            level = l1_universe.get_level(name)
+            element_type = level.token_spec.get_type("variable_element")
+            assert [b.filler_ref for b in element_type.slot_bindings] == [v.id for v in level.vfs_variables if v.exposed_to], name
 
     def test_affordance_slots_bind_metadata_count_not_positions(self, l1_universe):
         # Ruling 3: capacity = metadata.affordance_count; authored coordinates are
@@ -113,17 +120,6 @@ class TestL1TokenEmission:
             assert level.token_spec is not None, name
             assert level.token_type_schema_hash and level.layout_hash, name
 
-    def test_every_level_carries_meter_runtime_declarations_matching_its_token_slots(self, l1_universe):
-        for name in l1_universe.available_levels:
-            level = l1_universe.get_level(name)
-            meter_type = level.token_spec.get_type("meter")
-            bindings = meter_type.slot_bindings
-            assert tuple(meter.name for meter in level.meter_declarations) == tuple(binding.filler_ref for binding in bindings), name
-            assert tuple(meter_signature(meter) for meter in level.meter_declarations) == tuple(
-                tuple(context[PAYLOAD_SCHEMAS["meter"].index(feature)] for feature in METER_SIGNATURE_FEATURES)
-                for context in meter_type.slot_context_payloads
-            ), name
-
     def test_byte_identical_levels_share_layout_hash(self, l1_universe):
         # L0_0/L0_5/L1 differ only in training hyperparameters (CLAUDE.md, verified by
         # diff 2026-08-12) — their token layouts must be identical.
@@ -151,6 +147,7 @@ class TestEffectCapacityFromDeclaredBudget:
             EffectsConfig.model_validate(
                 {
                     "version": "1.0",
+                    "traits": {},
                     "effect_definitions": [
                         {
                             "id": "e",
@@ -174,6 +171,7 @@ class TestEffectCapacityFromDeclaredBudget:
             EffectsConfig.model_validate(
                 {
                     "version": "1.0",
+                    "traits": {},
                     "effect_definitions": [],
                     "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
                 }
@@ -209,14 +207,14 @@ class TestTransferContractAcrossPacks:
         assert len({level.layout_hash for level in levels}) == len(authorities)
 
 
-def _spec_with(meter_refs: tuple[str, ...], *, item_capacity: int = 0) -> TokenSpec:
+def _spec_with(affordance_refs: tuple[str, ...], *, item_capacity: int = 0) -> TokenSpec:
     types = []
     for type_name in TOKEN_TYPE_ROSTER:
         if type_name == "self":
             bindings = (SlotBinding(slot_index=0, filler_kind="static", filler_ref="self", scope=None),)
-        elif type_name == "meter":
+        elif type_name == "affordance":
             bindings = tuple(
-                SlotBinding(slot_index=i, filler_kind="static", filler_ref=ref, scope=None) for i, ref in enumerate(meter_refs)
+                SlotBinding(slot_index=i, filler_kind="static", filler_ref=ref, scope=None) for i, ref in enumerate(affordance_refs)
             )
         elif type_name == "item":
             bindings = tuple(
@@ -233,20 +231,20 @@ def _spec_with(meter_refs: tuple[str, ...], *, item_capacity: int = 0) -> TokenS
                 effect_catalog_contexts=(),
             )
         )
-    return TokenSpec(types=tuple(types), position_rank=2, transport_version="compact-1")
+    return TokenSpec(types=tuple(types), position_rank=2, transport_version="compact-1", traits={})
 
 
 class TestHashNarrowness:
     """Each hash changes only when the part of the spec it covers changes."""
 
     def test_equal_specs_hash_equal(self):
-        a = _spec_with(("energy", "health"))
-        b = _spec_with(("energy", "health"))
+        a = _spec_with(("EAT", "SLEEP"))
+        b = _spec_with(("EAT", "SLEEP"))
         assert compute_token_type_schema_hash(a) == compute_token_type_schema_hash(b)
         assert compute_token_layout_hash(a) == compute_token_layout_hash(b)
 
     def test_layout_payload_excludes_fixed_projected_schema_identity(self):
-        payload = canonical_token_layout(_spec_with(("energy",)))
+        payload = canonical_token_layout(_spec_with(("EAT",)))
 
         assert set(payload) == {"transport_version", "position_rank", "total_dims", "types"}
         assert all(
@@ -262,41 +260,41 @@ class TestHashNarrowness:
         )
 
     def test_capacity_change_moves_layout_not_type_schema(self):
-        a = _spec_with(("energy", "health"))
-        b = _spec_with(("energy", "health"), item_capacity=3)
+        a = _spec_with(("EAT", "SLEEP"))
+        b = _spec_with(("EAT", "SLEEP"), item_capacity=3)
         assert compute_token_type_schema_hash(a) == compute_token_type_schema_hash(b)
         assert compute_token_layout_hash(a) != compute_token_layout_hash(b)
 
     def test_binding_identity_change_moves_layout_not_type_schema(self):
         # Same widths, same capacities — a re-bound slot changes what a flat dim MEANS.
-        a = _spec_with(("energy", "health"))
-        b = _spec_with(("health", "energy"))
+        a = _spec_with(("EAT", "SLEEP"))
+        b = _spec_with(("SLEEP", "EAT"))
         assert compute_token_type_schema_hash(a) == compute_token_type_schema_hash(b)
         assert compute_token_layout_hash(a) != compute_token_layout_hash(b)
 
     def test_slot_context_moves_observation_hash_only(self):
         # Fixed context is observation content, not compact layout or projected type schema.
         base = _spec_with(())
-        context_a = (0.5,) + (0.0,) * (len(PAYLOAD_SCHEMAS["meter"]) - 1)
-        context_b = (0.0,) * len(PAYLOAD_SCHEMAS["meter"])
-        meter_a = TokenTypeSchema(
-            type_name="meter",
-            payload_features=PAYLOAD_SCHEMAS["meter"],
+        context_a = (0.5,) + (0.0,) * (len(PAYLOAD_SCHEMAS["affordance"]) - 1)
+        context_b = (0.0,) * len(PAYLOAD_SCHEMAS["affordance"])
+        affordance_a = TokenTypeSchema(
+            type_name="affordance",
+            payload_features=PAYLOAD_SCHEMAS["affordance"],
             capacity=1,
-            slot_bindings=(SlotBinding(slot_index=0, filler_kind="static", filler_ref="energy", scope=None),),
+            slot_bindings=(SlotBinding(slot_index=0, filler_kind="static", filler_ref="EAT", scope=None),),
             slot_context_payloads=(context_a,),
             effect_catalog_contexts=(),
         )
-        meter_b = TokenTypeSchema(
-            type_name="meter",
-            payload_features=PAYLOAD_SCHEMAS["meter"],
+        affordance_b = TokenTypeSchema(
+            type_name="affordance",
+            payload_features=PAYLOAD_SCHEMAS["affordance"],
             capacity=1,
-            slot_bindings=(SlotBinding(slot_index=0, filler_kind="static", filler_ref="energy", scope=None),),
+            slot_bindings=(SlotBinding(slot_index=0, filler_kind="static", filler_ref="EAT", scope=None),),
             slot_context_payloads=(context_b,),
             effect_catalog_contexts=(),
         )
-        spec_a = TokenSpec(types=(base.types[0], meter_a) + base.types[2:], position_rank=2, transport_version="compact-1")
-        spec_b = TokenSpec(types=(base.types[0], meter_b) + base.types[2:], position_rank=2, transport_version="compact-1")
+        spec_a = TokenSpec(types=(base.types[0], affordance_a) + base.types[2:], position_rank=2, transport_version="compact-1", traits={})
+        spec_b = TokenSpec(types=(base.types[0], affordance_b) + base.types[2:], position_rank=2, transport_version="compact-1", traits={})
         assert compute_token_layout_hash(spec_a) == compute_token_layout_hash(spec_b)
         assert compute_token_type_schema_hash(spec_a) == compute_token_type_schema_hash(spec_b)
         assert compute_observation_schema_hash(spec_a) != compute_observation_schema_hash(spec_b)
@@ -304,14 +302,14 @@ class TestHashNarrowness:
     def test_roster_subset_moves_type_schema(self):
         # A universe instantiating fewer types IS a different type schema.
         full = _spec_with(())
-        subset = TokenSpec(types=full.types[:3], position_rank=2, transport_version="compact-1")
+        subset = TokenSpec(types=full.types[:3], position_rank=2, transport_version="compact-1", traits={})
         assert compute_token_type_schema_hash(full) != compute_token_type_schema_hash(subset)
         assert compute_token_layout_hash(full) != compute_token_layout_hash(subset)
 
     def test_noncanonical_encoding_version_refuses(self):
         a = _spec_with(())
         with pytest.raises(ValueError, match="encoding_version"):
-            TokenSpec(types=a.types, position_rank=2, transport_version="compact-1", encoding_version="token-9.9-test")
+            TokenSpec(types=a.types, position_rank=2, transport_version="compact-1", traits={}, encoding_version="token-9.9-test")
 
 
 class TestSerialization:
@@ -325,7 +323,6 @@ class TestSerialization:
         assert _selected(restored).token_advisories == _selected(effects_universe).token_advisories
         for name in effects_universe.available_levels:
             assert restored.get_level(name).token_spec == effects_universe.get_level(name).token_spec
-            assert restored.get_level(name).meter_declarations == effects_universe.get_level(name).meter_declarations
 
     def test_round_trip_recomputes_identical_hashes(self, effects_universe, tmp_path):
         cache_path = tmp_path / "u.msgpack"
@@ -440,7 +437,7 @@ class TestVariableElementBindings:
         # is not where that is refused (a flat brain reads the two slots apart); the
         # identity roster is, for a permutation-invariant brain.
         from townlet.config.affordances_v2_config import AffordancesV2Config
-        from townlet.universe.dto.token_spec import TokenSpecRefusalError, check_indistinguishability, token_identities
+        from townlet.universe.dto.token_spec import DeclaredTraits, token_identities, twin_groups
 
         defs = (_variable_def("twin_a", normalization=_BOUNDED), _variable_def("twin_b", normalization=_BOUNDED))
         assert [b.filler_ref for b in variable_element_bindings(None, defs, item_capacity_value=0, affordance_bindings=())] == [
@@ -448,20 +445,17 @@ class TestVariableElementBindings:
             "twin_b",
         ]
         identities = token_identities(
-            meter_declarations=(),
-            affordances=AffordancesV2Config(version="1.0", affordances=[], modulations=[]),
+            affordances=AffordancesV2Config(version="1.0", traits={}, affordances=[]),
             enabled_affordances=(),
             position_rank=2,
             compiled_effect_catalog=None,
             compiled_vfs_profiles=None,
             vfs_variables=defs,
-            meter_writes={},
+            traits=DeclaredTraits.from_roles(variables={}, effects={}, affordances={}),
         )
-        with pytest.raises(TokenSpecRefusalError, match="twin_a.*twin_b.*permutation-invariant") as excinfo:
-            check_indistinguishability(identities, learned_binds=True)
-        assert excinfo.value.code == "TOKEN-IDENTITY"
-        assert excinfo.value.subject.name == "twin_b" and excinfo.value.related is not None
-        assert excinfo.value.related.name == "twin_a"
+        # The two are one twin group, in authored order; which brains refuse it is binding_findings' decision.
+        (group,) = twin_groups(identities)
+        assert [identity.subject.name for identity in group] == ["twin_a", "twin_b"]
 
     def test_unexposed_variable_binds_nothing(self):
         # Empty exposure is explicit on the canonical variable and occupies no slot.
@@ -506,18 +500,15 @@ class TestMeanCensusAdvisoryWiring:
     architectures do not."""
 
     @staticmethod
-    def _wide_bars(count: int):
-        """``count`` meters, each a bounded agent variable in [0, 1] with no dynamics."""
-        from townlet.config.bars_v2_config import MeterDepletionConfig, MeterRecoveryConfig, ResolvedMeter
+    def _wide_variables(count: int):
+        """``count`` exposed bounded agent variables in [0, 1], as compiled runtime definitions."""
         from townlet.config.variables_config import VariableDeclaration, VariablesConfig
+        from townlet.universe.compilers.vfs import VFSCompiler
 
-        depletion = MeterDepletionConfig(passive=0.0, move=0.0, interact=0.0)
-        recovery = MeterRecoveryConfig(natural=0.0)
-        meters = tuple(ResolvedMeter(f"m{i}", 1.0, 0.0, 1.0, depletion, recovery, lethal_min=False, lethal_max=False) for i in range(count))
         variables = VariablesConfig.model_construct(
             declarations=[
                 VariableDeclaration(
-                    id=meter.name,
+                    id=f"m{i}",
                     scope="agent",
                     type="scalar",
                     lifetime="episode",
@@ -529,10 +520,10 @@ class TestMeanCensusAdvisoryWiring:
                     bounds=(0.0, 1.0),
                     normalization={"kind": "minmax", "clip": True, "min": 0.0, "max": 1.0},
                 )
-                for meter in meters
+                for i in range(count)
             ]
         )
-        return meters, variables
+        return VFSCompiler().build_runtime_variables(variables, affordances=[], deployed=())
 
     @staticmethod
     def _token_set_mean_brain():
@@ -544,47 +535,41 @@ class TestMeanCensusAdvisoryWiring:
         assert payload["encoder"]["aggregator"]["type"] == "mean"
         return BrainConfig.model_validate(payload)
 
-    def _build(self, l1_universe, bars, brain):
+    def _build(self, l1_universe, variables, brain):
         from townlet.config.affordances_v2_config import AffordancesV2Config
-
-        meters, variables = bars
+        from townlet.universe.dto.token_spec import DeclaredTraits
         from townlet.universe.source_map import SourceMap
 
-        compiler = ObservationCompiler()
-        source_map = SourceMap()
-        meter_declarations = compiler.compile_meter_declarations(meters, variables, level_name="L1", source_map=source_map)
-        return compiler.build_token_spec(
+        return ObservationCompiler().build_token_spec(
             l1_universe.get_level(l1_universe.metadata.primary_level).substrate,
-            meter_declarations,
-            AffordancesV2Config(version="1.0", affordances=[], modulations=[]),
+            AffordancesV2Config(version="1.0", traits={}, affordances=[]),
             None,
             None,
             None,
-            (),
+            variables,
             brain,
+            traits=DeclaredTraits.from_roles(variables={}, effects={}, affordances={}),
             enabled_affordances=(),
+            partial_vision=False,
             level_name="L1",
-            source_map=source_map,
-            level_expressions={},
-            effect_expressions={},
-            commands={},
+            source_map=SourceMap(),
         )
 
     def test_mean_aggregator_over_threshold_advises(self, l1_universe):
-        spec, advisories = self._build(l1_universe, self._wide_bars(65), self._token_set_mean_brain())
-        assert spec.census["meter"] == 65
+        spec, advisories, _degradations = self._build(l1_universe, self._wide_variables(65), self._token_set_mean_brain())
+        assert spec.census["variable_element"] == 65
         census_notes = [a for a in advisories if "aggregator 'mean'" in a]
         assert len(census_notes) == 1
-        assert "meter=65" in census_notes[0]
+        assert "variable_element=65" in census_notes[0]
 
     def test_mean_aggregator_under_threshold_advises_nothing(self, l1_universe):
-        _spec, advisories = self._build(l1_universe, self._wide_bars(8), self._token_set_mean_brain())
+        _spec, advisories, _degradations = self._build(l1_universe, self._wide_variables(8), self._token_set_mean_brain())
         assert not any("aggregator 'mean'" in a for a in advisories)
 
     def test_non_token_set_brain_never_census_advises(self, l1_universe):
-        # L1's own brain is feedforward; even a 65-meter census must not advise.
-        spec, advisories = self._build(l1_universe, self._wide_bars(65), l1_universe.brain)
-        assert spec.census["meter"] == 65
+        # L1's own brain is feedforward; even a 65-variable census must not advise.
+        spec, advisories, _degradations = self._build(l1_universe, self._wide_variables(65), l1_universe.brain)
+        assert spec.census["variable_element"] == 65
         assert advisories == ()
 
 

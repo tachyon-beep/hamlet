@@ -26,8 +26,9 @@ SITES = {
     "item": "items.yaml",
     "variable": "variables.yaml",
     "action": "actions.yaml",
-    "rule": "rules.yaml",
-    "rule_write": "rules.yaml",
+    # The level declares its own rules (its meters' tick rules), which replace the pack's whole.
+    "rule": f"levels/{LEVEL}/rules.yaml",
+    "rule_write": f"levels/{LEVEL}/rules.yaml",
 }
 INVALID_LITERAL = "one_hot(0, 1) == one_hot(0, 2)"
 
@@ -50,18 +51,14 @@ def _with_expression(pack, site, expression):
             {**write, "condition": expression, "phase": "after_interactions", "priority": 0, "telemetry_label": "witness"}
         ]
     elif site in {"rule", "rule_write"}:
-        document = {
-            "version": "1.0",
-            "rules": [
-                {
-                    "id": "witness",
-                    "phase": "after_effects",
-                    "condition": expression if site == "rule" else None,
-                    "writes": [{**write, "effect": None, "condition": expression if site == "rule_write" else None}],
-                }
-            ],
-        }
-        document = {"rules": document}
+        document["rules"]["rules"].append(
+            {
+                "id": "witness",
+                "phase": "after_effects",
+                "condition": expression if site == "rule" else None,
+                "writes": [{**write, "effect": None, "condition": expression if site == "rule_write" else None}],
+            }
+        )
     else:
         document["variables"]["declarations"].append(
             dict(
@@ -170,7 +167,6 @@ def test_runtime_does_not_import_command_frontend():
         *(src / "effects").glob("executor*.py"),
         src / "effects" / "catalog.py",
         src / "effects" / "__init__.py",
-        src / "effects" / "affordance_identity.py",
     ]
     banned = {"townlet.effects.parser", "townlet.effects.compiler"}
     offenders = []
@@ -245,29 +241,29 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
         "clamp": None,
         "composition": "overwrite",
     }
-    rules = {
-        "version": "1.0",
-        "rules": [
-            {
-                "id": "second_in_schedule",
-                "phase": "after_effects",
-                "priority": 2,
-                "condition": "energy > 0.0",
-                "writes": [
-                    {**write, "condition": "health < 1.0"},
-                    {**write, "expression": "uniform(1.0, 2.0)", "condition": None},
-                ],
-            },
-            {
-                "id": "first_in_schedule",
-                "phase": "after_effects",
-                "priority": 1,
-                "condition": None,
-                "writes": [{**write, "expression": "0.0", "condition": "energy < 0.5"}],
-            },
-        ],
-    }
-    (pack / SITES["rule"]).write_text(yaml.safe_dump({"rules": rules}, sort_keys=False))
+    added = [
+        {
+            "id": "second_in_schedule",
+            "phase": "after_effects",
+            "priority": 2,
+            "condition": "energy > 0.0",
+            "writes": [
+                {**write, "condition": "health < 1.0"},
+                {**write, "expression": "uniform(1.0, 2.0)", "condition": None},
+            ],
+        },
+        {
+            "id": "first_in_schedule",
+            "phase": "after_effects",
+            "priority": 1,
+            "condition": None,
+            "writes": [{**write, "expression": "0.0", "condition": "energy < 0.5"}],
+        },
+    ]
+    path = pack / SITES["rule"]
+    rules = yaml.safe_load(path.read_text())
+    rules["rules"]["rules"].extend(added)
+    path.write_text(yaml.safe_dump(rules, sort_keys=False))
 
     cold = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     warm = CompiledUniverse.from_dict(cold.to_dict())

@@ -1,0 +1,38 @@
+# The learner every token_recurrent cell installs at L2_partial_observability: a recurrent brain
+# needs sequential replay. Values copied from
+# configs/test/bac_remediation/recurrent/levels/L2_partial_observability/learner.yaml, the
+# repository's recurrent L2 learner.
+learner:
+  algorithm:
+    type: dqn
+    gamma: 0.99
+    double: true
+    target_sync_updates: 1000
+  optimizer:
+    type: adam
+    learning_rate: 0.0001
+    weight_decay: 0.0
+    schedule:
+      type: constant
+    adam_beta1: 0.9
+    adam_beta2: 0.999
+    adam_eps: 1.0e-08
+  loss:
+    type: smooth_l1
+  replay:
+    type: sequential_uniform
+    sequence_mode: fixed_full
+    retention_mode: whole_episode
+    sequence_objective: window_mean
+    capacity: 100000
+    batch_size: 256
+    min_size: 1000
+  update:
+    train_frequency: 4
+    max_grad_norm: 10.0
+    sequence_length: 8
+  behaviour:
+    type: epsilon_greedy
+    start: 1.0
+    end: 0.01
+    decay: 0.995

@@ -1,0 +1,29 @@
+affordances:
+  version: '1.0'
+  traits:
+    restful: [BED, FOOD]
+  affordances:
+  - name: BED
+    interaction_type: instant
+    available_when: "true"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: energy
+        value: energy + 0.1
+      - modify: health
+        value: health + 0.0
+      per_tick: []
+      on_completion: []
+  - name: FOOD
+    interaction_type: instant
+    available_when: "true"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: energy
+        value: energy + 0.2
+      - modify: health
+        value: health + 0.0
+      per_tick: []
+      on_completion: []

@@ -66,3 +66,8 @@ TensorBoard HParams have their own application `schema_version`
 (`HPARAMS_SCHEMA_VERSION` in `src/townlet/demo/effective_telemetry.py`) and
 include the resume-gated family hashes. An optional family that was not
 declared is stamped as `absent`.
+
+A run records what its level's brain cannot bind, the `degraded:` lines `compile` prints: as the
+database's `system_state` key `binding_degradations` (a JSON list, `[]` when nothing), as the
+TensorBoard text `Training/Degraded` (only when there is a line), and in every checkpoint. The
+checkpoint's copy is a record, never compared: a resume recomputes the lines from the level.

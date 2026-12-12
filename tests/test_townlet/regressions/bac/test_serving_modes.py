@@ -9,7 +9,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.run_identity import read_training_run
@@ -38,11 +38,7 @@ def _pack(tmp_path, family, mode, items):
     config["curriculum"]["episode"]["time_limit"] = 2
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="intrinsic", policy_mode=mode)
     write_level_documents(level_dir, config)
-    bars = pack / "levels" / LEVEL / "bars.yaml"
-    spec = yaml.safe_load(bars.read_text())
-    for meter in spec["bars"]["meters"]:
-        meter["bounds"].update(lethal_min=False, lethal_max=False)
-    bars.write_text(yaml.safe_dump(spec))
+    drop_lethal_terminals(pack / "levels" / LEVEL)
     if items:
         item_source = PACKS.parent / "items_smoke"
         item_config = yaml.safe_load((item_source / "items.yaml").read_text())

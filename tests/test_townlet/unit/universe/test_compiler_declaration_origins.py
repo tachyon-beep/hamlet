@@ -20,7 +20,7 @@ def relocated_pack(tmp_path: Path) -> Path:
     for original, relocated in (
         ("experiment.yaml", "definitions/project.yml"),
         ("levels/L0_test/curriculum.yaml", "levels/L0_test/scene/timing.yml"),
-        ("levels/L0_test/bars.yaml", "levels/L0_test/mechanics/resources.yml"),
+        ("levels/L0_test/rules.yaml", "levels/L0_test/mechanics/resources.yml"),
         ("levels/L0_test/affordances.yaml", "levels/L0_test/mechanics/opportunities.yml"),
     ):
         target = pack / relocated

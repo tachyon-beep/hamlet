@@ -43,7 +43,7 @@ Other dated architecture descriptions below are not a current symbol inventory.
   `brain_hash`, not as an artifact of its own (`BAC.md` §2.4).
 
 `compile()` requires an explicit `primary_level`; implicit selection raises. `CompiledUniverse`
-is single-level by construction — `get_level` / `to_level` / `all_levels` navigate; there is no
+is single-level by construction — `get_level` / `all_levels` navigate; there is no
 `.levels` mapping.
 
 ---
@@ -58,8 +58,8 @@ metadata → emit/cache. (An optimization stage that pre-computed cascade/modula
 | 1. **Parse** | Discover registered wrappers, merge declarations with provenance, then validate all strict DTOs | `declarations.py`, `loaders/preflight.py`, `raw_configs_v21.py` |
 | 2. **Symbol table** | Register variables (meters included), actions, affordances and items; fail fast on duplicates | `symbol_table.py` |
 | 3. **Resolve** | Walk every cross-file reference (affordance effects, action costs, training overrides) emitting UAC error codes | `validation/references.py` |
-| 4. **Cross-validate** | Safety limits, semantic checks, spatial feasibility (grid capacity), cascade cycles, temporal rules, substrate/action alignment, capability semantics | `validation/limits.py`, `validation/semantics.py`, `validation/feasibility.py` |
-| 5. **Metadata & token spec** | *Shared* (source stage 6): compile the `variables` declaration into the internal global/agent/item profiles, check item-profile bindings, collect history requirements, build the one command-pipeline namespace (`vfs/namespace.py`) and expression sources, compile the effects catalog, and check every level's affordance and item interaction pipelines. *Per level* (source stage 7): action-space metadata, meter and affordance metadata, item spawn predicates, the registry roster, the compiled `TokenSpec` (exposure, capacity and identity refusals), the VTC transition schedule, and the hashes over them (`token_type_schema_hash`, `layout_hash`, `observation_schema_hash` over the `TokenSpec`, `variable_schema_hash`, `action_schema_hash`, `transition_graph_hash`, `expression_schema_hash`, `vfs_hash`). There is no observation spec, activity mask or per-field UUID (deleted at the token cut) | `compilers/vfs.py`, `compilers/observation.py`, `compilers/metadata.py`, `compilers/effects.py`, `compilers/actions.py`, `universe/dto/token_spec.py`, `vfs/transition_schedule.py` |
+| 4. **Cross-validate** | Safety limits, semantic checks, spatial feasibility (grid capacity), effect spawn cycles, temporal rules, substrate/action alignment, capability semantics | `validation/limits.py`, `validation/semantics.py`, `validation/spawn_cycles.py` |
+| 5. **Metadata & token spec** | *Shared* (source stage 6): compile the `variables` declaration into the internal global/agent/item profiles, check item-profile bindings, collect history requirements, build the one command-pipeline namespace (`vfs/namespace.py`) and expression sources, compile the effects catalog, and check every level's affordance and item interaction pipelines. *Per level* (source stage 7): action-space metadata, affordance metadata, item spawn predicates, the registry roster, the compiled `TokenSpec` (exposure, capacity and identity refusals), the VTC transition schedule, and the hashes over them (`token_type_schema_hash`, `layout_hash`, `observation_schema_hash` over the `TokenSpec`, `variable_schema_hash`, `action_schema_hash`, `transition_graph_hash`, `expression_schema_hash`, `vfs_hash`). There is no observation spec, activity mask or per-field UUID (deleted at the token cut) | `compilers/vfs.py`, `compilers/observation.py`, `compilers/metadata.py`, `compilers/effects.py`, `compilers/actions.py`, `universe/dto/token_spec.py`, `vfs/transition_schedule.py` |
 | 6. **Emit / cache** | Construct `CompiledUniverse`, encode registered DTOs and compiled products, then cache via MessagePack | `compiler.py:_stage_8_emit_artifact` |
 
 ⚠ **The stage numbering in the source does not map one-to-one onto that table.** The source
@@ -100,10 +100,11 @@ move. `metadata.provenance_id` additionally binds the pack path and toolchain (�
   strict config shapes remain the content vocabulary; transport names do not select loaders.
 - **`UniverseSymbolTable`** (`symbol_table.py`) — the central registry for stages 2→4.
 - **`CompiledUniverse`** (`compiled.py`) — frozen dataclass with DTO copies, each level's
-  `token_spec` (`ObservationActivity` and the observation spec were deleted at the token cut), rich metadata, and the seventeen declared `*_hash`
-  fields. Navigation: `all_levels` (a dict field, not a method), `get_level`, `to_level`.
-  Instantiation: `create_environment(num_agents=…, level_name=…, device=…)` — all three
-  keyword-only and all three required, delegating to `VectorizedHamletEnv.from_universe`.
+  `token_spec` (`ObservationActivity` and the observation spec were deleted at the token cut), rich metadata, and the family hash fields
+  `universe/families.py` declares. Navigation: `all_levels` (a dict field, not a method), `get_level`.
+  Instantiation: `VectorizedHamletEnv.from_universe(universe, level_name=…, num_agents=…,
+  device=…, world_roster=…, lane_world_ids=…, training_seed=…)`, every argument after the
+  universe keyword-only and required.
   Persistence: `save_to_cache` / `load_from_cache`.
   ⚠ The archived guide's `to_runtime()` and `check_checkpoint_compatibility()` **do not exist**
   (zero hits in `src/`, verified 2026-08-24). Checkpoint identity is enforced by
@@ -143,9 +144,8 @@ Representative, grouped by what they catch:
 | area | codes |
 | --- | --- |
 | declaration discovery / loading | Required-family, unknown/ambiguous document, duplicate identity, misplaced scope, escaping symlink, YAML syntax and typed-load diagnostics; see `error_codes.py` for the live codes |
-| reference resolution | `UAC-RES-VFS`, `UAC-RES-CASCADE`, `UAC-RES-ITEM`, `DAC-REF-001` … `DAC-REF-021` |
+| reference resolution | `UAC-RES-ITEM`, `DAC-REF-001` … `DAC-REF-021` |
 | vocabulary agreement | `METER_VOCAB_MISMATCH`, `METER-VARIABLE`, `AFFORDANCE_VOCAB_MISMATCH`, `ENABLED_AFFORDANCES_INVALID`, `VARIABLE-AFFORDANCE-INITIAL` |
-| affordances & cascades | `AFFORDANCE_INVALID_METER`, `AFFORDANCE_OPENING_HOURS_MISSING`, `CASCADE_CYCLE`, `MODULATION_INVALID_REFERENCE` |
 | required declarations | `LEVEL_DRIVE_MISSING`, `LEVEL_DRIVE_EXTRINSIC_MISSING`, `LEVEL_DRIVE_INTRINSIC_MISSING` |
 | arena / substrate / temporal | `EXPRESSION-POSITION-ASPATIAL` (a position function on an aspatial substrate), `ARENA_INVALID`, `ARENA_PLACEMENT_ROSTER`, `ARENA_PLACEMENT_MODE`, `AFFORDANCE-POSITION-SUBSTRATE`, `SUBSTRATE_ACTION_INCOMPATIBLE`, `TEMPORAL_DAY_LENGTH_MISSING`, `MULTI_TICK_REQUIRES_TEMPORAL` |
 | safety limits | `CONFIG_LIMIT_EXCEEDED`, `GRID_SIZE_LIMIT_EXCEEDED`, `GRID_CAPACITY_EXCEEDED`, `ITEM_TYPES_LIMIT_EXCEEDED` |
@@ -236,6 +236,8 @@ compilation instead of merely logging a warning.
 
 ```python
 from pathlib import Path
+from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
 compiled = UniverseCompiler().compile(
@@ -243,10 +245,15 @@ compiled = UniverseCompiler().compile(
     primary_level="L1_full_observability",
 )
 
-env = compiled.create_environment(          # every argument keyword-only and required
-    num_agents=4,
+worlds = ("w0", "w1", "w2", "w3")
+env = VectorizedHamletEnv.from_universe(    # every argument after the universe is keyword-only and required
+    compiled,
     level_name="L1_full_observability",
+    num_agents=len(worlds),
     device="cpu",                           # no default device; omitting it raises
+    world_roster=WorldRosterDeclaration(worlds),
+    lane_world_ids=worlds,
+    training_seed=42,
 )
 
 spec = compiled.get_level("L1_full_observability").token_spec
@@ -339,7 +346,7 @@ authored origins for diagnostics and contributes the same level hash at either s
 inside a level.
 
 Singleton identity is `(scope, family)`; catalog entries use declared
-identifiers qualified by family/profile, and cascades use ordered source/target pairs. Equal
+identifiers qualified by family/profile; a rule is keyed by its `id`. Equal
 duplicates still fail, naming both `file:line` origins. Pack defaults are always singletons,
 even when the corresponding level family admits catalog fragments. Repeated structural catalog headers must
 agree. Item appearance remains a singleton declaration per scope; within it each rule is identified by its

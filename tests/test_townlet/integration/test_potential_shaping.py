@@ -1,13 +1,13 @@
 """Authored potential-based shaping (``kind: potential``): telescoping, gamma binding, entry and successor.
 
 A potential term pays ``gamma * Phi(s') - Phi(s)`` on every transition of a world live on entry,
-with ``Phi(s') := 0`` on the transition any terminal ends, a lowered lethal included, and the
+with ``Phi(s') := 0`` on the transition any terminal ends, a lethal one included, and the
 real ``Phi(s')`` on a time-limit truncation, which the learner bootstraps through. ``gamma`` is the
 level learner's ``learner.algorithm.gamma``; the drive never names it. Phi(s) is evaluated at
 step entry over the committed state and Phi(s') at the reward point, so nothing is stored.
 
 - Telescoping: ``configs/test/drive_recipes`` level ``L1_potential`` (Phi = -distance to EAT) in
-  a copy whose episodes end at an authored terminal away from EAT, at a lowered lethal, or at
+  a copy whose episodes end at an authored terminal away from EAT, at a lethal terminal, or at
   the time limit.
 - Gamma: the same drive under two learners.
 - Entry equals successor and truncation storage: a copy of ``configs/test/terminal_goal`` whose
@@ -65,12 +65,18 @@ def _recipe_pack(root: Path, ending: str) -> CompiledUniverse:
     pack = _copy(RECIPES, root)
     level = pack / "levels" / RECIPE_LEVEL
     if ending == "lethal":
-        # Energy 0.1 depleting 0.02 a tick, declared lethal: the lowered terminal ends the world.
-        def lethal(bars: dict) -> None:
-            energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
-            energy["bounds"]["lethal_min"] = True
-
-        _edit(level / "bars.yaml", lethal)
+        # Energy 0.1 depleting 0.02 a tick under its rule; the lethal terminal, authored first with
+        # its 0.0 term as a pack writes a lethal bound, ends the world.
+        _edit(
+            level / "terminals.yaml",
+            lambda t: t["terminals"]["conditions"].insert(0, {"id": "energy_lethal_min", "when": "energy <= 0.0", "outcome": "failure"}),
+        )
+        _edit(
+            level / "drive.yaml",
+            lambda d: d["drive"]["extrinsic"].append(
+                {"id": "energy_lethal_min_pay", "kind": "terminal", "terminal": "energy_lethal_min", "when": "true", "value": "0.0"}
+            ),
+        )
         edit_meter_variable(pack, "energy", initial_value=0.1)
     return _compile(pack, RECIPE_LEVEL)
 
@@ -111,7 +117,7 @@ def test_shaping_return_telescopes(tmp_path, ending):
     level = universe.get_level(RECIPE_LEVEL)
     gamma = level.learner.algorithm.gamma
     horizon = level.curriculum.curriculum.episode.time_limit
-    lethal_ids = {entry["id"] for entry in level.terminal_program.to_plain() if entry["origin"] == "lowered"}
+    lethal_ids = {"energy_lethal_min"}
     terminal_ids = [entry["id"] for entry in level.terminal_program.to_plain()]
     env, step = start_vector_action_episode(universe, level=RECIPE_LEVEL, worlds=("a", "b", "c"))
     rng = random.Random(7)
@@ -186,9 +192,10 @@ def test_shaping_follows_the_level_learner_gamma(tmp_path):
 
 # -- the real population loop --------------------------------------------------------------
 # terminal_goal with Phi = fuel + 0.5 * progress (``progress`` is a registry variable that
-# ADVANCE raises; fuel depletes 1 a tick from 4). The episode is three ticks; fuel is lethal and
-# EMPTY drains it, so a world can end at the goal (ADVANCE x3), at the lethal bound (EMPTY) or
-# at the time limit. The drive pays the goal and Phi, nothing else.
+# ADVANCE raises; fuel depletes 1 a tick from 4). The episode is three ticks; the lethal terminal
+# ``fuel_lethal_min`` ends a world at fuel 0 and EMPTY drains it, so a world can end at the goal
+# (ADVANCE x3), at the lethal bound (EMPTY) or at the time limit. The drive pays the goal, the
+# lethal terminal's 0.0 and Phi, nothing else.
 
 PHI = "fuel + 0.5 * progress"
 
@@ -199,12 +206,16 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
     _edit(
         level / "drive.yaml",
         lambda drive: drive["drive"].update(
-            extrinsic=[term for term in drive["drive"]["extrinsic"] if term.get("terminal") == "goal"],
+            extrinsic=[term for term in drive["drive"]["extrinsic"] if term.get("terminal") == "goal"]
+            + [{"id": "fuel_lethal_min_pay", "kind": "terminal", "terminal": "fuel_lethal_min", "when": "true", "value": "0.0"}],
             shaping=[{"id": "phi", "kind": "potential", "value": phi}],
         ),
     )
-    _edit(level / "terminals.yaml", lambda terminals: terminals["terminals"].update(conditions=terminals["terminals"]["conditions"][:1]))
-    _edit(level / "bars.yaml", lambda bars: bars["bars"]["meters"][0]["bounds"].update(lethal_min=True))
+    lethal = {"id": "fuel_lethal_min", "when": "fuel <= 0.0", "outcome": "failure"}
+    _edit(
+        level / "terminals.yaml",
+        lambda terminals: terminals["terminals"].update(conditions=[lethal, terminals["terminals"]["conditions"][0]]),
+    )
     _edit(level / "curriculum.yaml", lambda curriculum: curriculum["curriculum"]["episode"].update(time_limit=3))
     _edit(level / "curriculum.yaml", lambda curriculum: curriculum["curriculum"]["enabled_actions"]["custom"].append("EMPTY"))
     empty = {
@@ -223,6 +234,7 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
                 "telemetry_label": "empty",
             }
         ],
+        "commands": [],
     }
     _edit(pack / "actions.yaml", lambda actions: actions["actions"]["custom_actions"].append(empty))
     return pack
@@ -230,7 +242,7 @@ def _goal_pack(root: Path, phi: str = PHI) -> Path:
 
 def _phi_goal(env) -> torch.Tensor:
     """Phi over the env's current state, read independently, with the evaluator's float32 operations."""
-    fuel = env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].clone()
+    fuel = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["fuel"]].clone()
     progress = env.vfs_registry.get("progress", reader="engine").clone()
     return fuel + torch.tensor(0.5).reshape(1) * progress
 
@@ -305,13 +317,13 @@ def test_entry_potential_equals_the_previous_successor_under_the_population_loop
                 within += int(rows.sum())
             winners = state.info["terminal"]
             for world in torch.nonzero(active & (winners >= 0)).flatten().tolist():
-                ended[world] = env.level.terminal_program.to_plain()[int(winners[world])]["origin"]
+                ended[world] = env.level.terminal_program.to_plain()[int(winners[world])]["id"]
             paid = state.info["reward_components"]["shaping"]
             expected = torch.where(active, gamma * torch.where(winners >= 0, 0.0, successor) - entry, 0.0)
             assert torch.equal(paid, expected.double())
             previous = (successor, active)
         endings.append(ended)
-    assert endings == [["authored", "truncated"], ["lowered", "truncated"], ["truncated", "lowered"]]
+    assert endings == [["goal", "truncated"], ["fuel_lethal_min", "truncated"], ["truncated", "fuel_lethal_min"]]
     assert boundaries == 2 and within > 0
 
 
@@ -336,7 +348,7 @@ def test_a_truncated_transition_is_stored_live_with_the_real_successor_potential
     assert phi_cut.item() == 1.5  # fuel 1, progress 1: Phi(s_T) is not 0
     assert replay.rewards[cut_row] == gamma * phi_cut - entry[1]
     assert replay.rewards[cut_row] != -entry[1]  # what a terminal would pay
-    fuel = env.vfs_registry.agent_state()[0, env.meter_name_to_index["fuel"]]
+    fuel = env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["fuel"]]
     assert replay.rewards[goal_row] == (1.0 + 0.25 * fuel) + (-entry[0])
 
 
@@ -351,12 +363,12 @@ def test_a_potential_undefined_at_the_terminal_state_pays_minus_its_entry(tmp_pa
     parent = start_pack_parent(_goal_pack(tmp_path, phi="log(fuel)"), tmp_path / "run", GOAL_LEVEL, ("zero", "one"))
     env = parent.env
     gamma = env.level.reward_program.gamma
-    fuel = env.meter_name_to_index["fuel"]
+    fuel = env.vfs_registry.agent_state_columns["fuel"]
     entry = torch.log(env.vfs_registry.agent_state()[:, fuel].clone())
     assert torch.isfinite(entry).all()
     state = step_named_actions(parent, ("EMPTY", "ADVANCE"))
     winners = state.info["terminal"]
-    assert int(winners[0]) >= 0 and env.level.terminal_program.to_plain()[int(winners[0])]["origin"] == "lowered"
+    assert int(winners[0]) >= 0 and env.level.terminal_program.to_plain()[int(winners[0])]["id"] == "fuel_lethal_min"
     assert int(winners[1]) < 0
     assert env.vfs_registry.agent_state()[0, fuel].item() == 0.0
     successor = torch.log(env.vfs_registry.agent_state()[1, fuel])

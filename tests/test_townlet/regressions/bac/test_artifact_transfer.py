@@ -1,6 +1,7 @@
 """T30 exercises the current trusted checkpoint producer and compiled transfer identities."""
 
 import copy
+import re
 from pathlib import Path
 from shutil import copytree, ignore_patterns
 
@@ -11,6 +12,7 @@ import yaml
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.config_builder import mutate_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
+from townlet.agent.networks import TokenSetEncoder
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.runner import DemoRunner
@@ -26,13 +28,13 @@ PACK = Path("configs/test/token_transfer_a")
 LEVEL = "L0_transfer"
 
 
-def _run(pack, output, *, ticks=1, episodes=1):
+def _run(pack, output, *, ticks=1, episodes=1, level=LEVEL):
     runner = DemoRunner(
         pack,
         output / "run.db",
         output / "checkpoints",
         world_roster=WorldRosterDeclaration(("receiver-world",)),
-        level_name=LEVEL,
+        level_name=level,
         max_environment_steps=ticks,
         max_episodes=episodes,
     )
@@ -123,11 +125,11 @@ def test_compatible_roster_change(donor, tmp_path, reverse):
     source, receiver = (peer, donor[0]) if reverse else (donor, other)
     net = receiver.population.q_network
     artifact = _artifact(source)
-    with pytest.raises(ValueError, match="complete parameter match"):
+    with pytest.raises(ValueError, match=r"complete parameter match.*encoders\.structure\."):
         prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
     stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
     assert not stage.parameters.is_clean
-    assert (stage.parameters.cold_started_types if reverse else stage.parameters.dropped_types) == ("variable_element",)
+    assert (stage.parameters.cold_started_types if reverse else stage.parameters.dropped_types) == ("structure",)
     assert all(h.disposition == "matched" for h in stage.heads)
     assert stage.target.execution != artifact.identity.execution or stage.target.roster != artifact.identity.roster
     chosen = dict(stage.online.named_parameters())
@@ -148,19 +150,29 @@ def test_live_partial_roster_and_target_context(donor, tmp_path, reverse):
     pop = runner.population
     before = _snapshot(pop)
     artifact = _artifact(donor)
-    with pytest.raises(ValueError, match="complete parameter match"):
+    with pytest.raises(ValueError, match=r"complete parameter match.*encoders\.structure\."):
         transfer_artifact(pop, artifact, parameter_policy="strict_complete", state_policy="fresh_target")
     assert pop._same_replay_state(before, _snapshot(pop))
     report = transfer_artifact(pop, artifact, parameter_policy="partial", state_policy="retain_compatible")
     assert not report.parameters.is_clean
-    assert (report.parameters.cold_started_types if reverse else report.parameters.dropped_types) == ("variable_element",)
+    assert (report.parameters.cold_started_types if reverse else report.parameters.dropped_types) == ("structure",)
+    donor_parameters = dict(donor[0].population.q_network.named_parameters())
+    donor_keys, target_keys = dict(report.source.identity_keys), dict(report.target.identity_keys)
+    assert report.parameters.keyed_parameters
     for name, value in pop.q_network.named_parameters():
-        expected = (
-            dict(donor[0].population.q_network.named_parameters())
-            if name in report.parameters.loaded_parameters
-            else before["checkpoint"]["q_network"]
-        )
-        assert torch.equal(value, expected[name])
+        if name in report.parameters.keyed_parameters:
+            # A learned slot table written by key: each row is the donor's row of the same
+            # declaration, or the receiver's own row where the donor declares none.
+            type_name = name.removeprefix("encoder.slot_embeddings.")
+            own = before["checkpoint"]["q_network"][name]
+            rows = [
+                donor_parameters[name][donor_keys[type_name].index(key)] if key in donor_keys[type_name] else own[row]
+                for row, key in enumerate(target_keys[type_name])
+            ]
+            assert torch.equal(value, torch.stack(rows))
+        else:
+            expected = donor_parameters if name in report.parameters.loaded_parameters else before["checkpoint"]["q_network"]
+            assert torch.equal(value, expected[name])
         assert torch.equal(value, dict(pop.target_network.named_parameters())[name])
     for key, network in (("online_buffers", pop.q_network), ("target_buffers", pop.target_network)):
         assert pop._same_replay_state(before[key], dict(network.named_buffers()))
@@ -170,7 +182,7 @@ def test_live_partial_roster_and_target_context(donor, tmp_path, reverse):
 def test_late_missing_parameters_report_target_retained_values(tmp_path, monkeypatch):
     from townlet.population.vectorized import VectorizedPopulation
 
-    missing = ("encoder.encoders.meter.bias", "q_head.3.bias")
+    missing = ("encoder.encoders.variable_element.2.bias", "q_head.3.bias")
     original = VectorizedPopulation.capture_native_checkpoint_data
 
     def omit(population, *, mode):
@@ -210,7 +222,7 @@ def test_late_missing_parameters_report_target_retained_values(tmp_path, monkeyp
         prepare_transfer(artifact, runner.compiled, target, parameter_policy="strict_complete")
     assert all(torch.all(p == 27) for p in target.parameters())
     stage = prepare_transfer(artifact, runner.compiled, target, parameter_policy="partial")
-    assert stage.parameters.partial_types == ("meter",)
+    assert stage.parameters.partial_types == ("variable_element",)
     assert stage.parameters.missing_parameters == stage.parameters.cold_started_parameters == missing
     assert not stage.parameters.is_clean
     for k, p in stage.online.named_parameters():
@@ -226,6 +238,10 @@ def test_selected_encoder_and_recurrent_family(donor, tmp_path, family, mode):
 
     def configure(brain):
         brain["brain"]["encoder"]["row_encoder"] = {"mode": mode, **({"hidden_width": 12} if mode == "interaction_mlp" else {})}
+        if mode == "linear":
+            # A linear row encoder under mean reads a learned slot embedding only as presence, and
+            # every slot here is always present: the compiler refuses `learned` as inert.
+            brain["brain"]["encoder"]["slot_identity"] = "none"
         if family == "recurrent":
             brain["brain"]["memory"] = {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0}
 
@@ -534,7 +550,21 @@ def test_live_recurrent_adaptive_provider_transfer(tmp_path, scope, state):
     _next_receiving_step(receiver)
 
 
-def test_learned_slot_embeddings_transfer_only_between_identical_slot_bindings(donor, tmp_path):
+def _random_identities(patch) -> None:
+    """Build every token-set encoder with random slot tables and trait vectors (seeded by shape)."""
+    original = TokenSetEncoder.__init__
+
+    def build(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        with torch.no_grad():
+            for name, parameter in self.named_parameters():
+                if name.startswith(("slot_embeddings.", "trait_embeddings.")):
+                    parameter.normal_(generator=torch.Generator().manual_seed(len(name) + parameter.numel()))
+
+    patch.setattr(TokenSetEncoder, "__init__", build)
+
+
+def test_learned_slot_embeddings_carry_by_declaration(donor, tmp_path, monkeypatch):
     def learned(brain):
         brain["brain"]["encoder"].update(slot_identity="learned", row_encoder={"mode": "interaction_mlp", "hidden_width": 12})
 
@@ -542,29 +572,40 @@ def test_learned_slot_embeddings_transfer_only_between_identical_slot_bindings(d
     for name in ("token_transfer_a", "token_transfer_c"):
         packs[name] = copytree(PACK.with_name(name), tmp_path / name / "pack", ignore=ignore_patterns(".compiled"))
         _change_yaml(packs[name] / "brain.yaml", learned)
-    source = _run(packs["token_transfer_a"], tmp_path / "token_transfer_a")
+    # One tick trains nothing, so the source's tables would stay zero and every row would equal
+    # every other: give the source run distinct rows, so a row landing on its key is observable.
+    with monkeypatch.context() as patch:
+        _random_identities(patch)
+        source = _run(packs["token_transfer_a"], tmp_path / "token_transfer_a")
     (path,) = (tmp_path / "token_transfer_a" / "checkpoints").rglob("*.pt")
     artifact = _artifact((source, path, read_training_run(source.db_path).run_id))
     source_parameters = dict(source.population.q_network.named_parameters())
     assert any(key.startswith("encoder.slot_embeddings.") for key in source_parameters)
 
-    # Another universe binds its slots to other declarations: strict refuses, partial cold-starts them.
+    # Another universe binds other slots: each row the receiver shares a declaration for is the
+    # source's row of that declaration, and what only the source declares is dropped.
     receiver = _run(packs["token_transfer_c"], tmp_path / "token_transfer_c")
     net = receiver.population.q_network
     assert artifact.identity.layout_hash != TransferIdentity.from_universe(receiver.compiled).layout_hash
-    with pytest.raises(ValueError, match=r"slot embeddings .* do not transfer; per-type weights do"):
+    with pytest.raises(
+        ValueError, match=re.escape("different `variable_element` identities. Only in the source: ['threat_level']. Only in the target: []")
+    ):
         prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
     stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
-    target_slots = {key for key in dict(net.named_parameters()) if key.startswith("encoder.slot_embeddings.")}
-    source_slots = {key for key in source_parameters if key.startswith("encoder.slot_embeddings.")}
-    assert target_slots and target_slots <= set(stage.parameters.cold_started_parameters)
-    assert source_slots <= set(stage.parameters.dropped_parameters)
-    assert not (target_slots | source_slots) & set(stage.parameters.loaded_parameters)
+    assert stage.parameters.carried_keys["variable_element"] == ("energy", "health")
+    assert stage.parameters.dropped_keys["variable_element"] == ("threat_level",)
+    assert "encoder.slot_embeddings.structure" in stage.parameters.dropped_parameters
     staged = dict(stage.online.named_parameters())
-    assert all(torch.equal(staged[key], dict(net.named_parameters())[key]) for key in target_slots)
-    assert "encoder.encoders.meter.0.weight" in stage.parameters.loaded_parameters
+    assert torch.count_nonzero(source_parameters["encoder.slot_embeddings.variable_element"]) > 0
+    source_keys = dict(artifact.identity.identity_keys)["variable_element"]
+    target_keys = dict(stage.target.identity_keys)["variable_element"]
+    for row, key in enumerate(target_keys):
+        source_row = source_parameters["encoder.slot_embeddings.variable_element"][source_keys.index(key)]
+        assert torch.equal(staged["encoder.slot_embeddings.variable_element"][row], source_row), key.label
+    assert "encoder.encoders.variable_element.0.weight" in stage.parameters.loaded_parameters
+    source_slots = {key for key in source_parameters if key.startswith("encoder.slot_embeddings.")}
 
-    # The same slot bindings: the slot embeddings are ordinary parameters and transfer strictly.
+    # The same universe: every key is carried, so strict transfer accepts.
     target = copy.deepcopy(source.population.q_network)
     with torch.no_grad():
         for parameter in target.parameters():
@@ -576,3 +617,55 @@ def test_learned_slot_embeddings_transfer_only_between_identical_slot_bindings(d
     # A `none` brain never receives a `learned` checkpoint.
     with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
         prepare_transfer(artifact, donor[0].compiled, donor[0].population.q_network, parameter_policy="partial")
+
+
+def test_traits_and_the_effect_table_carry_through_prepare_transfer(tmp_path, monkeypatch):
+    """A ship with fuel and hull to a ship with fuel, reserve_fuel and armor, all in the same two
+    roles: fuel's row carries by id, every trait vector by name, and the effect table whole."""
+    roles = Path("configs/test")
+    source_pack = copytree(roles / "trait_roles_a", tmp_path / "a" / "pack", ignore=ignore_patterns(".compiled"))
+    target_pack = copytree(roles / "trait_roles_b", tmp_path / "b" / "pack", ignore=ignore_patterns(".compiled"))
+    with monkeypatch.context() as patch:
+        _random_identities(patch)
+        source = _run(source_pack, tmp_path / "a", level="L0_learned")
+    (path,) = (tmp_path / "a" / "checkpoints").rglob("*.pt")
+    artifact = _artifact((source, path, read_training_run(source.db_path).run_id))
+    receiver = _run(target_pack, tmp_path / "b", level="L0_learned")
+    net = receiver.population.q_network
+    source_parameters = dict(source.population.q_network.named_parameters())
+
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            "The source and target declare different `variable_element` identities. Only in the source: ['hull']. "
+            "Only in the target: ['armor', 'reserve_fuel']. Traits only in the source: []. Only in the target: []. "
+            "Learned identity is carried by declaration id and traits by name."
+        ),
+    ):
+        prepare_transfer(artifact, receiver.compiled, net, parameter_policy="strict_complete")
+    stage = prepare_transfer(artifact, receiver.compiled, net, parameter_policy="partial")
+
+    report = stage.parameters
+    assert {t: names for t, names in report.cold_keys.items() if names} == {"variable_element": ("armor", "reserve_fuel")}
+    assert {t: names for t, names in report.dropped_keys.items() if names} == {"variable_element": ("hull",)}
+    assert dict(report.carried_traits) == {
+        "affordance": ("repairs",),
+        "effect": ("protective",),
+        "variable_element": ("burned_by_moving", "lost_to_hazards"),
+    }
+    assert not any(report.cold_traits.values()) and not any(report.dropped_traits.values())
+    staged = dict(stage.online.named_parameters())
+    for name, value in source_parameters.items():
+        if name.startswith("encoder.trait_embeddings."):
+            assert torch.count_nonzero(value) > 0 and torch.equal(staged[name], value), name
+    assert torch.count_nonzero(source_parameters["encoder.slot_embeddings.effect"]) > 0
+    assert "encoder.slot_embeddings.effect" in report.loaded_parameters
+    assert torch.equal(staged["encoder.slot_embeddings.effect"], source_parameters["encoder.slot_embeddings.effect"])
+    source_keys, target_keys = dict(artifact.identity.identity_keys), dict(stage.target.identity_keys)
+    table = staged["encoder.slot_embeddings.variable_element"]
+    for row, key in enumerate(target_keys["variable_element"]):
+        if key.label == "fuel":
+            source_row = source_keys["variable_element"].index(key)
+            assert torch.equal(table[row], source_parameters["encoder.slot_embeddings.variable_element"][source_row])
+        else:
+            assert torch.count_nonzero(table[row]) == 0, key.label

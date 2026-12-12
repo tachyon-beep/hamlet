@@ -27,7 +27,7 @@ from townlet.config.exploration_policy import build_exploration, resolve_explora
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.curriculum.factory import build_curriculum
 from townlet.environment.reward_ledger import derive_composition
-from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.training.clock_ledger import ClockLedger, PreparedVectorStep
 from townlet.training.episode import EpisodeCompletion, LaneOutcome, freeze_lane_outcome
@@ -86,7 +86,8 @@ class ComponentPopulation:
         self.device = torch.device("cpu")
         selected = compiled.get_level(compiled.metadata.primary_level)
         learner = selected.learner
-        self.env = compiled.create_environment(
+        self.env = VectorizedHamletEnv.from_universe(
+            compiled,
             num_agents=len(IDS),
             level_name=compiled.metadata.primary_level,
             device=self.device,
@@ -499,14 +500,14 @@ def test_validator_accepts_later_genuine_active_lane_terminal(compiled: Any, mon
     rig = ComponentPopulation(compiled)
     rig.publish(prepare(rig))
     rig.activate()
-    depletion = type(rig.env)._apply_vtc_passive_depletion
+    depletion = type(rig.env)._run_tick_phase
 
     def deplete(env: Any, *args: Any, **kwargs: Any) -> None:
         # A's declared terminal condition fires inside its first eligible transition, not before it.
         depletion(env, *args, **kwargs)
         env.vfs_registry.agent_state()[0].zero_()
 
-    monkeypatch.setattr(type(rig.env), "_apply_vtc_passive_depletion", deplete)
+    monkeypatch.setattr(type(rig.env), "_run_tick_phase", deplete)
     _, _, dones, info, _ = rig.step()
     equal(dones, torch.tensor([True, True]))
     equal(info["newly_terminal"], torch.tensor([True, False]))

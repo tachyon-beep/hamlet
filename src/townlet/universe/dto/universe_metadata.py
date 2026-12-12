@@ -26,13 +26,8 @@ class UniverseMetadata:
     substrate_type: str
     position_dim: int
 
-    # Meter metadata (required)
-    meter_count: int
     ticks_per_day: int
 
-    # Optional meter metadata
-    meter_names: tuple[str, ...] = field(default_factory=tuple)
-    meter_name_to_index: Mapping[str, int] = field(default_factory=dict)
     # Affordance metadata
     affordance_count: int = 0
     affordance_ids: tuple[str, ...] = field(default_factory=tuple)
@@ -59,12 +54,6 @@ class UniverseMetadata:
     pydantic_version: str = ""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "meter_names", tuple(self.meter_names))
-        object.__setattr__(
-            self,
-            "meter_name_to_index",
-            MappingProxyType(dict(self.meter_name_to_index)),
-        )
         object.__setattr__(self, "affordance_ids", tuple(self.affordance_ids))
         object.__setattr__(
             self,

@@ -7,7 +7,6 @@ Architecture:
 - Training runs in background thread
 - The viewer is an InferenceSession: a spawned child owns the policy, viewer worlds and
   RNG and serves the public websocket
-- Frontend runs as subprocess (npm run dev)
 
 Author: Hamlet Project
 Date: November 2, 2025
@@ -44,12 +43,11 @@ logger = logging.getLogger(__name__)
 
 class UnifiedServer:
     """
-    Orchestrates training, inference, and frontend for unified demo experience.
+    Orchestrates training and inference for the unified demo; the frontend runs separately.
 
     Components:
     1. Training Thread: Runs DemoRunner in background
     2. Inference Session: a spawned child owning LiveInferenceServer (FastAPI WebSocket)
-    3. Frontend Subprocess: Runs Vue dev server (npm run dev)
 
     All components coordinate for graceful shutdown on SIGINT/SIGTERM.
     """
@@ -167,7 +165,7 @@ class UnifiedServer:
         Start all components and block until shutdown.
 
         This is the main entry point called from run_demo.py.
-        It starts training, inference, and frontend, then blocks
+        It starts training and inference (the frontend is started by hand), then blocks
         until a shutdown signal is received.
         """
         self._install_resolved_launch(resolve_launch(self.config_dir, level_name=self.level_name))
@@ -317,8 +315,7 @@ class UnifiedServer:
         1. Set shutdown flag
         2. Stop training thread (finish current episode)
         3. Stop inference server
-        4. Stop frontend subprocess
-        5. Wait for all to exit cleanly
+        4. Wait for all to exit cleanly
         """
         with self._shutdown_lock:
             if self._cleanup_started:
@@ -425,110 +422,3 @@ class UnifiedServer:
         # Published before spawning, so a concurrent stop() reaps the child whatever state it is in.
         self.inference_session = session
         session.start()
-
-    def _start_frontend(self) -> None:
-        """
-        Start frontend subprocess.
-
-        Runs 'npm run dev' in frontend directory.
-        """
-        try:
-            import subprocess
-
-            # Find frontend directory (project root / frontend)
-            frontend_dir = Path(__file__).parent.parent.parent.parent / "frontend"
-
-            if not frontend_dir.exists():
-                logger.warning(f"[Frontend] Directory not found: {frontend_dir}")
-                logger.warning("[Frontend] Skipping frontend startup")
-                return
-
-            # Check if npm is available
-            try:
-                subprocess.run(["npm", "--version"], capture_output=True, check=True)
-            except subprocess.CalledProcessError, FileNotFoundError:
-                logger.warning("[Frontend] npm not found in PATH")
-                logger.warning("[Frontend] Skipping frontend startup")
-                return
-
-            logger.info(f"[Frontend] Starting npm run dev in {frontend_dir}...")
-
-            # Start frontend process
-            self.frontend_process = subprocess.Popen(
-                ["npm", "run", "dev"],
-                cwd=frontend_dir,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,  # Line-buffered
-            )
-
-            # Wait for server to be ready (look for "Local:" in output)
-            ready = False
-            timeout_counter = 0.0  # Use float to match time.sleep increment
-            max_timeout = 30  # 30 seconds
-            detected_port: int | None = None  # Extract port from npm output
-
-            while not ready and timeout_counter < max_timeout:
-                if self.frontend_process.poll() is not None:
-                    logger.error("[Frontend] Process died during startup!")
-                    return
-
-                # Read output line by line (non-blocking-ish)
-                # Type check: stdout is guaranteed to be IO[str] by Popen text=True
-                if self.frontend_process.stdout is None:
-                    logger.error("[Frontend] stdout is None, cannot read output")
-                    return
-
-                line = self.frontend_process.stdout.readline()
-                if line:
-                    logger.debug(f"[Frontend] {line.strip()}")
-                    # Extract port from output like "Local:   http://localhost:5173/"
-                    if "Local:" in line and "localhost:" in line:
-                        import re
-
-                        port_match = re.search(r"localhost:(\d+)", line)
-                        if port_match:
-                            detected_port = int(port_match.group(1))
-                            ready = True
-                            break
-
-                time.sleep(0.1)
-                timeout_counter += 0.1
-
-            if ready and detected_port:
-                logger.info(f"[Frontend] Dev server ready at http://localhost:{detected_port}")
-                # Note: Browser auto-open removed - user can manually navigate to URL
-                # Future: Add --open-browser CLI flag if needed
-            else:
-                logger.warning("[Frontend] Server did not become ready within timeout")
-
-        except Exception as e:
-            logger.error(f"[Frontend] Error starting subprocess: {e}")
-            logger.exception("Full traceback:")
-
-    def _stop_frontend(self) -> None:
-        """
-        Stop frontend subprocess gracefully.
-
-        Sends SIGTERM and waits for clean exit.
-        """
-        if not self.frontend_process:
-            return
-
-        try:
-            import subprocess
-
-            logger.info("[Frontend] Sending SIGTERM to subprocess...")
-            self.frontend_process.terminate()
-
-            try:
-                self.frontend_process.wait(timeout=5)
-                logger.info("[Frontend] Subprocess terminated cleanly")
-            except subprocess.TimeoutExpired:
-                logger.warning("[Frontend] Subprocess did not stop, sending SIGKILL...")
-                self.frontend_process.kill()
-                self.frontend_process.wait()
-                logger.info("[Frontend] Subprocess killed")
-        except Exception as e:
-            logger.error(f"[Frontend] Error stopping subprocess: {e}")

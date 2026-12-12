@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -79,7 +80,7 @@ def _pack(
 
         _edit_yaml(pack / "actions.yaml", edit_actions)
     if rules is not None:
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
+        append_rules(pack, rules)
     return pack
 
 

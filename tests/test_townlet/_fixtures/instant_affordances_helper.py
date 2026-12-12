@@ -40,7 +40,6 @@ def convert_to_instant_mode(affordances_yaml: Path) -> None:
         # Remove multi-tick fields
         aff.pop("duration_ticks", None)
         aff.pop("capabilities", None)
-        aff.pop("costs_per_tick", None)
 
         # Convert effect_pipeline for instant mode
         # Keep effect_pipeline but move everything to on_start for instant execution

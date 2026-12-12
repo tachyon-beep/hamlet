@@ -148,13 +148,9 @@ class TestGridNDActionGeneration:
         assert interact.name == "INTERACT"
         assert interact.type == "interaction"
         assert interact.delta is None
-        assert interact.costs == {}
 
-    def test_get_default_actions_costs_assigned(self):
-        """All actions should have energy costs assigned.
-
-        Coverage target: lines 232, 253, 272, 290 (cost assignment)
-        """
+    def test_get_default_actions_carry_no_costs(self):
+        """No action carries a cost: a cost of acting is an authored rule."""
         substrate = GridNDSubstrate(
             dimension_sizes=[5, 5, 5, 5],
             boundaries=("clamp",) * 4,
@@ -165,9 +161,8 @@ class TestGridNDActionGeneration:
 
         actions = substrate.get_default_actions()
 
-        # No implicit costs are assigned by default; costs are declarative
         for action in actions:
-            assert action.costs == {}, f"{action.name} should carry no implicit costs"
+            assert "costs" not in type(action).model_fields and not hasattr(action, "costs"), action.name
 
 
 class TestGridNDBoundaryEdgeCases:

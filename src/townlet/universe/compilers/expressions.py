@@ -7,19 +7,18 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import cast
 
-from townlet.config.bars_v2_config import resolve_meters
 from townlet.config.effects_config import CommandConfig, EffectScope
 from townlet.config.rules_config import effective_rule_sources
 from townlet.config.terminals_config import TerminalConfig
-from townlet.effects.compiler import authored_command_expressions, spawn_target_literal_refusal
+from townlet.effects.compiler import CommandListChecker, spawn_target_literal_refusal
 from townlet.effects.parser import CommandParser
 from townlet.effects.schema import CommandNode
+from townlet.effects.sites import CommandSite
 from townlet.universe.compilers.effects import EFFECT_HOOKS, interaction_pipelines
-from townlet.universe.compilers.terminals import lower_lethal_bounds
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
-from townlet.universe.source_map import SourceMap, locate
+from townlet.universe.source_map import SourceMap
 from townlet.vfs.namespace import (
     ACTION_PREDICATE,
     AFFORDANCE_PIPELINE,
@@ -117,7 +116,8 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         code: str,
         expected: str | None,
         owner: str | None,
-    ) -> None:
+    ) -> frozenset[str]:
+        """Check ``text`` at ``key`` into ``into``, or report why not; the read paths its context refused."""
         origin = source_map.lookup_origin(key) if source_map is not None else None
         if origin is None:
             origin = Origin(raw.experiment_dir, 1, 1, key)
@@ -141,6 +141,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 if owner is not None:
                     message = f"{owner}: {message}"
                 errors.add(message, code=diagnostic, location=location)
+            return exc.refused
         else:
             if (
                 context not in (TRANSITION_WRITE, TRANSITION_RULE)
@@ -148,7 +149,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 and expr.rows not in {"scalar", "agent"}
             ):
                 errors.add(f"{key}: {context.label} does not admit {expr.rows}-shaped values.", code=code, location=location)
-                return
+                return frozenset()
             if code == ErrorCode.EFFECT_SPAWN_TARGET and not expr.reads:
                 errors.add(spawn_target_literal_refusal(text), code=code, location=location)
             elif expected is not None and (expr.type not in {"int", "float"} if expected == "numeric" else expr.type != expected):
@@ -160,8 +161,19 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 errors.add(f"{key}: a terminal predicate must read state.", code=code, location=location)
             else:
                 into[key] = expr
+        return frozenset()
 
     parser = CommandParser()
+
+    def locate(key: str) -> str:
+        """Where ``key`` was authored, as ``bind`` reports it."""
+        if source_map is None:
+            return key
+        origin = source_map.lookup_origin(key)
+        if origin is None:
+            return Origin(raw.experiment_dir, 1, 1, key).location
+        return origin.location
+
     command_trees: dict[str, tuple[CommandNode, ...]] = {}
 
     def pipeline(
@@ -171,15 +183,24 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         owner: str,
         context: ReadContext,
         namespace: Namespace,
+        site: CommandSite,
     ) -> None:
         if prefix not in command_trees:
             command_trees[prefix] = tuple(parser.parse_command(command) for command in commands)
-        for index, node in enumerate(command_trees[prefix]):
-            for key, text, binding in authored_command_expressions(node, f"{prefix}[{index}]", context):
-                code = ErrorCode.EFFECT_COMPILE
-                if key.endswith(".target"):
-                    code = ErrorCode.EFFECT_SPAWN_TARGET
-                bind(into, text, key, binding, namespace, code, None, owner)
+
+        def check(key: str, text: str, binding: ReadContext) -> tuple[str | None, frozenset[str]]:
+            code = ErrorCode.EFFECT_COMPILE
+            if key.endswith(".target"):
+                code = ErrorCode.EFFECT_SPAWN_TARGET
+            refused = bind(into, text, key, binding, namespace, code, None, owner)
+            return (into[key].type if key in into else None), refused
+
+        def refuse(key: str, message: str) -> None:
+            errors.add(f"{owner}: {message}", code=ErrorCode.EFFECT_COMPILE, location=locate(key))
+
+        CommandListChecker(namespace, check=check, refuse=refuse, locate=locate, site=site).check_list(
+            command_trees[prefix], prefix, context
+        )
 
     for index, v in enumerate(roster):
         if v.expression is not None:
@@ -206,6 +227,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                     f"Effect {effect.id!r}",
                     context,
                     pack_namespace,
+                    CommandSite.EFFECT,
                 )
 
     for name, level in raw.levels.items():
@@ -259,7 +281,6 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
         conditions: Sequence[TerminalConfig] = ()
         if level.terminals is not None:
             conditions = level.terminals.terminals.conditions
-        lowered = {entry.id: entry.bound for entry in lower_lethal_bounds(resolve_meters(level.bars, roster))}
         prefix = f"levels/{name}/"
         for index, affordance in enumerate(level.affordances.affordances):
             for field in ("available_when", "requires"):
@@ -275,12 +296,6 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 )
         for index, terminal in enumerate(conditions):
             key = f"{prefix}terminals:conditions[{index}]"
-            if terminal.id in lowered:
-                errors.add(
-                    f"Authored terminal {terminal.id!r} collides with a lowered lethal bound.",
-                    code=ErrorCode.TERMINAL_PREDICATE,
-                    location=locate(source_map, f"{key}.id"),
-                )
             bind(checked, terminal.when, f"{key}.when", TERMINAL_PREDICATE, level_ns, ErrorCode.TERMINAL_PREDICATE, "bool", None)
         placement = level.items_appearance
         if placement is not None:
@@ -299,11 +314,11 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                         "bool",
                         f"Spawn condition for item {spawn.item_type!r}",
                     )
-        for interaction in interaction_pipelines(name, level.affordances.affordances, raw.items):
+        for interaction in interaction_pipelines(name, level.affordances.affordances, raw.items, raw.actions.actions.custom_actions):
             ns = level_ns
             if not interaction.location.startswith("levels/"):
                 ns = level_ns.with_function_facts(facts)
-            pipeline(checked, interaction.commands, interaction.location, interaction.label, interaction.context, ns)
+            pipeline(checked, interaction.commands, interaction.location, interaction.label, interaction.context, ns, interaction.site)
         levels[name] = MappingProxyType(checked)
 
     # Several levels can surface the same pack-scoped refusal at the same origin.

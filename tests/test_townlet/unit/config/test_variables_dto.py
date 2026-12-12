@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from townlet.config.variables_config import VariableDeclaration, VariablesConfig
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 
 
 def variable(**changes):
@@ -85,6 +86,7 @@ def test_empty_item_profile_remains_a_real_binding_target():
     config = VariablesConfig.model_validate(
         {
             "version": "1.0",
+            "traits": {},
             "item_profiles": ["default_item"],
             "declarations": [],
         }
@@ -111,7 +113,8 @@ def test_random_initializer_parameters_refuse_before_allocation(mode, params):
 def _reset_compiled_env(compiled, level_name, world_ids):
     from townlet.config.world_roster import WorldRosterDeclaration
 
-    env = compiled.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        compiled,
         num_agents=len(world_ids),
         level_name=level_name,
         device="cpu",

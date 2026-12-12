@@ -1,0 +1,31 @@
+affordances:
+  version: '1.0'
+  traits:
+    repairs: [REPAIR]
+  affordances:
+  - name: REFUEL
+    interaction_type: instant
+    available_when: "true"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: fuel
+        value: fuel + 0.2
+      - spawn_effect: fatigued
+        target: target
+        intensity: 1.0
+      per_tick: []
+      on_completion: []
+  - name: REPAIR
+    interaction_type: instant
+    available_when: "true"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: hull
+        value: hull + 0.2
+      - spawn_effect: shielded
+        target: target
+        intensity: 1.0
+      per_tick: []
+      on_completion: []

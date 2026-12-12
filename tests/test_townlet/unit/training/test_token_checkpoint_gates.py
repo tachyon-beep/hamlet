@@ -24,6 +24,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.brain_configs import token_brain
+from tests.test_townlet.helpers.transfer_identities import NO_IDENTITIES
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent
 from townlet.agent.network_factory import NetworkFactory
@@ -83,6 +84,10 @@ def _dynamic(count: int, prefix: str) -> tuple[SlotBinding, ...]:
     return tuple(SlotBinding(slot_index=i, filler_kind="dynamic", filler_ref=f"{prefix}:{i}", scope=None) for i in range(count))
 
 
+def _agent_variables(count: int) -> tuple[SlotBinding, ...]:
+    return tuple(SlotBinding(slot_index=i, filler_kind="static", filler_ref=f"var:{i}", scope="agent") for i in range(count))
+
+
 def _type(type_name: str, bindings: tuple[SlotBinding, ...]) -> TokenTypeSchema:
     empty_context = (0.0,) * len(PAYLOAD_SCHEMAS[type_name])
     return build_token_type(
@@ -97,11 +102,12 @@ def spec_with_affordances() -> TokenSpec:
     return TokenSpec(
         types=(
             _type("self", _static(1, "self")),
-            _type("meter", _static(2, "meter")),
             _type("affordance", _static(2, "aff")),
+            _type("variable_element", _agent_variables(2)),
         ),
         position_rank=2,
         transport_version=TOKEN_TRANSPORT_VERSION,
+        traits={},
     )
 
 
@@ -109,11 +115,12 @@ def spec_with_items() -> TokenSpec:
     return TokenSpec(
         types=(
             _type("self", _static(1, "self")),
-            _type("meter", _static(3, "meter")),
             _type("item", _dynamic(2, "item")),
+            _type("variable_element", _agent_variables(3)),
         ),
         position_rank=2,
         transport_version=TOKEN_TRANSPORT_VERSION,
+        traits={},
     )
 
 
@@ -141,7 +148,6 @@ class TestAttachStampsTokenHashes:
             "observation_schema_hash",
             "drive_hash",
             "curriculum_hash",
-            "bars_hash",
             "affordances_hash",
             "learner_hash",
             "run_hash",
@@ -243,12 +249,12 @@ class TestLoadByTypeKey:
 
         report = load_token_network_state_by_type(target_net, source_net.state_dict())
 
-        assert report.loaded_types == ("meter", "self")
+        assert report.loaded_types == ("self", "variable_element")
         assert report.cold_started_types == ("item",)
         assert report.dropped_types == ("affordance",)
-        # Shared types carry the SOURCE weights (meter capacity differs — 2 vs 3 —
+        # Shared types carry the SOURCE weights (variable capacity differs — 2 vs 3 —
         # and must not matter: capacities are entity variation, not weight shape).
-        assert torch.equal(target_net.encoder.encoders["meter"].weight, source_net.encoder.encoders["meter"].weight)
+        assert torch.equal(target_net.encoder.encoders["variable_element"].weight, source_net.encoder.encoders["variable_element"].weight)
         assert torch.equal(target_net.encoder.type_embeddings["self"], source_net.encoder.type_embeddings["self"])
         # The cold-started type keeps its fresh init.
         assert torch.equal(target_net.encoder.encoders["item"].weight, fresh_item_weight)
@@ -270,7 +276,7 @@ class TestLoadByTypeKey:
         source_net = make_net(spec_with_affordances())
         target_net = make_net(spec_with_items())
         doctored = dict(source_net.state_dict())
-        doctored["encoder.encoders.meter.weight"] = doctored["encoder.encoders.meter.weight"][:, :-2]
+        doctored["encoder.encoders.variable_element.weight"] = doctored["encoder.encoders.variable_element.weight"][:, :-2]
         with pytest.raises(ValueError, match="payload-schema mismatch"):
             load_token_network_state_by_type(target_net, doctored)
 
@@ -279,20 +285,20 @@ class TestLoadByTypeKey:
         source = dict(make_net(spec_with_items()).state_dict())
         target = make_net(spec_with_items())
         before = {key: tensor.clone() for key, tensor in target.state_dict().items()}
-        earlier_key = "encoder.encoders.meter.bias"
+        earlier_key = "encoder.encoders.variable_element.bias"
         source[earlier_key] = before[earlier_key] + 1
         if missing:
-            key = "encoder.type_embeddings.meter"
+            key = "encoder.type_embeddings.variable_element"
             disposition = "cold-started target parameters"
             del source[key]
         else:
-            key = "encoder.encoders.meter.extra"
+            key = "encoder.encoders.variable_element.extra"
             disposition = "discarded source parameters"
             source[key] = torch.ones(1)
         assert earlier_key < key
         assert not torch.equal(source[earlier_key], before[earlier_key])
         with pytest.raises(ValueError, match=rf"strict_complete.*{disposition}.*{re.escape(key)}"):
-            load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete", same_slot_bindings=False)
+            load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete", **NO_IDENTITIES)
         for key, tensor in target.state_dict().items():
             assert torch.equal(tensor, before[key]), key
 
@@ -329,13 +335,23 @@ class TestCrossUniverseLoadResets:
         stale_backend = rig.bank._shared.call(ref, lineage=None)
         assert before["reward_rms_count"] > 1
 
-        # This compact source shares only self and meter encoders with the receiving net.
+        # This compact source shares only self and variable encoders with the receiving net.
         source_spec = spec_with_affordances()
-        source_spec = TokenSpec(source_spec.types[:2], source_spec.position_rank, source_spec.transport_version)
-        source_net = make_net(source_spec, action_dim=rig.env.action_dim)
+        source_spec = TokenSpec((source_spec.types[0], source_spec.types[2]), source_spec.position_rank, source_spec.transport_version, {})
+        # The receiving pack's own brain, so the shared types' parameters agree in shape and name.
+        brain = token_set_universe.get_level("L0_test").brain
+        source_net = NetworkFactory.build(brain, obs_dim=source_spec.total_dims, action_dim=rig.env.action_dim, token_spec=source_spec)
         report = population.load_token_network_cross_universe(source_net.state_dict())
 
-        assert report.loaded_types == ("meter", "self")
+        # The receiving pack declares slot_identity: learned, and a headerless state carries no
+        # slot table: both shared types load their per-type weights and keep their own tables.
+        assert report.partial_types == ("self", "variable_element") and report.loaded_types == ()
+        unloaded = report.cold_started_parameters + report.dropped_parameters
+        for type_name in report.partial_types:
+            assert f"encoder.slot_embeddings.{type_name}" in report.cold_started_parameters
+            assert not [
+                key for key in unloaded if key.startswith((f"encoder.encoders.{type_name}.", f"encoder.type_embeddings.{type_name}"))
+            ]
         # Target re-copied from the freshly loaded online net.
         for key, tensor in population.q_network.state_dict().items():
             assert torch.equal(population.target_network.state_dict()[key], tensor)
@@ -522,11 +538,10 @@ def test_resume_gate_compares_exactly_the_pinned_hash_keys() -> None:
         "stratum_hash",
         "variables_hash",
     }
-    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 11
+    assert len(LEVEL_HASH_KEYS) == len(set(LEVEL_HASH_KEYS)) == 10
     assert set(LEVEL_HASH_KEYS) == {
         ("affordances_hash", "affordances"),
         ("arena_hash", "arena"),
-        ("bars_hash", "bars"),
         ("brain_hash", "brain"),
         ("curriculum_hash", "curriculum"),
         ("drive_hash", "drive"),
@@ -564,7 +579,6 @@ def test_family_roles_are_pinned():
         "actions",
         "affordances",
         "arena",
-        "bars",
         "brain",
         "curriculum",
         "drive",

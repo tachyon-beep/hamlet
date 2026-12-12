@@ -1,5 +1,6 @@
 effects:
   version: "1.0"
+  traits: {}
 
   effect_definitions:
     # Effect that wears an item down. An item-scoped effect may land on an item of any profile,

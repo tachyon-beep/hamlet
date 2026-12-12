@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import meter_columns
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, step_named_actions
 from townlet.substrate.grid2d import Grid2DSubstrate
 
@@ -22,7 +23,7 @@ def test_l0_energy_crisis_changes_the_published_intrinsic_component(compile_univ
     worlds = tuple(f"reward-{i}" for i in range(universe.get_level(level).run.identity.worlds))
     parent = build_compiled_parent(universe, worlds)
     env = parent.env
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     evaluate_profiles = env._evaluate_vfs_profiles
 
     def force_energy():
@@ -60,7 +61,7 @@ def test_l0_needs_policy_survives_the_horizon_where_wait_only_dies(compile_unive
     env, step = start_vector_action_episode(universe, level=level, worlds=worlds)
     wait, interact = env.action_ids["WAIT"], env.action_ids["INTERACT"]
     moves = {tuple(action.delta): action.id for action in env.action_space.actions if action.type == "movement"}
-    meter = env.meter_name_to_index
+    meter = meter_columns(env)
     deployed = set(env.affordance_layout.slots)
     # Commit to a need until it is met. Low energy pre-empts everything, since every action spends it,
     # and WORK ends after one paid shift.

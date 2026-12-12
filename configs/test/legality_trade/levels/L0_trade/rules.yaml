@@ -1,0 +1,9 @@
+# Converted from this pack's bars.
+rules:
+  version: "1.0"
+  rules:
+  - id: interact_cost
+    phase: after_movement
+    condition: acted("INTERACT")
+    writes:
+    - {variable_id: fuel, expression: (-0.5), composition: additive_delta, condition: null, clamp: null, effect: null}

@@ -78,7 +78,6 @@ def test_semantics_of_loaded_declarations_do_not_recheck_transport_files(tmp_pat
 @pytest.mark.parametrize(
     ("mismatch", "family", "declared_by", "code"),
     [
-        ("meters", "bars", "variables", ErrorCode.METER_VOCAB_MISMATCH),
         ("affordances", "affordances", "environment", ErrorCode.AFFORDANCE_VOCAB_MISMATCH),
     ],
 )
@@ -87,10 +86,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(
 ) -> None:
     raw = load_v21_configs(PACK)
     level = raw.levels[LEVEL]
-    if mismatch == "meters":
-        # A bars meter must name a declared variable.
-        level.bars.meters.append(level.bars.meters[0].model_copy(update={"name": "ghost"}))
-    elif mismatch == "affordances":
+    if mismatch == "affordances":
         level.affordances.affordances.pop()
 
     environment_path = tmp_path / "transport" / "vocabulary.yml"
@@ -111,9 +107,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(
 @pytest.mark.parametrize(
     ("limit_name", "family", "code"),
     [
-        ("MAX_METERS", "variables", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_AFFORDANCES", "environment", ErrorCode.CONFIG_LIMIT_EXCEEDED),
-        ("MAX_CASCADES", f"levels/{LEVEL}/bars", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_VARIABLES", "variables", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_ACTIONS", "actions", ErrorCode.CONFIG_LIMIT_EXCEEDED),
         ("MAX_GRID_CELLS", f"levels/{LEVEL}/arena", ErrorCode.GRID_SIZE_LIMIT_EXCEEDED),
@@ -157,16 +151,17 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
 
 
 def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
-    from townlet.config.bars_v2_config import resolve_meters
+    from tests.test_townlet.helpers.drive import lethal_terminal
     from townlet.universe.compilers.rewards import lower_rewards
-    from townlet.universe.compilers.terminals import CompiledTerminals, lower_lethal_bounds
+    from townlet.universe.compilers.terminals import CompiledTerminals
 
     raw = load_v21_configs(PACK)
     raw.levels[LEVEL].drive.extrinsic[0].value = "1.0 * unknown_bar"
     origin = tmp_path / "levels" / LEVEL / "rewards" / "objective.yml"
     source_map = SourceMap()
     source_map.record(f"levels/{LEVEL}/drive:extrinsic[0].value", origin, 29)
-    terminals = CompiledTerminals(tuple(lower_lethal_bounds(resolve_meters(raw.levels[LEVEL].bars, raw.variables.declarations))))
+    # The pack's terminals: it ends a world at its energy and health low bounds.
+    terminals = CompiledTerminals((lethal_terminal("energy"), lethal_terminal("health")))
 
     with pytest.raises(CompilationError) as caught:
         lower_rewards(raw, LEVEL, terminals, source_map=source_map)
@@ -229,6 +224,7 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
             **raw.family_values,
             "variables": VariablesConfig(
                 version="1.0",
+                traits={},
                 item_profiles=["tool", "food"],
                 declarations=declarations,
             ),
@@ -250,7 +246,7 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
     assert [issue.location for issue in caught.value.issues] == origins
 
 
-@pytest.mark.parametrize("failure", ["limit", "vocabulary", "affordance_meter", "drive_term"])
+@pytest.mark.parametrize("failure", ["limit", "affordance_meter", "drive_term"])
 def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: Path, monkeypatch, failure: str) -> None:
     config_dir = tmp_path / "relocated_pack"
     shutil.copytree(PACK, config_dir)
@@ -259,21 +255,13 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
     if failure == "limit":
         family = "variables"
         code = ErrorCode.CONFIG_LIMIT_EXCEEDED
-        monkeypatch.setattr(limits, "MAX_METERS", 0)
-    elif failure == "vocabulary":
-        family = "bars"
-        code = ErrorCode.METER_VOCAB_MISMATCH
-        path = level_dir / "bars.yaml"
-        document = yaml.safe_load(path.read_text())
-        # A bars meter must name a declared variable; the refusal names the variables declaration.
-        document["bars"]["meters"].append({**document["bars"]["meters"][0], "name": "ghost"})
-        path.write_text(yaml.safe_dump(document, sort_keys=False))
+        monkeypatch.setattr(limits, "MAX_VARIABLES", 0)
     elif failure == "affordance_meter":
         family = "affordances"
-        code = ErrorCode.AFFORDANCE_INVALID_METER
+        code = ErrorCode.EFFECT_COMPILE
         path = level_dir / "affordances.yaml"
         document = yaml.safe_load(path.read_text())
-        document["affordances"]["affordances"][0]["costs"]["unknown_meter"] = 0.1
+        document["affordances"]["affordances"][0]["interactions"]["on_start"].append({"modify": "unknown_meter", "value": "0.1"})
         path.write_text(yaml.safe_dump(document, sort_keys=False))
     else:
         family = "drive"
@@ -302,5 +290,21 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
     assert code in {issue.code for issue in caught.value.issues}, str(caught.value)
     issue = next(issue for issue in caught.value.issues if issue.code == code)
     assert re.fullmatch(rf"{re.escape(str(relocated))}:\d+", issue.location or ""), str(caught.value)
-    if failure == "vocabulary":
-        assert re.search(rf"{re.escape(str(relocated_variables))}:\d+", issue.message), issue.message
+
+
+@pytest.mark.parametrize("scope", ["pack", "level"])
+def test_a_bars_declaration_refuses_naming_where_meters_went(tmp_path: Path, scope: str) -> None:
+    """A meter is a bounded variable: a `bars` document is not a declaration family, and the
+    refusal names the families that now carry what it used to declare."""
+    config_dir = tmp_path / "pack"
+    shutil.copytree(PACK, config_dir, ignore=shutil.ignore_patterns(".compiled"))
+    target = config_dir if scope == "pack" else config_dir / "levels" / LEVEL
+    (target / "bars.yaml").write_text(yaml.safe_dump({"bars": {"version": "2.0", "meters": [{"name": "energy"}]}}, sort_keys=False))
+
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(config_dir, primary_level=LEVEL, use_cache=False)
+
+    issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.DECLARATION_UNKNOWN)
+    assert re.fullmatch(rf"{re.escape(str(target / 'bars.yaml'))}:\d+", issue.location or ""), str(caught.value)
+    for family in ("'variables'", "'rules'", "'terminals'"):
+        assert family in issue.message, issue.message

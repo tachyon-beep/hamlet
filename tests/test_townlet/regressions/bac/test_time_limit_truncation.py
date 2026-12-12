@@ -49,10 +49,11 @@ def _pack(root: Path, mode: str) -> Path:
             {
                 "encoder": {
                     "type": "token_set",
-                    "row_encoder": {"mode": "linear"},
+                    # The pack's energy and health are twins, so a token_set brain needs slot identity.
+                    "row_encoder": {"mode": "interaction_mlp", "hidden_width": 16},
                     "token_embed_dim": 16,
                     "aggregator": {"type": "mean"},
-                    "slot_identity": "none",
+                    "slot_identity": "learned",
                 },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
                 "head": {"type": "q", "hidden": [16]},
@@ -86,7 +87,9 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
                 "dones": dones.clone(),
                 "observations": observations.clone(),
                 "masks": info["successor_action_masks"].clone(),
-                "meters": {name: self.vfs_registry.agent_state()[:, index].clone() for name, index in self.meter_name_to_index.items()},
+                "meters": {
+                    name: self.vfs_registry.agent_state()[:, index].clone() for name, index in self.vfs_registry.agent_state_columns.items()
+                },
                 "components": {name: value.clone() for name, value in info["reward_components"].items()},
             }
         )

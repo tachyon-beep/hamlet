@@ -1,4 +1,7 @@
-"""Real authored compilation keeps the selected meter roster in its own products."""
+"""Real authored compilation keeps the selected meter roster in its own products.
+
+A meter is a bounded agent-scope scalar variable; the roster is those variables in declaration order.
+"""
 
 import hashlib
 import json
@@ -14,6 +17,7 @@ from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 from townlet.config.run_config import RunConfig
 from townlet.universe.compiled import COMPILED_SCHEMA_VERSION, CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.vfs.schema import VariableScope
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -35,8 +39,16 @@ def compile_pack(pack, *, level="L0_test", cache=False):
     return UniverseCompiler().compile(pack, primary_level=level, use_cache=cache)
 
 
+def meters(level):
+    return tuple(
+        variable.id
+        for variable in level.vfs_variables
+        if VariableScope(variable.scope) == VariableScope.AGENT and variable.type == "scalar" and variable.bounds is not None
+    )
+
+
 def roster(compiled):
-    return tuple(meter.name for meter in compiled.get_level(compiled.metadata.primary_level).meter_declarations)
+    return meters(compiled.get_level(compiled.metadata.primary_level))
 
 
 def reverse_meter_declarations(pack):
@@ -52,19 +64,19 @@ def reverse_meter_declarations(pack):
     edit(pack / "variables.yaml", update)
 
 
-def test_the_roster_is_the_variable_declaration_order_whatever_order_bars_lists(pack):
+def test_the_roster_is_the_variable_declaration_order(pack):
+    from townlet.demo.presentation import build_bar_roster
+
     declared = tuple(
         variable["id"]
         for variable in yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"]
         if variable["bounds"] is not None
     )
-    edit(pack / "levels/L1_attention/bars.yaml", lambda p: p["bars"]["meters"].reverse())
     first = compile_pack(pack)
     selected = compile_pack(pack, level="L1_attention")
     assert roster(first) == roster(selected) == declared
     assert selected.metadata.primary_level == "L1_attention"
-    assert tuple(m.name for m in selected.get_level("L1_attention").meter_metadata.meters) == declared
-    assert selected.metadata.meter_names == declared
+    assert tuple(row["name"] for row in build_bar_roster(selected, "L1_attention")) == declared
     reverse_meter_declarations(pack)
     assert roster(compile_pack(pack, level="L1_attention")) == tuple(reversed(declared))
 
@@ -79,7 +91,7 @@ def test_arbitrary_authored_names_are_not_replaced_by_global_defaults(pack):
     compiled = compile_pack(pack)
     expected = roster(compiled)
     assert expected[:2] == ("reserve_alpha", "thermal_budget")
-    assert tuple(m.name for m in compiled.get_level("L0_test").meter_declarations) == expected
+    assert meters(compiled.get_level("L0_test")) == expected
 
 
 def test_current_native_dict_json_msgpack_clone_and_cache_roundtrip(pack, tmp_path):
@@ -130,21 +142,13 @@ def test_foreign_run_declaration_refuses_before_clone_or_export(pack, tmp_path, 
     assert target.read_bytes() == b"original sentinel"
 
 
-@pytest.mark.parametrize("surface", ["bars", "declarations", "meter_metadata", "summary"])
-def test_selected_roster_products_must_agree(pack, surface):
+def test_selected_roster_products_must_agree(pack):
+    # The variables are the roster's one product: a reordered copy disagrees with its declaration.
     compiled = compile_pack(pack)
     original = compiled.to_dict()
     payload = deepcopy(original)
-    level = payload["all_levels"]["L0_test"]
-    if surface == "bars":
-        level["bars"]["meters"].reverse()
-    elif surface == "declarations":
-        level["meter_declarations"].reverse()
-    elif surface == "meter_metadata":
-        level["meter_metadata"]["meters"].reverse()
-    else:
-        payload["metadata"]["meter_names"] = list(reversed(payload["metadata"]["meter_names"]))
-    with pytest.raises(ValueError):
+    payload["all_levels"]["L0_test"]["vfs_variables"].reverse()
+    with pytest.raises(ValueError, match="vfs_variables"):
         CompiledUniverse.from_dict(payload)
     assert compiled.to_dict() == original
 

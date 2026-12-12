@@ -34,7 +34,7 @@ def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Ten
     seed_all(3)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("actor", "observer"))
     walk_to_affordances(env, step, ("SLEEP", "SLEEP"))
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     execute = env._action_executor.move
 
     def after_unclamped_item_write(actions):
@@ -59,8 +59,9 @@ def test_world0s_action_does_not_clamp_world1(universe, world0_action: str) -> N
 
 
 def test_an_agents_own_cost_is_clamped_in_its_row_at_once(universe) -> None:
-    from townlet.vfs.bounds import clamp_where
+    from townlet.vfs.bounds import clamp_where, world_cells
 
     meters = torch.tensor([[1.5, -0.5], [1.5, -0.5]])
-    out = clamp_where(meters, torch.tensor([True, False]), torch.tensor([0.0, 0.0]), torch.tensor([1.0, 1.0]))
+    # The mask has the value's exact shape: a world mask is spread over its worlds' rows.
+    out = clamp_where(meters, world_cells(torch.tensor([True, False]), meters), torch.tensor([0.0, 0.0]), torch.tensor([1.0, 1.0]))
     assert out.tolist() == [[1.0, 0.0], [1.5, -0.5]]

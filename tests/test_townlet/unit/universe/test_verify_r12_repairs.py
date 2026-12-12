@@ -14,6 +14,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.universe.compiler import UniverseCompiler
@@ -237,11 +238,10 @@ def _write(variable_id: str, expression: str, composition: str = "additive_delta
 
 
 def _rules_pack(tmp_path: Path, rules: list[dict], name: str) -> Path:
-    import yaml
 
     pack = tmp_path / name
     shutil.copytree(CONFIGS / "default_curriculum", pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
+    append_rules(pack, rules)
     return pack
 
 
@@ -249,16 +249,24 @@ def _meters_after_one_wait(pack: Path) -> dict[str, float]:
     universe = _compile(pack, L1)
     env, step = _env(universe, L1, num_agents=1)
     wait = next(index for index, action in enumerate(env.action_space.actions) if action.name == "WAIT")
-    before = {name: float(env.vfs_registry.agent_state()[0, index]) for name, index in env.meter_name_to_index.items()}
+    before = {name: float(env.vfs_registry.agent_state()[0, index]) for name, index in env.vfs_registry.agent_state_columns.items()}
     step(torch.tensor([wait]))
-    return {name: float(env.vfs_registry.agent_state()[0, index]) - before[name] for name, index in env.meter_name_to_index.items()}
+    return {
+        name: float(env.vfs_registry.agent_state()[0, index]) - before[name] for name, index in env.vfs_registry.agent_state_columns.items()
+    }
 
 
 @pytest.mark.parametrize("phase", ["tick", "after_tick", "before_movement"])
 def test_d3_meter_rule_overshoot_does_not_drive_the_cascades(tmp_path: Path, phase: str) -> None:
-    """`satiation += -5` before the cascades: the cascades read the clamped 0.0, not -4.x."""
+    """`satiation += -5` before the cascades: the cascades read the clamped 0.0, not -4.x.
+
+    In ``tick`` the drain shares satiation with the generated depletion, so it may not carry a
+    clamp of its own (refused at compile): there the reference is a drain of -1.0, which the
+    commit also holds at 0.0.
+    """
     unclamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0")]}]
-    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [_write("satiation", "-5.0", clamp=[0.0, 1.0])]}]
+    reference = _write("satiation", "-1.0") if phase == "tick" else _write("satiation", "-5.0", clamp=[0.0, 1.0])
+    clamped = [{"id": "drain", "phase": phase, "condition": None, "writes": [reference]}]
     delta_unclamped = _meters_after_one_wait(_rules_pack(tmp_path, unclamped, "unclamped"))
     delta_clamped = _meters_after_one_wait(_rules_pack(tmp_path, clamped, "clamped"))
     assert delta_unclamped == pytest.approx(delta_clamped, abs=1e-7)
@@ -289,7 +297,7 @@ def test_d3_a_later_rule_reads_the_clamped_meter(tmp_path: Path) -> None:
     assert delta_unclamped["mood"] == pytest.approx(delta_clamped["mood"], abs=1e-7)
 
 
-def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it(tmp_path: Path) -> None:
+def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_clamped(tmp_path: Path) -> None:
     import yaml
 
     rules = [
@@ -335,6 +343,7 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
                     "telemetry_label": "drain",
                 }
             ],
+            "commands": [],
         }
     )
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
@@ -345,11 +354,17 @@ def test_d3_action_write_on_a_meter_is_clamped_before_a_same_phase_rule_reads_it
     universe = _compile(pack, L1)
     env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
+    satiation = env.vfs_registry.agent_state_columns["satiation"]
+    # Nothing writes satiation before after_interactions on this step, so its phase-entry
+    # snapshot is the value it enters the step with.
+    entry = env.vfs_registry.agent_state()[:, satiation].clone()
     step(torch.tensor([drain, drain]))
-    # Within one phase action writes commit before rules, so the rule reads the action's
-    # result, and that result is already held to satiation's declared bounds [0, 1].
-    assert env.vfs_registry.get("seen_satiation", reader="engine").tolist() == [0.0, 0.0]
-    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["satiation"]].tolist() == [0.0, 0.0]
+    # Action writes and rules of one phase read one phase-entry snapshot and commit together:
+    # the rule reads satiation as the phase began, and the action's write is held to
+    # satiation's declared bounds [0, 1] when the phase commits.
+    assert torch.equal(env.vfs_registry.get("seen_satiation", reader="engine"), entry)
+    assert bool((entry > 0.0).all())  # the rule's read differs from the committed 0.0
+    assert env.vfs_registry.agent_state()[:, satiation].tolist() == [0.0, 0.0]
 
 
 def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Path) -> None:
@@ -358,7 +373,6 @@ def test_d3_writes_in_one_phase_compose_before_the_meter_is_clamped(tmp_path: Pa
     Satiation starts at its upper bound 1.0, so a per-write clamp would end at 0.2.
     """
     baseline_pack = _rules_pack(tmp_path, [], "baseline")
-    (baseline_pack / "rules.yaml").unlink()
     cancelling = [
         {"id": "up", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "0.8")]},
         {"id": "down", "phase": "after_effects", "condition": None, "writes": [_write("satiation", "-0.8")]},
@@ -432,7 +446,8 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
     document["arena"]["axes"] = [{"size": 2, "boundary": "clamp"}] * 8
     arena_path.write_text(yaml.safe_dump(document, sort_keys=False))
     universe = _compile(pack, GRIDND[1])
-    assert universe.get_level(GRIDND[1]).token_type_schema_hash.startswith("de093a6e9f59924e")
+    shipped = _compile(CONFIGS / GRIDND[0], GRIDND[1]).get_level(GRIDND[1])  # the rank-4 pack as shipped
+    assert universe.get_level(GRIDND[1]).token_type_schema_hash == shipped.token_type_schema_hash
 
 
 # --- R3 follow-up: a position function on an aspatial substrate refuses at compile ------
@@ -528,7 +543,9 @@ def _split_food_decay(pack: Path, fragment: str) -> None:
     food = [effect for effect in data["effect_definitions"] if effect["id"] == "food_decay"]
     data["effect_definitions"] = [effect for effect in data["effect_definitions"] if effect["id"] != "food_decay"]
     effects.write_text(yaml.safe_dump({"effects": data}, sort_keys=False))
-    (pack / fragment).write_text(yaml.safe_dump({"effects": {"version": data["version"], "effect_definitions": food}}, sort_keys=False))
+    (pack / fragment).write_text(
+        yaml.safe_dump({"effects": {"version": data["version"], "traits": {}, "effect_definitions": food}}, sort_keys=False)
+    )
 
 
 @pytest.mark.parametrize("fragment", ["aa_more_effects.yaml", "zz_more_effects.yaml"])

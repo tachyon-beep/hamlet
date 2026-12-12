@@ -1,36 +1,29 @@
-# Meters fixture: REST is a three-tick interaction with a per-tick cost and per-tick and completion effects, scaled by a mood modulation (threshold 0.5); JOY refills mood and money so REST runs on both sides of the threshold.
+# Meters fixture: REST is a three-tick interaction with a per-tick cost, never scaled, and per-tick and completion effects scaled by a mood multiplier (threshold 0.5) that each stage binds as a let; JOY refills mood and money so REST runs on both sides of the threshold.
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: REST
     interaction_type: multi_tick
     duration_ticks: 3
-    costs: {}
-    costs_per_tick: {money: 0.125}
     available_when: 'true'
-    requires: "true"
-    opening_hours: {enabled: false}
+    requires: "money >= 0.125"
     interactions:
       on_start: []
       per_tick:
-      - {modify: energy, value: energy + 0.25}
+      - {let: eff, value: "clamp(where(mood < 0.5, 0.25 + 0.75 * (mood / 0.5), 1.0), 0.0, 1.0)"}
+      - {modify: money, value: money - 0.125}
+      - {modify: energy, value: energy + ((energy + 0.25) - energy) * eff}
       on_completion:
-      - {modify: mood, value: mood + 0.25}
+      - {let: eff, value: "clamp(where(mood < 0.5, 0.25 + 0.75 * (mood / 0.5), 1.0), 0.0, 1.0)"}
+      - {modify: mood, value: mood + ((mood + 0.25) - mood) * eff}
   - name: JOY
     interaction_type: instant
-    costs: {}
     available_when: 'true'
     requires: "true"
-    opening_hours: {enabled: false}
     interactions:
       on_start:
       - {modify: mood, value: mood + 0.5}
       - {modify: money, value: money + 0.5}
       per_tick: []
       on_completion: []
-  modulations:
-  - bar: mood
-    affordances: [REST]
-    type: linear_multiplier
-    threshold: 0.5
-    min_multiplier: 0.25

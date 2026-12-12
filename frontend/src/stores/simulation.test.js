@@ -7,12 +7,22 @@ import { setActivePinia, createPinia } from 'pinia'
 import { useSimulationStore } from './simulation'
 
 const METERS = [
-  { name: 'energy', index: 0, bounds: { min: 0, max: 1 }, lethal_min: true, lethal_max: false, cascades_to: [], cascades_from: [] },
-  { name: 'money', index: 1, bounds: { min: 0, max: 999999 }, lethal_min: false, lethal_max: false, cascades_to: [], cascades_from: [] },
-  { name: 'heat', index: 2, bounds: { min: 0, max: 10 }, lethal_min: false, lethal_max: true, cascades_to: [], cascades_from: [] },
+  { name: 'energy', index: 0, bounds: { min: 0, max: 1 } },
+  { name: 'money', index: 1, bounds: { min: 0, max: 999999 } },
+  { name: 'heat', index: 2, bounds: { min: 0, max: 10 } },
 ]
 
-function connect(store, presentation = null) {
+const plain = decimals => ({ kind: 'plain', decimals })
+const PRESENTATION = {
+  meters: {
+    energy: { label: 'Energy', format: plain(2), color: null, critical_below: 0.2, critical_above: null },
+    money: { label: 'Money', format: plain(0), color: null, critical_below: null, critical_above: null },
+    heat: { label: 'Heat', format: plain(1), color: null, critical_below: null, critical_above: 8 },
+  },
+  affordances: {},
+}
+
+function connect(store, presentation = PRESENTATION) {
   store.handleMessage({ type: 'connected', meters: METERS, presentation })
 }
 
@@ -21,7 +31,7 @@ describe('death certificate meters come from declared metadata', () => {
     setActivePinia(createPinia())
   })
 
-  it('lists only meters near a declared lethal bound, formatted honestly', () => {
+  it('lists only meters near a declared critical threshold, formatted honestly', () => {
     const store = useSimulationStore()
     connect(store)
     store.handleMessage({
@@ -30,26 +40,36 @@ describe('death certificate meters come from declared metadata', () => {
     })
     const cert = store.deathCertificates[0]
     const byName = Object.fromEntries(cert.criticalMeters.map(m => [m.name, m]))
-    expect(byName.money).toBeUndefined() // no lethal bound → never "critical", whatever its magnitude
+    expect(byName.money).toBeUndefined() // no declared threshold → never "critical", whatever its magnitude
     expect(byName.energy.severity).toBe('critical')
     expect(byName.energy.display).toBe('0.05') // not "5%"
-    expect(byName.heat.severity).toBe('critical') // near its lethal MAX
+    expect(byName.heat.severity).toBe('critical') // past its declared critical_above
     expect(byName.heat.display).toBe('9.2')
-    expect(cert.criticalMeters.map(m => m.name)).toEqual(['energy', 'heat']) // closest to a lethal bound first
+    expect(cert.criticalMeters.map(m => m.name)).toEqual(['energy', 'heat']) // furthest past a threshold first
     expect(JSON.stringify(cert)).not.toMatch(/[%$]/)
   })
 
   it('applies a declared presentation to the certificate display', () => {
     const store = useSimulationStore()
-    connect(store, { meters: { energy: { label: 'Vigour', format: { kind: 'percent', decimals: 0 }, color: '#0f0' } }, affordances: {} })
+    connect(store, { meters: { energy: { label: 'Vigour', format: { kind: 'percent', decimals: 0 }, color: '#0f0', critical_below: 0.2, critical_above: null } }, affordances: {} })
     store.handleMessage({
       type: 'episode_end', episode: 2, steps: 4, total_reward: 0, affordance_stats: [],
       final_meters: { energy: 0.25 },
     })
     const m = store.deathCertificates[0].criticalMeters[0]
     expect(m.label).toBe('Vigour')
-    expect(m.severity).toBe('low')
+    expect(m.severity).toBe('low') // within 0.1 of the range above its threshold
     expect(m.display).toBe('25%')
+  })
+
+  it('lists nothing without a declared presentation', () => {
+    const store = useSimulationStore()
+    connect(store, null)
+    store.handleMessage({
+      type: 'episode_end', episode: 4, steps: 1, total_reward: 0, affordance_stats: [],
+      final_meters: { energy: 0.0, heat: 10 },
+    })
+    expect(store.deathCertificates[0].criticalMeters).toEqual([])
   })
 
   it('renders nothing for meters the server did not describe', () => {

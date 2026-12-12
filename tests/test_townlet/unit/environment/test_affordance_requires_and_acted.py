@@ -17,6 +17,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import (
     start_named_action_episode,
     start_vector_action_episode,
@@ -92,7 +93,7 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str) -> dict[s
 
 
 def _rules(pack: Path, *rules: dict[str, Any]) -> None:
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": list(rules)}}, sort_keys=False))
+    append_rules(pack, list(rules))
 
 
 def _compile(pack: Path, level: str = LEVEL):
@@ -116,7 +117,10 @@ def _interact_once(pack: Path, worlds: int = 2):
 
 def _premium_requires(pack: Path, requires: str) -> None:
     def change(affordance: dict[str, Any]) -> None:
-        affordance["costs"] = {}
+        # Drop PREMIUM's price (its leading money command) so only ``requires`` decides.
+        price = {"modify": "money", "value": "money - 0.75"}
+        assert affordance["interactions"]["on_start"][0] == price
+        affordance["interactions"]["on_start"] = affordance["interactions"]["on_start"][1:]
         affordance["requires"] = requires
 
     _affordance(pack, "PREMIUM", change)
@@ -144,7 +148,7 @@ def test_a_failing_requirement_with_no_fallback_leaves_the_slot_unset(tmp_path: 
     assert _resolved(env) == ["none", "none"]
     assert env._action_executor.completed_slot.tolist() == [-1, -1]
     # Nothing paid out: BASIC's money and energy commands did not run.
-    money = env.meter_name_to_index["money"]
+    money = env.vfs_registry.agent_state_columns["money"]
     assert env.vfs_registry.agent_state()[:, money].tolist() == [0.5, 0.5]
 
 
@@ -158,15 +162,13 @@ def test_a_requirement_does_not_mask_interact(tmp_path: Path) -> None:
 
 
 def test_a_requirement_reads_the_state_after_interacts_base_cost(tmp_path: Path) -> None:
-    """Money 0.8 on entry, INTERACT's base cost takes 0.1: the requirement reads 0.7."""
+    """Money 0.8125 on entry, INTERACT's cost rule takes 0.125: the requirement reads 0.6875."""
     pack = _copy(tmp_path, COLOCATED, "base_cost")
     _premium_requires(pack, "money >= 0.75")
-
-    def money(doc: dict[str, Any]) -> None:
-        meter = next(m for m in doc["bars"]["meters"] if m["name"] == "money")
-        meter["depletion"]["interact"] = 0.125
-
-    _edit(pack / "levels" / LEVEL / "bars.yaml", money)
+    cost = _rule("interact_cost", "after_movement", "money", "-0.125")
+    cost["condition"] = 'acted("INTERACT")'
+    cost["writes"][0]["composition"] = "additive_delta"
+    _rules(pack, cost)
     edit_meter_variable(pack, "money", initial_value=0.8125)
     env, _ = _interact_once(pack)
     assert _resolved(env) == ["BASIC", "BASIC"]
@@ -197,7 +199,7 @@ def test_a_requirement_reads_its_own_affordance_row(tmp_path: Path, threshold: f
 def _acted_pack(tmp_path: Path) -> Path:
     """WAIT always legal; PROBE legal only with money >= 1 (never, from 0.5); END_LANE ends."""
     pack = _copy(tmp_path, COLOCATED, "acted")
-    probe = {"name": "PROBE", "when": "money >= 1.0", "description": "Legal only when rich"}
+    probe = {"name": "PROBE", "when": "money >= 1.0", "description": "Legal only when rich", "commands": []}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
     _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("PROBE"))
     include_end_lane_action(pack, LEVEL)
@@ -308,7 +310,7 @@ def test_acted_on_an_unknown_action_refuses_naming_the_actions(tmp_path: Path) -
 def test_acted_on_a_declared_but_disabled_action_compiles_and_reads_false(tmp_path: Path) -> None:
     """The pack declares NAP but the level does not enable it, so no world can act with it there."""
     pack = _copy(tmp_path, COLOCATED, "disabled_action")
-    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled"}
+    nap = {"name": "NAP", "when": "true", "description": "Declared, never enabled", "commands": []}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(nap))
     _declare(pack, _variable("napped", "agent"), _variable("waited", "agent"))
     _rules(
@@ -334,8 +336,7 @@ def test_acted_outside_a_rule_refuses(tmp_path: Path) -> None:
 
 def test_acted_is_false_for_an_interact_illegal_at_entry(tmp_path: Path) -> None:
     """INTERACT where no co-located affordance is available at entry: the engine step still
-    sees the chosen INTERACT (it charges INTERACT's base cost and resolves nothing), but the
-    world did not act with it."""
+    sees the chosen INTERACT and resolves nothing, but the world did not act with it."""
     pack = _copy(tmp_path, COLOCATED, "closed")
     for name in ("PREMIUM", "BASIC"):
         _affordance(pack, name, lambda a: a.update(available_when="money >= 1.0"))
@@ -378,9 +379,9 @@ WITNESS_LEVEL = "L0_simple"
 def test_a_move_the_boundary_blocks(tmp_path: Path) -> None:
     """A world in the top-left corner chooses UP, into the clamped boundary.
 
-    Pinned as it behaves today: UP is masked there, so it is illegal at entry and
-    ``acted("UP")`` is false; the engine still charges the declared move cost on the
-    chosen action and the world does not move.
+    UP is masked there, so it is illegal at entry: ``acted("UP")`` and ``acted_movement()``
+    are false, an illegal action writes nothing, and the pack's move-cost rule does not
+    charge it. The world does not move and pays only the passive drain.
     """
     pack = _copy(tmp_path, WITNESS, "blocked")
     _declare(pack, _variable("went_up", "agent"))
@@ -388,7 +389,7 @@ def test_a_move_the_boundary_blocks(tmp_path: Path) -> None:
     env, step = start_vector_action_episode(_compile(pack, WITNESS_LEVEL), level=WITNESS_LEVEL, worlds=("blocked", "waits"))
     walk_to_positions(env, step, torch.zeros_like(env.positions))
     assert not bool(env.get_action_masks()[0, env.action_ids["UP"]])
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     before, start = env.vfs_registry.agent_state()[:, energy].clone(), env.positions.clone()
     _step_named(env, step, ("UP", "WAIT"), unchecked=True)
     assert torch.equal(env.positions, start)
@@ -396,7 +397,7 @@ def test_a_move_the_boundary_blocks(tmp_path: Path) -> None:
     assert env.vfs_registry.get("went_up", reader="engine").tolist() == [0.0, 0.0]
     rate = torch.tensor(0.01, dtype=before.dtype)  # the declared move cost and passive rate alike
     assert torch.equal(env.vfs_registry.agent_state()[1, energy], before[1] - rate)  # waiting: passive only
-    assert torch.equal(env.vfs_registry.agent_state()[0, energy], (before[0] - rate) - rate)  # blocked UP: move cost, then passive
+    assert torch.equal(env.vfs_registry.agent_state()[0, energy], before[0] - rate)  # illegal UP: passive only, no move cost
 
 
 # --- what a rule may do with acted() and the interaction functions --------------------------
@@ -473,7 +474,7 @@ def test_acted_on_an_action_the_level_does_not_enable_compiles_and_reads_false(t
     """A pack rule serves every level; at a level that does not enable the action, acted() on it
     compiles and is false: the action is masked, never legal at entry, even when chosen."""
     pack = _copy(tmp_path, COLOCATED, "disabled")
-    probe = {"name": "PROBE", "when": "true", "description": "Declared, not enabled"}
+    probe = {"name": "PROBE", "when": "true", "description": "Declared, not enabled", "commands": []}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
     _declare(pack, _variable("count", "agent"))
     _rules(pack, _rule("count", "after_effects", "count", 'count + where(acted("PROBE"), 1.0, 0.0)'))

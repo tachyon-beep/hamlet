@@ -1,10 +1,12 @@
 """Unit tests for dynamic tensor sizing in engine layer.
 
 Tests that VectorizedHamletEnv creates correctly-sized
-tensors based on meter_count from config instead of hardcoded 8.
+tensors based on the declared meters (bounded agent scalars) instead of hardcoded 8.
 """
 
 from typing import TYPE_CHECKING
+
+from tests.test_townlet.helpers.meter_variables import meter_columns
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -29,8 +31,8 @@ class TestVectorizedEnvDynamicSizing:
         # pack's other stored agent scalars.
         roster = env.vfs_registry.agent_state_names
         assert env.vfs_registry.agent_state().shape == (num_agents, len(roster))
-        assert len(env.meter_name_to_index) == 4
-        assert all(roster[column] == name for name, column in env.meter_name_to_index.items())
+        assert len(meter_columns(env)) == 4
+        assert all(roster[column] == name for name, column in meter_columns(env).items())
 
     def test_12meter_meters_tensor_size(self, task001_env_12meter):
         """VectorizedHamletEnv should create [num_agents, 12] meters tensor for 12-meter config."""
@@ -42,8 +44,8 @@ class TestVectorizedEnvDynamicSizing:
         # pack's other stored agent scalars.
         roster = env.vfs_registry.agent_state_names
         assert env.vfs_registry.agent_state().shape == (num_agents, len(roster))
-        assert len(env.meter_name_to_index) == 12
-        assert all(roster[column] == name for name, column in env.meter_name_to_index.items())
+        assert len(meter_columns(env)) == 12
+        assert all(roster[column] == name for name, column in meter_columns(env).items())
 
     def test_4meter_observation_dim_full_obs(self, task001_env_4meter):
         """VectorizedHamletEnv should compute correct obs_dim for 4-meter full obs config."""

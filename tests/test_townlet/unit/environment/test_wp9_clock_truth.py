@@ -105,7 +105,7 @@ def test_opening_hours_gate_the_hour_the_observation_shows(l3_env):
     for _ in range((8 - env.time_of_day) % env.day_length):
         step(_wait(env))
     assert _observed_hour(env, env._get_observations()) == pytest.approx(8.0, abs=1e-3)
-    money = env.meter_name_to_index["money"]
+    money = env.vfs_registry.agent_state_columns["money"]
     before = float(env.vfs_registry.agent_state()[0, money])
     interact = torch.tensor([env.action_ids["INTERACT"]], device=env.device)
     assert not env.get_action_masks()[0, interact.item()]
@@ -146,6 +146,7 @@ def expression_env(tmp_path):
     variables = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": ["default_item"],
             "declarations": [
                 _declaration("e_energy", scope="agent", lifetime="episode", expression="energy * 2.0", normalization=_MM2),
@@ -167,7 +168,7 @@ def expression_env(tmp_path):
 def test_episode_expression_publishes_its_evaluated_value_at_reset(expression_env):
     env = expression_env.env
     obs = expression_env.record.observation
-    energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]]
+    energy = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]]
     assert torch.equal(_registry(env, "e_energy"), energy * 2.0)
     assert float(energy[0]) != 0.0  # the declared literal (0.0) would be distinguishable
     presence, lane = _variable_rows(env, obs, agent=0)["e_energy"][:2]

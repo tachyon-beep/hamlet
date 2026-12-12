@@ -5,8 +5,8 @@ from shutil import copytree, ignore_patterns
 
 import pytest
 import torch
-import yaml
 
+from tests.test_townlet.helpers.config_builder import set_meter_tick_rates
 from tests.test_townlet.regressions.bac.test_manual_physical_session import Rig, bind, policy
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import make_parent
 from townlet.config.world_roster import same_value
@@ -55,11 +55,8 @@ def manual(universe, ids):
 def calibrated(tmp_path_factory):
     pack = tmp_path_factory.mktemp("dynamics") / "pack"
     copytree(Path("configs/test/model_config"), pack, ignore=ignore_patterns(".compiled"))
-    f = pack / "levels/L0_test/bars.yaml"
-    bars = yaml.safe_load(f.read_text())
-    energy = next(meter for meter in bars["bars"]["meters"] if meter["name"] == "energy")
-    energy["depletion"]["passive"] = 0.1
-    f.write_text(yaml.safe_dump(bars, sort_keys=False))
+    # The pack's energy recovers nothing; drain it by 0.1 a tick.
+    set_meter_tick_rates(pack / "levels/L0_test", "energy", passive=0.1, natural=0.0)
     return UniverseCompiler().compile(pack, primary_level="L0_test")
 
 
@@ -120,10 +117,8 @@ def test_removed_depletion_is_refused_without_consuming_step_authority(compiled,
 def test_viewer_passive_dynamics_across_substrates(compiled, tmp_path, substrate):
     pack = tmp_path / "pack"
     copytree(Path("configs/test/action_space") / substrate, pack, ignore=ignore_patterns(".compiled"))
-    f = pack / "levels/L0/bars.yaml"
-    bars = yaml.safe_load(f.read_text())
-    next(m for m in bars["bars"]["meters"] if m["name"] == "energy")["depletion"]["passive"] = 0.1
-    f.write_text(yaml.safe_dump(bars, sort_keys=False))
+    # The pack's energy recovers nothing; drain it by 0.1 a tick.
+    set_meter_tick_rates(pack / "levels/L0", "energy", passive=0.1, natural=0.0)
     universe = UniverseCompiler().compile(pack, primary_level="L0")
     basis = make_parent(compiled).env
     kwargs = dict(

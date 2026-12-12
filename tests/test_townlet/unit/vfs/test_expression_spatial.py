@@ -23,6 +23,7 @@ def _profile(expr: str, name: str = "var", var_type: str = "float") -> CompiledG
         exposed_to=("agent",),
         expression=expr,
         ast=ast,
+        dims=2 if var_type == "vecNf" else None,
     )
     return CompiledGlobalProfile(variables=[var], dependencies={name: ()})
 
@@ -68,7 +69,7 @@ def test_distance_and_in_range_static_affordance():
 
 
 def test_direction_and_the_substrate_metric_use_the_world_row():
-    profile = _profile('direction_to_affordance("Target")', name="dir")
+    profile = _profile('direction_to_affordance("Target")', name="dir", var_type="vecNf")
     evaluator = VFSEvaluator(history_spec=None)
 
     agent_pos = torch.tensor([[0.0, 0.0], [2.0, 0.0], [1.0, 1.0]])

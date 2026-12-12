@@ -55,6 +55,7 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effects: 
                 "effects": {
                     "version": "1.0",
                     "max_active_effects": {"global": 1, "agent": 1, "item": 1, "affordance": 1},
+                    "traits": {},
                     "effect_definitions": effects,
                 }
             },

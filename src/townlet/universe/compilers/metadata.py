@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -12,10 +12,8 @@ import pydantic
 import torch
 
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.bars_v2_config import ResolvedMeter
-from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiled import CompiledUniverse
-from townlet.universe.dto import AffordanceInfo, AffordanceMetadata, MeterInfo, MeterMetadata, UniverseMetadata
+from townlet.universe.dto import AffordanceInfo, AffordanceMetadata, UniverseMetadata
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -38,16 +36,6 @@ class MetadataCompiler:
         self._schema_version = schema_version
         self._compiler_version = compiler_version
         self._get_git_sha = get_git_sha
-
-    @staticmethod
-    def build_meter_metadata(meters: Sequence[ResolvedMeter], variables: VariablesConfig) -> MeterMetadata:
-        """Meters in meter order (``resolve_meters``), each described by its variable's declaration."""
-        descriptions = {variable.id: variable.description for variable in variables.declarations if variable.profile is None}
-        meter_infos = [
-            MeterInfo(name=meter.name, index=idx, initial_value=meter.initial, description=descriptions[meter.name])
-            for idx, meter in enumerate(meters)
-        ]
-        return MeterMetadata(meters=tuple(meter_infos))
 
     @staticmethod
     def build_affordance_metadata(affordances: AffordancesV2Config) -> AffordanceMetadata:
@@ -87,8 +75,6 @@ class MetadataCompiler:
         experiment_dir: Path,
     ) -> dict[str, Any]:
         """Project the metadata recoverable from declarations, without compilation provenance."""
-        meter_names = tuple(m.name for m in primary_meta.meter_metadata.meters)
-        meter_name_to_index = {m.name: m.index for m in primary_meta.meter_metadata.meters}
         affordance_ids = tuple(a.id for a in primary_meta.affordance_metadata.affordances)
         affordance_id_to_index = {a.id: idx for idx, a in enumerate(primary_meta.affordance_metadata.affordances)}
 
@@ -148,9 +134,6 @@ class MetadataCompiler:
             "primary_level": primary_meta.level_name,
             "substrate_type": substrate_type,
             "position_dim": position_dim,
-            "meter_count": len(meter_names),
-            "meter_names": meter_names,
-            "meter_name_to_index": meter_name_to_index,
             "affordance_count": len(affordance_ids),
             "affordance_ids": affordance_ids,
             "affordance_id_to_index": affordance_id_to_index,

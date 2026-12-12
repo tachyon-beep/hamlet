@@ -9,6 +9,7 @@ languages with one required pack-scope `variables` declaration. A filename such 
 # doc-guard: skip
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: [default_item]
   declarations:
   - id: energy                       # a meter: a bounded, exposed agent scalar
@@ -82,8 +83,8 @@ entry remains a valid schema group for item types with no state variables.
   `bounds: null` (unbounded). Any scope may be bounded: `global`, `agent`, `affordance` and
   `item` state alike. A bounded variable is held to `[low, high]` inclusive: an action
   write or a transition rule clamps the rows it wrote when it commits, an affordance
-  interaction clamps its interacting worlds' bounded state when its pipeline ends, a meter's
-  rates and cascades clamp their own writes, and `clamp_and_validate` re-asserts every bounded
+  interaction clamps its interacting worlds' bounded state when its pipeline ends, and
+  `clamp_and_validate` re-asserts every bounded
   variable's bounds each step (item state included), before expressions and terminals read
   it ([transition phases](#transition-phases-and-evaluation-order)).
   `fraction(x)` reads a bounded variable as `(x - low) / (high - low)`; `fraction()` of an
@@ -93,14 +94,14 @@ entry remains a valid schema group for item types with no state variables.
   type, on an expression variable (an expression is recomputed, never clamped; clamp inside
   it), and on a variable with `initial_value_mode` (a random draw could land outside them). The pair must be finite, ordered (`low < high`) and still distinct in
   float32 storage, and the literal `initial_value` must lie inside it. `bounds` clamp the stored value;
-  `normalization` shapes what the agent observes. They are declared separately, but a meter's
-  `minmax` or `log_scaled` normalization must span exactly its bounds (`TOKEN-SPEC` otherwise).
-- **Meters:** a meter is an ordinary variable. Declare it here as a stored `agent`-scope
-  `scalar` with `bounds`, `exposed_to: [agent]` and a meter-token normalization (`minmax` or
-  `log_scaled` with `clip: true`, `cyclical_sin_cos` or `binary`); a level's
-  [`bars`](bars.md) declaration names it by id and adds its per-tick rates, cascades and
-  lethal flags. Meter order is variable declaration order. It is read and written by its bare
-  id, like any other variable.
+  `normalization` shapes what the agent observes. They are declared separately: an exposed
+  variable's token carries both, and a clipping normalization narrower than the bounds saturates
+  the observation inside the declared range.
+- **Meters:** a meter is an ordinary variable: a stored `agent`-scope `scalar` with `bounds`,
+  `exposed_to: [agent]` and a bounded normalization. Its per-tick rates and cascades are
+  [rules](rules.md) and its lethal bounds are [terminals](terminals.md); there is no `bars`
+  declaration. It publishes as a `variable_element` token in variable declaration order and is
+  read and written by its bare id, like any other variable.
 - **Expression:** optional for global/agent variables; it must have an explicit initial
   value, which is also the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
@@ -244,25 +245,14 @@ value would leak one world's events into another world's observation or reward, 
 absence is the contract, not a gap. A multi-agent world will be a new declared parameter
 (agents per world), not a reinterpretation of `global`.
 
-**Token identity and the brain.** An exposed variable's token identity is its declared
-descriptor: scope, semantic type, normalization kind and bounds, dtype, lifetime, declared
-initial value, element count and tensor shape — never its name or slot. Two exposed
-variables equal in every one of those are one token to a permutation-invariant encoder with
-nothing per slot. When the level declares `brain.encoder.type: token_set` with
-`slot_identity: none`, the compiler refuses the pair with `[TOKEN-IDENTITY]` at the second
-declaration's `file:line`, naming the first. A `flat_mlp` encoder reads slots by position, and
-a `token_set` encoder with `slot_identity: learned` reads a learned embedding per static slot
-([brain](brain.md#slot-identity)). Both compile the same pack unchanged. The same rule, under the same brain
-gate, covers deployed affordances on an aspatial substrate (interaction type, duration,
-opening hours, reachable meter writes; with position lanes two affordances differ by where
-they are every episode, and an affordance outside `enabled_affordances` is padding), the
-deployed rows of an exposed affordance-scope variable (each row is the variable's descriptor
-with that row's declared initial value: a uniform initial value, or equal mapped values,
-makes rows that refuse under `slot_identity: none`, naming both affordances; distinct
-initial values compile; `learned` gives each row its own embedding) and
-observable catalogued effects (scope, duration, reapply policy — not what the effect writes;
-an `observable: false` effect is never published). Effect slots are assigned at runtime and
-get no slot embedding, so twin effects refuse under `slot_identity: learned` too. Every other token-spec refusal —
+**Token identity and the brain.** A `token_set` brain reads an exposed variable as a token
+carrying its declared parameters (scope, semantic type, normalization kind and bounds, dtype,
+lifetime, declared initial value, element count, tensor shape) and its [traits](#traits), never its
+name, so two variables declared alike are one token twice unless the brain gives each its own
+learned embedding. Which brains refuse such a pair, which compile it with a stamp, and how learned
+identity and traits carry to another pack is in
+[brain: does my brain know which variable is which?](brain.md#does-my-brain-know-which-variable-is-which).
+Every other token-spec refusal —
 exposure rules (`[TOKEN-EXPOSURE]`), item or effect capacity (`[TOKEN-CAPACITY]`), and
 declared parameters that cannot enter a token (`[TOKEN-SPEC]`) — is a stage-7
 `CompilationError` located at the subject declaration, never a bare `ValueError`.
@@ -382,7 +372,7 @@ Two further write rules hold for action writes and transition rules alike, refus
 A transition rule may target a bounded variable, such as a meter (`variable_id: satiation`).
 It commits as an action write does — masked by its world's activity, composed, clamped by the
 write's `clamp` — and when its phase commits, each row the write fired in is held to the
-variable's declared `bounds`, as passive depletion and the cascades clamp their own writes. A world whose
+variable's declared `bounds`. A world whose
 write did not fire is not clamped, whatever another world wrote: the batch is independent
 worlds. So no later reader — a rule in a later phase, a cascade, an effect, a terminal
 condition — ever sees a written row of a bounded variable outside its bounds:
@@ -403,7 +393,7 @@ already clamped.
 The observation describes the state the next action is taken in: within a step the
 action, its transitions and effects run at instant k (engine `tick` = k); the clock then
 advances to k+1, and expressions, terminal conditions, item respawn predicates and the
-observation all see k+1, as does the hour that gates the next action's opening hours.
+observation all see k+1, as does every `available_when` that gates the next action.
 `reset()` runs the same tail at instant 0, evaluating expressions before the initial item
 spawn and the first observation, so no expression ever shows its declared literal or a
 previous episode's value. An expression derived from `tick` is therefore `episode`
@@ -566,6 +556,50 @@ the function registry (every function whose `requires` names temporal history).
   value read; it is derived from the expressions, whose canonical form (operator, literal
   depths, windows and alphas) is part of `vfs_hash`, so changing a `lag` depth refuses resume.
 
+## Traits
+
+The root of `variables`, `effects` and `affordances` each carries `traits`, a mapping from a
+trait name to the entities of that family that play it. It is required; write `traits: {}` when
+the pack names none.
+
+```yaml
+# doc-guard: skip
+variables:
+  version: '1.0'
+  traits:
+    burned_by_moving: [fuel, reserve_fuel]
+    lost_to_hazards: [hull]
+  item_profiles: [cell]
+  declarations: [...]
+```
+
+- A trait name follows the identifier grammar (`[A-Za-z_][A-Za-z0-9_]*`). Each family has its
+  own vocabulary: the same name under `variables.traits` and `effects.traits` is two traits.
+- A trait lists at least one entity, each once. One entity may play several traits.
+- Each entity is one the same family declares: a variable id (an item-profile variable is
+  `profile:id`, the spelling the symbol inventory uses), an effect id, or an affordance name.
+  An affordance level that replaces the pack's `affordances` replaces its traits with it.
+- An entity may be unexposed or unobservable.
+- Every fragment of a family writes `traits`. Fragments merge by trait name, like catalog
+  entries: a trait declared in two fragments is refused, naming both. A trait may list entities
+  declared in another fragment of the same family.
+
+Each of these is refused at compile with the file and line of the offending entry: a missing
+`traits`; a trait name that is not an identifier; an empty list; an entity listed twice in one
+trait; an entity the family does not declare; an entity of another family. A trait written twice
+in one file is refused when the file is read, naming both lines. Membership is a set, so
+reordering a list changes no hash.
+
+A `token_set` brain reads traits under `slot_identity: none` and `learned` alike. Each trait a
+published token carries is one learned vector, shared by every token of its type that carries it
+(`encoder.trait_embeddings.<type>.trait_<name>`), and a token's traits are part of what it
+carries: two things with equal declared parameters and different traits are not twins. Two with
+equal parameters and equal traits still are. A `flat_mlp` brain reads slots by position and
+never reads traits. A trait's vector carries to another pack by its name
+([brain](brain.md#slot-identity)). `python -m townlet.universe check` reports a trait carried by one thing, a
+trait no published token carries, traits a linear row encoder under aggregator mean cannot use,
+and traits on a level whose brain is `flat_mlp`.
+
 ## One spelling per reference
 
 Every consumer resolves a reference through one resolver (`townlet.vfs.namespace`, VFS
@@ -592,8 +626,8 @@ only as `overwrite` (or an occupancy `claim_if_free`): arithmetic on a row can n
 `target.bar.m`, `temporal.*`, `env.*`) refuses at compile with the one spelling to write, at the
 author's `file:line`: `bar.energy` names `energy`. `temporal.*` names nothing; the engine's one
 clock is `tick`. A variable id contains no `.`: a dotted name is a qualified reference. A typed
-role field that is not an expression names a variable by its id (an affordance modulation's
-`bar: energy`). A refusal in a variable's own expression is located at that variable's declaration.
+role field that is not an expression names a variable by its id (a rule write's
+`variable_id: energy`). A refusal in a variable's own expression is located at that variable's declaration.
 
 ## Resolution, access and artifacts
 

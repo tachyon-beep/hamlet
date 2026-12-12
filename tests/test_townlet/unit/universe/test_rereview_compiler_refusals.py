@@ -16,6 +16,7 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import reset_manual_episode, start_vector_action_episode
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe import __main__ as compiler_cli
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
@@ -151,7 +152,7 @@ def test_n3_engine_action_names_refuse_with_a_code_and_a_location(tmp_path: Path
         pack,
         "actions.yaml",
         "  custom_actions:\n",
-        f'  custom_actions:\n    - name: {name}\n      when: "true"\n      description: shadow\n',
+        f'  custom_actions:\n    - name: {name}\n      when: "true"\n      description: shadow\n      commands: []\n',
     )
     error = _refused(pack, ITEMS_SMOKE[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert f"Custom action '{name}'" in str(error)
@@ -180,7 +181,8 @@ def test_n4_positive_control_finite_bounds_produce_finite_observations(tmp_path:
     universe = _compile(pack, CONTINUOUS[1])
     seed = universe.get_level(CONTINUOUS[1]).run.identity.seed
     worlds = ("control-a", "control-b")
-    env = universe.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        universe,
         num_agents=len(worlds),
         level_name=CONTINUOUS[1],
         device="cpu",
@@ -278,62 +280,24 @@ def test_n6_shipped_packs_declare_only_identifiers() -> None:
     assert not offenders
 
 
-# --- A4-minimal: opening hours need a 24-tick day --------------------------------------
+# --- Opening hours are an availability expression on the clock's period ------------------
 
 
-def test_a4_opening_hours_on_a_non_24_tick_day_refuse_at_the_opening_hours_line(tmp_path: Path) -> None:
+@pytest.mark.parametrize("day_length", [24, 48])
+def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day_length: int) -> None:
+    """Hours read `time_in_window` with the period written out, so any day length compiles."""
     pack = _pack(tmp_path, ACTION_MASKING[0])
-    _edit(pack, "levels/L0_masking/curriculum.yaml", "day_length: 24", "day_length: 48")
+    _edit(pack, "levels/L0_masking/curriculum.yaml", "day_length: 24", f"day_length: {day_length}")
     _edit(
         pack,
         "levels/L0_masking/affordances.yaml",
-        "    opening_hours:\n      enabled: false",
-        "    opening_hours:\n      enabled: true\n      schedule:\n        - start: 6\n          end: 20",
-    )
-    error = _refused(pack, ACTION_MASKING[1], ErrorCode.AFFORDANCE_OPENING_HOURS_DAY_PERIOD, "affordances.yaml")
-    assert "opening hours currently require a 24-tick day period" in str(error)
-    line = int(
-        next(issue.location for issue in error.issues if issue.code == ErrorCode.AFFORDANCE_OPENING_HOURS_DAY_PERIOD).rpartition(":")[2]
-    )
-    assert (pack / "levels/L0_masking/affordances.yaml").read_text().splitlines()[line - 1].strip() == "opening_hours:"
-
-
-def test_a4_positive_control_opening_hours_on_a_24_tick_day_compile_and_step(tmp_path: Path) -> None:
-    pack = _pack(tmp_path, ACTION_MASKING[0])
-    _edit(
-        pack,
-        "levels/L0_masking/affordances.yaml",
-        "    opening_hours:\n      enabled: false",
-        "    opening_hours:\n      enabled: true\n      schedule:\n        - start: 6\n          end: 20",
+        '  - name: Bed\n    interaction_type: instant\n    available_when: "true"',
+        f'  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20, {day_length})"',
     )
     universe = _compile(pack, ACTION_MASKING[1])
-    assert universe.get_level(ACTION_MASKING[1]).token_type_schema_hash.startswith("de093a6e9f59924e")
+    shipped = _compile(CONFIGS / ACTION_MASKING[0], ACTION_MASKING[1]).get_level(ACTION_MASKING[1])
+    assert universe.get_level(ACTION_MASKING[1]).token_type_schema_hash == shipped.token_type_schema_hash
     _step(universe, ACTION_MASKING[1])
-
-
-@pytest.mark.parametrize("disabled_at", ["curriculum", "stratum"])
-def test_opening_hours_without_active_clock_refuse_at_affordance(tmp_path: Path, disabled_at: str) -> None:
-    pack = _pack(tmp_path, ACTION_MASKING[0])
-    if disabled_at == "curriculum":
-        _edit(
-            pack,
-            "levels/L0_masking/curriculum.yaml",
-            "active_temporal: true\n  day_length: 24",
-            "active_temporal: false\n  day_length: null",
-        )
-    else:
-        _edit(pack, "stratum.yaml", "temporal_support: enabled", "temporal_support: disabled")
-    _edit(
-        pack,
-        "levels/L0_masking/affordances.yaml",
-        "    opening_hours:\n      enabled: false",
-        "    opening_hours:\n      enabled: true\n      schedule:\n        - start: 6\n          end: 20",
-    )
-
-    error = _refused(pack, ACTION_MASKING[1], ErrorCode.AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK, "affordances.yaml")
-    issue = next(issue for issue in error.issues if issue.code == ErrorCode.AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK)
-    path, _, line = issue.location.rpartition(":")
-    assert Path(path).read_text().splitlines()[int(line) - 1].strip() == "- name: Bed"
 
 
 @pytest.mark.parametrize("capacity", ["max_items_in_world", "max_items_per_agent"])
@@ -373,7 +337,7 @@ def test_n10_duplicate_symbol_refusals_carry_a_code() -> None:
     from townlet.universe.symbol_table import UniverseSymbolTable
 
     table = UniverseSymbolTable()
-    action = CustomActionConfig(name="REST", description="rest", when="true")
+    action = CustomActionConfig(name="REST", description="rest", when="true", commands=[])
     table.register_action(action)
     with pytest.raises(CompilationError) as caught:
         table.register_action(action)
@@ -384,7 +348,7 @@ def test_n10_duplicate_custom_action_names_both_origins_at_discovery(tmp_path: P
     pack = _pack(tmp_path, SEA[0])
     (pack / "more_actions.yaml").write_text(
         "actions:\n  version: '1.0'\n  custom_actions:\n"
-        '  - name: ADVANCE\n    description: again\n    when: "true"\n  labels:\n    preset: gaming\n'
+        '  - name: ADVANCE\n    description: again\n    when: "true"\n    commands: []\n  labels:\n    preset: gaming\n'
     )
     error = _refused(pack, SEA[1], ErrorCode.DECLARATION_COLLISION, "more_actions.yaml")
     assert f"{pack / 'actions.yaml'}:" in str(error)

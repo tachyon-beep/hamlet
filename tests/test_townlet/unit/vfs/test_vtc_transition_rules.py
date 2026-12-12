@@ -83,6 +83,8 @@ def test_vtc_transition_rules_compile_agent_affordance_and_conditional_writes() 
 
 
 def test_vtc_transition_rules_update_agent_variables() -> None:
+    # Two writes share public_reputation in one phase, so neither carries a clamp: the commit
+    # clamps a bounded target once (an authored clamp there refuses at compile).
     program = _compile(
         [
             {
@@ -96,7 +98,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
                         "condition": "was_observed",
                         "expression": "0.05",
                         "composition": "additive_delta",
-                        "clamp": (0.0, 1.0),
+                        "clamp": None,
                     },
                 ],
             },
@@ -110,7 +112,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
                         "effect": "reputation_delta",
                         "expression": "-0.10",
                         "composition": "additive_delta",
-                        "clamp": (0.0, 1.0),
+                        "clamp": None,
                     }
                 ],
             },
@@ -126,6 +128,7 @@ def test_vtc_transition_rules_update_agent_variables() -> None:
         },
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
+        literals=program.bind_literals(torch.device("cpu")),
         interactions=None,
         draws=None,
     ).values
@@ -154,6 +157,7 @@ def test_global_target_advances_only_in_worlds_whose_agent_is_active() -> None:
         vfs_state={"pressure": torch.zeros(2)},
         active_mask=torch.tensor([True, False]),
         device=torch.device("cpu"),
+        literals=program.bind_literals(torch.device("cpu")),
         interactions=None,
         draws=None,
     ).values
@@ -169,6 +173,7 @@ def test_affordance_target_rows_are_masked_by_their_own_worlds_agent() -> None:
         vfs_state={"wear": torch.zeros(2, 3)},
         active_mask=torch.tensor([False, True]),
         device=torch.device("cpu"),
+        literals=program.bind_literals(torch.device("cpu")),
         interactions=None,
         draws=None,
     ).values
@@ -183,6 +188,7 @@ def test_agent_target_masks_the_done_agent_row() -> None:
         vfs_state={"public_reputation": torch.zeros(3)},
         active_mask=torch.tensor([True, False, True]),
         device=torch.device("cpu"),
+        literals=program.bind_literals(torch.device("cpu")),
         interactions=None,
         draws=None,
     ).values
@@ -199,6 +205,7 @@ def test_agent_target_without_an_agent_axis_is_an_assertion() -> None:
             vfs_state={"public_reputation": torch.zeros(5)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
+            literals=program.bind_literals(torch.device("cpu")),
             interactions=None,
             draws=None,
         )

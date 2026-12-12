@@ -7,7 +7,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
-from townlet.config.affordances_v2_config import ModulationParamConfig
 from townlet.environment.action_config import ActionConfig
 from townlet.identity import identity
 from townlet.universe.compiler import UniverseCompiler
@@ -139,6 +138,7 @@ def test_compiler_surfaces_variable_schema_hash(tmp_path: Path) -> None:
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {
@@ -184,8 +184,6 @@ def test_canonical_action_schema_uses_action_abi_fields() -> None:
         type="passive",
         enabled=True,
         source="custom",
-        costs={"energy": 0.1},
-        effects={"mood": 0.2},
         delta=None,
         description="Descriptions are not part of the action ABI hash",
         icon=None,
@@ -206,7 +204,7 @@ def test_canonical_action_schema_uses_action_abi_fields() -> None:
 
     checked = _checked_actions((action,))
     baseline = compute_action_schema_hash((action,), checked)
-    for field, replacement in {"id": 3, "costs": {"energy": 0.2}, "effects": {}, "delta": (0.0, 1.0)}.items():
+    for field, replacement in {"id": 3, "delta": (0.0, 1.0)}.items():
         assert baseline != compute_action_schema_hash((replace(action, **{field: replacement}),), checked)
     renamed = replace(action, description="new prose", icon="icon", writes=({**action.writes[0], "telemetry_label": "renamed"},))
     assert baseline == compute_action_schema_hash((renamed,), checked)
@@ -268,8 +266,6 @@ def test_transition_graph_hash_binds_phases_and_compiled_rule_fields() -> None:
             id=3,
             name="REST",
             type="passive",
-            costs={},
-            effects={},
             delta=None,
             enabled=True,
             description=None,
@@ -309,52 +305,6 @@ def test_transition_graph_hash_binds_phases_and_compiled_rule_fields() -> None:
     )
     assert baseline != _schedule_identity(
         phase_graph, compile_vtc_action_writes_with_phase_graph([changed_composition], ENERGY_SCOPES, phase_graph)
-    )
-
-
-def test_transition_graph_hash_binds_modulation_rules() -> None:
-    """Transition hashes should bind compiled affordance modulation semantics."""
-    assert hasattr(vtc, "compile_vtc_modulations_with_phase_graph"), "VTC modulation compiler is required"
-
-    phase_graph = TransitionPhaseGraph.default()
-    action_program = compile_vtc_action_writes_with_phase_graph([], {}, phase_graph)
-    modulation = ModulationParamConfig(
-        bar="energy",
-        affordances=["WORK"],
-        type="linear_multiplier",
-        threshold=0.3,
-        min_multiplier=0.5,
-    )
-    changed_modulation = modulation.model_copy(update={"min_multiplier": 0.25})
-
-    modulation_program = vtc.compile_vtc_modulations_with_phase_graph([modulation], phase_graph)
-
-    baseline = _schedule_identity(phase_graph, action_program, modulation_program=modulation_program)
-
-    assert baseline != _schedule_identity(
-        phase_graph,
-        action_program,
-        modulation_program=vtc.compile_vtc_modulations_with_phase_graph([changed_modulation], phase_graph),
-    )
-
-
-def test_transition_graph_hash_binds_passive_depletion_rules() -> None:
-    """Transition hashes should bind compiled passive-depletion semantics."""
-    assert hasattr(vtc, "compile_vtc_passive_depletions_with_phase_graph"), "VTC passive depletion compiler is required"
-
-    phase_graph = TransitionPhaseGraph.default()
-    action_program = compile_vtc_action_writes_with_phase_graph([], {}, phase_graph)
-    meter = {"name": "energy", "recovery": {"natural": 0.0}, "depletion": {"passive": 0.1}, "bounds": {"min": 0.0, "max": 1.0}}
-    changed_meter = {"name": "energy", "recovery": {"natural": 0.0}, "depletion": {"passive": 0.2}, "bounds": {"min": 0.0, "max": 1.0}}
-
-    passive_program = vtc.compile_vtc_passive_depletions_with_phase_graph([meter], phase_graph)
-
-    baseline = _schedule_identity(phase_graph, action_program, passive_depletion_program=passive_program)
-
-    assert baseline != _schedule_identity(
-        phase_graph,
-        action_program,
-        passive_depletion_program=vtc.compile_vtc_passive_depletions_with_phase_graph([changed_meter], phase_graph),
     )
 
 

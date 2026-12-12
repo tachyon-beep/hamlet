@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +19,6 @@ from townlet.config.arena_config import (
     RandomSpawn,
     grid_axis_sizes,
 )
-from townlet.config.bars_v2_config import meter_problems
 from townlet.config.brain_config import BrainConfig
 from townlet.numeric import require_float32
 from townlet.substrate.base import SpatialSubstrate
@@ -39,37 +38,6 @@ def select_primary_level(levels: Mapping[str, Any], requested: str | None) -> st
     if requested not in levels:
         raise ValueError(f"Primary level '{requested}' not found. Available: {list(levels.keys())}")
     return requested
-
-
-def _detect_cycles(graph: Mapping[str, Iterable[str]]) -> list[list[str]]:
-    cycles: list[list[str]] = []
-    visited: set[str] = set()
-    stack: set[str] = set()
-
-    def dfs(node: str, path: list[str]) -> None:
-        visited.add(node)
-        stack.add(node)
-        path.append(node)
-        if node in graph:
-            neighbors = graph[node]
-        else:
-            neighbors = ()
-        for neighbor in neighbors:
-            if neighbor not in visited:
-                dfs(neighbor, path.copy())
-            elif neighbor in stack:
-                try:
-                    start = path.index(neighbor)
-                    cycles.append(path[start:])
-                except ValueError:
-                    cycles.append([neighbor])
-        stack.remove(node)
-
-    for node in graph:
-        if node not in visited:
-            dfs(node, [])
-
-    return cycles
 
 
 def validate_item_placements(
@@ -463,48 +431,6 @@ def validate_arena_reachability(
             return
 
 
-def _validate_opening_hours(
-    raw: RawConfigsV21,
-    experiment_dir: Path,
-    source_map: SourceMap | None,
-    errors: CompilationErrorCollector,
-) -> None:
-    """Opening hours require active temporal mechanics and a 24-tick day.
-
-    The affordance gate compiles `time_in_window` over hours 0-23 and the affordance token
-    carries one open-hour lane per hour of a 24-tick day (`OPENING_HOURS_FEATURES`), so a
-    level whose resolved day clock period is not 24 would read its schedule against the
-    wrong clock. With no active clock, the gate does not enforce the schedule at all.
-    """
-    temporal_supported = raw.stratum.stratum.temporal_support == "enabled"
-    for level_name, level in raw.levels.items():
-        curriculum = level.curriculum.curriculum
-        day_length = curriculum.day_length
-        temporal_active = temporal_supported and curriculum.active_temporal
-        fallback = str(experiment_dir / "levels" / level_name / "affordances")
-        for index, affordance in enumerate(level.affordances.affordances):
-            if not affordance.opening_hours.enabled:
-                continue
-            affordance_location = locate(source_map, f"levels/{level_name}/affordances:{affordance.name}", fallback)
-            if not temporal_active:
-                errors.add(
-                    f"Affordance '{affordance.name}' enables opening_hours, but level '{level_name}' has no active clock. "
-                    "Set opening_hours.enabled=false or enable temporal mechanics in both the stratum and curriculum.",
-                    code=ErrorCode.AFFORDANCE_OPENING_HOURS_WITHOUT_CLOCK,
-                    location=affordance_location,
-                )
-                continue
-            if day_length is None or day_length == 24:
-                continue
-            key = f"levels/{level_name}/affordances:affordances[{index}].opening_hours"
-            errors.add(
-                f"Affordance '{affordance.name}' declares opening_hours, but level '{level_name}' has a day clock period of "
-                f"{day_length}; opening hours currently require a 24-tick day period.",
-                code=ErrorCode.AFFORDANCE_OPENING_HOURS_DAY_PERIOD,
-                location=locate(source_map, key, affordance_location),
-            )
-
-
 def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """A per-affordance initial value names affordances the pack declares, and covers every one a level deploys.
 
@@ -740,48 +666,16 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
         )
 
     environment_location = locate(source_map, "environment", str(experiment_dir / "environment"))
-    variables_location = locate(source_map, "variables", str(experiment_dir / "variables"))
     env_affordance_names = {a.name for a in raw.environment.environment.affordances}
 
     validate_item_placements(raw, experiment_dir, source_map, errors)
     _validate_item_arena(raw, source_map, errors)
-    _validate_opening_hours(raw, experiment_dir, source_map, errors)
     _validate_per_affordance_initial_values(raw, source_map, errors)
-
-    # A variable problem is one fix at one declaration, however many levels' bars name it: report
-    # it once, naming those levels.
-    variable_problems: dict[tuple[str, str], list[str]] = {}
-    for level_name, level in raw.levels.items():
-        for problem in meter_problems(level.bars, raw.variables.declarations):
-            if problem.on_variable:
-                problem_key = (problem.meter, problem.message)
-                if problem_key not in variable_problems:
-                    variable_problems[problem_key] = []
-                variable_problems[problem_key].append(level_name)
-    for (meter, message), levels in variable_problems.items():
-        errors.add(
-            f"{message} (bars of {', '.join(repr(name) for name in levels)}).",
-            code=ErrorCode.METER_VARIABLE,
-            location=locate(source_map, variable_location_key(None, meter), variables_location),
-        )
 
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name
 
         level_affordance_names = {aff.name for aff in level.affordances.affordances}
-        level_meter_names = {meter.name for meter in level.bars.meters}
-
-        for problem in meter_problems(level.bars, raw.variables.declarations):
-            if not problem.on_variable:
-                errors.add(
-                    f"Level bars do not resolve onto the pack's variables declaration at {variables_location}: {problem.message}.",
-                    code=ErrorCode.METER_VOCAB_MISMATCH,
-                    location=locate(
-                        source_map,
-                        f"levels/{level_name}/bars:{problem.meter}",
-                        locate(source_map, f"levels/{level_name}/bars", str(level_dir / "bars")),
-                    ),
-                )
 
         if level_affordance_names != env_affordance_names:
             missing = env_affordance_names - level_affordance_names
@@ -795,55 +689,6 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                 errors.add_hint(f"Missing affordances: {sorted(missing)}")
             if extra:
                 errors.add_hint(f"Unexpected affordances: {sorted(extra)}")
-
-        cascade_edges: dict[str, list[str]] = {}
-        cascade_indices: dict[tuple[str, str], int] = {}
-        for index, cascade in enumerate(level.bars.cascades):
-            if cascade.source not in cascade_edges:
-                cascade_edges[cascade.source] = []
-            cascade_edges[cascade.source].append(cascade.target)
-            cascade_indices[cascade.source, cascade.target] = index
-        for cycle in _detect_cycles(cascade_edges):
-            formatted = " -> ".join([*cycle, cycle[0]])
-            index = cascade_indices[cycle[-1], cycle[0]]
-            errors.add(
-                f"Level bars contain a circular cascade: {formatted}",
-                code=ErrorCode.CASCADE_CYCLE,
-                location=locate(source_map, f"levels/{level_name}/bars:cascades[{index}]", str(level_dir / "bars")),
-            )
-
-        for index, modulation in enumerate(level.affordances.modulations):
-            key = f"levels/{level_name}/affordances:modulations[{index}]"
-            if modulation.bar not in level_meter_names:
-                errors.add(
-                    f"Modulation references unknown meter '{modulation.bar}'.",
-                    code=ErrorCode.MODULATION_INVALID_REFERENCE,
-                    location=locate(source_map, f"{key}.bar", str(level_dir / "affordances")),
-                )
-            for position, name in enumerate(modulation.affordances):
-                if name not in level_affordance_names:
-                    errors.add(
-                        f"Modulation references unknown affordance '{name}'.",
-                        code=ErrorCode.MODULATION_INVALID_REFERENCE,
-                        location=locate(source_map, f"{key}.affordances[{position}]", str(level_dir / "affordances")),
-                    )
-
-        for aff in level.affordances.affordances:
-            if getattr(aff, "opening_hours", None) is None:
-                errors.add(
-                    f"Affordance '{aff.name}' missing opening_hours.",
-                    code=ErrorCode.AFFORDANCE_OPENING_HOURS_MISSING,
-                    location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
-                )
-            # An interaction's write target resolves through the one namespace (stage 5),
-            # which names an unknown target; a cost is paid from a meter.
-            invalid_cost_meters = [name for name in aff.costs if name not in level_meter_names]
-            if invalid_cost_meters:
-                errors.add(
-                    f"Affordance '{aff.name}' costs name {sorted(set(invalid_cost_meters))}, which are not meters of this level.",
-                    code=ErrorCode.AFFORDANCE_INVALID_METER,
-                    location=locate(source_map, f"levels/{level_name}/affordances:{aff.name}", str(level_dir / "affordances")),
-                )
 
         normalized_enabled = set(level.curriculum.curriculum.enabled_affordances)
         invalid_enabled = normalized_enabled - env_affordance_names

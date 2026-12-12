@@ -1,5 +1,6 @@
 variables:
   version: '1.0'
+  traits: {}
   item_profiles:
   - default_item
   declarations:
@@ -23,7 +24,7 @@ variables:
     lifetime: episode
     semantic_type: custom
     exposed_to: [agent]
-    initial_value: 0.9
+    initial_value: 1.0
     bounds: [0.0, 1.0]
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Health

@@ -6,6 +6,7 @@
 # until then this pack is a small single-agent survival level.
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: []
   declarations:
   - id: energy

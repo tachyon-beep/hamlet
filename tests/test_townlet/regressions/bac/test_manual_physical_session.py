@@ -610,14 +610,14 @@ def test_retirement_cancels_real_pending_b_work_once_and_preserves_a_work(compil
         commands=(), delay_ticks=100, scope="agent", entity_id=1, context_overrides={}, base_tick=rig.env.global_tick, effect_instance=None
     )
     assert [(item.scope, item.entity_id) for item in pending_items(scheduler)] == [("agent", 0), ("agent", 1)]
-    original = manager.cancel_scheduled_for_entity
+    original = scheduler.cancel
     cancellations = []
 
     def observe(*, scope, entity_id):
         cancellations.append((scope, entity_id))
         return original(scope=scope, entity_id=entity_id)
 
-    monkeypatch.setattr(manager, "cancel_scheduled_for_entity", observe)
+    monkeypatch.setattr(scheduler, "cancel", observe)
     before = rig.env.global_tick, rig.env.step_counts.clone()
     session.retire(accepted=rig.accepted, world_ids=("B",), reason="cap")
     assert pending_items(scheduler) == a_pending
@@ -707,7 +707,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
     scheduler = manager.scheduler
     assert scheduler is not None and scheduler.time_enabled
     runtime = env._reward_calculator._runtime
-    original_reward, original_cancel = runtime.apply, manager.cancel_scheduled_for_entity
+    original_reward, original_cancel = runtime.apply, scheduler.cancel
     hours, cancellations = [], []
 
     def observe_reward(program, context, **kwargs):
@@ -723,7 +723,7 @@ def test_real_temporal_dac_and_nonempty_delayed_command_survive_b_retirement(mon
         pytest.fail("manual temporal/effect work must not create a BANK event")
 
     monkeypatch.setattr(type(runtime), "apply", observe_reward)
-    monkeypatch.setattr(manager, "cancel_scheduled_for_entity", observe_cancel)
+    monkeypatch.setattr(scheduler, "cancel", observe_cancel)
     for name in ("prepare_step_stamp", "reward", "admit_and_service"):
         monkeypatch.setattr(rig.bank, name, unexpected)
     for tick in range(1, 5):

@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Final
 
 import yaml
 from pydantic import BaseModel, ValidationError
@@ -19,6 +19,14 @@ from townlet.universe.families import Family, Identity, Scope
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.world.expression.checked import Origin
+
+#: Wrapper keys that are no longer declaration families, with where their content now lives.
+_MOVED_FAMILIES: Final[Mapping[str, str]] = {
+    "bars": (
+        "'bars' is not a declaration family: a meter is a bounded variable in 'variables', and its rates and "
+        "cascades are 'rules' and its lethal bounds are 'terminals'."
+    ),
+}
 
 
 class MarkedMapping(dict[Any, Any]):
@@ -302,8 +310,9 @@ class DeclarationStore:
         if remaining:
             first = min(remaining, key=lambda key: document.key_lines[key])
             origins = ", ".join(f"{key} at {path}:{document.key_lines[key]}" for key in sorted(remaining))
+            moved = "".join(f" {_MOVED_FAMILIES[key]}" for key in sorted(remaining) if key in _MOVED_FAMILIES)
             self.errors.add(
-                f"Unknown declaration fields: {sorted(remaining)}; {origins}. Use a wrapper key: {keys}",
+                f"Unknown declaration fields: {sorted(remaining)}; {origins}.{moved} Use a wrapper key: {keys}",
                 code=ErrorCode.DECLARATION_UNKNOWN,
                 location=f"{path}:{document.key_lines[first]}",
             )
@@ -324,6 +333,14 @@ class DeclarationStore:
             values = incoming.value.get(field)
             if isinstance(values, list):
                 self._duplicates(identity, field, previous, incoming, values)
+        if merge is not None:
+            # Every fragment writes its keyed mappings, so a pack that names nothing says so.
+            for field in sorted(merge.keyed - incoming.value.keys()):
+                self.errors.add(
+                    f"{family.key}.{field} is required. Write {field}: {{}} if this pack names none.",
+                    code=ErrorCode.DECLARATION_MISSING,
+                    location=incoming.origin.location,
+                )
         if previous is None:
             self.declarations[key] = incoming
         else:
@@ -371,6 +388,19 @@ class DeclarationStore:
                 values[field] = value
             elif field in family.merge.headers and values[field] == value:
                 continue
+            elif field in family.merge.keyed and isinstance(values[field], Mapping) and isinstance(value, Mapping):
+                merged = dict(values[field])
+                for key, entry in value.items():
+                    if key in merged:
+                        self.errors.add(
+                            f"Trait '{key}' is declared in two {family.key} fragments; first declared at "
+                            f"{previous.at(_member(field, key)).location}. Declare each trait in one fragment.",
+                            code=ErrorCode.DECLARATION_COLLISION,
+                            location=incoming.at(_member(field, key)).location,
+                        )
+                    else:
+                        merged[key] = entry
+                values[field] = merged
             elif field in family.merge.identity and isinstance(values[field], list) and isinstance(value, list):
                 offset = len(values[field])
                 values[field] = [*values[field], *value]
@@ -412,6 +442,12 @@ class DeclarationStore:
                         self.source_map.add(family.entity_key(identity), origin)
                     elif isinstance(identity, str):
                         self.source_map.add(f"{key}:{identity}", origin)
+                        # A member's nested keys resolve by its name too (``actions:WAIT:writes[0]``),
+                        # so a refusal keyed by name lands on the authored line, not the member's.
+                        member = f"{field}[{index}]."
+                        for pointer, nested in declaration.origins.items():
+                            if pointer.startswith(member):
+                                self.source_map.add(f"{key}:{identity}:{pointer.removeprefix(member)}", nested)
 
     def _require_families(self) -> None:
         if not self.level_names:
@@ -469,6 +505,8 @@ class DeclarationStore:
                 segments = issue["loc"]
                 if family.dto_wrapper and segments and segments[0] == family.key:
                     segments = segments[1:]
+                if issue["type"] == "missing" and len(segments) == 1 and family.merge is not None and segments[0] in family.merge.keyed:
+                    continue  # Refused per fragment at discovery, naming the fragment.
                 pointer = ""
                 node: Any = payload
                 for segment in segments:

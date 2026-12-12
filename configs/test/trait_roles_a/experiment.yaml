@@ -1,0 +1,12 @@
+experiment:
+  version: '1.0'
+  experiment_name: trait_roles_a
+  metadata:
+    name: A ship with two gauges, told apart by their roles
+    description: >-
+      fuel and hull are equal in every declared parameter; the variables traits name their roles
+      (burned_by_moving, lost_to_hazards). REFUEL and REPAIR are equal in interaction type and
+      duration; affordances.traits names REPAIR's role. shielded and fatigued are equal in scope,
+      duration and reapply policy; effects.traits names shielded's role. On an aspatial substrate
+      nothing else separates them, so under slot_identity none the traits are what tells each pair
+      apart. The pack brain is learned; L1_none declares none.

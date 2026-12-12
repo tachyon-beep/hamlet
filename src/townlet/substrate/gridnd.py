@@ -114,7 +114,7 @@ class GridNDSubstrate(DiscreteGridSubstrate):
         )
 
     def get_default_actions(self) -> list[ActionConfig]:
-        """Return GridND's 2N+1 default actions with default costs.
+        """Return GridND's 2N+1 default actions.
 
         Returns:
             [DIM0_NEG, DIM0_POS, DIM1_NEG, DIM1_POS, ..., INTERACT]
@@ -138,8 +138,6 @@ class GridNDSubstrate(DiscreteGridSubstrate):
                     name=f"DIM{dim_idx}_NEG",
                     type="movement",
                     delta=delta,
-                    costs={},
-                    effects={},
                     description=f"Move -1 along dimension {dim_idx}",
                     icon=None,
                     source="substrate",
@@ -158,8 +156,6 @@ class GridNDSubstrate(DiscreteGridSubstrate):
                     name=f"DIM{dim_idx}_POS",
                     type="movement",
                     delta=delta,
-                    costs={},
-                    effects={},
                     description=f"Move +1 along dimension {dim_idx}",
                     icon=None,
                     source="substrate",
@@ -176,8 +172,6 @@ class GridNDSubstrate(DiscreteGridSubstrate):
                 name="INTERACT",
                 type="interaction",
                 delta=None,
-                costs={},
-                effects={},
                 description="Interact with affordance at current position",
                 icon=None,
                 source="substrate",

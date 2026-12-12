@@ -9,6 +9,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -61,7 +62,7 @@ def _write_transition_rule(config_dir: Path, *, variable_id: str = "reputation",
             }
         ],
     }
-    (config_dir / "rules.yaml").write_text(yaml.safe_dump({"rules": payload}, sort_keys=False))
+    append_rules(config_dir, payload["rules"])
 
 
 def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) -> None:
@@ -77,8 +78,9 @@ def test_transition_rules_are_config_driven_runtime_transitions(tmp_path: Path) 
 
     assert baseline_level.transition_graph_hash != social_level.transition_graph_hash
     assert baseline_level.vfs_hash != social_level.vfs_hash
-    assert len(baseline_level.transition_schedule.transition_rule_program.rules) == 0
-    assert len(social_level.transition_schedule.transition_rule_program.rules) == 1
+    baseline_rules = [rule.rule_id for rule in baseline_level.transition_schedule.transition_rule_program.rules]
+    social_rules = [rule.rule_id for rule in social_level.transition_schedule.transition_rule_program.rules]
+    assert social_rules == [*baseline_rules, "constant_reputation_delta"]
 
     worlds = ("north", "central", "south")
     baseline_env, base_step = start_named_action_episode(baseline, level=LEVEL_NAME, worlds=worlds)

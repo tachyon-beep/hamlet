@@ -1,0 +1,19 @@
+# Converted from this pack's bars.
+rules:
+  version: "1.0"
+  rules:
+  - id: move_cost
+    phase: after_movement
+    condition: acted_movement()
+    writes:
+    - {variable_id: energy, expression: (-0.01), composition: additive_delta, condition: null, clamp: null, effect: null}
+  - id: interact_cost
+    phase: after_movement
+    condition: acted("INTERACT")
+    writes:
+    - {variable_id: energy, expression: (-0.01), composition: additive_delta, condition: null, clamp: null, effect: null}
+  - id: tick_energy
+    phase: tick
+    condition: null
+    writes:
+    - {variable_id: energy, expression: (-0.01), composition: additive_delta, condition: null, clamp: null, effect: null}

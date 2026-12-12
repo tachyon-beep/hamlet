@@ -5,14 +5,17 @@ actions:
     - name: WAIT
       when: "true"
       description: "Do nothing (pass turn)"
+      commands: []
 
     - name: REST
       when: "true"
       description: "Passive energy recovery (slower than SLEEP)"
+      commands: []
 
     - name: MEDITATE
       when: "true"
       description: "Passive mood boost (slower than MEDITATE affordance)"
+      commands: []
 
   labels:
     preset: gaming

@@ -64,7 +64,8 @@ def compile_authored_environment(config_dir: Path, *, num_agents: int) -> Vector
     """Compile supported YAML without cache or runtime state injection."""
     universe = UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
     ids = tuple(f"authored-lane-{i}" for i in range(num_agents))
-    return universe.create_environment(
+    return VectorizedHamletEnv.from_universe(
+        universe,
         num_agents=num_agents,
         level_name=LEVEL_NAME,
         device=torch.device("cpu"),

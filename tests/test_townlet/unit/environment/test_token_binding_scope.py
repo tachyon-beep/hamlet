@@ -66,14 +66,16 @@ def test_non_variable_binding_requires_null_scope():
 
 
 def test_scope_is_semantic_identity_without_changing_layout():
-    global_spec = TokenSpec(types=(_schema(VariableScope.GLOBAL),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
-    agent_spec = TokenSpec(types=(_schema(VariableScope.AGENT),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
+    global_spec = TokenSpec(types=(_schema(VariableScope.GLOBAL),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
+    agent_spec = TokenSpec(types=(_schema(VariableScope.AGENT),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
     assert compute_token_layout_hash(global_spec) == compute_token_layout_hash(agent_spec)
     assert compute_observation_schema_hash(global_spec) != compute_observation_schema_hash(agent_spec)
 
 
 def test_scope_roundtrip_and_missing_scope_refusal():
-    spec = TokenSpec(types=(_schema(VariableScope.ITEM, "food.energy[2]"),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
+    spec = TokenSpec(
+        types=(_schema(VariableScope.ITEM, "food.energy[2]"),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={}
+    )
     payload = _serialize_token_spec(spec)
     restored = _token_spec_from_plain(payload)
     assert restored == spec

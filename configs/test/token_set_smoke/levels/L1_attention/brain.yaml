@@ -3,7 +3,7 @@ brain:
   description: L1_attention level override with an attention aggregator
   encoder:
     type: token_set
-    slot_identity: none
+    slot_identity: learned
     row_encoder:
       mode: linear
     token_embed_dim: 16

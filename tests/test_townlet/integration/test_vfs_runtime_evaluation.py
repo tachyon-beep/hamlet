@@ -121,6 +121,7 @@ def test_vfs_expressions_access_bars(tmp_path):
                 name=name,
                 description="Set the acting world's energy",
                 when="true",
+                commands=[],
                 writes=[
                     dict(
                         variable_id="energy",
@@ -148,4 +149,4 @@ def test_vfs_expressions_access_bars(tmp_path):
         flags = env.vfs_registry.get("low_energy_flag", reader="engine")
         assert flags.dtype == torch.bool and flags.shape == (4,)
         assert flags.tolist() == [action == low for action in actions]
-        assert torch.equal(flags, env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] < 0.3)
+        assert torch.equal(flags, env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]] < 0.3)

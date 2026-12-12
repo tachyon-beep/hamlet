@@ -167,6 +167,21 @@ def frozen_value(value: Any) -> Any:
 
 
 def same_value(left: Any, right: Any) -> bool:
+    """Whether two receipt values are equal: structure, types, dtypes, devices and shapes eagerly,
+    then every tensor pair's elements, exactly as ``torch.equal`` compares them (NaN unequal to
+    itself, -0.0 equal to 0.0).
+
+    The element comparisons are reduced on their device, one group per device, so a call costs
+    at most one host sync per device however many tensors it compares.
+    """
+    pending: dict[torch.device, list[torch.Tensor]] = {}
+    if not _same_structure(left, right, pending):
+        return False
+    return all(bool(torch.stack(flags).all()) for flags in pending.values())
+
+
+def _same_structure(left: Any, right: Any, pending: dict[torch.device, list[torch.Tensor]]) -> bool:
+    """``same_value`` short of the tensor elements, whose comparisons it adds to ``pending``."""
     if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
         return (
             type(left) is np.ndarray
@@ -180,25 +195,32 @@ def same_value(left: Any, right: Any) -> bool:
             and bool(np.array_equal(left, right))
         )
     if isinstance(left, torch.Tensor):
-        return (
-            isinstance(right, torch.Tensor)
-            and left.dtype == right.dtype
-            and left.device == right.device
-            and left.shape == right.shape
-            and torch.equal(left, right)
-        )
+        if not (
+            isinstance(right, torch.Tensor) and left.dtype == right.dtype and left.device == right.device and left.shape == right.shape
+        ):
+            return False
+        if left.device not in pending:
+            pending[left.device] = []
+        pending[left.device].append((left == right).all())
+        return True
     if isinstance(left, Mapping):
-        return isinstance(right, Mapping) and left.keys() == right.keys() and all(same_value(left[key], right[key]) for key in left)
+        return (
+            isinstance(right, Mapping)
+            and left.keys() == right.keys()
+            and all(_same_structure(left[key], right[key], pending) for key in left)
+        )
     if isinstance(left, (tuple, list)):
         return (
-            isinstance(right, (tuple, list)) and len(left) == len(right) and all(same_value(a, b) for a, b in zip(left, right, strict=True))
+            isinstance(right, (tuple, list))
+            and len(left) == len(right)
+            and all(_same_structure(a, b, pending) for a, b in zip(left, right, strict=True))
         )
     if isinstance(left, WorldOwnerReceipt):
         return (
             isinstance(right, WorldOwnerReceipt)
             and left.owner is right.owner
             and left.kind == right.kind
-            and same_value(left.payload, right.payload)
+            and _same_structure(left.payload, right.payload, pending)
         )
     if isinstance(left, (WorldRecord, WorldEpisodeReservation, WorldAcceptedEpisode)):
         return left is right

@@ -29,7 +29,7 @@ def _item_variable(profile: str, identifier: str, initial: float) -> dict:
 
 
 def _write_variables(pack: Path, profiles: list[str], declarations: list[dict]) -> None:
-    payload = {"variables": {"version": "1.0", "item_profiles": profiles, "declarations": declarations}}
+    payload = {"variables": {"version": "1.0", "traits": {}, "item_profiles": profiles, "declarations": declarations}}
     (pack / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(pack, payload), sort_keys=False))
 
 

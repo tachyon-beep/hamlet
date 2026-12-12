@@ -1,5 +1,5 @@
 # Meters fixture: fuel drains 1.0 a tick from 4.0 (binary-exact, action-independent), so its lowered lethal bound and the authored `deadline` (tick >= 4) fire on the same step; the lowered lethal is first in the terminal order and wins. `goal` (three ADVANCEs) can end the episode first.
 affordances:
   version: '1.0'
+  traits: {}
   affordances: []
-  modulations: []

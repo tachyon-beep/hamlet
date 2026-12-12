@@ -4,12 +4,19 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet.helpers.drive import authored_drive, step_term, synthetic_context, synthetic_program
+from tests.test_townlet.helpers.drive import (
+    authored_drive,
+    lethal_terminal,
+    pay_every_terminal,
+    step_term,
+    synthetic_context,
+    synthetic_program,
+)
 from townlet.universe.compilers.rewards import RewardRuntime
-from townlet.universe.compilers.terminals import CompiledTerminals, LethalBound, LoweredTerminal
+from townlet.universe.compilers.terminals import CompiledTerminals
 
-# One lowered lethal terminal: a world whose winner is 0 ends on this step and is paid nothing.
-_TERMINALS = CompiledTerminals((LoweredTerminal("energy_lethal_min", LethalBound("energy", "<=", 0.0)),))
+# One lethal terminal: a world whose winner is 0 ends on this step and is paid its 0.0 term.
+_TERMINALS = CompiledTerminals((lethal_terminal("energy"),))
 
 
 def _engine(base: float, modifier: float) -> RewardRuntime:
@@ -18,7 +25,9 @@ def _engine(base: float, modifier: float) -> RewardRuntime:
         intrinsic=declare_intrinsic("rnd", scope="shared", base_weight=base, weight=repr(float(modifier))),
         shaping=[step_term("completed_bed", "0.1", when='completed("Bed")')],
     )
-    program = synthetic_program(config, meters=("energy",), affordances=("Bed",), terminals=_TERMINALS, gamma=0.99)
+    program = synthetic_program(
+        pay_every_terminal(config, _TERMINALS), meters=("energy",), affordances=("Bed",), terminals=_TERMINALS, gamma=0.99
+    )
     return program.bind(worlds=2, device=torch.device("cpu"))
 
 
@@ -40,7 +49,7 @@ def _apply(engine: RewardRuntime, inputs: dict):
 
 
 def _end(inputs: dict, lane: int) -> None:
-    """``lane`` ends on this step at the lowered lethal terminal."""
+    """``lane`` ends on this step at the lethal terminal."""
     inputs["winner"][lane] = 0
 
 

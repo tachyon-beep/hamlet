@@ -14,7 +14,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import copy_config_pack
+from tests.test_townlet.helpers.config_builder import append_rules, copy_config_pack
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -70,7 +70,7 @@ def _pack(tmp_path: Path, declarations: list[dict], headers: dict, *, rules: dic
     payload["variables"]["declarations"].extend(declarations)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": rules}, sort_keys=False))
+        append_rules(pack, rules["rules"])
     return pack
 
 

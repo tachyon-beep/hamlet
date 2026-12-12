@@ -1,0 +1,8 @@
+experiment:
+  version: "1.0"
+  experiment_name: "item_profile_rows"
+  metadata:
+    name: "Item-profile variable rows"
+    description: >-
+      One item profile exposes one variable. Each of the two item slots publishes a row of it,
+      present exactly when that slot holds a battery the agent can see.

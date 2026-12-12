@@ -65,7 +65,8 @@ def create_world_environment(
     universe: CompiledUniverse, *, level: str, worlds: tuple[str, ...], device: str | torch.device
 ) -> VectorizedHamletEnv:
     """Create the declared world lanes without activating an episode."""
-    return universe.create_environment(
+    return VectorizedHamletEnv.from_universe(
+        universe,
         num_agents=len(worlds),
         level_name=level,
         device=device,

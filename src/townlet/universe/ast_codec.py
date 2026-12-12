@@ -71,13 +71,6 @@ def _decode_ast(payload: Any) -> ASTNode:
     return node
 
 
-def decode_ast(payload: Any, *, field_name: str) -> ASTNode:
-    try:
-        return _decode_ast(payload)
-    except (TypeError, ValueError, RecursionError) as exc:
-        raise ValueError(f"Compiled universe cache field '{field_name}' has an invalid expression AST: {exc}") from exc
-
-
 def encode_expr(expr: Expr, *, root: Path | None) -> list[Any]:
     """Persist the proof and its context alongside the unmodified expression tree.
 

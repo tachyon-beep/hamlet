@@ -84,6 +84,7 @@ def _effect_bindings(scope: EffectScope) -> EntityBindings:
 
 AFFORDANCE_BINDINGS = EntityBindings("an affordance interaction", None, _NO_ENTITY, "agent", "the interacting agent")
 ITEM_BINDINGS = EntityBindings("an item interaction", "item", "the item", "agent", "the acting agent")
+CUSTOM_ACTION_BINDINGS = EntityBindings("a custom action", None, _NO_ENTITY, "agent", "the acting agent")
 
 
 def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | None, target_types: Mapping[str, str]) -> None:
@@ -247,9 +248,10 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
     for variable in raw.variables.declarations:
         if variable.expression is not None:
             check(variable, f"{variable_location_key(variable.profile, variable.id)}:expression")
-    for action in raw.actions.actions.custom_actions:
+    for action_index, action in enumerate(raw.actions.actions.custom_actions):
         for write_index, write in enumerate(action.writes):
             check_authored(registry.get(write.variable_id), f"actions:{action.name}:writes[{write_index}]")
+        commands(action.commands, f"actions:custom_actions[{action_index}].commands", None, CUSTOM_ACTION_BINDINGS)
     for level in raw.levels.values():
         if level.rules is None:
             continue

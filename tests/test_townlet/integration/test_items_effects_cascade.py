@@ -6,6 +6,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules, cascade_rule
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.universe.compiler import UniverseCompiler
 
@@ -37,10 +38,7 @@ def universe(tmp_path_factory):
     )
     effects.write_text(yaml.safe_dump({"effects": data}))
 
-    bars = pack / "levels/L0_smoke/bars.yaml"
-    data = yaml.safe_load(bars.read_text())
-    data["bars"]["cascades"] = [dict(source="energy", target="health", threshold=0.5, strength=0.1)]
-    bars.write_text(yaml.safe_dump(data))
+    append_rules(pack, [cascade_rule("energy", "health", threshold=0.5, strength=0.1, bounds=(0.0, 1.0))])
     return UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
 
 
@@ -50,7 +48,7 @@ def _pickup(universe):
     targets = env.positions.clone()
     targets[0] = torch.tensor(apple.position)
     walk_to_positions(env, step, targets)
-    health = env.meter_name_to_index["health"]
+    health = env.vfs_registry.agent_state_columns["health"]
     before = env.vfs_registry.agent_state()[:, health].clone()
     step(torch.tensor([env.action_ids["GET"], env.action_ids["WAIT"]]))
     return env, step, apple, before
@@ -66,8 +64,8 @@ def test_item_pickup_spawns_effect(universe):
 def test_effect_modifies_bars_triggers_cascade(universe):
     env, step, _, before = _pickup(universe)
     step(torch.full((2,), env.action_ids["WAIT"]))
-    energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]]
-    health = env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]]
+    energy = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]]
+    health = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["health"]]
     assert energy[0] < 0.5 < energy[1]
     assert health[0] < before[0] and health[1] == before[1]
 
@@ -75,7 +73,7 @@ def test_effect_modifies_bars_triggers_cascade(universe):
 def test_full_chain_item_to_cascade(universe):
     env, step, apple, _ = _pickup(universe)
     assert apple.instance_id in env.item_manager.worlds[0].held
-    health_idx = env.meter_name_to_index["health"]
+    health_idx = env.vfs_registry.agent_state_columns["health"]
     step(torch.full((2,), env.action_ids["WAIT"]))
     before = env.vfs_registry.agent_state()[:, health_idx].clone()
     result = step(torch.full((2,), env.action_ids["WAIT"]))
@@ -87,10 +85,10 @@ def test_full_chain_item_to_cascade(universe):
 
 def test_pickup_cascade_publishes_each_worlds_current_health(universe):
     env, step, _, before = _pickup(universe)
-    schema = env.token_spec.get_type("meter")
-    layout = env.token_spec.compact_layout().get_type("meter")
+    schema = env.token_spec.get_type("variable_element")
+    layout = env.token_spec.compact_layout().get_type("variable_element")
     slot = next(binding.slot_index for binding in schema.slot_bindings if binding.filler_ref == "health")
-    health_column = env.meter_name_to_index["health"]
+    health_column = env.vfs_registry.agent_state_columns["health"]
     last = before
     for _ in range(2):
         result = step(torch.full((2,), env.action_ids["WAIT"]))

@@ -66,14 +66,7 @@ from townlet.vfs.random_draws import DrawInstant, VFSRandomness, VFSWorldContext
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE
 from townlet.vfs.transition_schedule import VTCTransitionContext, VTCTransitionRunner, VTCTransitionState
-from townlet.vfs.vtc import (
-    VTCActionWriteProgram,
-    VTCAffordanceGateProgram,
-    VTCInteractionProgressProgram,
-    VTCModulationProgram,
-    VTCPassiveDepletionProgram,
-    VTCThresholdCascadeProgram,
-)
+from townlet.vfs.vtc import VTCActionWriteProgram, VTCInteractionProgressProgram
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ActionsTaken, InteractionSlots, VariableBounds
 from townlet.world.expression.frame import Frame
@@ -473,9 +466,6 @@ class VectorizedHamletEnv:
         # therefore consume this selected level's spec, never the primary-level alias.
         self.token_spec = level.token_spec
 
-        # Observation/model metadata
-        self.meter_count = self.metadata.meter_count
-
         # Serialization width of the compiled token observation.
         self.observation_dim = self.token_spec.total_dims
 
@@ -486,8 +476,11 @@ class VectorizedHamletEnv:
         self.runtime_registry = None  # the population attaches its registry
 
         # EFFECTS INTEGRATION: Use compiled effect catalog from UniverseCompiler
+        from townlet.effects.delayed import DelayedCommands
         from townlet.effects.executor import CommandExecutor
         from townlet.effects.manager import EffectManager
+        from townlet.effects.scheduler import Scheduler
+        from townlet.effects.streams import CommandStreams
 
         # Use compiled catalog from CompiledUniverse (Task 4.1)
         effect_catalog = universe.compiled_effect_catalog
@@ -495,21 +488,25 @@ class VectorizedHamletEnv:
         # If affordances exist but catalog missing, compilation would have failed
 
         self.command_executor = CommandExecutor()
+        # Every command pipeline draws from its world's stream, whether or not the pack declares effects.
+        self.command_streams = CommandStreams(world_ids=self.world_ids, training_seed=self._world_seed)
+        # Every `delay` schedules here and runs from here, whether or not the pack declares effects.
+        self.delayed_commands = DelayedCommands(
+            scheduler=Scheduler(time_enabled=self.temporal_support_enabled),
+            command_executor=self.command_executor,
+            streams=self.command_streams,
+        )
         self.effect_manager = (
             EffectManager(
                 catalog=effect_catalog,
-                world_ids=self.world_ids,
-                training_seed=self._world_seed,
+                streams=self.command_streams,
+                scheduler=self.delayed_commands.scheduler,
                 command_executor=self.command_executor,
                 device=str(self.device),
-                time_enabled=self.temporal_support_enabled,
             )
             if effect_catalog is not None
             else None
         )
-
-        # Bars configuration (per-level)
-        self.bars_config = level.bars
 
         # Each bounded variable's declared bounds for `fraction(x)`, every scope: float32 scalars,
         # so the expression scales a value exactly as the clamp does.
@@ -546,18 +543,29 @@ class VectorizedHamletEnv:
         self.action_dim = self.action_space.action_dim
         self.action_ids = level.runtime_action_space.action_ids
         self._movement_deltas = self._build_movement_deltas()
+        # The movement actions, by id: the vocabulary the executor moves by and acted_movement() reads.
+        self._movement_actions = self._movement_deltas.ne(0).any(dim=1)
         self.vtc_transition_schedule = level.transition_schedule
-        self.vtc_transition_runner = VTCTransitionRunner(self.vtc_transition_schedule)
+        self.vtc_transition_runner = VTCTransitionRunner(self.vtc_transition_schedule, device=self.device)
+        self._terminal_literals = level.terminal_program.bind_literals(self.device)
         self.vtc_action_write_program: VTCActionWriteProgram = self.vtc_transition_schedule.action_write_program
-        self.vtc_affordance_gate_program: VTCAffordanceGateProgram = self.vtc_transition_schedule.affordance_gate_program
         self.vtc_interaction_progress_program: VTCInteractionProgressProgram = self.vtc_transition_schedule.interaction_progress_program
-        self.vtc_passive_depletion_program: VTCPassiveDepletionProgram = self.vtc_transition_schedule.passive_depletion_program
-        self.vtc_modulation_program: VTCModulationProgram = self.vtc_transition_schedule.modulation_program
-        self.vtc_threshold_cascade_program: VTCThresholdCascadeProgram = self.vtc_transition_schedule.threshold_cascade_program
         self._action_predicates = dict(level.legality_program.actions)
         self._availability_predicates = dict(level.legality_program.affordances)
         self._requirement_predicates = dict(level.legality_program.requirements)
+        # A diagnostic seam (`check`): called with each affordance's resolving worlds and its
+        # `requires` verdict there. It observes; the step runs the same without it.
+        self.requirement_observer: Callable[[str, torch.Tensor, torch.Tensor], None] | None = None
         self._rules_read_actions = self.vtc_transition_schedule.transition_rule_program.reads_actions
+        # Each custom action with a command list, by id, in authored order: the movement step runs
+        # the list in the worlds where the action acted. One with `commands: []` is left out here.
+        self._custom_action_lists = tuple(
+            (self.action_ids[name], commands) for name, commands in level.interactions.custom_actions.items() if commands
+        )
+        # Only an action that writes needs its legality applied to the write program: one with
+        # no writes (WAIT) is left out when the env is built, never skipped per tick.
+        writing_actions = {action.id for action in level.runtime_action_space.actions if action.writes}
+        self._gated_custom_writes = tuple(action_id for action_id in self._action_predicates if action_id in writing_actions)
         self._disabled_custom_writes = tuple(
             action.id for action in level.runtime_action_space.actions if action.source == "custom" and not action.enabled and action.writes
         )
@@ -616,8 +624,6 @@ class VectorizedHamletEnv:
             device=self.device,
         )
         self.time_of_day = 0
-        self._affordance_gate_hour: int | None = None
-        self._affordance_gate_values: dict[str, bool] = {}
 
         if not self.enable_temporal_mechanics:
             # When temporal mechanics are disabled, interaction progress is unused but kept for typing consistency.
@@ -646,7 +652,6 @@ class VectorizedHamletEnv:
         return TokenPublishContext(
             positions=self.positions,
             velocities=self._encode_velocity_observation(),
-            meters=self.vfs_registry.agent_state(),
             affordance_positions=self.affordance_positions,
             affordance_deployed=self.affordance_deployed,
             vision_range=self.vision_range,
@@ -723,13 +728,11 @@ class VectorizedHamletEnv:
                 self.affordance_positions[:, slot] = torch.tensor(entry.at, dtype=self.substrate.position_dtype, device=self.device)
 
     def _affordance_open_mask(self, affordance_name: str) -> torch.Tensor:
-        """Return the read-only `[num_worlds]` mask of schedule AND each world's predicate.
+        """Return the read-only `[num_worlds]` mask of the affordance's ``available_when`` in each world.
 
-        Without a clock the schedule is always open. Position and costs are
-        separate from availability and are checked by the interaction caller.
+        Position and ``requires`` are separate from availability and are checked by the
+        interaction caller.
         """
-        if not self._is_affordance_open(affordance_name):
-            return self._no_worlds_open
         gate = self._availability_predicates.get(affordance_name)
         return self._all_worlds_open if gate is None else self._evaluate_legality(gate, live=~self.dones)
 
@@ -743,7 +746,10 @@ class VectorizedHamletEnv:
         gate = self._requirement_predicates.get(affordance_name)
         if gate is None:
             return resolving
-        return resolving & self._evaluate_legality(gate, live=resolving)
+        held = self._evaluate_legality(gate, live=resolving)
+        if self.requirement_observer is not None:
+            self.requirement_observer(affordance_name, resolving, held)
+        return resolving & held
 
     def _evaluate_legality(self, gate: Gate, *, live: torch.Tensor) -> torch.Tensor:
         if gate is False:
@@ -761,8 +767,8 @@ class VectorizedHamletEnv:
         return self._evaluate_legality(self._action_predicates[action_id], live=~self.dones)
 
     def _legal_vtc_actions(self, actions: torch.Tensor) -> torch.Tensor:
-        """Suppress illegal custom writes without suppressing the world's passive work."""
-        for action_id in self._action_predicates:
+        """Suppress illegal custom writes without suppressing the world's other work."""
+        for action_id in self._gated_custom_writes:
             actions = actions.masked_fill((actions == action_id) & ~self._custom_action_open(action_id), -1)
         for action_id in self._disabled_custom_writes:
             actions = actions.masked_fill(actions == action_id, -1)
@@ -776,9 +782,10 @@ class VectorizedHamletEnv:
         can change a predicate's read. The mask clears every row whose world is done, and
         it is built here from the same ``dones`` every caller reads its entry-live mask
         from, so legality at entry already implies liveness. Only a level whose rules read
-        ``acted()`` pays for the mask; elsewhere nothing reads the verdict.
+        ``acted()``, or with a custom action that runs a command list, pays for the mask;
+        elsewhere nothing reads the verdict.
         """
-        if not self._rules_read_actions:
+        if not self._rules_read_actions and not self._custom_action_lists:
             return torch.full_like(actions, -1)
         legal = self._build_action_masks().gather(1, actions.clamp(min=0).unsqueeze(1)).squeeze(1)
         return torch.where(legal & (actions >= 0), actions, torch.full_like(actions, -1))
@@ -790,7 +797,7 @@ class VectorizedHamletEnv:
             executor.completed_slot,
             executor.interacted_slot,
             self.affordance_slots,
-            ActionsTaken(executor.acted_action, self.action_ids),
+            ActionsTaken(executor.acted_action, self.action_ids, executor.moved),
         )
 
     def _pre_action_availability(self, actions: torch.Tensor) -> dict[str, torch.Tensor] | None:
@@ -800,24 +807,6 @@ class VectorizedHamletEnv:
         if not self._availability_predicates or not (actions == self.action_ids["INTERACT"]).any():
             return None
         return {name: self._affordance_open_mask(name) for name in self._availability_predicates}
-
-    def _is_affordance_open(self, affordance_name: str, hour: int | None = None) -> bool:
-        """Return True if an affordance's declared opening hours admit the specified (or current) hour."""
-
-        if not self.enable_temporal_mechanics:
-            return True
-
-        active_hour = self.time_of_day if hour is None else hour
-        # Opening gates depend only on the published hour, not on world state or
-        # the earlier tick increment inside a physical step.
-        if active_hour != self._affordance_gate_hour:
-            values = self.vtc_affordance_gate_program.compute(time_of_day=active_hour, device=self.device)
-            self._affordance_gate_values = {name: bool(value.item()) for name, value in values.items()}
-            self._affordance_gate_hour = active_hour
-        try:
-            return self._affordance_gate_values[affordance_name]
-        except KeyError as exc:
-            raise ValueError(f"Missing VTC operating-hour gate for affordance '{affordance_name}'") from exc
 
     def _clock_hour(self) -> int:
         """The hour `global_tick` falls in: the one derivation of every hour the engine uses."""
@@ -839,8 +828,6 @@ class VectorizedHamletEnv:
                 id=action.id,
                 name=action.name,
                 type=action.type,
-                costs=dict(action.costs),
-                effects=dict(action.effects),
                 delta=list(action.delta) if action.delta is not None else None,
                 enabled=action.enabled,
                 description=action.description,
@@ -866,7 +853,7 @@ class VectorizedHamletEnv:
 
         Phase method of __init__ (hamlet-2559b98232). Writes:
         ``vfs_variables``, ``vfs_registry``,
-        ``vfs_evaluator``, ``vfs_evaluation_marks``, ``meter_name_to_index``,
+        ``vfs_evaluator``, ``vfs_evaluation_marks``,
         Depends on ``self.metadata``, ``self.num_agents``,
         ``self.device``, ``self.universe``.
         """
@@ -911,12 +898,6 @@ class VectorizedHamletEnv:
         else:
             self.vfs_evaluation_marks = None
 
-        # Each meter's column in the agent state roster (``vfs_registry.agent_state()``), in meter
-        # order. The roster is every stored agent scalar in declaration order, so a meter's column
-        # is its place among them, not its place among the meters.
-        columns = self.vfs_registry.agent_state_columns
-        self.meter_name_to_index = {name: columns[name] for name in self.metadata.meter_name_to_index}
-
     def _initialize_item_subsystem(self) -> None:
         """Build the item manager, inventory, and action handler — or leave
         every slot None when the universe has no items catalog.
@@ -957,6 +938,7 @@ class VectorizedHamletEnv:
             device=self.device,
             vfs_registry=self.vfs_registry,
             effect_manager=self.effect_manager,
+            scheduler=self.delayed_commands.scheduler,
         )
         self.item_inventory = self.item_manager.inventory
         self.item_handler = ItemActionHandler(
@@ -964,6 +946,8 @@ class VectorizedHamletEnv:
             command_executor=self.command_executor,
             vfs_registry=self.vfs_registry,
             effect_manager=self.effect_manager,
+            streams=self.command_streams,
+            scheduler=self.delayed_commands.scheduler,
             agent_positions=lambda: self.positions,
             affordance_layout=lambda: self.affordance_layout,
             substrate=self.substrate,
@@ -973,20 +957,20 @@ class VectorizedHamletEnv:
         """Build the affordance engine.
 
         Phase method of __init__ (hamlet-2559b98232). Must run after the
-        item subsystem; depends on the VTC modulation program, VFS registry,
+        item subsystem; depends on the VFS registry,
         interaction programs, command executor, and effect manager.
         """
         self.affordance_engine = AffordanceEngine(
             tuple(self.level.affordances.affordances),
             num_agents,
             self.device,
-            self.meter_name_to_index,
-            modulation_program=self.vtc_modulation_program,
             vfs_registry=self.vfs_registry,
             programs=self.level.interactions.affordances,
             command_executor=self.command_executor,
             effect_manager=self.effect_manager,
             item_manager=self.item_manager or NullItemManager(),
+            streams=self.command_streams,
+            scheduler=self.delayed_commands.scheduler,
             agent_positions=lambda: self.positions,
             affordance_layout=lambda: self.affordance_layout,
             substrate=self.substrate,
@@ -1077,15 +1061,16 @@ class VectorizedHamletEnv:
         self._publish_engine_tick()
         self.time_of_day = self._clock_hour()
         if self.enable_temporal_mechanics:
-            if self.affordance_slots:
-                self._is_affordance_open(next(iter(self.affordance_slots)))
             self.interaction_progress.fill_(0)
             self.last_interaction_affordance = [None] * self.num_agents
             self.last_interaction_position.fill_(0)
 
         # 3. Episode-scoped engine state.
         # Effects are episode-scoped: discard every active effect and all delayed work
-        # (no hooks run) before anything in this episode can spawn one.
+        # (no hooks run) before anything in this episode can spawn one. Every world's command
+        # stream restarts from the incoming episode's identity.
+        self.command_streams.reset(self.vfs_randomness.context)
+        self.delayed_commands.reset()
         if self.effect_manager is not None:
             self.effect_manager.reset(self.vfs_randomness.context)
 
@@ -1358,7 +1343,7 @@ class VectorizedHamletEnv:
         Execute one step for all agents.
 
         Clock contract: the step's action is taken at instant `global_tick` (k) — the
-        registry `tick`, `time_of_day` (which gates opening hours), effects'
+        registry `tick`, `time_of_day`, effects'
         `current_step` and the action executor all read k. Once the transition phases have
         committed, the clock advances to k+1 at ONE point (`global_tick`, then the registry
         `tick`); expressions, terminal conditions, item aging/respawn and the observation
@@ -1468,7 +1453,7 @@ class VectorizedHamletEnv:
         calculate_reward: Callable[[], tuple[torch.Tensor, IntrinsicStepHandoff | None]],
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict]:
         write_actions = actions
-        if self._action_predicates or self._disabled_custom_writes:
+        if self._gated_custom_writes or self._disabled_custom_writes:
             write_actions = self._legal_vtc_actions(actions)
         availability = self._pre_action_availability(actions)
         acted = self._acted_on_entry(actions)
@@ -1491,26 +1476,56 @@ class VectorizedHamletEnv:
             acted=acted,
         )
 
-        # 2. Apply authored passive meter depletion
-        self._apply_vtc_passive_depletion(active_on_entry)
+        # 2. The tick phases: authored rules that run every step, then the rules that react
+        # to what the tick wrote. Each phase snapshots and commits on its own.
+        self._run_tick_phase(active_on_entry)
+        self._run_after_tick_phase(active_on_entry)
 
-        # 3. Passive threshold cascades via VTC relationship rules.
-        self._apply_vtc_threshold_cascades(active_on_entry)
-
-        # 3.5. Execute active effects (after cascades, before terminal checks). Effects
-        # read and write registry state, meters included, after all natural dynamics.
+        # 3.5. The effects tick: the engine step that opens ``after_effects``. Effects read and
+        # write registry state after the rules of both tick phases, and the tick commits once
+        # when it finishes, so the ``after_effects`` rules read bounded values.
+        # Delayed work due at this tick runs before effects tick; the zero-delay work they
+        # schedule drains after. A world whose agent is done is frozen: its effects and
+        # delayed blocks write nothing, exactly as VTC rules are masked by activity.
+        registry, items, positions, layout, substrate = (
+            self.vfs_registry,
+            self.item_manager,
+            self.positions,
+            self.affordance_layout,
+            self.substrate,
+        )
+        delayed_ran = self.delayed_commands.advance(
+            self.global_tick,
+            vfs_registry=registry,
+            effect_manager=self.effect_manager,
+            item_manager=items,
+            agent_positions=positions,
+            affordance_layout=layout,
+            substrate=substrate,
+            live=active_on_entry,
+        )
         if self.effect_manager is not None:
             self.effect_manager.tick(
-                vfs_registry=self.vfs_registry,
-                current_step=self.global_tick,  # HIGH-01: Use global tick instead of agent 0
-                item_manager=self.item_manager,
-                agent_positions=self.positions,
-                affordance_layout=self.affordance_layout,
-                substrate=self.substrate,
-                # A world whose agent is done is frozen: its effects write nothing,
-                # exactly as VTC rules are masked by activity.
+                vfs_registry=registry,
+                current_step=self.global_tick,
+                item_manager=items,
+                agent_positions=positions,
+                affordance_layout=layout,
+                substrate=substrate,
                 live=active_on_entry,
             )
+        drained = self.delayed_commands.drain(
+            vfs_registry=registry,
+            effect_manager=self.effect_manager,
+            item_manager=items,
+            agent_positions=positions,
+            affordance_layout=layout,
+            substrate=substrate,
+            live=active_on_entry,
+        )
+        delayed_ran = delayed_ran or drained
+        if self.effect_manager is not None or delayed_ran:
+            self.vfs_registry.commit_worlds(active_on_entry)
 
         self._run_vtc_transition_phases(
             self.vtc_transition_runner.phases_after("after_tick"),
@@ -1531,7 +1546,7 @@ class VectorizedHamletEnv:
         self._evaluate_vfs_profiles()
 
         # 4. Terminals see raw meters and the expressions just committed at 3.7.
-        terminal = self.level.terminal_program.apply(registry=self.vfs_registry, active=active_on_entry)
+        terminal = self.level.terminal_program.apply(registry=self.vfs_registry, active=active_on_entry, literals=self._terminal_literals)
         self._terminal_winner = terminal.winner
         newly_terminal = terminal.winner >= 0
         self.dones = self.dones | newly_terminal
@@ -1604,10 +1619,9 @@ class VectorizedHamletEnv:
         return observations, rewards, self.dones, info
 
     def _cancel_terminal_effects(self, newly_terminal: torch.Tensor) -> None:
-        if self.effect_manager is not None and self.effect_manager.scheduler is not None:
-            if newly_terminal.any():
-                for idx in torch.nonzero(newly_terminal, as_tuple=False).flatten():
-                    self.effect_manager.cancel_scheduled_for_entity(scope="agent", entity_id=int(idx))
+        if newly_terminal.any():
+            for idx in torch.nonzero(newly_terminal, as_tuple=False).flatten():
+                self.delayed_commands.scheduler.cancel(scope="agent", entity_id=int(idx))
 
     def _evaluate_vfs_profiles(self) -> None:
         """Evaluate global then agent profile expressions and commit them to the registry."""
@@ -1750,6 +1764,8 @@ class VectorizedHamletEnv:
         executor = self._action_executor
         executor.reset_interactions()
         executor.acted_action = acted
+        # An illegal action writes nothing, a cost included: only a world that acted moved.
+        executor.moved = (acted >= 0) & self._movement_actions[acted.clamp(min=0)]
         self._run_vtc_transition_phases(phases[:movement_at], actions=write_actions, active_mask=active_on_entry)
         executor.move(actions)
         self._run_vtc_transition_phases(phases[movement_at:interaction_at], actions=write_actions, active_mask=active_on_entry)
@@ -1762,21 +1778,14 @@ class VectorizedHamletEnv:
         self._participation_ingress()
         return self._action_executor._execute_actions(actions)
 
-    def _apply_vtc_passive_depletion(self, active_mask: torch.Tensor) -> None:
-        """Apply compiled VFS passive-depletion rules (and any transition rule at that phase)
-        to the agents active on entry to this step (``step()`` captures the mask once)."""
-        self._run_vtc_transition_phases(
-            ("tick",),
-            active_mask=active_mask,
-        )
+    def _run_tick_phase(self, active_mask: torch.Tensor) -> None:
+        """Run the ``tick`` phase's rules over the worlds live on entry to this step
+        (``step()`` captures the mask once)."""
+        self._run_vtc_transition_phases(("tick",), active_mask=active_mask)
 
-    def _apply_vtc_threshold_cascades(self, active_mask: torch.Tensor) -> None:
-        """Apply compiled VFS threshold-cascade rules (and any transition rule at that phase)
-        to the agents active on entry to this step."""
-        self._run_vtc_transition_phases(
-            ("after_tick",),
-            active_mask=active_mask,
-        )
+    def _run_after_tick_phase(self, active_mask: torch.Tensor) -> None:
+        """Run the ``after_tick`` phase's rules, which read what the ``tick`` phase committed."""
+        self._run_vtc_transition_phases(("after_tick",), active_mask=active_mask)
 
     def _run_vtc_transition_phases(
         self,

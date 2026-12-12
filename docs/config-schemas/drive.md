@@ -96,10 +96,6 @@ reward point, over the successor state *k+1*, after the step's terminal winner i
   transition, including the one a terminal ends; there `Φ(s′)` is `0`, so it pays `−Φ(s)`. Φ is
   its `value`, evaluated over the entry state *k* and over the successor *k+1*; γ is the level
   learner's `learner.algorithm.gamma` (§6.6).
-- A world ended by a lowered lethal meter flag (`lethal_min`/`lethal_max` in
-  [bars](bars.md)) is paid nothing on that transition except by its potential terms, which pay
-  `−Φ(s)` there as on any ending. To pay at that bound, author the terminal
-  (`when: energy <= 0.0`) and clear the flag.
 - A world not live on entry is paid nothing.
 - A term that does not pay contributes exactly `0.0`. Its `value` is computed for every world and
   masked, and a domain error in a world it does not pay cannot fail the run.
@@ -119,7 +115,7 @@ or delivered reward raises `NonFiniteRewardError` naming the term and the world,
 Each term's own per-step contribution is also published, by term id. Training publishes each
 term's episode sum and fire rate to TensorBoard (`Drive/<ledger>/<id>`, `Drive/Fire_Rate/<id>`,
 see [TensorBoard](../manual/TENSORBOARD_INTEGRATION.md)). The evaluation report
-(`policy-evaluation-v6`) gives each world's `reward_terms`: every extrinsic and shaping term's
+(`policy-evaluation-v7`) gives each world's `reward_terms`: every extrinsic and shaping term's
 sum, plus the weighted intrinsic term. Each ledger's terms sum to its reported component, to
 float32 rounding.
 
@@ -197,7 +193,7 @@ separately against every level that inherits it, so a term can be refused for on
 | A history operator, `item.<name>` or an affordance-scope variable | `DRIVE-TERM` |
 | A term id used twice across both lists | `DRIVE-TERM` |
 | A `when` that folds to `false`: the term can never pay | `DRIVE-TERM` |
-| A `terminal:` that names an unknown terminal, a lowered lethal flag, or anything on a level with no authored terminals | `TERMINAL-REWARD` |
+| A `terminal:` that names an unknown terminal, or anything on a level with no terminals | `TERMINAL-REWARD` |
 | An authored terminal that no `kind: terminal` term pays. Paying at an episode end is an authored choice: author `value: '0.0'` to pay nothing | `TERMINAL-REWARD` |
 | A position function on an aspatial substrate | `EXPRESSION-POSITION-ASPATIAL` |
 | An affordance the level does not deploy, in `distance_to_affordance` or `direction_to_affordance` (there `in_range`, `completed` and `interacted` compile and read false) | `EXPRESSION-AFFORDANCE-UNDEPLOYED` |
@@ -374,8 +370,7 @@ shaping:
   potential carries no γ.
 - **No `when`.** A gate belongs inside Φ, as `where(<condition>, <phi>, 0.0)`, so Φ stays a
   function of state.
-- **On any terminal, Φ(s′) is `0`**, so the ending transition pays `−Φ(s)`, a lowered lethal
-  included. That is what makes the shaped return of every episode that ends `original − Φ(s₀)`
+- **On any terminal, Φ(s′) is `0`**, so the ending transition pays `−Φ(s)`. That is what makes the shaped return of every episode that ends `original − Φ(s₀)`
   (Ng, Harada and Russell, 1999). Dying far from the goal pays `+distance` on that step, and the
   shaping paid on the way there cancels it.
 - **On a time-limit truncation, Φ(s′) is the real successor's**: the episode is cut by the

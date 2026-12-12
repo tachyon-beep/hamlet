@@ -1,0 +1,10 @@
+items_appearance:
+  version: "1.0"
+  items:
+    - item_type: battery
+      spawn_count: 2
+      placement:
+        mode: random
+      schedule:
+        type: periodic
+        period: 50

@@ -40,14 +40,22 @@ def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_
     parent = build_compiled_parent(universe, ("first", "second"))
     env = parent.env
     bindings = env.token_spec.get_type("variable_element").slot_bindings
-    assert [binding.filler_ref for binding in bindings] == ["public_state"]
-    assert [term.value for term in universe.get_level(LEVEL).drive.extrinsic] == ["0.0 + 0.5 * hidden_score"]
+    # Every exposed variable publishes, in declaration order: the pack's four meters, then the
+    # one exposed non-meter; the unexposed variables publish nothing.
+    assert [binding.filler_ref for binding in bindings] == ["energy", "health", "money", "sustenance", "public_state"]
+    public = next(binding.slot_index for binding in bindings if binding.filler_ref == "public_state")
+    assert [(term.kind, getattr(term, "terminal", None), term.value) for term in universe.get_level(LEVEL).drive.extrinsic] == [
+        ("step", None, "0.0 + 0.5 * hidden_score"),
+        ("terminal", "energy_lethal_min", "0.0"),
+        ("terminal", "health_lethal_min", "0.0"),
+        ("terminal", "sustenance_lethal_min", "0.0"),
+    ]
     for episode in range(2):
         parent.enter(batch=episode)
         observations = parent.record.observation
         rows, value_lane = _rows(env, observations)
-        assert torch.all(rows[:, 0, 0] == 1)
-        assert torch.all(rows[:, 0, value_lane] == 0)
+        assert torch.all(rows[:, public, 0] == 1)
+        assert torch.all(rows[:, public, value_lane] == 0)
         with pytest.raises(PermissionError, match="hidden_score"):
             env.vfs_registry.get("hidden_score", reader="agent")
         assert torch.all(env.vfs_registry.get("readable_unexposed", reader="agent") == 7)
@@ -58,7 +66,7 @@ def test_witness_public_observation_hidden_named_reward_and_immutable_state(tmp_
         assert torch.equal(env.vfs_registry.get("hidden_score", reader="engine"), torch.tensor([3.0, 2.0]))
         assert torch.equal(state.info["reward_components"]["extrinsic"], torch.tensor([1.5, 1.0]))
         rows, value_lane = _rows(env, state.observations)
-        assert torch.equal(rows[:, 0, value_lane], torch.tensor([0.25, 0.0]))
+        assert torch.equal(rows[:, public, value_lane], torch.tensor([0.25, 0.0]))
         state = step_named_actions(parent, ("WAIT", "ADVANCE"))
         assert not state.dones.any()
         assert torch.equal(state.info["reward_components"]["extrinsic"], torch.tensor([1.5, 1.5]))

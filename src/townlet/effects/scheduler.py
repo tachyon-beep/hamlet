@@ -28,7 +28,7 @@ class ScheduledItem:
 class Scheduler:
     """Simple tick-based scheduler with caps and cancellation."""
 
-    def __init__(self, time_enabled: bool = True):
+    def __init__(self, time_enabled: bool) -> None:
         self.time_enabled = time_enabled
         self.current_tick: int = 0
         self.pending: dict[int, list[ScheduledItem]] = {}

@@ -1,4 +1,4 @@
-"""Integration tests for action cost application from bars.yaml.
+"""Integration tests for the costs of acting: the move_cost and interact_cost rules.
 
 Tests verify that VectorizedHamletEnv correctly applies:
 - base_depletion: Passive decay every tick (existence cost)
@@ -15,6 +15,7 @@ Architecture: Three fundamental action types
 import torch
 import yaml
 
+from tests.test_townlet.helpers.meter_variables import action_cost, tick_drain
 from townlet.environment.vectorized_env import WorldReceiptIssuer
 from townlet.exploration.scoped_curiosity import CuriosityBank
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
@@ -57,10 +58,9 @@ def _start_physical_session(env):
 
 
 def _passive_rate(env, name: str) -> float:
-    """Lookup passive decay from the compiled VTC passive-depletion program."""
+    """The per-tick drain the level's authored tick rule applies to ``name``."""
 
-    (rate,) = (rule.passive_rate for rule in env.vtc_passive_depletion_program.rules if rule.variable_id == name)
-    return rate
+    return tick_drain(env.level, name)
 
 
 def _movement_action(env):
@@ -70,17 +70,17 @@ def _movement_action(env):
 
 
 class TestMovementCosts:
-    """Test that movement actions apply base_move_depletion from bars.yaml."""
+    """Test that movement actions pay the move_cost rule."""
 
     def test_movement_applies_base_move_depletion(self, cpu_env_factory):
-        """Movement actions should apply base_move_depletion from bars.yaml."""
+        """Movement actions should pay the move_cost rule."""
         env = cpu_env_factory()
         session, accepted = _start_physical_session(env)
 
         # Get initial energy level
         initial_energy = env.vfs_registry.agent_state()[0, 0].item()
         base_depletion = _passive_rate(env, "energy")
-        move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
+        move_cost = action_cost(env.level, "energy", "move_cost")
 
         actions = torch.tensor([_movement_action(env)], device=env.device)
 
@@ -94,7 +94,7 @@ class TestMovementCosts:
             abs(actual_energy - expected_energy) < 1e-4
         ), f"Movement should apply base_depletion + base_move_depletion. Expected {expected_energy:.4f}, got {actual_energy:.4f}"
 
-    def test_movement_costs_per_meter_from_bars(self, cpu_env_factory):
+    def test_movement_costs_per_meter_from_rules(self, cpu_env_factory):
         """Only energy should have movement cost; other meters should not."""
         env = cpu_env_factory()
         session, accepted = _start_physical_session(env)
@@ -110,7 +110,7 @@ class TestMovementCosts:
 
         # Expected: Only energy (index 0) should have base_move_depletion applied
         base_depletion = _passive_rate(env, "energy")
-        move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
+        move_cost = action_cost(env.level, "energy", "move_cost")
         expected_delta = base_depletion + move_cost
         energy_delta = meter_deltas[0, 0].item()
         assert (
@@ -119,16 +119,16 @@ class TestMovementCosts:
 
 
 class TestInteractionCosts:
-    """Test that INTERACT action applies base_interaction_cost from bars.yaml."""
+    """Test that the INTERACT action pays the interact_cost rule."""
 
     def test_interact_applies_base_interaction_cost(self, cpu_env_factory, temp_config_pack):
-        """INTERACT action should apply base_interaction_cost from bars.yaml."""
+        """The INTERACT action should pay the interact_cost rule."""
         affordances_path = temp_config_pack / "levels/L0_test/affordances.yaml"
         payload = yaml.safe_load(affordances_path.read_text())
-        # Open, zero-cost venues isolate the configured bar charge.
+        # Open, free venues with no commands isolate the interact_cost rule's charge.
         for venue in payload["affordances"]["affordances"]:
-            venue["costs"] = {}
-            venue["opening_hours"] = {"enabled": False}
+            venue["available_when"] = "true"
+            venue["requires"] = "true"
             venue["interactions"] = {phase: [] for phase in venue["interactions"]}
         affordances_path.write_text(yaml.safe_dump(payload))
         env = cpu_env_factory(config_dir=temp_config_pack, level_name="L0_test")
@@ -145,7 +145,7 @@ class TestInteractionCosts:
         # Get initial energy level
         initial_energy = env.vfs_registry.agent_state()[0, 0].item()
         base_depletion = _passive_rate(env, "energy")
-        interaction_cost = next(bar.depletion.interact for bar in env.bars_config.meters if bar.name == "energy")
+        interaction_cost = action_cost(env.level, "energy", "interact_cost")
 
         # Execute INTERACT action - typically index 4 in Grid2D
         interact_action = env.action_ids["INTERACT"]
@@ -182,7 +182,7 @@ class TestWaitActionIsolation:
         session.step(accepted=accepted, actions=actions)
 
         base_depletion = _passive_rate(env, "energy")
-        move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
+        move_cost = action_cost(env.level, "energy", "move_cost")
         wait_is_movement = bool(env._movement_deltas[wait_action].ne(0).any().item())
         wait_cost = move_cost if wait_is_movement else 0.0
 
@@ -213,7 +213,7 @@ class TestWaitActionIsolation:
         move_energy_cost = initial_energy_move - env.vfs_registry.agent_state()[0, 0].item()
 
         # Movement should cost more than WAIT when WAIT has no movement delta.
-        move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
+        move_cost = action_cost(env.level, "energy", "move_cost")
         wait_is_movement = bool(env._movement_deltas[wait_action].ne(0).any().item())
         wait_cost = move_cost if wait_is_movement else 0.0
         expected_difference = move_cost - wait_cost

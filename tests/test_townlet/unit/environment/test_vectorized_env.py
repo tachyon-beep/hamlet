@@ -27,7 +27,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
-from tests.test_townlet.helpers.meter_variables import edit_meter_variable, level_meters
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 from townlet.environment.env_factory import (
     _resolve_deployable_affordances,
@@ -63,12 +63,10 @@ def _with_runtime_action_surface(
     level_name: str,
     action_name: str,
     *,
-    costs: dict[str, float] | None = None,
-    effects: dict[str, float] | None = None,
     writes: tuple[WriteSpec, ...] = (),
     disable_vfs_profiles: bool = False,
 ):
-    """Return a compiled universe with patched runtime action effects/writes for equivalence tests."""
+    """Return a compiled universe with patched runtime action writes for equivalence tests."""
     level = universe.get_level(level_name)
     patched_actions = []
     found = False
@@ -77,8 +75,6 @@ def _with_runtime_action_surface(
             patched_actions.append(
                 replace(
                     action,
-                    costs=costs if costs is not None else action.costs,
-                    effects=effects if effects is not None else action.effects,
                     writes=tuple(write.model_dump(mode="json") for write in writes),
                 )
             )
@@ -93,7 +89,6 @@ def _with_runtime_action_surface(
     transition_schedule = lower_transition_schedule(
         runtime_action_space=runtime_action_space,
         level=patched_level,
-        meters=level_meters(level),
         level_name=level_name,
         checked=None,
         vfs_variables=level.vfs_variables,
@@ -398,7 +393,7 @@ class TestVectorizedHamletEnvStep:
             curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
         actions_doc = yaml.safe_load((pack / "actions.yaml").read_text())
-        fixture_action = {"name": action_name, "description": "Test energy write", "when": "true", "writes": []}
+        fixture_action = {"name": action_name, "description": "Test energy write", "when": "true", "writes": [], "commands": []}
         actions_doc["actions"]["custom_actions"].append(fixture_action)
         (pack / "actions.yaml").write_text(yaml.safe_dump(actions_doc, sort_keys=False))
 
@@ -423,7 +418,7 @@ class TestVectorizedHamletEnvStep:
             assert torch.equal(vtc_env.step_counts, control_env.step_counts)
             assert vtc_env.global_tick == control_env.global_tick
             assert vtc_env.time_of_day == control_env.time_of_day
-            energy_idx = control_env.meter_name_to_index["energy"]
+            energy_idx = control_env.vfs_registry.agent_state_columns["energy"]
             assert (control_env.vfs_registry.agent_state()[:, energy_idx] == 0.5).all()
 
             action_id = control_env.action_ids[action_name]
@@ -995,17 +990,20 @@ class TestHandleInteractions:
         env = EnvStub()
         executor = ActionExecutor(env)
 
+        # The lists run on the world clock, never the interaction's progress tick.
+        env.global_tick = 7
         assert executor._handle_interactions(torch.tensor([True])) == {0: "REST"}
         assert torch.equal(env.interaction_progress, torch.tensor([1]))
         assert env.last_interaction_affordance == ["REST"]
 
+        env.global_tick = 8
         assert executor._handle_interactions(torch.tensor([True])) == {0: "REST"}
         assert env.interaction_progress[0] == 0
         assert env.last_interaction_affordance[0] is None
         assert torch.allclose(env.vfs_registry.agent_state(), torch.tensor([[0.2, 0.2]]))
-        assert calls[0][0] == 0
+        assert calls[0][0] == 7
         assert calls[0][2].item() is False
-        assert calls[1][0] == 1
+        assert calls[1][0] == 8
         assert calls[1][2].item() is True
 
     def test_handle_interactions_returns_empty_when_no_interact(self, cpu_env_factory):
@@ -1042,26 +1040,6 @@ class TestCalculateShapedRewards:
 
 class TestCustomActionExecution:
     """Test custom actions after VTC owns action meter effects."""
-
-    def test_execute_actions_does_not_apply_legacy_runtime_costs_or_effects(self, compile_universe, cpu_device, env_factory):
-        universe = compile_universe(Path("configs/default_curriculum"), primary_level="L1_full_observability")
-        universe = _with_runtime_action_surface(
-            universe,
-            "L1_full_observability",
-            "WAIT",
-            costs={"mood": 0.1},
-            effects={"energy": 0.2},
-            writes=(),
-        )
-        env = env_factory(universe=universe, level_name="L1_full_observability", num_agents=2, device_override=cpu_device)
-        start_manual_episode(env)
-        env.vfs_registry.agent_state().fill_(0.5)
-
-        before = env.vfs_registry.agent_state().clone()
-        actions = torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long, device=env.device)
-        env._execute_actions(actions)
-
-        assert torch.allclose(env.vfs_registry.agent_state(), before)
 
     def test_action_id_lookup_returns_int_or_none(self, cpu_env_factory):
         """action_ids lookup returns int for valid actions, None otherwise."""

@@ -4,7 +4,9 @@ from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 
 
 def test_poison_spawns_nausea_cascade():
@@ -47,7 +49,13 @@ def test_poison_spawns_nausea_cascade():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
 
     # Spawn poison effect manually
     meter_store, bars = meter_registry({"health": torch.tensor([1.0])})

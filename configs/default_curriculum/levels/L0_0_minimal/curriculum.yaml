@@ -1,7 +1,7 @@
 curriculum:
 
   # L0_0: one resource, one restorer. Energy is the only meter that moves
-  # (bars.yaml pins the other seven); SLEEP is the only deployed affordance.
+  # (this level's rules.yaml drains nothing else); SLEEP is the only deployed affordance.
   # The drive is the "Low Energy Delirium" bug side; L0_5 is the fix.
 
   active_vision: global

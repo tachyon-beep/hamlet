@@ -40,11 +40,12 @@ brain:
   encoder:
     type: token_set
     row_encoder:
-      mode: linear
+      mode: interaction_mlp
+      hidden_width: 16
     token_embed_dim: 32
     aggregator:
       type: mean
-    slot_identity: none
+    slot_identity: learned
   memory:
     type: lstm
     hidden_size: 64

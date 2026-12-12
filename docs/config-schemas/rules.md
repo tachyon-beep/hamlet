@@ -58,7 +58,7 @@ rules:
           expression: "-0.15"
           composition: "additive_delta"
           condition: null                # combined (AND) with the rule condition when set
-          clamp: [0.0, 1.0]              # or null
+          clamp: null                    # or [low, high]; see "Writes that share a target"
           effect: "reputation_delta"     # effect label, or null
 ```
 
@@ -68,7 +68,9 @@ included, by its bare id (one spelling per reference; a write's `variable_id`
 names a meter by its id too, and a write to a bounded variable commits exactly as an action
 write does: masked by its world's activity, clamped by the write's `clamp`, then held to the
 variable's declared `bounds` when its phase commits, so no later phase, cascade or effect reads
-it out of bounds; `clamp_and_validate` re-asserts the bounds at the end of the transition); reads resolve to storage names through the
+it out of bounds; `clamp_and_validate` re-asserts the bounds at the end of the transition). The
+phase's action writes and rules are one commit: they all read the state as the phase began
+(see [Writes that share a target](#writes-that-share-a-target)). Reads resolve to storage names through the
 one resolver, an old spelling (`bar.x`, `vfs.x`, `self.vfs.x`, `target.bar.m`)
 refuses naming the one to write, and an expression naming nothing declared refuses, so a rule
 cannot claim to read what does not exist.
@@ -87,7 +89,7 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | `phase` | yes | canonically `after_effects`; writes inherit it; any phase in the closed graph is admitted, except that a write to a bounded variable (a meter, or any `bounds: [low, high]` variable) must run at `clamp_and_validate` or earlier (it is held to its bounds at its phase commit, and the end-of-transition bounds invariant runs there) |
 | `condition` | yes, nullable | rule-level gate; `null` = unconditional |
 | `writes` | yes, non-empty | see below |
-| `priority` | no (computed) | defaults to declaration order |
+| `priority` | no (computed) | orders writes that share a target and phase; when omitted the compiled order is declaration order, but a pair whose result depends on order refuses unless both author one (see below) |
 
 ### Write (`writes[]`)
 
@@ -97,9 +99,39 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | `expression` | yes | `additive_delta` expressions are deltas, not post-update values |
 | `composition` | yes | `WriteSpec`'s vocabulary minus the action-only occupancy claims: `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `clamp`, `priority_write`, `last_write_wins`; `claim_if_free`/`capacity_claim` fail at parse |
 | `condition` | yes, nullable | ANDed with the rule condition |
-| `clamp` | yes, nullable | `[low, high]` post-write bounds; refused on a `bool` or reference target, which has no numeric value to bound |
+| `clamp` | yes, nullable | `[low, high]` post-write bounds; refused on a `bool` or reference target, which has no numeric value to bound, and on an `additive_delta` that shares its target and phase with another write |
 | `effect` | yes, nullable | vocabulary label (see VFS.md §16.3 table); used in the derived telemetry label |
 | `phase`, `priority`, `telemetry_label` | no (computed) | derived from the rule when omitted |
+
+### Writes that share a target
+
+Every rule and action write of one phase reads the state as the phase began, and the phase
+commits once: the writes compose on each target, then each bounded target is held to its
+declared `bounds`, once.
+
+- **`additive_delta` writes always compose.** The deltas that fire on one element are added to
+  the phase-entry value in ascending order of value, never in declaration order, so the result
+  depends only on the entry value and the set of deltas: reordering or renaming the rules cannot
+  move it, to the bit. Such a write may not carry its own `clamp:` when another write shares
+  its target and phase (a clamp between deltas would make the sum depend on their order);
+  declare `bounds` on the variable instead.
+- **Every other pair is order-dependent and refuses at compile** unless each write authors
+  `priority` (on the rule or the write; an action write always does). That covers two
+  `overwrite`s (and the other storing compositions), `overwrite` with `additive_delta`,
+  `multiplicative_modifier` with `additive_delta`, `min` with `max`, and `min` or `max` with
+  `additive_delta`. The refusal names both writes with their `file:line`:
+
+  > rules `a` (rules.yaml:4) and `b` (rules.yaml:12) both store `energy` in `after_movement`.
+  > They read one snapshot, so if both fire, `b` replaces `a` and `a`'s change is lost. Use
+  > `additive_delta` with value `-c`, or give each a `priority`.
+
+  With priorities the writes compose in ascending `priority`, action writes before rules on a
+  tie, then in declaration order. Writes of two different actions never both fire, so they
+  never conflict.
+
+The shipped packs write each meter's per-tick depletion and regeneration as `additive_delta`
+writes of one `tick` rule (`-depletion`, `+regeneration`), so an authored drain on that meter in
+`tick` composes with them.
 
 ### What a rule reads
 

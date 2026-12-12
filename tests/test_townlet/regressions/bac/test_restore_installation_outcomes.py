@@ -25,7 +25,7 @@ from townlet.config.exploration_policy import ExplorationRuntime, build_explorat
 from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration, world_binding
 from townlet.curriculum.factory import build_curriculum
 from townlet.environment.parent_custody import EnvParentCustody
-from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration import scoped_curiosity
 from townlet.exploration.rng_custody import process_rng_domain
 from townlet.exploration.scoped_curiosity import CuriosityBank
@@ -59,7 +59,8 @@ def owners(compiled, scope="shared"):
     """Fresh production owners with genuine POP cadence validators; no controller."""
     selected = compiled.get_level(compiled.metadata.primary_level)
     device = torch.device("cpu")
-    env = compiled.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        compiled,
         num_agents=len(IDS),
         level_name=compiled.metadata.primary_level,
         device=device,

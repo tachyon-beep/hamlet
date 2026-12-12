@@ -267,8 +267,8 @@ def _effects(env: VectorizedHamletEnv, row: int) -> dict[str, Any]:
         "next_instance_id": manager.next_instance_ids[row],
         "scheduled": queue,
         "scheduler_status": "absent" if scheduler is None else "present",
-        "rng": manager.world_rngs.get(row),
-        "rng_origin": {"run_seed": manager._run_seed, "episode": manager._episode_seqs[row]},
+        "rng": manager.streams.world_rngs.get(row),
+        "rng_origin": {"run_seed": manager.streams.run_seed, "episode": manager.streams.episode_seqs[row]},
         "spawn_refusals": [entry for entry in manager.spawn_refusals if entry.world == row],
     }
 

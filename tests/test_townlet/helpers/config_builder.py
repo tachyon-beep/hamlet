@@ -26,13 +26,14 @@ TOP_LEVEL_FILES = [
 # Level-local files (curriculum-level configs).
 LEVEL_FILES = [
     "arena.yaml",
-    "bars.yaml",
     "affordances.yaml",
     "curriculum.yaml",
     "drive.yaml",
     "learner.yaml",
     "run.yaml",
     "evaluation.yaml",
+    "rules.yaml",
+    "terminals.yaml",
 ]
 LEVEL_CONTROL_FAMILIES = ("learner", "run", "evaluation", "curriculum")
 
@@ -224,3 +225,183 @@ def mutate_affordances_yaml(
     mutator(data)
     with open(affordances_yaml, "w") as handle:
         yaml.safe_dump(data, handle, sort_keys=False)
+
+
+def authored_terminal_ids(level_dir: Path) -> list[str]:
+    """The ids of the terminals ``level_dir`` authors (its own ``terminals.yaml``, else its pack's)."""
+    path = level_document_path(level_dir, "terminals.yaml")
+    if not path.exists():
+        return []
+    return [condition["id"] for condition in yaml.safe_load(path.read_text())["terminals"]["conditions"]]
+
+
+def terminal_pay_terms(level_dir: Path, value: str = "0.0") -> list[dict[str, str]]:
+    """A ``value`` terminal term for each terminal ``level_dir`` authors.
+
+    Every authored terminal needs a terminal term, so a test that replaces a level's extrinsic terms
+    appends these to keep paying what the pack pays at its lethal bounds (``0.0``).
+    """
+    return [
+        {"id": f"{terminal}_pay", "kind": "terminal", "terminal": terminal, "when": "true", "value": value}
+        for terminal in authored_terminal_ids(level_dir)
+    ]
+
+
+def _level_rules(level_dir: Path) -> tuple[Path, dict]:
+    """The level's own ``rules.yaml``, materialized from the pack default (or empty) when it inherits."""
+    local = level_dir / "rules.yaml"
+    if not local.exists() and not level_document_path(level_dir, "rules.yaml").exists():
+        local.write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": []}}, sort_keys=False))
+    path = editable_level_document_path(level_dir, "rules.yaml")
+    return path, yaml.safe_load(path.read_text())
+
+
+def set_meter_tick_rule(level_dir: Path, meter: str, expression: str | None) -> None:
+    """Make ``meter``'s per-tick rule write ``expression``; ``None`` removes the rule.
+
+    A meter's per-tick drain and recovery is the authored ``tick`` rule ``tick_<meter>`` on it. The
+    level's own ``rules.yaml`` is edited, materialized first from the pack default when the level
+    inherits it; a missing rule is appended.
+    """
+    writes = None if expression is None else [{"variable_id": meter, "expression": expression, "composition": "overwrite"}]
+    _set_meter_tick_writes(level_dir, meter, writes)
+
+
+def _set_meter_tick_writes(level_dir: Path, meter: str, writes: list[dict] | None) -> None:
+    path, data = _level_rules(level_dir)
+    rules = data["rules"]["rules"]
+    index = next((i for i, rule in enumerate(rules) if rule["id"] == f"tick_{meter}"), None)
+    if writes is None:
+        if index is not None:
+            del rules[index]
+    else:
+        for write in writes:
+            write.update(condition=None, clamp=None, effect=None)
+        rule = {"id": f"tick_{meter}", "phase": "tick", "condition": None, "writes": writes}
+        if index is None:
+            rules.append(rule)
+        else:
+            rules[index] = rule
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def set_meter_tick_rates(level_dir: Path, meter: str, *, passive: float, natural: float) -> None:
+    """Author ``meter`` draining by ``passive`` and recovering by ``natural`` every tick, as the
+    shipped packs do: ``additive_delta`` writes of ``-passive`` and ``+natural`` (a zero rate
+    writes nothing; both zero removes the rule)."""
+    deltas = [delta for delta in (-passive, natural) if delta]
+    writes = [
+        {"variable_id": meter, "expression": f"({delta!r})" if delta < 0 else repr(delta), "composition": "additive_delta"}
+        for delta in deltas
+    ]
+    _set_meter_tick_writes(level_dir, meter, writes or None)
+
+
+def drop_meter_tick_drain(level_dir: Path, meter: str) -> None:
+    """Remove ``meter``'s per-tick drain and keep its recovery: of the ``tick_<meter>`` rule's
+    literal ``additive_delta`` writes, only the positive ones stay (none left removes the rule)."""
+    _, data = _level_rules(level_dir)
+    rule = next((rule for rule in data["rules"]["rules"] if rule["id"] == f"tick_{meter}"), None)
+    if rule is None:
+        return
+    kept = []
+    for write in rule["writes"]:
+        if write["composition"] != "additive_delta":
+            raise ValueError(f"tick_{meter} write is not an additive delta: {write!r}")
+        if float(str(write["expression"]).strip("()")) > 0:
+            kept.append(dict(write))
+    _set_meter_tick_writes(level_dir, meter, kept or None)
+
+
+ACTION_COST_RULES = {"move_cost": "acted_movement()", "interact_cost": 'acted("INTERACT")'}
+
+
+def set_meter_action_costs(level_dir: Path, meter: str, *, move: float, interact: float) -> None:
+    """Author ``meter`` paying ``move`` on every chosen move and ``interact`` on every INTERACT.
+
+    A cost of acting is the ``after_movement`` rule ``move_cost`` (on ``acted_movement()``) or
+    ``interact_cost`` (on ``acted("INTERACT")``), one additive write per meter. A zero cost
+    drops the meter's write, and a rule left with none is removed.
+    """
+    path, data = _level_rules(level_dir)
+    rules = data["rules"]["rules"]
+    for position, (rule_id, amount) in enumerate((("move_cost", move), ("interact_cost", interact))):
+        index = next((i for i, rule in enumerate(rules) if rule["id"] == rule_id), None)
+        if index is None:
+            rule = {"id": rule_id, "phase": "after_movement", "condition": ACTION_COST_RULES[rule_id], "writes": []}
+            rules.insert(min(position, len(rules)), rule)
+            index = rules.index(rule)
+        writes = [write for write in rules[index]["writes"] if write["variable_id"] != meter]
+        if amount:
+            write = {"variable_id": meter, "expression": f"({-amount!r})", "composition": "additive_delta"}
+            write.update(condition=None, clamp=None, effect=None)
+            writes.append(write)
+        if writes:
+            rules[index]["writes"] = writes
+        else:
+            del rules[index]
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def authored_rules_path(pack: Path) -> Path:
+    """The ``rules`` declaration a test's added rules belong in: the pack's, else the one level that
+    declares its own, else a new pack-scope one. A level that declares ``rules`` replaces the pack's
+    whole, so a rule added at pack scope never reaches it."""
+    if (pack / "rules.yaml").exists():
+        return pack / "rules.yaml"
+    owned = sorted((pack / "levels").glob("*/rules.yaml"))
+    if len(owned) > 1:
+        raise ValueError(f"{pack} has no pack-scope rules and {len(owned)} levels declare their own: name the level")
+    return owned[0] if owned else pack / "rules.yaml"
+
+
+def append_rules(pack: Path, rules: list[dict] | tuple[dict, ...], path: Path | None = None) -> Path:
+    """Add ``rules`` after the rules the pack already authors (its meter dynamics); returns the file.
+
+    ``path`` names the declaration to extend; by default, :func:`authored_rules_path`.
+    """
+    path = authored_rules_path(pack) if path is None else path
+    document = yaml.safe_load(path.read_text()) if path.exists() else {"rules": {"version": "1.0", "rules": []}}
+    document["rules"]["rules"] = [*document["rules"]["rules"], *rules]
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    return path
+
+
+def pay_unpaid_terminals(drive: dict, level_dir: Path, value: str = "0.0") -> None:
+    """Append to ``drive`` (a ``drive`` payload) a ``value`` terminal term for each terminal
+    ``level_dir`` authors that no term of ``drive`` pays yet. A drive whose terms are not lists
+    (an old shape a test expects refused) is left as it is."""
+    if not isinstance(drive.get("extrinsic"), list) or not isinstance(drive.get("shaping"), list):
+        return
+    paid = {term.get("terminal") for term in [*drive["extrinsic"], *drive["shaping"]]}
+    drive["extrinsic"] = [*drive["extrinsic"], *(term for term in terminal_pay_terms(level_dir, value) if term["terminal"] not in paid)]
+
+
+def cascade_rule(source: str, target: str, *, threshold: float, strength: float, bounds: tuple[float, float]) -> dict:
+    """The ``after_tick`` rule that drains ``target`` by up to ``strength`` while ``source`` is below
+    ``threshold``, in proportion to the shortfall, held to ``target``'s ``bounds``."""
+    write = {"variable_id": target, "expression": f"{-strength!r} * (({threshold!r} - {source}) / {threshold!r})"}
+    write.update(composition="additive_delta", condition=None, clamp=list(bounds), effect=None)
+    return {"id": f"cascade_{source}_to_{target}", "phase": "after_tick", "condition": f"{source} < {threshold!r}", "writes": [write]}
+
+
+def drop_lethal_terminals(level_dir: Path) -> None:
+    """Remove the terminals ``level_dir`` authors at its meters' bounds (``*_lethal_min`` and
+    ``*_lethal_max``) and the drive terms that pay them, so a world outlives its meters."""
+    lethal = ("_lethal_min", "_lethal_max")
+    terminals_path = editable_level_document_path(level_dir, "terminals.yaml")
+    terminals = yaml.safe_load(terminals_path.read_text())
+    kept = [condition for condition in terminals["terminals"]["conditions"] if not condition["id"].endswith(lethal)]
+    dropped = {condition["id"] for condition in terminals["terminals"]["conditions"]} - {condition["id"] for condition in kept}
+    if kept:
+        terminals["terminals"]["conditions"] = kept
+        terminals_path.write_text(yaml.safe_dump(terminals, sort_keys=False))
+    else:
+        if (level_dir.parent.parent / "terminals.yaml").exists():
+            raise ValueError(f"{level_dir} would inherit its pack's terminals once its own are all dropped")
+        terminals_path.unlink()
+    drive_path = editable_level_document_path(level_dir, "drive.yaml")
+    drive = yaml.safe_load(drive_path.read_text())
+    for ledger in ("extrinsic", "shaping"):
+        drive["drive"][ledger] = [term for term in drive["drive"][ledger] if term.get("terminal") not in dropped]
+    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))

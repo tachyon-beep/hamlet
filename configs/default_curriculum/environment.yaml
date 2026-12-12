@@ -17,8 +17,3 @@ environment:
     - name: CLEAN_HOUSE
     - name: ENTERTAINMENT
     - name: DOCTOR
-
-  # No custom variables. deficit_energy / deficit_satiation /
-  # time_since_last_eat / time_since_last_sleep were declared here with no
-  # runtime writer — agents observed frozen zeros (hamlet-dc8f887cd5).
-  # A variable belongs here only once the authoring surface can drive it.

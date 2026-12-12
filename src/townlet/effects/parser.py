@@ -30,6 +30,13 @@ class CommandParser:
                 value_expr=config.value,
             )
 
+        elif config.let is not None:
+            return CommandNode(
+                type=CommandType.LET,
+                path=config.let,
+                value_expr=config.value,
+            )
+
         elif config.spawn_effect is not None:
             # `self` / `target` name the context's entity; anything else is an int expression
             # the compiler type-checks (an integer literal is refused there: S1).

@@ -39,7 +39,7 @@ class EnvironmentConfigRoot(BaseModel):
             raise ValueError(
                 "environment.meters is deleted: a meter is a variable. Declare each one in the pack's variables as an "
                 "agent-scope scalar with bounds: [low, high], its initial_value and its normalization (the old range_type), "
-                "exposed_to: [agent]; its rates and lethal flags stay in bars, keyed by the variable id."
+                "exposed_to: [agent]; its rates and cascades are rules, and its lethal bounds are terminals."
             )
         return data
 

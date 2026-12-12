@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { formatMeterValue, getMeterFraction, isMeterCritical, meterLabel } from '../utils/formatting'
+import { criticalMargin, formatMeterValue, meterLabel } from '../utils/formatting'
+
+/** Fraction of the declared range inside a critical threshold that still reads as 'low'. */
+const LOW_MARGIN = 0.1
 
 export const useSimulationStore = defineStore('simulation', () => {
   // WebSocket connection
@@ -49,7 +52,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   const agentMeters = ref({})
 
   // Observer metadata — static per universe, sent on `connected`.
-  // meterMetadata: declared bounds / lethality / cascades per meter, in compiled index order.
+  // meterMetadata: each drawn meter's name, agent-state index and declared bounds, in drawing order.
   // presentation: the pack's opt-in presentation.yaml as JSON, or null (the honest default).
   const meterMetadata = ref([])
   const presentation = ref(null)
@@ -446,29 +449,26 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     console.log('Agent meters at death (from message.final_meters):', meters)
 
-    // Meters near a DECLARED lethal bound, judged from the declared metadata (no name, no
-    // hardcoded [0,1]): 'critical' = within 20% of the range of a lethal bound (isMeterCritical),
-    // 'low' = within 30%. Meters without a lethal bound never appear here.
+    // Meters at or near a DECLARED critical threshold (the pack's presentation), judged as a
+    // fraction of the declared range (no name, no hardcoded [0,1]): 'critical' = past the
+    // threshold (isMeterCritical), 'low' = within LOW_MARGIN of it. Meters without a declared
+    // threshold never appear here.
     for (const [name, value] of Object.entries(meters)) {
       const meta = meterMetaByName.value[name]
       if (!meta) continue
-      const fraction = getMeterFraction(value, meta.bounds)
-      const distance = Math.min(
-        meta.lethal_min ? fraction : Infinity,
-        meta.lethal_max ? 1 - fraction : Infinity,
-      )
-      if (!(distance <= 0.3)) continue
       const entry = presentation.value?.meters?.[name] ?? null
+      const distance = criticalMargin(value, meta.bounds, entry)
+      if (distance === null || !(distance <= LOW_MARGIN)) continue
       criticalMeters.push({
         name,
         label: meterLabel(name, entry),
         display: formatMeterValue(value, meta.bounds, entry),
         distance,
-        severity: isMeterCritical(value, meta) ? 'critical' : 'low',
+        severity: distance < 0 ? 'critical' : 'low',
       })
     }
 
-    // Closest to a lethal bound first
+    // Furthest past (or closest to) a threshold first
     criticalMeters.sort((a, b) => a.distance - b.distance)
 
     console.log('Critical meters:', criticalMeters)

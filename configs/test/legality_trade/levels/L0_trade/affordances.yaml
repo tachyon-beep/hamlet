@@ -1,17 +1,14 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: SHOP
     interaction_type: instant
-    costs: {}
     available_when: "stock >= 1 and fuel >= 4"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - modify: fuel
         value: fuel + 2.0
       per_tick: []
       on_completion: []
-  modulations: []

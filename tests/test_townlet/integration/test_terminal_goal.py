@@ -8,6 +8,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import meter_roster
 from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -28,6 +29,14 @@ def terminal_term(drive, terminal):
 
 def drop_terminal_term(drive, terminal):
     drive["extrinsic"] = [term for term in drive["extrinsic"] if term.get("terminal") != terminal]
+
+
+def author_lethal_bounds(pack, *conditions):
+    """Author terminals ahead of the level's own, each paid ``0.0``: a world ends at its meter's bound."""
+    lethal = [{"id": terminal_id, "when": when, "outcome": "failure"} for terminal_id, when in conditions]
+    mutate(pack, "terminals", lambda terminals: terminals.update(conditions=[*lethal, *terminals["conditions"]]))
+    pay = [{"id": f"{entry['id']}_pay", "kind": "terminal", "terminal": entry["id"], "when": "true", "value": "0.0"} for entry in lethal]
+    mutate(pack, "drive", lambda drive: drive.update(extrinsic=[*drive["extrinsic"], *pay]))
 
 
 def mutate(pack, family, change):
@@ -85,26 +94,27 @@ def test_terminal_world_zero_differential():
     assert a.rewards[0].view(torch.int32) == 0
 
 
-@pytest.mark.parametrize("lowered", [False, True])
-def test_terminal_precedence(tmp_path, lowered):
+@pytest.mark.parametrize("lethal_first", [False, True])
+def test_terminal_precedence(tmp_path, lethal_first):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     variables = pack / "variables.yaml"
     doc = yaml.safe_load(variables.read_text())
     next(v for v in doc["variables"]["declarations"] if v["id"] == "fuel").update(initial_value=3.0)
     variables.write_text(yaml.safe_dump(doc, sort_keys=False))
-    mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=lowered, lethal_max=lowered))
+    if lethal_first:
+        author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"), ("fuel_lethal_max", "fuel >= 10.0"))
     universe = compile_goal(pack)
     entries = universe.get_level(LEVEL).terminal_program.entries
-    assert [entry.id for entry in entries] == (["fuel_lethal_min", "fuel_lethal_max"] if lowered else []) + ["goal", "out_of_fuel"]
-    if lowered:
+    assert [entry.id for entry in entries] == (["fuel_lethal_min", "fuel_lethal_max"] if lethal_first else []) + ["goal", "out_of_fuel"]
+    if lethal_first:
         assert [entry.outcome for entry in entries[:2]] == ["failure", "failure"]
     _, step = start_named_action_episode(universe, level=LEVEL, worlds=("one",))
     for _ in range(2):
         assert not step("ADVANCE").dones.item()
     result = step("ADVANCE")
     assert result.info["terminal"].item() == 0
-    assert result.info["terminals_fired"].tolist() == ([[True, False, True, True]] if lowered else [[True, True]])
-    assert result.rewards.item() == (0.0 if lowered else 1.0)
+    assert result.info["terminals_fired"].tolist() == ([[True, False, True, True]] if lethal_first else [[True, True]])
+    assert result.rewards.item() == (0.0 if lethal_first else 1.0)
 
 
 @pytest.mark.parametrize(
@@ -175,9 +185,9 @@ def test_every_authored_terminal_needs_a_terminal_term(tmp_path):
     assert "['goal'] have no `kind: terminal` term" in str(caught.value)
 
 
-@pytest.mark.parametrize("lowered", [False, True])
+@pytest.mark.parametrize("lethal", [False, True])
 @pytest.mark.asyncio
-async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monkeypatch, lowered):
+async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monkeypatch, lethal):
     import sqlite3
     from contextlib import closing
 
@@ -190,12 +200,12 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
 
     pack = shutil.copytree(PACK, tmp_path / "pack")
     action, steps, expected_id, outcome, reward = (
-        ("WAIT", 4, "fuel_lethal_min", "failure", 0.0) if lowered else ("ADVANCE", 3, "goal", "success", 1.25)
+        ("WAIT", 4, "fuel_lethal_min", "failure", 0.0) if lethal else ("ADVANCE", 3, "goal", "success", 1.25)
     )
-    if lowered:
-        mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=True))
+    if lethal:
         mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
         mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
+        author_lethal_bounds(pack, ("fuel_lethal_min", "fuel <= 0.0"))
     mutate(pack, "curriculum", lambda curriculum: curriculum["episode"].update(time_limit=steps))
     mutate(
         pack,
@@ -368,7 +378,6 @@ def test_pack_scope_terminals_apply_until_replaced_by_level(tmp_path):
         ("missing", "TERMINAL-REWARD", "drive:extrinsic", "['out_of_fuel'] have no `kind: terminal` term"),
         ("bool", "DRIVE-TERM", "extrinsic[1].value", "is bool, not numeric"),
         ("false_gate", "DRIVE-TERM", "extrinsic[1].when", "always false, so it can never pay"),
-        ("lowered", "TERMINAL-REWARD", "extrinsic[1].terminal", "lethal flag, which ends the episode with reward 0"),
     ],
 )
 def test_terminal_term_refusals(tmp_path, malformed, code, field, message):
@@ -376,8 +385,6 @@ def test_terminal_term_refusals(tmp_path, malformed, code, field, message):
     location = pack / "levels" / LEVEL / "terminals.yaml"
     if malformed == "no_conditions":
         location.unlink()
-    if malformed == "lowered":
-        mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=True))
 
     def change(drive):
         goal = terminal_term(drive, "goal")
@@ -392,8 +399,6 @@ def test_terminal_term_refusals(tmp_path, malformed, code, field, message):
                 goal["value"] = "progress > 0"
             case "false_gate":
                 goal["when"] = "1 > 2"
-            case "lowered":
-                goal["terminal"] = "fuel_lethal_min"
 
     mutate(pack, "drive", change)
     with pytest.raises(CompilationError, match=code) as caught:
@@ -411,14 +416,6 @@ def test_several_terms_may_pay_one_terminal(tmp_path):
     step("ADVANCE")
     step("ADVANCE")
     assert step("ADVANCE").rewards.item() == 1.75
-
-
-def test_authored_terminal_cannot_shadow_lowered_id(tmp_path):
-    pack = shutil.copytree(PACK, tmp_path / "pack")
-    mutate(pack, "bars", lambda bars: bars["meters"][0]["bounds"].update(lethal_min=True))
-    mutate(pack, "terminals", lambda doc: doc["conditions"][0].update(id="fuel_lethal_min"))
-    with pytest.raises(CompilationError, match="TERMINAL-PREDICATE.*terminals.yaml:.*collides"):
-        compile_goal(pack)
 
 
 def test_terminal_reads_expression_committed_on_this_tick(tmp_path):
@@ -472,11 +469,18 @@ def test_nonfinite_reward_on_nonfiring_lane_never_reaches_the_ledger(tmp_path):
 
 def test_zero_meter_terminal_level_compiles(tmp_path):
     pack = shutil.copytree(PACK, tmp_path / "pack")
-    mutate(pack, "bars", lambda bars: bars["meters"].clear())
+    # The pack's one meter is fuel, a bounded agent variable: drop its declaration and its tick rule.
+    variables = pack / "variables.yaml"
+    body = yaml.safe_load(variables.read_text())
+    body["variables"]["declarations"] = [d for d in body["variables"]["declarations"] if d["id"] != "fuel"]
+    variables.write_text(yaml.safe_dump(body, sort_keys=False))
+    mutate(pack, "rules", lambda rules: rules.update(rules=[rule for rule in rules["rules"] if rule["id"] != "tick_fuel"]))
     mutate(pack, "terminals", lambda terminals: terminals["conditions"].pop())
     mutate(pack, "drive", lambda drive: drop_terminal_term(drive, "out_of_fuel"))
     mutate(pack, "drive", lambda drive: terminal_term(drive, "goal").update(value="1.0"))
-    assert len(compile_goal(pack).get_level(LEVEL).terminal_program.entries) == 1
+    level = compile_goal(pack).get_level(LEVEL)
+    assert meter_roster(level) == ()
+    assert len(level.terminal_program.entries) == 1
 
 
 def test_artifact_rebinds_terminal_program():

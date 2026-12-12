@@ -16,9 +16,7 @@ class _StubAffordance:
     name: str
     category: str
     interaction_type: str
-    costs: list
     effect_pipeline: dict
-    operating_hours: list[int]
 
 
 def test_duplicate_variable_registration_raises():
@@ -47,8 +45,6 @@ def test_duplicate_action_registration_raises():
         id=0,
         name="REST",
         type="passive",
-        costs={},
-        effects={},
         delta=None,
         enabled=True,
         description=None,
@@ -70,9 +66,7 @@ def test_duplicate_affordance_registration_raises():
         name="Bed",
         category="rest",
         interaction_type="instant",
-        costs=[],
         effect_pipeline={"instant": [{"meter": "energy", "amount": 0.5}]},
-        operating_hours=[0, 24],  # Required by BUG-30 fix
     )
 
     table.register_affordance(affordance)

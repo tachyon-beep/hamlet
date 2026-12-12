@@ -4,6 +4,21 @@ drive:
     kind: step
     when: 'true'
     value: '0.01 + 0.5 * energy + 0.5 * health + 0.3 * fraction(money) + 0.3 * sustenance'
+  - id: energy_lethal_min_pay
+    kind: terminal
+    terminal: energy_lethal_min
+    when: "true"
+    value: "0.0"
+  - id: health_lethal_min_pay
+    kind: terminal
+    terminal: health_lethal_min
+    when: "true"
+    value: "0.0"
+  - id: sustenance_lethal_min_pay
+    kind: terminal
+    terminal: sustenance_lethal_min
+    when: "true"
+    value: "0.0"
   shaping: []
   intrinsic:
     strategy: adaptive_rnd

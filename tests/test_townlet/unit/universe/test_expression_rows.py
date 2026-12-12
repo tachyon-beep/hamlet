@@ -7,6 +7,7 @@ import townlet.universe.compiler as compiler
 from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs, resolve_primary_level
 from townlet.universe.ast_codec import decode_expr, encode_expr
 from townlet.universe.compiler import UniverseCompiler
+from townlet.vfs.schema import VariableScope
 
 
 def test_shipped_row_proofs_and_codec(monkeypatch):
@@ -24,8 +25,10 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
                 # Legality predicates are new operands, outside the pinned row corpus.
                 if (key.startswith("actions:") and key.endswith(":when")) or key.endswith((".available_when", ".requires")):
                     assert expr.type == "bool"
-                    if raw.experiment_dir.name != "legality_trade" and raw.experiment_dir.parent.name != "meters_fixtures":
-                        assert expr.rows == "scalar"
+                    # One value per world: an agent row where the predicate reads agent state (a
+                    # price reads the meter it charges), else a world scalar.
+                    reads_agent = any(symbol.scope == VariableScope.AGENT for symbol in expr.reads)
+                    assert expr.rows == ("agent" if reads_agent else "scalar"), f"{raw.experiment_dir.name}:{key}"
                     continue
                 rows[f"{level}:{key}"] = expr.rows
         table[str(raw.experiment_dir.relative_to(CONFIGS_ROOT))] = rows
@@ -43,12 +46,29 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     del table["test/drive_recipes"]
     # The affordance-row fixture is a worked example outside the pinned corpus.
     del table["test/affordance_yield"]
+    # The token-identity fixtures are worked examples outside the pinned corpus.
+    del table["test/token_sums_only"]
+    del table["test/token_none_distinct"]
+    del table["test/item_profile_rows"]
+    del table["test/effect_twins"]
+    del table["test/trait_roles_a"]
+    del table["test/trait_roles_b"]
     # The meters fixtures (test/meters_fixtures) are reference packs for meters as variables, outside the pinned corpus.
     for name in [name for name in table if name.startswith("test/meters_fixtures/")]:
         del table[name]
     # The meters are prepended to each pack's variables, which renumbers the declaration keys
-    # (variables:declarations[i]); every row value is unchanged.
+    # (variables:declarations[i]); every row value is unchanged. A meter's dynamics are authored
+    # rules and terminals: each level's tick and cascade rules and lethal terminals add their own
+    # sites (agent rows); no existing site's row moved. Prices are a leading interaction command
+    # (agent rows), and acting costs are the move_cost and interact_cost rules (agent-row
+    # conditions, scalar literal writes): each adds sites and renumbers the ones after it; no
+    # existing site's row moved. A meter's tick rule is literal additive_delta writes (-p, +r), not
+    # an overwrite reading the meter: each tick write's row is scalar where it was agent (269
+    # sites), and a rule with both rates adds its second write (33 sites); no other site moved.
+    # default_curriculum's hand-written rules give health's recovery its own rule, which renumbers
+    # the rules after it in L0_5 to L3 (each site keeps its row), and the shared mood_factor
+    # variable adds one agent-row declaration site before day_phase; no existing site's row moved.
     assert (
         hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()
-        == "f745fa014ba30e3ef050c2449790bf8afcece8663a0fba6c338cdb869924317d"
+        == "31d003984d0e7539e974824dd4df2aa0ec887d3ae734694d369ba658b40a66ab"
     )

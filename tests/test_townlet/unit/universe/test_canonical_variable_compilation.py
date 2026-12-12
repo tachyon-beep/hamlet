@@ -8,7 +8,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
-from tests.test_townlet.helpers.meter_variables import keep_pack_meters
+from tests.test_townlet.helpers.meter_variables import declared_meters, keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -18,6 +18,7 @@ def _declare(experiment_dir: Path, declarations: list[dict]) -> None:
     payload = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": ["default_item"],
             "declarations": declarations,
         }
@@ -85,12 +86,14 @@ def test_a_meters_only_catalog_compiles_with_no_other_registry_state(tmp_path: P
     assert compiled.compiled_vfs_profiles.global_profile is None
     level = compiled.get_level(PRIMARY_LEVEL_NAME)
     # The only authored state is the meters (stored agent variables): the agent profile holds them and nothing else.
+    meters = list(declared_meters(experiment_dir))
+    assert meters
     agent_profile = compiled.compiled_vfs_profiles.agent_profile
     assert agent_profile is not None
-    assert [var.name for var in agent_profile.variables] == [meter.name for meter in level.meter_metadata.meters]
+    assert [var.name for var in agent_profile.variables] == meters
     assert all(var.ast is None for var in agent_profile.variables)
-    # The engine clock, then the level's meters.
-    assert [var.id for var in level.vfs_variables] == ["tick", *(meter.name for meter in level.meter_metadata.meters)]
+    # The engine clock, then the pack's meters.
+    assert [var.id for var in level.vfs_variables] == ["tick", *meters]
     assert all(var.bounds is not None for var in level.vfs_variables[1:])
 
 
@@ -121,7 +124,11 @@ def test_exposed_expression_keeps_its_declared_reset_value_and_identity(tmp_path
     _declare(experiment_dir, [phase])
     compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
     spec = compiled.get_level(PRIMARY_LEVEL_NAME).token_spec
-    assert [binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings] == ["phase"]
+    # The pack's meters are exposed variables too; they publish ahead of phase, in declaration order.
+    assert [binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings] == [
+        *declared_meters(experiment_dir),
+        "phase",
+    ]
     declared = next(var for var in compiled.get_level(PRIMARY_LEVEL_NAME).vfs_variables if var.id == "phase")
     assert declared.default == 0.0
     assert declared.semantic_type == "temporal"

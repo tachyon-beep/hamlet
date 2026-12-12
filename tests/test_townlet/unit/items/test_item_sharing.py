@@ -2,7 +2,7 @@ import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet._fixtures.spatial import no_position_reads
-from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
+from tests.test_townlet.utils.builders import command_streams, item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.effects.executor import CommandExecutor
 from townlet.items.action_handlers import ItemActionHandler
@@ -53,6 +53,8 @@ def _make_handler(*, exclusive: bool) -> tuple[ItemManager, InventoryState, Item
         command_executor=CommandExecutor(),
         vfs_registry=None,  # Not used because interactions are empty
         effect_manager=None,
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
     return manager, inventory, handler

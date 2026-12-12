@@ -24,6 +24,7 @@ import torch
 import yaml
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import tick_drain
 from townlet.environment.token_publishers import AffordanceVariableElementPublisher, TokenPublishContext
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -139,8 +140,13 @@ def test_an_unexposed_affordance_scope_variable_adds_no_row(universe: CompiledUn
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     hidden = UniverseCompiler().compile(pack, primary_level=PARTIAL, use_cache=False).get_level(PARTIAL).token_spec
     exposed = universe.get_level(PARTIAL).token_spec
-    assert hidden.census["variable_element"] == 0
-    assert exposed.census["variable_element"] == len(universe.metadata.affordance_ids)
+    # The meters publish as agent-scope variable_element rows in both; only the affordance rows go.
+    hidden_scopes = [binding.scope for binding in hidden.get_type("variable_element").slot_bindings]
+    exposed_scopes = [binding.scope for binding in exposed.get_type("variable_element").slot_bindings]
+    assert VariableScope.AFFORDANCE not in hidden_scopes
+    assert exposed_scopes.count(VariableScope.AFFORDANCE) == len(universe.metadata.affordance_ids)
+    assert [scope for scope in exposed_scopes if scope != VariableScope.AFFORDANCE] == hidden_scopes
+    assert exposed.census["variable_element"] - hidden.census["variable_element"] == len(universe.metadata.affordance_ids)
     ((start, end),) = {(start, end) for name, slot, start, end in exposed.row_layout() if name == "variable_element" and slot == 0}
     width = end - start  # presence + value lanes
     assert exposed.total_dims - hidden.total_dims == len(universe.metadata.affordance_ids) * width
@@ -151,7 +157,7 @@ def test_a_command_reads_its_own_row_and_the_value_is_in_that_affordances_row(un
     element_rows = _rows(universe, GLOBAL, "variable_element")
     by_owner = {owner: element_rows[slot] for slot, owner in _yield_rows(universe, GLOBAL).items()}
     slot_of = universe.metadata.affordance_id_to_index
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
 
     # The first observation, before any write, shows each deployed row's declared value.
     obs = step(torch.tensor([env.action_ids["WAIT"]])).observations
@@ -167,8 +173,7 @@ def test_a_command_reads_its_own_row_and_the_value_is_in_that_affordances_row(un
         step(_toward(env, [tuple(sleep.tolist())]))
     before = float(env.vfs_registry.agent_state()[0, energy])
     step(torch.tensor([env.action_ids["INTERACT"]]))
-    bars = yaml.safe_load((PACK / "bars.yaml").read_text())["bars"]["meters"]
-    passive = next(meter for meter in bars if meter["name"] == "energy")["depletion"]["passive"]
+    passive = tick_drain(env.level, "energy")
     assert float(env.vfs_registry.agent_state()[0, energy]) == pytest.approx(before - passive + DECLARED["SLEEP"], abs=1e-6)
 
 

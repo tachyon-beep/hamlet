@@ -7,8 +7,10 @@
 
     <!--
       One flat list in compiled index order. Every rendering decision below comes
-      from the meter's declared metadata or the pack's declared presentation — never from
+      from the meter's declared bounds or the pack's declared presentation — never from
       the meter's name.
+      TODO: the bars no longer carry cascade text. A per-variable "changed by" view, derived
+      from the compiled rule read/write graph, awaits the holistic visualisation design.
     -->
     <div v-if="meters" class="meters" role="list">
       <template v-for="row in rows" :key="row.name">
@@ -25,13 +27,8 @@
               {{ row.display }}
             </span>
           </div>
-          <div v-if="row.lethal || row.cascade" class="meter-notes">
-            <span
-              v-if="row.lethal"
-              class="meter-lethal"
-              :title="`Lethal at ${row.lethal} of declared range`"
-            >⚠ lethal at {{ row.lethal }}</span>
-            <span v-if="row.cascade" class="meter-relationship">{{ row.cascade }}</span>
+          <div v-if="row.note" class="meter-notes">
+            <span class="meter-critical-note" :title="`Declared ${row.note}`">⚠ {{ row.note }}</span>
           </div>
           <div class="meter-bar-container">
             <div
@@ -87,12 +84,12 @@
 import { computed } from 'vue'
 import EmptyState from './EmptyState.vue'
 import {
+  criticalNote,
   formatMeterValue,
-  getMeterFraction,
   getMeterPercentage,
   isMeterCritical,
-  meterLabel,
-  cascadeText
+  meterColor,
+  meterLabel
 } from '../utils/formatting'
 
 // ✅ Props First: Receive data from parent instead of importing store
@@ -126,31 +123,9 @@ const meters = computed(() => {
   return agent ? agent.meters : null
 })
 
-const metaByName = computed(() => {
-  const byName = {}
-  for (const meta of props.meterMetadata) byName[meta.name] = meta
-  return byName
-})
-
 function presentationEntry(name) {
   const declared = props.presentation && props.presentation.meters
   return declared && declared[name] ? declared[name] : null
-}
-
-// Generic fraction-based bar colour when no colour is declared. Coloured by distance from
-// the lethal bound where there is one; a lethal_max-only meter reads "danger" at the top.
-function defaultColor(fraction, meta) {
-  const danger = meta.lethal_max && !meta.lethal_min ? 1 - fraction : fraction
-  if (danger > 0.6) return 'var(--color-success)'
-  if (danger > 0.3) return 'var(--color-warning)'
-  return 'var(--color-error)'
-}
-
-function lethalMarker(meta) {
-  if (meta.lethal_min && meta.lethal_max) return 'min and max'
-  if (meta.lethal_min) return 'min'
-  if (meta.lethal_max) return 'max'
-  return null
 }
 
 // One row per declared meter present in the agent payload, in compiled order.
@@ -162,16 +137,14 @@ const rows = computed(() => {
     const value = values[meta.name]
     if (value === undefined) continue
     const entry = presentationEntry(meta.name)
-    const fraction = getMeterFraction(value, meta.bounds)
     out.push({
       name: meta.name,
       label: meterLabel(meta.name, entry),
       display: formatMeterValue(value, meta.bounds, entry),
       percentage: getMeterPercentage(value, meta.bounds),
-      color: entry ? entry.color : defaultColor(fraction, meta),
-      critical: isMeterCritical(value, meta),
-      lethal: lethalMarker(meta),
-      cascade: cascadeText(meta, metaByName.value, props.presentation)
+      color: meterColor(value, meta.bounds, entry),
+      critical: isMeterCritical(value, meta.bounds, entry),
+      note: criticalNote(meta.bounds, entry)
     })
   }
   return out
@@ -237,24 +210,14 @@ function getAgeColor(progress) {
   line-height: 1.2;
 }
 
-/* ===== Declared facts: lethal bound marker and cascade text ===== */
-.meter-lethal {
+/* ===== Declared fact: the critical threshold note ===== */
+.meter-critical-note {
   color: var(--color-error);
   font-weight: var(--font-weight-medium);
   padding: calc(var(--spacing-xs) / 2) var(--spacing-xs);
   background: rgba(255, 255, 255, 0.03);
   border-radius: var(--border-radius-sm);
   border-left: 2px solid var(--color-error);
-}
-
-.meter-relationship {
-  color: var(--color-text-secondary);
-  padding: calc(var(--spacing-xs) / 2) var(--spacing-xs);
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: var(--border-radius-sm);
-  border-left: 2px solid var(--color-info);
-  font-weight: var(--font-weight-medium);
-  opacity: 0.85;
 }
 
 .meter.critical {

@@ -16,7 +16,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 AUTHORED_IDS = ("world:amber/007", "world:birch/002")
 SEED = 918273
-ROUTES = ("compiled", "factory", "classmethod")
+ROUTES = ("factory", "classmethod")
 
 
 @pytest.fixture(scope="module")
@@ -44,8 +44,6 @@ def constructor_inputs(roster: WorldRosterDeclaration) -> dict[str, Any]:
 
 
 def construct(route: str, compiled: CompiledUniverse, inputs: dict[str, Any]) -> VectorizedHamletEnv:
-    if route == "compiled":
-        return compiled.create_environment(**inputs)
     if route == "factory":
         return env_factory.from_universe(VectorizedHamletEnv, compiled, **inputs)
     assert route == "classmethod"
@@ -81,9 +79,7 @@ def test_real_entry_point_transports_explicit_world_identity(compiled, roster, r
     )
     assert roster.to_dict() == before
     assert env.token_spec == env.level.token_spec
-    assert env.meter_count == env.metadata.meter_count
     assert env.vfs_registry.agent_state().shape == (len(AUTHORED_IDS), len(env.vfs_registry.agent_state_names))
-    assert env.meter_count <= len(env.vfs_registry.agent_state_names)
 
 
 @pytest.mark.parametrize("route", ROUTES)

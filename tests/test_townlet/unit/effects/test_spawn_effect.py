@@ -8,7 +8,9 @@ from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
 from townlet.effects.parser import CommandParser
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableDef
 from townlet.world.expression.type_checker import TypeCheckError
@@ -45,7 +47,12 @@ def test_spawn_effect_definition_scope_is_runtime_authority(scope, store_name, s
             )
         },
     )
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     command = CommandNode(type=CommandType.SPAWN_EFFECT, effect_id="scoped", target="self", intensity=1.0)
     context = ExecutionContext(
         vfs_registry=None,
@@ -83,7 +90,12 @@ def test_spawn_effect_with_self_target():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     executor = CommandExecutor()
 
     # Create spawn_effect command
@@ -132,7 +144,12 @@ def test_spawn_effect_with_target():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     executor = CommandExecutor()
 
     command = CommandNode(
@@ -177,7 +194,12 @@ def test_spawn_effect_cascade_depth_limit():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     executor = CommandExecutor()
 
     command = CommandNode(
@@ -258,7 +280,12 @@ def test_spawn_effect_uses_catalog_duration():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     executor = CommandExecutor()
 
     command = CommandNode(
@@ -307,7 +334,12 @@ def test_spawn_effect_pipeline_requires_explicit_target_and_intensity():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     executor = CommandExecutor()
 
     context = ExecutionContext(
@@ -356,7 +388,12 @@ def test_spawn_effect_evaluates_target_expression_when_not_literal():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second", "third"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second", "third"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     executor = CommandExecutor()
 
     # An agent_ref holds its own world's agent or null; the registry refuses any other (S1).

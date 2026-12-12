@@ -13,7 +13,9 @@ from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 
@@ -161,7 +163,11 @@ def test_effect_on_despawn_spawns_item_with_real_itemmanager():
     executor = CommandExecutor()
 
     effect_manager = EffectManager(
-        catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
     )
 
     # Spawn effect on agent 1

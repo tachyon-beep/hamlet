@@ -8,15 +8,13 @@ from dataclasses import dataclass, fields, is_dataclass, replace
 from pathlib import Path
 from stat import S_IMODE
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import msgpack  # type: ignore[import]
-import torch
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
 from townlet.config.arena_config import ArenaConfig
-from townlet.config.bars_v2_config import BarsV2Config, resolve_meters
 from townlet.config.brain_config import BrainConfig
 from townlet.config.curriculum_config import AuthoredCurriculumConfig, CurriculumConfig
 from townlet.config.drive_config import DriveConfig
@@ -51,7 +49,6 @@ from townlet.universe.dto import (
     ActionMetadata,
     ActionSpaceMetadata,
     AffordanceMetadata,
-    MeterMetadata,
     RuntimeAction,
     RuntimeActionSpace,
     UniverseMetadata,
@@ -61,11 +58,14 @@ from townlet.universe.dto.token_spec import (
     MAX_POSITION_RANK,
     TOKEN_TRANSPORT_VERSION,
     TOKEN_TYPE_ROSTER,
-    MeterDeclaration,
+    BindingDegradation,
+    IdentityKey,
     SlotBinding,
     TokenContext,
     TokenSpec,
     TokenTypeSchema,
+    TypeTraits,
+    identity_keys,
 )
 from townlet.universe.families import (
     FamilyHash,
@@ -107,9 +107,6 @@ from townlet.vfs.transition_schedule import (
     lower_transition_schedule,
 )
 from townlet.world.expression.checked import Expr, Origin
-
-if TYPE_CHECKING:
-    from townlet.config.world_roster import WorldRosterDeclaration
 
 # 1.17: every compiled `ObservationField` carries a required `feature` (and `feature_ref` for
 # meters) from `townlet.universe.dto.observation_feature`; the runtime dispatches on it instead
@@ -242,7 +239,16 @@ if TYPE_CHECKING:
 # names its schedule explicitly (null for the level-start batch only).
 # 1.85 stores meters as bounded variables: every variable carries its bounds, meter metadata
 # names variable ids, and the agent state roster is the stored agent scalars in declaration order.
-COMPILED_SCHEMA_VERSION = "1.85"
+# 1.86 has no bars family, meter declarations or meter metadata: token encoding token-2.0
+# publishes every exposed variable as a variable_element and each blocked cell as structure.
+# 1.87 stores each presentation meter's critical_below and critical_above, and admits a null color.
+# 1.88 stores each level's binding_degradations (what its brain reads but cannot bind), recomputed
+# and compared on load like the token advisories.
+# 1.89 stores each level's identity_keys (the declared thing each token stands for), recomputed and
+# compared on load.
+# 1.90 stores the `traits` mapping of the variables, effects and affordances declarations.
+# 1.91 stores each level's token traits (the traits each published token carries, per type).
+COMPILED_SCHEMA_VERSION = "1.91"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -272,18 +278,25 @@ _LEVEL_PRODUCT_FIELDS = (
     "action_schema_hash",
     "transition_graph_hash",
     "vfs_hash",
-    "meter_metadata",
-    "meter_declarations",
     "affordance_metadata",
     "observation_schema_hash",
     "vfs_variables",
     "variable_schema_hash",
     "token_advisories",
+    "binding_degradations",
+    "identity_keys",
 )
 """Every non-family key ``to_dict`` writes under ``all_levels``."""
 
-REQUIRED_COMPILED_UNIVERSE_FIELDS = (*_UNIVERSE_PRODUCT_FIELDS, *artifact_family_fields(False))
-COMPILED_LEVEL_FIELDS = (*_LEVEL_PRODUCT_FIELDS, *artifact_family_fields(True))
+
+def compiled_universe_fields() -> tuple[str, ...]:
+    """Every top-level key ``to_dict`` writes. Read at call time: the family registry is open."""
+    return (*_UNIVERSE_PRODUCT_FIELDS, *artifact_family_fields(False))
+
+
+def compiled_level_fields() -> tuple[str, ...]:
+    """Every key ``to_dict`` writes for one level. Read at call time: the family registry is open."""
+    return (*_LEVEL_PRODUCT_FIELDS, *artifact_family_fields(True))
 
 
 @dataclass(frozen=True)
@@ -410,7 +423,6 @@ class CompiledUniverse:
         arena_hash = FamilyHash("arena_hash")
 
         brain = RequiredConfig("brain", BrainConfig)
-        bars = RequiredConfig("bars", BarsV2Config)
         affordances = RequiredConfig("affordances", AffordancesV2Config)
         rules = OptionalConfig("rules", RulesConfig)
         drive = RequiredConfig("drive", DriveConfig)
@@ -433,21 +445,21 @@ class CompiledUniverse:
         transition_graph_hash: str
         transition_schedule: VTCTransitionSchedule
         vfs_hash: str
-        meter_metadata: MeterMetadata
-        meter_declarations: tuple[MeterDeclaration, ...]
         affordance_metadata: AffordanceMetadata
         observation_schema_hash: str
         vfs_variables: tuple[VariableDef, ...]
         variable_schema_hash: str
         drive_hash = FamilyHash("drive_hash")
         curriculum_hash = FamilyHash("curriculum_hash")
-        bars_hash = FamilyHash("bars_hash")
         affordances_hash = FamilyHash("affordances_hash")
         learner_hash = FamilyHash("learner_hash")
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
         token_advisories: tuple[str, ...]
+        binding_degradations: tuple[BindingDegradation, ...]
+        #: Per token type, the declared thing each slot (static types) or catalog entry stands for.
+        identity_keys: Mapping[str, tuple[IdentityKey, ...]]
 
     def __post_init__(self) -> None:
         if not self.all_levels:
@@ -456,7 +468,6 @@ class CompiledUniverse:
             raise ValueError(f"primary_level {self.metadata.primary_level!r} is absent from all_levels")
         self._validate_level_names()
         self._validate_export_stamps()
-        self._validate_meter_rosters()
 
     def _validate_level_names(self) -> None:
         """Keep the embedded level labels consistent before publication or export."""
@@ -501,29 +512,6 @@ class CompiledUniverse:
             max_episode_length=level.curriculum.curriculum.episode.time_limit,
         )
 
-    def _validate_meter_rosters(self) -> None:
-        """Keep authored bars, compiled declarations and public summaries aligned."""
-        for level_name, level in self.all_levels.items():
-            names = tuple(meter.name for meter in level.bars.meters)
-            if any(not isinstance(name, str) or not name.strip() for name in names) or len(set(names)) != len(names):
-                raise ValueError(f"Compiled universe meter roster for {level_name!r} must contain unique nonblank strings")
-            declared = tuple(meter.name for meter in level.meter_declarations)
-            if set(declared) != set(names):
-                raise ValueError(f"Compiled universe meter roster for {level_name!r} disagrees with meter declarations")
-            if tuple(meter.name for meter in level.meter_metadata.meters) != declared:
-                raise ValueError(f"Compiled universe meter metadata for {level_name!r} disagrees with the meter declarations' order")
-            if tuple(meter.index for meter in level.meter_metadata.meters) != tuple(range(len(declared))):
-                raise ValueError(f"Compiled universe meter roster for {level_name!r} has inconsistent meter indices")
-
-        selected = self.get_level(self.metadata.primary_level)
-        metadata_names = tuple(meter.name for meter in selected.meter_metadata.meters)
-        if (
-            tuple(self.metadata.meter_names) != metadata_names
-            or self.metadata.meter_count != len(metadata_names)
-            or self.metadata.meter_name_to_index != {meter.name: meter.index for meter in selected.meter_metadata.meters}
-        ):
-            raise ValueError("Compiled universe selected meter roster disagrees with public metadata summary")
-
     @property
     def available_levels(self) -> list[str]:
         return sorted(self.all_levels.keys())
@@ -536,8 +524,6 @@ class CompiledUniverse:
     def metadata_for_level(self, level_name: str) -> UniverseMetadata:
         """Return public metadata aligned to the requested level."""
         level = self.get_level(level_name)
-        meter_names = tuple(meter.name for meter in level.meter_metadata.meters)
-        meter_name_to_index = {meter.name: meter.index for meter in level.meter_metadata.meters}
         affordance_ids = tuple(affordance.id for affordance in level.affordance_metadata.affordances)
         affordance_id_to_index = {affordance.id: idx for idx, affordance in enumerate(level.affordance_metadata.affordances)}
 
@@ -560,9 +546,6 @@ class CompiledUniverse:
             # L1_full_observability are identical on every hash a checkpoint stamps.
             primary_level=level_name,
             grid_cells=level.substrate.get_capacity(),
-            meter_count=len(meter_names),
-            meter_names=meter_names,
-            meter_name_to_index=meter_name_to_index,
             affordance_count=len(affordance_ids),
             affordance_ids=affordance_ids,
             affordance_id_to_index=affordance_id_to_index,
@@ -591,7 +574,6 @@ class CompiledUniverse:
         """Convert to a serialization-friendly dictionary."""
         self._validate_level_names()
         self._validate_export_stamps()
-        self._validate_meter_rosters()
         return {
             "compiled_schema_version": COMPILED_SCHEMA_VERSION,
             "metadata": _dataclass_to_plain(self.metadata),
@@ -625,13 +607,13 @@ class CompiledUniverse:
                     "action_schema_hash": meta.action_schema_hash,
                     "transition_graph_hash": meta.transition_graph_hash,
                     "vfs_hash": meta.vfs_hash,
-                    "meter_metadata": _dataclass_to_plain(meta.meter_metadata),
-                    "meter_declarations": [_serialize_meter_declaration(meter) for meter in meta.meter_declarations],
                     "affordance_metadata": _dataclass_to_plain(meta.affordance_metadata),
                     "observation_schema_hash": meta.observation_schema_hash,
                     "vfs_variables": [var.model_dump(mode="json") for var in meta.vfs_variables],
                     "variable_schema_hash": meta.variable_schema_hash,
                     "token_advisories": list(meta.token_advisories),
+                    "binding_degradations": [degradation.to_plain() for degradation in meta.binding_degradations],
+                    "identity_keys": _plain_identity_keys(meta.identity_keys),
                 }
                 for name, meta in self.all_levels.items()
             },
@@ -648,14 +630,14 @@ class CompiledUniverse:
             require_product,
             validate_stored_commands,
         )
-        from townlet.universe.compilers.effects import EffectsCompiler
+        from townlet.universe.compilers.effects import EffectsCompiler, level_command_prefixes
         from townlet.universe.compilers.metadata import SCHEMA_VERSION, MetadataCompiler
-        from townlet.universe.compilers.observation import ObservationCompiler
+        from townlet.universe.compilers.observation import ObservationCompiler, declared_traits
         from townlet.universe.compilers.vfs import VFSCompiler, compile_item_spawn_conditions
         from townlet.universe.errors import CompilationError, CompilationErrorCollector
 
         _validate_compiled_schema_version(payload, source="dictionary")
-        known_fields = (*_UNIVERSE_PRODUCT_FIELDS, *artifact_family_fields(False))
+        known_fields = compiled_universe_fields()
         _refuse_unknown_fields(payload, known_fields, field_name="compiled universe")
         for field_name in known_fields:
             _required_field(payload, field_name)
@@ -671,7 +653,7 @@ class CompiledUniverse:
         for name in raw_levels:
             level_field = f"all_levels.{name}"
             meta = _required_mapping(raw_levels, level_field)
-            level_fields = (*_LEVEL_PRODUCT_FIELDS, *artifact_family_fields(True))
+            level_fields = compiled_level_fields()
             _refuse_unknown_fields(meta, level_fields, field_name=level_field)
             for field_name in level_fields:
                 _required_field(meta, f"{level_field}.{field_name}")
@@ -771,27 +753,17 @@ class CompiledUniverse:
                 _dataclass_to_plain(level_runtime_action_space),
                 field_name=f"{level_field}.runtime_action_space",
             )
-            meters = resolve_meters(level.bars, declarations.variables.declarations)
             vfs_variables = vfs_compiler.build_runtime_variables(
                 declarations.variables,
-                meters=tuple(meter.name for meter in meters),
                 affordances=[affordance.name for affordance in level.affordances.affordances],
                 deployed=level.curriculum.curriculum.enabled_affordances,
             )
             serialized_variables = [var.model_dump(mode="json") for var in vfs_variables]
             require_product(meta["vfs_variables"], serialized_variables, field_name=f"{level_field}.vfs_variables")
-            meter_declarations = observation_compiler.compile_meter_declarations(
-                meters, declarations.variables, level_name=name, source_map=None
-            )
-            require_product(
-                meta["meter_declarations"],
-                [_serialize_meter_declaration(meter) for meter in meter_declarations],
-                field_name=f"{level_field}.meter_declarations",
-            )
-            meter_metadata = MetadataCompiler.build_meter_metadata(meters, declarations.variables)
             affordance_metadata = MetadataCompiler.build_affordance_metadata(level.affordances)
-            for field, summary in (("meter_metadata", meter_metadata), ("affordance_metadata", affordance_metadata)):
-                require_product(meta[field], _dataclass_to_plain(summary), field_name=f"{level_field}.{field}")
+            require_product(
+                meta["affordance_metadata"], _dataclass_to_plain(affordance_metadata), field_name=f"{level_field}.affordance_metadata"
+            )
             level_expressions = bind_stored_expressions(
                 _required_mapping(meta, f"{level_field}.level_expressions"),
                 checked.levels[name],
@@ -804,19 +776,18 @@ class CompiledUniverse:
             }
             validate_stored_commands(
                 level_commands,
-                {key: nodes for key, nodes in checked.commands.items() if key.startswith(("items:", f"levels/{name}/"))},
+                {key: nodes for key, nodes in checked.commands.items() if key.startswith(level_command_prefixes(name))},
                 field_name=f"{level_field}.level_commands",
             )
             level_schedule = lower_transition_schedule(
                 runtime_action_space=level_runtime_action_space,
                 level=level,
-                meters=meters,
                 level_name=name,
                 vfs_variables=vfs_variables,
                 expression_profiles=expression_profiles,
                 checked=level_expressions,
             )
-            terminal_program = lower_terminals(level, meters, level_expressions)
+            terminal_program = lower_terminals(level, level_expressions)
             require_product(meta["terminal_program"], terminal_program.to_plain(), field_name=f"{level_field}.terminal_program")
             legality_program = lower_legality(level, level_runtime_action_space, level_expressions, source_map=None, substrate=substrate)
             require_product(meta["legality_program"], legality_program.to_plain(), field_name=f"{level_field}.legality_program")
@@ -837,27 +808,32 @@ class CompiledUniverse:
             _require_hashes(stored_hashes, hashes, prefix=f"{level_field}.")
             stored_token_spec = _token_spec_from_plain(meta["token_spec"])
             try:
-                token_spec, token_advisories = observation_compiler.build_token_spec(
+                token_spec, token_advisories, binding_degradations = observation_compiler.build_token_spec(
                     substrate,
-                    meter_declarations,
                     level.affordances,
                     items,
                     effect_metadata,
                     compiled_vfs_profiles,
                     vfs_variables,
                     declarations.brain_for_level(level),
+                    traits=declared_traits(declarations.variables, declarations.effects, level.affordances),
                     enabled_affordances=level.curriculum.curriculum.enabled_affordances,
+                    partial_vision=level.curriculum.curriculum.active_vision == "partial",
                     level_name=name,
                     source_map=None,
-                    level_expressions=level_expressions,
-                    effect_expressions=effect_expressions,
-                    commands=checked.commands,
                 )
             except CompilationError as exc:
                 raise ValueError(f"Compiled universe cache field '{level_field}.token_spec' cannot be rebuilt: {exc}") from exc
             _verify_token_spec(name, stored_token_spec, token_spec)
             require_product(meta["token_spec"], _serialize_token_spec(token_spec), field_name=f"{level_field}.token_spec")
             require_product(meta["token_advisories"], list(token_advisories), field_name=f"{level_field}.token_advisories")
+            require_product(
+                meta["binding_degradations"],
+                [degradation.to_plain() for degradation in binding_degradations],
+                field_name=f"{level_field}.binding_degradations",
+            )
+            level_identity_keys = identity_keys(token_spec)
+            require_product(meta["identity_keys"], _plain_identity_keys(level_identity_keys), field_name=f"{level_field}.identity_keys")
             all_levels[name] = CompiledUniverse.LevelMetadata(
                 level_name=name,
                 family_values=values,
@@ -871,6 +847,7 @@ class CompiledUniverse:
                     name,
                     level.affordances.affordances,
                     items,
+                    declarations.actions.actions.custom_actions,
                     effects_compiler.build_symbols(
                         variables=vfs_variables,
                         compiled_vfs_profiles=compiled_vfs_profiles,
@@ -900,13 +877,13 @@ class CompiledUniverse:
                 transition_graph_hash=_required_field(meta, f"all_levels.{name}.transition_graph_hash"),
                 transition_schedule=level_schedule,
                 vfs_hash=_required_field(meta, f"all_levels.{name}.vfs_hash"),
-                meter_metadata=meter_metadata,
-                meter_declarations=meter_declarations,
                 affordance_metadata=affordance_metadata,
                 observation_schema_hash=_required_field(meta, f"all_levels.{name}.observation_schema_hash"),
                 vfs_variables=vfs_variables,
                 variable_schema_hash=_required_field(meta, f"all_levels.{name}.variable_schema_hash"),
                 token_advisories=tuple(_required_field(meta, f"all_levels.{name}.token_advisories")),
+                binding_degradations=binding_degradations,
+                identity_keys=level_identity_keys,
             )
 
         primary = all_levels[primary_name]
@@ -983,52 +960,6 @@ class CompiledUniverse:
         _validate_compiled_schema_version(payload, source=str(path))
         return cls.from_dict(payload)
 
-    # Runtime adapters -----------------------------------------------------
-
-    def to_level(self, level_name: str) -> CompiledUniverse.LevelMetadata:
-        """Return per-level metadata (raises if missing)."""
-        return self.get_level(level_name)
-
-    # === Runtime adapters ===
-
-    def create_environment(
-        self,
-        *,
-        num_agents: int,
-        level_name: str,
-        device: str | torch.device,
-        world_roster: WorldRosterDeclaration,
-        training_seed: int,
-        lane_world_ids: tuple[str, ...],
-    ):
-        """Instantiate a VectorizedHamletEnv from this compiled universe.
-
-        Args:
-            num_agents: Number of parallel agents to simulate.
-            level_name: Curriculum level name to instantiate. Must be provided
-                explicitly; no default level selection is performed.
-            device: PyTorch device or device string (e.g., \"cpu\", \"cuda\"). Required.
-            world_roster: Explicit authored world declaration.
-            training_seed: Explicit nonnegative run seed.
-            lane_world_ids: Exact declared world membership in requested lane order.
-
-        Returns:
-            VectorizedHamletEnv instance
-        """
-
-        # Lazy import to avoid circular dependency at module import time.
-        from townlet.environment.vectorized_env import VectorizedHamletEnv
-
-        return VectorizedHamletEnv.from_universe(
-            self,
-            level_name=level_name,
-            num_agents=num_agents,
-            device=device,
-            world_roster=world_roster,
-            training_seed=training_seed,
-            lane_world_ids=lane_world_ids,
-        )
-
 
 def _clone_level(level: CompiledUniverse.LevelMetadata) -> CompiledUniverse.LevelMetadata:
     """Deep-copy one level; the two action products go through their own plain round trip.
@@ -1047,6 +978,10 @@ def _clone_level(level: CompiledUniverse.LevelMetadata) -> CompiledUniverse.Leve
         action_metadata=_action_space_metadata_from_plain(_dataclass_to_plain(level.action_metadata)),
         runtime_action_space=_runtime_action_space_from_plain(_dataclass_to_plain(level.runtime_action_space)),
     )
+
+
+def _plain_identity_keys(keys: Mapping[str, tuple[IdentityKey, ...]]) -> dict[str, list[dict[str, object]]]:
+    return {type_name: [key.to_plain() for key in type_keys] for type_name, type_keys in keys.items()}
 
 
 def _dataclass_to_plain(obj: Any) -> Any:
@@ -1155,6 +1090,8 @@ def _verify_token_spec(level_name: str, stored: TokenSpec, rebuilt: TokenSpec) -
             raise _token_coherence_error(level_name, f"{actual.type_name} slot context payloads disagree with rebuilt token_spec")
         if actual.effect_catalog_contexts != expected.effect_catalog_contexts:
             raise _token_coherence_error(level_name, f"{actual.type_name} effect catalog contexts disagree with rebuilt token_spec")
+    if dict(stored.traits) != dict(rebuilt.traits):
+        raise _token_coherence_error(level_name, "TokenSpec traits disagree with the traits rebuilt from the declarations")
 
 
 def _validate_compiled_product_hashes(compiled: CompiledUniverse) -> None:
@@ -1226,23 +1163,6 @@ def _runtime_action_space_from_plain(payload: Mapping[str, Any], field_name: str
     )
 
 
-def _serialize_meter_declaration(meter: MeterDeclaration) -> dict[str, Any]:
-    """Serialize the compiler-owned declaration consumed by the live meter publisher."""
-    return {
-        "name": meter.name,
-        "normalization": meter.normalization.model_dump(mode="json"),
-        "initial": meter.initial,
-        "min": meter.min,
-        "max": meter.max,
-        "lethal_min": meter.lethal_min,
-        "lethal_max": meter.lethal_max,
-        "passive_depletion": meter.passive_depletion,
-        "move_depletion": meter.move_depletion,
-        "interact_depletion": meter.interact_depletion,
-        "natural_recovery": meter.natural_recovery,
-    }
-
-
 def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
     """Serialize a TokenSpec to a msgpack-safe dict.
 
@@ -1277,6 +1197,7 @@ def _serialize_token_spec(spec: TokenSpec) -> dict[str, Any]:
             }
             for t in spec.types
         ],
+        "traits": {type_name: type_traits.to_plain() for type_name, type_traits in spec.traits.items()},
     }
 
 
@@ -1290,7 +1211,7 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
         raise ValueError("Compiled universe cache field 'token_spec' must be a mapping; recompile the config pack.")
     _require_exact_keys(
         payload,
-        {"encoding_version", "transport_version", "position_rank", "types"},
+        {"encoding_version", "transport_version", "position_rank", "types", "traits"},
         field_name="token_spec",
     )
     position_rank = payload["position_rank"]
@@ -1378,10 +1299,17 @@ def _token_spec_from_plain(payload: Mapping[str, Any] | None) -> TokenSpec:
                 effect_catalog_contexts=tuple(effect_contexts),
             )
         )
+    raw_traits = payload["traits"]
+    if not isinstance(raw_traits, Mapping):
+        raise ValueError("Compiled universe cache field 'token_spec.traits' must be a mapping")
+    traits = {
+        type_name: TypeTraits(tuple(entry["names"]), tuple(tuple(row) for row in entry["rows"])) for type_name, entry in raw_traits.items()
+    }
     return TokenSpec(
         types=tuple(types),
         position_rank=position_rank,
         transport_version=transport_version,
+        traits=traits,
         encoding_version=payload["encoding_version"],
     )
 

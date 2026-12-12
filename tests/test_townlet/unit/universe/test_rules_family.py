@@ -49,6 +49,8 @@ def _declaration(*rules: dict) -> str:
 def _witness(tmp_path: Path, name: str) -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
+    # The witness level declares its own rules (its meters' dynamics); each test places them itself.
+    (pack / "levels" / LEVEL / "rules.yaml").unlink()
     return pack
 
 

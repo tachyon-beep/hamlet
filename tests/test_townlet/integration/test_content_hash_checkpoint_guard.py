@@ -11,10 +11,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import torch
 import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import tick_drain
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.identity import identity
 from townlet.training.checkpoint_utils import (
@@ -59,10 +61,6 @@ def _edit(pack: Path, level: str, filename: str, mutator: Callable[[dict], None]
 
 def _compile(pack: Path, level: str) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
-
-
-def _meter(data: dict, name: str) -> dict:
-    return next(m for m in data["bars"]["meters"] if m["name"] == name)
 
 
 def _affordance(data: dict, name: str) -> dict:
@@ -120,13 +118,13 @@ def _six_legs(
     _preexisting_hash_witness(base, mutated, preexisting_movers)
 
     # LEG 3 — mover. The target hash does move.
-    assert getattr(base_level, hash_field) is not None, f"{hash_field} is not stamped at all"
-    assert getattr(base_level, hash_field) != getattr(mutated_level, hash_field), f"{hash_field} did not move"
+    assert base_level.family_hashes[hash_field] is not None, f"{hash_field} is not stamped at all"
+    assert base_level.family_hashes[hash_field] != mutated_level.family_hashes[hash_field], f"{hash_field} did not move"
 
     # LEG 4 — stamp. It reaches the checkpoint.
     checkpoint: dict = {}
     attach_universe_metadata(checkpoint, base)
-    assert checkpoint[hash_field] == getattr(base_level, hash_field)
+    assert checkpoint[hash_field] == base_level.family_hashes[hash_field]
 
     # LEG 5 — negative control. An unedited pack still resumes.
     assert_checkpoint_dimensions(checkpoint, base)
@@ -138,52 +136,48 @@ def _six_legs(
     return base, mutated
 
 
-def test_bars_edit_is_caught(tmp_path: Path) -> None:
-    """`energy` passive depletion 0.01 -> 0.05 moves static identity and the bars guard.
-
-    A meter's initial value is its variable's declaration now, so the bars edit is a rate."""
+def test_meter_drain_edit_is_caught(tmp_path: Path) -> None:
+    """`energy`'s authored tick drain 0.01 -> 0.05 moves the transition identity and the rules guard."""
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
-        def energy_rule(env: VectorizedHamletEnv) -> str:
-            rules = env.level.transition_schedule.passive_depletion_program.rules
-            return next(rule.expression for rule in rules if rule.variable_id == "energy")
-
-        assert energy_rule(base_env) != energy_rule(mut_env)
+        assert (tick_drain(base_env.level, "energy"), tick_drain(mut_env.level, "energy")) == (0.01, 0.05)
 
     def faster(data: dict) -> None:
-        depletion = _meter(data, "energy")["depletion"]
-        assert depletion["passive"] == 0.01, f"fixture drifted: energy passive depletion is {depletion['passive']}"
-        depletion["passive"] = 0.05
+        (write,) = (write for rule in data["rules"]["rules"] if rule["id"] == "energy_drain" for write in rule["writes"])
+        assert (write["expression"], write["composition"]) == ("-0.01", "additive_delta"), f"fixture drifted: energy tick rule is {write}"
+        write["expression"] = "-0.05"
 
     _six_legs(
         tmp_path,
         L1,
-        "bars.yaml",
+        "rules.yaml",
         faster,
-        "bars_hash",
-        frozenset({"observation_schema_hash", "vfs_hash", "transition_graph_hash"}),
+        "rules_hash",
+        frozenset({"transition_graph_hash", "vfs_hash"}),
         runtime,
     )
 
 
 def test_affordances_edit_is_caught(tmp_path: Path) -> None:
-    """`EAT` money cost 5.0 -> 50.0 on L1.
+    """`EAT` money price 5.0 -> 50.0 on L1 (its ``requires`` bound and its leading command).
 
-    L1 declares `money.initial: 0.0`, so seed money before asserting affordability — otherwise
-    both sides are all-False and the leg is vacuous. Since WS-1(e) money survives the tick, so
-    a plain `can_afford` assertion is the discriminating runtime leg (plan §0.3 correction 16).
+    L1 declares `money.initial: 0.0`, so seed money before reading the requirement — otherwise
+    both sides refuse and the leg is vacuous. At 22.5 money the base EAT's requirement holds
+    and the mutated one does not.
     """
 
     def mutate(data: dict) -> None:
-        costs = _affordance(data, "EAT")["costs"]
-        assert costs["money"] == 5.0, f"fixture drifted: EAT money cost is {costs['money']}"
-        costs["money"] = 50.0
+        eat = _affordance(data, "EAT")
+        assert eat["requires"] == "energy >= 0.05 and money >= 5.0", f"fixture drifted: {eat['requires']}"
+        assert eat["interactions"]["on_start"][1] == {"modify": "money", "value": "money - 5.0"}, "fixture drifted"
+        eat["requires"] = "energy >= 0.05 and money >= 50.0"
+        eat["interactions"]["on_start"][1] = {"modify": "money", "value": "money - 50.0"}
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
         for env in (base_env, mut_env):
-            meters = env.vfs_registry.agent_state().clone()
-            meters[:, env.meter_name_to_index["money"]] = 22.5
-            assert env.affordance_engine.can_afford("EAT", meters)[0].item() == (env is base_env)
+            env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["money"]] = 22.5
+            resolving = torch.ones(env.num_agents, dtype=torch.bool, device=env.device)
+            assert env._affordance_requirement_mask("EAT", resolving)[0].item() == (env is base_env)
 
     _six_legs(
         tmp_path,
@@ -191,7 +185,8 @@ def test_affordances_edit_is_caught(tmp_path: Path) -> None:
         "affordances.yaml",
         mutate,
         "affordances_hash",
-        frozenset({"observation_schema_hash", "vfs_hash"}),
+        # An affordance token carries no effect summary, so a price is not observation content.
+        frozenset(),
         runtime,
     )
 

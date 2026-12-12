@@ -40,22 +40,15 @@ meter value. For example, three subtractions of `0.1` from `0.3` can leave about
 
 ## Precedence and payment
 
-Lethal flags in [bars](bars.md) lower to failure terminals named
-`<meter>_lethal_min` or `<meter>_lethal_max`, in meter order (the meters' variable
-declaration order) and with min before
-max. They are checked before the authored list. You cannot reuse a lowered id.
-Several conditions can hold on the same step. All are reported, but the first
-is recorded and paid. An authored condition on a lethal bound is allowed and
-loses the tie. To control precedence yourself, clear the lethal flag and put
-that bound in the authored list.
+A lethal bound is an authored terminal (`when: energy <= 0.0`); nothing is lowered from
+another declaration. Several conditions can hold on the same step. All are reported, but
+the first in the authored list is recorded and paid, so list order is precedence.
 
-A lowered terminal pays zero, with one exception: the drive's potential terms
-(`kind: potential`) pay `−Φ(s)` on the transition any terminal ends, a lowered
-lethal included. Potential shaping is policy-invariant only if every ending pays
-it with `Φ(s′) = 0`; zeroing it on a lethal step would leave `+γ^{T−1}·Φ(s_{T−1})`
-in the return, and the shaping would then reward or punish where the agent dies
-([drive](drive.md) §6.6). The drive pays an authored terminal through
-`kind: terminal` terms that name it:
+The drive's potential terms (`kind: potential`) pay `−Φ(s)` on the transition any terminal
+ends. Potential shaping is policy-invariant only if every ending pays it with `Φ(s′) = 0`;
+zeroing it on a lethal step would leave `+γ^{T−1}·Φ(s_{T−1})` in the return, and the shaping
+would then reward or punish where the agent dies ([drive](drive.md) §6.6). The drive pays a
+terminal through `kind: terminal` terms that name it:
 
 ```yaml
 # doc-guard: in configs/test/terminal_goal
@@ -70,9 +63,8 @@ drive:
 ```
 
 Every authored terminal needs at least one such term; author `value: '0.0'` to pay
-nothing. Several terms may pay one terminal, and they add. A term may not name a
-lowered lethal id, and a level without authored terminals may not have terminal
-terms. On the transition a terminal wins, the level's step terms and its intrinsic
+nothing. Several terms may pay one terminal, and they add. A level without terminals may
+not have terminal terms. On the transition a terminal wins, the level's step terms and its intrinsic
 term pay nothing; its potential terms pay `−Φ(s)`. A terminal term's value is evaluated only where its terminal
 wins: a domain error elsewhere cannot fail the run, and a non-finite winning value
 raises `NonFiniteRewardError`.

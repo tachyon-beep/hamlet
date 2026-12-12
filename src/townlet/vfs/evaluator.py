@@ -96,7 +96,8 @@ class VFSEvaluator:
 
         Args:
             profile: Compiled global profile with variables in topo order
-            vfs_state: Current VFS state (inputs for expressions)
+            vfs_state: Current VFS state (inputs for expressions); it holds every evaluated
+                expression variable's current value, or the call raises KeyError naming it
             marks: Variable names to evaluate, plus their in-profile dependencies
             device: PyTorch device
             agent_positions: ``[worlds, D]`` agent positions, for the position functions
@@ -137,6 +138,13 @@ class VFSEvaluator:
         vars_to_eval: set[str] = set()
         for marked in marks:
             add_with_deps(marked, vars_to_eval)
+
+        # Every evaluated expression variable has a current value: a done world keeps it.
+        absent = sorted(
+            var.name for var in profile.variables if var.name in vars_to_eval and var.ast is not None and var.name not in vfs_state
+        )
+        if absent:
+            raise KeyError(f"VFS state has no current value for expression variable(s) {absent}")
 
         if self._history is not None and not self._history.seeded:
             raise RuntimeError("Engine defect: a profile with history evaluated outside begin_instant/commit_instant")
@@ -206,10 +214,9 @@ class VFSEvaluator:
             )
             if evaluated.poison is not None:
                 # check_live passed, so every marked row is a done world's: it keeps its value.
+                # Selected on the device whether or not any row is marked: asking would sync.
                 outside = frame.settle(evaluated.poison, 0)
-                if bool(outside.any()):
-                    current = vfs_state[var.name]
-                    value = torch.where(outside.reshape(-1, *(1,) * (value.dim() - 1)), current, value)
+                value = torch.where(outside.reshape(-1, *(1,) * (value.dim() - 1)), vfs_state[var.name], value)
 
             # Store result and update context so later variables can reference this one
             result[var.name] = value

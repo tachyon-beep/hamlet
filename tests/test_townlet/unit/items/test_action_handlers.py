@@ -4,7 +4,7 @@ import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet._fixtures.spatial import no_position_reads
-from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
+from tests.test_townlet.utils.builders import command_streams, item_world_context, make_grid2d_substrate
 from townlet.config.items_config import ItemInteractionsConfig, ItemsCatalogConfig, ItemTypeConfig
 from townlet.items.action_handlers import ItemActionHandler
 
@@ -77,6 +77,8 @@ def test_get_action_picks_up_item():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 
@@ -125,6 +127,8 @@ def test_get_action_fails_when_inventory_full():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 
@@ -159,6 +163,8 @@ def test_get_action_fails_when_no_item_at_position():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 
@@ -204,6 +210,8 @@ def test_use_slot_action_succeeds_when_slot_occupied():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 
@@ -233,6 +241,8 @@ def test_use_slot_action_fails_when_slot_empty():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 
@@ -270,6 +280,8 @@ def test_drop_slot_action_removes_from_inventory():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 
@@ -303,6 +315,8 @@ def test_drop_slot_action_fails_when_slot_empty():
         command_executor=MockCommandExecutor(),
         vfs_registry=MockVariableRegistry(),
         effect_manager=MockEffectManager(),
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 

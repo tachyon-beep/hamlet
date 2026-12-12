@@ -17,14 +17,12 @@ class ActionMetadata:
     type: Literal["movement", "interaction", "passive", "transaction"]
     enabled: bool
     source: Literal["substrate", "custom", "affordance", "item"]
-    costs: Mapping[str, float] = field(default_factory=dict)
     description: str = ""
     movement_delta: tuple[float, ...] | None = None
     source_affordance: str | None = None
     writes: tuple[Mapping[str, Any], ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "costs", MappingProxyType(dict(self.costs)))
         if self.movement_delta is not None:
             object.__setattr__(self, "movement_delta", tuple(self.movement_delta))
         object.__setattr__(self, "writes", tuple(dict(write) for write in self.writes))
@@ -56,8 +54,6 @@ class RuntimeAction:
     type: Literal["movement", "interaction", "passive", "transaction"]
     enabled: bool
     source: Literal["substrate", "custom", "affordance", "item"]
-    costs: Mapping[str, float] = field(default_factory=dict)
-    effects: Mapping[str, float] = field(default_factory=dict)
     delta: tuple[int | float, ...] | None = None
     description: str | None = field(default=None, metadata={"identity": False})
     icon: str | None = field(default=None, metadata={"identity": False})
@@ -65,8 +61,6 @@ class RuntimeAction:
     writes: tuple[Mapping[str, Any], ...] = field(default_factory=tuple, metadata={"identity": False})
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "costs", MappingProxyType(dict(self.costs)))
-        object.__setattr__(self, "effects", MappingProxyType(dict(self.effects)))
         object.__setattr__(self, "writes", tuple(dict(write) for write in self.writes))
         if self.delta is not None:
             object.__setattr__(self, "delta", tuple(self.delta))

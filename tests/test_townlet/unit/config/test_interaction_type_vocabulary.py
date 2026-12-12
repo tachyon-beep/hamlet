@@ -8,7 +8,7 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
+from townlet.config.affordances_v2_config import AffordanceParamConfig
 from townlet.config.interaction_type import INTERACTION_TYPES, PROGRESS_INTERACTION_TYPES, InteractionType
 
 
@@ -16,11 +16,9 @@ def _payload(**overrides):
     base = dict(
         name="TEST_AFFORDANCE",
         interaction_type="instant",
-        costs={},
         interactions={"on_start": [], "per_tick": [], "on_completion": []},
         available_when="true",
         requires="true",
-        opening_hours=OpeningHoursConfig(enabled=False),
     )
     base.update(overrides)
     return base

@@ -23,4 +23,6 @@ overridden for evaluation.
 
 The compiled `evaluation_hash` identifies the declaration and is not a learner
 resume gate. Evaluation reports include the authored evaluation hash and the
-identity of the actual settings used, including overrides.
+identity of the actual settings used, including overrides. A report's `degraded` lists what the
+evaluated level's brain cannot bind (the `degraded:` lines `compile` prints; `[]` when nothing),
+and `scripts/evaluate_policy.py` repeats each line on stderr.

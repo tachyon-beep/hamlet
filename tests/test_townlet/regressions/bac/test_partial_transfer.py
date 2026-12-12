@@ -11,6 +11,7 @@ from torch import nn
 
 from tests.test_townlet._fixtures.brain_configs import token_brain
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.transfer_identities import NO_IDENTITIES
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, copy_authored_config, step_named_actions
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 from townlet.agent.network_factory import NetworkFactory
@@ -52,7 +53,7 @@ def transfer_case(request: pytest.FixtureRequest, network_factory: Callable[[Lit
             parameter.fill_(2.0)
         for parameter in target.parameters():
             parameter.fill_(-3.0)
-    layer = "encoder.encoders.meter.0" if mode == "interaction_mlp" else "encoder.encoders.meter"
+    layer = "encoder.encoders.variable_element.0" if mode == "interaction_mlp" else "encoder.encoders.variable_element"
     return target, source.state_dict(), f"{layer}.weight", f"{layer}.bias"
 
 
@@ -86,13 +87,14 @@ def test_raw_transfer_refuses_flat_source_with_matching_lstm(tmp_path):
         return build_authored_parent(pack, worlds)
 
     flat = parent({"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False})
+    # The pack's energy and health are twins, so a token_set brain needs slot identity to compile.
     token = parent(
         {
             "type": "token_set",
-            "row_encoder": {"mode": "linear"},
+            "row_encoder": {"mode": "interaction_mlp", "hidden_width": 8},
             "token_embed_dim": 8,
             "aggregator": {"type": "mean"},
-            "slot_identity": "none",
+            "slot_identity": "learned",
         }
     )
     for batch in range(2):
@@ -117,7 +119,7 @@ def test_raw_transfer_refuses_flat_source_with_matching_lstm(tmp_path):
     assert same(token.completed_transport()["population_state"], before)
 
 
-def test_missing_meter_bias_is_partial_not_clean(transfer_case):
+def test_missing_variable_bias_is_partial_not_clean(transfer_case):
     target, source, weight, bias = transfer_case
     before = _snapshot(target.state_dict())
     buffers = _snapshot(dict(target.named_buffers()))
@@ -128,8 +130,8 @@ def test_missing_meter_bias_is_partial_not_clean(transfer_case):
     report = load_token_network_state_by_type(target, source)
 
     assert not report.is_clean
-    assert "meter" not in report.loaded_types
-    assert report.partial_types == ("meter",)
+    assert "variable_element" not in report.loaded_types
+    assert report.partial_types == ("variable_element",)
     assert report.loaded_parameters == tuple(sorted(source))
     assert report.missing_parameters == (bias,)
     assert report.cold_started_parameters == (bias,)
@@ -149,10 +151,8 @@ def test_strict_partial_refuses_atomically(transfer_case):
     assert not torch.equal(before[weight], source[weight])
     del source[bias]
 
-    with pytest.raises(ValueError, match=r"strict_complete.*meter.*bias"):
-        checkpoint_utils.load_token_network_state_by_type_with_policy(
-            target, source, parameter_policy="strict_complete", same_slot_bindings=False
-        )
+    with pytest.raises(ValueError, match=r"strict_complete.*variable_element.*bias"):
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete", **NO_IDENTITIES)
 
     _assert_same(target.state_dict(), before)
     _assert_same(dict(target.named_buffers()), buffers)
@@ -163,9 +163,7 @@ def test_complete_current_dictionary_is_clean(transfer_case, policy):
     target, source, _, _ = transfer_case
     buffers = _snapshot(dict(target.named_buffers()))
 
-    report = checkpoint_utils.load_token_network_state_by_type_with_policy(
-        target, source, parameter_policy=policy, same_slot_bindings=False
-    )
+    report = checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, **NO_IDENTITIES)
 
     assert report.is_clean
     assert report.loaded_types == tuple(sorted(target.token_type_names))
@@ -181,10 +179,12 @@ def test_partial_reports_target_only_and_source_only_dispositions(network_factor
     before = _snapshot(target.state_dict())
     buffers = _snapshot(dict(target.named_buffers()))
     source = {key: torch.full_like(value, 2.0) for key, value in before.items()}
-    meter_keys = {key for key in source if key.startswith("encoder.encoders.meter.") or key == "encoder.type_embeddings.meter"}
-    source_only_keys = {key.replace("meter", "source_only") for key in meter_keys}
-    for key in meter_keys:
-        source[key.replace("meter", "source_only")] = source.pop(key)
+    variable_keys = {
+        key for key in source if key.startswith("encoder.encoders.variable_element.") or key == "encoder.type_embeddings.variable_element"
+    }
+    source_only_keys = {key.replace("variable_element", "source_only") for key in variable_keys}
+    for key in variable_keys:
+        source[key.replace("variable_element", "source_only")] = source.pop(key)
     missing_module = "q_head.1.bias"
     differently_shaped = "q_head.3.weight"
     extra_module = "encoder.q_proj.weight"
@@ -194,11 +194,9 @@ def test_partial_reports_target_only_and_source_only_dispositions(network_factor
     source[extra_module] = torch.ones(4, 4)
     source[static_context] = torch.full_like(buffers[static_context], 42)
 
-    report = checkpoint_utils.load_token_network_state_by_type_with_policy(
-        target, source, parameter_policy="partial", same_slot_bindings=False
-    )
+    report = checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="partial", **NO_IDENTITIES)
 
-    missing = meter_keys | {missing_module}
+    missing = variable_keys | {missing_module}
     cold = missing | {differently_shaped}
     dropped = source_only_keys | {extra_module, static_context, differently_shaped}
     loaded = set(before) - cold
@@ -206,9 +204,9 @@ def test_partial_reports_target_only_and_source_only_dispositions(network_factor
     assert report.missing_parameters == tuple(sorted(missing))
     assert report.cold_started_parameters == tuple(sorted(cold))
     assert report.dropped_parameters == tuple(sorted(dropped))
-    assert report.loaded_types == tuple(sorted(set(target.token_type_names) - {"meter"}))
+    assert report.loaded_types == tuple(sorted(set(target.token_type_names) - {"variable_element"}))
     assert report.partial_types == ()
-    assert report.cold_started_types == ("meter",)
+    assert report.cold_started_types == ("variable_element",)
     assert report.dropped_types == ("source_only",)
     assert report.cold_started_modules == tuple(sorted({missing_module, differently_shaped}))
     assert not report.is_clean
@@ -217,9 +215,7 @@ def test_partial_reports_target_only_and_source_only_dispositions(network_factor
 
     after = _snapshot(target.state_dict())
     with pytest.raises(ValueError, match="strict_complete"):
-        checkpoint_utils.load_token_network_state_by_type_with_policy(
-            target, source, parameter_policy="strict_complete", same_slot_bindings=False
-        )
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete", **NO_IDENTITIES)
     _assert_same(target.state_dict(), after)
     _assert_same(dict(target.named_buffers()), buffers)
 
@@ -229,20 +225,18 @@ def test_partial_transfer_reports_shared_key_disagreement(transfer_case, missing
     target, source, _, _ = transfer_case
     before = _snapshot(target.state_dict())
     if missing:
-        key = "encoder.type_embeddings.meter"
+        key = "encoder.type_embeddings.variable_element"
         del source[key]
     else:
-        key = "encoder.encoders.meter.extra"
+        key = "encoder.encoders.variable_element.extra"
         assert key not in source
         source[key] = torch.ones(1)
 
-    report = checkpoint_utils.load_token_network_state_by_type_with_policy(
-        target, source, parameter_policy="partial", same_slot_bindings=False
-    )
+    report = checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="partial", **NO_IDENTITIES)
 
     assert not report.is_clean
-    assert report.partial_types == ("meter",)
-    assert "meter" not in report.loaded_types
+    assert report.partial_types == ("variable_element",)
+    assert "variable_element" not in report.loaded_types
     assert report.cold_started_types == report.dropped_types == ()
     assert report.missing_parameters == report.cold_started_parameters == ((key,) if missing else ())
     assert report.dropped_parameters == (() if missing else (key,))
@@ -257,8 +251,8 @@ def test_shared_parameter_shape_mismatch_refuses_before_mutation(transfer_case, 
     buffers = _snapshot(dict(target.named_buffers()))
     source[bias] = source[bias][:-1]
 
-    with pytest.raises(ValueError, match=r"payload-schema mismatch on shared type 'meter'"):
-        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, same_slot_bindings=False)
+    with pytest.raises(ValueError, match=r"payload-schema mismatch on shared type 'variable_element'"):
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, **NO_IDENTITIES)
 
     _assert_same(target.state_dict(), before)
     _assert_same(dict(target.named_buffers()), buffers)
@@ -272,9 +266,7 @@ def test_strict_uncopyable_tensor_refuses_before_mutation(transfer_case):
     source[last] = torch.empty_like(source[last], device="meta")
 
     with pytest.raises(ValueError, match=r"q_head.*cannot be copied"):
-        checkpoint_utils.load_token_network_state_by_type_with_policy(
-            target, source, parameter_policy="strict_complete", same_slot_bindings=False
-        )
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="strict_complete", **NO_IDENTITIES)
 
     _assert_same(target.state_dict(), before)
     _assert_same(dict(target.named_buffers()), buffers)
@@ -284,7 +276,7 @@ def test_unknown_parameter_policy_refuses_before_mutation(transfer_case):
     target, source, _, _ = transfer_case
     before = _snapshot(target.state_dict())
     with pytest.raises(ValueError, match="parameter policy"):
-        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="typo", same_slot_bindings=False)
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy="typo", **NO_IDENTITIES)
     _assert_same(target.state_dict(), before)
 
 
@@ -314,7 +306,7 @@ def test_invalid_destination_refuses_before_mutation(transfer_case, policy, layo
     assert not torch.equal(before[earlier_key], source[earlier_key])
 
     with pytest.raises((RuntimeError, ValueError)) as exc:
-        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, same_slot_bindings=False)
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, **NO_IDENTITIES)
 
     _assert_same(target.state_dict(), before)
     _assert_same(dict(target.named_buffers()), buffers)
@@ -343,7 +335,7 @@ def test_destination_alias_refuses_before_mutation(transfer_case, alias):
     policy = "partial" if alias == "cold-started" else "strict_complete"
 
     with pytest.raises(ValueError, match="overlap") as exc:
-        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, same_slot_bindings=False)
+        checkpoint_utils.load_token_network_state_by_type_with_policy(target, source, parameter_policy=policy, **NO_IDENTITIES)
 
     assert "q_head.3.weight" in str(exc.value)
     assert alias_name in str(exc.value)
@@ -380,7 +372,7 @@ def test_noncontiguous_destination_transfers_in_place(transfer_case, layout):
     buffers = _snapshot(dict(target.named_buffers()))
 
     report = checkpoint_utils.load_token_network_state_by_type_with_policy(
-        target, source, parameter_policy="strict_complete", same_slot_bindings=False
+        target, source, parameter_policy="strict_complete", **NO_IDENTITIES
     )
 
     assert report.is_clean

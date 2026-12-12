@@ -51,10 +51,10 @@ WITNESSES = {
     ErrorCode.LOAD_ERROR: "invalid_experiment",
     ErrorCode.LEVEL_LOAD_ERROR: "invalid_curriculum",
     ErrorCode.NO_CURRICULUM_LEVELS: "absent_levels",
-    ErrorCode.CONFIG_LIMIT_EXCEEDED: "meter_budget",
+    ErrorCode.TRAIT_DECLARATION: "unknown_trait_entity",
+    ErrorCode.CONFIG_LIMIT_EXCEEDED: "variable_budget",
     ErrorCode.ITEM_TYPES_LIMIT_EXCEEDED: "item_budget",
     ErrorCode.GRID_SIZE_LIMIT_EXCEEDED: "grid_budget",
-    ErrorCode.METER_VOCAB_MISMATCH: "meter_vocabulary",
     ErrorCode.AFFORDANCE_VOCAB_MISMATCH: "affordance_vocabulary",
 }
 
@@ -112,17 +112,16 @@ def test_every_pinned_refusal_has_an_actual_source_and_line(tmp_path: Path, monk
         change_document(root / "experiment.yaml", lambda doc: doc["experiment"].pop("experiment_name"))
     elif case == "invalid_curriculum":
         change_document(level / "curriculum.yaml", lambda doc: doc["curriculum"].update(active_vision="unknown_mode"))
+    elif case == "unknown_trait_entity":
+        change_document(root / "variables.yaml", lambda doc: doc["variables"].update(traits={"vital": ["no_such_variable"]}))
     elif case == "absent_levels":
         shutil.rmtree(root / "levels")
-    elif case == "meter_budget":
-        monkeypatch.setattr(limits, "MAX_METERS", 0)
+    elif case == "variable_budget":
+        monkeypatch.setattr(limits, "MAX_VARIABLES", 0)
     elif case == "item_budget":
         monkeypatch.setattr(limits, "MAX_ITEM_TYPES", 0)
     elif case == "grid_budget":
         monkeypatch.setattr(limits, "MAX_GRID_CELLS", 0)
-    elif case == "meter_vocabulary":
-        # A bars meter must name a declared variable.
-        change_document(level / "bars.yaml", lambda doc: doc["bars"]["meters"].append({**doc["bars"]["meters"][0], "name": "ghost"}))
     elif case == "affordance_vocabulary":
         change_document(level / "affordances.yaml", lambda doc: doc["affordances"]["affordances"].pop())
     else:

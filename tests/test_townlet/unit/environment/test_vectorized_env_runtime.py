@@ -35,7 +35,7 @@ def test_vectorized_env_avoids_runtime_yaml_reads(monkeypatch, config_name: str)
 
     compiled = compiler.compile(experiment_dir, primary_level=level_name)
 
-    blocked = {"bars.yaml", "variables.yaml", "action_labels.yaml"}
+    blocked = {"variables.yaml", "rules.yaml", "terminals.yaml", "action_labels.yaml"}
     original_open = Path.open
 
     def guarded_open(self: Path, *args, **kwargs):  # type: ignore[override]
@@ -55,6 +55,7 @@ def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tm
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {

@@ -6,7 +6,9 @@ from pathlib import Path
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import drop_meter_tick_drain
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
+from tests.test_townlet.helpers.meter_variables import declared_meters
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
 
@@ -27,7 +29,7 @@ def test_items_smoke_pack_compiles_required_declarations():
     declarations = DeclarationStore.discover(config_dir)
     for family in ("experiment", "stratum", "environment", "actions", "brain", "variables", "items"):
         assert declarations.raw_decl(family, None) is not None, f"Missing pack-scope {family} declaration"
-    for family in ("curriculum", "bars", "affordances", "learner", "run", "evaluation", "drive", "items_appearance"):
+    for family in ("curriculum", "affordances", "learner", "run", "evaluation", "drive", "items_appearance", "rules", "terminals"):
         assert declarations.raw_decl(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
 
     universe = UniverseCompiler().compile(config_dir, primary_level="L0_smoke", use_cache=False)
@@ -121,7 +123,7 @@ def test_get_action_picks_up_item(tmp_path):
     item = _approach_item(env, step, "coin")
 
     # Record initial money
-    money_idx = env.meter_name_to_index["money"]
+    money_idx = env.vfs_registry.agent_state_columns["money"]
     initial_money = env.vfs_registry.agent_state()[0, money_idx].item()
 
     # Execute GET action
@@ -140,10 +142,17 @@ def test_get_action_picks_up_item(tmp_path):
     assert money_increase < 0.11, f"Expected ~0.1 increase, got {money_increase}"
 
 
-def test_use_slot_action_executes_effects():
+def test_use_slot_action_executes_effects(tmp_path: Path):
     """USE_SLOT_N executes on_use Effects (apple increases energy)."""
-    compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    # Energy starts mid-range: the item's list commits clamped, so +0.3 from a near-full
+    # energy would saturate at 1.0 and show no net increase.
+    pack = tmp_path / "items_smoke"
+    shutil.copytree(Path("configs/test/items_smoke"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    variables = yaml.safe_load((pack / "variables.yaml").read_text())
+    (energy,) = [declaration for declaration in variables["variables"]["declarations"] if declaration["id"] == "energy"]
+    energy["initial_value"] = 0.5
+    (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
+    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
 
     env, step = _episode(universe, 1)
 
@@ -152,7 +161,7 @@ def test_use_slot_action_executes_effects():
     step(torch.tensor([get_action.id]))
 
     # Record initial energy
-    energy_idx = env.meter_name_to_index["energy"]
+    energy_idx = env.vfs_registry.agent_state_columns["energy"]
     initial_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
 
     # Use apple (on_use: energy +0.3)
@@ -165,7 +174,7 @@ def test_use_slot_action_executes_effects():
     final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_increase = final_energy - initial_energy
 
-    assert energy_increase > 0.0, f"Expected positive energy increase from apple, got {energy_increase}"
+    assert energy_increase > 0.25, f"Expected the apple's +0.3 less one step's decay, got {energy_increase}"
 
 
 def test_drop_slot_action_spawns_item_in_world():
@@ -237,10 +246,8 @@ def test_periodic_item_respawning(tmp_path):
     training = yaml.safe_load((level / "curriculum.yaml").read_text())
     training["curriculum"]["episode"]["time_limit"] = 400
     (level / "curriculum.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
-    bars = yaml.safe_load((level / "bars.yaml").read_text())
-    for meter in bars["bars"]["meters"]:
-        meter["depletion"]["passive"] = 0.0
-    (level / "bars.yaml").write_text(yaml.safe_dump(bars, sort_keys=False))
+    for meter in declared_meters(pack):
+        drop_meter_tick_drain(level, meter)
     universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
     env, step = _episode(universe)
 

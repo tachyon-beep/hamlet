@@ -5,6 +5,8 @@ from __future__ import annotations
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
+from townlet.effects.streams import CommandStreams
 
 
 class TestEffectsBenchmarks:
@@ -31,9 +33,8 @@ class TestEffectsBenchmarks:
             ),
             command_executor=CommandExecutor(),
             device="cpu",
-            time_enabled=False,
-            world_ids=("benchmark",),
-            training_seed=16,
+            scheduler=Scheduler(time_enabled=False),
+            streams=CommandStreams(world_ids=("benchmark",), training_seed=16),
         )
 
         # No active effects; measure tick overhead

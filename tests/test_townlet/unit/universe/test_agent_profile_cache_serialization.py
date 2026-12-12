@@ -26,6 +26,7 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {
@@ -97,7 +98,9 @@ def test_agent_profile_round_trips_through_dict(compiled_with_agent_profile) -> 
     assert isinstance(profile, CompiledGlobalProfile)
 
     by_name = {var.name: var for var in profile.variables}
-    meters = {meter.name for meter in restored.get_level(restored.metadata.primary_level).meter_metadata.meters}
+    level = restored.get_level(restored.metadata.primary_level)
+    meters = {var.id for var in level.vfs_variables if var.scope == "agent" and var.bounds is not None}
+    assert meters
     assert set(by_name) - meters == {"inventory_weight", "is_encumbered"}
 
     weight = by_name["inventory_weight"]

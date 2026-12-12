@@ -99,13 +99,13 @@ def test_effect_modifies_bar_values(compile_universe, effects_smoke_config_path,
     actions = torch.tensor([env.action_ids["WAIT"]], device=env.device)
     for _ in range(10):
         step(actions)
-    initial_energy = env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item()
+    initial_energy = env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["energy"]].item()
     assert initial_energy < 0.96
     _spawn_on_tick(env, step, actions, "energy_regen")
 
     # Energy should increase by 0.05 per effect, but passive depletion is 0.01
     # Net change: +0.05 - 0.01 = +0.04
-    new_energy = env.vfs_registry.agent_state()[0, env.meter_name_to_index["energy"]].item()
+    new_energy = env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["energy"]].item()
     expected_energy = initial_energy + 0.04  # Effect (+0.05) - passive depletion (-0.01)
     assert new_energy > initial_energy
     assert abs(new_energy - expected_energy) < 1e-5
@@ -117,7 +117,7 @@ def test_on_spawn_commands_execute_immediately(compile_universe, effects_smoke_c
     env, step = _episode(universe, 1)
 
     # Set health to 0.5
-    env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]] = 0.5
+    env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["health"]] = 0.5
     initial_health = 0.5
 
     # Spawn health_boost (on_spawn adds 0.2 health)
@@ -133,7 +133,7 @@ def test_on_spawn_commands_execute_immediately(compile_universe, effects_smoke_c
     assert effect.effect_id == "health_boost"
 
     # Health should increase immediately (by 0.2)
-    new_health = env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]].item()
+    new_health = env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["health"]].item()
     assert new_health > initial_health
     assert abs(new_health - 0.7) < 1e-5
 

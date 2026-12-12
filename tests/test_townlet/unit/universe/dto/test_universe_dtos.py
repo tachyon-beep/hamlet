@@ -5,20 +5,8 @@ import pytest
 from townlet.universe.dto import (
     AffordanceInfo,
     AffordanceMetadata,
-    MeterInfo,
-    MeterMetadata,
     UniverseMetadata,
 )
-
-
-class TestMeterMetadata:
-    """Meter metadata helpers."""
-
-    def test_get_meter_by_name(self):
-        metadata = MeterMetadata(meters=(MeterInfo(name="energy", index=0, initial_value=1.0, description="energy"),))
-        assert metadata.get_meter_by_name("energy").index == 0
-        with pytest.raises(KeyError):
-            metadata.get_meter_by_name("missing")
 
 
 class TestAffordanceMetadata:
@@ -39,9 +27,6 @@ def test_universe_metadata_instantiation():
         primary_level="L0_0_minimal",
         substrate_type="grid",
         position_dim=2,
-        meter_count=2,
-        meter_names=("energy", "mood"),
-        meter_name_to_index={"energy": 0, "mood": 1},
         affordance_count=1,
         affordance_ids=("Bed",),
         affordance_id_to_index={"Bed": 0},

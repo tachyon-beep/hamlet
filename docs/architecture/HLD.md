@@ -55,7 +55,7 @@ Strata is now promoted out as its own subsystem — space is a different kind of
 world rules, compiled against a different DTO — and UAC names the world-rules layer.
 
 **UAC's ABI is VFS.** The Variable & Feature System is the typed state / observation /
-transition contract that everything in UAC compiles down to: bars are variables, observations
+transition contract that everything in UAC compiles down to: meters are variables, observations
 are typed tokens built from exposed variables, effects and affordances read and write variables,
 transitions are VTC programs over variables, rewards read variables. There is no second ontology
 underneath. See `VFS.md`.
@@ -111,13 +111,12 @@ slice exists today (`brain.yaml` + `BrainConfig`); the fuller design has **zero 
 `src/townlet/universe/compiler.py` runs a seven-stage pipeline — parse → symbol table → resolve
 → cross-validate → metadata → optimization → emit/cache — assembling Strata, UAC and BAC into
 one frozen `CompiledUniverse`. **Nothing reads YAML past compile time**: the runtime is
-instantiated from the artifact via `CompiledUniverse.create_environment(...)` →
-`VectorizedHamletEnv.from_universe(...)`. Details, error codes, CLI and cache semantics:
+instantiated from the artifact via `VectorizedHamletEnv.from_universe(...)`. Details, error codes, CLI and cache semantics:
 `COMPILER.md`.
 
 `compile()` requires an explicit `primary_level`; implicit selection raises — and so does the
 CLI, which requires `--primary-level` on every subcommand taking a config directory.
-`CompiledUniverse` is single-level by construction: `get_level` / `to_level` navigate and
+`CompiledUniverse` is single-level by construction: `get_level` navigates and
 `all_levels` is a dict field; there is no `.levels` mapping, and the cache holds one artifact
 per level (`.compiled/universe-<level>.msgpack`).
 
@@ -200,13 +199,10 @@ See [declaration discovery](../config-schemas/declarations.md) for the authoring
 
 Supporting, and authoritative in their lanes:
 
-- `docs/config-schemas/` — one reference per authoring surface (affordances, bars,
-  brain, drive, effects, enabled_actions, expressions, items, presentation, training,
-  transition_rules, variables ⚠ stale 2025-11, vfs-profiles). ⚠ **Archived 2026-08-24** (commit
-  `c4e8bd58`, a separate same-day recut) — no longer authoritative-by-maintenance like the other
-  items in this list, just the last schema reference that exists. Schemas still live outside the
-  HLD set, but that "outside" is now an archive; treat content as possibly stale beyond what
-  each file already flags.
+- `docs/config-schemas/` — one reference per authoring surface (affordances, brain,
+  declarations, drive, effects, enabled_actions, evaluation, expressions, items, learner,
+  presentation, rules, run, terminals, variables). The live reference tier this set delegates
+  to: trust a file unless it opens with a banner saying not to.
 - `README.md` — current, honest status. **Authoritative over any document in this set** on
   what ships.
 - `docs/vision.md` — product framing.

@@ -11,59 +11,33 @@ import math
 
 import pytest
 
+from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.dto.token_spec import (
     DESCRIPTOR_BLOCK_WIDTH,
     ENCODING_VERSION,
-    METER_SIGNATURE_FEATURES,
     PAYLOAD_SCHEMAS,
     TOKEN_TRANSPORT_VERSION,
     ExposedVariable,
-    MeterDeclaration,
     SlotBinding,
     TokenSpec,
+    bounds_vector,
     build_token_type,
     describe_variable,
-    meter_signature,
 )
 from townlet.vfs.schema import NormalizationSpec
 
 
-def _meter(
-    *,
-    normalization: NormalizationSpec | None = None,
-    initial: float | None = None,
-    minimum: float = 0.0,
-    maximum: float = 100.0,
-    passive_depletion: float = 1.0,
-    move_depletion: float = 0.0,
-    interact_depletion: float = 0.0,
-    natural_recovery: float = 0.0,
-) -> MeterDeclaration:
-    return MeterDeclaration(
-        name="energy",
-        normalization=normalization or NormalizationSpec(kind="minmax", min=minimum, max=maximum, clip=True),
-        initial=minimum if initial is None else initial,
-        min=minimum,
-        max=maximum,
-        lethal_min=True,
-        lethal_max=False,
-        passive_depletion=passive_depletion,
-        move_depletion=move_depletion,
-        interact_depletion=interact_depletion,
-        natural_recovery=natural_recovery,
-    )
-
-
-def _variable(normalization: NormalizationSpec, *, shape: tuple[int, ...] = ()) -> ExposedVariable:
+def _variable(normalization: NormalizationSpec, *, shape: tuple[int, ...] = (), default: float = 0.0) -> ExposedVariable:
     return ExposedVariable(
         id="world.signal",
         scope="global",
         semantic_type="custom",
         type="scalar" if not shape else "tensor1d",
         lifetime="episode",
-        default=0.0,
+        default=default,
         shape=shape,
         normalization=normalization,
+        bounds=None,
     )
 
 
@@ -73,18 +47,19 @@ def test_token_spec_refuses_noncanonical_encoding_version() -> None:
             types=(),
             position_rank=0,
             transport_version=TOKEN_TRANSPORT_VERSION,
+            traits={},
             encoding_version="token-arbitrary",
         )
 
 
 def test_slot_context_payloads_are_bounded_model_inputs() -> None:
-    binding = SlotBinding(slot_index=0, filler_kind="static", filler_ref="meter:energy", scope=None)
-    payload = [0.0] * len(PAYLOAD_SCHEMAS["meter"])
-    payload[PAYLOAD_SCHEMAS["meter"].index(METER_SIGNATURE_FEATURES[0])] = 1.000001
+    binding = SlotBinding(slot_index=0, filler_kind="static", filler_ref="EAT", scope=None)
+    payload = [0.0] * len(PAYLOAD_SCHEMAS["affordance"])
+    payload[PAYLOAD_SCHEMAS["affordance"].index("duration_ticks")] = 1.000001
 
     with pytest.raises(ValueError, match=r"context payload.*\[-1, 1\]"):
         build_token_type(
-            "meter",
+            "affordance",
             (binding,),
             slot_context_payloads=(tuple(payload),),
             effect_catalog_contexts=(),
@@ -92,13 +67,13 @@ def test_slot_context_payloads_are_bounded_model_inputs() -> None:
 
 
 def test_slot_context_payloads_are_canonical_float32_values() -> None:
-    binding = SlotBinding(slot_index=0, filler_kind="static", filler_ref="meter:energy", scope=None)
-    payload = [0.0] * len(PAYLOAD_SCHEMAS["meter"])
-    feature_index = PAYLOAD_SCHEMAS["meter"].index(METER_SIGNATURE_FEATURES[0])
+    binding = SlotBinding(slot_index=0, filler_kind="static", filler_ref="EAT", scope=None)
+    payload = [0.0] * len(PAYLOAD_SCHEMAS["affordance"])
+    feature_index = PAYLOAD_SCHEMAS["affordance"].index("duration_ticks")
     payload[feature_index] = 0.1
 
     schema = build_token_type(
-        "meter",
+        "affordance",
         (binding,),
         slot_context_payloads=(tuple(payload),),
         effect_catalog_contexts=(),
@@ -120,25 +95,6 @@ def test_variable_descriptor_saturates_authored_magnitudes_and_element_count() -
     assert all(-1.0 <= feature <= 1.0 for feature in descriptor)
 
 
-def test_meter_rate_signature_preserves_direction() -> None:
-    depletion = meter_signature(_meter(passive_depletion=-2.0))
-    recovery = meter_signature(_meter(passive_depletion=2.0))
-    rate_index = METER_SIGNATURE_FEATURES.index("passive_depletion")
-
-    assert depletion[rate_index] < 0.0 < recovery[rate_index]
-    assert depletion[rate_index] == -recovery[rate_index]
-
-
-@pytest.mark.parametrize(
-    "rate_name",
-    ("passive_depletion", "move_depletion", "interact_depletion", "natural_recovery"),
-)
-@pytest.mark.parametrize("bad_rate", (1.0e39, -1.0e39, 1.0e-50, -1.0e-50))
-def test_meter_refuses_rates_that_change_meaning_in_float32(rate_name: str, bad_rate: float) -> None:
-    with pytest.raises(ValueError, match=rf"{rate_name}.*float32"):
-        _meter(**{rate_name: bad_rate})
-
-
 @pytest.mark.parametrize(
     ("minimum", "maximum"),
     (
@@ -146,19 +102,41 @@ def test_meter_refuses_rates_that_change_meaning_in_float32(rate_name: str, bad_
         pytest.param(-3.0e38, 3.0e38, id="span-overflows"),
     ),
 )
-def test_meter_refuses_ranges_whose_float32_arithmetic_is_not_finite_and_ordered(
+def test_variable_refuses_normalization_ranges_whose_float32_arithmetic_is_not_finite_and_ordered(
     minimum: float,
     maximum: float,
 ) -> None:
     normalization = NormalizationSpec(kind="minmax", min=minimum, max=maximum, clip=True)
 
     with pytest.raises(ValueError, match=r"float32"):
-        _meter(normalization=normalization, minimum=minimum, maximum=maximum)
+        describe_variable(_variable(normalization, default=minimum), element_index=0, owner_capacity=None)
 
 
-def test_meter_refuses_an_authored_interior_initial_that_collapses_to_a_bound() -> None:
-    with pytest.raises(ValueError, match=r"initial.*float32"):
-        _meter(initial=1.00000001, minimum=1.0, maximum=2.0)
+@pytest.mark.parametrize(("bounds", "reason"), (((1.0, 1.00000001), "collapse to one value"), ((0.0, 1.0e39), "overflow")))
+def test_variable_refuses_bounds_that_change_meaning_in_float32(bounds: tuple[float, float], reason: str) -> None:
+    with pytest.raises(ValueError, match=reason):
+        VariableDeclaration(**_bounded_declaration(initial_value=bounds[0], bounds=bounds))
+
+
+def test_variable_refuses_an_authored_interior_initial_that_collapses_to_a_bound() -> None:
+    with pytest.raises(ValueError, match=r"strictly inside its bounds.*float32"):
+        VariableDeclaration(**_bounded_declaration(initial_value=1.00000001, bounds=(1.0, 2.0)))
+    VariableDeclaration(**_bounded_declaration(initial_value=1.0, bounds=(1.0, 2.0)))
+
+
+def _bounded_declaration(*, initial_value: float, bounds: tuple[float, float]) -> dict[str, object]:
+    return {
+        "id": "energy",
+        "scope": "agent",
+        "type": "scalar",
+        "lifetime": "episode",
+        "semantic_type": "custom",
+        "readable_by": ["engine", "agent"],
+        "writable_by": ["engine"],
+        "exposed_to": [],
+        "initial_value": initial_value,
+        "bounds": bounds,
+    }
 
 
 @pytest.mark.parametrize(
@@ -169,18 +147,18 @@ def test_meter_refuses_an_authored_interior_initial_that_collapses_to_a_bound() 
         pytest.param(NormalizationSpec(kind="cyclical_sin_cos", period=1.0e-38), id="period-factor-overflow"),
     ),
 )
-def test_meter_normalization_refuses_values_not_representable_as_float32(
+def test_exposed_normalization_refuses_values_not_representable_as_float32(
     normalization: NormalizationSpec,
 ) -> None:
     with pytest.raises(ValueError, match=r"float32"):
-        _meter(normalization=normalization)
+        describe_variable(_variable(normalization), element_index=0, owner_capacity=None)
 
 
-def test_meter_range_refuses_bounds_that_collapse_in_float32() -> None:
+def test_normalization_range_refuses_bounds_that_collapse_in_float32() -> None:
     normalization = NormalizationSpec(kind="minmax", min=1.0e-50, max=2.0e-50, clip=True)
 
     with pytest.raises(ValueError, match=r"float32"):
-        _meter(normalization=normalization, minimum=1.0e-50, maximum=2.0e-50)
+        describe_variable(_variable(normalization, default=1.5e-50), element_index=0, owner_capacity=None)
 
 
 def test_variable_normalization_refuses_values_not_representable_as_float32() -> None:
@@ -201,13 +179,16 @@ def test_exposed_variable_refuses_defaults_that_change_meaning_in_float32(bad_de
         default=bad_default,
         shape=(),
         normalization=NormalizationSpec(kind="minmax", min=-1.0, max=1.0, clip=True),
+        bounds=None,
     )
 
     with pytest.raises(ValueError, match=r"default.*float32"):
         describe_variable(variable, element_index=0, owner_capacity=None)
 
 
-def test_meter_signature_is_finite_and_bounded_float32() -> None:
-    signature = meter_signature(_meter(passive_depletion=-2.0, natural_recovery=3.0))
+@pytest.mark.parametrize("bounds", ((-3.0e38, 3.0e38), (-1.0e-30, 1.0e-30), (0.0, 1.0)))
+def test_bounds_lanes_are_finite_and_bounded_float32(bounds: tuple[float, float]) -> None:
+    lanes = bounds_vector(bounds)
 
-    assert all(math.isfinite(feature) and -1.0 <= feature <= 1.0 for feature in signature)
+    assert all(math.isfinite(feature) and -1.0 <= feature <= 1.0 for feature in lanes)
+    assert lanes[0] <= lanes[1]

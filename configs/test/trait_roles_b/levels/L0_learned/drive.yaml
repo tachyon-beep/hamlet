@@ -1,0 +1,19 @@
+drive:
+  extrinsic:
+  - id: alive
+    kind: step
+    when: 'true'
+    value: '0.01'
+  - id: out_of_fuel_pay
+    kind: terminal
+    terminal: out_of_fuel
+    when: 'true'
+    value: '0.0'
+  - id: breached_pay
+    kind: terminal
+    terminal: breached
+    when: 'true'
+    value: '0.0'
+  shaping: []
+  intrinsic:
+    strategy: none

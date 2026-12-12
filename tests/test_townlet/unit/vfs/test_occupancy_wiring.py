@@ -64,6 +64,7 @@ def _declare_claim_action(pack: Path, *, source_affordance: str | None = "SLEEP"
                 "telemetry_label": "claim_bed_occupancy",
             }
         ],
+        "commands": [],
     }
     actions["actions"]["custom_actions"].append(action)
     actions_path.write_text(yaml.safe_dump(actions))

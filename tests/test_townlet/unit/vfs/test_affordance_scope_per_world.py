@@ -27,6 +27,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from tests.test_townlet.unit.vfs.test_vtc_affordance_occupancy import _affordance_action, _write
@@ -100,6 +101,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
                 "telemetry_label": "claim_sleep",
             }
         ],
+        "commands": [],
     }
     _edit(pack / "actions.yaml", lambda a: a["actions"]["custom_actions"].append(claim))
     _edit(
@@ -124,7 +126,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
             }
         ],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
@@ -232,6 +234,7 @@ def test_an_affordance_rule_reading_a_global_reads_its_own_world(expression: str
         vfs_state={"wear": torch.zeros(3, 3), "pressure": pressure},
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
+        literals=program.bind_literals(torch.device("cpu")),
         interactions=None,
         draws=None,
     ).values

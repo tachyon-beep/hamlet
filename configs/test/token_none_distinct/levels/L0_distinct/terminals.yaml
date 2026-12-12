@@ -1,0 +1,3 @@
+terminals:
+  conditions:
+  - {id: energy_lethal_min, when: energy <= 0.0, outcome: failure}

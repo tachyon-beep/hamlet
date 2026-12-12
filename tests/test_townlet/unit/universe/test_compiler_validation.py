@@ -76,17 +76,6 @@ def test_compile_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
 
-def test_compile_rejects_affordance_missing_opening_hours(tmp_path: Path) -> None:
-    config_dir = _copy_experiment(tmp_path)
-    affordances_path = config_dir / "levels" / "L0_test" / "affordances.yaml"
-    affordances = _load_yaml(affordances_path)
-    affordances["affordances"]["affordances"][0].pop("opening_hours")
-    _write_yaml(affordances_path, affordances)
-
-    with pytest.raises(CompilationError, match="opening_hours"):
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
-
-
 def test_compile_accepts_valid_v21_config_pack(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
 
