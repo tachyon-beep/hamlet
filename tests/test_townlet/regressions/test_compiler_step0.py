@@ -37,7 +37,7 @@ def test_unknown_item_spawn_effect_names_declared_ids_and_source(tmp_path: Path)
     line = next(i for i, value in enumerate(text.splitlines(), 1) if "spawn_effect: ate_foood" in value)
 
     with pytest.raises(CompilationError) as raised:
-        UniverseCompiler().compile(pack, primary_level="L0_demo", use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     (issue,) = raised.value.issues
     assert issue.location == f"{path}:{line}"
@@ -52,7 +52,7 @@ def test_cli_reports_action_parse_error_at_expression_line(tmp_path: Path) -> No
     path.write_text(text)
     line = next(i for i, value in enumerate(text.splitlines(), 1) if 'expression: "1 +"' in value)
     result = subprocess.run(
-        [sys.executable, "-m", "townlet.universe", "validate", str(pack), "--primary-level", "L0_test"],
+        [sys.executable, "-m", "townlet.universe", "validate", str(pack)],
         capture_output=True,
         text=True,
         check=False,
@@ -73,8 +73,8 @@ def test_recompiling_from_one_store_preserves_authored_clock(tmp_path: Path, mon
     monkeypatch.setattr(DeclarationStore, "discover", lambda _path: store)
     compiler = UniverseCompiler()
 
-    first = compiler.compile(pack, primary_level=L1, use_cache=False).to_dict()
-    second = compiler.compile(pack, primary_level=L1, use_cache=False).to_dict()
+    first = compiler.compile(pack, use_cache=False).to_dict()
+    second = compiler.compile(pack, use_cache=False).to_dict()
     first.pop("metadata")
     second.pop("metadata")
 
@@ -87,7 +87,7 @@ def test_clock_is_recognized_from_parenthesized_ambient_tick(tmp_path: Path) -> 
     path = pack / "variables.yaml"
     path.write_text(path.read_text().replace("expression: tick", 'expression: "(tick)"'))
 
-    compiled = UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
 
     assert compiled.get_level(TEMPORAL).curriculum.curriculum.day_length == 24
 
@@ -122,7 +122,7 @@ def test_unknown_nested_effect_spawn_names_catalog_and_source(tmp_path: Path) ->
     line = next(i for i, value in enumerate(text.splitlines(), 1) if "spawn_effect: unavailable" in value)
 
     with pytest.raises(CompilationError) as raised:
-        UniverseCompiler().compile(pack, primary_level="L0_demo", use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     (issue,) = raised.value.issues
     assert issue.location == f"{path}:{line}"
@@ -158,7 +158,7 @@ def test_nested_expression_syntax_diagnostics_have_field_lines(
     line = next(i for i, value in enumerate(text.splitlines(), 1) if '"1 +"' in value)
 
     with pytest.raises(CompilationError) as raised:
-        UniverseCompiler().compile(pack, primary_level="L0_demo", use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     (issue,) = raised.value.issues
     assert issue.location == f"{path}:{line}"
@@ -185,7 +185,7 @@ def test_compiling_item_predicate_does_not_write_onto_declaration(
     (rule,) = authored.items
     monkeypatch.setattr(RawConfigsV21, "from_declarations", lambda store: raw)
 
-    compiled = UniverseCompiler().compile(pack, primary_level="L0_demo", use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
     appearance = compiled.get_level("L0_demo").spawn_program
     assert appearance is not None
     (compiled_rule,) = appearance.items

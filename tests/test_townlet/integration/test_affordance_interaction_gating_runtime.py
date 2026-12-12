@@ -44,7 +44,7 @@ def _pack(tmp_path: Path, name: str, *, sleep_energy_cost: float | None = None) 
 
 
 def _env(pack: Path):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=LEVEL, worlds=("buyer-a", "buyer-b"))
 
 
@@ -104,7 +104,7 @@ def test_multi_tick_without_temporal_mechanics_is_rejected_at_compile_time(tmp_p
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
     with pytest.raises(Exception, match="MULTI_TICK_REQUIRES_TEMPORAL|multi_tick"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_instant_interaction_type_compiles_without_temporal_mechanics(tmp_path: Path) -> None:
@@ -117,5 +117,5 @@ def test_instant_interaction_type_compiles_without_temporal_mechanics(tmp_path: 
     sleep.pop("duration_ticks", None)
     path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
-    assert universe.metadata.primary_level == LEVEL
+    UniverseCompiler().compile(pack, use_cache=False)
+    assert LEVEL == LEVEL

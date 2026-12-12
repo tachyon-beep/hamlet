@@ -53,6 +53,7 @@ from townlet.world.expression.type_checker import TypeCheckError
 
 from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
+from .compilers.artifact import pack_registry_variables
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, resolve_expressions
 from .compilers.legality import lower_legality
@@ -71,7 +72,7 @@ from .validation.limits import (
     validate_v21_limits,
 )
 from .validation.references import build_symbol_table, resolve_references
-from .validation.semantics import select_primary_level, validate_arena_reachability, validate_v21_semantics
+from .validation.semantics import validate_arena_reachability, validate_v21_semantics
 
 logger = logging.getLogger(__name__)
 
@@ -139,12 +140,8 @@ class UniverseCompiler:
         """Emit a concise stage marker for pipeline tracing."""
         logger.info("%s", stage.label)
 
-    def compile(
-        self, experiment_dir: Path, primary_level: str | None = None, use_cache: bool = True, *, write_cache: bool = True
-    ) -> CompiledUniverse:
-        """Compile a multi-level universe, optionally reading but never writing when write_cache is false."""
-        if primary_level is None:
-            raise ValueError("UniverseCompiler.compile requires an explicit primary_level; implicit level selection is not allowed.")
+    def compile(self, experiment_dir: Path, *, use_cache: bool = True, write_cache: bool = True) -> CompiledUniverse:
+        """Compile every level of a pack, optionally reading but never writing when write_cache is false."""
         experiment_dir = Path(experiment_dir).resolve()
         self.config_pack_path = experiment_dir
 
@@ -153,38 +150,14 @@ class UniverseCompiler:
         # Stage 0 preflight: scoping (no YAML parsing yet)
         declarations = DeclarationStore.discover(experiment_dir)
 
-        # The cache path is derived from primary_level, so an unknown level must be
-        # rejected BEFORE it can name an artifact. Exact-name membership against the
-        # directory listing — not is_dir(), which admits "." and "..".
-        self._validate_primary_level_exists(experiment_dir, primary_level)
-
-        # Optional cache fast-path
-        cache_path = self._cache_artifact_path(experiment_dir, primary_level)
+        # Optional cache fast-path. The artifact is content-addressed: its file name is
+        # derived from the provenance of everything it depends on, one file per pack.
         config_hash, provenance_id = self._build_cache_fingerprint(declarations)
+        cache_path = self.cache_artifact_path(experiment_dir, provenance_id)
 
         if use_cache and cache_path.exists():
             cached = self._read_cache_artifact(cache_path)
             if cached is not None:
-                # OUTSIDE the defensive read above, deliberately. A raise left inside
-                # that broad `except Exception` is downgraded to a warning and compile()
-                # returns normally — verified by execution — so a mislabelled artifact
-                # would silently recompile instead of failing loudly.
-                if cached.metadata.primary_level != primary_level:
-                    raise CompilationError(
-                        CompilationStage.PREFLIGHT.label,
-                        [
-                            CompilationMessage(
-                                code=ErrorCode.ARTIFACT_LOAD_REFUSED,
-                                message=(
-                                    f"Compiled artifact declares primary_level '{cached.metadata.primary_level}' "
-                                    f"but was loaded for '{primary_level}'. The cache is mislabelled; "
-                                    "delete .compiled/ and recompile."
-                                ),
-                                location=f"{cache_path}:1",
-                            )
-                        ],
-                    )
-
                 staleness = self._snapshot_staleness(cached, declarations, config_hash, provenance_id)
                 if not staleness:
                     logger.info("Loading compiled universe from cache: %s", cache_path)
@@ -217,8 +190,7 @@ class UniverseCompiler:
 
         self._log_stage(CompilationStage.RESOLVE)
         resolve_references(raw, symbol_table, experiment_dir, source_map)
-        primary_level = select_primary_level(raw.levels, primary_level)
-        checked = resolve_expressions(raw, source_map, primary_level)
+        checked = resolve_expressions(raw, source_map)
         self._resolve_presentation(raw, source_map)
 
         from townlet.universe.validation.spawn_cycles import validate_spawn_cycles
@@ -233,8 +205,6 @@ class UniverseCompiler:
         try:
             shared_artifacts = self._stage_6_prepare_shared_artifacts(
                 raw,
-                experiment_dir,
-                primary_level=primary_level,
                 temporal_supported=temporal_supported,
                 checked=checked,
             )
@@ -260,7 +230,6 @@ class UniverseCompiler:
                 raw,
                 experiment_dir,
                 substrates=substrates,
-                primary_level=primary_level,
                 compiled_vfs_profiles=shared_artifacts.compiled_vfs_profiles,
                 effect_metadata=shared_artifacts.effect_metadata,
                 config_hash=config_hash,
@@ -284,7 +253,7 @@ class UniverseCompiler:
             compiled_effect_catalog = self._effects_compiler.lower_catalog(
                 shared_artifacts.effect_metadata,
                 self._effects_compiler.build_symbols(
-                    variables=level_bundle.primary_meta.vfs_variables,
+                    variables=pack_registry_variables(raw),
                     compiled_vfs_profiles=shared_profiles,
                     expressions=expression_sources((shared_profiles.global_profile, shared_profiles.agent_profile)),
                     time_enabled=temporal_supported,
@@ -330,16 +299,7 @@ class UniverseCompiler:
             effect_commands,
             level_bundle.vfs_evaluation_marks,
             shared_artifacts.vfs_history_spec,
-            pack_hashes(
-                raw.family_values,
-                level_bundle.all_levels[primary_level].family_hashes,
-                HashContext(
-                    checked.sites,
-                    checked.levels[primary_level],
-                    primary_level,
-                    None,
-                ),
-            ),
+            pack_hashes(raw.family_values, HashContext(checked.sites, checked.pack_operands, None, None)),
         )
         return compiled
 
@@ -423,9 +383,7 @@ class UniverseCompiler:
     def _stage_6_prepare_shared_artifacts(
         self,
         raw: RawConfigsV21,
-        experiment_dir: Path,
         *,
-        primary_level: str,
         temporal_supported: bool,
         checked: CheckedExpressions,
     ) -> SharedCompilerArtifacts:
@@ -463,7 +421,6 @@ class UniverseCompiler:
         experiment_dir: Path,
         *,
         substrates: dict[str, SpatialSubstrate],
-        primary_level: str,
         compiled_vfs_profiles: CompiledVFSProfiles | None,
         effect_metadata: EffectCatalog | None,
         config_hash: str,
@@ -501,11 +458,9 @@ class UniverseCompiler:
                     ],
                 ) from exc
 
-        primary_meta = all_levels[primary_level]
-
         universe_metadata = self._metadata_compiler.build_universe_metadata(
             raw,
-            primary_meta,
+            all_levels,
             experiment_dir=experiment_dir,
             config_hash=config_hash,
             config_mtime=config_mtime,
@@ -516,7 +471,6 @@ class UniverseCompiler:
 
         return CompiledLevelBundle(
             all_levels=all_levels,
-            primary_meta=primary_meta,
             universe_metadata=universe_metadata,
             vfs_evaluation_marks=vfs_evaluation_marks,
         )
@@ -742,6 +696,11 @@ class UniverseCompiler:
                 cache_dir = self._cache_directory_for(experiment_dir)
                 self._prepare_cache_directory(cache_dir)
                 compiled.save_to_cache(cache_path)
+                # One artifact per pack: every superseded one, including the per-level
+                # files of earlier compilers, is removed so `inspect` has one to read.
+                for superseded in cache_dir.glob("universe-*.msgpack"):
+                    if superseded != cache_path:
+                        superseded.unlink()
             except Exception as exc:
                 raise CompilationError(
                     stage="Cache Write",
@@ -821,41 +780,11 @@ class UniverseCompiler:
 
         return config_dir / ".compiled"
 
-    def _validate_primary_level_exists(self, config_dir: Path, primary_level: str) -> None:
-        """Reject an unknown primary level before it can name a cache artifact.
-
-        Mirrors ``select_primary_level``'s message, which runs much later (after
-        YAML load). Without this, an unknown level names a cache path nothing will
-        ever hit and the failure surfaces far from its cause.
-        """
-
-        levels_dir = config_dir / "levels"
-        # Directories only: a stray file in levels/ (README.md) is not a level.
-        # Exact-name membership, not (levels_dir / name).is_dir(), which would admit
-        # "." and ".." and nested paths.
-        available = (
-            sorted(entry.name for entry in levels_dir.iterdir() if entry.is_dir() and not entry.name.startswith("."))
-            if levels_dir.is_dir()
-            else []
-        )
-        if primary_level not in available:
-            raise CompilationError(
-                CompilationStage.PREFLIGHT.label,
-                [
-                    CompilationMessage(
-                        code=ErrorCode.PRIMARY_LEVEL_UNKNOWN,
-                        message=f"Primary level '{primary_level}' not found. Available: {available}",
-                        location=f"{levels_dir}:1",
-                    )
-                ],
-            )
-
     def _read_cache_artifact(self, cache_path: Path) -> CompiledUniverse | None:
         """Load a cached artifact, or return None if it is unusable.
 
         Defensive by design: a corrupt or oversized artifact is a cache miss, not a
-        crash. The level-identity guard deliberately lives at the CALL SITE, outside
-        this try — a mislabelled artifact is a provenance failure, not a miss.
+        crash.
         """
 
         try:
@@ -872,16 +801,14 @@ class UniverseCompiler:
             logger.warning("Failed to load cached universe from %s: %s", cache_path, exc)
             return None
 
-    def _cache_artifact_path(self, config_dir: Path, primary_level: str) -> Path:
-        """Return the cache artifact path for a pack compiled at ``primary_level``.
+    def cache_artifact_path(self, config_dir: Path, provenance_id: str) -> Path:
+        """Return the content-addressed cache artifact path for a pack.
 
-        One artifact per level. There is deliberately no default for
-        ``primary_level``: a pack-wide ``universe.msgpack`` is what let a request
-        for one level be served another level's projection, and a default would
-        quietly reintroduce it.
+        One artifact per pack, named by its provenance. The artifact holds no level
+        projection, so no request for one level can be served another level's view.
         """
 
-        return self._cache_directory_for(config_dir) / f"universe-{primary_level}.msgpack"
+        return self._cache_directory_for(config_dir) / f"universe-{provenance_id[:16]}.msgpack"
 
     def _prepare_cache_directory(self, cache_dir: Path) -> None:
         """Ensure the cache directory exists and is writable."""

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compiler import UniverseCompiler
@@ -15,7 +15,7 @@ from townlet.universe.errors import CompilationError
 
 
 def _compile(config_dir: Path):
-    return UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL_NAME)
+    return UniverseCompiler().compile(config_dir)
 
 
 def _write_variables(config_dir: Path, declarations: list[dict]) -> None:
@@ -41,7 +41,7 @@ def _variable(identifier: str, scope: str = "global", **fields) -> dict:
 
 def test_tick_variable_is_injected_into_every_universe(tmp_path):
     universe = _compile(prepare_config_dir(tmp_path))
-    tick = next(variable for variable in universe.get_level(universe.metadata.primary_level).vfs_variables if variable.id == "tick")
+    tick = next(variable for variable in universe.get_level(TEST_LEVEL_NAME).vfs_variables if variable.id == "tick")
     assert tick.scope == "global"
     assert tick.writable_by == ["engine"]
     assert "agent" in tick.readable_by

@@ -27,11 +27,13 @@ from townlet.training.checkpoint_utils import (
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 
+LEVEL = "L0_test"
+
 
 @pytest.fixture(scope="module")
 def compiled_universe():
     compiler = UniverseCompiler()
-    return compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+    return compiler.compile(Path("configs/test/model_config"))
 
 
 def test_demo_checkpoint_payload_requires_exact_current_key_set(completed_runner) -> None:
@@ -111,8 +113,8 @@ def test_demo_checkpoint_runtime_fields_require_exact_bound_values() -> None:
 
 def test_attach_universe_metadata(compiled_universe) -> None:
     checkpoint: dict[str, object] = {}
-    attach_universe_metadata(checkpoint, compiled_universe)
-    level = compiled_universe.get_level(compiled_universe.metadata.primary_level)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
+    level = compiled_universe.get_level(LEVEL)
 
     # The cache fingerprint is not identity: a comment edit or file rename moves it while
     # every semantic hash stays put, so it is not stamped at all (hamlet-2dde1015fe).
@@ -147,49 +149,53 @@ def test_attach_universe_metadata(compiled_universe) -> None:
 def test_assert_checkpoint_identity_composes_all_legs(compiled_universe) -> None:
     """The shared checkpoint identity gate rejects mismatches instead of only warning."""
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, compiled_universe)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
 
     # Honest A/A resumes.
-    assert assert_checkpoint_identity(checkpoint, compiled_universe) is True
+    assert assert_checkpoint_identity(checkpoint, compiled_universe, LEVEL) is True
 
     # Leg 1 — format version, checked FIRST: a wrong-format checkpoint may lack
     # vfs_hash entirely, so nothing downstream can be trusted to even be present.
     with pytest.raises(ValueError, match="Unsupported checkpoint version"):
-        assert_checkpoint_identity({"version": 2}, compiled_universe)
+        assert_checkpoint_identity({"version": 2}, compiled_universe, LEVEL)
 
     # Leg 2 — VFS ABI.
     mismatched_vfs = dict(checkpoint)
     mismatched_vfs["vfs_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="vfs_hash mismatch"):
-        assert_checkpoint_identity(mismatched_vfs, compiled_universe)
+        assert_checkpoint_identity(mismatched_vfs, compiled_universe, LEVEL)
 
     # Leg 3 — dimensions + content hashes are enforced through the composed gate.
     mismatched_drive = dict(checkpoint)
     mismatched_drive["drive_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="drive_hash mismatch"):
-        assert_checkpoint_identity(mismatched_drive, compiled_universe)
+        assert_checkpoint_identity(mismatched_drive, compiled_universe, LEVEL)
 
     # Leg 4 — the five pack-scope hashes, each a hard refusal through the composed gate.
     for key in PACK_HASH_KEYS:
         mismatched_pack = dict(checkpoint)
         mismatched_pack[key] = "deadbeef" * 8
         with pytest.raises(ValueError, match=f"{key} mismatch"):
-            assert_checkpoint_identity(mismatched_pack, compiled_universe)
+            assert_checkpoint_identity(mismatched_pack, compiled_universe, LEVEL)
         missing_pack = dict(checkpoint)
         del missing_pack[key]
         with pytest.raises(ValueError, match=f"missing {key}"):
-            assert_checkpoint_identity(missing_pack, compiled_universe)
+            assert_checkpoint_identity(missing_pack, compiled_universe, LEVEL)
 
-    # Leg 5 — D5: primary_level. Missing raises (no-hidden-defaults); mismatch raises.
+    # Leg 5 — the level the checkpoint was trained at. Missing raises (no-hidden-defaults);
+    # a stamped level other than the selected one raises, and so does selecting another level.
     missing_level = dict(checkpoint)
-    del missing_level["primary_level"]
-    with pytest.raises(ValueError, match="missing primary_level"):
-        assert_checkpoint_identity(missing_level, compiled_universe)
+    del missing_level["level_name"]
+    with pytest.raises(ValueError, match="Checkpoint missing level_name"):
+        assert_checkpoint_identity(missing_level, compiled_universe, LEVEL)
 
     wrong_level = dict(checkpoint)
-    wrong_level["primary_level"] = "L9_not_this_level"
-    with pytest.raises(ValueError, match="primary_level mismatch"):
-        assert_checkpoint_identity(wrong_level, compiled_universe)
+    wrong_level["level_name"] = "L9_not_this_level"
+    with pytest.raises(ValueError, match="Checkpoint level mismatch: checkpoint=L9_not_this_level, selected=L0_test"):
+        assert_checkpoint_identity(wrong_level, compiled_universe, LEVEL)
+
+    with pytest.raises(ValueError, match="Checkpoint level mismatch: checkpoint=L0_test, selected=L9_not_this_level"):
+        assert_checkpoint_identity(checkpoint, compiled_universe, "L9_not_this_level")
 
 
 def test_items_hash_none_versus_value_is_a_change(compiled_universe) -> None:
@@ -202,71 +208,71 @@ def test_items_hash_none_versus_value_is_a_change(compiled_universe) -> None:
     """
     assert compiled_universe.items_hash is None, "model_config grew an item arena; re-derive this pin"
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, compiled_universe)
-    assert assert_checkpoint_identity(checkpoint, compiled_universe) is True
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
+    assert assert_checkpoint_identity(checkpoint, compiled_universe, LEVEL) is True
 
     catalog_vanished = dict(checkpoint)
     catalog_vanished["items_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="items_hash mismatch: checkpoint=deadbeefdeadbeef..., current=None"):
-        assert_checkpoint_identity(catalog_vanished, compiled_universe)
+        assert_checkpoint_identity(catalog_vanished, compiled_universe, LEVEL)
 
-    with_items = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    with_items = UniverseCompiler().compile(Path("configs/test/items_smoke"), use_cache=False)
     assert with_items.items_hash is not None
     stamped_with_items: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(stamped_with_items, with_items)
+    attach_universe_metadata(stamped_with_items, with_items, "L0_smoke")
     assert stamped_with_items["items_hash"] == with_items.items_hash
     catalog_appeared = dict(stamped_with_items)
     catalog_appeared["items_hash"] = None
     with pytest.raises(ValueError, match="items_hash mismatch: checkpoint=None, current="):
-        assert_checkpoint_pack_hashes(catalog_appeared, with_items)
+        assert_checkpoint_pack_hashes(catalog_appeared, with_items, "L0_smoke")
 
 
 def test_assert_checkpoint_dimensions_raises_on_mismatch(compiled_universe) -> None:
     checkpoint: dict[str, object] = {}
-    attach_universe_metadata(checkpoint, compiled_universe)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
 
-    assert_checkpoint_dimensions(checkpoint, compiled_universe)
+    assert_checkpoint_dimensions(checkpoint, compiled_universe, LEVEL)
 
     checkpoint["action_dim"] = -1
     with pytest.raises(ValueError, match="action_dim mismatch"):
-        assert_checkpoint_dimensions(checkpoint, compiled_universe)
+        assert_checkpoint_dimensions(checkpoint, compiled_universe, LEVEL)
 
     # The observation leg for a flat reader is the LAYOUT hash.
     checkpoint = {}
-    attach_universe_metadata(checkpoint, compiled_universe)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
     checkpoint["layout_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="layout_hash mismatch"):
-        assert_checkpoint_dimensions(checkpoint, compiled_universe)
+        assert_checkpoint_dimensions(checkpoint, compiled_universe, LEVEL)
 
 
 def test_assert_checkpoint_dimensions_validates_drive_hash(compiled_universe) -> None:
     """CRIT-06: assert_checkpoint_dimensions should validate drive_hash."""
     checkpoint: dict[str, object] = {}
-    attach_universe_metadata(checkpoint, compiled_universe)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
 
     # Valid checkpoint should pass
-    assert_checkpoint_dimensions(checkpoint, compiled_universe)
+    assert_checkpoint_dimensions(checkpoint, compiled_universe, LEVEL)
 
     # Missing drive_hash should raise
     checkpoint_no_hash = {}
-    attach_universe_metadata(checkpoint_no_hash, compiled_universe)
+    attach_universe_metadata(checkpoint_no_hash, compiled_universe, LEVEL)
     del checkpoint_no_hash["drive_hash"]
     with pytest.raises(ValueError, match="missing drive_hash"):
-        assert_checkpoint_dimensions(checkpoint_no_hash, compiled_universe)
+        assert_checkpoint_dimensions(checkpoint_no_hash, compiled_universe, LEVEL)
 
     # Mismatched drive_hash should raise
     checkpoint_bad_hash = {}
-    attach_universe_metadata(checkpoint_bad_hash, compiled_universe)
+    attach_universe_metadata(checkpoint_bad_hash, compiled_universe, LEVEL)
     checkpoint_bad_hash["drive_hash"] = "deadbeefdeadbeefdeadbeefdeadbeef"
     with pytest.raises(ValueError, match="drive_hash mismatch"):
-        assert_checkpoint_dimensions(checkpoint_bad_hash, compiled_universe)
+        assert_checkpoint_dimensions(checkpoint_bad_hash, compiled_universe, LEVEL)
 
 
 def test_attach_universe_metadata_includes_drive_hash(compiled_universe) -> None:
     """attach_universe_metadata should include drive_hash."""
     checkpoint: dict[str, object] = {}
-    attach_universe_metadata(checkpoint, compiled_universe)
-    level = compiled_universe.get_level(compiled_universe.metadata.primary_level)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
+    level = compiled_universe.get_level(LEVEL)
 
     assert "drive_hash" in checkpoint
     assert checkpoint["drive_hash"] == level.drive_hash
@@ -276,19 +282,19 @@ def test_attach_universe_metadata_includes_drive_hash(compiled_universe) -> None
 def test_assert_checkpoint_vfs_hash_rejects_missing_and_mismatch(compiled_universe) -> None:
     """Checkpoint resume should be blocked by VFS ABI mismatch before state load."""
     checkpoint: dict[str, object] = {}
-    attach_universe_metadata(checkpoint, compiled_universe)
+    attach_universe_metadata(checkpoint, compiled_universe, LEVEL)
 
-    assert assert_checkpoint_vfs_hash(checkpoint, compiled_universe) is True
+    assert assert_checkpoint_vfs_hash(checkpoint, compiled_universe, LEVEL) is True
 
     missing = dict(checkpoint)
     del missing["vfs_hash"]
     with pytest.raises(ValueError, match="missing vfs_hash"):
-        assert_checkpoint_vfs_hash(missing, compiled_universe)
+        assert_checkpoint_vfs_hash(missing, compiled_universe, LEVEL)
 
     mismatched = dict(checkpoint)
     mismatched["vfs_hash"] = "deadbeef" * 8
     with pytest.raises(ValueError, match="vfs_hash mismatch"):
-        assert_checkpoint_vfs_hash(mismatched, compiled_universe)
+        assert_checkpoint_vfs_hash(mismatched, compiled_universe, LEVEL)
 
 
 def test_safe_torch_load_rejects_custom_objects_by_default(tmp_path: Path) -> None:

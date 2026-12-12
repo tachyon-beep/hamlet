@@ -24,7 +24,6 @@ from townlet.universe.token_hashes import (
 def compiled_token_payload() -> dict[str, Any]:
     compiled = UniverseCompiler().compile(
         Path("configs/trial002_money_log_gdp"),
-        primary_level="L0_simple",
         use_cache=False,
     )
     return compiled.to_dict()
@@ -34,14 +33,14 @@ def compiled_token_payload() -> dict[str, Any]:
 def compiled_items_payload() -> dict[str, Any]:
     compiled = UniverseCompiler().compile(
         Path("configs/test/items_smoke"),
-        primary_level="L0_smoke",
         use_cache=False,
     )
     return compiled.to_dict()
 
 
 def _level(payload: dict[str, Any]) -> dict[str, Any]:
-    return payload["all_levels"][payload["metadata"]["primary_level"]]
+    (level,) = payload["all_levels"].values()
+    return level
 
 
 def _token_type(token_spec: dict[str, Any], type_name: str) -> dict[str, Any]:
@@ -70,7 +69,7 @@ def _remove_last_non_effect_slot(token_type: dict[str, Any]) -> None:
     token_type["capacity"] -= 1
 
 
-def _rehash_primary_token_artifact(payload: dict[str, Any]) -> None:
+def _rehash_token_artifact(payload: dict[str, Any]) -> None:
     """Model an attacker who updates every stored hash after changing TokenSpec."""
     level = _level(payload)
     spec = compiled_module._token_spec_from_plain(level["token_spec"])
@@ -92,7 +91,7 @@ def test_load_rejects_token_rank_tampering_against_persisted_grid2d_substrate(
         rank_index = token_type["payload_features"].index("position_rank")
         for context in token_type["slot_context_payloads"]:
             context[rank_index] = 3 / 8
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match=r"position_rank.*substrate"):
         CompiledUniverse.from_dict(payload)
@@ -115,7 +114,7 @@ def test_load_rejects_affordance_binding_tampering_even_with_recomputed_hashes(
         contexts[0][0] = 0.25 if current != 0.25 else 0.5
     else:
         _remove_last_non_effect_slot(_token_type(_level(payload)["token_spec"], "affordance"))
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match=r"affordance.*slot (?:bindings|context)"):
         CompiledUniverse.from_dict(payload)
@@ -140,7 +139,7 @@ def test_load_rejects_self_binding_tampering_even_with_recomputed_hashes(
         self_type["slot_bindings"][0]["filler_ref"] = "ghost-self"
     else:
         _append_non_effect_slot(self_type, filler_kind="static", filler_ref="ghost-self")
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match="self.*slot bindings"):
         CompiledUniverse.from_dict(payload)
@@ -152,7 +151,7 @@ def test_load_rejects_agent_capacity_tampering_even_with_recomputed_hashes(
     payload = deepcopy(compiled_token_payload)
     agent_type = _token_type(_level(payload)["token_spec"], "agent")
     _append_non_effect_slot(agent_type, filler_kind="dynamic", filler_ref="agent:0")
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match="agent.*slot bindings"):
         CompiledUniverse.from_dict(payload)
@@ -164,7 +163,7 @@ def test_load_rejects_item_capacity_tampering_even_with_recomputed_hashes(
     payload = deepcopy(compiled_token_payload)
     item_type = _token_type(_level(payload)["token_spec"], "item")
     _append_non_effect_slot(item_type, filler_kind="dynamic", filler_ref="item:0")
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match="item.*slot bindings"):
         CompiledUniverse.from_dict(payload)
@@ -184,7 +183,7 @@ def test_load_rejects_nonzero_item_binding_tampering_even_with_recomputed_hashes
         bindings[0]["filler_ref"], bindings[1]["filler_ref"] = bindings[1]["filler_ref"], bindings[0]["filler_ref"]
     else:
         _remove_last_non_effect_slot(item_type)
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match="item.*slot bindings"):
         CompiledUniverse.from_dict(payload)
@@ -202,7 +201,7 @@ def test_load_rejects_effect_binding_tampering_even_with_recomputed_hashes(
     else:
         effect_type["slot_bindings"].pop()
         effect_type["capacity"] = 0
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match="effect.*slot bindings"):
         CompiledUniverse.from_dict(payload)
@@ -235,7 +234,7 @@ def test_load_rejects_effect_scope_block_order_tampering_even_with_recomputed_ha
     )
     effect_type["slot_bindings"][1]["slot_index"] = 1
     effect_type["capacity"] = 2
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match=r"compiled_effect_catalog\.max_active_effects"):
         CompiledUniverse.from_dict(payload)
@@ -261,7 +260,7 @@ def test_load_rejects_variable_element_binding_tampering_even_with_recomputed_ha
         bindings[0]["scope"] = "agent" if bindings[0]["scope"] == "global" else "global"
     else:
         _remove_last_non_effect_slot(variable_type)
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match=r"variable_element.*slot (?:bindings|context)"):
         CompiledUniverse.from_dict(payload)
@@ -329,7 +328,7 @@ def test_load_rejects_incomplete_token_type_roster_even_with_recomputed_hashes(
     payload = deepcopy(compiled_token_payload)
     level_token_types = _level(payload)["token_spec"]["types"]
     level_token_types[:] = [token_type for token_type in level_token_types if token_type["type_name"] != "agent"]
-    _rehash_primary_token_artifact(payload)
+    _rehash_token_artifact(payload)
 
     with pytest.raises(ValueError, match="exact engine roster"):
         CompiledUniverse.from_dict(payload)
@@ -350,7 +349,8 @@ def test_load_rejects_stale_per_level_derived_hash(compiled_token_payload: dict[
 def test_valid_compiled_token_artifact_still_round_trips(compiled_token_payload: dict[str, Any]) -> None:
     restored = CompiledUniverse.from_dict(deepcopy(compiled_token_payload))
 
-    assert restored.metadata.primary_level == "L0_simple"
+    assert restored.get_level("L0_simple").token_spec is not None
+    assert restored.to_dict() == compiled_token_payload
 
 
 def test_default_token_scope_round_trips_as_messagepack(compiled_items_payload: dict[str, Any], tmp_path: Path) -> None:
@@ -547,10 +547,8 @@ def test_load_rechecks_token_set_indistinguishability(tmp_path: Path) -> None:
     brain = token_brain(
         embed_dim=16, head_width=32, aggregator={"type": "mean"}, row_encoder={"mode": "interaction_mlp", "hidden_width": 8}
     )
-    for key in ("brain_hash", "pack_brain_hash", "authored_brain_hash"):
-        payload[key] = identity(brain)
+    payload["pack_brain_hash"] = _level(payload)["brain_hash"] = identity(brain)
     payload["pack_brain"] = _level(payload)["brain"] = brain.model_dump(mode="json")
-    _level(payload)["brain_hash"] = payload["brain_hash"]
 
     with pytest.raises(
         ValueError, match=r"token_spec.*cannot be rebuilt:[\s\S]*TOKEN-IDENTITY[\s\S]*Variable 'first' and Variable 'second'"

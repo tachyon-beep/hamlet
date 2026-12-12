@@ -82,7 +82,7 @@ def _rule(rule_id: str, write: dict[str, Any], *, condition: str | None = None) 
 
 
 def _start(pack: Path, worlds: tuple[str, ...]):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=LEVEL, worlds=worlds)
 
 

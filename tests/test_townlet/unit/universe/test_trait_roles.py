@@ -43,8 +43,8 @@ NONE_MLP: dict[str, Any] = {
 }
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 def _copy(tmp_path: Path, source: Path, name: str) -> Path:
@@ -77,7 +77,7 @@ def _strip_traits(pack: Path) -> None:
 
 def _refusal(pack: Path, level: str) -> str:
     with pytest.raises(CompilationError) as excinfo:
-        _compile(pack, level)
+        _compile(pack)
     (issue,) = excinfo.value.issues
     assert issue.code == "TOKEN-IDENTITY"
     return issue.message
@@ -134,7 +134,7 @@ def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
 
 
 def test_ship_a_compiles_under_none_because_its_traits_differ():
-    level = _compile(SHIP_A, "L1_none").get_level("L1_none")
+    level = _compile(SHIP_A).get_level("L1_none")
     assert level.binding_degradations == ()
     assert {name: traits.to_plain() for name, traits in level.token_spec.traits.items()} == {
         "affordance": {"names": ["repairs"], "rows": [[], [0]]},
@@ -179,8 +179,8 @@ def test_ship_b_refuses_under_none_naming_fuel_and_reserve_fuel(tmp_path):
 
 
 def test_both_ships_compile_under_their_learned_pack_brain():
-    a = _compile(SHIP_A, "L0_learned")
-    b = _compile(SHIP_B, "L0_learned")
+    a = _compile(SHIP_A)
+    b = _compile(SHIP_B)
     # Transfer needs equal brain hashes; the two packs declare one brain.
     assert a.get_level("L0_learned").family_hashes["brain_hash"] == b.get_level("L0_learned").family_hashes["brain_hash"]
 
@@ -207,7 +207,7 @@ def test_an_affordance_scope_row_carries_its_variable_traits_never_its_affordanc
         )
 
     _edit(pack / "variables.yaml", add_stock)
-    spec = _compile(pack, "L0_learned").get_level("L0_learned").token_spec
+    spec = _compile(pack).get_level("L0_learned").token_spec
     variables = spec.traits["variable_element"]
     carried = {
         key.label: tuple(variables.names[index] for index in row)
@@ -229,7 +229,7 @@ def test_a_trait_parameter_exists_exactly_for_each_published_type_and_trait(tmp_
     # A trait only an unexposed variable, an undeployed affordance or an unobservable effect carries
     # is never published: no parameter.
     _add_unpublished(pack, unexposed=True)
-    level = _compile(pack, "L1_none").get_level("L1_none")
+    level = _compile(pack).get_level("L1_none")
     network = QNetwork(level.brain, obs_dim=level.token_spec.total_dims, action_dim=3, token_spec=level.token_spec)
     assert {name for name in network.state_dict() if "trait" in name} == {
         "encoder.trait_embeddings.variable_element.trait_burned_by_moving",
@@ -246,7 +246,7 @@ def test_a_trait_parameter_exists_exactly_for_each_published_type_and_trait(tmp_
 def test_traits_named_like_parameter_dict_attributes_build_and_train_one_step(tmp_path):
     pack = _copy(tmp_path, SHIP_A, "ship")
     _set_traits(pack / "variables.yaml", "variables", {"items": ["fuel"], "type": ["hull"]})
-    level = _compile(pack, "L1_none").get_level("L1_none")
+    level = _compile(pack).get_level("L1_none")
     torch.manual_seed(0)
     network = QNetwork(level.brain, obs_dim=level.token_spec.total_dims, action_dim=3, token_spec=level.token_spec)
     names = _trait_parameters(network)
@@ -271,7 +271,7 @@ def test_a_level_without_traits_builds_the_same_encoder_and_draws_the_same_rng(t
     """Nothing else moved: the shared parameters are bitwise equal and the RNG ends equal."""
     stripped = _copy(tmp_path, SHIP_A, "stripped")
     _strip_traits(stripped)
-    specs = [_compile(pack, "L0_learned").get_level("L0_learned") for pack in (SHIP_A, stripped)]
+    specs = [_compile(pack).get_level("L0_learned") for pack in (SHIP_A, stripped)]
     assert specs[1].token_spec.traits == {}
     built = []
     for level in specs:
@@ -298,7 +298,7 @@ def _schema_traits(spec: TokenSpec) -> dict[str, tuple[list[str], list[list[int]
 
 
 def test_the_observation_schema_names_traits_only_where_a_published_token_carries_one(tmp_path):
-    published = _compile(SHIP_A, "L1_none").get_level("L1_none").token_spec
+    published = _compile(SHIP_A).get_level("L1_none").token_spec
     assert _schema_traits(published) == {
         "affordance": (["repairs"], [[], [0]]),
         "effect": (["protective"], [[], [0]]),
@@ -306,7 +306,7 @@ def test_the_observation_schema_names_traits_only_where_a_published_token_carrie
     }
     stripped = _copy(tmp_path, SHIP_A, "stripped")
     _strip_traits(stripped)
-    plain = _compile(stripped, "L0_learned").get_level("L0_learned")
+    plain = _compile(stripped).get_level("L0_learned")
     assert _schema_traits(plain.token_spec) == {}
 
     # Traits only unpublished things carry: no entry, and the hash is that of the same pack with
@@ -314,14 +314,14 @@ def test_the_observation_schema_names_traits_only_where_a_published_token_carrie
     hidden = _copy(tmp_path, SHIP_A, "hidden")
     _strip_traits(hidden)
     _add_unpublished(hidden, unexposed=True)
-    unpublished = _compile(hidden, "L0_learned").get_level("L0_learned")
+    unpublished = _compile(hidden).get_level("L0_learned")
     assert unpublished.token_spec.traits == {}
     assert _schema_traits(unpublished.token_spec) == {}
     bare = _copy(tmp_path, hidden, "bare")
     _set_traits(bare / "variables.yaml", "variables", {})
     _set_traits(bare / "effects.yaml", "effects", {})
     _set_traits(bare / "levels" / "L0_learned" / "affordances.yaml", "affordances", {})
-    untraited = _compile(bare, "L0_learned").get_level("L0_learned")
+    untraited = _compile(bare).get_level("L0_learned")
     assert unpublished.observation_schema_hash == untraited.observation_schema_hash
 
 
@@ -372,7 +372,7 @@ def _exchange_moves(spec: TokenSpec, type_name: str, lanes: tuple[str, ...], *, 
 
 
 def _ship_spec() -> TokenSpec:
-    return _compile(SHIP_A, "L1_none").get_level("L1_none").token_spec
+    return _compile(SHIP_A).get_level("L1_none").token_spec
 
 
 @pytest.mark.parametrize("seed", range(3))
@@ -415,7 +415,7 @@ def test_each_trait_vector_lands_on_the_rows_that_carry_it(seed):
 
 
 def test_telemetry_names_every_trait_parameter_under_its_token_type():
-    level = _compile(SHIP_A, "L1_none").get_level("L1_none")
+    level = _compile(SHIP_A).get_level("L1_none")
     network = QNetwork(level.brain, obs_dim=level.token_spec.total_dims, action_dim=3, token_spec=level.token_spec)
     grouped = {id(parameter): group for group, parameters in network.telemetry_groups() for parameter in parameters}
     for name, parameter in network.named_parameters():
@@ -442,7 +442,7 @@ def _spatial_ship(tmp_path: Path) -> TokenSpec:
     }
     for level in ("L0_learned", "L1_none"):
         (pack / "levels" / level / "arena.yaml").write_text(yaml.safe_dump(arena, sort_keys=False))
-    return _compile(pack, "L1_none").get_level("L1_none").token_spec
+    return _compile(pack).get_level("L1_none").token_spec
 
 
 @pytest.mark.parametrize("seed", range(3))
@@ -521,7 +521,7 @@ def test_a_flat_brain_reports_the_traits_it_never_reads(tmp_path, capsys):
 
 
 def test_the_loader_rebuilds_traits_from_the_declarations_and_refuses_stored_rows_that_disagree():
-    universe = _compile(SHIP_A, "L1_none")
+    universe = _compile(SHIP_A)
     payload = universe.to_dict()
     assert CompiledUniverse.from_dict(payload).get_level("L1_none").token_spec.traits == universe.get_level("L1_none").token_spec.traits
     stored = payload["all_levels"]["L1_none"]["token_spec"]["traits"]

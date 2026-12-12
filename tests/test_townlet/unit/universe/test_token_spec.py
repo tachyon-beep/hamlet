@@ -166,7 +166,7 @@ class _LevelObservation:
 def _l0_0_reset_observation() -> _LevelObservation:
     """The reset observation of the shipped L0_0 level, two worlds, published by the live encoder."""
     level_name = "L0_0_minimal"
-    universe = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level_name, use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
     level = universe.get_level(level_name)
     affordance_type = level.token_spec.get_type("affordance")
     assert affordance_type is not None

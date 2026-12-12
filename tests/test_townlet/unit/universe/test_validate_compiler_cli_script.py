@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.validate_compiler_cli import iter_config_dirs, resolve_primary_level, run_cli_validate
+from scripts.validate_compiler_cli import iter_config_dirs, run_cli_validate
 
 
 def relocated_pack(tmp_path: Path, fixture: str) -> Path:
@@ -29,7 +29,6 @@ def test_fleet_discovery_and_validation_use_relocated_declarations(tmp_path: Pat
 
     assert iter_config_dirs(tmp_path) == [pack]
     assert iter_config_dirs(pack) == [pack]
-    assert resolve_primary_level(pack) == "L0_test"
     run_cli_validate(pack)
     assert not (pack / ".compiled").exists()
 
@@ -38,7 +37,6 @@ def test_relocated_negative_fixture_still_fails_compiler_validation(tmp_path: Pa
     pack = relocated_pack(tmp_path, "vfs_type_mismatch")
 
     assert iter_config_dirs(tmp_path) == [pack]
-    assert resolve_primary_level(pack) == "L0_type_mismatch"
     with pytest.raises(subprocess.CalledProcessError) as caught:
         run_cli_validate(pack)
     assert caught.value.returncode != 0

@@ -86,7 +86,7 @@ def _line(path: Path, text: str) -> int:
 
 def _refusal(pack: Path) -> CompilationError:
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return caught.value
 
 

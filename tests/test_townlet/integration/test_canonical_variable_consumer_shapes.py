@@ -69,7 +69,7 @@ def test_expression_functions_produce_declared_state_shape(
 ) -> None:
     initial = False if variable_type == "bool" else 0.0
     pack = _pack(tmp_path, _declaration(scope, variable_type, initial, expression))
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     step("WAIT")
     actual = env.vfs_registry.get("signal", reader="engine")
@@ -93,7 +93,7 @@ def test_incompatible_function_shapes_refuse_before_execution(
     initial = False if variable_type == "bool" else 0.0
     pack = _pack(tmp_path, _declaration(scope, variable_type, initial, expression))
     with pytest.raises(CompilationError, match=reason) as error:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert "variables.yaml:" in str(error.value)
 
 
@@ -115,7 +115,7 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
         expected = 0.5 if value else 0.0
     drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     _, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     result = step("WAIT")
     rewards = result.rewards

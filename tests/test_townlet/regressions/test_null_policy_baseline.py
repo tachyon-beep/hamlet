@@ -41,7 +41,7 @@ DEVICE = torch.device("cpu")
 
 @pytest.fixture(scope="module")
 def universe() -> CompiledUniverse:
-    return UniverseCompiler().compile(CONFIG_DIR, primary_level=LEVEL)
+    return UniverseCompiler().compile(CONFIG_DIR)
 
 
 _BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}

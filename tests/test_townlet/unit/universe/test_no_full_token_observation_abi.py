@@ -85,7 +85,7 @@ def test_vertical_runtime_has_no_whole_fixed_observation_surface_or_allocation(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    initial = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
+    initial = UniverseCompiler().compile(PACK, use_cache=False)
     spec = initial.get_level(LEVEL).token_spec
     fixed_width = spec.fixed_total_dims
     assert fixed_width == fixed_width_for(spec.census)

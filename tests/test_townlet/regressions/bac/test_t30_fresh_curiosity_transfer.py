@@ -11,7 +11,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 @pytest.fixture(scope="module")
 def universe():
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test")
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"))
 
 
 def providers(bank):

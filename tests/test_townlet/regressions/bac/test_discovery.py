@@ -96,13 +96,12 @@ def _resolver() -> Any:
 def _assert_launch(launch: Any, root: Path, reference: Any, locations: dict[str, Path]) -> None:
     assert launch.root == root.resolve()
     assert launch.level_name == SELECTED
-    assert launch.compiled.metadata.primary_level == SELECTED
     assert launch.compiled.resume_hash_for_level(SELECTED) == reference.resume_hash_for_level(SELECTED)
-    assert launch.compiled.brain_hash == reference.brain_hash
+    assert launch.compiled.get_level(SELECTED).brain_hash == reference.get_level(SELECTED).brain_hash
     assert launch.compiled.pack_brain_hash == reference.pack_brain_hash
-    assert launch.compiled.brain_hash != launch.compiled.pack_brain_hash
+    assert launch.compiled.get_level(SELECTED).brain_hash != launch.compiled.pack_brain_hash
     level = launch.compiled.get_level(SELECTED)
-    assert level.brain == reference.brain
+    assert level.brain == reference.get_level(SELECTED).brain
     assert level.brain.memory.type == "lstm"
 
     learner = level.learner
@@ -132,15 +131,15 @@ def test_pack_level_and_multidoc_resolution(tmp_path: Path, monkeypatch: pytest.
     """Check option and level resolution without writing launch-time cache files."""
     root = _make_pack(tmp_path / "original", second_level=True)
     locations = _transport(root, "original")
-    reference = UniverseCompiler().compile(root, primary_level=SELECTED, use_cache=False)
+    reference = UniverseCompiler().compile(root, use_cache=False)
     assert not (root / ".compiled").exists()
     resolve_launch = _resolver()
     launch = resolve_launch(root, level_name=SELECTED)
     _assert_launch(launch, root, reference, locations)
     assert not (root / ".compiled").exists()
 
-    UniverseCompiler().compile(root, primary_level=SELECTED, use_cache=True)
-    cache = root / ".compiled" / f"universe-{SELECTED}.msgpack"
+    cached = UniverseCompiler().compile(root, use_cache=True)
+    cache = UniverseCompiler().cache_artifact_path(root, cached.metadata.provenance_id)
     before = cache.read_bytes(), cache.stat().st_mtime_ns
     reads = []
     artifacts = []
@@ -166,7 +165,7 @@ def test_pack_level_and_multidoc_resolution(tmp_path: Path, monkeypatch: pytest.
     for mode in ("renamed", "multidoc"):
         transported_root = _make_pack(tmp_path / mode, second_level=True)
         transported_locations = _transport(transported_root, mode)
-        uncached = UniverseCompiler().compile(transported_root, primary_level=SELECTED, use_cache=False)
+        uncached = UniverseCompiler().compile(transported_root, use_cache=False)
         assert uncached.resume_hash_for_level(SELECTED) == reference.resume_hash_for_level(SELECTED)
         resolved = resolve_launch(transported_root, level_name=SELECTED)
         _assert_launch(resolved, transported_root, uncached, transported_locations)
@@ -177,10 +176,10 @@ def test_pack_level_and_multidoc_resolution(tmp_path: Path, monkeypatch: pytest.
     assert len(fingerprints) > 1
 
 
-def test_single_level_pack_needs_no_implicit_primary_fallback(tmp_path: Path) -> None:
+def test_single_level_pack_resolves_its_sole_level(tmp_path: Path) -> None:
     root = _make_pack(tmp_path / "single", second_level=False)
     locations = _transport(root, "multidoc")
-    reference = UniverseCompiler().compile(root, primary_level=SELECTED, use_cache=False)
+    reference = UniverseCompiler().compile(root, use_cache=False)
     _assert_launch(_resolver()(root, level_name=None), root, reference, locations)
 
 
@@ -188,7 +187,7 @@ def test_single_level_pack_needs_no_implicit_primary_fallback(tmp_path: Path) ->
 def test_ambiguous_or_unknown_level_is_located(tmp_path: Path, level_name: str | None) -> None:
     root = _make_pack(tmp_path / "ambiguous", second_level=True)
     _transport(root, "renamed")
-    UniverseCompiler().compile(root, primary_level=SELECTED, use_cache=False)
+    UniverseCompiler().compile(root, use_cache=False)
     resolve_launch = _resolver()
     with pytest.raises(CompilationError) as error:
         resolve_launch(root, level_name=level_name)
@@ -200,7 +199,7 @@ def test_ambiguous_or_unknown_level_is_located(tmp_path: Path, level_name: str |
 def test_invalid_declarations_refuse_with_source_location(tmp_path: Path, defect: str) -> None:
     root = _make_pack(tmp_path / defect, second_level=True)
     _transport(root, "renamed")
-    UniverseCompiler().compile(root, primary_level=SELECTED, use_cache=False)
+    UniverseCompiler().compile(root, use_cache=False)
     resolve_launch = _resolver()
     declarations = DeclarationStore.discover(root)
     family = "experiment" if defect == "missing_experiment" else "brain" if defect == "duplicate_brain" else "run"

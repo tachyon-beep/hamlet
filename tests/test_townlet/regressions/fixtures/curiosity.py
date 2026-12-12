@@ -61,7 +61,7 @@ def storages(value):
 
 @pytest.fixture(scope="module")
 def compiled():
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
 
 
 def policy(compiled, family, scope):

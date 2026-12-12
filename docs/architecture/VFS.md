@@ -490,7 +490,7 @@ Item profiles are named in the variables declaration's `item_profiles` list.
 `affordance` scope storage is dense and per world: `[num_worlds, affordance_count, *payload]`
 (corrected 2026-10-31, S1 — it was one `[affordance_count]` store shared by every world, so
 world 0's claim took world 1's bed). The affordance count is the level's
-(`metadata.affordance_count`); there is no authored extent, and the variables declaration has
+(`level_summary(name).affordance_count`); there is no authored extent, and the variables declaration has
 no `extents` block (a stale one fails at parse). Its one action writer is an occupancy claim
 (`claim_if_free` / `capacity_claim` at `resolve_affordance_access_and_occupancy`, from an
 action that declares `source_affordance`), which writes the acting agent's own world's row;
@@ -729,11 +729,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs import VariableRegistry
 
 # Compile the pack: its one `variables` declaration lowers to the registry roster.
-compiled = UniverseCompiler().compile(
-    Path("configs/default_curriculum"),
-    primary_level="L1_full_observability",
-    use_cache=False,
-)
+compiled = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
 
 # Initialize registry from compiled VFS variables, not by reopening YAML at runtime.
 level = compiled.get_level("L1_full_observability")
@@ -835,10 +831,7 @@ from pathlib import Path
 
 from townlet.universe.compiler import UniverseCompiler
 
-u = UniverseCompiler().compile(
-    Path("configs/default_curriculum"),
-    primary_level="L1_full_observability",
-)
+u = UniverseCompiler().compile(Path("configs/default_curriculum"))
 
 token_spec = u.get_level("L1_full_observability").token_spec
 obs_dim = token_spec.total_dims
@@ -2278,8 +2271,8 @@ The shipped gate (verified 2026-08-25): both checkpoint consumers — `DemoRunne
 resume) and `LiveInferenceServer` (serving) — route through the shared
 `assert_checkpoint_identity()` (`training/checkpoint_utils.py:224`), which composes the
 format-version check, `assert_checkpoint_vfs_hash()` (`:197`), the dimension/field-UUID/
-`drive_hash`/`brain_hash`/per-level content-hash checks, and the `primary_level` equality
-check. Every identity mismatch, `vfs_hash` included, fails loudly with no override.
+`drive_hash`/`brain_hash`/per-level content-hash checks, and the check that the checkpoint's
+`level_name` is the selected level. Every identity mismatch, `vfs_hash` included, fails loudly with no override.
 
 ---
 

@@ -19,6 +19,11 @@ Pre-release, version 0.2.0.
   token-set brain declares `encoder.slot_identity`. The viewer's meter labels, formats, colours and
   critical thresholds are declared in the observer-only `presentation` family.
 - Each blocked arena cell publishes a `structure` token.
+- A pack compiles to one artifact that serves every level; there is no primary level. The cache is
+  `.compiled/universe-<provenance>.msgpack`, one per pack. `compile`, `validate` and `inspect` print
+  one row per level, `inspect --level` shows one level, and every consumer (environment, checkpoint,
+  transfer, runner) names the level it runs. `--primary-level` and the `primary_level` argument are
+  removed.
 - Whether a token-set brain can tell two tokens apart is decided per level at compile. A
   feedforward brain that binds tokens refuses two declarations identical in every declared
   parameter and trait under `slot_identity: none`; a recurrent one compiles them, stamped

@@ -27,7 +27,7 @@ WORLD_IDS = ("component-A", "component-B")
 
 @pytest.fixture(scope="module")
 def compiled():
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
 
 
 def receiver(compiled, *, manual=False):
@@ -35,7 +35,7 @@ def receiver(compiled, *, manual=False):
     env = VectorizedHamletEnv.from_universe(
         compiled,
         num_agents=2,
-        level_name=compiled.metadata.primary_level,
+        level_name="L0_test",
         device=torch.device("cpu"),
         world_roster=roster,
         training_seed=42,

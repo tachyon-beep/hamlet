@@ -16,7 +16,7 @@ from townlet.universe.compiler import UniverseCompiler
 def test_l5_config_compiles_and_steps_as_independent_worlds() -> None:
     config_dir = Path("configs/L5_multi_agent")
 
-    compiled = UniverseCompiler().compile(config_dir, primary_level="L5_multi_agent", use_cache=False)
+    compiled = UniverseCompiler().compile(config_dir, use_cache=False)
 
     variables = {variable.id: variable for variable in compiled.get_level("L5_multi_agent").vfs_variables}
     assert variables["deficit_energy"].scope == "agent"
@@ -28,7 +28,7 @@ def test_l5_config_compiles_and_steps_as_independent_worlds() -> None:
 
     result = step("WAIT")
 
-    assert result.observations.shape == torch.Size([3, compiled.metadata_for_level("L5_multi_agent").observation_dim])
+    assert result.observations.shape == torch.Size([3, compiled.level_summary("L5_multi_agent").observation_dim])
     assert result.rewards.shape == torch.Size([3])
     assert result.dones.shape == torch.Size([3])
     assert "successful_interactions" in result.info

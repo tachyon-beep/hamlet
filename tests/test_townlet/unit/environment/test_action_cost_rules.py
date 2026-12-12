@@ -46,7 +46,7 @@ def _affordance(pack: Path, name: str, **fields: Any) -> None:
 
 
 def _start(pack: Path, worlds: tuple[str, ...], level: str = LEVEL):
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=level, worlds=worlds)
 
 
@@ -260,7 +260,7 @@ def test_an_illegal_action_writes_nothing_when_a_caller_ignores_the_mask(tmp_pat
     count = 'acts + where(acted_movement() or acted("INTERACT") or acted("BUY"), 1.0, 0.0)'
     write = {"variable_id": "acts", "expression": count, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
     append_rules(pack, [{"id": "count_acts", "phase": "after_effects", "condition": None, "writes": [write]}])
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     ids = ("moves", "interacts", "buys", "waits")
     env = ViewerWorld.from_universe(
         universe,

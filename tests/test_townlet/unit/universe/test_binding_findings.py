@@ -153,13 +153,13 @@ def _copy(tmp_path: Path, fixture: str, brain: dict[str, Any], *, memory: str) -
     return pack, _level_dir(pack).name
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 def _outcome(pack: Path, level: str) -> str:
     try:
-        compiled = _compile(pack, level).get_level(level)
+        compiled = _compile(pack).get_level(level)
     except CompilationError as exc:
         codes = {message.code for message in exc.issues}
         if "BRAIN-SLOT-IDENTITY-INERT" in codes:
@@ -298,7 +298,7 @@ def _fixture_spec(fixture: str) -> TokenSpec:
         }
     }
     pack, level = _copy(root, fixture, brain, memory="none")
-    spec = _compile(pack, level).get_level(level).token_spec
+    spec = _compile(pack).get_level(level).token_spec
     shutil.rmtree(root)
     return spec
 
@@ -409,7 +409,7 @@ def _check(pack: Path, level: str) -> str:
 
 
 def test_the_sums_only_pack_compiles_stamped_and_check_reports_it(capsys):
-    level = _compile(SUMS_ONLY, "L0_sums_only").get_level("L0_sums_only")
+    level = _compile(SUMS_ONLY).get_level("L0_sums_only")
     assert [degradation.line for degradation in level.binding_degradations] == [
         "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which affordance token holds which value",
         "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which variable_element token holds which value",
@@ -425,7 +425,7 @@ def test_the_sums_only_pack_compiles_stamped_and_check_reports_it(capsys):
 def test_learned_on_a_linear_mean_brain_is_inert_at_full_vision_and_compiles_at_partial(tmp_path):
     pack, level = _copy(tmp_path, "twins", _brain("linear_mean", "none", "learned"), memory="none")
     with pytest.raises(CompilationError) as excinfo:
-        _compile(pack, level)
+        _compile(pack)
     (message,) = excinfo.value.issues
     assert message.code == "BRAIN-SLOT-IDENTITY-INERT"
     assert message.location is not None and message.location.startswith(str(pack / "brain.yaml"))
@@ -441,7 +441,7 @@ def test_learned_on_a_linear_mean_brain_is_inert_at_full_vision_and_compiles_at_
 
 def test_a_recurrent_binding_brain_compiles_twins_and_check_says_only_history_separates_them(tmp_path, capsys):
     pack, level = _copy(tmp_path, "twins", _brain("mlp_mean", "lstm", "none"), memory="lstm")
-    compiled = _compile(pack, level).get_level(level)
+    compiled = _compile(pack).get_level(level)
     assert [degradation.line for degradation in compiled.binding_degradations] == [
         "degraded: a recurrent set encoder under slot_identity none can tell variable_element energy, health apart only from history"
     ]
@@ -456,7 +456,7 @@ def test_a_recurrent_binding_brain_compiles_twins_and_check_says_only_history_se
 def test_a_feedforward_binding_brain_refuses_twins_naming_both_and_the_way_out(tmp_path):
     pack, level = _copy(tmp_path, "twins", _brain("mlp_mean", "none", "none"), memory="none")
     with pytest.raises(CompilationError) as excinfo:
-        _compile(pack, level)
+        _compile(pack)
     (message,) = excinfo.value.issues
     assert message.code == "TOKEN-IDENTITY"
     assert message.message.startswith(
@@ -475,7 +475,7 @@ def test_a_feedforward_binding_brain_refuses_twins_naming_both_and_the_way_out(t
 def test_presence_varying_twins_on_a_linear_mean_brain_name_both_ways_out(tmp_path):
     pack, level = _copy(tmp_path, "row_twins", _brain("linear_mean", "none", "none"), memory="none")
     with pytest.raises(CompilationError) as excinfo:
-        _compile(pack, level)
+        _compile(pack)
     (message,) = excinfo.value.issues
     assert message.code == "TOKEN-IDENTITY"
     assert "Variable 'stock' (the row of affordance 'BED') and Variable 'stock' (the row of affordance 'FOOD')" in message.message
@@ -488,7 +488,7 @@ def test_presence_varying_twins_on_a_linear_mean_brain_name_both_ways_out(tmp_pa
 
 
 def test_the_distinct_pack_is_the_undegraded_none_level(capsys):
-    level = _compile(Path("configs/test/token_none_distinct"), "L0_distinct").get_level("L0_distinct")
+    level = _compile(Path("configs/test/token_none_distinct")).get_level("L0_distinct")
     encoder = level.brain.encoder
     assert isinstance(encoder, TokenSetConfig) and encoder.slot_identity == "none" and encoder.row_encoder.mode == "interaction_mlp"
     assert level.binding_degradations == ()
@@ -499,7 +499,7 @@ def test_the_distinct_pack_is_the_undegraded_none_level(capsys):
 
 
 def test_the_degradations_are_recomputed_on_load_not_trusted(tmp_path):
-    universe = _compile(SUMS_ONLY, "L0_sums_only")
+    universe = _compile(SUMS_ONLY)
     payload = universe.to_dict()
     level = payload["all_levels"]["L0_sums_only"]
     assert len(level["binding_degradations"]) == 2
@@ -520,7 +520,7 @@ def test_the_brain_declaration_no_longer_decides_slot_identity():
 def test_the_transfer_packs_declare_energy_and_health_alike_and_tell_them_apart_by_declaration(pack):
     """No declared parameter is bent to separate the two: their static payloads are bitwise equal,
     and the pack's learned brain compiles them undegraded."""
-    universe = _compile(Path("configs/test") / pack, "L0_transfer")
+    universe = _compile(Path("configs/test") / pack)
     level = universe.get_level("L0_transfer")
     variables = level.token_spec.get_type("variable_element")
     assert variables is not None

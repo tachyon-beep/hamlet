@@ -53,7 +53,7 @@ def assert_nested_equal(actual, expected):
 
 @pytest.fixture(scope="module")
 def compiled():
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
 
 
 class LocalProducerOwners:
@@ -71,7 +71,7 @@ class LocalProducerOwners:
         self.env, self.roster = env, roster
         level = compiled.get_level(env.level_name)
         learner = level.learner
-        brain = compiled.brain
+        brain = compiled.get_level("L0_test").brain
 
         self.network = NetworkFactory.build(
             brain, obs_dim=env.token_spec.total_dims, action_dim=env.action_dim, token_spec=env.token_spec

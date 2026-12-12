@@ -40,6 +40,6 @@ def test_the_transfer_contract_is_one_hash_across_substrates() -> None:
     """The type schema, not the width, is the transfer contract (CLAUDE.md carries the value)."""
     hashes = set()
     for pack, level in TRANSFER_PACKS:
-        spec = UniverseCompiler().compile(pack, primary_level=level, use_cache=False).get_level(level).token_spec
+        spec = UniverseCompiler().compile(pack, use_cache=False).get_level(level).token_spec
         hashes.add(compute_token_type_schema_hash(spec))
     assert len(hashes) == 1, hashes

@@ -208,7 +208,7 @@ class Scenario:
 
     def __init__(self, root: Path, function: str) -> None:
         self.function = function
-        universe = UniverseCompiler().compile(_pack(root, function), primary_level=LEVEL, use_cache=False, write_cache=False)
+        universe = UniverseCompiler().compile(_pack(root, function), use_cache=False, write_cache=False)
         ids = tuple(f"w{i}" for i in range(4))
         self.env = ViewerWorld.from_universe(
             universe,
@@ -398,7 +398,7 @@ def test_a_global_expression_refuses_a_position_function(tmp_path: Path) -> None
     pack = _pack(tmp_path, "distance_to_affordance")
     _edit(pack / "variables.yaml", lambda p: p["variables"]["declarations"].append({**_probe("global_probe", DISTANCE), "scope": "global"}))
     with pytest.raises(CompilationError, match="scope: agent"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 # Every read context that carries positions, by label, and the tests above that evaluate a

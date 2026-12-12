@@ -37,7 +37,7 @@ def test_ctrl_spawn(tmp_path, worlds):
         apple["schedule"]["period"] = 3
 
     edit(pack, f"levels/{LEVEL}/items.yaml", "items_appearance", appearance)
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     roster = tuple(f"world-{i}" for i in range(worlds))
     control, step_control = start_vector_action_episode(universe, level=LEVEL, worlds=roster)
     treatment, step_treatment = start_vector_action_episode(universe, level=LEVEL, worlds=roster)
@@ -178,7 +178,7 @@ def test_index_refused_at_parse_at_every_site(tmp_path, site, code):
     else:
         edit(pack, "effects.yaml", "effects", lambda body: body["effect_definitions"][0]["on_tick"][0].update(value=expression))
     with pytest.raises(CompilationError) as failure:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert any(issue.code == code and "read element i with gather(x, i)" in issue.message for issue in failure.value.issues)
 
 
@@ -326,7 +326,7 @@ def test_world_zero_differential(tmp_path, monkeypatch, site, worlds, form):
 
         edit(pack, "effects.yaml", "effects", effects)
 
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     roster = tuple(f"world-{i}" for i in range(worlds))
     control, step_a = start_vector_action_episode(universe, level=LEVEL, worlds=roster)
     treatment, step_b = start_vector_action_episode(universe, level=LEVEL, worlds=roster)
@@ -382,7 +382,7 @@ def test_affordance_rule_world_zero_differential(tmp_path, monkeypatch, worlds, 
         ),
     )
     declare_rule(pack, "wear", source(form, "g2 + wear > 1.5", 4), None)
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     roster = tuple(f"world-{i}" for i in range(worlds))
     control, step_a = start_vector_action_episode(universe, level=level, worlds=roster)
     treatment, step_b = start_vector_action_episode(universe, level=level, worlds=roster)
@@ -433,7 +433,7 @@ def test_python_scalar_argument_is_literal_at_every_site(tmp_path, monkeypatch, 
     else:
         edit(pack, "effects.yaml", "effects", lambda body: body["effect_definitions"][0]["on_tick"][0].update(value=expression))
     with pytest.raises(CompilationError, match="integer literal"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 @pytest.mark.parametrize("site", ["rule", "terminal_reward"])
@@ -463,7 +463,7 @@ def test_domain_errors_follow_the_live_lanes(tmp_path, monkeypatch, site, mode):
     else:
         declare_terminal(pack, condition if mode == "masked" else "tick > 0.0", expression)
 
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("a", "b", "c"))
     inject_world_zero(env, monkeypatch, ("g2",))
     actions = torch.full((3,), env.action_ids["WAIT"])
@@ -499,7 +499,7 @@ def test_item_hook_moves_only_world_zero_global(tmp_path):
             }
         ),
     )
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     control, step_a = start_vector_action_episode(universe, level=LEVEL, worlds=("zero", "one", "two"))
     treatment, step_b = start_vector_action_episode(universe, level=LEVEL, worlds=control.world_ids)
 

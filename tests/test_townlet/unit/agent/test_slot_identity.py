@@ -42,7 +42,7 @@ _LEVEL = "L1_full_observability"
 
 @cache
 def _compiled(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=_LEVEL, use_cache=False, write_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
 
 def _with_slot_identity(brain: BrainConfig, slot_identity: str) -> BrainConfig:
@@ -621,10 +621,10 @@ def test_slot_identity_moves_the_brain_hash_that_transfer_compares(tmp_path: Pat
         payload = yaml.safe_load(brain_yaml.read_text())
         payload["brain"]["encoder"]["slot_identity"] = slot_identity
         brain_yaml.write_text(yaml.safe_dump(payload, sort_keys=False))
-        return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+        return UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
 
     none = compile_with("none")
     learned = compile_with("learned")
-    assert none.authored_brain_hash != learned.authored_brain_hash
+    assert none.get_level(level).brain_hash != learned.get_level(level).brain_hash
     assert none.get_level(level).token_type_schema_hash == learned.get_level(level).token_type_schema_hash
     assert none.get_level(level).layout_hash == learned.get_level(level).layout_hash

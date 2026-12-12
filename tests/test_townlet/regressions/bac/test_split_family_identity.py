@@ -33,7 +33,7 @@ def edit(path, update):
 
 
 def compile_pack(pack, *, cache=False):
-    return UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=cache)
+    return UniverseCompiler().compile(pack, use_cache=cache)
 
 
 def test_preset_edit_refuses_an_unselected_slot_fields(pack):
@@ -56,8 +56,7 @@ def test_learner_parameters_have_no_brain_shadow(pack):
     edit(path, overrides)
     universe = compile_pack(pack)
     level = universe.get_level("L0_test")
-    assert level.brain == universe.brain
-    assert universe.brain_hash == identity(universe.brain) == before.brain_hash
+    assert level.brain_hash == identity(level.brain) == before.get_level("L0_test").brain_hash
     assert universe.resume_hash_for_level("L0_test") != before.resume_hash_for_level("L0_test")
     assert set(level.brain.model_dump()) == {"description", "encoder", "memory", "head"}
     assert level.learner.algorithm.gamma == 0.73
@@ -81,7 +80,7 @@ def test_split_declaration_cache_roundtrip(pack, tmp_path):
     ):
         assert other.to_dict() == before
         assert other.resume_hash_for_level("L0_test") == first.resume_hash_for_level("L0_test")
-        assert other.authored_brain_hash == first.authored_brain_hash
+        assert other.get_level("L0_test").brain_hash == first.get_level("L0_test").brain_hash
     for family, field, replacement in (
         ("learner", "learner_hash", "0" * 64),
         ("run", "run_hash", "0" * 64),
@@ -154,7 +153,7 @@ def test_evaluation_changes_recorded_identity_only(pack):
     after = compile_pack(pack)
     assert after.get_level("L0_test").evaluation.seed == 9876
     assert after.get_level("L0_test").evaluation_hash != before.get_level("L0_test").evaluation_hash
-    assert after.authored_brain_hash == before.authored_brain_hash
+    assert after.get_level("L0_test").brain_hash == before.get_level("L0_test").brain_hash
     assert after.resume_hash_for_level("L0_test") == before.resume_hash_for_level("L0_test")
 
 
@@ -185,7 +184,7 @@ def test_only_network_changes_move_brain_identity(pack, change):
     else:
         edit(pack / "brain.yaml", lambda p: p["brain"].update(description="new authoring description"))
     second = compile_pack(pack)
-    assert (first.authored_brain_hash != second.authored_brain_hash) == (change == "network")
+    assert (first.get_level("L0_test").brain_hash != second.get_level("L0_test").brain_hash) == (change == "network")
     assert (first.resume_hash_for_level("L0_test") != second.resume_hash_for_level("L0_test")) == (change == "network")
 
 

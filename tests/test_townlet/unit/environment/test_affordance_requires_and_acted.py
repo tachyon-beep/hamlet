@@ -96,8 +96,8 @@ def _rules(pack: Path, *rules: dict[str, Any]) -> None:
     append_rules(pack, list(rules))
 
 
-def _compile(pack: Path, level: str = LEVEL):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path):
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _resolved(env) -> list[str]:
@@ -187,7 +187,7 @@ def test_a_requirement_reads_its_own_affordance_row(tmp_path: Path, threshold: f
     """SLEEP's own yield is 0.2; WORK's 0.4 and DOCTOR's 0.6 would pass 0.3."""
     pack = _copy(tmp_path, YIELD, f"own_row_{threshold}")
     _affordance(pack, "SLEEP", lambda a: a.update(requires=f"yield_amount > {threshold}"), level=YIELD_LEVEL)
-    env, step = start_vector_action_episode(_compile(pack, YIELD_LEVEL), level=YIELD_LEVEL, worlds=("w0",))
+    env, step = start_vector_action_episode(_compile(pack), level=YIELD_LEVEL, worlds=("w0",))
     walk_to_affordances(env, step, ("SLEEP",))
     step(torch.tensor([env.action_ids["INTERACT"]]))
     assert _resolved(env) == (["SLEEP"] if resolves else ["none"])
@@ -391,7 +391,7 @@ def test_a_move_the_boundary_blocks(tmp_path: Path) -> None:
     pack = _copy(tmp_path, WITNESS, "blocked")
     _declare(pack, _variable("went_up", "agent"))
     _rules(pack, _rule("went_up", "after_movement", "went_up", 'where(acted("UP"), 1.0, 0.0)'))
-    env, step = start_vector_action_episode(_compile(pack, WITNESS_LEVEL), level=WITNESS_LEVEL, worlds=("blocked", "waits"))
+    env, step = start_vector_action_episode(_compile(pack), level=WITNESS_LEVEL, worlds=("blocked", "waits"))
     walk_to_positions(env, step, torch.zeros_like(env.positions))
     assert not bool(env.get_action_masks()[0, env.action_ids["UP"]])
     energy = env.vfs_registry.agent_state_columns["energy"]

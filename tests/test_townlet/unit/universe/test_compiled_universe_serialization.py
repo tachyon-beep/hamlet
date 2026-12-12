@@ -14,13 +14,15 @@ from townlet.config.curriculum_config import AuthoredCurriculumConfig
 from townlet.identity import identity
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.dto import LevelSummary
 
 ITEMS_SMOKE = Path("configs/test/items_smoke")
 ITEMS_SMOKE_LEVEL = "L0_smoke"
 
 
 def _selected(universe: CompiledUniverse) -> CompiledUniverse.LevelMetadata:
-    return universe.get_level(universe.metadata.primary_level)
+    (name,) = universe.all_levels
+    return universe.get_level(name)
 
 
 def _assert_level_metadata_equal(original: CompiledUniverse.LevelMetadata, restored: CompiledUniverse.LevelMetadata) -> None:
@@ -99,7 +101,7 @@ def test_compiled_universe_serializes_runtime_action_space(minimal_compiled_univ
     data = minimal_compiled_universe_with_profiles.to_dict()
 
     assert "runtime_action_space" not in data
-    level_data = data["all_levels"][minimal_compiled_universe_with_profiles.metadata.primary_level]
+    (level_data,) = data["all_levels"].values()
     assert level_data["runtime_action_space"]["actions"][0]["name"] == "UP"
     assert level_data["runtime_action_space"]["substrate_action_count"] > 0
 
@@ -115,7 +117,7 @@ def test_compiled_universe_deserializes_runtime_action_space(minimal_compiled_un
 
 def test_compiled_universe_cache_round_trip_preserves_effect_commands(tmp_path: Path):
     """CompiledUniverse cache round-trip should preserve executable effect pipelines."""
-    original = UniverseCompiler().compile(Path("configs/test/effects_smoke"), primary_level="L0_effects", use_cache=False)
+    original = UniverseCompiler().compile(Path("configs/test/effects_smoke"), use_cache=False)
     assert original.compiled_effect_catalog is not None
     original_effect = original.compiled_effect_catalog.effects["energy_regen"]
     assert len(original_effect.on_tick) == 1
@@ -166,13 +168,6 @@ def test_compiled_universe_round_trip_serialization(minimal_compiled_universe_wi
         ("schema_version", "0.0"),
         ("substrate_type", "aspatial"),
         ("position_dim", -1),
-        ("affordance_count", -1),
-        ("affordance_ids", []),
-        ("affordance_id_to_index", {}),
-        ("action_count", -1),
-        ("observation_dim", -1),
-        ("grid_cells", -1),
-        ("ticks_per_day", -1),
         ("config_version", "0.0"),
     ],
 )
@@ -184,17 +179,27 @@ def test_artifact_rejects_inconsistent_universe_metadata(minimal_compiled_univer
         CompiledUniverse.from_dict(payload)
 
 
-def test_artifact_rejects_clock_period_overwrite_with_matching_hash_and_metadata() -> None:
+@pytest.mark.parametrize("field", [field.name for field in fields(LevelSummary)])
+def test_artifact_metadata_carrying_a_level_field_is_refused(minimal_compiled_universe_with_profiles, field):
+    """A level's shape is derived from its products and never serialized; a stored copy is stale."""
+    universe = minimal_compiled_universe_with_profiles
+    payload = universe.to_dict()
+    (name,) = universe.all_levels
+    payload["metadata"][field] = getattr(universe.level_summary(name), field)
+    with pytest.raises(ValueError, match=rf"'metadata' must carry exactly .* unknown \['{field}'\]"):
+        CompiledUniverse.from_dict(payload)
+
+
+def test_artifact_rejects_clock_period_overwrite_with_matching_hash() -> None:
     level = "L3_temporal_mechanics"
-    original = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level, use_cache=False)
+    original = UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
     payload = original.to_dict()
     stored_level = payload["all_levels"][level]
     curriculum = original.get_level(level).curriculum.curriculum
-    assert curriculum.day_length == payload["metadata"]["ticks_per_day"] == 24
+    assert curriculum.day_length == original.level_summary(level).ticks_per_day == 24
 
     stored_level["curriculum"]["curriculum"]["day_length"] = 25
     stored_level["curriculum_hash"] = identity(AuthoredCurriculumConfig.model_validate(stored_level["curriculum"]).curriculum)
-    payload["metadata"]["ticks_per_day"] = 25
 
     with pytest.raises(ValueError, match=r"day_length.*period_of"):
         CompiledUniverse.from_dict(payload)
@@ -204,7 +209,7 @@ def test_presentation_survives_msgpack_round_trip(tmp_path: Path, test_config_pa
     pack = tmp_path / "pack"
     shutil.copytree(test_config_pack_path, pack, ignore=shutil.ignore_patterns(".compiled"))
     (pack / "display.yaml").write_text('presentation:\n  version: "1.0"\n  meters: {}\n  affordances:\n    EAT: {label: Eat, icon: "E"}\n')
-    original = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
+    original = UniverseCompiler().compile(pack, use_cache=False)
     assert original.presentation is not None
 
     restored = _msgpack_round_trip(original)
@@ -214,7 +219,7 @@ def test_presentation_survives_msgpack_round_trip(tmp_path: Path, test_config_pa
 
 def test_items_appearance_survives_msgpack_round_trip() -> None:
     """Every LevelMetadata field, including the spawn rules, survives a msgpack round trip."""
-    original = UniverseCompiler().compile(ITEMS_SMOKE, primary_level=ITEMS_SMOKE_LEVEL, use_cache=False)
+    original = UniverseCompiler().compile(ITEMS_SMOKE, use_cache=False)
     assert _selected(original).items_appearance is not None
 
     restored = _msgpack_round_trip(original)
@@ -224,7 +229,7 @@ def test_items_appearance_survives_msgpack_round_trip() -> None:
 
 
 def test_artifact_without_items_appearance_refuses() -> None:
-    original = UniverseCompiler().compile(ITEMS_SMOKE, primary_level=ITEMS_SMOKE_LEVEL, use_cache=False)
+    original = UniverseCompiler().compile(ITEMS_SMOKE, use_cache=False)
     payload = original.to_dict()
     del payload["all_levels"][ITEMS_SMOKE_LEVEL]["items_appearance"]
 
@@ -233,9 +238,11 @@ def test_artifact_without_items_appearance_refuses() -> None:
 
 
 def _compile_fresh_and_cache_served(pack: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[CompiledUniverse, CompiledUniverse]:
-    fresh = UniverseCompiler().compile(pack, primary_level=ITEMS_SMOKE_LEVEL, use_cache=False)
-    UniverseCompiler().compile(pack, primary_level=ITEMS_SMOKE_LEVEL, use_cache=True)
-    assert (pack / ".compiled" / f"universe-{ITEMS_SMOKE_LEVEL}.msgpack").exists()
+    fresh = UniverseCompiler().compile(pack, use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=True)
+    assert [path.name for path in (pack / ".compiled").glob("universe-*.msgpack")] == [
+        UniverseCompiler().cache_artifact_path(pack, fresh.metadata.provenance_id).name
+    ]
 
     served: list[CompiledUniverse] = []
     load = CompiledUniverse.load_from_cache
@@ -245,7 +252,7 @@ def _compile_fresh_and_cache_served(pack: Path, monkeypatch: pytest.MonkeyPatch)
         return served[-1]
 
     monkeypatch.setattr(CompiledUniverse, "load_from_cache", _spy)
-    cached = UniverseCompiler().compile(pack, primary_level=ITEMS_SMOKE_LEVEL, use_cache=True)
+    cached = UniverseCompiler().compile(pack, use_cache=True)
     # The second compile must be the cache hit, not a silent recompile after a failed load.
     assert served == [cached] and served[0] is cached
     return fresh, cached
@@ -343,7 +350,7 @@ def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
         }
     )
     path.write_text(yaml.safe_dump(variables, sort_keys=False))
-    original = UniverseCompiler().compile(pack, primary_level="L1_full_observability", use_cache=False)
+    original = UniverseCompiler().compile(pack, use_cache=False)
     restored = _msgpack_round_trip(original)
     assert (
         restored.vfs_evaluation_marks == original.vfs_evaluation_marks == {"global": {"day_phase"}, "agent": {"local_phase", "mood_factor"}}
@@ -361,8 +368,8 @@ def test_artifact_does_not_record_where_the_pack_was_compiled(tmp_path: Path) ->
 
     pack = tmp_path / "located" / "effects_smoke"
     shutil.copytree(Path("configs/test/effects_smoke"), pack)
-    level = sorted(path.name for path in (pack / "levels").iterdir())[0]
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    sorted(path.name for path in (pack / "levels").iterdir())[0]
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     payload = universe.to_dict()
     payload.pop("experiment_dir")
     assert str(tmp_path) not in json.dumps(payload, default=str)

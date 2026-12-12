@@ -63,7 +63,7 @@ def test_native_stage_owns_data_without_publishing_or_ordinary_token(compiled) -
     transport = pop.native_replay_restore_state(plan=plan)
     data = replay.stage_native_restore(
         transport,
-        expected_obs_dim=compiled.get_level(compiled.metadata.primary_level).token_spec.total_dims,
+        expected_obs_dim=compiled.get_level("L0_test").token_spec.total_dims,
         parent_plan=plan,
         lineage=None,
     )
@@ -91,7 +91,7 @@ def test_native_stage_refuses_malformed_transport_before_live_mutation(compiled)
     with pytest.raises(ValueError):
         replay.stage_native_restore(
             transport,
-            expected_obs_dim=compiled.get_level(compiled.metadata.primary_level).token_spec.total_dims,
+            expected_obs_dim=compiled.get_level("L0_test").token_spec.total_dims,
             parent_plan=plan,
             lineage=None,
         )
@@ -106,7 +106,7 @@ def native_data(compiled):
     plan = pop.prepare_native_checkpoint_data(source.population.get_checkpoint_state(), mode="initial")
     data = pop.replay_buffer.stage_native_restore(
         pop.native_replay_restore_state(plan=plan),
-        expected_obs_dim=compiled.get_level(compiled.metadata.primary_level).token_spec.total_dims,
+        expected_obs_dim=compiled.get_level("L0_test").token_spec.total_dims,
         parent_plan=plan,
         lineage=None,
     )

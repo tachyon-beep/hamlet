@@ -76,7 +76,11 @@ def selected(request, tmp_path_factory):
 
 def _artifact(runner, path):
     return TransferArtifact(
-        path, source_db=runner.db_path, source_run_id=read_training_run(runner.db_path).run_id, source_universe=runner.compiled
+        path,
+        source_db=runner.db_path,
+        source_run_id=read_training_run(runner.db_path).run_id,
+        source_universe=runner.compiled,
+        source_level=runner.level_name,
     )
 
 

@@ -65,7 +65,7 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
     pack, ref = _trained(tmp_path, family)
     flags = [f"--{name.replace('_', '-')}={value}" for name, value in OVERRIDES.items()]
     report = _cli("--config", str(pack), "--level", LEVEL, "--checkpoint", str(ref.path), "--episodes", "2", *flags)
-    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL)
+    compiled = UniverseCompiler().compile(pack)
     selected = compiled.get_level(LEVEL)
     assert report["schema"] == EVALUATION_SCHEMA and report["qualification"] == QUALIFICATION
     assert report["evaluation_hash"] == selected.evaluation_hash
@@ -157,7 +157,7 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     assert ref is not None
     report = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
     assert report["schema"] == EVALUATION_SCHEMA == "policy-evaluation-v7"
-    program = UniverseCompiler().compile(pack, primary_level=LEVEL).get_level(LEVEL).reward_program
+    program = UniverseCompiler().compile(pack).get_level(LEVEL).reward_program
     for world in report["worlds"]:
         terms, components = world["reward_terms"], world["reward_components"]
         assert set(terms) == {"extrinsic", "shaping", "intrinsic"}

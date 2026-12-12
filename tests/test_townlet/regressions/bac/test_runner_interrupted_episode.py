@@ -15,7 +15,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.compat.proto.types_pb2 import DT_INT64
 from tensorboard.util.tensor_util import make_ndarray
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME
 from tests.test_townlet.utils.demo_db import latest_episodes
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import DemoDatabase
@@ -53,7 +53,7 @@ def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=Fal
         db_path=tmp_path / "metrics.db",
         checkpoint_dir=tmp_path / "checkpoints",
         world_roster=WorldRosterDeclaration(tuple(f"failure-test-world-{lane}" for lane in range(lanes))),
-        level_name=PRIMARY_LEVEL_NAME,
+        level_name=TEST_LEVEL_NAME,
         max_episodes=1,
     )
 

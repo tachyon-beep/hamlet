@@ -56,7 +56,7 @@ def _edit_yaml(path: Path, edit: Any) -> None:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _action_index(env: VectorizedHamletEnv, name: str) -> int:

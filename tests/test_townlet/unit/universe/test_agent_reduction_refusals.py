@@ -66,7 +66,7 @@ def refusal(tmp_path: Path, *edits: Edit) -> str:
     for change in edits:
         change(pack)
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=ar.LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     return str(caught.value)
 
 
@@ -117,7 +117,7 @@ def test_05_a_reduction_in_an_agent_target_rule(tmp_path: Path) -> None:
     pack = ar.build(tmp_path / "control", reductions=False)
     target(pack)
     _rules(ar.rule("to_agent", "y", "energy"))(pack)
-    UniverseCompiler().compile(pack, primary_level=ar.LEVEL, use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=False)
 
 
 # --- 6-15: every context that does not carry the agent roster ---------------------------------------

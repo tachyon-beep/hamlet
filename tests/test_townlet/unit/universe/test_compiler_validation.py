@@ -30,7 +30,7 @@ def _write_yaml(path: Path, payload: dict) -> None:
 
 def test_compile_rejects_nonexistent_config_path(tmp_path: Path) -> None:
     with pytest.raises(CompilationError, match="does not exist"):
-        UniverseCompiler().compile(tmp_path / "missing", primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(tmp_path / "missing", use_cache=False)
 
 
 def test_compile_rejects_file_path(tmp_path: Path) -> None:
@@ -38,7 +38,7 @@ def test_compile_rejects_file_path(tmp_path: Path) -> None:
     file_path.write_text("version: 2.1\n")
 
     with pytest.raises(CompilationError, match="not a directory"):
-        UniverseCompiler().compile(file_path, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(file_path, use_cache=False)
 
 
 def test_compile_rejects_invalid_yaml_in_level_file(tmp_path: Path) -> None:
@@ -47,7 +47,7 @@ def test_compile_rejects_invalid_yaml_in_level_file(tmp_path: Path) -> None:
     curriculum_path.write_text("invalid: [yaml: syntax")
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
     issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.YAML_SYNTAX_ERROR)
     assert issue.location == f"{curriculum_path}:1"
@@ -62,7 +62,7 @@ def test_compile_rejects_grid_capacity_exceeded(tmp_path: Path) -> None:
     _write_yaml(arena_path, arena)
 
     with pytest.raises((CompilationError, ValueError), match="Grid capacity exceeded"):
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_compile_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
@@ -73,13 +73,13 @@ def test_compile_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
     _write_yaml(training_path, training)
 
     with pytest.raises((CompilationError, ValueError), match=r"Invalid curriculum\.enabled_affordances"):
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
 
 def test_compile_accepts_valid_v21_config_pack(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
 
-    compiled = UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+    compiled = UniverseCompiler().compile(config_dir, use_cache=False)
 
     assert compiled.metadata.universe_name == "Model Config (Test)"
     assert compiled.available_levels == ["L0_test"]

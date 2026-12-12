@@ -236,7 +236,7 @@ class TestRunnerOrchestration:
         assert total_reward is not None, "total_reward should be populated"
         assert curriculum_stage is not None, "curriculum_stage should be populated"
         assert epsilon is not None, "epsilon should be populated"
-        level = runner.compiled.get_level(runner.compiled.metadata.primary_level)
+        level = runner.compiled.get_level(runner.level_name)
         assert observation_schema_hash == level.observation_schema_hash
 
         # Verify types are reasonable

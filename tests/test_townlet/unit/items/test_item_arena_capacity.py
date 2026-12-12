@@ -44,7 +44,7 @@ def test_items_on_the_ground_with_no_inventory_compile_and_spawn(tmp_path: Path)
     """F3's reproduction: `max_items_per_agent: 0`, `max_items_in_world: 10`."""
     pack = _items_smoke_with(tmp_path, max_items_per_agent=0)
 
-    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
 
     assert compiled.items_catalog is not None
     assert compiled.items_catalog.max_items_per_agent == 0
@@ -65,7 +65,7 @@ def test_item_types_declared_into_an_empty_arena_refuse_at_parse(tmp_path: Path)
     pack = _items_smoke_with(tmp_path, max_items_per_agent=0, max_items_in_world=0)
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     assert len(caught.value.issues) == 1, str(caught.value)
     issue = caught.value.issues[0]
@@ -92,7 +92,7 @@ def test_catalog_dto_states_the_arena_rule() -> None:
 def test_empty_catalog_with_no_arena_lowers_to_no_catalog(test_config_pack_path: Path) -> None:
     """`configs/test/model_config/items.yaml` declares `item_types: []` at 0/0: no items, exactly
     as an absent declaration says."""
-    compiled = UniverseCompiler().compile(test_config_pack_path, primary_level="L0_test", use_cache=False)
+    compiled = UniverseCompiler().compile(test_config_pack_path, use_cache=False)
 
     assert compiled.items_catalog is None
     assert compiled.items_hash is None

@@ -20,7 +20,7 @@ import pytest
 import torch
 import yaml
 
-from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs, resolve_primary_level
+from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs
 from townlet.agent.networks import TokenSetEncoder
 from townlet.config.brain_config import TokenSetConfig
 from townlet.environment.token_publishers import parse_filler_ref
@@ -35,7 +35,7 @@ MLP_MEAN = {"row_encoder": {"mode": "interaction_mlp", "hidden_width": 64}, "agg
 
 @cache
 def _spec(pack: Path, level: str) -> TokenSpec:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False).get_level(level).token_spec
+    return UniverseCompiler().compile(pack, use_cache=False, write_cache=False).get_level(level).token_spec
 
 
 def _encoder(spec: TokenSpec, slot_identity: str, *, seed: int = 0) -> TokenSetEncoder:
@@ -150,9 +150,7 @@ def test_affordance_row_keys_name_their_affordance_whatever_its_slot(tmp_path):
         ("yield_amount[2]", "yield_amount@DOCTOR"),
         ("yield_amount[3]", "yield_amount@COOK"),
     ]
-    reordered = UniverseCompiler().compile(
-        _yield_pack(tmp_path, ("COOK", "WORK", "SLEEP", "DOCTOR")), primary_level="L1_partial", use_cache=False
-    )
+    reordered = UniverseCompiler().compile(_yield_pack(tmp_path, ("COOK", "WORK", "SLEEP", "DOCTOR")), use_cache=False)
     spec = reordered.get_level("L1_partial").token_spec
     refs = [binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings]
     rows = [
@@ -173,7 +171,7 @@ def test_every_shipped_variable_ref_parses_and_every_shipped_token_set_table_has
     for pack in [*iter_config_dirs(CONFIGS_ROOT), CONFIGS_ROOT / "aspatial_test"]:
         if pack.name in EXPECTED_FAIL_DIRS or pack.relative_to(CONFIGS_ROOT).as_posix() == "test/item_profile_rows":
             continue
-        universe = UniverseCompiler().compile(pack, primary_level=resolve_primary_level(pack), use_cache=False)
+        universe = UniverseCompiler().compile(pack, use_cache=False)
         for name, level in universe.all_levels.items():
             spec = level.token_spec
             element = spec.get_type("variable_element")

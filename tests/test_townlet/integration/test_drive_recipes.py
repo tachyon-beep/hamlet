@@ -149,7 +149,7 @@ def _plan(env, world: int, plan: list[tuple]) -> Iterator[str]:
 
 @pytest.fixture(scope="module")
 def trace() -> dict[str, list[Tick]]:
-    universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(PACK, use_cache=False)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=WORLDS)
     program = env.level.reward_program
     assert {term.id for term in program.terms} == set(STEP) | set(TERMINAL)
@@ -320,7 +320,7 @@ def _phi_eat(env) -> torch.Tensor:
 
 
 def test_potential_recipe_pays_gamma_phi_successor_minus_phi_entry():
-    universe = UniverseCompiler().compile(PACK, primary_level=POTENTIAL_LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(PACK, use_cache=False)
     level = universe.get_level(POTENTIAL_LEVEL)
     gamma = level.reward_program.gamma
     assert gamma == level.learner.algorithm.gamma == 0.99

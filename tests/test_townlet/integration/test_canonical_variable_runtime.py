@@ -55,7 +55,7 @@ def _variable(identifier: str, *, scope: str = "global", lifetime: str = "episod
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 @pytest.mark.parametrize("scope", ["global", "agent"])
@@ -122,7 +122,7 @@ def test_lifetime_and_derived_state_do_not_depend_on_transport(tmp_path: Path, c
     universe = _compile(pack)
     if cached:
         universe = CompiledUniverse.from_dict(universe.to_dict())
-    parent = build_compiled_parent(universe, ("variable-0", "variable-1"))
+    parent = build_compiled_parent(universe, ("variable-0", "variable-1"), level_name=LEVEL)
     parent.enter()
     env = parent.env
     reset_tick = env.vfs_registry.reset_tick_scoped

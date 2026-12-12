@@ -54,15 +54,15 @@ def test_native_checkpoint_rebinds_persistent_world_values_and_references(tmp_pa
             )
         )
     path.write_text(yaml.safe_dump(actions, sort_keys=False))
-    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL_NAME, use_cache=False)
-    source = build_compiled_parent(compiled, roster.world_ids, world_roster=roster)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
+    source = build_compiled_parent(compiled, roster.world_ids, world_roster=roster, level_name=LEVEL_NAME)
     source.enter()
     step_named_actions(source, ("END_LANE", "WAIT"))
     source.complete()
     original = source.completed_transport()
 
     def restore(snapshot, lanes):
-        target = build_compiled_parent(compiled, lanes, world_roster=roster)
+        target = build_compiled_parent(compiled, lanes, world_roster=roster, level_name=LEVEL_NAME)
         target.bind()
         target.release = _restore_training_boundary(
             snapshot,

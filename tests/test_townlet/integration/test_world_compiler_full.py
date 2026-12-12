@@ -10,7 +10,7 @@ import pytest
 
 from townlet.universe.compiler import UniverseCompiler
 
-PRIMARY_LEVEL = "L1_full_observability"
+LEVEL_NAME = "L1_full_observability"
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ class TestWorldCompilerPipeline:
     def test_compile_default_config(self, compiler, integration_config_dir):
         """Compiler can parse and validate the default config pack."""
         # Compile the config
-        universe = compiler.compile(integration_config_dir, primary_level=PRIMARY_LEVEL)
+        universe = compiler.compile(integration_config_dir)
 
         # Verify compilation succeeded
         assert universe is not None
@@ -44,15 +44,17 @@ class TestWorldCompilerPipeline:
 
     def test_compiled_universe_structure(self, compiler, integration_config_dir):
         """CompiledUniverse has correct structure."""
-        universe = compiler.compile(integration_config_dir, primary_level=PRIMARY_LEVEL)
+        universe = compiler.compile(integration_config_dir)
 
-        # Check metadata structure
+        # A level's shape is its summary; pack metadata carries none of it
         assert not hasattr(universe.metadata, "meter_names")  # a meter is a variable: see level.vfs_variables
-        assert hasattr(universe.metadata, "affordance_ids")
-        assert hasattr(universe.metadata, "action_count")
+        summary = universe.level_summary(LEVEL_NAME)
+        assert summary.affordance_ids
+        assert summary.action_count > 0
+        assert not hasattr(universe.metadata, "affordance_ids") and not hasattr(universe.metadata, "action_count")
 
         # Check level structure
-        level = universe.get_level(PRIMARY_LEVEL)
+        level = universe.get_level(LEVEL_NAME)
         assert hasattr(level, "affordances")
         assert hasattr(level, "rules") and hasattr(level, "terminal_program") and hasattr(level, "vfs_variables")
         assert not hasattr(level, "bars")
@@ -63,9 +65,9 @@ class TestWorldCompilerPipeline:
 
     def test_affordance_effects_compilation(self, compiler, integration_config_dir):
         """Affordance interactions compile to Effects commands."""
-        universe = compiler.compile(integration_config_dir, primary_level=PRIMARY_LEVEL)
+        universe = compiler.compile(integration_config_dir)
 
-        level = universe.get_level(PRIMARY_LEVEL)
+        level = universe.get_level(LEVEL_NAME)
         eat_affordance = next(a for a in level.affordances.affordances if a.name == "EAT")
 
         # Verify interactions field exists

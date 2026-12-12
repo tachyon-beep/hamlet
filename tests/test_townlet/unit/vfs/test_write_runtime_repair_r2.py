@@ -130,8 +130,8 @@ def _append_rules(pack: Path, level: str, rules: list[dict[str, Any]]) -> None:
     _dump(path, document)
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _env(universe: CompiledUniverse, level: str, num_agents: int = 2):
@@ -144,7 +144,7 @@ def _meter(env: VectorizedHamletEnv, name: str) -> torch.Tensor:
 
 def _refusal(pack: Path, level: str) -> CompilationError:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     return caught.value
 
 
@@ -156,7 +156,7 @@ def _line_of(path: Path, needle: str) -> int:
 
 
 def _energy_after_one_wait(tmp_path: Path, rules: list[dict[str, Any]] | None, name: str) -> torch.Tensor:
-    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules, name=name), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
+    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules, name=name)), CURRICULUM_LEVEL)
     step("WAIT")
     return _meter(env, "energy")
 
@@ -194,7 +194,7 @@ def test_a_meter_rule_reads_the_meter_it_writes_at_phase_entry(tmp_path: Path) -
 def test_a_rule_zeroing_a_lethal_meter_ends_the_episode_that_tick(tmp_path: Path) -> None:
     """The variable-driven death the review's m13 workaround reached for: a rule, then the terminal check."""
     rules = [_rule("health", "0.0", composition="overwrite", condition="agent_id == 1")]
-    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules), CURRICULUM_LEVEL), CURRICULUM_LEVEL)
+    env, step = _env(_compile(_pack(tmp_path, CURRICULUM, rules=rules)), CURRICULUM_LEVEL)
     dones = step("WAIT").dones
     assert dones.tolist() == [False, True]
 
@@ -212,7 +212,7 @@ def test_a_meter_rule_at_the_deleted_phase_refuses_at_its_line(tmp_path: Path) -
 
 def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: Path) -> None:
     rules = [_rule("g", "1.0", phase="clamp_and_validate")]
-    universe = _compile(_pack(tmp_path, WITNESS, declarations=[_decl("g", scope="global")], rules=rules), WITNESS_LEVEL)
+    universe = _compile(_pack(tmp_path, WITNESS, declarations=[_decl("g", scope="global")], rules=rules))
     env, step = _env(universe, WITNESS_LEVEL)
     step("WAIT")
     assert env.vfs_registry.get("g", reader="engine").tolist() == [1.0, 1.0]
@@ -270,7 +270,7 @@ def _pick_up_and_use_apple(universe: CompiledUniverse, uses: int) -> list[float]
 )
 def test_bool_and_reference_item_state_are_read_in_their_declared_dtype(tmp_path: Path, condition: str) -> None:
     on_use = [{"if": condition, "then": [{"modify": "item.flag", "value": "not item.flag"}], "else": []}]
-    universe = _compile(_items_pack(tmp_path, on_use), ITEMS_LEVEL)
+    universe = _compile(_items_pack(tmp_path, on_use))
     # First use: the flag is false, so the toggle sets it; second use: the guard is false.
     assert _pick_up_and_use_apple(universe, 2) == [1.0, 1.0]
 
@@ -310,7 +310,7 @@ def test_a_constant_fills_a_vector_target_in_both_programs(tmp_path: Path, progr
         pack, action = _pack(tmp_path, WITNESS, declarations=_VECTORS, writes=[_write("vec", expression)]), "ADVANCE"
     else:
         pack, action = _pack(tmp_path, WITNESS, declarations=_VECTORS, rules=[_rule("vec", expression, composition="overwrite")]), "WAIT"
-    env, step = _env(_compile(pack, WITNESS_LEVEL), WITNESS_LEVEL, num_agents=3)
+    env, step = _env(_compile(pack), WITNESS_LEVEL, num_agents=3)
     step(action)
     assert env.vfs_registry.get("vec", reader="engine").tolist() == [[value] * 3] * 3
 
@@ -344,7 +344,7 @@ def test_clamp_on_a_bool_or_reference_target_refuses_at_compile(
 
 def test_the_same_writes_without_clamp_compile_and_step(tmp_path: Path) -> None:
     writes = [_write("flag", "true"), _write("aref", "agent_id")]
-    env, step = _env(_compile(_pack(tmp_path, WITNESS, declarations=_FLAGS, writes=writes), WITNESS_LEVEL), WITNESS_LEVEL, num_agents=3)
+    env, step = _env(_compile(_pack(tmp_path, WITNESS, declarations=_FLAGS, writes=writes)), WITNESS_LEVEL, num_agents=3)
     step("ADVANCE")
     assert env.vfs_registry.get("flag", reader="engine").tolist() == [True, True, True]
     assert env.vfs_registry.get("aref", reader="engine").tolist() == [0, 1, 2]

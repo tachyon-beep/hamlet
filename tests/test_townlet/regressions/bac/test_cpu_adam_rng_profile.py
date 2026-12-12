@@ -81,7 +81,7 @@ def ambient_custody():
 
 @pytest.fixture
 def compiled(ambient_custody):
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
 
 
 @pytest.fixture
@@ -120,7 +120,7 @@ def run_profile(request):
 
 
 def _construct(family, compiled):
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    selected = compiled.get_level("L0_test")
     width, actions = selected.token_spec.total_dims, selected.action_metadata.total_actions
     print(f"CPU_ADAM family={family} dynamo_before_constructor={'torch._dynamo' in sys.modules}")
     common = dict(obs_dim=width, device=torch.device("cpu"), rng=None, service_clock_unit="vector_tick")

@@ -127,7 +127,7 @@ def test_variable_identity_preserves_profile_and_identifier_components(
     assert {(declaration.get("profile"), declaration["id"]) for declaration in declarations} <= discovered
     symbols = build_symbol_table(raw, raw.source_map)
     assert len(symbols.item_variables) == len([declaration for declaration in declarations if "profile" in declaration])
-    universe = UniverseCompiler().compile(pack, primary_level="L0_0_minimal", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     compiled_level = universe.get_level("L0_0_minimal")
     compiled_variables = {(None, variable.id) for variable in compiled_level.vfs_variables}
     assert universe.compiled_vfs_profiles is not None
@@ -351,12 +351,12 @@ def test_shared_document_preserves_each_wrapper_line(pack: Path) -> None:
 
 def test_clock_authority_mutation_changes_both_resolved_consumers(pack: Path) -> None:
     compiler = UniverseCompiler()
-    before = compiler.compile(pack, primary_level="L3_temporal_mechanics", use_cache=False)
+    before = compiler.compile(pack, use_cache=False)
     path = pack / "variables.yaml"
     profiles = yaml.safe_load(path.read_text())
     next(var for var in profiles["variables"]["declarations"] if var["id"] == "day_phase")["normalization"]["period"] = 30
     path.write_text(yaml.safe_dump(profiles, sort_keys=False))
-    after = compiler.compile(pack, primary_level="L3_temporal_mechanics", use_cache=False)
+    after = compiler.compile(pack, use_cache=False)
     level = after.get_level("L3_temporal_mechanics")
     clock = next(variable for variable in level.vfs_variables if variable.id == "day_phase")
     assert level.curriculum.curriculum.day_length == 30
@@ -370,4 +370,4 @@ def test_clock_authority_mutation_changes_both_resolved_consumers(pack: Path) ->
     shutil.rmtree(pack)
     restored = CompiledUniverse.from_dict(payload)
     assert restored.get_level("L3_temporal_mechanics").curriculum.curriculum.day_length == 30
-    assert restored.metadata.ticks_per_day == 30
+    assert restored.level_summary("L3_temporal_mechanics").ticks_per_day == 30

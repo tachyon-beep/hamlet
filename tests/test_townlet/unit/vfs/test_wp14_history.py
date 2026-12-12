@@ -71,8 +71,8 @@ def _pack(tmp_path: Path, declarations: list[dict], name: str = "pack") -> Path:
     return pack
 
 
-def _compile(pack: Path, level: str = LEVEL):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path):
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _env(universe, num_agents: int = 2, level: str = LEVEL):
@@ -478,7 +478,7 @@ def test_a_lag_read_is_not_a_dependency_but_a_same_instant_read_is(tmp_path: Pat
 
 
 def test_l5_time_since_last_sleep_counts_ticks_since_energy_last_rose() -> None:
-    universe = _compile(L5, level=L5_LEVEL)
+    universe = _compile(L5)
     assert universe.vfs_history_spec == {"vfs.energy": 1, "vfs.time_since_last_sleep": 1}
     env, step = _env(universe, level=L5_LEVEL)
     sleep = env.affordance_layout["SLEEP"]

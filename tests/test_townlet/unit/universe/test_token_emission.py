@@ -32,27 +32,25 @@ from townlet.universe.token_hashes import (
 from townlet.vfs.schema import NormalizationSpec, VariableDef
 
 _HEX64 = 64
+L1 = "L1_full_observability"
+EFFECTS = "L0_effects"
 
 
 @pytest.fixture(scope="module")
 def l1_universe() -> CompiledUniverse:
-    return UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level="L1_full_observability", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/default_curriculum"), use_cache=False)
 
 
 @pytest.fixture(scope="module")
 def effects_universe() -> CompiledUniverse:
-    return UniverseCompiler().compile(Path("configs/test/effects_smoke"), primary_level="L0_effects", use_cache=False)
-
-
-def _selected(universe: CompiledUniverse) -> CompiledUniverse.LevelMetadata:
-    return universe.get_level(universe.metadata.primary_level)
+    return UniverseCompiler().compile(Path("configs/test/effects_smoke"), use_cache=False)
 
 
 class TestL1TokenEmission:
     """Check the compiled L1 token layout, including the authored day_phase clock."""
 
     def test_census_matches_task6_worked_table(self, l1_universe):
-        assert _selected(l1_universe).token_spec.census == {
+        assert l1_universe.get_level(L1).token_spec.census == {
             "self": 1,
             "affordance": 14,
             "agent": 0,  # no shared-world declaration exists; never keyed on num_agents
@@ -65,22 +63,22 @@ class TestL1TokenEmission:
 
     def test_total_dims_is_task6_measurement(self, l1_universe):
         # Compact dynamic transport excludes immutable context and rank padding.
-        assert _selected(l1_universe).token_spec.census["variable_element"] == 9
-        assert _selected(l1_universe).token_spec.total_dims == 102
+        assert l1_universe.get_level(L1).token_spec.census["variable_element"] == 9
+        assert l1_universe.get_level(L1).token_spec.total_dims == 102
         # The fixed width derives from the census pinned above and the per-type payload
         # schemas; this is the ONE literal pin of the shipped width, so vocabulary drift is loud.
-        spec = _selected(l1_universe).token_spec
+        spec = l1_universe.get_level(L1).token_spec
         assert spec.fixed_total_dims == fixed_width_for(spec.census) == 749
 
     def test_all_roster_types_present_in_engine_order(self, l1_universe):
-        assert tuple(t.type_name for t in _selected(l1_universe).token_spec.types) == TOKEN_TYPE_ROSTER
+        assert tuple(t.type_name for t in l1_universe.get_level(L1).token_spec.types) == TOKEN_TYPE_ROSTER
 
     def test_variable_element_slots_bind_variable_declaration_order(self, l1_universe):
         """Former meters publish as variable_element rows in the variables' declaration order.
         This pins the row order a flat brain reads (it moved with token-2.0)."""
-        element_type = _selected(l1_universe).token_spec.get_type("variable_element")
+        element_type = l1_universe.get_level(L1).token_spec.get_type("variable_element")
         bound = [b.filler_ref for b in element_type.slot_bindings]
-        declared = [v.id for v in _selected(l1_universe).vfs_variables if v.exposed_to]
+        declared = [v.id for v in l1_universe.get_level(L1).vfs_variables if v.exposed_to]
         assert bound == declared
         assert bound == ["energy", "health", "satiation", "hygiene", "money", "fitness", "mood", "social", "day_phase"]
 
@@ -93,26 +91,26 @@ class TestL1TokenEmission:
     def test_affordance_slots_bind_metadata_count_not_positions(self, l1_universe):
         # Ruling 3: capacity = metadata.affordance_count; authored coordinates are
         # per-instance payload inputs (L1 lists 2 EAT positions vs count 14).
-        affordance_type = _selected(l1_universe).token_spec.get_type("affordance")
-        assert affordance_type.capacity == l1_universe.metadata.affordance_count == 14
-        assert [b.filler_ref for b in affordance_type.slot_bindings] == list(l1_universe.metadata.affordance_ids)
+        affordance_type = l1_universe.get_level(L1).token_spec.get_type("affordance")
+        assert affordance_type.capacity == l1_universe.level_summary(L1).affordance_count == 14
+        assert [b.filler_ref for b in affordance_type.slot_bindings] == list(l1_universe.level_summary(L1).affordance_ids)
 
     def test_dynamic_types_carry_dynamic_bindings(self):
-        items_universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
-        item_type = _selected(items_universe).token_spec.get_type("item")
+        items_universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), use_cache=False)
+        item_type = items_universe.get_level("L0_smoke").token_spec.get_type("item")
         assert item_type.slot_bindings
         assert all(b.filler_kind == "dynamic" for b in item_type.slot_bindings)
 
     def test_no_advisories_for_default_curriculum(self, l1_universe):
         # Empty effect catalog and no exposed variable-element declarations. Advisories
         # fire only when one token type exceeds MEAN_CENSUS_ADVISORY (64) rows.
-        assert _selected(l1_universe).token_advisories == ()
+        assert l1_universe.get_level(L1).token_advisories == ()
 
     def test_hashes_present_and_hex(self, l1_universe):
-        assert len(_selected(l1_universe).token_type_schema_hash) == _HEX64
-        assert len(_selected(l1_universe).layout_hash) == _HEX64
-        int(_selected(l1_universe).token_type_schema_hash, 16)
-        int(_selected(l1_universe).layout_hash, 16)
+        assert len(l1_universe.get_level(L1).token_type_schema_hash) == _HEX64
+        assert len(l1_universe.get_level(L1).layout_hash) == _HEX64
+        int(l1_universe.get_level(L1).token_type_schema_hash, 16)
+        int(l1_universe.get_level(L1).layout_hash, 16)
 
     def test_every_level_carries_token_spec(self, l1_universe):
         for name in l1_universe.available_levels:
@@ -135,10 +133,10 @@ class TestEffectCapacityFromDeclaredBudget:
     advisory is a REFUSAL since the cut."""
 
     def test_effects_smoke_capacity_comes_from_the_declared_budget(self, effects_universe):
-        assert _selected(effects_universe).token_spec.get_type("effect").capacity > 0
+        assert effects_universe.get_level(EFFECTS).token_spec.get_type("effect").capacity > 0
 
     def test_no_budget_advisory_survives(self, effects_universe):
-        assert not any("max_active_effects" in a for a in _selected(effects_universe).token_advisories)
+        assert not any("max_active_effects" in a for a in effects_universe.get_level(EFFECTS).token_advisories)
 
     def test_declaring_effects_without_a_budget_refuses(self, tmp_path):
         from townlet.config.effects_config import EffectsConfig
@@ -178,7 +176,7 @@ class TestEffectCapacityFromDeclaredBudget:
             )
 
     def test_empty_catalog_has_zero_effect_capacity(self, l1_universe):
-        assert _selected(l1_universe).token_spec.get_type("effect").capacity == 0
+        assert l1_universe.get_level(L1).token_spec.get_type("effect").capacity == 0
 
 
 class TestTransferContractAcrossPacks:
@@ -186,10 +184,10 @@ class TestTransferContractAcrossPacks:
         # The transfer contract hashes type SCHEMAS, not capacities: any two universes
         # compiled by this engine with the full roster share it (spec §1 first invariant —
         # entity variation goes into token count, never payload width).
-        assert _selected(l1_universe).token_type_schema_hash == _selected(effects_universe).token_type_schema_hash
+        assert l1_universe.get_level(L1).token_type_schema_hash == effects_universe.get_level(EFFECTS).token_type_schema_hash
 
     def test_layout_hash_is_universe_specific(self, l1_universe, effects_universe):
-        assert _selected(l1_universe).layout_hash != _selected(effects_universe).layout_hash
+        assert l1_universe.get_level(L1).layout_hash != effects_universe.get_level(EFFECTS).layout_hash
 
     def test_type_schema_is_cross_rank_while_compact_layout_is_rank_specific(self):
         authorities = (
@@ -197,10 +195,7 @@ class TestTransferContractAcrossPacks:
             (Path("configs/test/substrate_variants/cubic_partial"), "L2_partial_observability", 3),
             (Path("configs/aspatial_test"), "L0", 0),
         )
-        levels = tuple(
-            UniverseCompiler().compile(path, primary_level=level_name, use_cache=False).get_level(level_name)
-            for path, level_name, _rank in authorities
-        )
+        levels = tuple(UniverseCompiler().compile(path, use_cache=False).get_level(level_name) for path, level_name, _rank in authorities)
 
         assert tuple(level.token_spec.position_rank for level in levels) == tuple(rank for _path, _level, rank in authorities)
         assert len({level.token_type_schema_hash for level in levels}) == 1
@@ -317,10 +312,10 @@ class TestSerialization:
         cache_path = tmp_path / "u.msgpack"
         effects_universe.save_to_cache(cache_path)
         restored = CompiledUniverse.load_from_cache(cache_path)
-        assert _selected(restored).token_spec == _selected(effects_universe).token_spec
-        assert _selected(restored).token_type_schema_hash == _selected(effects_universe).token_type_schema_hash
-        assert _selected(restored).layout_hash == _selected(effects_universe).layout_hash
-        assert _selected(restored).token_advisories == _selected(effects_universe).token_advisories
+        assert restored.get_level(EFFECTS).token_spec == effects_universe.get_level(EFFECTS).token_spec
+        assert restored.get_level(EFFECTS).token_type_schema_hash == effects_universe.get_level(EFFECTS).token_type_schema_hash
+        assert restored.get_level(EFFECTS).layout_hash == effects_universe.get_level(EFFECTS).layout_hash
+        assert restored.get_level(EFFECTS).token_advisories == effects_universe.get_level(EFFECTS).token_advisories
         for name in effects_universe.available_levels:
             assert restored.get_level(name).token_spec == effects_universe.get_level(name).token_spec
 
@@ -328,8 +323,8 @@ class TestSerialization:
         cache_path = tmp_path / "u.msgpack"
         effects_universe.save_to_cache(cache_path)
         restored = CompiledUniverse.load_from_cache(cache_path)
-        assert compute_token_type_schema_hash(_selected(restored).token_spec) == _selected(restored).token_type_schema_hash
-        assert compute_token_layout_hash(_selected(restored).token_spec) == _selected(restored).layout_hash
+        assert compute_token_type_schema_hash(restored.get_level(EFFECTS).token_spec) == restored.get_level(EFFECTS).token_type_schema_hash
+        assert compute_token_layout_hash(restored.get_level(EFFECTS).token_spec) == restored.get_level(EFFECTS).layout_hash
 
     def test_stale_previous_token_artifact_refuses(self, effects_universe, tmp_path):
         payload = effects_universe.to_dict()
@@ -343,18 +338,15 @@ class TestSerialization:
 
     def test_missing_level_token_block_refuses(self, effects_universe):
         payload = effects_universe.to_dict()
-        primary_level = effects_universe.metadata.primary_level
-        payload["all_levels"][primary_level].pop("token_spec")
-        with pytest.raises(ValueError, match=f"missing required field 'all_levels.{primary_level}.token_spec'"):
+        payload["all_levels"][EFFECTS].pop("token_spec")
+        with pytest.raises(ValueError, match=f"missing required field 'all_levels.{EFFECTS}.token_spec'"):
             CompiledUniverse.from_dict(payload)
 
     def test_tampered_payload_schema_refuses(self, effects_universe):
         # The artifact is self-describing: a cache whose payload features disagree with
         # the running engine's schema refuses on load (spec §1 fixed-width invariant).
         payload = effects_universe.to_dict()
-        payload["all_levels"][effects_universe.metadata.primary_level]["token_spec"]["types"][1]["payload_features"] = [
-            "not_the_engine_schema"
-        ]
+        payload["all_levels"][EFFECTS]["token_spec"]["types"][1]["payload_features"] = ["not_the_engine_schema"]
         with pytest.raises(ValueError, match="does not match the engine constant"):
             CompiledUniverse.from_dict(payload)
 
@@ -541,7 +533,7 @@ class TestMeanCensusAdvisoryWiring:
         from townlet.universe.source_map import SourceMap
 
         return ObservationCompiler().build_token_spec(
-            l1_universe.get_level(l1_universe.metadata.primary_level).substrate,
+            l1_universe.get_level(L1).substrate,
             AffordancesV2Config(version="1.0", traits={}, affordances=[]),
             None,
             None,
@@ -568,7 +560,7 @@ class TestMeanCensusAdvisoryWiring:
 
     def test_non_token_set_brain_never_census_advises(self, l1_universe):
         # L1's own brain is feedforward; even a 65-variable census must not advise.
-        spec, advisories, _degradations = self._build(l1_universe, self._wide_variables(65), l1_universe.brain)
+        spec, advisories, _degradations = self._build(l1_universe, self._wide_variables(65), l1_universe.get_level(L1).brain)
         assert spec.census["variable_element"] == 65
         assert advisories == ()
 
@@ -580,6 +572,8 @@ class TestInspectCensus:
         artifact = tmp_path / "universe.msgpack"
         effects_universe.save_to_cache(artifact)
         assert main(["inspect", str(artifact)]) == 0
+        assert "Token census:" not in capsys.readouterr().out  # the pack view is one row per level
+        assert main(["inspect", str(artifact), "--level", EFFECTS]) == 0
         out = capsys.readouterr().out
         assert "Token census:" in out
         assert "affordance" in out
@@ -597,10 +591,10 @@ class TestInspectCensus:
 
         artifact = tmp_path / "universe.msgpack"
         effects_universe.save_to_cache(artifact)
-        assert main(["inspect", str(artifact), "--format", "json"]) == 0
+        assert main(["inspect", str(artifact), "--level", EFFECTS, "--format", "json"]) == 0
         payload = json.loads(capsys.readouterr().out)
-        assert payload["token_census"] == _selected(effects_universe).token_spec.census
-        assert payload["token_compact_total_dims"] == _selected(effects_universe).token_spec.total_dims
-        assert payload["token_fixed_boundary_total_dims"] == _selected(effects_universe).token_spec.fixed_total_dims
-        assert payload["token_type_schema_hash"] == _selected(effects_universe).token_type_schema_hash
-        assert payload["layout_hash"] == _selected(effects_universe).layout_hash
+        assert payload["token_census"] == effects_universe.get_level(EFFECTS).token_spec.census
+        assert payload["token_compact_total_dims"] == effects_universe.get_level(EFFECTS).token_spec.total_dims
+        assert payload["token_fixed_boundary_total_dims"] == effects_universe.get_level(EFFECTS).token_spec.fixed_total_dims
+        assert payload["token_type_schema_hash"] == effects_universe.get_level(EFFECTS).token_type_schema_hash
+        assert payload["layout_hash"] == effects_universe.get_level(EFFECTS).layout_hash

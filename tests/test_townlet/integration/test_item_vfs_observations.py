@@ -103,7 +103,7 @@ def test_spawn_and_pickup_helper_is_robust_to_colocated_items():
     config_dir = Path("configs/test/items_smoke")
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     env = create_world_environment(compiled, level="L0_smoke", worlds=("item-world",), device="cpu")
 
@@ -145,7 +145,7 @@ def test_exposed_item_variable_publishes_through_the_item_arena():
     (held) exclusive item keeps its row: the item batch is every live item of the world,
     ground and held (hamlet-4b931faaf4, closed by the per-world items change).
     """
-    universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), use_cache=False)
     env = create_world_environment(universe, level="L0_smoke", worlds=("item-world",), device="cpu")
     start_manual_episode(env)
     layout = env.token_spec.compact_layout().get_type("variable_element")
@@ -221,13 +221,13 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
     training = yaml.safe_load(training_path.read_text())
     training["run"]["identity"]["worlds"] = 2
     training_path.write_text(yaml.safe_dump(training))
-    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     if cached:
         artifact = tmp_path / "items.msgpack"
         universe.save_to_cache(artifact)
         universe = CompiledUniverse.load_from_cache(artifact)
     assert universe.get_level("L0_smoke").items_appearance is None
-    parent = build_compiled_parent(universe, ("item-world", "empty-world"))
+    parent = build_compiled_parent(universe, ("item-world", "empty-world"), level_name="L0_smoke")
     env = parent.env
     layout = env.token_spec.compact_layout().get_type("variable_element")
     value_lane = layout.dynamic_features.index("value_0")

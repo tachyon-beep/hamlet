@@ -100,13 +100,13 @@ FACTS = (
 )
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
-def _stamped(universe: CompiledUniverse) -> dict[str, object]:
+def _stamped(universe: CompiledUniverse, level: str) -> dict[str, object]:
     checkpoint: dict[str, object] = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, level)
     return checkpoint
 
 
@@ -114,41 +114,41 @@ def _stamped(universe: CompiledUniverse) -> dict[str, object]:
 def test_a_moved_meter_fact_refuses_resume_naming_its_holder(tmp_path: Path, fact: MovedFact) -> None:
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled", "*.msgpack"))
-    before = _stamped(_compile(pack, fact.level))
+    before = _stamped(_compile(pack), fact.level)
 
     path = pack / fact.file
     text = path.read_text()
     assert text.count(fact.old) == 1, f"{fact.file} no longer contains {fact.old!r} once; re-derive the edit"
     path.write_text(text.replace(fact.old, fact.new))
-    universe = _compile(pack, fact.level)
-    after = _stamped(universe)
+    universe = _compile(pack)
+    after = _stamped(universe, fact.level)
 
     moved = {key for key in before if before[key] != after.get(key)}
     assert fact.holder in moved
     with pytest.raises(ValueError, match="mismatch"):
-        assert_checkpoint_identity(before, universe)
+        assert_checkpoint_identity(before, universe, fact.level)
 
     aligned = dict(before)
     for key in moved - {fact.holder}:
         aligned[key] = after[key]
     with pytest.raises(ValueError, match=f"Checkpoint {fact.holder} mismatch"):
-        assert_checkpoint_identity(aligned, universe)
+        assert_checkpoint_identity(aligned, universe, fact.level)
 
 
 def test_a_changed_critical_threshold_still_resumes(tmp_path: Path) -> None:
     """The viewer's critical cue is observer-only: changing it moves no stamp, and resume accepts."""
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled", "*.msgpack"))
-    before = _stamped(_compile(pack, L1))
+    before = _stamped(_compile(pack), L1)
 
     path = pack / "presentation.yaml"
     text = path.read_text()
     old = "      critical_below: 0.2\n"
     assert text.count(old) == 2, "presentation.yaml no longer marks two meters critical below 0.2; re-derive the edit"
     path.write_text(text.replace(old, "      critical_below: 0.35\n"))
-    universe = _compile(pack, L1)
+    universe = _compile(pack)
     assert universe.presentation is not None
     assert universe.presentation.meters["energy"].critical_below == 0.35
 
-    assert _stamped(universe) == before
-    assert_checkpoint_identity(before, universe)
+    assert _stamped(universe, L1) == before
+    assert_checkpoint_identity(before, universe, L1)

@@ -370,10 +370,12 @@ class TestRuntimeIdentity:
         network = SimpleNamespace(parameters=lambda: iter([SimpleNamespace(numel=lambda: 7), SimpleNamespace(numel=lambda: 11)]))
         runner = SimpleNamespace(
             population=SimpleNamespace(q_network=network),
-            compiled=SimpleNamespace(brain_hash="brain", pack_brain_hash="pack-brain"),
+            # The universe carries no brain stamp of its own: each level carries its brain_hash.
+            compiled=SimpleNamespace(pack_brain_hash="pack-brain"),
             level_name=regression.LEVEL,
         )
         runner.compiled.get_level = lambda _level: SimpleNamespace(
+            brain_hash="brain",
             token_type_schema_hash="token-schema",
             layout_hash="token-layout",
             observation_schema_hash="observation-schema",
@@ -841,9 +843,7 @@ class TestCommittedTemplates:
         diff, learner = regression.install_templates(pack, template, architecture)
         assert "levels/L2_partial_observability/brain.yaml" in diff
         assert (learner is not None) == (architecture == "token_recurrent")
-        level = (
-            UniverseCompiler().compile(pack, primary_level=regression.LEVEL, use_cache=False, write_cache=False).get_level(regression.LEVEL)
-        )
+        level = UniverseCompiler().compile(pack, use_cache=False, write_cache=False).get_level(regression.LEVEL)
         assert level.brain.encoder.type == "token_set"
         assert (level.brain.memory.type == "lstm") == (architecture == "token_recurrent")
         if architecture == "token_recurrent":
@@ -862,9 +862,7 @@ class TestCommittedTemplates:
         pack = tmp_path / "pack"
         shutil.copytree(regression.PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
         regression.install_templates(pack, template, architecture)
-        level = (
-            UniverseCompiler().compile(pack, primary_level=regression.LEVEL, use_cache=False, write_cache=False).get_level(regression.LEVEL)
-        )
+        level = UniverseCompiler().compile(pack, use_cache=False, write_cache=False).get_level(regression.LEVEL)
         assert level.brain.encoder.slot_identity == "learned"
         assert level.binding_degradations == ()
 

@@ -2,7 +2,7 @@
 
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
@@ -39,7 +39,7 @@ def _compile(tmp_path, declarations):
     (directory / "variables.yaml").write_text(
         yaml.safe_dump(keep_pack_meters(directory, {"variables": _config(declarations).model_dump(mode="json")}))
     )
-    return UniverseCompiler().compile(directory, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    return UniverseCompiler().compile(directory, use_cache=False)
 
 
 def test_expression_variables_are_marked_without_auxiliary_inputs(tmp_path):

@@ -16,7 +16,7 @@ from townlet.universe.compiler import UniverseCompiler
 
 @pytest.fixture(scope="module")
 def compiled():
-    return UniverseCompiler().compile(Path("configs/test/model_config"), primary_level="L0_test")
+    return UniverseCompiler().compile(Path("configs/test/model_config"))
 
 
 def state(env):
@@ -57,7 +57,7 @@ def calibrated(tmp_path_factory):
     copytree(Path("configs/test/model_config"), pack, ignore=ignore_patterns(".compiled"))
     # The pack's energy recovers nothing; drain it by 0.1 a tick.
     set_meter_tick_rates(pack / "levels/L0_test", "energy", passive=0.1, natural=0.0)
-    return UniverseCompiler().compile(pack, primary_level="L0_test")
+    return UniverseCompiler().compile(pack)
 
 
 @pytest.mark.parametrize("ids", [("A", "B"), ("B", "A")])
@@ -119,7 +119,7 @@ def test_viewer_passive_dynamics_across_substrates(compiled, tmp_path, substrate
     copytree(Path("configs/test/action_space") / substrate, pack, ignore=ignore_patterns(".compiled"))
     # The pack's energy recovers nothing; drain it by 0.1 a tick.
     set_meter_tick_rates(pack / "levels/L0", "energy", passive=0.1, natural=0.0)
-    universe = UniverseCompiler().compile(pack, primary_level="L0")
+    universe = UniverseCompiler().compile(pack)
     basis = make_parent(compiled).env
     kwargs = dict(
         universe=universe,

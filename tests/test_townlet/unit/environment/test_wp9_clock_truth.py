@@ -15,7 +15,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
@@ -54,7 +54,7 @@ def _wait(env) -> torch.Tensor:
 
 @pytest.fixture
 def l3_env():
-    universe = UniverseCompiler().compile(REPO / "configs" / "default_curriculum", primary_level=L3)
+    universe = UniverseCompiler().compile(REPO / "configs" / "default_curriculum")
     return start_vector_action_episode(universe, level=L3, worlds=("clock",))
 
 
@@ -156,11 +156,11 @@ def expression_env(tmp_path):
         }
     }
     (config_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(config_dir, variables)))
-    path = config_dir / "levels" / PRIMARY_LEVEL_NAME / "run.yaml"
+    path = config_dir / "levels" / TEST_LEVEL_NAME / "run.yaml"
     data = yaml.safe_load(path.read_text())
     data["run"]["identity"]["worlds"] = 2
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    parent = build_authored_parent(config_dir, ("expression-0", "expression-1"), level_name=PRIMARY_LEVEL_NAME)
+    parent = build_authored_parent(config_dir, ("expression-0", "expression-1"), level_name=TEST_LEVEL_NAME)
     parent.enter()
     return parent
 

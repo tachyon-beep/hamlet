@@ -130,7 +130,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
     ]
     variables = terminal_pack.variables.model_copy(update={"declarations": [*terminal_pack.variables.declarations, *new_variables]})
     raw = replace(terminal_pack, levels={_LEVEL: level}, family_values={**terminal_pack.family_values, "variables": variables})
-    sites = resolve_expressions(raw, raw.source_map, _LEVEL).levels[_LEVEL]
+    sites = resolve_expressions(raw, raw.source_map).levels[_LEVEL]
     progress = torch.tensor([-0.25, 1.25, 2.125])[:worlds]
     fuel = torch.tensor([4.0, 0.5, 2.0])[:worlds]
 

@@ -98,7 +98,7 @@ def _pack(tmp_path: Path, declarations: list[dict], *, rules: list[dict] | None 
 
 
 def _compile(pack: Path):
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refusal(pack: Path) -> str:

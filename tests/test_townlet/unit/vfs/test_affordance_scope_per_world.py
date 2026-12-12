@@ -127,7 +127,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory):
         ],
     }
     append_rules(pack, [rule])
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _action(env, name: str) -> int:
@@ -179,7 +179,7 @@ def test_world0s_claim_and_wear_leave_every_other_world_bitwise_identical(univer
         for key in a:
             assert torch.equal(a[key][1:], b[key][1:]), f"step {step}: {key} moved in worlds 1..{N - 1}"
 
-    sleep = universe.metadata.affordance_id_to_index["SLEEP"]
+    sleep = universe.level_summary(LEVEL).affordance_id_to_index["SLEEP"]
     occupied = active[-1]["occupied_by"]
     assert occupied.shape == (N, 4)
     assert occupied[0, sleep] == 0.0 and bool((occupied[1:] == -1.0).all())

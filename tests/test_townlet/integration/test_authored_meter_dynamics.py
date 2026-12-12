@@ -51,7 +51,7 @@ def _drop_out_of_fuel(level: Path) -> None:
 
 
 def _start(pack: Path):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
     return start_named_action_episode(universe, level=LEVEL, worlds=WORLDS)
 
 

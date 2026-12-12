@@ -93,8 +93,9 @@ async def test_both_checkpoint_consumers_call_the_shared_identity_guard(complete
                 assert await server._check_and_load_checkpoint()
                 universe = server.compiled_universe
             guard.assert_called_once()
-            checkpoint, compiled = guard.call_args.args
+            checkpoint, compiled, level_name = guard.call_args.args
             assert checkpoint["checkpoint_boundary"]["next_episode"] == 7 and compiled is universe
+            assert level_name == LEVEL
             assert not guard.call_args.kwargs
     await server.shutdown()
 

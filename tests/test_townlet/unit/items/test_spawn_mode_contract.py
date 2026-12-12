@@ -157,7 +157,7 @@ def test_a_second_rule_for_one_item_type_refuses_naming_both_locations(tmp_path:
     assert len(apple_lines) == 2
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     message = str(caught.value)
     assert "DECLARATION_COLLISION" in message and "'apple'" in message, message

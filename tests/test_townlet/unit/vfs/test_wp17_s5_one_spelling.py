@@ -152,8 +152,8 @@ def _pack(
     return pack
 
 
-def _compile(pack: Path, level: str = LEVEL) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _episode(universe: CompiledUniverse, level: str = LEVEL):
@@ -170,7 +170,7 @@ def _meter(env: VectorizedHamletEnv, name: str) -> list:
 
 def _refused(pack: Path, *needles: str, level: str = LEVEL) -> str:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     message = str(caught.value)
     for needle in needles:
         assert needle in message, message
@@ -428,7 +428,7 @@ def test_item_hook_canonical_spellings_write_the_item_and_the_agent(tmp_path: Pa
             {"modify": "has_food", "value": "true"},
         ],
     )
-    universe = _compile(pack, ITEMS_LEVEL)
+    universe = _compile(pack)
     env, _ = _episode(universe, ITEMS_LEVEL)
     compiled = next(item for item in env.item_manager.compiled_item_types if item.id == "medkit")
     registry = env.vfs_registry
@@ -505,7 +505,7 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
     from townlet.universe.declarations import DeclarationStore
     from townlet.universe.raw_configs_v21 import RawConfigsV21
 
-    universe = _compile(ITEMS, ITEMS_LEVEL)
+    universe = _compile(ITEMS)
     raw = RawConfigsV21.from_declarations(DeclarationStore.discover(ITEMS))
     compiled = (
         EffectsCompiler()
@@ -533,7 +533,7 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
 def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_path: Path) -> None:
     """The F6 class for command pipelines: each spelling of an item-bound effect's schema reads through the real
     executor context over the environment's registry; an old spelling is served by neither side."""
-    universe = _compile(ITEMS, ITEMS_LEVEL)
+    universe = _compile(ITEMS)
     env, _ = _episode(universe, ITEMS_LEVEL)
     registry = env.vfs_registry
     row = next(index for index, profile in registry.item_vfs_index_to_profile.items() if profile == "medical")
@@ -560,7 +560,7 @@ def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_p
 
 
 def test_spawn_predicate_canonical_spelling_compiles_and_old_refuses(tmp_path: Path) -> None:
-    universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and energy >= 0.0"), ITEMS_LEVEL)
+    universe = _compile(_items_pack(tmp_path, [], spawn_when="tick >= 0.0 and energy >= 0.0"))
     rule = universe.get_level(ITEMS_LEVEL).spawn_program.items[0]
     env, _ = _episode(universe, ITEMS_LEVEL)
     context = SpawnPredicateReads.context(frame=Frame(env.num_agents, ()), registry=env.vfs_registry, device=torch.device("cpu"))
@@ -583,7 +583,7 @@ def test_spawn_predicate_inlines_a_pure_tick_lifetime_expression(tmp_path: Path)
         spawn_when="ready",
         declarations=[_decl("ready", scope="global", type="bool", lifetime="tick", expression="tick >= 0.0")],
     )
-    rule = _compile(pack, ITEMS_LEVEL).get_level(ITEMS_LEVEL).spawn_program.items[0]
+    rule = _compile(pack).get_level(ITEMS_LEVEL).spawn_program.items[0]
     assert read_paths(rule.when_ast) == {"tick"}  # `ready` is substituted by its expression
 
 
@@ -603,7 +603,7 @@ def test_command_pipeline_inlines_pure_expressions_and_refuses_context_bound_tic
         [{"modify": "health", "value": "boost"}],
         declarations=[_decl("boost", lifetime="tick", expression="energy * 0.5")],
     )
-    universe = _compile(pack, ITEMS_LEVEL)
+    universe = _compile(pack)
     env, _ = _episode(universe, ITEMS_LEVEL)
     compiled = next(item for item in env.item_manager.compiled_item_types if item.id == "medkit")
     assert read_paths(compiled.compiled_on_use[0].value_ast) == {"energy"}  # inlined, not a reset literal
@@ -626,8 +626,8 @@ def test_cached_artifact_inlines_exactly_as_the_fresh_compile(tmp_path: Path) ->
             _decl("ready", type="bool", scope="global", lifetime="tick", expression="tick >= 0.0"),
         ],
     )
-    fresh = UniverseCompiler().compile(pack, primary_level=ITEMS_LEVEL, use_cache=True)
-    cached = UniverseCompiler().compile(pack, primary_level=ITEMS_LEVEL, use_cache=True)
+    fresh = UniverseCompiler().compile(pack, use_cache=True)
+    cached = UniverseCompiler().compile(pack, use_cache=True)
     fresh_rule = fresh.get_level(ITEMS_LEVEL).spawn_program.items[0]
     cached_rule = cached.get_level(ITEMS_LEVEL).spawn_program.items[0]
     assert fresh_rule.when_ast == cached_rule.when_ast
@@ -715,7 +715,7 @@ def test_profile_cycle_refusal_is_the_same_under_every_hash_seed() -> None:
         "from pathlib import Path\n"
         "from townlet.universe.compiler import UniverseCompiler\n"
         "try:\n"
-        "    UniverseCompiler().compile(Path('configs/test/vfs_circular_dependency'), primary_level='L0_circular', use_cache=False)\n"
+        "    UniverseCompiler().compile(Path('configs/test/vfs_circular_dependency'), use_cache=False)\n"
         "except Exception as error:\n"
         "    print(str(error))\n"
     )

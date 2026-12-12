@@ -49,6 +49,7 @@ from townlet.universe.dto import (
     ActionMetadata,
     ActionSpaceMetadata,
     AffordanceMetadata,
+    LevelSummary,
     RuntimeAction,
     RuntimeActionSpace,
     UniverseMetadata,
@@ -250,7 +251,10 @@ from townlet.world.expression.checked import Expr, Origin
 # 1.91 stores each level's token traits (the traits each published token carries, per type).
 # 1.92 adds the agent reductions: the global-expression and transition-rule read contexts carry the
 # agent-roster requirement, which a stored read context records.
-COMPILED_SCHEMA_VERSION = "1.92"
+# 1.93 drops the primary level: one content-addressed artifact per pack. `metadata` keeps only
+# pack-scope facts and provenance (a level's shape is `level_summary(name)`, never serialized),
+# and the pack-scope brain stamps `brain_hash` and `authored_brain_hash` are gone.
+COMPILED_SCHEMA_VERSION = "1.93"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",
@@ -261,7 +265,6 @@ _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "vfs_evaluation_marks",
     "experiment_dir",
     "all_levels",
-    "authored_brain_hash",
 )
 """Every top-level key ``to_dict`` writes. A payload with a key outside this set is a foreign or stale artifact."""
 
@@ -321,8 +324,8 @@ class CompiledVFSProfiles:
 class CompiledUniverse:
     """Compiled universe representation with multi-level support."""
 
-    # Public summary of the selected level. The complete compiled products live only
-    # in `all_levels[metadata.primary_level]`.
+    # Pack-scope facts and provenance. Every per-level product lives only in `all_levels`;
+    # a level's public shape is `level_summary(name)`.
     metadata: UniverseMetadata
 
     family_values: FamilyValues
@@ -363,7 +366,6 @@ class CompiledUniverse:
 
     # Provenance
     experiment_dir: Path | None = None
-    brain_hash = FamilyHash("brain_hash")
     pack_brain_hash = FamilyHash("pack_brain_hash")
     experiment_hash = FamilyHash("experiment_hash")
     stratum_hash = FamilyHash("stratum_hash")
@@ -372,10 +374,6 @@ class CompiledUniverse:
     items_hash = FamilyHash("items_hash")
     variables_hash = FamilyHash("variables_hash")
     effects_hash = FamilyHash("effects_hash")
-
-    @property
-    def brain(self) -> BrainConfig:
-        return self.get_level(self.metadata.primary_level).brain
 
     def resume_family_hashes_for_level(self, level_name: str) -> FamilyHashes:
         """Select the registered resume families, not launch settings."""
@@ -390,17 +388,6 @@ class CompiledUniverse:
     def resume_hash_for_level(self, level_name: str) -> str:
         """Bind the native world to the registered resume families."""
         return resume_gate_hash(self.resume_family_hashes_for_level(level_name))
-
-    @property
-    def authored_brain_hash(self) -> str:
-        digest = self.brain_hash
-        assert digest is not None
-        return digest
-
-    @property
-    def brain_forked(self) -> bool:
-        """True when the compiled level's effective brain diverges from the pack baseline."""
-        return self.pack_brain_hash is not None and self.pack_brain_hash != self.brain_hash
 
     @dataclass(frozen=True)
     class LevelMetadata:
@@ -458,6 +445,7 @@ class CompiledUniverse:
         run_hash = FamilyHash("run_hash")
         evaluation_hash = FamilyHash("evaluation_hash")
         items_appearance_hash = FamilyHash("items_appearance_hash")
+        brain_hash = FamilyHash("brain_hash")
         token_advisories: tuple[str, ...]
         binding_degradations: tuple[BindingDegradation, ...]
         #: Per token type, the declared thing each slot (static types) or catalog entry stands for.
@@ -466,8 +454,6 @@ class CompiledUniverse:
     def __post_init__(self) -> None:
         if not self.all_levels:
             raise ValueError("all_levels must be a non-empty dict of LevelMetadata")
-        if self.metadata.primary_level not in self.all_levels:
-            raise ValueError(f"primary_level {self.metadata.primary_level!r} is absent from all_levels")
         self._validate_level_names()
         self._validate_export_stamps()
 
@@ -482,12 +468,11 @@ class CompiledUniverse:
         The loader independently checks *all* family stamps with its complete checked
         expression tables. Export and clone need not parse declarations again.
         """
-        primary = self.metadata.primary_level
         pack_stamps: FamilyHashes = {}
         for family in scoped_families(False):
             if family.verify_on_export:
                 field = family.hash_field(False)
-                pack_stamps[field] = family.hash(self.family_values[family.key], HashContext({}, {}, primary, None), level=False)
+                pack_stamps[field] = family.hash(self.family_values[family.key], HashContext({}, {}, None, None), level=False)
         for name, level in self.all_levels.items():
             expected: FamilyHashes = {}
             for family in scoped_families(True):
@@ -500,8 +485,6 @@ class CompiledUniverse:
                     pack_field = family.hash_field(False)
                     if family.key not in level.replacements and digest != pack_stamps[pack_field]:
                         raise ValueError(f"Compiled universe level {name!r} inherited {family.key} disagrees with {pack_field}")
-                    if name == primary:
-                        pack_stamps[field] = digest
             _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
         _require_hashes(self.family_hashes, pack_stamps, prefix="")
 
@@ -523,12 +506,10 @@ class CompiledUniverse:
             raise ValueError(f"Level '{level_name}' not found. Available: {list(self.all_levels.keys())}")
         return self.all_levels[level_name]
 
-    def metadata_for_level(self, level_name: str) -> UniverseMetadata:
-        """Return public metadata aligned to the requested level."""
+    def level_summary(self, level_name: str) -> LevelSummary:
+        """The public shape of one level, derived from its compiled products."""
         level = self.get_level(level_name)
-        affordance_ids = tuple(affordance.id for affordance in level.affordance_metadata.affordances)
-        affordance_id_to_index = {affordance.id: idx for idx, affordance in enumerate(level.affordance_metadata.affordances)}
-
+        affordances = level.affordance_metadata.affordances
         ticks_per_day = 0
         if self.stratum.stratum.temporal_support == "enabled" and level.curriculum.curriculum.active_temporal:
             day_length = level.curriculum.curriculum.day_length
@@ -537,22 +518,14 @@ class CompiledUniverse:
                     "curriculum.day_length is required when temporal support is enabled and active_temporal=true. " f"Level: {level_name}"
                 )
             ticks_per_day = day_length
-
-        return replace(
-            self.metadata,
-            # primary_level MUST be re-projected with the rest. This method realigns
-            # eight fields onto the requested level; leaving the ninth pointing at
-            # the level the universe was COMPILED at makes the returned object
-            # internally inconsistent, and primary_level is the one field that is
-            # not recoverable from any other — L0_5_dual_resource and
-            # L1_full_observability are identical on every hash a checkpoint stamps.
-            primary_level=level_name,
-            grid_cells=level.substrate.get_capacity(),
-            affordance_count=len(affordance_ids),
-            affordance_ids=affordance_ids,
-            affordance_id_to_index=affordance_id_to_index,
+        return LevelSummary(
+            level_name=level_name,
+            affordance_count=len(affordances),
+            affordance_ids=tuple(affordance.id for affordance in affordances),
+            affordance_id_to_index={affordance.id: index for index, affordance in enumerate(affordances)},
             action_count=level.action_metadata.total_actions,
             observation_dim=level.token_spec.total_dims,
+            grid_cells=level.substrate.get_capacity(),
             ticks_per_day=ticks_per_day,
         )
 
@@ -580,7 +553,6 @@ class CompiledUniverse:
             "compiled_schema_version": COMPILED_SCHEMA_VERSION,
             "metadata": _dataclass_to_plain(self.metadata),
             **encode_families(self.family_values, self.family_hashes, frozenset(), level=False),
-            "authored_brain_hash": self.authored_brain_hash,
             "compiled_vfs_profiles": (
                 _serialize_vfs_profiles(self.compiled_vfs_profiles) if self.compiled_vfs_profiles is not None else None
             ),
@@ -627,6 +599,7 @@ class CompiledUniverse:
         from townlet.universe.compilers.actions import ActionCompiler
         from townlet.universe.compilers.artifact import (
             bind_stored_expressions,
+            pack_registry_variables,
             rebuild_profiles,
             recheck_declarations,
             require_product,
@@ -646,9 +619,7 @@ class CompiledUniverse:
 
         pack_values, stored_pack_hashes, _ = decode_families(payload, "compiled universe", level=False)
         stored_metadata = _required_mapping(payload, "metadata")
-        primary_name = _required_field(stored_metadata, "metadata.primary_level")
-        if not isinstance(primary_name, str):
-            raise ValueError("Compiled universe cache field 'metadata.primary_level' must be a level name")
+        _require_exact_keys(stored_metadata, {member.name for member in fields(UniverseMetadata)}, field_name="metadata")
         experiment_dir = _experiment_dir(_required_field(payload, "experiment_dir"))
         raw_levels = _required_mapping(payload, "all_levels")
         level_families = {}
@@ -692,8 +663,8 @@ class CompiledUniverse:
         )
         stratum = declarations.stratum.stratum
         substrates = {name: SubstrateFactory.build(stratum.substrate, level.arena) for name, level in levels.items()}
-        checked = recheck_declarations(declarations, primary_name, substrates)
-        compiled_vfs_profiles = rebuild_profiles(declarations, primary_name, checked.sites)
+        checked = recheck_declarations(declarations, substrates)
+        compiled_vfs_profiles = rebuild_profiles(declarations, checked.sites)
         expression_profiles = (compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
         require_product(
             payload["compiled_vfs_profiles"], _serialize_vfs_profiles(compiled_vfs_profiles), field_name="compiled_vfs_profiles"
@@ -888,24 +859,18 @@ class CompiledUniverse:
                 identity_keys=level_identity_keys,
             )
 
-        primary = all_levels[primary_name]
-        universe_summary = MetadataCompiler.derive_universe_summary(declarations, primary, experiment_dir=declarations.experiment_dir)
+        try:
+            universe_summary = MetadataCompiler.derive_universe_summary(
+                declarations, all_levels, experiment_dir=declarations.experiment_dir
+            )
+        except CompilationError as exc:
+            raise ValueError(str(exc)) from exc
         universe_summary["schema_version"] = SCHEMA_VERSION
         for field, value in universe_summary.items():
             field_name = f"metadata.{field}"
-            stored = _required_field(stored_metadata, field_name)
-            try:
-                require_product(stored, _dataclass_to_plain(value), field_name=field_name)
-            except ValueError as exc:
-                if field == "grid_cells" and primary.arena is not None:
-                    raise ValueError(f"{exc}. Expected capacity {value} comes from 'all_levels.{primary_name}.arena'") from exc
-                raise
+            require_product(_required_field(stored_metadata, field_name), _dataclass_to_plain(value), field_name=field_name)
         metadata = UniverseMetadata(**{**stored_metadata, **universe_summary})
-        computed_pack_hashes = pack_hashes(
-            pack_values,
-            primary.family_hashes,
-            HashContext(checked.sites, checked.levels[primary_name], primary_name, None),
-        )
+        computed_pack_hashes = pack_hashes(pack_values, HashContext(checked.sites, checked.pack_operands, None, None))
         _require_hashes(stored_pack_hashes, computed_pack_hashes, prefix="")
         compiled = CompiledUniverse(
             metadata=metadata,
@@ -921,15 +886,12 @@ class CompiledUniverse:
             all_levels=all_levels,
         )
         _validate_compiled_product_hashes(compiled)
-        # Validate transport types before comparing with the independently resolved run.
-        if _required_field(payload, "authored_brain_hash") != compiled.authored_brain_hash:
-            raise ValueError("authored_brain_hash disagrees with the selected brain")
         return replace(
             compiled,
             compiled_effect_catalog=effects_compiler.lower_catalog(
                 effect_metadata,
                 effects_compiler.build_symbols(
-                    variables=primary.vfs_variables,
+                    variables=pack_registry_variables(declarations),
                     compiled_vfs_profiles=compiled_vfs_profiles,
                     expressions=sources,
                     time_enabled=time_enabled,
@@ -1097,10 +1059,8 @@ def _verify_token_spec(level_name: str, stored: TokenSpec, rebuilt: TokenSpec) -
 
 
 def _validate_compiled_product_hashes(compiled: CompiledUniverse) -> None:
-    selected = compiled.get_level(compiled.metadata.primary_level)
     profiles = compiled.compiled_vfs_profiles
     assert profiles is not None and profiles.item_profiles is not None
-    variable_hash = compute_variable_schema_hash(selected.vfs_variables, profiles.item_profiles)
     expression_hash = compute_expression_schema_hash(global_profile=profiles.global_profile, agent_profile=profiles.agent_profile)
     for level_name, level in compiled.all_levels.items():
         if level.substrate.position_dim != compiled.metadata.position_dim:
@@ -1112,7 +1072,7 @@ def _validate_compiled_product_hashes(compiled: CompiledUniverse) -> None:
         computed_hashes = {
             "action_schema_hash": compute_action_schema_hash(level.runtime_action_space.actions, level.level_expressions),
             "transition_graph_hash": identity(level.transition_schedule),
-            "variable_schema_hash": variable_hash,
+            "variable_schema_hash": compute_variable_schema_hash(level.vfs_variables, profiles.item_profiles),
             "token_type_schema_hash": compute_token_type_schema_hash(level.token_spec),
             "layout_hash": compute_token_layout_hash(level.token_spec),
             "observation_schema_hash": compute_observation_schema_hash(level.token_spec),

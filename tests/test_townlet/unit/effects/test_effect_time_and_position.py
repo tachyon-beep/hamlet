@@ -68,7 +68,7 @@ def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
 
 
 def _env(pack: Path, num_agents: int):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"effect-world-{i}" for i in range(num_agents)))
 
 
@@ -156,7 +156,7 @@ def test_history_functions_refuse_at_compile_in_an_effect(tmp_path: Path, expres
     pack = _pack(tmp_path, _effect("hist", scope="agent", on_tick=[{"modify": "health", "value": expression}]))
 
     with pytest.raises(CompilationError, match="which an effect pipeline does not carry"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_history_refusal_reaches_nested_expressions_and_bodies() -> None:

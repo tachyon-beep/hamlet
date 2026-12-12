@@ -55,7 +55,7 @@ def _pack_with(tmp_path: Path, declarations: list[dict]) -> Path:
 
 
 def _episode(pack: Path):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     return universe, env, step
 
@@ -77,7 +77,7 @@ def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp
         if affordance["name"] in values:
             affordance["interactions"]["on_start"].append({"modify": "scale", "value": values[affordance["name"]]})
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     advance = torch.full((2,), env.action_ids["ADVANCE"])
     assert {"scaled", "scaled_immutable"} <= universe.vfs_evaluation_marks["agent"]
@@ -98,7 +98,7 @@ def test_global_expression_reading_an_agent_variable_refuses_at_compile(tmp_path
     """probe2 A `expr_global_reads_agent`: scope widening refuses by name, not as 'not found'."""
     pack = _pack_with(tmp_path, [_declaration("gb", scope="global", expression="public_state * 2.0")])
     with pytest.raises(CompilationError, match="cannot widen to per-agent state") as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert "gb" in str(caught.value) and "'public_state' names the variable 'public_state', declared scope 'agent'" in str(caught.value)
 
 

@@ -19,9 +19,9 @@ L0_DRIVES = [
 
 @pytest.mark.parametrize("level,low_weight,normal_weight", L0_DRIVES)
 def test_l0_energy_crisis_changes_the_published_intrinsic_component(compile_universe, level, low_weight, normal_weight):
-    universe = compile_universe(Path("configs/default_curriculum"), primary_level=level)
+    universe = compile_universe(Path("configs/default_curriculum"))
     worlds = tuple(f"reward-{i}" for i in range(universe.get_level(level).run.identity.worlds))
-    parent = build_compiled_parent(universe, worlds)
+    parent = build_compiled_parent(universe, worlds, level_name=level)
     env = parent.env
     energy = env.vfs_registry.agent_state_columns["energy"]
     evaluate_profiles = env._evaluate_vfs_profiles
@@ -56,7 +56,7 @@ def test_l0_needs_policy_survives_the_horizon_where_wait_only_dies(compile_unive
     SLEEP, DOCTOR, EAT and WORK the level deploys. A level whose meters kill at a fixed tick whatever the
     policy, or whose survival hangs on one lucky layout, fails here.
     """
-    universe = compile_universe(Path("configs/default_curriculum"), primary_level=level)
+    universe = compile_universe(Path("configs/default_curriculum"))
     worlds = ("wait",) + tuple(f"needs-{index}" for index in range(NEEDS_WORLDS))
     env, step = start_vector_action_episode(universe, level=level, worlds=worlds)
     wait, interact = env.action_ids["WAIT"], env.action_ids["INTERACT"]
@@ -218,7 +218,7 @@ def test_env_observation_dim_unchanged(cpu_env_factory, config_name):
     # because both spatial views (grid_encoding and local_window) are always present (one masked)
 
     # Environment obs_dim should match universe metadata
-    assert env.observation_dim == env.universe.metadata.observation_dim
+    assert env.observation_dim == env.universe.level_summary(env.level_name).observation_dim
 
     # Observation shape should match obs_dim
     obs, _ = start_manual_episode(env)

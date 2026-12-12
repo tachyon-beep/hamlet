@@ -241,5 +241,5 @@ def test_description_only_edits_do_not_refuse_resume(tmp_path: Path) -> None:
     after = _run(root, pack, 6).compiled
 
     _resumed_in_place(root, episodes=6)
-    assert after.brain.description == "reworded brain" != before.brain.description
+    assert after.get_level(_LEVEL).brain.description == "reworded brain" != before.get_level(_LEVEL).brain.description
     assert after.resume_hash_for_level(_LEVEL) == before.resume_hash_for_level(_LEVEL)

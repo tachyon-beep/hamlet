@@ -35,7 +35,7 @@ RND_FAMILIES = ("rnd", "adaptive_rnd")
 @pytest.fixture(scope="session")
 def compiled_native_level() -> Any:
     repository = Path(__file__).resolve().parents[4]
-    compiled = UniverseCompiler().compile(repository / "configs/test/token_set_smoke", primary_level="L0_test", use_cache=False)
+    compiled = UniverseCompiler().compile(repository / "configs/test/token_set_smoke", use_cache=False)
     return compiled.get_level("L0_test")
 
 

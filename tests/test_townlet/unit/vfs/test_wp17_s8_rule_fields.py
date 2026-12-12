@@ -218,7 +218,7 @@ def test_new_family_compiles_and_runs_with_derived_reads(tmp_path: Path) -> None
             'version: "1.0"\nrules:\n  - id: inc\n    phase: ' + PHASE + '\n    condition: "immutable_scale > 0.0"\n    writes:\n' + WRITE
         ),
     )
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     (rule,) = universe.get_level(LEVEL).transition_schedule.transition_rule_program.rules
     assert rule.rule_id == "inc" and rule.reads == ("immutable_scale",) and rule.telemetry_label == "inc:public_state"
     artifact = universe.to_dict()
@@ -232,7 +232,7 @@ def test_new_family_compiles_and_runs_with_derived_reads(tmp_path: Path) -> None
 def test_transition_rules_participate_in_native_world_identity(tmp_path: Path) -> None:
     document = _rules('version: "1.0"\nrules:\n  - id: inc\n    phase: ' + PHASE + "\n    condition: null\n    writes:\n" + WRITE)
     before, after = (
-        UniverseCompiler().compile(_pack(tmp_path, name, source), primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(_pack(tmp_path, name, source), use_cache=False)
         for name, source in (("before", document), ("after", document.replace('expression: "1.0"', 'expression: "2.0"')))
     )
     assert before.get_level(LEVEL).family_hashes["rules_hash"] != after.get_level(LEVEL).family_hashes["rules_hash"]
@@ -261,7 +261,7 @@ def _overwrite_rule(rule_id: str, *writes: dict) -> dict:
 
 def _compile_rules(tmp_path: Path, name: str, rules: list[dict]) -> CompiledUniverse:
     source = yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False)
-    return UniverseCompiler().compile(_pack(tmp_path, name, source), primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(_pack(tmp_path, name, source), use_cache=False)
 
 
 def _value_after_step(universe: CompiledUniverse, action: str) -> float:
@@ -316,7 +316,7 @@ def _compile_tied_overwrites(tmp_path: Path, name: str, kind: str, writes: list[
     action = next(action for action in payload["actions"]["custom_actions"] if action["name"] == "ADVANCE")
     action["writes"] = [{**write, "phase": "after_completions"} for write in writes]
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _gating_hashes(universe: CompiledUniverse) -> dict:

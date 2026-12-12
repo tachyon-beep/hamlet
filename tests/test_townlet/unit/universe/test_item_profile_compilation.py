@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -67,7 +67,7 @@ def test_compiler_compiles_item_profiles(tmp_path: Path, cached: bool) -> None:
         ],
     )
     _write_items(experiment_dir, [_item("apple", "food_stats")])
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
     if cached:
         artifact = tmp_path / "world.msgpack"
         compiled.save_to_cache(artifact)
@@ -90,7 +90,7 @@ def test_compiler_rejects_unknown_item_vfs_profile_at_the_binding_line(tmp_path:
         number for number, text in enumerate(items_path.read_text().splitlines(), 1) if "vfs_profile: missing_profile" in text
     )
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+        UniverseCompiler().compile(experiment_dir, use_cache=False)
     (issue,) = refusal.value.issues
     assert issue.code == "UAC-RES-ITEM"
     assert issue.location == f"{items_path}:{binding_line}"
@@ -118,6 +118,6 @@ def test_compiler_handles_empty_item_profile_inventory(tmp_path: Path) -> None:
             }
         ],
     )
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
     assert compiled.compiled_vfs_profiles is not None
     assert compiled.compiled_vfs_profiles.item_profiles == {}

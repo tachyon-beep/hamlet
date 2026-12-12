@@ -206,7 +206,7 @@ def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
     ]
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions))
     with pytest.raises(CompilationError, match="UAC-STATIC-WRITE") as error:
-        UniverseCompiler().compile(pack, primary_level="L0_simple", use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert "actions.yaml:" in str(error.value)
 
 

@@ -38,7 +38,6 @@ from townlet.universe.dto.token_spec import (
 def l1_token_spec() -> TokenSpec:
     universe = UniverseCompiler().compile(
         Path("configs/default_curriculum"),
-        primary_level="L1_full_observability",
         use_cache=False,
     )
     return universe.get_level("L1_full_observability").token_spec
@@ -280,7 +279,6 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
 def test_ranked_variable_coordinates_are_static_context_not_replay_lanes() -> None:
     universe = UniverseCompiler().compile(
         Path("configs/test/token_set_smoke"),
-        primary_level="L0_test",
         use_cache=False,
     )
     spec = universe.get_level("L0_test").token_spec

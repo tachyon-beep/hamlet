@@ -18,13 +18,13 @@ from townlet.universe.errors import CompilationError
 EFFECTS_LEVEL = "L0_effects"
 
 
-def _compile(pack, level):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack):
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refuses_at(pack, level, file, message, code=None):
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     for issue in caught.value.issues:
         path, _, line = (issue.location or "").rpartition(":")
         if path == str(file) and line.isdecimal() and message in issue.message and (code is None or issue.code == code):
@@ -124,7 +124,7 @@ def test_continuous_fixed_position_accepts_fraction_inside_bounds_then_refuses_o
     with edit(arena_file) as doc:
         doc["arena"]["placement"] = {"resample": "every_episode", "affordances": {"Bed": {"type": "fixed", "at": [2.5]}}}
         doc["arena"]["spawn"] = {"type": "random", "zone": None, "avoid_affordances": False}
-    env, _ = start_vector_action_episode(_compile(pack, "L0"), level="L0", worlds=("one", "two"))
+    env, _ = start_vector_action_episode(_compile(pack), level="L0", worlds=("one", "two"))
     assert env.affordance_positions[:, env.affordance_slots["Bed"]].tolist() == [[2.5], [2.5]]
     with edit(arena_file) as doc:
         doc["arena"]["placement"]["affordances"]["Bed"]["at"] = [10.5]
@@ -138,7 +138,7 @@ def test_continuous_fixed_position_is_checked_as_the_float32_value_the_runtime_s
         doc["arena"]["bounds"] = [[0.5, 10.0]]
         # 0.49999999 rounds to 0.5 in float32: inside once stored, so accepted.
         doc["arena"]["placement"]["affordances"]["Bed"]["at"] = [0.49999999]
-    env, _ = start_vector_action_episode(_compile(pack, "L0"), level="L0", worlds=("one", "two"))
+    env, _ = start_vector_action_episode(_compile(pack), level="L0", worlds=("one", "two"))
     assert env.affordance_positions[:, env.affordance_slots["Bed"]].tolist() == [[0.5], [0.5]]
     with edit(arena_file) as doc:
         doc["arena"]["placement"]["affordances"]["Bed"]["at"] = [1.0e-50]
@@ -147,7 +147,7 @@ def test_continuous_fixed_position_is_checked_as_the_float32_value_the_runtime_s
 
 def test_l5_colocation_uses_affordance_declaration_order():
     level = "L5_multi_agent"
-    universe = _compile(Path("configs") / level, level)
+    universe = _compile(Path("configs") / level)
     env, step = start_vector_action_episode(universe, level=level, worlds=("one", "two"))
     targets = torch.full_like(env.positions, 2)
     for name in ("WORK", "COOK"):
@@ -167,7 +167,7 @@ def test_continuous_random_placement_never_declares_spawn_avoidance(tmp_path):
     _refuses_at(pack, "L0", arena_file, "continuous arena cannot avoid affordances", ErrorCode.ARENA_INVALID)
     with edit(arena_file) as doc:
         doc["arena"]["spawn"]["avoid_affordances"] = False
-    env, _ = start_vector_action_episode(_compile(pack, "L0"), level="L0", worlds=("one", "two"))
+    env, _ = start_vector_action_episode(_compile(pack), level="L0", worlds=("one", "two"))
     bed = env.affordance_positions[:, env.affordance_slots["Bed"]]
     assert bed[0].item() != bed[1].item()  # drawn per world, not the declared fixed cell
     assert bool(((bed >= 0.0) & (bed <= 10.0)).all())
@@ -225,7 +225,7 @@ def test_overlapping_random_placements_are_distinct_and_fixed_spawn_can_share(ef
         arena["zones"]["home"]["box"] = [[1, 1], [1, 1]]
         arena["placement"]["affordances"]["FOOD"] = {"type": "random", "zone": "work"}
         arena["spawn"] = {"type": "fixed", "at": [1, 1]}
-    env, _ = start_vector_action_episode(_compile(pack, EFFECTS_LEVEL), level=EFFECTS_LEVEL, worlds=("a", "b", "c", "d"))
+    env, _ = start_vector_action_episode(_compile(pack), level=EFFECTS_LEVEL, worlds=("a", "b", "c", "d"))
     assert env.positions.tolist() == env.affordance_layout["BED"].tolist() == [[1, 1]] * 4
     assert not bool((env.affordance_layout["BED"] == env.affordance_layout["FOOD"]).all(dim=-1).any())
 
@@ -295,7 +295,7 @@ def test_arena_hash_tracks_zone_geometry_binding_and_resample(effects, change):
     pack, arena_file = effects
     with edit(arena_file) as doc:
         _two_zones(doc["arena"])
-    base = _compile(pack, EFFECTS_LEVEL).get_level(EFFECTS_LEVEL)
+    base = _compile(pack).get_level(EFFECTS_LEVEL)
     with edit(arena_file) as doc:
         arena = doc["arena"]
         if change == "box":
@@ -304,7 +304,7 @@ def test_arena_hash_tracks_zone_geometry_binding_and_resample(effects, change):
             arena["placement"]["affordances"]["BED"]["zone"] = "work"
         else:
             arena["placement"]["resample"] = "never"
-    changed = _compile(pack, EFFECTS_LEVEL).get_level(EFFECTS_LEVEL)
+    changed = _compile(pack).get_level(EFFECTS_LEVEL)
     assert changed.arena_hash != base.arena_hash
     assert changed.layout_hash == base.layout_hash
     assert changed.token_type_schema_hash == base.token_type_schema_hash
@@ -362,7 +362,7 @@ def _walled_items_pack(tmp_path):
 def test_items_never_spawn_on_walls(tmp_path):
     """Random item placement draws from free cells only, at start and on every respawn."""
     pack, _ = _walled_items_pack(tmp_path)
-    universe = _compile(pack, "L0_smoke")
+    universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level="L0_smoke", worlds=("one", "two", "three"))
     walls = {tuple(cell) for cell in universe.get_level("L0_smoke").arena.arena.blocked}
     wait = torch.full((3,), env.action_ids["WAIT"], dtype=torch.long)
@@ -379,7 +379,7 @@ def test_items_never_spawn_on_walls(tmp_path):
 
 def test_grid_free_cells_and_uniform_draw_exclude_walls(tmp_path):
     pack, _ = _walled_items_pack(tmp_path)
-    substrate = _compile(pack, "L0_smoke").get_level("L0_smoke").substrate
+    substrate = _compile(pack).get_level("L0_smoke").substrate
     assert sorted(substrate.free_cells()) == [(0, 0), (0, 1), (1, 0), (1, 1)]
     generator = torch.Generator().manual_seed(3)
     drawn = substrate.initialize_positions(500, torch.device("cpu"), generator=generator)
@@ -399,7 +399,7 @@ def test_authored_item_cell_on_a_wall_refuses(tmp_path, placement):
         if placement["mode"] == "scripted":  # a scripted rule's script is its only spawn list and timing
             doc["items_appearance"]["items"][0].update(spawn_count=0, schedule=None)
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, "L0_smoke")
+        _compile(pack)
     assert any(
         issue.code == ErrorCode.ITEM_PLACEMENT_SUBSTRATE and "blocked cell" in issue.message for issue in caught.value.issues
     ), caught.value
@@ -412,7 +412,7 @@ def test_a_stored_item_cell_on_a_wall_refuses_on_load(tmp_path):
     pack, level = _walled_items_pack(tmp_path)
     with edit(next(level.glob("items*.yaml"))) as doc:
         doc["items_appearance"]["items"][0]["placement"] = {"mode": "fixed", "fixed_positions": [[0, 0]]}
-    data = _compile(pack, "L0_smoke").to_dict()
+    data = _compile(pack).to_dict()
     data["all_levels"]["L0_smoke"]["items_appearance"]["items"][0]["placement"]["fixed_positions"] = [[3, 3]]
     with pytest.raises(ValueError, match=r"fixed placement cell \[3, 3\] is a blocked cell"):
         CompiledUniverse.from_dict(data)

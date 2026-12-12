@@ -11,10 +11,10 @@ LEVEL = "L0_test"
 
 
 def test_pack_drives_the_token_set_encoder() -> None:
-    universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(PACK, use_cache=False)
 
-    assert universe.brain.encoder.type == "token_set"
-    token_set = universe.brain.encoder
+    assert universe.get_level(LEVEL).brain.encoder.type == "token_set"
+    token_set = universe.get_level(LEVEL).brain.encoder
     assert token_set is not None
     # The roster is COMPILED, never authored: nothing in the brain names a token type
     # or a capacity.
@@ -26,20 +26,19 @@ def test_pack_drives_the_token_set_encoder() -> None:
 
 
 def test_pack_declares_the_mean_aggregator() -> None:
-    universe = UniverseCompiler().compile(PACK, primary_level=LEVEL, use_cache=False)
-    token_set = universe.brain.encoder
+    universe = UniverseCompiler().compile(PACK, use_cache=False)
+    token_set = universe.get_level(LEVEL).brain.encoder
     assert token_set is not None and token_set.aggregator.type == "mean"
 
 
 def test_attention_level_overrides_the_aggregator_and_forks_the_brain() -> None:
     """L1_attention replaces the pack brain with one that declares attention pooling."""
-    compiler = UniverseCompiler()
-    mean_universe = compiler.compile(PACK, primary_level=LEVEL, use_cache=False)
-    attention_universe = compiler.compile(PACK, primary_level="L1_attention", use_cache=False)
+    universe = UniverseCompiler().compile(PACK, use_cache=False)
+    mean, attention = universe.get_level(LEVEL), universe.get_level("L1_attention")
 
-    token_set = attention_universe.brain.encoder
+    token_set = attention.brain.encoder
     assert token_set is not None
     assert token_set.aggregator.type == "attention"
     assert token_set.aggregator.num_heads == 4
-    assert attention_universe.brain_hash != mean_universe.brain_hash
-    assert attention_universe.brain_forked is True
+    assert attention.brain_hash != mean.brain_hash
+    assert attention.brain_hash != universe.pack_brain_hash

@@ -134,7 +134,7 @@ def test_scoped_payload_preparation_validates_before_install(compiled: Any) -> N
 
 @pytest.mark.parametrize("defect", ("optimizer", "tail"))
 def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, temporal_compiled: Any, defect: str) -> None:
-    selected = temporal_compiled.get_level(temporal_compiled.metadata.primary_level)
+    selected = temporal_compiled.get_level("L0_demo")
     drive = declare_intrinsic("icm", scope="per_world", base_weight=0.25)
     paced = resolve_exploration_policy(
         drive,
@@ -142,7 +142,7 @@ def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, 
         worlds=selected.run.identity.worlds,
         max_episode_length=selected.curriculum.curriculum.episode.time_limit,
     )
-    rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced)
+    rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced, level_name="L0_demo")
     rig.enter()
     for _ in range(3):
         rig.population.step_population(rig.env)

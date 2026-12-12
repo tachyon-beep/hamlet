@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import create_world_environment
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.substrate.grid2d import Grid2DSubstrate
@@ -33,7 +33,7 @@ def test_vectorized_env_avoids_runtime_yaml_reads(monkeypatch, config_name: str)
         level_name = config_path.name
         experiment_dir = config_path.parents[1]
 
-    compiled = compiler.compile(experiment_dir, primary_level=level_name)
+    compiled = compiler.compile(experiment_dir)
 
     blocked = {"variables.yaml", "rules.yaml", "terminals.yaml", "action_labels.yaml"}
     original_open = Path.open
@@ -46,7 +46,7 @@ def test_vectorized_env_avoids_runtime_yaml_reads(monkeypatch, config_name: str)
     monkeypatch.setattr(Path, "open", guarded_open, raising=False)
 
     env = create_world_environment(compiled, worlds=("runtime",), level=level_name, device="cpu")
-    assert env.observation_dim == compiled.metadata.observation_dim
+    assert env.observation_dim == compiled.level_summary(level_name).observation_dim
 
 
 def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tmp_path: Path) -> None:
@@ -87,13 +87,13 @@ def test_vectorized_env_uses_compiled_vfs_variables_without_profile_synthesis(tm
     }
     (experiment_dir / "variables.yaml").write_text(yaml.dump(keep_pack_meters(experiment_dir, profiles)))
 
-    compiled = UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = UniverseCompiler().compile(experiment_dir, use_cache=False)
 
-    compiled_variable_ids = [var.id for var in compiled.get_level(PRIMARY_LEVEL_NAME).vfs_variables]
+    compiled_variable_ids = [var.id for var in compiled.get_level(TEST_LEVEL_NAME).vfs_variables]
     assert compiled_variable_ids.count("day_count") == 1
     assert compiled_variable_ids.count("motivation") == 1
 
-    env = create_world_environment(compiled, worlds=("runtime",), level=PRIMARY_LEVEL_NAME, device="cpu")
+    env = create_world_environment(compiled, worlds=("runtime",), level=TEST_LEVEL_NAME, device="cpu")
 
     runtime_variable_ids = [var.id for var in env.vfs_variables]
     assert runtime_variable_ids == compiled_variable_ids
@@ -104,7 +104,7 @@ def test_vectorized_env_uses_level_programs_without_parsing_or_lowering(monkeypa
     from townlet.effects.parser import CommandParser
     from townlet.universe.compiled import CompiledUniverse
 
-    compiled = UniverseCompiler().compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    compiled = UniverseCompiler().compile(Path("configs/test/items_smoke"), use_cache=False)
     restored = CompiledUniverse.from_dict(compiled.to_dict())
 
     def unexpected(*args, **kwargs):
@@ -122,7 +122,7 @@ def test_vectorized_env_uses_level_programs_without_parsing_or_lowering(monkeypa
 
 def test_vectorized_env_uses_compiled_runtime_action_space_without_substrate_rebuild(monkeypatch: pytest.MonkeyPatch) -> None:
     """Runtime action-space construction should not re-read substrate defaults."""
-    compiled = UniverseCompiler().compile(Path("configs/test/action_space/grid2d"), primary_level="L0", use_cache=False)
+    compiled = UniverseCompiler().compile(Path("configs/test/action_space/grid2d"), use_cache=False)
     runtime_action_space = compiled.get_level("L0").runtime_action_space
 
     def fail_get_default_actions(self: Grid2DSubstrate):  # type: ignore[override]

@@ -88,7 +88,7 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
             field.key for is_level in (False, True) for field in checkpoint_fields(is_level) if field.role is Role.GATES_RESUME
         }
         stamp = {}
-        attach_universe_metadata(stamp, runner.compiled)
+        attach_universe_metadata(stamp, runner.compiled, runner.level_name)
         assert stamp["experiment_hash"] == runner.compiled.experiment_hash
         for hparams_record, _ in selected:
             assert hparams_record["schema_version"] == HPARAMS_SCHEMA_VERSION == 5  # wire version pinned literally

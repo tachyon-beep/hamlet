@@ -53,8 +53,8 @@ def test_registry_refuses_fabricated_install_without_mutation():
     assert owner.persistent_state() == {}
 
 
-def native_pair(compiled):
-    source, target = make_parent(compiled), make_parent(compiled)
+def native_pair(compiled, level_name="L0_test"):
+    source, target = make_parent(compiled, level_name=level_name), make_parent(compiled, level_name=level_name)
     saved = source.population.get_checkpoint_state()
     target.bind()
     plan = target.population.prepare_native_checkpoint_data(saved, mode="initial")
@@ -213,11 +213,11 @@ def persistent_compiled(tmp_path_factory):
         }
     )
     path.write_text(yaml.safe_dump(declarations, sort_keys=False))
-    return UniverseCompiler().compile(pack, primary_level="L0_0_minimal")
+    return UniverseCompiler().compile(pack)
 
 
 def test_native_persistent_stage_refuses_sparse_before_publication(persistent_compiled):
-    _, target, plan = native_pair(persistent_compiled)
+    _, target, plan = native_pair(persistent_compiled, "L0_0_minimal")
     env = target.population.env
     owner = env.vfs_registry
     before = owner.persistent_state()
@@ -230,7 +230,7 @@ def test_native_persistent_stage_refuses_sparse_before_publication(persistent_co
 
 
 def test_native_persistent_stage_accepts_nonempty_ordinary_data_without_publication(persistent_compiled):
-    _, target, plan = native_pair(persistent_compiled)
+    _, target, plan = native_pair(persistent_compiled, "L0_0_minimal")
     env = target.population.env
     owner = env.vfs_registry
     before = owner.persistent_state()
@@ -250,7 +250,7 @@ def test_native_persistent_stage_accepts_nonempty_ordinary_data_without_publicat
 
 
 def test_native_persistent_stage_rejects_key_overrides_without_callbacks(persistent_compiled):
-    _, target, plan = native_pair(persistent_compiled)
+    _, target, plan = native_pair(persistent_compiled, "L0_0_minimal")
     env = target.population.env
     owner = env.vfs_registry
     calls = []

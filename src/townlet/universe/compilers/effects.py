@@ -12,6 +12,7 @@ from townlet.config.actions_config import CustomActionConfig
 from townlet.config.affordances_v2_config import AffordanceParamConfig
 from townlet.config.effects_config import CommandConfig, EffectsConfig, EffectScope
 from townlet.config.items_config import ItemsCatalogConfig
+from townlet.config.variables_config import VariableDeclaration
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.compiler import CommandCompileError, CommandCompiler
 from townlet.effects.programs import CompiledAffordance, CompiledItemType, ItemCatalogProgram, LevelInteractions
@@ -86,12 +87,12 @@ class EffectsCompiler:
     def build_symbols(
         self,
         *,
-        variables: Iterable[VariableDef],
+        variables: Iterable[VariableDef | VariableDeclaration],
         compiled_vfs_profiles: CompiledVFSProfiles | None,
         expressions: Mapping[str, ExpressionSource],
         time_enabled: bool,
     ) -> CommandSymbols:
-        """The namespace every command pipeline resolves against, built from the runtime roster."""
+        """The namespace every command pipeline resolves against: a level's runtime roster, or the pack's declared roster."""
         item_profiles: Mapping[str, CompiledItemProfile] = {}
         if compiled_vfs_profiles is not None and compiled_vfs_profiles.item_profiles is not None:
             item_profiles = compiled_vfs_profiles.item_profiles

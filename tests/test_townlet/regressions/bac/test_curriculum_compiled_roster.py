@@ -35,8 +35,8 @@ def edit(path, update):
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
 
 
-def compile_pack(pack, *, level="L0_test", cache=False):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=cache)
+def compile_pack(pack, *, cache=False):
+    return UniverseCompiler().compile(pack, use_cache=cache)
 
 
 def meters(level):
@@ -47,8 +47,8 @@ def meters(level):
     )
 
 
-def roster(compiled):
-    return meters(compiled.get_level(compiled.metadata.primary_level))
+def roster(compiled, level):
+    return meters(compiled.get_level(level))
 
 
 def reverse_meter_declarations(pack):
@@ -72,13 +72,11 @@ def test_the_roster_is_the_variable_declaration_order(pack):
         for variable in yaml.safe_load((pack / "variables.yaml").read_text())["variables"]["declarations"]
         if variable["bounds"] is not None
     )
-    first = compile_pack(pack)
-    selected = compile_pack(pack, level="L1_attention")
-    assert roster(first) == roster(selected) == declared
-    assert selected.metadata.primary_level == "L1_attention"
-    assert tuple(row["name"] for row in build_bar_roster(selected, "L1_attention")) == declared
+    compiled = compile_pack(pack)
+    assert roster(compiled, "L0_test") == roster(compiled, "L1_attention") == declared
+    assert tuple(row["name"] for row in build_bar_roster(compiled, "L1_attention")) == declared
     reverse_meter_declarations(pack)
-    assert roster(compile_pack(pack, level="L1_attention")) == tuple(reversed(declared))
+    assert roster(compile_pack(pack), "L1_attention") == tuple(reversed(declared))
 
 
 def test_arbitrary_authored_names_are_not_replaced_by_global_defaults(pack):
@@ -89,7 +87,7 @@ def test_arbitrary_authored_names_are_not_replaced_by_global_defaults(pack):
             text = text.replace(before, after)
         path.write_text(text)
     compiled = compile_pack(pack)
-    expected = roster(compiled)
+    expected = roster(compiled, "L0_test")
     assert expected[:2] == ("reserve_alpha", "thermal_budget")
     assert meters(compiled.get_level("L0_test")) == expected
 
@@ -111,9 +109,9 @@ def test_current_native_dict_json_msgpack_clone_and_cache_roundtrip(pack, tmp_pa
     )
     for other in variants:
         assert other.to_dict() == original
-        assert roster(other) == roster(compiled)
+        assert roster(other, "L0_test") == roster(compiled, "L0_test")
         assert other.get_level("L0_test").run == run
-        assert other.brain_hash == compiled.brain_hash
+        assert other.get_level("L0_test").brain_hash == compiled.get_level("L0_test").brain_hash
         assert other.pack_brain_hash == compiled.pack_brain_hash
     assert path.read_bytes() == before
     exported = variants[0].to_dict()
@@ -194,17 +192,17 @@ def test_old_unknown_and_missing_native_version_refuse_read_only(pack, tmp_path,
 @pytest.mark.parametrize("cache_state", ["old", "corrupt"])
 def test_authored_compile_preserves_cache_recovery(pack, cache_state):
     compiler = UniverseCompiler()
-    first = compiler.compile(pack, primary_level="L0_test", use_cache=True)
-    path = pack / ".compiled/universe-L0_test.msgpack"
+    first = compiler.compile(pack, use_cache=True)
+    path = compiler.cache_artifact_path(pack, first.metadata.provenance_id)
     if cache_state == "old":
         payload = first.to_dict()
         payload["compiled_schema_version"] = "1.40"
         path.write_bytes(msgpack.packb(payload, use_bin_type=True))
     else:
         path.write_bytes(b"not a MessagePack compiled universe")
-    rebuilt = compiler.compile(pack, primary_level="L0_test", use_cache=True)
+    rebuilt = compiler.compile(pack, use_cache=True)
     assert rebuilt.to_dict()["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
-    assert roster(rebuilt) == roster(first)
+    assert roster(rebuilt, "L0_test") == roster(first, "L0_test")
     assert CompiledUniverse.load_from_cache(path).get_level("L0_test").run_hash == first.get_level("L0_test").run_hash
 
 
@@ -212,7 +210,7 @@ def test_authored_roster_edit_moves_cache_fingerprint_not_run_policy(pack):
     first = compile_pack(pack, cache=True)
     reverse_meter_declarations(pack)
     second = compile_pack(pack, cache=True)
-    assert roster(second) == tuple(reversed(roster(first)))
+    assert roster(second, "L0_test") == tuple(reversed(roster(first, "L0_test")))
     assert first.get_level("L0_test").learner_hash == second.get_level("L0_test").learner_hash
     assert first.metadata.config_hash != second.metadata.config_hash
     assert first.metadata.provenance_id != second.metadata.provenance_id

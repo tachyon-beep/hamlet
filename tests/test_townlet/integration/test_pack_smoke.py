@@ -86,7 +86,7 @@ def _start_episode(universe, level: str):
 
 @pytest.mark.parametrize(("pack", "level"), _cases(), ids=lambda v: v.name if isinstance(v, Path) else v)
 def test_pack_compiles_constructs_resets_and_steps(pack: Path, level: str) -> None:
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, session, accepted = _start_episode(universe, level)
     for tick in range(STEPS):
         if tick and env.dones.all():

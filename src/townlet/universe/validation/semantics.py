@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -29,15 +28,6 @@ from townlet.universe.errors import CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
-
-
-def select_primary_level(levels: Mapping[str, Any], requested: str | None) -> str:
-    """Resolve the primary level, rejecting unknown explicit names."""
-    if requested is None:
-        raise ValueError("select_primary_level requires an explicit primary_level; implicit level selection is not allowed.")
-    if requested not in levels:
-        raise ValueError(f"Primary level '{requested}' not found. Available: {list(levels.keys())}")
-    return requested
 
 
 def validate_item_placements(

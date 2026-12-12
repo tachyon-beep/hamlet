@@ -14,7 +14,7 @@ import msgpack  # type: ignore[import]
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import TEST_LEVEL_NAME, prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -76,7 +76,7 @@ def _write_profiles_with_agent(experiment_dir: Path) -> None:
 def compiled_with_agent_profile(tmp_path: Path) -> CompiledUniverse:
     experiment_dir = prepare_config_dir(tmp_path, name="agent_profile_pack")
     _write_profiles_with_agent(experiment_dir)
-    return UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    return UniverseCompiler().compile(experiment_dir, use_cache=False)
 
 
 def test_to_dict_with_agent_profile_is_msgpack_serializable(compiled_with_agent_profile) -> None:
@@ -98,7 +98,7 @@ def test_agent_profile_round_trips_through_dict(compiled_with_agent_profile) -> 
     assert isinstance(profile, CompiledGlobalProfile)
 
     by_name = {var.name: var for var in profile.variables}
-    level = restored.get_level(restored.metadata.primary_level)
+    level = restored.get_level(TEST_LEVEL_NAME)
     meters = {var.id for var in level.vfs_variables if var.scope == "agent" and var.bounds is not None}
     assert meters
     assert set(by_name) - meters == {"inventory_weight", "is_encumbered"}
@@ -131,9 +131,10 @@ def test_compile_writes_artifact_for_pack_with_agent_profile(tmp_path: Path) -> 
     experiment_dir = prepare_config_dir(tmp_path, name="agent_profile_pack")
     _write_profiles_with_agent(experiment_dir)
 
-    UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=True)
+    compiler = UniverseCompiler()
+    compiled = compiler.compile(experiment_dir, use_cache=True)
 
-    artifact = experiment_dir / ".compiled" / f"universe-{PRIMARY_LEVEL_NAME}.msgpack"
+    artifact = compiler.cache_artifact_path(experiment_dir, compiled.metadata.provenance_id)
     assert artifact.exists(), "compile reported success but wrote no cache artifact"
 
     loaded = CompiledUniverse.load_from_cache(artifact)
@@ -151,7 +152,7 @@ def test_failed_cache_write_raises_instead_of_warning(tmp_path: Path, monkeypatc
     monkeypatch.setattr(CompiledUniverse, "save_to_cache", _boom)
 
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=True)
+        UniverseCompiler().compile(experiment_dir, use_cache=True)
 
     assert "cache artifact" in str(excinfo.value).lower()
 
@@ -168,7 +169,7 @@ def test_cli_compile_exits_nonzero_when_cache_write_fails(tmp_path: Path, monkey
 
     monkeypatch.setattr(CompiledUniverse, "save_to_cache", _boom)
 
-    exit_code = main(["compile", str(experiment_dir), "--primary-level", PRIMARY_LEVEL_NAME])
+    exit_code = main(["compile", str(experiment_dir)])
 
     captured = capsys.readouterr()
     assert exit_code != 0

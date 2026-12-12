@@ -57,7 +57,7 @@ def _bounded(initial: float, high: float) -> dict[str, Any]:
 
 
 def _env(pack: Path, level: str):
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=level, worlds=("meter-world",))
 
 
@@ -266,7 +266,7 @@ def test_clamp_and_validate_carries_compiled_bounds_rules(tmp_path: Path) -> Non
     Red before this unit: `clamp_and_validate` appeared exactly once in the codebase, as
     a string in DEFAULT_TRANSITION_PHASES, with no rule family ever assigned to it.
     """
-    universe = UniverseCompiler().compile(_pack(tmp_path, L1), primary_level=L1, use_cache=False)
+    universe = UniverseCompiler().compile(_pack(tmp_path, L1), use_cache=False)
     level = universe.get_level(L1)
     schedule = level.transition_schedule
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import yaml
 
-from tests.test_townlet.helpers.config_builder import _get_primary_level_dir
+from tests.test_townlet.helpers.config_builder import _get_level_dir
 
 
 def test_config_pack_factory_returns_unique_directories(config_pack_factory):
@@ -26,7 +26,7 @@ def test_config_pack_factory_applies_modifier(config_pack_factory):
 
     pack = config_pack_factory(modifier=_modifier)
 
-    level_dir = _get_primary_level_dir(pack)
+    level_dir = _get_level_dir(pack)
     with open(level_dir / "run.yaml") as handle:
         run = yaml.safe_load(handle)["run"]
 

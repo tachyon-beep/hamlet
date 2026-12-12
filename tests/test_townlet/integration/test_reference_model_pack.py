@@ -19,13 +19,13 @@ from tests.test_townlet.helpers.manual_episode import create_world_environment, 
 from townlet.universe.compiler import UniverseCompiler
 
 CONFIG_DIR = Path(__file__).parent.parent.parent.parent / "configs" / "reference" / "model_pack"
-PRIMARY_LEVEL = "L0_demo"
+LEVEL_NAME = "L0_demo"
 
 
 def test_reference_model_pack_compiles() -> None:
     """configs/reference/model_pack compiles end-to-end (all seven UAC stages)."""
-    compiled = UniverseCompiler().compile(CONFIG_DIR, primary_level=PRIMARY_LEVEL, use_cache=False)
-    level = compiled.get_level(PRIMARY_LEVEL)
+    compiled = UniverseCompiler().compile(CONFIG_DIR, use_cache=False)
+    level = compiled.get_level(LEVEL_NAME)
 
     assert level.token_spec.total_dims > 0
 
@@ -38,8 +38,8 @@ def test_reference_model_pack_compiles() -> None:
 
 def test_reference_model_pack_constructs_and_steps() -> None:
     """The reference pack's whole claim: it compiles AND runs (hamlet-5a87550adb)."""
-    compiled = UniverseCompiler().compile(CONFIG_DIR, primary_level=PRIMARY_LEVEL, use_cache=False)
-    env = create_world_environment(compiled, level=PRIMARY_LEVEL, worlds=("reference-a", "reference-b"), device="cpu")
+    compiled = UniverseCompiler().compile(CONFIG_DIR, use_cache=False)
+    env = create_world_environment(compiled, level=LEVEL_NAME, worlds=("reference-a", "reference-b"), device="cpu")
     obs, step = start_manual_episode(env)
     assert obs.shape == (2, env.token_spec.total_dims)
     obs = step(torch.full((2,), env.action_ids["WAIT"], dtype=torch.long)).observations

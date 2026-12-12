@@ -12,7 +12,7 @@ def test_effects_use_compiled_catalog_end_to_end():
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Verify: Catalog compiled
     assert compiled.compiled_effect_catalog is not None
@@ -38,7 +38,7 @@ def test_no_runtime_yaml_loading():
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_effects", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Create environment
     env, step = start_named_action_episode(compiled, level="L0_effects", worlds=tuple(f"catalog-{i}" for i in range(4)))
@@ -61,7 +61,7 @@ def test_effects_can_reference_item_vfs():
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "items_smoke"
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Verify: Compiled catalog includes item VFS effects
     assert compiled.compiled_effect_catalog is not None
@@ -101,7 +101,7 @@ def test_effects_cascade_with_item_vfs():
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "items_smoke"
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_smoke", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     # Verify: Catalog includes cascading effects
     assert compiled.compiled_effect_catalog is not None

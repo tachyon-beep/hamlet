@@ -341,7 +341,7 @@ def _assert_real_learning(runner, audit):
     assert [row["tick"] for row in audit.optimizer_steps] == audit.scheduler_steps
     assert all(bool(sample["recorded"].all()) and bool(torch.isfinite(sample["weights"]).all()) for sample in audit.samples)
     assert all(bool((sample["weights"] > 0).all()) for sample in audit.samples)
-    assert audit.construction["brain"] == runner.compiled.brain.model_dump()
+    assert audit.construction["brain"] == runner.compiled.get_level(runner.level_name).brain.model_dump()
     assert audit.construction["learner"] == runner.compiled.get_level(runner.level_name).learner.model_dump()
     assert audit.construction["origins"] == dict(runner.resolved_launch.declaration_origins)
     assert population.learner_config.optimizer.learning_rate == 0.001
@@ -527,7 +527,7 @@ def test_capacity1_full_window_refuses_at_compile(tmp_path):
     )
     message = r"RECURRENT_REPLAY_UNTRAINABLE.*sequence_length \(8\) at .* exceeds learner\.replay\.capacity \(1\)"
     with pytest.raises(CompilationError, match=message):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_real_runner_window_diagnostic(tmp_path, monkeypatch):

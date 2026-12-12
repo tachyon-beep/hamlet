@@ -171,11 +171,10 @@ def make_configured_parent(
     min_transitions: int,
     explicit_replay: bool = True,
     current_vector_tick: int = 0,
-    level_name: str | None = None,
+    level_name: str,
     world_roster: WorldRosterDeclaration | None = None,
 ) -> ParentFixture:
     device = torch.device("cpu")
-    level_name = compiled.metadata.primary_level if level_name is None else level_name
     selected = compiled.get_level(level_name)
     assert selected.run.identity.worlds == len(worlds)
     env = VectorizedHamletEnv.from_universe(

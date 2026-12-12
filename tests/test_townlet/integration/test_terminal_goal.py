@@ -19,7 +19,7 @@ LEVEL = "L0_goal"
 
 
 def compile_goal(pack=PACK):
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def terminal_term(drive, terminal):

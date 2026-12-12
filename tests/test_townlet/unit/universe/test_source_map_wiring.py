@@ -64,7 +64,7 @@ def test_drive_term_error_carries_drive_line(tmp_path: Path) -> None:
     drive_path.write_text(yaml.safe_dump(drive_doc))
 
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
     message = str(excinfo.value)
     assert "DRIVE-TERM" in message and "missing_energy" in message
@@ -81,7 +81,7 @@ def test_affordance_semantic_error_carries_affordances_line(tmp_path: Path) -> N
     aff_path.write_text(yaml.safe_dump(aff_doc))
 
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
     message = str(excinfo.value)
     assert "EFFECT-COMPILE" in message and "ghost_meter" in message

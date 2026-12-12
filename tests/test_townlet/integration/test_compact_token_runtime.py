@@ -18,7 +18,6 @@ def test_l1_compact_vertical_trace() -> None:
     device = torch.device("cpu")
     universe = UniverseCompiler().compile(
         Path("configs/default_curriculum"),
-        primary_level="L1_full_observability",
         use_cache=False,
     )
     env = create_world_environment(universe, level="L1_full_observability", worlds=("a", "b"), device=device)

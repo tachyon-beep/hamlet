@@ -62,7 +62,7 @@ def _edit_apple(pack: Path, mutate: Callable[[dict[str, Any]], None]) -> Path:
 
 
 def _compile(pack: Path) -> Any:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _refusal(pack: Path) -> str:

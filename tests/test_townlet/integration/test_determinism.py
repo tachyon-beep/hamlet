@@ -45,7 +45,7 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     edit_meter_variable(
         pack, "energy", initial_value=4.0, bounds=[0.0, 4.0], normalization={"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
     )
-    return UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _worlds(universe: CompiledUniverse, count: int, device: str, seed: int):
@@ -113,7 +113,7 @@ def crowded_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniver
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     arena = editable_level_document_path(pack / "levels" / L1, "arena.yaml")
     arena.write_text(arena.read_text().replace("size: 8", "size: 4"))
-    return UniverseCompiler().compile(pack, primary_level=L1, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _crowded_placement(universe: CompiledUniverse, perturb: int) -> tuple[list, dict[str, list]]:

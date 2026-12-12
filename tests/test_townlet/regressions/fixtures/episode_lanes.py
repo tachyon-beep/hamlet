@@ -62,7 +62,7 @@ def copy_authored_config(destination: Path, *, lifespan: int, num_agents: int) -
 
 def compile_authored_environment(config_dir: Path, *, num_agents: int) -> VectorizedHamletEnv:
     """Compile supported YAML without cache or runtime state injection."""
-    universe = UniverseCompiler().compile(config_dir, primary_level=LEVEL_NAME, use_cache=False)
+    universe = UniverseCompiler().compile(config_dir, use_cache=False)
     ids = tuple(f"authored-lane-{i}" for i in range(num_agents))
     return VectorizedHamletEnv.from_universe(
         universe,
@@ -77,15 +77,15 @@ def compile_authored_environment(config_dir: Path, *, num_agents: int) -> Vector
 
 def build_authored_parent(config_dir: Path, worlds: tuple[str, ...], *, level_name: str = LEVEL_NAME) -> ParentFixture:
     """Use selected authored learner, service policy, and replay cadence throughout."""
-    compiled = UniverseCompiler().compile(config_dir, primary_level=level_name, use_cache=False)
-    return build_compiled_parent(compiled, worlds)
+    compiled = UniverseCompiler().compile(config_dir, use_cache=False)
+    return build_compiled_parent(compiled, worlds, level_name=level_name)
 
 
 def build_compiled_parent(
-    compiled: CompiledUniverse, worlds: tuple[str, ...], *, world_roster: WorldRosterDeclaration | None = None
+    compiled: CompiledUniverse, worlds: tuple[str, ...], *, level_name: str, world_roster: WorldRosterDeclaration | None = None
 ) -> ParentFixture:
-    """Construct the authored learner from the exact compiled or cache-loaded artifact."""
-    name = compiled.metadata.primary_level
+    """Construct the authored learner of one level from the exact compiled or cache-loaded artifact."""
+    name = level_name
     level = compiled.get_level(name)
     learner = level.learner
     return make_configured_parent(
@@ -99,6 +99,7 @@ def build_compiled_parent(
         max_episodes=level.run.identity.episodes,
         horizon=level.curriculum.curriculum.episode.time_limit,
         min_transitions=learner.replay.min_size,
+        level_name=name,
         world_roster=world_roster,
     )
 

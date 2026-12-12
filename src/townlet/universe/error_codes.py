@@ -23,7 +23,7 @@ class ErrorCode(StrEnum):
     DECLARATION_COLLISION = "DECLARATION_COLLISION"
     DECLARATION_MISSING = "DECLARATION_MISSING"
     CLOCK_REFERENCE = "CLOCK_REFERENCE"
-    PRIMARY_LEVEL_UNKNOWN = "PRIMARY_LEVEL_UNKNOWN"
+    LEVEL_UNKNOWN = "LEVEL_UNKNOWN"
 
     # --- Stage 1: parse ---
     LOAD_ERROR = "LOAD_ERROR"
@@ -107,7 +107,6 @@ class ErrorCode(StrEnum):
 
     # --- Compiled artifacts and the CLI (python -m townlet.universe) ---
     # Not a pipeline stage: cache/artifact loads and CLI argument refusals.
-    CLI_PRIMARY_LEVEL_REQUIRED = "CLI_PRIMARY_LEVEL_REQUIRED"
     CLI_CHECK_ARGUMENT = "CLI_CHECK_ARGUMENT"
     CLI_CHECK_REFUSED = "CLI_CHECK_REFUSED"
     ARTIFACT_NOT_FOUND = "ARTIFACT_NOT_FOUND"

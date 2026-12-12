@@ -32,7 +32,7 @@ def test_items_smoke_pack_compiles_required_declarations():
     for family in ("curriculum", "affordances", "learner", "run", "evaluation", "drive", "items_appearance", "rules", "terminals"):
         assert declarations.raw_decl(family, "L0_smoke") is not None, f"Missing L0_smoke {family} declaration"
 
-    universe = UniverseCompiler().compile(config_dir, primary_level="L0_smoke", use_cache=False)
+    universe = UniverseCompiler().compile(config_dir, use_cache=False)
     assert universe.items_catalog is not None
     assert {item.id for item in universe.items_catalog.item_types} == {"apple", "medkit", "coin"}
     env, _ = _episode(universe)
@@ -81,7 +81,7 @@ def test_items_catalog_validates_with_schema():
 def test_item_actions_are_auto_registered():
     """Item actions are auto-added to the action space when items are enabled."""
     compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    universe = compiler.compile(Path("configs/test/items_smoke"), use_cache=False)
 
     env, step = _episode(universe, 1)
 
@@ -96,7 +96,7 @@ def test_item_actions_are_auto_registered():
 def test_env_with_items_initializes():
     """Environment with ItemManager and InventoryState initializes correctly."""
     compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    universe = compiler.compile(Path("configs/test/items_smoke"), use_cache=False)
 
     env, step = _episode(universe, 4)
 
@@ -118,7 +118,7 @@ def test_get_action_picks_up_item(tmp_path):
     data = yaml.safe_load(path.read_text())
     next(row for row in data["items_appearance"]["items"] if row["item_type"] == "coin")["spawn_count"] = 1
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = _episode(universe)
     item = _approach_item(env, step, "coin")
 
@@ -152,7 +152,7 @@ def test_use_slot_action_executes_effects(tmp_path: Path):
     (energy,) = [declaration for declaration in variables["variables"]["declarations"] if declaration["id"] == "energy"]
     energy["initial_value"] = 0.5
     (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
-    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
 
     env, step = _episode(universe, 1)
 
@@ -180,7 +180,7 @@ def test_use_slot_action_executes_effects(tmp_path: Path):
 def test_drop_slot_action_spawns_item_in_world():
     """DROP_SLOT_N spawns item back into world at agent position."""
     compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    universe = compiler.compile(Path("configs/test/items_smoke"), use_cache=False)
 
     env, step = _episode(universe, 1)
 
@@ -210,7 +210,7 @@ def test_drop_slot_action_spawns_item_in_world():
 def test_automatic_item_spawning_at_reset():
     """Items spawn automatically at reset based on ItemsAppearanceConfig."""
     compiler = UniverseCompiler()
-    universe = compiler.compile(Path("configs/test/items_smoke"), primary_level="L0_smoke", use_cache=False)
+    universe = compiler.compile(Path("configs/test/items_smoke"), use_cache=False)
 
     env, step = _episode(universe, 1)
 
@@ -248,7 +248,7 @@ def test_periodic_item_respawning(tmp_path):
     (level / "curriculum.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
     for meter in declared_meters(pack):
         drop_meter_tick_drain(level, meter)
-    universe = UniverseCompiler().compile(pack, primary_level="L0_smoke", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = _episode(universe)
 
     # Verify initial spawn (should have 1 medkit from appearance config)

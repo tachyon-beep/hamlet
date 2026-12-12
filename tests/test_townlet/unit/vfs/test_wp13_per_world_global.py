@@ -83,7 +83,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
 
 
 def _env(pack: Path, num_agents: int = 2):
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"global-{i}" for i in range(num_agents)))
 
 
@@ -218,7 +218,7 @@ def test_a_global_expression_still_cannot_read_agent_state(tmp_path: Path) -> No
     holds one agent (S1); agents-per-world is a future declared parameter."""
     pack = _pack(tmp_path, declarations=[_declaration("energy_echo", expression="energy * 1.0")])
     with pytest.raises(CompilationError, match="energy_echo"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 # --- persistent state round-trips per-world rows -----------------------------------------

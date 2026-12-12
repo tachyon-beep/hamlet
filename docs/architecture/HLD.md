@@ -114,11 +114,11 @@ one frozen `CompiledUniverse`. **Nothing reads YAML past compile time**: the run
 instantiated from the artifact via `VectorizedHamletEnv.from_universe(...)`. Details, error codes, CLI and cache semantics:
 `COMPILER.md`.
 
-`compile()` requires an explicit `primary_level`; implicit selection raises — and so does the
-CLI, which requires `--primary-level` on every subcommand taking a config directory.
-`CompiledUniverse` is single-level by construction: `get_level` navigates and
-`all_levels` is a dict field; there is no `.levels` mapping, and the cache holds one artifact
-per level (`.compiled/universe-<level>.msgpack`).
+`compile()` compiles the whole pack to one `CompiledUniverse` that serves every level, and the
+cache holds that one artifact (`.compiled/universe-<provenance_id[:16]>.msgpack`). `metadata` is
+pack-scope only; `get_level(name)` navigates `all_levels` and `level_summary(name)` gives a
+level's public shape. There is no `.levels` mapping and no selected level: every consumer
+(environment, population, checkpoint, transfer, runner, CLI) names the level it runs.
 
 ### 5.2 Declared hashes vs. enforced hashes
 
@@ -127,7 +127,7 @@ their roles. A digest in the artifact is not necessarily a checkpoint gate.
 
 - **Enforced.** Training resume and serving share `assert_checkpoint_identity`. It checks the
   registered gating families, the VFS identity, the selected encoder's token type or layout
-  contract, action count and `primary_level`. The native world execution identity uses the
+  contract, action count and the checkpoint's `level_name`. The native world execution identity uses the
   registered resume families along with the world roster and seed. Intentional weight transfer
   uses the transfer role and its own token compatibility checks.
 - **Recorded.** `experiment_hash` is stamped in the checkpoint but not compared.
@@ -163,8 +163,7 @@ their roles. A digest in the artifact is not necessarily a checkpoint gate.
 > artifact:
 >
 > ```python
-> u = UniverseCompiler().compile(Path("configs/default_curriculum"),
->                                primary_level="L1_full_observability")
+> u = UniverseCompiler().compile(Path("configs/default_curriculum"))
 > spec = u.get_level("L1_full_observability").token_spec
 > spec.total_dims      # serialization width of the flat view
 > spec.census          # {token type: count}

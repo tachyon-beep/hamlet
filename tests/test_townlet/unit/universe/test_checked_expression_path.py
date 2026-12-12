@@ -86,7 +86,7 @@ def test_expression_refusal_is_located(tmp_path, site, expression):
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     path = _with_expression(pack, site, expression)
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     diagnostic = "does not parse" if expression == "1 +" else "classes must be an integer literal >= 2"
     witness = next(
         (
@@ -107,7 +107,7 @@ def test_separate_bad_reads_calls_and_sites_are_reported_together(tmp_path):
     _with_expression(pack, "spawn", "no_such_function(no_such_name) > uniform(3.0, 2.0) and normal_dist(0.0, -1.0) > 0.0")
     _with_expression(pack, "action", "1 +")
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     diagnostics = "\n".join(issue.format() for issue in caught.value.issues)
     assert "names no variable" in diagnostics
     assert "Unknown function 'no_such_function'" in diagnostics
@@ -149,7 +149,7 @@ def test_compiler_and_artifact_load_parse_only_through_check_expr(tmp_path, monk
 
     monkeypatch.setattr(ExpressionParser, "parse", count)
     compiler = UniverseCompiler()
-    universe = compiler.compile(pack, primary_level=LEVEL, use_cache=True)
+    universe = compiler.compile(pack, use_cache=True)
     assert set(calls) == {CHECK_EXPR}, calls
 
     calls.clear()
@@ -212,7 +212,7 @@ def test_typed_delay_uses_the_inlined_result(tmp_path):
     payload = yaml.safe_load(effects.read_text())["effects"]
     payload["effect_definitions"][0]["on_spawn"].append({"delay": "delay_count", "do": [{"modify": "energy", "value": "0.0"}]})
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
-    UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_sample_parameter_hashes_use_checked_trees(tmp_path):
@@ -224,10 +224,10 @@ def test_sample_parameter_hashes_use_checked_trees(tmp_path):
     payload["effect_definitions"][0]["on_spawn"].append(command)
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
     compiler = UniverseCompiler()
-    base = compiler.compile(pack, primary_level=LEVEL, use_cache=False)
+    base = compiler.compile(pack, use_cache=False)
     command["params"]["max"] = "( 1.0 )"
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
-    respelled = compiler.compile(pack, primary_level=LEVEL, use_cache=False)
+    respelled = compiler.compile(pack, use_cache=False)
     assert base.effects_hash == respelled.effects_hash
 
 
@@ -265,7 +265,7 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
     rules["rules"]["rules"].extend(added)
     path.write_text(yaml.safe_dump(rules, sort_keys=False))
 
-    cold = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    cold = UniverseCompiler().compile(pack, use_cache=False)
     warm = CompiledUniverse.from_dict(cold.to_dict())
     cold_program = cold.get_level(LEVEL).transition_schedule.transition_rule_program
     warm_program = warm.get_level(LEVEL).transition_schedule.transition_rule_program
@@ -278,7 +278,7 @@ def test_artifact_rejects_spawn_tree_drift_under_an_unchanged_declaration_hash(t
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     _with_expression(pack, "spawn", "energy > 0.0")
-    payload = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False).to_dict()
+    payload = UniverseCompiler().compile(pack, use_cache=False).to_dict()
     expressions = payload["all_levels"][LEVEL]["level_expressions"]
     key = f"levels/{LEVEL}/items_appearance:items[0].when"
     expressions[key][0] = ["Constant", None, None, None, False]

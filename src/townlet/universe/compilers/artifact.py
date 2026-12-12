@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from townlet.config.arena_config import GridArena
+from townlet.config.variables_config import VariableDeclaration
 from townlet.effects.schema import CommandNode
 from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.ast_codec import decode_expr, encode_commands, encode_expr
@@ -18,6 +19,7 @@ from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.validation.limits import validate_v21_limits
 from townlet.universe.validation.semantics import validate_arena_placement, validate_arena_reachability, validate_item_placements
 from townlet.vfs.profiles import CircularDependencyError
+from townlet.vfs.schema import VariableScope
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.type_checker import TypeCheckError
 
@@ -25,9 +27,7 @@ if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledVFSProfiles
 
 
-def recheck_declarations(raw: RawConfigsV21, primary_level: str, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
-    if primary_level not in raw.levels:
-        raise ValueError(f"Compiled universe cache field 'metadata.primary_level' names no declaration for {primary_level!r}")
+def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
     arena_errors = CompilationErrorCollector(stage="Compiled universe arena placement")
     try:
         validate_v21_limits(raw, raw.experiment_dir, None)
@@ -53,7 +53,7 @@ def recheck_declarations(raw: RawConfigsV21, primary_level: str, substrates: Map
                 raise ValueError(f"Compiled universe cache field '{location}' must carry canonical free-cell zones")
             validate_arena_reachability(level, substrates[name], custom_names, location, arena_errors)
         arena_errors.check_and_raise()
-        checked = resolve_expressions(raw, None, primary_level)
+        checked = resolve_expressions(raw, None)
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     return checked
@@ -110,11 +110,20 @@ def validate_stored_commands(
             raise ValueError(f"Compiled universe cache command tree '{field_name}.{key}' disagrees with its declaration")
 
 
-def rebuild_profiles(raw: RawConfigsV21, primary_level: str, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
+def rebuild_profiles(raw: RawConfigsV21, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
     try:
         return VFSCompiler().compile_profiles(raw.variables, sites)
     except (CircularDependencyError, TypeCheckError) as exc:
         raise ValueError(f"Compiled universe cache field 'compiled_vfs_profiles': {exc}") from exc
+
+
+def pack_registry_variables(raw: RawConfigsV21) -> tuple[VariableDeclaration, ...]:
+    """The registry roster pack-scope commands resolve against: every non-item declaration.
+
+    A level's runtime roster differs from it only in per-level initial values, which a
+    command namespace never reads.
+    """
+    return tuple(variable for variable in raw.variables.declarations if variable.scope != VariableScope.ITEM)
 
 
 def require_product(stored: Any, expected: Any, *, field_name: str) -> None:

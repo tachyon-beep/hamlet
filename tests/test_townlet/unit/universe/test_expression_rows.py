@@ -4,7 +4,7 @@ import hashlib
 import json
 
 import townlet.universe.compiler as compiler
-from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs, resolve_primary_level
+from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs
 from townlet.universe.ast_codec import decode_expr, encode_expr
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.schema import VariableScope
@@ -14,8 +14,8 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     table = {}
     resolve = compiler.resolve_expressions
 
-    def capture(raw, source_map, primary_level):
-        checked = resolve(raw, source_map, primary_level)
+    def capture(raw, source_map):
+        checked = resolve(raw, source_map)
         rows = {}
         for level, expressions in (("pack", checked.sites), *checked.levels.items()):
             for key, expr in expressions.items():
@@ -37,7 +37,7 @@ def test_shipped_row_proofs_and_codec(monkeypatch):
     monkeypatch.setattr(compiler, "resolve_expressions", capture)
     for pack in [*iter_config_dirs(CONFIGS_ROOT), CONFIGS_ROOT / "aspatial_test"]:
         if pack.name not in EXPECTED_FAIL_DIRS:
-            UniverseCompiler().compile(pack, primary_level=resolve_primary_level(pack), use_cache=False)
+            UniverseCompiler().compile(pack, use_cache=False)
     # The checker fixture still exercises the codec above, outside the pinned corpus.
     del table["test/check_wait"]
     del table["test/legality_trade"]

@@ -64,7 +64,7 @@ def test_evaluating_the_shared_multiplier_costs_no_sync_for_its_constants() -> N
 
 
 def test_evaluating_the_profiles_syncs_only_to_raise_domain_errors() -> None:
-    universe = UniverseCompiler().compile(FLAGSHIP, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(FLAGSHIP, use_cache=False)
     env = create_world_environment(universe, level=LEVEL, worlds=("a", "b", "c"), device="cuda")
     start_manual_episode(env)
     sites = _sync_sites(env._evaluate_vfs_profiles)

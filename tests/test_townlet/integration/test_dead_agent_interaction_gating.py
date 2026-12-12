@@ -45,7 +45,7 @@ def _terminal_pack(target: Path) -> Path:
 @pytest.fixture(scope="module")
 def universe(tmp_path_factory):
     target = _terminal_pack(tmp_path_factory.mktemp("dead_agent_instant") / "pack")
-    return UniverseCompiler().compile(target, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(target, use_cache=False)
 
 
 @pytest.fixture(scope="module")
@@ -61,7 +61,7 @@ def multi_tick_universe(tmp_path_factory):
     sleep["interactions"]["on_completion"] = sleep["interactions"]["on_start"]
     sleep["interactions"]["on_start"] = []
     affordances.write_text(yaml.safe_dump(document, sort_keys=False))
-    return UniverseCompiler().compile(target, primary_level=L3_LEVEL, use_cache=False)
+    return UniverseCompiler().compile(target, use_cache=False)
 
 
 def _env_with_one_dead_agent(universe, *, level: str, affordance: str):

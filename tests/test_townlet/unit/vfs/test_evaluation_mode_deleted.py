@@ -90,14 +90,14 @@ def test_deleted_evaluation_settings_refuse_at_parse(tmp_path: Path, case: str, 
     (key,) = headers
     pack = _pack(tmp_path, declarations, headers, rules=rules)
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert re.search(rf"variables\.yaml:\d+ - Invalid variables declaration \({key}\): Extra inputs are not permitted", str(refusal.value))
 
 
 def test_expression_over_a_rule_written_global_static_tracks_it(tmp_path: Path):
     """probe2 F `mas_control`: the single remaining path reads the static's runtime value."""
     pack = _pack(tmp_path, _GLOBAL_COUNTER, {}, rules=_INCREMENT_GCOUNT)
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))
     for tick in range(1, 4):
         step("WAIT")

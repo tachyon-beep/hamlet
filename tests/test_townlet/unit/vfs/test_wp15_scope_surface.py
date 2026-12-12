@@ -107,7 +107,7 @@ def test_pack_declaring_a_deleted_scope_fails_at_parse_with_its_location(tmp_pat
     variables_path.write_text(yaml.safe_dump(payload, sort_keys=False))
 
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(pack, primary_level=L5_LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     message = str(excinfo.value)
     assert "Stage 1" in message
@@ -201,7 +201,7 @@ def test_declared_agent_readers_are_never_silently_overridden() -> None:
 
 
 def test_l5_declares_no_deleted_or_unwritten_relational_state() -> None:
-    universe = UniverseCompiler().compile(L5, primary_level=L5_LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(L5, use_cache=False)
     variables = {variable.id: variable for variable in universe.get_level(L5_LEVEL).vfs_variables}
     assert "trust" not in variables
     assert "occupied_by" not in variables
@@ -219,7 +219,7 @@ def test_l5_compiles_with_no_constant_exposed_variable() -> None:
 
     The four meters are exposed variables too (rows ahead of these two); the rules and
     affordances write them, so only the two derived variables are checked for change here."""
-    universe = UniverseCompiler().compile(L5, primary_level=L5_LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(L5, use_cache=False)
     level = universe.get_level(L5_LEVEL)
     exposed = [variable for variable in level.vfs_variables if "agent" in variable.exposed_to]
     meters = ["energy", "health", "money", "sustenance"]

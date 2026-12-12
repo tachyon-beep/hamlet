@@ -17,7 +17,7 @@ A short description, and what you expected instead.
 - Exact command:
 
 ```bash
-uv run python -m townlet.universe validate configs/<pack> --primary-level <level>
+uv run python -m townlet.universe validate configs/<pack>
 ```
 
 If the pack is not one of the shipped ones, attach it or paste the smallest version that still

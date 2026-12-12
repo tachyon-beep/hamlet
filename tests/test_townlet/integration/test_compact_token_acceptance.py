@@ -87,7 +87,7 @@ SUBSTRATE_CASES = (
 @pytest.fixture(scope="module")
 def substrate_universes() -> dict[str, CompiledUniverse]:
     compiler = UniverseCompiler()
-    return {case.key: compiler.compile(case.config_path, primary_level=case.level_name, use_cache=False) for case in SUBSTRATE_CASES}
+    return {case.key: compiler.compile(case.config_path, use_cache=False) for case in SUBSTRATE_CASES}
 
 
 def _expected_fixed_rows(spec: TokenSpec, type_name: str, dynamic_rows: torch.Tensor) -> torch.Tensor:

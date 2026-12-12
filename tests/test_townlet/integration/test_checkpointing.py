@@ -244,13 +244,13 @@ class TestEnvironmentCheckpointing:
         layouts = layouts_by_world(source.env)
         assert layouts["north"] != layouts["south"]
         roster = WorldRosterDeclaration(source.env.world_ids)
-        target = build_compiled_parent(source.env.universe, ("south", "north"), world_roster=roster)
+        target = build_compiled_parent(source.env.universe, ("south", "north"), world_roster=roster, level_name=source.env.level_name)
         target.restore_completed(checkpoint)
         assert layouts_by_world(target.env) == layouts
         assert dict(target.env.accepted_episode_seqs) == dict(source.env.accepted_episode_seqs)
 
         recheckpoint = target.completed_transport()
-        third = build_compiled_parent(source.env.universe, source.env.world_ids, world_roster=roster)
+        third = build_compiled_parent(source.env.universe, source.env.world_ids, world_roster=roster, level_name=source.env.level_name)
         third.restore_completed(recheckpoint)
         assert layouts_by_world(third.env) == layouts
         assert dict(third.env.accepted_episode_seqs) == dict(source.env.accepted_episode_seqs)
@@ -674,12 +674,12 @@ class TestVariableMeterCheckpoints:
         compile_universe,
         tmp_path: Path,
     ) -> None:
-        """A non-primary level with equal width but changed semantics must refuse an exact resume."""
-        primary_level = "L0_4meter"
+        """A sibling level with equal width but changed semantics must refuse an exact resume."""
+        source_level = "L0_4meter"
         selected_level = "L1_changed_depletion"
         pack = tmp_path / "selected-level-checkpoint"
         shutil.copytree(Path("configs/test/model_config_4meter"), pack)
-        shutil.copytree(pack / "levels" / primary_level, pack / "levels" / selected_level)
+        shutil.copytree(pack / "levels" / source_level, pack / "levels" / selected_level)
 
         # A meter is pack-wide (its variable declaration) and its dynamics are rules, which no token
         # encodes; the level changes what an observed affordance is: SLEEP now takes three ticks.
@@ -717,8 +717,8 @@ class TestVariableMeterCheckpoints:
         stages["on_start"], stages["on_completion"] = [], stages["on_start"] + stages["on_completion"]
         affordances_path.write_text(yaml.safe_dump(affordances, sort_keys=False))
 
-        universe = compile_universe(pack, primary_level=primary_level)
-        worlds = tuple(f"level-{lane}" for lane in range(universe.get_level(primary_level).run.identity.worlds))
+        universe = compile_universe(pack)
+        worlds = tuple(f"level-{lane}" for lane in range(universe.get_level(source_level).run.identity.worlds))
 
         def parent(level_name):
             level = universe.get_level(level_name)
@@ -736,7 +736,7 @@ class TestVariableMeterCheckpoints:
                 min_transitions=level.learner.replay.min_size,
             )
 
-        source, target = parent(primary_level), parent(selected_level)
+        source, target = parent(source_level), parent(selected_level)
         assert source.env.observation_dim == target.env.observation_dim
         assert source.env.level.layout_hash == target.env.level.layout_hash
         assert source.env.level.observation_schema_hash != target.env.level.observation_schema_hash
@@ -746,7 +746,7 @@ class TestVariableMeterCheckpoints:
         source.complete()
         checkpoint = source.completed_transport()
         state = checkpoint["population_state"]
-        assert state["universe_metadata"]["observation_schema_hash"] == universe.get_level(primary_level).observation_schema_hash
+        assert state["universe_metadata"]["observation_schema_hash"] == universe.get_level(source_level).observation_schema_hash
         first = next(iter(state["q_network"]))
         state["q_network"][first] = torch.full_like(state["q_network"][first], 7)
         before = deepcopy(target.population.q_network.state_dict())

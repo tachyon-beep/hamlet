@@ -40,7 +40,7 @@ def _metadata_compiler() -> MetadataCompiler:
 @pytest.mark.parametrize("failure", ["version", "day_length"])
 def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, failure: str) -> None:
     raw = RawConfigsV21.from_experiment_dir(relocated_pack)
-    compiled = UniverseCompiler().compile(relocated_pack, primary_level="L0_test", use_cache=False)
+    compiled = UniverseCompiler().compile(relocated_pack, use_cache=False)
     level = compiled.get_level("L0_test")
     assert raw.source_map is not None
     if failure == "version":
@@ -56,7 +56,7 @@ def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, fail
     with pytest.raises(CompilationError) as raised:
         _metadata_compiler().build_universe_metadata(
             raw,
-            level,
+            {"L0_test": level},
             experiment_dir=relocated_pack,
             config_hash="transport",
             config_mtime=0.0,

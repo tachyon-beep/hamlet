@@ -36,10 +36,10 @@ def test_universe_metadata_round_trip() -> None:
     """UniverseMetadata and related DTOs should survive JSON round-trip."""
     config_dir = Path("configs/test/model_config")
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=False)
+    compiled = compiler.compile(config_dir, use_cache=False)
 
     metadata = compiled.metadata
-    level = compiled.get_level(compiled.metadata.primary_level)
+    level = compiled.get_level("L0_test")
     action_meta = level.action_metadata
     affordance_meta = level.affordance_metadata
 
@@ -48,8 +48,6 @@ def test_universe_metadata_round_trip() -> None:
         return factory(payload)
 
     def _meta_factory(payload: dict) -> UniverseMetadata:
-        payload["affordance_ids"] = tuple(payload["affordance_ids"])
-        payload["affordance_id_to_index"] = payload["affordance_id_to_index"]
         return UniverseMetadata(**payload)
 
     def _action_meta_factory(payload: dict) -> ActionSpaceMetadata:
@@ -79,13 +77,13 @@ def test_universe_metadata_round_trip() -> None:
 
 def test_compiled_universe_msgpack_round_trip(tmp_path: Path) -> None:
     compiler = UniverseCompiler()
-    compiled = compiler.compile(Path("configs/test/model_config"), primary_level="L0_test")
+    compiled = compiler.compile(Path("configs/test/model_config"))
 
     artifact_path = tmp_path / "compiled.msgpack"
     compiled.save_to_cache(artifact_path)
     reconstructed = CompiledUniverse.load_from_cache(artifact_path)
-    compiled_level = compiled.get_level(compiled.metadata.primary_level)
-    reconstructed_level = reconstructed.get_level(reconstructed.metadata.primary_level)
+    compiled_level = compiled.get_level("L0_test")
+    reconstructed_level = reconstructed.get_level("L0_test")
 
     assert reconstructed.metadata == compiled.metadata
     # The TokenSpec is the artifact's observation product since the unit-3 cut, and it
@@ -103,7 +101,7 @@ def test_compiled_universe_msgpack_round_trip(tmp_path: Path) -> None:
 
 def test_compiled_universe_schema_version_guard(tmp_path: Path) -> None:
     compiler = UniverseCompiler()
-    compiled = compiler.compile(Path("configs/test/model_config"), primary_level="L0_test", use_cache=False)
+    compiled = compiler.compile(Path("configs/test/model_config"), use_cache=False)
     artifact_path = tmp_path / "compiled.msgpack"
     compiled.save_to_cache(artifact_path)
 
@@ -123,7 +121,7 @@ def test_compiled_universe_schema_version_guard(tmp_path: Path) -> None:
 
 def test_compiled_universe_requires_schema_version(tmp_path: Path) -> None:
     compiler = UniverseCompiler()
-    compiled = compiler.compile(Path("configs/test/model_config"), primary_level="L0_test", use_cache=False)
+    compiled = compiler.compile(Path("configs/test/model_config"), use_cache=False)
     payload = compiled.to_dict()
     payload.pop("compiled_schema_version")
     missing_version_path = tmp_path / "missing-schema-version.msgpack"

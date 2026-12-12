@@ -19,6 +19,7 @@ from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe import __main__ as compiler_cli
 from townlet.universe.compiler import UniverseCompiler
+from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
 
@@ -45,8 +46,8 @@ def _edit(pack: Path, file: str, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1))
 
 
-def _compile(pack: Path, level: str):
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path):
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _step(universe, level: str, steps: int = 4) -> None:
@@ -59,7 +60,7 @@ def _step(universe, level: str, steps: int = 4) -> None:
 
 def _refused(pack: Path, level: str, code: ErrorCode, located_in: str) -> CompilationError:
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, level)
+        _compile(pack)
     issues = [issue for issue in caught.value.issues if issue.code == code]
     assert issues, f"expected {code}; got {caught.value}"
     location = issues[0].location
@@ -88,7 +89,7 @@ def test_n1b_item_arena_without_item_profile_refuses_at_the_arena_size(tmp_path:
 
 def test_n1_positive_control_fixed_positions_inside_the_grid_compile_and_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, EFFECTS_SMOKE[0])
-    _step(_compile(pack, EFFECTS_SMOKE[1]), EFFECTS_SMOKE[1])
+    _step(_compile(pack), EFFECTS_SMOKE[1])
 
 
 # --- N2: substrate rank rules refuse at parse, located; nothing escapes stage 7 bare -----
@@ -126,7 +127,7 @@ def test_n2_stage_seven_wraps_a_bare_value_error_with_the_level_location(tmp_pat
     monkeypatch.setattr(ActionCompiler, "build_action_space_metadata", refuse)
     pack = _pack(tmp_path, SEA[0])
     with pytest.raises(CompilationError) as caught:
-        _compile(pack, SEA[1])
+        _compile(pack)
     (issue,) = [issue for issue in caught.value.issues if issue.code == ErrorCode.LEVEL_COMPILE_REFUSED]
     assert "ValueError: action compiler refused" in issue.message
     assert issue.location == f"{pack / 'levels' / SEA[1]}:1"
@@ -160,7 +161,7 @@ def test_n3_engine_action_names_refuse_with_a_code_and_a_location(tmp_path: Path
 
 def test_n3_positive_control_a_custom_action_with_writes_keeps_them(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
-    universe = _compile(pack, SEA[1])
+    universe = _compile(pack)
     advance = next(action for action in universe.get_level(SEA[1]).runtime_action_space.actions if action.name == "ADVANCE")
     assert len(advance.writes) == 2
     _step(universe, SEA[1])
@@ -178,7 +179,7 @@ def test_n4_nonfinite_continuous_bounds_refuse_at_the_declaration(tmp_path: Path
 
 def test_n4_positive_control_finite_bounds_produce_finite_observations(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
-    universe = _compile(pack, CONTINUOUS[1])
+    universe = _compile(pack)
     seed = universe.get_level(CONTINUOUS[1]).run.identity.seed
     worlds = ("control-a", "control-b")
     env = VectorizedHamletEnv.from_universe(
@@ -208,7 +209,7 @@ def test_green_call_r2_bounds_beyond_float32_refuse_at_the_declaration(tmp_path:
 def test_green_call_r2_large_float32_bounds_still_step(tmp_path: Path) -> None:
     pack = _pack(tmp_path, CONTINUOUS[0])
     _edit(pack, f"levels/{CONTINUOUS[1]}/arena.yaml", "[0.0, 10.0]", "[0.0, 1.0e30]")
-    universe = _compile(pack, CONTINUOUS[1])
+    universe = _compile(pack)
     env, step = start_vector_action_episode(universe, level=CONTINUOUS[1], worlds=("control-a", "control-b"))
     step(torch.zeros(2, dtype=torch.long))
     assert torch.isfinite(env.positions).all()
@@ -227,7 +228,7 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
     _edit(pack, "actions.yaml", "  - name: WAIT", "  - name: IDLE")
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: WAIT")
     _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
-    types = {action.name: action.type for action in _compile(pack, SEA[1]).get_level(SEA[1]).action_metadata.actions}
+    types = {action.name: action.type for action in _compile(pack).get_level(SEA[1]).action_metadata.actions}
     assert types["IDLE"] == "passive"  # writes nothing, binds no affordance
     assert types["WAIT"] == "interaction"  # the name WAIT, but it declares writes
 
@@ -294,8 +295,8 @@ def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day
         '  - name: Bed\n    interaction_type: instant\n    available_when: "true"',
         f'  - name: Bed\n    interaction_type: instant\n    available_when: "time_in_window(tick, 6, 20, {day_length})"',
     )
-    universe = _compile(pack, ACTION_MASKING[1])
-    shipped = _compile(CONFIGS / ACTION_MASKING[0], ACTION_MASKING[1]).get_level(ACTION_MASKING[1])
+    universe = _compile(pack)
+    shipped = _compile(CONFIGS / ACTION_MASKING[0]).get_level(ACTION_MASKING[1])
     assert universe.get_level(ACTION_MASKING[1]).token_type_schema_hash == shipped.token_type_schema_hash
     _step(universe, ACTION_MASKING[1])
 
@@ -321,7 +322,7 @@ def test_empty_item_catalog_refuses_at_nonzero_capacity(tmp_path: Path, capacity
 
 def test_n8_evaluation_marks_serialize_sorted(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "test/vfs_dependency_chain")
-    universe = _compile(pack, "L0_deps")
+    universe = _compile(pack)
     assert universe.vfs_evaluation_marks
     payload = universe.to_dict()["vfs_evaluation_marks"]
     for key, marks in payload.items():
@@ -362,11 +363,13 @@ def test_n10_cache_write_failure_is_a_coded_located_refusal(tmp_path: Path, monk
 
     monkeypatch.setattr(CompiledUniverse, "save_to_cache", refuse)
     pack = _pack(tmp_path, SEA[0])
+    compiler = UniverseCompiler()
+    _, provenance_id = compiler._build_cache_fingerprint(DeclarationStore.discover(pack))
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=SEA[1], use_cache=True)
+        compiler.compile(pack, use_cache=True)
     (issue,) = caught.value.issues
     assert issue.code == ErrorCode.CACHE_WRITE_FAILED
-    assert issue.location == f"{pack / '.compiled' / 'universe-L0_simple.msgpack'}:1"
+    assert issue.location == f"{compiler.cache_artifact_path(pack, provenance_id)}:1"
     assert "disk full" in issue.message
 
 
@@ -380,14 +383,14 @@ def test_n10_uppercase_yaml_suffix_is_refused_not_ignored(tmp_path: Path, name: 
 
 def test_n10_dotfiles_and_dot_directories_are_not_transport(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
-    before = _compile(pack, SEA[1])
+    before = _compile(pack)
     # An editor lock file is a broken symlink; a dot directory is not a level; neither is read.
     (pack / "levels" / SEA[1] / ".#bars.yaml").symlink_to("john@host.1234")
     (pack / ".git").mkdir()
     (pack / ".git" / "config.yaml").write_text("bogus: true\n")
     (pack / "levels" / ".backup").mkdir()
     (pack / ".hidden.yaml").write_text("bogus: true\n")
-    after = _compile(pack, SEA[1])
+    after = _compile(pack)
     assert after.metadata.config_hash == before.metadata.config_hash
     assert after.available_levels == before.available_levels
 
@@ -399,20 +402,20 @@ def test_n10_a_file_directly_under_levels_is_refused(tmp_path: Path) -> None:
     assert "belongs to no level" in str(error)
 
 
-def test_n10_inspect_with_a_mismatched_primary_level_exits_nonzero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_n10_inspect_of_an_unknown_level_exits_nonzero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     pack = _pack(tmp_path, SEA[0])
-    assert compiler_cli.main(["compile", str(pack), "--primary-level", SEA[1]]) == 0
-    artifact = pack / ".compiled" / f"universe-{SEA[1]}.msgpack"
+    assert compiler_cli.main(["compile", str(pack)]) == 0
+    (artifact,) = (pack / ".compiled").glob("universe-*.msgpack")
     capsys.readouterr()
-    assert compiler_cli.main(["inspect", str(artifact), "--primary-level", "OTHER"]) == 1
+    assert compiler_cli.main(["inspect", str(artifact), "--level", "OTHER"]) == 1
     captured = capsys.readouterr()
-    assert "ARTIFACT_LOAD_REFUSED" in captured.err and "'OTHER'" in captured.err
-    assert compiler_cli.main(["inspect", str(artifact), "--primary-level", SEA[1]]) == 0
+    assert "LEVEL_UNKNOWN" in captured.err and "'OTHER'" in captured.err
+    assert compiler_cli.main(["inspect", str(artifact), "--level", SEA[1]]) == 0
 
 
 def test_n3_custom_wait_on_a_grid_is_not_a_shadow() -> None:
     """Grid2D binds no WAIT of its own (`substrate/grid2d.py`), so the shipped custom WAIT stands."""
-    universe = _compile(CONFIGS / "default_curriculum", "L1_full_observability")
+    universe = _compile(CONFIGS / "default_curriculum")
     actions = universe.get_level("L1_full_observability").runtime_action_space.actions
     waits = [action for action in actions if action.name == "WAIT"]
     assert len(waits) == 1 and waits[0].source == "custom" and waits[0].type == "passive"

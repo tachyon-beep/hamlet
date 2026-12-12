@@ -359,7 +359,7 @@ def runtime_model_metadata(runner: Any) -> dict[str, Any]:
     level = runner.compiled.get_level(runner.level_name)
     return {
         "parameter_count": sum(parameter.numel() for parameter in runner.population.q_network.parameters()),
-        "compiled_brain_hash": runner.compiled.brain_hash,
+        "compiled_brain_hash": level.brain_hash,
         "compiled_pack_brain_hash": runner.compiled.pack_brain_hash,
         "compiled_token_type_schema_hash": level.token_type_schema_hash,
         "compiled_token_layout_hash": level.layout_hash,

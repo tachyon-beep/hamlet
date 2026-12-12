@@ -29,7 +29,7 @@ def _step(env: VectorizedHamletEnv, advance, names: list[str]) -> tuple:
 
 def test_authored_terminal_drop_preserves_inventory(tmp_path: Path) -> None:
     pack = _write_pack(tmp_path, only_get=False, terminal=True, lifespan=5)
-    universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, advance = start_vector_action_episode(universe, level="L0", worlds=("left", "right"))
     _step(env, advance, ["GET", "GET"])
     _, _, dones, terminal = _step(env, advance, ["WAIT", "WAIT"])
@@ -108,7 +108,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                 }
             ],
         )
-    universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     return start_vector_action_episode(universe, level="L0", worlds=("first", "second", "third", "fourth"))
 
 

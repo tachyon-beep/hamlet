@@ -17,7 +17,7 @@ python scripts/validate_compiler_cli.py
 ```
 
 To validate one pack, call the compiler CLI directly:
-`python -m townlet.universe validate <pack> --primary-level <level>`.
+`python -m townlet.universe validate <pack>`, which compiles and lists every level.
 
 ### `no_defaults_lint.py`
 

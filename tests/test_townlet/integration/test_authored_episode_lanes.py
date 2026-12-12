@@ -21,7 +21,7 @@ def _population(tmp_path):
 def test_authored_pack_compiles(tmp_path) -> None:
     population = _population(tmp_path)
     env = population.env
-    assert env.universe.brain.encoder.type == "flat_mlp"
+    assert env.universe.get_level(env.level_name).brain.encoder.type == "flat_mlp"
     assert population.brain_config.encoder.hidden == [256, 128]
     assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]].tolist() == [1.0, 1.0]
     forwards = []

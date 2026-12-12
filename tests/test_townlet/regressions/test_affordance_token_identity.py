@@ -43,7 +43,7 @@ def _write_yaml(path: Path, payload: dict) -> None:
 
 
 def _compiled_affordance_signature(pack: Path, name: str) -> tuple[tuple[float, ...], str]:
-    compiled = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False)
     level = compiled.get_level(LEVEL)
     return _affordance_context_signature(level, name), level.observation_schema_hash
 
@@ -60,7 +60,7 @@ def _affordance_context_signature(level, name: str) -> tuple[float, ...]:
 
 @pytest.fixture(scope="module")
 def reference_universe():
-    return UniverseCompiler().compile(REFERENCE_PACK, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(REFERENCE_PACK, use_cache=False)
 
 
 def test_affordance_identity_is_interaction_type_and_duration(reference_universe) -> None:
@@ -91,7 +91,7 @@ def test_spawned_effect_missing_reference_names_the_affordance_command(tmp_path:
     source_line = next(i for i, line in enumerate(path.read_text().splitlines(), 1) if "spawn_effect: missing_effect" in line)
 
     with pytest.raises(CompilationError) as refusal:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
     (issue,) = refusal.value.issues
     assert issue.code == "EFFECT-SPAWN-UNKNOWN"
@@ -114,7 +114,7 @@ def test_renewing_spawned_effect_cycle_compiles_and_renews_one_instance(tmp_path
     effects_payload["effect_definitions"][0]["reapply_policy"] = "renew"
     _write_yaml(effects_path, {"effects": effects_payload})
 
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
 
     # At run time the cycle stops within the tick: the self-spawn renews the one live instance
     # instead of adding one, and a later EAT renews it again (its remaining duration resets).
@@ -146,7 +146,7 @@ def test_non_finite_literal_refuses_at_type_check(tmp_path: Path) -> None:
     # The type checker refuses the literal: a float
     # literal outside the float32 range never reaches any consumer.
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     message = str(excinfo.value)
     assert re.search(r"affordances\.yaml:\d+", message), message
     assert "'energy + 1e309' does not type-check: Float literal inf is outside the float32 range" in message, message
@@ -192,7 +192,7 @@ def test_any_number_of_writes_compiles(tmp_path: Path) -> None:
     pack = _copy_reference_pack(tmp_path)
     _set_work_per_tick_writes(pack, (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7))
 
-    UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=False)
 
 
 @pytest.mark.parametrize(
@@ -242,7 +242,7 @@ def test_affordance_spawn_target_self_refuses_at_the_command(tmp_path: Path) -> 
     _write_yaml(path, payload)
 
     with pytest.raises(CompilationError) as excinfo:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     message = str(excinfo.value)
     target_line = next(number for number, line in enumerate(path.read_text().splitlines(), start=1) if "target: self" in line)
     assert "[EFFECT-SPAWN-TARGET]" in message, message
@@ -274,7 +274,7 @@ def test_non_cyclic_nested_spawn_effect_compiles(tmp_path: Path) -> None:
     effects_payload["effect_definitions"][0]["on_spawn"] = [{"spawn_effect": "leaf", "target": "target", "intensity": 1.0}]
     _write_yaml(effects_path, {"effects": effects_payload})
 
-    UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_expression_inlined_by_lowering_round_trips(tmp_path: Path) -> None:
@@ -304,7 +304,7 @@ def test_expression_inlined_by_lowering_round_trips(tmp_path: Path) -> None:
     eat["interactions"]["on_start"] = [{"modify": "energy", "value": "energy + authored_delta"}]
     _write_yaml(path, payload)
 
-    cold = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    cold = UniverseCompiler().compile(pack, use_cache=False)
     warm = CompiledUniverse.from_dict(cold.to_dict())
     for universe in (cold, warm):
         level = universe.get_level(LEVEL)

@@ -33,7 +33,7 @@ _IDENTITY_PREFIXES = ("encoder.slot_embeddings.", "encoder.trait_embeddings.")
 
 @cache
 def _compile(pack: Path, level: str) -> tuple[TokenSpec, object]:
-    compiled = UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+    compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
     return compiled.get_level(level).token_spec, compiled.get_level(level).brain
 
 

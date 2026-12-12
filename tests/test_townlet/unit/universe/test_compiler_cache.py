@@ -54,21 +54,21 @@ def test_prepare_cache_directory_errors_when_path_is_file(tmp_path: Path) -> Non
         compiler._prepare_cache_directory(cache_dir)
 
 
-def test_cache_artifact_path_points_inside_cache_dir(tmp_path: Path) -> None:
+def test_compile_writes_the_artifact_at_its_provenance_path(tmp_path: Path) -> None:
+    config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    config_dir = tmp_path / "pack"
-    config_dir.mkdir()
 
-    artifact_path = compiler._cache_artifact_path(config_dir, "L0_test")
+    compiled = compiler.compile(config_dir, use_cache=True)
 
-    assert artifact_path == config_dir / ".compiled" / "universe-L0_test.msgpack"
+    artifact_path = compiler.cache_artifact_path(config_dir, compiled.metadata.provenance_id)
+    assert list((config_dir / ".compiled").glob("universe-*.msgpack")) == [artifact_path]
 
 
 def test_compile_uses_cache_when_hash_matches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_dir = _copy_experiment(tmp_path)
 
     builder = UniverseCompiler()
-    builder.compile(config_dir, primary_level="L0_test", use_cache=True)
+    builder.compile(config_dir, use_cache=True)
 
     flag = {"lowering_called": False}
 
@@ -79,7 +79,7 @@ def test_compile_uses_cache_when_hash_matches(tmp_path: Path, monkeypatch: pytes
     monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_fail_lowering))
 
     cached_compiler = UniverseCompiler()
-    compiled = cached_compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = cached_compiler.compile(config_dir, use_cache=True)
 
     assert not flag["lowering_called"]
     assert compiled.metadata.universe_name == "Model Config (Test)"
@@ -88,11 +88,7 @@ def test_compile_uses_cache_when_hash_matches(tmp_path: Path, monkeypatch: pytes
 def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_dir = _copy_experiment(tmp_path)
     builder = UniverseCompiler()
-    builder.compile(config_dir, primary_level="L0_test", use_cache=True)
-
-    training_path = config_dir / "levels" / "L0_test" / "run.yaml"
-    training_text = training_path.read_text()
-    training_path.write_text(training_text.replace("episodes: 500", "episodes: 501"))
+    builder.compile(config_dir, use_cache=True)
 
     original_lowering = RawConfigsV21.from_declarations
     counter = {"calls": 0}
@@ -103,10 +99,39 @@ def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: p
 
     monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped_lowering))
 
-    refreshed_compiler = UniverseCompiler()
-    refreshed_compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    UniverseCompiler().compile(config_dir, use_cache=True)
+    assert counter["calls"] == 0, "control: an unedited pack is served from the cache"
+
+    training_path = config_dir / "levels" / "L0_test" / "run.yaml"
+    training_text = training_path.read_text()
+    edited = training_text.replace("episodes: 10000", "episodes: 10001")
+    assert edited != training_text, "fixture drifted: the edit must change the pack"
+    training_path.write_text(edited)
+
+    refreshed = UniverseCompiler().compile(config_dir, use_cache=True)
 
     assert counter["calls"] == 1
+    assert refreshed.get_level("L0_test").run.identity.episodes == 10001
+
+
+def test_an_old_artifact_at_the_current_address_is_not_served(tmp_path: Path) -> None:
+    """The address is derived from provenance, but the bytes found there are still checked against it."""
+    config_dir = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    old = compiler.compile(config_dir, use_cache=True)
+    old_path = compiler.cache_artifact_path(config_dir, old.metadata.provenance_id)
+    run = config_dir / "levels" / "L0_test" / "run.yaml"
+    assert "episodes: 10000" in run.read_text()
+    run.write_text(run.read_text().replace("episodes: 10000", "episodes: 10001"))
+    fresh = compiler.compile(config_dir, use_cache=False)
+    new_path = compiler.cache_artifact_path(config_dir, fresh.metadata.provenance_id)
+    assert new_path != old_path
+    shutil.copyfile(old_path, new_path)  # the mislabel: the old bytes under the new name
+
+    served = UniverseCompiler().compile(config_dir, use_cache=True)
+
+    assert served.metadata.provenance_id == fresh.metadata.provenance_id, "served the mislabelled artifact"
+    assert served.get_level("L0_test").run.identity.episodes == 10001
 
 
 def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
@@ -122,7 +147,7 @@ def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
 def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_dir = _copy_experiment(tmp_path)
     builder = UniverseCompiler()
-    builder.compile(config_dir, primary_level="L0_test", use_cache=True)
+    builder.compile(config_dir, use_cache=True)
 
     original_lowering = RawConfigsV21.from_declarations
     counter = {"calls": 0}
@@ -134,7 +159,7 @@ def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path,
     monkeypatch.setattr(compiler_module, "COMPILER_VERSION", "99.0-test")
     monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped_lowering))
 
-    UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=True)
+    UniverseCompiler().compile(config_dir, use_cache=True)
 
     assert counter["calls"] == 1
 
@@ -142,9 +167,9 @@ def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path,
 def test_compile_recovers_from_corrupted_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
 
-    cache_path = compiler._cache_artifact_path(config_dir, "L0_test")
+    cache_path = compiler.cache_artifact_path(config_dir, compiled.metadata.provenance_id)
     cache_path.write_bytes(b"corrupted")
 
     original_lowering = RawConfigsV21.from_declarations
@@ -156,7 +181,7 @@ def test_compile_recovers_from_corrupted_cache(tmp_path: Path, monkeypatch: pyte
 
     monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped_lowering))
 
-    UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=True)
+    UniverseCompiler().compile(config_dir, use_cache=True)
 
     assert counter["calls"] == 1
 
@@ -173,7 +198,7 @@ def test_compile_recovers_from_corrupted_cache(tmp_path: Path, monkeypatch: pyte
 def test_direct_cache_load_rejects_missing_current_schema_optional_value_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
 
     payload = compiled.to_dict()
     payload.pop(missing_field)
@@ -202,7 +227,7 @@ def test_direct_cache_load_rejects_missing_current_schema_optional_value_fields(
 def test_direct_cache_load_rejects_missing_metadata_collection_fields(tmp_path: Path, section: str, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
 
     payload = compiled.to_dict()
     payload["all_levels"]["L0_test"][section].pop(missing_field)
@@ -220,7 +245,7 @@ def test_direct_cache_load_rejects_missing_metadata_collection_fields(tmp_path: 
 def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
 
     payload = compiled.to_dict()
     payload["all_levels"]["L0_test"].pop(missing_field)
@@ -248,7 +273,7 @@ def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Pat
 def test_direct_cache_load_rejects_missing_required_level_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
 
     payload = compiled.to_dict()
     payload["all_levels"]["L0_test"].pop(missing_field, None)
@@ -276,13 +301,13 @@ def test_direct_cache_load_rejects_missing_required_level_fields(tmp_path: Path,
 def test_compile_cache_fast_path_recovers_from_missing_required_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
 
     payload = compiled.to_dict()
     payload["all_levels"]["L0_test"].pop(missing_field)
-    compiler._cache_artifact_path(config_dir, "L0_test").write_bytes(msgpack.packb(payload, use_bin_type=True))
+    compiler.cache_artifact_path(config_dir, compiled.metadata.provenance_id).write_bytes(msgpack.packb(payload, use_bin_type=True))
 
-    recompiled = UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=True)
+    recompiled = UniverseCompiler().compile(config_dir, use_cache=True)
 
     assert recompiled.metadata.universe_name == "Model Config (Test)"
     assert recompiled.get_level("L0_test").token_spec.total_dims > 0
@@ -298,7 +323,7 @@ def test_compile_rejects_null_enabled_affordances_in_curriculum(tmp_path: Path) 
     training_path.write_text(yaml.safe_dump(training))
 
     with pytest.raises((CompilationError, ValueError), match="enabled_affordances"):
-        UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=True)
+        UniverseCompiler().compile(config_dir, use_cache=True)
 
 
 def test_cache_preserves_explicit_empty_enabled_affordances(tmp_path: Path) -> None:
@@ -320,8 +345,8 @@ def test_cache_preserves_explicit_empty_enabled_affordances(tmp_path: Path) -> N
     drive_path.write_text(yaml.safe_dump(drive))
 
     compiler = UniverseCompiler()
-    compiled = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
-    cached = compiler.compile(config_dir, primary_level="L0_test", use_cache=True)
+    compiled = compiler.compile(config_dir, use_cache=True)
+    cached = compiler.compile(config_dir, use_cache=True)
 
     assert compiled.get_level("L0_test").curriculum.curriculum.enabled_affordances == []
     assert cached.get_level("L0_test").curriculum.curriculum.enabled_affordances == []

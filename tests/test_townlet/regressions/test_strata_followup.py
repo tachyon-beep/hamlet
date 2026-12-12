@@ -139,7 +139,7 @@ def test_unknown_label_ids_report_each_offending_declaration(tmp_path):
     labels = pack / "action_labels.yaml"
     labels.write_text("action_labels:\n  custom:\n    -1: NEGATIVE\n    9999: TOO_LARGE\n")
     with pytest.raises(CompilationError) as failure:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     issues = {issue.location: issue for issue in failure.value.issues}
     assert set(issues) == {f"{labels}:3", f"{labels}:4"}
     for line, key in [(3, -1), (4, 9999)]:
@@ -157,5 +157,5 @@ def test_removed_vision_support_field_is_refused_at_its_declaration(tmp_path):
         StratumConfig.model_validate(yaml_document(stratum))
     assert [error["loc"] for error in failure.value.errors()] == [("stratum", "vision_support")]
     with pytest.raises(CompilationError) as compile_failure:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     assert any(str(stratum) in (issue.location or "") and "vision_support" in issue.message for issue in compile_failure.value.issues)

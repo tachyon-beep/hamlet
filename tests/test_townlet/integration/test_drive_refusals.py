@@ -26,14 +26,14 @@ ASPATIAL_LEVEL = "L0_goal"
 CURRICULUM = Path("configs/default_curriculum")
 
 
-def _refusals(tmp_path: Path, pack: Path, level: str, drive: str, change: Callable[[dict], None]) -> tuple[Path, list[CompilationMessage]]:
+def _refusals(tmp_path: Path, pack: Path, drive: str, change: Callable[[dict], None]) -> tuple[Path, list[CompilationMessage]]:
     copy = shutil.copytree(pack, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = copy / drive
     document = yaml.safe_load(path.read_text())
     change(document["drive"])
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(copy, primary_level=level, use_cache=False, write_cache=False)
+        UniverseCompiler().compile(copy, use_cache=False, write_cache=False)
     return path, list(caught.value.issues)
 
 
@@ -93,7 +93,7 @@ _KEY = f"levels/{MODEL_LEVEL}/drive:"
     ],
 )
 def test_term_refusal_is_located_at_its_field(tmp_path, change, code, field, message):
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, change)
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, change)
     issue = _one(issues, code, message)
     assert f"{_KEY}{field}" in issue.message
     assert _located_line(path, issue).startswith(f"{field.rpartition('.')[2]}:")
@@ -118,14 +118,14 @@ def test_affordance_scope_read_is_refused_at_its_term(tmp_path):
         }
     )
     variables.write_text(yaml.safe_dump(document, sort_keys=False))
-    path, issues = _refusals(tmp_path / "edited", copy, MODEL_LEVEL, _MODEL_DRIVE, _shaping(0, value="queue"))
+    path, issues = _refusals(tmp_path / "edited", copy, _MODEL_DRIVE, _shaping(0, value="queue"))
     issue = _one(issues, "DRIVE-TERM", "'queue'")
     assert f"{_KEY}shaping[0].value" in issue.message
     assert _located_line(path, issue).startswith("value:")
 
 
 def test_duplicate_id_across_lists_is_refused_at_the_second(tmp_path):
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, _shaping(1, id="alive"))
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, _shaping(1, id="alive"))
     issue = _one(issues, "DRIVE-TERM", "duplicate term id 'alive'")
     assert f"{_KEY}shaping[1].id" in issue.message and f"first declared at {_KEY}extrinsic[0]" in issue.message
     assert _located_line(path, issue) == "- id: alive"
@@ -134,7 +134,7 @@ def test_duplicate_id_across_lists_is_refused_at_the_second(tmp_path):
 def test_position_function_on_an_aspatial_level_is_refused(tmp_path):
     """9. An aspatial substrate has no positions to measure."""
     term = {"id": "near", "kind": "step", "when": "true", "value": 'distance_to_affordance("X")'}
-    path, issues = _refusals(tmp_path, ASPATIAL, ASPATIAL_LEVEL, f"levels/{ASPATIAL_LEVEL}/drive.yaml", lambda d: d["shaping"].append(term))
+    path, issues = _refusals(tmp_path, ASPATIAL, f"levels/{ASPATIAL_LEVEL}/drive.yaml", lambda d: d["shaping"].append(term))
     issue = _one(issues, "EXPRESSION-POSITION-ASPATIAL", "the substrate is aspatial")
     assert f"levels/{ASPATIAL_LEVEL}/drive:shaping[0].value" in issue.message
     assert _located_line(path, issue).startswith("value:")
@@ -150,7 +150,7 @@ def test_undeployed_affordance_is_refused_where_it_is_measured(tmp_path, field, 
     SHOWER has no position there to measure to."""
     level = "L0_5_dual_resource"
     term = {"id": "shower", "kind": "step", "when": "true", "value": "0.1", field: text}
-    path, issues = _refusals(tmp_path, CURRICULUM, level, f"levels/{level}/drive.yaml", lambda d: d["shaping"].append(term))
+    path, issues = _refusals(tmp_path, CURRICULUM, f"levels/{level}/drive.yaml", lambda d: d["shaping"].append(term))
     issue = _one(issues, "EXPRESSION-AFFORDANCE-UNDEPLOYED", "does not deploy 'SHOWER'")
     assert f"levels/{level}/drive:shaping[0].{field}" in issue.message
     assert _located_line(path, issue).startswith(f"{field}:")
@@ -165,7 +165,7 @@ def test_undeployed_affordance_predicate_compiles(tmp_path, text):
     document = yaml.safe_load(path.read_text())
     document["drive"]["shaping"].append({"id": "shower", "kind": "step", "when": text, "value": "0.1"})
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    UniverseCompiler().compile(copy, primary_level=level, use_cache=False, write_cache=False)
+    UniverseCompiler().compile(copy, use_cache=False, write_cache=False)
 
 
 def test_pack_scope_drive_is_checked_against_every_level_that_inherits_it(tmp_path):
@@ -173,7 +173,7 @@ def test_pack_scope_drive_is_checked_against_every_level_that_inherits_it(tmp_pa
     copy = shutil.copytree(CURRICULUM, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     (copy / "levels" / "L0_5_dual_resource" / "drive.yaml").unlink()
     term = {"id": "toward_shower", "kind": "step", "when": "true", "value": 'distance_to_affordance("SHOWER") * 0.01'}
-    path, issues = _refusals(tmp_path / "edited", copy, "L1_full_observability", "drive.yaml", lambda d: d["shaping"].append(term))
+    path, issues = _refusals(tmp_path / "edited", copy, "drive.yaml", lambda d: d["shaping"].append(term))
     refused = [issue for issue in issues if issue.code == "EXPRESSION-AFFORDANCE-UNDEPLOYED"]
     assert [issue.message.partition(":")[0] for issue in refused] == ["levels/L0_5_dual_resource/drive"]
     assert "drive:shaping[2].value" in refused[0].message
@@ -208,7 +208,7 @@ _POTENTIAL = {"id": "toward_eat", "kind": "potential", "value": '-distance_to_af
 )
 def test_potential_value_refusal_is_located_at_its_value(tmp_path, value, code, message):
     term = {**_POTENTIAL, "value": value}
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
     issue = _one(issues, code, message)
     assert f"{_KEY}shaping[2].value" in issue.message
     assert _located_line(path, issue).startswith("value:")
@@ -216,7 +216,7 @@ def test_potential_value_refusal_is_located_at_its_value(tmp_path, value, code, 
 
 def test_potential_with_a_when_is_refused_at_its_term(tmp_path):
     term = {**_POTENTIAL, "when": "true"}
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
     issue = _one(issues, "LEVEL_LOAD_ERROR", "a potential term has no `when`")
     assert "(shaping[2].potential)" in issue.message
     assert _located_line(path, issue) == "- id: toward_eat"
@@ -224,7 +224,7 @@ def test_potential_with_a_when_is_refused_at_its_term(tmp_path):
 
 def test_potential_in_extrinsic_is_refused_at_its_term(tmp_path):
     """The extrinsic union has no potential member: a potential is shaping."""
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, lambda d: d["extrinsic"].insert(1, dict(_POTENTIAL)))
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d["extrinsic"].insert(1, dict(_POTENTIAL)))
     issue = _one(
         issues, "LEVEL_LOAD_ERROR", "Input tag 'potential' found using 'kind' does not match any of the expected tags: 'step', 'terminal'"
     )
@@ -239,7 +239,7 @@ def test_old_shape_drive_is_refused_at_its_origin(tmp_path):
         drive["modifiers"] = {}
         drive["extrinsic"] = {"type": "multiplicative", "base": 1.0, "bars": ["energy"], "apply_modifiers": []}
 
-    path, issues = _refusals(tmp_path, MODEL, MODEL_LEVEL, _MODEL_DRIVE, old_shape)
+    path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, old_shape)
     extrinsic = _one(issues, "LEVEL_LOAD_ERROR", "(extrinsic): Input should be a valid list")
     assert _located_line(path, extrinsic) == "extrinsic:"
     modifiers = _one(issues, "LEVEL_LOAD_ERROR", "(modifiers): Extra inputs are not permitted")

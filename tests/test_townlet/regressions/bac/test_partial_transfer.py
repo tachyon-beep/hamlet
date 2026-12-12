@@ -26,7 +26,7 @@ from townlet.universe.dto.token_spec import TokenSpec
 @pytest.fixture(scope="module")
 def token_spec() -> TokenSpec:
     level = "L0_simple"
-    universe = UniverseCompiler().compile(Path("configs/simple"), primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(Path("configs/simple"), use_cache=False)
     spec = universe.get_level(level).token_spec
     assert spec is not None
     return spec

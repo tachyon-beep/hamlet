@@ -27,7 +27,7 @@ LEVEL = "L0_simple"
 
 @pytest.fixture(scope="module")
 def universe():
-    return UniverseCompiler().compile(WITNESS, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(WITNESS, use_cache=False)
 
 
 def _world1_energy_after(universe, world0_action: str) -> tuple[float, torch.Tensor]:

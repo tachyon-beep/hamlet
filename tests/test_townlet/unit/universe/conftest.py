@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_townlet.helpers.config_builder import PRIMARY_LEVEL_NAME, prepare_config_dir
+from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 
@@ -54,7 +54,7 @@ def minimal_compiled_universe_with_profiles(tmp_path: Path):
 
     # Compile
     compiler = UniverseCompiler()
-    compiled = compiler.compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = compiler.compile(experiment_dir, use_cache=False)
 
     return compiled
 
@@ -124,6 +124,6 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
 
     # Compile
     compiler = UniverseCompiler()
-    compiled = compiler.compile(experiment_dir, primary_level=PRIMARY_LEVEL_NAME, use_cache=False)
+    compiled = compiler.compile(experiment_dir, use_cache=False)
 
     return compiled

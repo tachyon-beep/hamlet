@@ -225,7 +225,7 @@ def effects_universe(tmp_path_factory: pytest.TempPathFactory):
         spawns=["world_proc", "aff_proc", "agent_proc"],
         budget={"global": 1, "agent": 1, "item": 0, "affordance": 1},
     )
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _world0_interacts(env, steps: int) -> list[torch.Tensor]:
@@ -311,14 +311,14 @@ def test_nearby_agents_is_refused_at_compile(tmp_path: Path) -> None:
         tmp_path, declarations=[], effects=[effect], spawns=[], budget={"global": 0, "agent": 1, "item": 0, "affordance": 0}
     )
     with pytest.raises(CompilationError, match="radius"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 # -- trial_k_cold: each world gets its own winter -------------------------------------------
 
 
 def test_trial_k_cold_winter_is_per_world() -> None:
-    universe = UniverseCompiler().compile(REPO / "configs" / "trial_k_cold", primary_level="L0_cold", use_cache=False)
+    universe = UniverseCompiler().compile(REPO / "configs" / "trial_k_cold", use_cache=False)
     env, step = _episode(universe, "L0_cold", 3)
     walk_to_affordances(env, step, ("WINTER_ONSET",) * 3)
     interact, wait = _action(env, "INTERACT"), _action(env, "WAIT")
@@ -384,7 +384,7 @@ def test_nearest_over_vector_candidates_is_refused_at_compile(tmp_path: Path) ->
         budget={"global": 0, "agent": 1, "item": 0, "affordance": 0},
     )
     with pytest.raises(CompilationError, match="tensor2d of candidate rows"):
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
 
 
 # -- 6: no engine write by variable name ----------------------------------------------------
@@ -396,7 +396,7 @@ def test_a_variable_named_velocity_x_is_never_written_by_the_engine(tmp_path: Pa
     pack = _epistemic_pack(
         tmp_path, declarations=declarations, effects=[], spawns=[], budget={"global": 0, "agent": 0, "item": 0, "affordance": 0}
     )
-    universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = _episode(universe, LEVEL, 2)
     walk_to_positions(env, step, torch.tensor([[2, 2], [5, 5]], dtype=env.positions.dtype))
     move = env.action_ids["RIGHT"]
@@ -437,7 +437,7 @@ def _items_pack(tmp_path: Path) -> Path:
 
 @pytest.fixture(scope="module")
 def items_universe(tmp_path_factory: pytest.TempPathFactory):
-    return UniverseCompiler().compile(_items_pack(tmp_path_factory.mktemp("items")), primary_level=ITEMS_LEVEL, use_cache=False)
+    return UniverseCompiler().compile(_items_pack(tmp_path_factory.mktemp("items")), use_cache=False)
 
 
 def _items_env(universe, num_agents: int = N):

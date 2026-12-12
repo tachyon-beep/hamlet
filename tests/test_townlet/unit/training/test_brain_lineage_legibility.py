@@ -28,23 +28,23 @@ def _forked_pack(tmp_path: Path) -> Path:
 def test_unforked_universe_has_matching_lineage_hashes(tmp_path: Path) -> None:
     pack_dir = tmp_path / "baseline"
     shutil.copytree(PACK, pack_dir)
-    universe = UniverseCompiler().compile(pack_dir, primary_level=LEVEL, use_cache=False)
-    assert universe.pack_brain_hash == universe.brain_hash
-    assert universe.brain_forked is False
+    universe = UniverseCompiler().compile(pack_dir, use_cache=False)
+    assert universe.pack_brain_hash == universe.get_level(LEVEL).brain_hash
+    assert universe.get_level(LEVEL).brain_replaced is False
 
 
 def test_forked_universe_carries_the_fork(tmp_path: Path) -> None:
-    universe = UniverseCompiler().compile(_forked_pack(tmp_path), primary_level=LEVEL, use_cache=False)
-    assert universe.pack_brain_hash != universe.brain_hash
-    assert universe.brain_forked is True
+    universe = UniverseCompiler().compile(_forked_pack(tmp_path), use_cache=False)
+    assert universe.pack_brain_hash != universe.get_level(LEVEL).brain_hash
+    assert universe.get_level(LEVEL).brain_replaced is True
 
 
 def test_checkpoint_stamps_lineage_and_loader_states_the_fork(tmp_path: Path, caplog) -> None:
-    universe = UniverseCompiler().compile(_forked_pack(tmp_path), primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(_forked_pack(tmp_path), use_cache=False)
     checkpoint: dict = {}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, LEVEL)
     assert checkpoint["pack_brain_hash"] == universe.pack_brain_hash
-    assert checkpoint["brain_hash"] == universe.brain_hash
+    assert checkpoint["brain_hash"] == universe.get_level(LEVEL).brain_hash
 
     from townlet.training.checkpoint_utils import surface_brain_lineage
 
@@ -55,9 +55,9 @@ def test_checkpoint_stamps_lineage_and_loader_states_the_fork(tmp_path: Path, ca
 
 def test_checkpoint_without_lineage_stamp_is_refused(tmp_path: Path) -> None:
     """Zero-backcompat: a pre-stamp checkpoint raises, same as every other missing hash."""
-    universe = UniverseCompiler().compile(_forked_pack(tmp_path), primary_level=LEVEL, use_cache=False)
+    universe = UniverseCompiler().compile(_forked_pack(tmp_path), use_cache=False)
     checkpoint: dict = {}
-    attach_universe_metadata(checkpoint, universe)
+    attach_universe_metadata(checkpoint, universe, LEVEL)
     del checkpoint["pack_brain_hash"]
 
     from townlet.training.checkpoint_utils import surface_brain_lineage

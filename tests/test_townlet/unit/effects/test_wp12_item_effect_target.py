@@ -70,7 +70,7 @@ def _pack(tmp_path: Path, command: dict[str, Any]) -> Path:
 
 
 def _compile(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_item_effect_spelling_item_state_bare_refuses_at_compile(tmp_path: Path) -> None:

@@ -61,7 +61,7 @@ def _pack(tmp_path: Path, *, sleep_on_start: list[dict] | None = None, effect: d
 
 
 def _compile(pack: Path, **kwargs):
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, **kwargs)
+    return UniverseCompiler().compile(pack, use_cache=False, **kwargs)
 
 
 def _sleep(tmp_path: Path, on_start: list[dict], *, worlds: int = 2):
@@ -258,8 +258,8 @@ def test_a_let_alone_in_a_parallel_branch_is_refused(tmp_path: Path) -> None:
 
 def test_a_let_survives_the_compiled_cache(tmp_path: Path) -> None:
     pack = _pack(tmp_path, sleep_on_start=[{"let": "x", "value": "0.25"}, {"modify": "public_state", "value": "public_state + x"}])
-    UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=True)
-    loaded = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=True)
+    UniverseCompiler().compile(pack, use_cache=False, write_cache=True)
+    loaded = UniverseCompiler().compile(pack, use_cache=True)
     env, step = start_vector_action_episode(loaded, level=LEVEL, worlds=("w0",))
     walk_to_affordances(env, step, ("SLEEP",))
     step(torch.tensor([env.action_ids["INTERACT"]]))

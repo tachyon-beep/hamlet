@@ -9,7 +9,7 @@ import yaml
 
 from townlet.universe.compiler import UniverseCompiler
 
-PRIMARY_LEVEL = "L0"
+LEVEL_NAME = "L0"
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ actions:
         compiler = UniverseCompiler()
 
         with pytest.raises(Exception) as exc_info:
-            compiler.compile(config_dir, primary_level=PRIMARY_LEVEL, use_cache=False)
+            compiler.compile(config_dir, use_cache=False)
 
         error_msg = str(exc_info.value)
         assert "costs" in error_msg
@@ -93,7 +93,7 @@ actions:
         compiler = UniverseCompiler()
 
         with pytest.raises(Exception) as exc_info:
-            compiler.compile(config_dir, primary_level=PRIMARY_LEVEL, use_cache=False)
+            compiler.compile(config_dir, use_cache=False)
 
         error_msg = str(exc_info.value)
         assert "effects" in error_msg
@@ -117,13 +117,13 @@ actions:
     preset: gaming
 """)
 
-        curriculum_path = config_dir / "levels" / PRIMARY_LEVEL / "curriculum.yaml"
+        curriculum_path = config_dir / "levels" / LEVEL_NAME / "curriculum.yaml"
         curriculum = yaml.safe_load(curriculum_path.read_text())
         curriculum["curriculum"]["enabled_actions"] = None if selected is None else {"custom": selected}
         curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
 
-        result = UniverseCompiler().compile(config_dir, primary_level=PRIMARY_LEVEL, use_cache=False)
-        actions = result.get_level(PRIMARY_LEVEL).action_metadata.actions
+        result = UniverseCompiler().compile(config_dir, use_cache=False)
+        actions = result.get_level(LEVEL_NAME).action_metadata.actions
         assert {action.name for action in actions if action.source == "custom" and action.enabled} == expected
         assert any(action.source == "substrate" and action.enabled for action in actions)
 

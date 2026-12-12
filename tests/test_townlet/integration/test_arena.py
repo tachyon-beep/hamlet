@@ -31,15 +31,15 @@ def _resize_arena(pack: Path, level: str, *axes: tuple[int, str]) -> Path:
     return path
 
 
-def _compile(pack: Path, level: str) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+def _compile(pack: Path) -> CompiledUniverse:
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def test_wrong_axis_count_is_refused_at_arena(tmp_path: Path) -> None:
     pack = _copy(tmp_path, "simple")
     path = _resize_arena(pack, LEVEL, (8, "clamp"))
     with pytest.raises(CompilationError, match=r"arena\.yaml[^\n]*2 axes") as exc:
-        _compile(pack, LEVEL)
+        _compile(pack)
     assert any(issue.location and str(path) in issue.location for issue in exc.value.issues)
 
 
@@ -48,14 +48,14 @@ def test_aspatial_arena_is_refused(tmp_path: Path) -> None:
     arena = geometry_only_arena(axes=[{"size": 8, "boundary": "clamp"}] * 2)
     (pack / "levels/L0/arena.yaml").write_text(yaml.safe_dump(arena.model_dump(mode="json")))
     with pytest.raises(CompilationError, match=r"ARENA_INVALID[^\n]*arena\.yaml[^\n]*aspatial"):
-        _compile(pack, "L0")
+        _compile(pack)
 
 
 def test_spatial_level_requires_arena(tmp_path: Path) -> None:
     pack = _copy(tmp_path, "simple")
     (pack / "levels" / LEVEL / "arena.yaml").unlink(missing_ok=True)
     with pytest.raises(CompilationError, match=r"(?i)arena[^\n]*required|required[^\n]*arena"):
-        _compile(pack, LEVEL)
+        _compile(pack)
 
 
 def test_levels_own_distinct_substrates_and_per_axis_boundaries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -72,7 +72,7 @@ def test_levels_own_distinct_substrates_and_per_axis_boundaries(tmp_path: Path, 
         return instance
 
     monkeypatch.setattr(SubstrateFactory, "build", staticmethod(counted_build))
-    compiled = _compile(pack, first)
+    compiled = _compile(pack)
     assert len(instances) == len(compiled.all_levels)
     assert set(instances) == {level.substrate for level in compiled.all_levels.values()}
     restored = CompiledUniverse.from_dict(compiled.to_dict())
@@ -103,12 +103,12 @@ def test_levels_own_distinct_substrates_and_per_axis_boundaries(tmp_path: Path, 
 
 def test_arena_change_refuses_resume_on_arena_hash(tmp_path: Path) -> None:
     pack = _copy(tmp_path, "simple")
-    base = _compile(pack, LEVEL)
+    base = _compile(pack)
     checkpoint = {"version": CHECKPOINT_FORMAT_VERSION}
-    attach_universe_metadata(checkpoint, base)
-    assert assert_checkpoint_identity(checkpoint, base)
+    attach_universe_metadata(checkpoint, base, LEVEL)
+    assert assert_checkpoint_identity(checkpoint, base, LEVEL)
     _resize_arena(pack, LEVEL, (8, "wrap"), (8, "clamp"))
-    changed = _compile(pack, LEVEL)
+    changed = _compile(pack)
     assert base.stratum_hash == changed.stratum_hash
     assert base.resume_hash_for_level(LEVEL) != changed.resume_hash_for_level(LEVEL)
     base_env = create_world_environment(base, level=LEVEL, worlds=("arena-world",), device="cpu")
@@ -116,14 +116,17 @@ def test_arena_change_refuses_resume_on_arena_hash(tmp_path: Path) -> None:
     assert base_env.semantic_execution_identity != changed_env.semantic_execution_identity
     assert base.get_level(LEVEL).layout_hash == changed.get_level(LEVEL).layout_hash
     with pytest.raises(ValueError, match="arena_hash mismatch"):
-        assert_checkpoint_identity(checkpoint, changed)
+        assert_checkpoint_identity(checkpoint, changed, LEVEL)
 
 
-def test_compiled_cache_refuses_capacity_from_the_wrong_arena(tmp_path: Path) -> None:
-    compiled = _compile(_copy(tmp_path, "simple"), LEVEL)
+def test_compiled_cache_stores_no_capacity_apart_from_the_arena(tmp_path: Path) -> None:
+    """Cell count is derived from each level's arena; an artifact carrying a stored copy is stale."""
+    compiled = _compile(_copy(tmp_path, "simple"))
+    assert compiled.level_summary(LEVEL).grid_cells == compiled.get_level(LEVEL).substrate.get_capacity()
     payload = compiled.to_dict()
-    payload["metadata"]["grid_cells"] -= 1
-    with pytest.raises(ValueError, match=rf"metadata\.grid_cells.*all_levels\.{LEVEL}\.arena"):
+    assert "grid_cells" not in payload["metadata"]
+    payload["metadata"]["grid_cells"] = compiled.level_summary(LEVEL).grid_cells
+    with pytest.raises(ValueError, match=r"'metadata' must carry exactly .* unknown \['grid_cells'\]"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -134,4 +137,4 @@ def test_partial_vision_on_an_aspatial_space_is_refused(tmp_path: Path) -> None:
     text = curriculum.read_text().replace("active_vision: global", "active_vision: partial")
     curriculum.write_text(text.replace("vision_range: null", "vision_range: 0.5"))
     with pytest.raises(CompilationError, match=r"active_vision.*partial.*aspatial"):
-        _compile(pack, "L0")
+        _compile(pack)

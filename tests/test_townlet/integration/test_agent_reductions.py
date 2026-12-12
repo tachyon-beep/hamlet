@@ -56,7 +56,7 @@ def pack_r(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def universe(pack_r: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack_r, primary_level=ar.LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack_r, use_cache=False)
 
 
 _TRACES: dict[tuple[int, str, str], list[dict]] = {}
@@ -79,7 +79,7 @@ def _variant(tmp_path: Path, *, declarations: list[dict] = (), change: Any = Non
         ar.edit(pack / "variables.yaml", lambda v: v["variables"]["declarations"].extend(declarations))
     if change is not None:
         change(pack)
-    return UniverseCompiler().compile(pack, primary_level=ar.LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _global(var_id: str, expression: str) -> dict:
@@ -493,7 +493,7 @@ def test_a_global_target_rule_reduces_this_steps_interactions_and_actions(tmp_pa
 
 
 def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, universe: CompiledUniverse) -> None:
-    assert COMPILED_SCHEMA_VERSION == "1.92"
+    assert COMPILED_SCHEMA_VERSION == "1.93"
     path = tmp_path / "universe.msgpack"
     universe.save_to_cache(path)
     restored = CompiledUniverse.load_from_cache(path)

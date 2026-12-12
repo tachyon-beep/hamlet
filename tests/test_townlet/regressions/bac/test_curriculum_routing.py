@@ -27,6 +27,7 @@ def staged_parent(compiled, worlds, *, monkeypatch, retired=()):
         max_episodes=2,
         horizon=20,
         min_transitions=2,
+        level_name="L0_test",
     )
     original, restored = curriculum(lanes=len(worlds)), curriculum(lanes=len(worlds))
     commit(original, *(outcome(lane=i, steps=i + 1) for i in range(len(worlds))))

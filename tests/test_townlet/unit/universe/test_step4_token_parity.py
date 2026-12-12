@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs, resolve_primary_level
+from scripts.validate_compiler_cli import CONFIGS_ROOT, EXPECTED_FAIL_DIRS, iter_config_dirs
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
@@ -41,7 +41,7 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
     for pack in [*iter_config_dirs(CONFIGS_ROOT), CONFIGS_ROOT / "aspatial_test"]:
         if pack.name in EXPECTED_FAIL_DIRS:
             continue
-        cold = UniverseCompiler().compile(pack, primary_level=resolve_primary_level(pack), use_cache=False)
+        cold = UniverseCompiler().compile(pack, use_cache=False)
         warm = CompiledUniverse.from_dict(cold.to_dict())
         identities = _identities(cold)
         assert _identities(warm) == identities

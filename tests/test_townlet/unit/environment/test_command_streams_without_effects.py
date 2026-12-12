@@ -93,7 +93,7 @@ def pack(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def universe(pack: Path) -> CompiledUniverse:
-    return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+    return UniverseCompiler().compile(pack, use_cache=False)
 
 
 def _run(universe: CompiledUniverse, plan: list[tuple[str, ...]]) -> list[dict[str, torch.Tensor]]:
@@ -217,7 +217,7 @@ def test_an_item_command_draws_from_its_worlds_stream(tmp_path: Path) -> None:
     curriculum = _yaml(pack / "levels" / level / "curriculum.yaml")
     curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "DROP_COIN"]}
     _dump(pack / "levels" / level / "curriculum.yaml", curriculum)
-    universe = UniverseCompiler().compile(pack, primary_level=level, use_cache=False)
+    universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_vector_action_episode(universe, level=level, worlds=("coin-0", "coin-1"))
     assert env.effect_manager is None
     for names in (("DROP_COIN", "DROP_COIN"), ("GET", "GET")):

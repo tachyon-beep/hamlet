@@ -201,7 +201,7 @@ class PrivateRND:
 
 @pytest.fixture(scope="module")
 def compiled() -> Any:
-    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), primary_level="L0_test", use_cache=False)
+    return UniverseCompiler().compile(Path("configs/test/token_set_smoke"), use_cache=False)
 
 
 def _resolved_rnd(selected: Any, scope: str) -> ResolvedExplorationPolicy:
@@ -216,7 +216,7 @@ def _resolved_rnd(selected: Any, scope: str) -> ResolvedExplorationPolicy:
 
 @pytest.fixture
 def private_rnd(compiled: Any) -> PrivateRND:
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    selected = compiled.get_level("L0_test")
     width = selected.token_spec.total_dims
     actions = selected.action_metadata.total_actions
     assert width > 0 and actions > 0
@@ -403,7 +403,7 @@ def test_private_learning_reset_prepares_current_streams_without_live_effects(
 
 @pytest.fixture
 def shared_rnd(compiled: Any) -> tuple[SharedWorldBackend, Callable[[], RNDExploration]]:
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    selected = compiled.get_level("L0_test")
     resolved = _resolved_rnd(selected, "shared")
 
     def factory() -> RNDExploration:
@@ -893,7 +893,7 @@ def _poison_worker(
 
 
 def test_cleanup_poison_isolated_in_fresh_process(private_rnd: PrivateRND, compiled: Any) -> None:
-    selected = compiled.get_level(compiled.metadata.primary_level)
+    selected = compiled.get_level("L0_test")
     context = multiprocessing.get_context("spawn")
     output = context.Queue()
     process = context.Process(

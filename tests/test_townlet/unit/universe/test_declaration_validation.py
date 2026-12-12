@@ -33,7 +33,7 @@ def test_malformed_fragmented_item_profile_reports_its_own_origin(tmp_path, file
     malformed = pack / filename
     malformed.write_text("variables:\n  item_profiles:\n    - bad: value\n")
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.LOAD_ERROR and "item_profiles" in issue.message)
     assert issue.location == f"{malformed}:3"
 
@@ -63,7 +63,7 @@ def test_affordance_scope_variable_refuses_in_a_drive_term(tmp_path):
     drive["drive"]["extrinsic"][0]["value"] = "1.0 * score"
     drive_path.write_text(yaml.safe_dump(drive))
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(pack, use_cache=False)
     issue = next(issue for issue in caught.value.issues if "'score'" in issue.message)
     assert issue.location.startswith(f"{drive_path}:")
     assert "drive:extrinsic[0].value" in issue.message
@@ -285,7 +285,7 @@ def test_compiler_validation_keeps_origins_after_transport_relocation(tmp_path: 
         (level_dir / f"{family}.yaml").rename(relocated)
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(config_dir, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
     assert code in {issue.code for issue in caught.value.issues}, str(caught.value)
     issue = next(issue for issue in caught.value.issues if issue.code == code)
@@ -302,7 +302,7 @@ def test_a_bars_declaration_refuses_naming_where_meters_went(tmp_path: Path, sco
     (target / "bars.yaml").write_text(yaml.safe_dump({"bars": {"version": "2.0", "meters": [{"name": "energy"}]}}, sort_keys=False))
 
     with pytest.raises(CompilationError) as caught:
-        UniverseCompiler().compile(config_dir, primary_level=LEVEL, use_cache=False)
+        UniverseCompiler().compile(config_dir, use_cache=False)
 
     issue = next(issue for issue in caught.value.issues if issue.code == ErrorCode.DECLARATION_UNKNOWN)
     assert re.fullmatch(rf"{re.escape(str(target / 'bars.yaml'))}:\d+", issue.location or ""), str(caught.value)
