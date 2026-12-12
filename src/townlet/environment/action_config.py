@@ -34,19 +34,6 @@ class ActionConfig(BaseModel):
     name: str = Field(min_length=1, description="Action name (UP, DOWN, REST, etc.)")
     type: Literal["movement", "interaction", "passive", "transaction"]
 
-    # Costs: Multi-meter pattern (matches affordances.yaml effects structure)
-    # NO DEFAULT: Operators must explicitly specify costs (use {} for no costs)
-    costs: dict[str, float] = Field(
-        description="Meter costs: {meter_name: amount}. Negative = restoration. REQUIRED: must explicitly specify (use {} for no costs).",
-    )
-
-    # Effects: Additional meter changes beyond costs
-    # NO DEFAULT: Operators must explicitly specify effects (use {} for no effects)
-    effects: dict[str, float] = Field(
-        description="Meter effects: {meter_name: amount}. For actions with benefits. "
-        "REQUIRED: must explicitly specify (use {} for no effects).",
-    )
-
     # Movement-specific
     # NO DEFAULT: Callers must explicitly pass None for non-movement actions
     delta: list[int | float] | None = Field(

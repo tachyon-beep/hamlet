@@ -60,6 +60,17 @@ class TokenInputAssembler(nn.Module):
             )
         self._assemblies = assemblies
 
+    def context_indices(self, type_name: str, dynamic_rows: torch.Tensor) -> torch.Tensor:
+        """The catalog entry each row of a catalog-selected type names, ``[B, capacity]`` long,
+        with absent rows as 0: the indices :meth:`expand_type` gathered with, which has already
+        validated them for the same rows."""
+        if type_name not in self._assemblies or self._assemblies[type_name].selector_lane is None:
+            raise ValueError(f"Token type {type_name!r} has no context_index lane")
+        assembly = self._assemblies[type_name]
+        presence = dynamic_rows[:, :, 0] != 0
+        selectors = dynamic_rows[:, :, assembly.selector_lane]
+        return torch.where(presence, selectors, torch.zeros_like(selectors)).to(dtype=torch.long)
+
     def expand_type(self, type_name: str, dynamic_rows: torch.Tensor) -> torch.Tensor:
         """``[B, capacity, compact_row_width] -> [B, capacity, fixed_row_width]``."""
         assembly = self._assemblies.get(type_name)

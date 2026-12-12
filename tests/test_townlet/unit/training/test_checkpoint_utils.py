@@ -121,7 +121,8 @@ def test_attach_universe_metadata(compiled_universe) -> None:
     # The agent state roster replaces the meter count: every stored agent-scope scalar, the meters
     # among them in meter order.
     roster = checkpoint["agent_state_names"]
-    meters = [meter.name for meter in sorted(level.meter_metadata.meters, key=lambda m: m.index)]
+    meters = [v.id for v in level.vfs_variables if v.scope == "agent" and v.type == "scalar" and v.bounds is not None]
+    assert meters
     assert [name for name in roster if name in meters] == meters
     stored = [v.id for v in level.vfs_variables if v.scope == "agent" and v.type == "scalar" and not v.computed]
     assert roster == stored

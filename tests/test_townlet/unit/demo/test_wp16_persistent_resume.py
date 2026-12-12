@@ -15,6 +15,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.regressions.fixtures.episode_lanes import LEVEL_NAME, copy_authored_config
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.run_identity import read_training_run
@@ -82,7 +83,7 @@ def _author_pack(destination: Path, *, season_initial: float = 0.0) -> Path:
             }
         ],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": rules}, sort_keys=False))
+    append_rules(pack, rules["rules"])
     return pack
 
 

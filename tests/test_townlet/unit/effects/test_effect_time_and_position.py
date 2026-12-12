@@ -58,7 +58,7 @@ def _effect(effect_id: str, *, scope: str, on_tick: list[dict]) -> dict:
 def _pack(tmp_path: Path, effect: dict, *, metric: str | None = None) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
-    effects = {"version": "1.0", "effect_definitions": [effect], "max_active_effects": BUDGET}
+    effects = {"version": "1.0", "traits": {}, "effect_definitions": [effect], "max_active_effects": BUDGET}
     (pack / "effects.yaml").write_text(yaml.safe_dump({"effects": effects}, sort_keys=False))
     if metric is not None:
         stratum = yaml.safe_load((pack / "stratum.yaml").read_text())
@@ -119,7 +119,7 @@ def test_distance_to_affordance_evaluates_per_agent_in_an_effect(tmp_path: Path)
     effect = _effect("pull", scope="agent", on_tick=[{"modify": "health", "value": 'health - 0.01 * distance_to_affordance("FOOD")'}])
     env, step = _env(_pack(tmp_path, effect), num_agents=3)
     walk_to_positions(env, step, torch.tensor([[0, 0], [3, 3], [1, 3]], dtype=env.positions.dtype))
-    health = env.meter_name_to_index["health"]
+    health = env.vfs_registry.agent_state_columns["health"]
     _spawn_in_every_world(env, "pull")
 
     before = env.vfs_registry.agent_state()[:, health].clone()
@@ -138,7 +138,7 @@ def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:
     )
     env, step = _env(_pack(tmp_path, effect), num_agents=2)
     walk_to_positions(env, step, torch.tensor([[0, 0], [3, 2]], dtype=env.positions.dtype))
-    health = env.meter_name_to_index["health"]
+    health = env.vfs_registry.agent_state_columns["health"]
     _spawn_in_every_world(env, "near_food")
 
     before = env.vfs_registry.agent_state()[:, health].clone()

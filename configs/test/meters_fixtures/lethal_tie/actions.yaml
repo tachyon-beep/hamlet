@@ -1,11 +1,12 @@
 actions:
   version: '1.0'
   custom_actions:
-  - {name: WAIT, when: 'true', description: Do nothing}
+  - {name: WAIT, when: 'true', description: Do nothing, commands: []}
   - name: ADVANCE
     when: 'true'
     description: One step toward the goal
     writes:
     - {variable_id: progress, expression: progress + 1.0, condition: null, composition: overwrite, phase: after_interactions,
       priority: 0, clamp: null, telemetry_label: advance}
+    commands: []
   labels: {preset: gaming}

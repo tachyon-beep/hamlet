@@ -25,8 +25,9 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
+from tests.test_townlet.helpers.meter_variables import declared_meters
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
@@ -97,15 +98,15 @@ def _pack(tmp_path: Path, rules: dict[str, Any] | None, name: str, initial: floa
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     variables_path = pack / "variables.yaml"
     variables = yaml.safe_load(variables_path.read_text())
-    bars_path = editable_level_document_path(pack / "levels" / LEVEL, "bars.yaml")
-    meters = {meter["name"] for meter in yaml.safe_load(bars_path.read_text())["bars"]["meters"]}
+    meters = set(declared_meters(pack))
+    assert meters
     for declaration in variables["variables"]["declarations"]:
         if declaration["id"] in meters:
             declaration["initial_value"] = initial
     variables["variables"]["declarations"] += ILLUSTRATIVE_DECLARATIONS
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
     if rules is not None:
-        (pack / "rules.yaml").write_text(yaml.safe_dump(rules, sort_keys=False))
+        append_rules(pack, rules["rules"]["rules"])
     return pack
 
 

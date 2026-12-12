@@ -16,7 +16,9 @@ from pydantic import (
     model_validator,
 )
 
+from townlet.config.trait_roles import TraitRoles
 from townlet.numeric import require_float32
+from townlet.world.expression.references import is_identifier
 
 __all__ = [
     "CommandConfig",
@@ -82,6 +84,7 @@ class EffectScope(enum.StrEnum):
 # key shared by `for_each` and `delay`.
 _COMMAND_KINDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "modify": (frozenset({"modify", "value"}), frozenset()),
+    "let": (frozenset({"let", "value"}), frozenset()),
     "spawn_effect": (frozenset({"spawn_effect", "target", "intensity"}), frozenset()),
     "spawn_item": (frozenset({"spawn_item", "position", "quantity"}), frozenset()),
     "if": (frozenset({"if", "then", "else"}), frozenset()),
@@ -100,6 +103,7 @@ class CommandConfig(BaseModel):
     Exactly one command kind per node, and every field of that kind authored:
 
     - modify/value: Mutate VFS/bar variable
+    - let/value: Bind a name to a value for the commands after it in the same list
     - spawn_effect/target/intensity: Trigger another effect
     - spawn_item/position/quantity: Create items in the world
     - if/then/else: Conditional execution (per-agent mask)
@@ -117,7 +121,10 @@ class CommandConfig(BaseModel):
 
     # modify command: Mutate VFS/bar variable
     modify: str | None = None
-    value: str | None = None  # Expression to evaluate
+    value: str | None = None  # Expression to evaluate (modify and let)
+
+    # let command: a command-list local, evaluated once where it stands
+    let: str | None = None
 
     # spawn_effect command: Trigger another effect
     spawn_effect: str | None = None  # Effect ID
@@ -211,6 +218,9 @@ class CommandConfig(BaseModel):
         null = sorted(type(self).model_fields[name].alias or name for name, value in values.items() if value is None)
         if null:
             raise ValueError(f"{kind} command fields {null} must not be null")
+
+        if self.let is not None and not is_identifier(self.let):
+            raise ValueError(f"let name {self.let!r} is not a name an expression can read ([A-Za-z_][A-Za-z0-9_]*, not a keyword)")
 
         if self.switch is not None and not self.cases and not self.default:
             raise ValueError("switch command requires at least one case or default block")
@@ -308,6 +318,8 @@ class EffectsConfig(BaseModel):
     effect_definitions: list[EffectDefinitionConfig] = Field(
         ..., json_schema_extra={"identity_unordered": True}, description="Catalog of reusable effect definitions"
     )
+    # Named roles, each listing the effects that play it. Required: `{}` when the pack names none.
+    traits: TraitRoles = Field(description="Trait roles, each listing the effects that play it")
     # Per-scope budget of concurrently active effects (token-obs spec §2 capacity table;
     # hamlet-88578e629e): the instances ONE scope entity (a world's agent, an item row, a
     # world's affordance, the world itself) may carry at once. REQUIRED (No-Defaults)

@@ -20,7 +20,7 @@ from townlet.universe.compiler import UniverseCompiler
 REPO = Path(__file__).resolve().parents[3]
 
 # Every field `assert_checkpoint_identity` hard-compares. `observation_schema_hash` and
-# `meter_count` are stamped for the nested population gate, not compared here.
+# `agent_state_names` are stamped for the nested population gate, not compared here.
 COMPARED = frozenset(
     {
         "vfs_hash",
@@ -30,7 +30,6 @@ COMPARED = frozenset(
         "drive_hash",
         "brain_hash",
         "curriculum_hash",
-        "bars_hash",
         "affordances_hash",
         "items_appearance_hash",
         "learner_hash",
@@ -85,7 +84,7 @@ EDITS = (
         "L0_simple",
         "actions.yaml",
         "  labels:\n",
-        '    - name: OTHER_WAIT\n      description: Unselected alternative\n      when: "true"\n  labels:\n',
+        '    - name: OTHER_WAIT\n      description: Unselected alternative\n      when: "true"\n      commands: []\n  labels:\n',
         "actions_hash",
         False,
     ),

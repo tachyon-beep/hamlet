@@ -118,7 +118,10 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
             substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", False, blocked=()),
             variable_bounds={"f": (torch.tensor(-4.0, device=device), torch.tensor(4.0, device=device))},
             interactions=InteractionSlots(
-                columns["completed"], columns["interacted"], {"WORK": 0}, ActionsTaken(columns["acted"], {"WAIT": 0, "WORK": 1})
+                columns["completed"],
+                columns["interacted"],
+                {"WORK": 0},
+                ActionsTaken(columns["acted"], {"WAIT": 0, "WORK": 1}, columns["acted"] == 0),
             ),
         )
         result = Evaluator(context.frame, context).evaluate(ast)
@@ -161,7 +164,7 @@ FLOAT_CASES = {
     "uniform": "uniform(f, g + 7.0)",
     "perlin_noise": "perlin_noise(f * 9.0, g * 9.0)",
     "simplex_noise": "simplex_noise(f * 9.0, g * 9.0, 3)",
-    "time_in_window": "time_in_window(f * 30.0, 22.5, 3.25)",
+    "time_in_window": "time_in_window(f * 30.0, 22.5, 3.25, 24)",
     "phase_sin": "phase_sin(f * 40.0, 24.0)",
     "phase_cos": "phase_cos(f * 40.0, 7.0)",
     "moving_average": "moving_average(f, 3)",

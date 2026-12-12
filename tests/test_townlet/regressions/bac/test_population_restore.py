@@ -91,7 +91,7 @@ def test_seven_eligible_rows_once(pack, tmp_path, monkeypatch):
 
     def start(env):
         reset(env)
-        env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]] = 0.006
+        env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["health"]] = 0.006
         return env._get_observations()
 
     monkeypatch.setattr(VectorizedHamletEnv, "_reset_world_state", start)
@@ -368,7 +368,7 @@ def test_current_boundary_warmup_count_17_tick_50(pack, tmp_path, monkeypatch):
         obs = reset(env)
         resumed_resets.append(True)
         if len(resumed_resets) == 1:
-            env.vfs_registry.agent_state()[:5, env.meter_name_to_index["health"]] = 0.001
+            env.vfs_registry.agent_state()[:5, env.vfs_registry.agent_state_columns["health"]] = 0.001
             obs = env._get_observations()
         return obs
 

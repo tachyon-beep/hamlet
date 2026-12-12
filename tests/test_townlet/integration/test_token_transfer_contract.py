@@ -1,11 +1,11 @@
 """The token-net transfer contract (token-obs spec §5; unit 3 Task 9).
 
 Three committed fixture packs under `configs/test/` with disjoint token vocabularies
-(beyond the always-live core — `self`/`meter`/`affordance` are structurally present
-in any runnable pack; full disjointness is impossible by construction):
+(beyond the always-live core — `self`/`affordance`/`variable_element` are present in any
+runnable pack with a meter; full disjointness is impossible by construction):
 
-- ``token_transfer_a``: + ``variable_element`` (a bound exposed variable), no items;
-- ``token_transfer_b``: + ``item`` (a declared item budget), no exposed variables;
+- ``token_transfer_a``: + ``structure`` (one blocked cell), no items;
+- ``token_transfer_b``: + ``item`` (a declared item budget), no blocked cell;
 - ``token_transfer_c``: core only — the payload-schema-mismatch vehicle.
 
 The contract: train-step a token net on A; its weights load BY ModuleDict TYPE KEY
@@ -77,20 +77,26 @@ def make_obs(universe, batch_size: int, *, seed: int = 0) -> torch.Tensor:
 class TestFixtureRosters:
     """Guard the fixtures against drift — the vocabulary DISJOINTNESS is the test bed."""
 
-    def test_pack_a_has_variable_element_and_no_items(self, universes) -> None:
+    def test_pack_a_has_structure_and_no_items(self, universes) -> None:
         census = _level(universes["a"]).token_spec.census
-        assert census["variable_element"] > 0
+        assert census["structure"] > 0
         assert census["item"] == 0
 
-    def test_pack_b_has_items_and_no_variable_element(self, universes) -> None:
+    def test_pack_b_has_items_and_no_structure(self, universes) -> None:
         census = _level(universes["b"]).token_spec.census
         assert census["item"] > 0
-        assert census["variable_element"] == 0
+        assert census["structure"] == 0
 
     def test_pack_c_is_core_only(self, universes) -> None:
-        census = _level(universes["c"]).token_spec.census
-        assert census["item"] == 0 and census["variable_element"] == 0
-        assert census["self"] == 1 and census["meter"] > 0 and census["affordance"] > 0
+        spec = _level(universes["c"]).token_spec
+        census = spec.census
+        assert census["item"] == 0 and census["structure"] == 0
+        assert census["self"] == 1 and census["affordance"] > 0
+        # Its only variable tokens are its meters, the bounded agent-scope variables.
+        meters = [
+            variable.id for variable in _level(universes["c"]).vfs_variables if variable.scope == "agent" and variable.bounds is not None
+        ]
+        assert meters and [binding.filler_ref for binding in spec.get_type("variable_element").slot_bindings] == meters
 
     def test_no_token_advisories(self, universes) -> None:
         for name, universe in universes.items():
@@ -107,28 +113,35 @@ class TestTransferContract:
     def test_train_step_on_a_then_load_by_type_and_forward_on_b(self, universes) -> None:
         torch.manual_seed(5)
         net_a = build_net("a", universes)
-        assert net_a.token_type_names == ("self", "meter", "affordance", "variable_element")
+        assert net_a.token_type_names == ("self", "affordance", "variable_element", "structure")
 
         # A real train step on pack A: TD-style regression, backward, optimizer step.
         optimizer = torch.optim.Adam(net_a.parameters(), lr=1e-3)
         obs = make_obs(universes["a"], batch_size=8, seed=1)
-        before = net_a.encoder.encoders["meter"].weight.detach().clone()
+        before = net_a.encoder.encoders["variable_element"][0].weight.detach().clone()
         q_values = net_a(obs)
         loss = torch.nn.functional.mse_loss(q_values, torch.rand_like(q_values))
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
         assert torch.isfinite(loss)
-        assert not torch.equal(net_a.encoder.encoders["meter"].weight, before), "the train step must move the weights"
+        assert not torch.equal(net_a.encoder.encoders["variable_element"][0].weight, before), "the train step must move the weights"
 
         # Load by ModuleDict type key on pack B: intersection, both directions reported.
         net_b = build_net("b", universes)
-        assert net_b.token_type_names == ("self", "meter", "affordance", "item")
+        assert net_b.token_type_names == ("self", "affordance", "item", "variable_element")
         report = load_token_network_state_by_type(net_b, net_a.state_dict())
-        assert report.loaded_types == ("affordance", "meter", "self")
+        # The packs declare slot_identity: learned, and a headerless state carries no slot table:
+        # the shared types load their per-type weights and keep their own tables.
+        assert report.partial_types == ("affordance", "self", "variable_element") and report.loaded_types == ()
+        unloaded = report.cold_started_parameters + report.dropped_parameters
+        for type_name in report.partial_types:
+            assert f"encoder.slot_embeddings.{type_name}" in report.cold_started_parameters
+            per_type = (f"encoder.encoders.{type_name}.", f"encoder.type_embeddings.{type_name}")
+            assert not [key for key in unloaded if key.startswith(per_type)]
         assert report.cold_started_types == ("item",)
-        assert report.dropped_types == ("variable_element",)
-        assert torch.equal(net_b.encoder.encoders["meter"].weight, net_a.encoder.encoders["meter"].weight)
+        assert report.dropped_types == ("structure",)
+        assert torch.equal(net_b.encoder.encoders["variable_element"][0].weight, net_a.encoder.encoders["variable_element"][0].weight)
 
         # Forward cleanly on B's universe.
         q_b = net_b(make_obs(universes["b"], batch_size=4, seed=2))
@@ -188,12 +201,12 @@ class TestTransferContract:
         assert torch.isfinite(q_values).all()
 
     def test_payload_schema_mismatch_on_pack_c_refuses_loudly(self, universes) -> None:
-        """Pack C's checkpoint, doctored to a different meter payload width, must
+        """Pack C's checkpoint, doctored to a different variable payload width, must
         REFUSE on load — payload widths are engine constants (spec §1), so a width
         difference means a foreign engine's checkpoint, never a pack difference."""
         net_c = build_net("c", universes)
         doctored = dict(net_c.state_dict())
-        doctored["encoder.encoders.meter.weight"] = doctored["encoder.encoders.meter.weight"][:, :-3]
+        doctored["encoder.encoders.variable_element.0.weight"] = doctored["encoder.encoders.variable_element.0.weight"][:, :-3]
         net_b = build_net("b", universes)
         with pytest.raises(ValueError, match="payload-schema mismatch"):
             load_token_network_state_by_type(net_b, doctored)

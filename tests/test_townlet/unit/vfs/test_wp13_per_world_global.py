@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
 from townlet.universe.compiler import UniverseCompiler
@@ -77,7 +78,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | 
     _write(drive_path, drive)
 
     if rules is not None:
-        _write(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
+        append_rules(pack, rules)
     return pack
 
 

@@ -24,7 +24,7 @@ from tests.test_townlet._fixtures.spatial import no_position_reads
 from tests.test_townlet.helpers.config_builder import copy_config_pack
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.helpers.meter_registry import meter_registry
-from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate, make_vectorized_env_from_pack
+from tests.test_townlet.utils.builders import command_streams, item_world_context, make_grid2d_substrate, make_vectorized_env_from_pack
 from townlet.config.items_config import (
     ItemAppearanceRuleConfig,
     ItemInteractionsConfig,
@@ -130,6 +130,8 @@ def _handler(manager: ItemManager) -> tuple[ItemActionHandler, InventoryState]:
         manager=manager,
         command_executor=CommandExecutor(),
         vfs_registry=manager.vfs_registry,
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
     return handler, inventory

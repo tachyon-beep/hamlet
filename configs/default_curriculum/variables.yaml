@@ -1,5 +1,6 @@
 variables:
   version: '1.0'
+  traits: {}
   item_profiles:
   - default_item
   declarations:
@@ -99,6 +100,19 @@ variables:
     bounds: [0.0, 1.0]
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Social connection level
+  - id: mood_factor
+    readable_by: [engine]
+    writable_by: [engine]
+    scope: agent
+    type: scalar
+    lifetime: episode
+    semantic_type: custom
+    exposed_to: []
+    expression: where(mood < 0.4, 0.7 + 0.3 * (mood / 0.4), 1.0)
+    normalization: null
+    description: How much a low mood takes off WORK's wage and SOCIALIZE's benefits. 1.0 at mood 0.4 and above, falling to 0.7 at mood 0. Read where it is used, on the state at that moment.
+    initial_value: 1.0
+    bounds: null
   - id: day_phase
     readable_by: [engine, agent]
     writable_by: [engine]

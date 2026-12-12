@@ -12,7 +12,12 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.config import _apply_config_overrides
-from tests.test_townlet.helpers.config_builder import _get_primary_level_dir, mutate_level_documents
+from tests.test_townlet.helpers.config_builder import (
+    _get_primary_level_dir,
+    mutate_level_documents,
+    set_meter_action_costs,
+    set_meter_tick_rates,
+)
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -296,29 +301,16 @@ def aspatial_env(
   temporal_support: disabled
 """)
 
-    # Patch bars for expected base/move/interaction costs used in movement mask tests.
     import yaml
 
     level_dir = aspatial_config_path / "levels" / "L0_test"
     (level_dir / "arena.yaml").unlink()
-    bars_path = level_dir / "bars.yaml"
-    bars_data = yaml.safe_load(bars_path.read_text())
-    meters = bars_data.get("bars", {}).get("meters", []) or bars_data.get("meters", [])
-    for meter in meters:
-        name = meter.get("name")
-        dep = meter.get("depletion", {})
-        if name == "energy":
-            dep.update({"passive": 0.005, "move": 0.005, "interact": 0.005})
-        elif name == "hygiene":
-            dep.update({"passive": 0.003, "move": 0.0, "interact": 0.0})
-        elif name == "satiation":
-            dep.update({"passive": 0.004, "move": 0.0, "interact": 0.0})
-        meter["depletion"] = dep
-    if "bars" in bars_data and isinstance(bars_data["bars"], dict):
-        bars_data["bars"]["meters"] = meters
-    else:
-        bars_data["meters"] = meters
-    bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
+    # A meter's per-tick drain is its authored tick rule.
+    for meter, passive in (("energy", 0.005), ("hygiene", 0.003), ("satiation", 0.004)):
+        set_meter_tick_rates(level_dir, meter, passive=passive, natural=0.0)
+    # Its costs of acting are the move_cost / interact_cost rules.
+    for meter, cost in (("energy", 0.005), ("hygiene", 0.0), ("satiation", 0.0)):
+        set_meter_action_costs(level_dir, meter, move=cost, interact=cost)
 
     # An approach reward has no distance to close without positions and is refused there.
     drive_path = level_dir / "drive.yaml"
@@ -355,18 +347,8 @@ def continuous1d_env(
     config_dir = tmp_path / "continuous1d_pack"
     shutil.copytree(source, config_dir)
 
-    # Patch bars for expected base/move/interaction depletions
-    bars_path = config_dir / "levels" / "L0" / "bars.yaml"
-    bars_data = yaml.safe_load(bars_path.read_text())
-    meters = bars_data.get("bars", {}).get("meters", []) or bars_data.get("meters", [])
-    for meter in meters:
-        if meter.get("name") == "energy":
-            meter["depletion"] = {"passive": 0.005, "move": 0.005, "interact": 0.005}
-    if "bars" in bars_data and isinstance(bars_data["bars"], dict):
-        bars_data["bars"]["meters"] = meters
-    else:
-        bars_data["meters"] = meters
-    bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
+    set_meter_tick_rates(config_dir / "levels" / "L0", "energy", passive=0.005, natural=0.0)
+    set_meter_action_costs(config_dir / "levels" / "L0", "energy", move=0.005, interact=0.005)
 
     # Allow a full ten-unit traversal at half a unit per tick, plus interaction.
     curriculum_path = config_dir / "levels" / "L0" / "curriculum.yaml"
@@ -406,18 +388,8 @@ def continuous3d_env(
   temporal_support: disabled
 """)
 
-    # Patch bars for expected base/move/interaction depletions
-    bars_path = config_dir / "levels" / "L0" / "bars.yaml"
-    bars_data = yaml.safe_load(bars_path.read_text())
-    meters = bars_data.get("bars", {}).get("meters", []) or bars_data.get("meters", [])
-    for meter in meters:
-        if meter.get("name") == "energy":
-            meter["depletion"] = {"passive": 0.005, "move": 0.005, "interact": 0.005}
-    if "bars" in bars_data and isinstance(bars_data["bars"], dict):
-        bars_data["bars"]["meters"] = meters
-    else:
-        bars_data["meters"] = meters
-    bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
+    set_meter_tick_rates(config_dir / "levels" / "L0", "energy", passive=0.005, natural=0.0)
+    set_meter_action_costs(config_dir / "levels" / "L0", "energy", move=0.005, interact=0.005)
 
     # Crossing three ten-unit axes in half-unit steps can take sixty ticks.
     curriculum_path = config_dir / "levels" / "L0" / "curriculum.yaml"

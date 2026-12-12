@@ -1,13 +1,11 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: BED
     interaction_type: instant
-    costs: {}
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - modify: energy
@@ -18,11 +16,8 @@ affordances:
       on_completion: []
   - name: FOOD
     interaction_type: instant
-    costs: {}
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - modify: energy
@@ -31,4 +26,3 @@ affordances:
         value: health + 0.0
       per_tick: []
       on_completion: []
-  modulations: []

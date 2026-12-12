@@ -28,7 +28,11 @@ def _raw():
         )
     ]
     return replace(
-        raw, family_values={**raw.family_values, "variables": VariablesConfig(version="1.0", item_profiles=[], declarations=declarations)}
+        raw,
+        family_values={
+            **raw.family_values,
+            "variables": VariablesConfig(version="1.0", traits={}, item_profiles=[], declarations=declarations),
+        },
     )
 
 
@@ -50,6 +54,7 @@ def test_all_effect_command_write_forms_are_checked(command):
     raw = _raw()
     effects = EffectsConfig(
         version="1.0",
+        traits={},
         effect_definitions=[
             dict(
                 id="bad",
@@ -242,6 +247,7 @@ def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, co
     )
     effects = EffectsConfig(
         version="1.0",
+        traits={},
         effect_definitions=[
             dict(
                 id="loop",

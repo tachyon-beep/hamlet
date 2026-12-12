@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -13,11 +12,11 @@ if TYPE_CHECKING:
     from townlet.effects.catalog import EffectCatalog
     from townlet.effects.context import ExecutionContext
     from townlet.effects.executor import CommandExecutor
+    from townlet.effects.streams import CommandStreams
     from townlet.substrate.base import SpatialSubstrate
     from townlet.vfs.random_draws import VFSWorldContext
 
 from townlet.config.effects_config import EffectScope
-from townlet.config.world_roster import canonical_bytes, exact_integer, exact_world_ids
 from townlet.effects.admission import EffectAdmissionSnapshot
 from townlet.effects.scheduler import EffectInstanceId, Scheduler
 from townlet.effects.schema import CommandNode, CommandType
@@ -127,11 +126,9 @@ class EffectManager:
         catalog: EffectCatalog,
         device: str = "cpu",
         command_executor: CommandExecutor | None = None,
-        scheduler: Any | None = None,
-        time_enabled: bool = True,
         *,
-        world_ids: tuple[str, ...],
-        training_seed: int,
+        scheduler: Scheduler,
+        streams: CommandStreams,
     ) -> None:
         """Initialize effect manager with compiled catalog.
 
@@ -139,19 +136,22 @@ class EffectManager:
             catalog: Compiled EffectCatalog from world compiler
             device: PyTorch device for tensor operations
             command_executor: CommandExecutor for running effect commands (optional)
+            streams: The environment's per-world command streams, which effect pipelines draw from
         """
         self.catalog = catalog
         self.device = device
         self.command_executor = command_executor
-        self.scheduler = scheduler or Scheduler(time_enabled=time_enabled)
+        # The environment's delayed-work scheduler: effect hooks schedule into it and cancel
+        # their own work; the environment runs what falls due (``DelayedCommands``).
+        self.scheduler = scheduler
         self.current_step = 0  # Track environment step
         self._admission_transaction_active = False
-        self.world_ids = exact_world_ids(world_ids)
+        # The effects whose on_spawn is running, outermost first: a cascade that reaches the
+        # depth limit is reported by the chain that reached it.
+        self._spawn_chain: list[str] = []
+        self.streams = streams
+        self.world_ids = streams.world_ids
         self.next_instance_ids = [0] * len(self.world_ids)
-        self._run_seed = exact_integer(training_seed, 0, "training seed")
-        # Accepted episode sequence per world row; streams are keyed by it, never by a process-local reset count.
-        self._episode_seqs: tuple[int, ...] = (0,) * len(self.world_ids)
-        self.world_rngs: dict[int, torch.Generator] = {}
         # Spawns refused at the declared per-entity budget this episode (telemetry).
         self.spawn_refusals: list[SpawnRefusal] = []
 
@@ -330,19 +330,6 @@ class EffectManager:
         if type(world) is not int or not 0 <= world < len(self.world_ids):
             raise ValueError("effect requires a bound world row")
 
-    def world_rng(self, world: int, device: torch.device) -> torch.Generator:
-        """World `world`'s effect random stream for this episode."""
-        self._check_world(world)
-        generator = self.world_rngs.get(world)
-        if generator is None:
-            digest = hashlib.blake2b(
-                canonical_bytes(("effects", self._run_seed, self._episode_seqs[world], self.world_ids[world])), digest_size=8
-            ).digest()
-            generator = torch.Generator(device=device)
-            generator.manual_seed(int.from_bytes(digest, "little") & ((1 << 63) - 1))
-            self.world_rngs[world] = generator
-        return generator
-
     def _store(self, scope: EffectScope) -> dict[Any, list[ActiveEffect]]:
         if scope is EffectScope.GLOBAL:
             return self.global_effects
@@ -441,8 +428,7 @@ class EffectManager:
             self._cancel_scheduled_for_effect(existing)
 
         if interrupt_context is not None and self.command_executor is not None:
-            for command in effect_def.on_interrupt:
-                self.command_executor.execute(command, interrupt_context)
+            self.command_executor.execute_commands(effect_def.on_interrupt, interrupt_context)
         if merging:
             return active
         if replacing and existing is not None:
@@ -454,10 +440,17 @@ class EffectManager:
         self.next_instance_ids[world] += 1
         self._add_to_scope(active)
         if spawn_context is not None and self.command_executor is not None:
-            for command in effect_def.on_spawn:
-                self.command_executor.execute(command, spawn_context)
+            self._spawn_chain.append(effect_id)
+            try:
+                self.command_executor.execute_commands(effect_def.on_spawn, spawn_context)
+            finally:
+                self._spawn_chain.pop()
 
         return active
+
+    def spawn_chain(self) -> tuple[str, ...]:
+        """The effects whose on_spawn is running now, outermost first."""
+        return tuple(self._spawn_chain)
 
     def _lifecycle_context(
         self,
@@ -493,6 +486,7 @@ class EffectManager:
             self_is_item=is_item,
             target_is_item=is_item,
             effect_manager=self,
+            streams=self.streams,
             item_manager=item_manager or NullItemManager(),
             spawn_depth=spawn_depth,
             agent_positions=spatial.agent_positions,
@@ -528,11 +522,6 @@ class EffectManager:
         if collection is not None and effect in collection:
             collection.remove(effect)
 
-    def get_observable_agent_effects(self, agent_id: int) -> list[ActiveEffect]:
-        """Return observable effects attached to a specific agent."""
-        effects = self.agent_effects.get(agent_id, [])
-        return [eff for eff in effects if eff.observable]
-
     @classmethod
     def schedule_key(cls, effect: ActiveEffect) -> tuple[str, Any]:
         """The scheduler (scope, entity) key of delayed work an effect schedules.
@@ -545,12 +534,12 @@ class EffectManager:
 
     def _cancel_scheduled_for_effect(self, effect: ActiveEffect) -> None:
         """Cancel the delayed work this effect instance scheduled, and no other effect's."""
-        if not self.scheduler:
-            return
         self.scheduler.cancel_effect_instance(effect.instance_id)
 
     def discard_item_effects(self, item_row: int) -> None:
         """Drop every effect on item row `item_row`, and their delayed work, as the item leaves.
+
+        The item's own delayed work is cancelled by the item manager, effects or not.
 
         A hard clear (no on_interrupt / on_despawn): the item's state row is being
         unregistered, so a hook would read a row that no longer has a profile. The
@@ -558,20 +547,13 @@ class EffectManager:
         """
         for effect in self.item_effects.pop(item_row, []):
             self._cancel_scheduled_for_effect(effect)
-        self.cancel_scheduled_for_entity(scope=EffectScope.ITEM.value, entity_id=item_row)
-
-    def cancel_scheduled_for_entity(self, scope: str, entity_id: Any) -> None:
-        """Cancel scheduled commands for a given scope/entity (external callers)."""
-        if not self.scheduler:
-            return
-        self.scheduler.cancel(scope=scope, entity_id=entity_id)
 
     def reset(self, world_context: VFSWorldContext) -> None:
         """Discard every effect and all delayed work at an episode boundary.
 
-        ``world_context`` is the incoming episode's world identity. Each world's effect
-        stream is derived from the run seed, its world ID and its accepted episode
-        sequence, so a restored run draws exactly what an uninterrupted run would.
+        ``world_context`` is the incoming episode's world identity, checked against the
+        manager's worlds. The per-world command streams are the environment's and are reset
+        by it (``CommandStreams.reset``), whether or not the pack declares effects.
 
         Effects are episode-scoped. ``reset()`` empties the global, agent, item and
         affordance stores, clears the scheduler and rewinds its clock to tick 0, and
@@ -591,18 +573,15 @@ class EffectManager:
         ``on_reset`` hook; an effect that should be live at tick 0 would need one
         declared, never a surviving instance.
         """
-        if world_context.training_seed != self._run_seed or world_context.world_ids != self.world_ids:
-            raise ValueError("Effect RNG world binding must match the incoming episode's world context")
+        if world_context.training_seed != self.streams.run_seed or world_context.world_ids != self.world_ids:
+            raise ValueError("Effect world binding must match the incoming episode's world context")
         self.global_effects.clear()
         self.agent_effects.clear()
         self.item_effects.clear()
         self.affordance_effects.clear()
-        self.scheduler.reset(current_tick=0)
         self.next_instance_ids = [0] * len(self.world_ids)
         self.current_step = 0
         self._admission_transaction_active = False
-        self._episode_seqs = world_context.world_episode_seqs
-        self.world_rngs.clear()
         self.spawn_refusals.clear()
 
     def tick(
@@ -642,22 +621,9 @@ class EffectManager:
         spatial = _Spatial(agent_positions, affordance_layout, substrate)
         self.current_step = current_step
 
-        # Execute any scheduled commands due at this tick before on_tick handlers
-        if self.scheduler:
-            due_items = self.scheduler.advance(current_step)
-            self._execute_scheduled_items(due_items, vfs_registry, item_manager, spatial, live)
-
         for store in (self.global_effects, self.agent_effects, self.item_effects, self.affordance_effects):
             for effects in list(store.values()):
                 self._tick_scope_collection(effects, vfs_registry, item_manager, spatial, live)
-
-        # Drain any zero-delay commands scheduled during this tick
-        if self.scheduler:
-            while True:
-                pending_now = self.scheduler.drain_due()
-                if not pending_now:
-                    break
-                self._execute_scheduled_items(pending_now, vfs_registry, item_manager, spatial, live)
 
     def _tick_scope_collection(
         self,
@@ -672,79 +638,6 @@ class EffectManager:
             self._tick_effect(effect, vfs_registry, item_manager, spatial, live)
             if effect.duration_remaining <= 0:
                 self._despawn_effect(effect, vfs_registry, item_manager, spatial, interrupt_reason=None, write_mask=live)
-
-    def _execute_scheduled_items(
-        self,
-        scheduled_items: list[Any],
-        vfs_registry: Any | None,
-        item_manager: Any | None,
-        spatial: _Spatial,
-        live: torch.Tensor | None,
-    ) -> None:
-        """Execute scheduled commands using the current tick context.
-
-        A delayed block keeps the mask that was live when it was scheduled, narrowed by
-        this tick's live worlds.
-        """
-
-        if not scheduled_items or self.command_executor is None:
-            return
-
-        from townlet.effects.context import ExecutionContext
-
-        queue = list(scheduled_items)
-        while queue:
-            item = queue.pop(0)
-
-            overrides = dict(item.context_overrides)
-            self_index = overrides.pop("self_index", None)
-            target_index = overrides.pop("target_index", None)
-            self_is_item = overrides.pop("self_is_item", False)
-            target_is_item = overrides.pop("target_is_item", False)
-            spawn_depth = overrides.pop("spawn_depth", 0)
-            effect_override = overrides.pop("effect", None)
-            write_mask = overrides.pop("write_mask", None)
-            affordance_row = overrides.pop("affordance_row", None)
-            if live is not None and write_mask is None:
-                write_mask = live
-            elif live is not None:
-                write_mask = write_mask & live
-
-            # Derive defaults from scope/entity when not explicitly provided
-            if item.scope == "agent" and self_index is None and item.entity_id is not None:
-                self_index = int(item.entity_id)
-                if target_index is None:
-                    target_index = self_index
-            if item.scope == "item" and self_index is None and item.entity_id is not None:
-                self_index = int(item.entity_id)
-                self_is_item = True
-
-            ctx = ExecutionContext(
-                vfs_registry=vfs_registry,
-                self_index=self_index,
-                target_index=target_index,
-                effect=effect_override,
-                write_mask=write_mask,
-                self_is_item=self_is_item,
-                target_is_item=target_is_item,
-                effect_manager=self,
-                item_manager=item_manager or NullItemManager(),
-                spawn_depth=spawn_depth,
-                agent_positions=spatial.agent_positions,
-                affordance_layout=spatial.affordance_layout,
-                substrate=spatial.substrate,
-                current_tick=self.current_step,
-                scheduler=self.scheduler,
-                affordance_row=affordance_row,
-            )
-
-            for cmd in item.commands:
-                self.command_executor.execute(cmd, ctx)
-
-            if self.scheduler:
-                pending_now = self.scheduler.drain_due()
-                if pending_now:
-                    queue.extend(pending_now)
 
     def _tick_effect(
         self,
@@ -770,8 +663,7 @@ class EffectManager:
                     write_mask=live,
                 )
 
-                for command in compiled.on_tick:
-                    self.command_executor.execute(command, context)
+                self.command_executor.execute_commands(compiled.on_tick, context)
 
         # Decrement duration
         effect.duration_remaining -= 1
@@ -805,8 +697,7 @@ class EffectManager:
                     write_mask=write_mask,
                 )
 
-                for command in compiled.on_despawn:
-                    self.command_executor.execute(command, context)
+                self.command_executor.execute_commands(compiled.on_despawn, context)
 
         self._remove_from_scope(effect)
 
@@ -860,8 +751,7 @@ class EffectManager:
                 spatial=_Spatial(agent_positions, affordance_layout, substrate),
             )
 
-            for command in compiled.on_interrupt:
-                self.command_executor.execute(command, context)
+            self.command_executor.execute_commands(compiled.on_interrupt, context)
 
         # Remove effect (no on_despawn when manually cancelled).
         self._remove_from_scope(target_effect)

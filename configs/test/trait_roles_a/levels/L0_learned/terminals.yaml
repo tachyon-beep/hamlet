@@ -1,0 +1,4 @@
+terminals:
+  conditions:
+  - {id: out_of_fuel, when: fuel <= 0.0, outcome: failure}
+  - {id: breached, when: hull <= 0.0, outcome: failure}

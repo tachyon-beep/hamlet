@@ -22,6 +22,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from townlet.universe.compiler import UniverseCompiler
@@ -43,7 +44,7 @@ def _pack(tmp_path: Path, *declarations: dict[str, Any], rules: tuple[dict[str, 
     shutil.copytree(COLOCATED, pack, ignore=shutil.ignore_patterns(".compiled"))
     _edit(pack / "variables.yaml", lambda doc: doc["variables"]["declarations"].extend(declarations))
     if rules:
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": list(rules)}}, sort_keys=False))
+        append_rules(pack, list(rules))
     return pack
 
 
@@ -256,6 +257,7 @@ def test_an_action_write_whose_composition_overflows_raises_at_the_action(tmp_pa
                         "telemetry_label": "grow",
                     }
                 ],
+                "commands": [],
             }
         )
 

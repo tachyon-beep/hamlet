@@ -4,5 +4,6 @@ actions:
     - name: WAIT
       when: "true"
       description: "Wait"
+      commands: []
   labels:
     preset: gaming

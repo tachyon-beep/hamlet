@@ -272,6 +272,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
                 "effects": {
                     "version": "1.0",
                     "max_active_effects": {"global": 0, "agent": 1, "item": 0, "affordance": 0},
+                    "traits": {},
                     "effect_definitions": [
                         {
                             "id": "crisis",
@@ -298,7 +299,7 @@ def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path
     pack = _pack(tmp_path, [{"if": "health < 0.5", "then": [{"modify": "energy", "value": "energy - 0.5"}], "else": []}])
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "low", "right"))
-    health, energy = env.meter_name_to_index["health"], env.meter_name_to_index["energy"]
+    health, energy = env.vfs_registry.agent_state_columns["health"], env.vfs_registry.agent_state_columns["energy"]
     execute = env._action_executor.move
 
     def spawn_crisis(actions):

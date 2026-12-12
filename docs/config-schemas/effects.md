@@ -78,7 +78,7 @@ reported on collision. See [declaration discovery](declarations.md).
 
 ## Overview
 
-The Effects System is HAMLET's declarative command pipeline language that provides a unified way to express all simulation behavior: affordance interactions, item dynamics, temporal changes, meter cascades, and agent state mutations.
+The Effects System is HAMLET's declarative command pipeline language that provides a unified way to express all simulation behavior: affordance interactions, item dynamics, temporal changes and agent state mutations.
 
 ### What Are Effects?
 
@@ -108,7 +108,7 @@ Effects are **reusable, time-limited modifications** to entity state - similar t
 ### Architectural Position
 
 Effects is the **bedrock** of the World Compiler (T0 Pillar 3):
-- **Compiled First**: Before bars, VFS, cascades, items, affordances
+- **Compiled First**: Before VFS, items and affordances
 - **Used By All**: All other World components use effects for mutation logic
 - **Type-Safe**: Expression ASTs compiled at load time, validated against VFS schema
 - **GPU-Native**: Executes on GPU tensors via CommandExecutor
@@ -128,6 +128,7 @@ Effects is the **bedrock** of the World Compiler (T0 Pillar 3):
 ```yaml
 effects:
   version: "1.0"
+  traits: {}                         # role -> [effect ids]; {} when none (see variables.md#traits)
 
   effect_definitions:
     - id: string                     # Unique effect identifier
@@ -172,6 +173,20 @@ effects:
 Effects schema version. Always "1.0" for current implementation.
 
 **Validation**: Must be "1.0"
+
+#### `traits` (mapping, REQUIRED)
+
+**Type**: `dict[str, list[str]]`
+**Required**: Yes
+**Example**: `traits: {protective: [shielded]}`
+
+Maps a role name to the effect ids that play it; write `traits: {}` when the pack names none. An
+effect's token carries its scope, duration, reapply policy and traits, not what its commands do,
+so a trait is how two effects alike in those parameters but different in role reach a
+`token_set` brain apart. Each trait is one learned vector, selected for an effect slot by the
+token's `context_index`, and carried to another pack by its name. The rules (identifier names,
+non-empty lists, entities of this family, fragments merging by trait name) are those of
+[variables traits](variables.md#traits).
 
 ---
 
@@ -293,6 +308,9 @@ global carries no posthumous advance into the next episode.
   engine names; a write to either refuses ("the engine name, which is no state a write can change").
 - `delay` needs a substrate that keeps time (`stratum.temporal_support: enabled`) in every
   pipeline, interactions and item hooks included; otherwise it refuses at the command's line.
+  It does not need an effects declaration: a custom action, an affordance or an item can delay
+  in a pack that declares no effects. See [delayed work](#delayed-work) for when a pending block
+  is dropped instead of run.
 - `tick`, and the effect's locals `intensity`, `elapsed_ticks`, `duration_remaining`
 - Every other spelling (`bar.x`, `vfs.x`, `global.vfs.x`, `target.vfs.x`, `self.vfs.x`, `target.bar.m`,
   `self.bar.m`, `temporal.*`, `env.*`) refuses at compile, naming the one to write
@@ -313,10 +331,10 @@ Number of ticks before effect auto-despawns. Counts down each time `effect_manag
 3. Execute `on_tick` commands while `duration_remaining > 0`
 4. When `duration_remaining == 0`: Execute `on_despawn`, remove from active effects
 
-**Episode boundary**: effects are episode-scoped. `env.reset()` calls `EffectManager.reset()`
-before anything in the new episode can spawn: every global, agent, item and affordance effect is
-discarded, all delayed (`delay`) work is cancelled, the scheduler clock returns to tick 0 and
-instance ids restart at 0. This is a hard clear: no `on_despawn` or `on_interrupt` runs, because
+**Episode boundary**: effects are episode-scoped. `env.reset()` discards them before anything
+in the new episode can spawn: every global, agent, item and affordance effect is discarded,
+all pending delayed (`delay`) work is dropped (see [delayed work](#delayed-work)), the delay
+clock returns to tick 0 and instance ids restart at 0. This is a hard clear: no `on_despawn` or `on_interrupt` runs, because
 meters and episode-scoped VFS state have already been re-initialised and a hook would write into
 the new episode. An instance never carries over. A legitimately re-spawned effect is one that a
 spawn path re-creates after the reset (an interaction, a cascade, or a `delay` block scheduled in
@@ -326,7 +344,30 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 **Special Values**:
 - `duration: 1` - Instant effect (only on_spawn executes, then immediate despawn)
 
-**Validation**: Must be positive integer
+#### Delayed work
+
+A `delay` block, from any pipeline, waits in the environment's schedule and runs at its due
+tick, before effects tick that tick; a zero-delay block runs later in the same tick. It runs
+with the context it was scheduled in, narrowed to the worlds still live. A pending block is
+**dropped, never run**, when:
+
+- **the episode ends** first: every pending block is dropped at the boundary, so a `delay: 5`
+  scheduled four ticks before the episode's end never runs, in this episode or the next (a
+  checkpoint is taken only at a completed boundary, so none crosses one either);
+- **its agent dies**: an agent that reaches a terminal loses its pending agent-scoped work;
+- **its item despawns**: an item's pending work goes with it;
+- **its effect leaves**: cancelling, replacing or despawning an effect instance drops the work
+  that instance scheduled, and no other instance's.
+
+Nothing else drops a pending block.
+
+A delay is measured from the tick its command runs, in every list: an effect hook's, a custom
+action's, an item's, an instant interaction's, and each `per_tick` and `on_completion` firing
+of a multi-tick interaction. A `delay: 2` in the `per_tick` list of a three-tick interaction
+schedules three blocks, each due two ticks after the tick it was scheduled on. `tick` reads the same clock
+in every list.
+
+**Validation**: a non-negative integer, at most 1000 ticks
 
 **Interaction with Reapply Policies**:
 - `renew` policy resets `duration_remaining` to `duration`
@@ -574,7 +615,7 @@ Command pipeline executed **every tick** while effect active. Core effect behavi
 
 **Empty List**: Valid for instant-only effects (all logic in `on_spawn`)
 
-**Important**: Effects tick AFTER action execution and AFTER cascades, so they can react to current state.
+**Important**: Effects tick AFTER action execution, so they can react to current state.
 
 ---
 
@@ -656,6 +697,7 @@ Effects execute commands at lifecycle stages (on_spawn, on_tick, on_despawn, on_
 
 **Implemented Commands**:
 - ✅ `modify` - Set variable/bar value using expression
+- ✅ `let` - Name a value for the commands after it in the same list
 - ✅ `spawn_effect` - Spawn another effect
 - ✅ `spawn_item` - Create item instance
 - ✅ `if` - Conditional execution
@@ -771,6 +813,54 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 
 ---
 
+### `let` Command
+
+**Purpose**: Name a value once and read it from the commands after it.
+
+**Schema**:
+```yaml
+- let: <name>
+  value: <expression>
+```
+
+**Fields**:
+- `let` (string, REQUIRED): the name, spelled like an expression identifier
+  (`[A-Za-z_][A-Za-z0-9_]*`, not a keyword)
+- `value` (string, REQUIRED): an expression of type `float`, `int` or `bool`
+
+**Semantics**:
+- The value is evaluated **once, where the command stands**. A later write to a variable the
+  value read does not change it.
+- The commands after the `let` in the **same list** read the name bare, and so do the lists
+  nested in them (`if` branches, `switch` cases, `for_each` bodies, `parallel` branches).
+- The binding **ends with its list**. Each hook (`on_spawn`, `on_tick`, …) and each interaction
+  stage (`on_start`, `per_tick`, `on_completion`) is a list of its own: `on_completion` does
+  not see what `per_tick` bound, and an `on_start` binding is not there on a later tick. A
+  `delay` block runs after its list has ended, so it sees no binding either.
+- A `let` writes nothing: it is never stored, observed or checkpointed.
+
+**Refused at compile**, at the command's `file:line`:
+- reading the name before its `let`, after its list has ended, or in a `delay` block
+- binding a name twice in one list or in a list nested in it
+- a name a variable already has, or a name the engine binds (`tick`, `agent_id`, `self`,
+  `target`, `intensity`, `elapsed_ticks`, `duration_remaining`)
+- a `value` that is not a number or a bool
+- a `let` that is itself a `parallel` branch (no command could read it)
+
+**Example**:
+
+```yaml
+# Scale a benefit by a fatigue factor computed once, before any write
+- let: eff
+  value: "where(energy < 0.2, 0.5, 1.0)"
+- modify: money
+  value: "money + 22.5 * eff"
+- modify: energy
+  value: "energy - 0.3"
+```
+
+---
+
 ### `spawn_effect` Command
 
 **Purpose**: Spawn another effect (cascading effects, secondary triggers)
@@ -796,6 +886,7 @@ Effects use HAMLET's VFS expression language (pure functional, type-safe):
 | global- or affordance-scoped effect | nothing | nothing |
 | affordance interaction | nothing | the interacting agent |
 | item interaction (`on_pickup`, `on_use`, `on_drop`, local and inventory commands) | the item | the acting agent |
+| custom action (`commands`) | nothing | the acting agent |
 | inside `for_each` | unchanged | the loop's element (an item for `inventory_items`, else an agent) |
 
 An agent-scoped effect must target a name bound to an agent, and an item-scoped one a name
@@ -843,7 +934,22 @@ scale with the spawning effect's own `intensity`.
 **Validation**:
 - Effect ID must exist in catalog (compile-time check)
 - Target expression must evaluate to valid entity
-- Circular dependencies detected (effect A spawns B spawns A)
+- A spawn cycle that cannot stop is refused at compile as `[EFFECT-SPAWN-CYCLE]`, at the
+  `file:line` of its first edge, naming its members in order (see below).
+
+**Spawn cycles**: an effect whose `on_spawn` runs `spawn_effect` unconditionally (at the top of
+the list, or in a `parallel` branch) has an edge to the effect it spawns. Re-applying an effect
+whose `reapply_policy` is `stack` or `replace` runs its `on_spawn` again; `merge` runs only
+`on_interrupt`, and `renew` runs nothing. A cycle of such edges in which every member stacks or
+replaces never stops by itself: in one instant it fills `max_active_effects` or raises at the
+cascade depth limit (10 nested spawns), whichever comes first, so a budget edit would turn one
+into the other. The compiler refuses it across the whole catalog, whatever spawns it. To keep the
+loop, delay an edge (`delay`), give a member `reapply_policy: merge` or `renew`, or put an edge
+under a condition (`if`, `switch`, `for_each`).
+
+A cycle under a condition compiles, so it can still reach the depth limit when its condition
+holds on every pass. The step then raises, naming the world, the depth, the `on_spawn` chain and
+its cycle: the run fails; no world goes on with the cascade cut short.
 
 **Performance**:
 - Spawning creates new effect instance (O(1) operation)
@@ -1409,7 +1515,7 @@ An effect cannot read or write affordance state. There is no affordance-availabi
 (the engine-side `affordance.X.available` store that nothing could reach was deleted on
 2026-10-31) and no affordance-scoped variable path, so a pipeline that names either is refused
 at compile (`[EFFECT-COMPILE]`, at the command's line). An affordance's availability is its
-declared opening hours. An affordance-scoped effect still lives in its world and runs its
+`available_when`. An affordance-scoped effect still lives in its world and runs its
 pipelines there, reading and writing its world's agent by bare variable ids (meters included).
 
 Affordance-scoped state (one row per affordance in each world, see
@@ -1613,21 +1719,6 @@ items:
 
 **Integration**: Items use same command language as effects
 
-### Cascades (Future)
-
-Cascades can conditionally spawn effects:
-
-```yaml
-# cascades.yaml (future)
-cascades:
-  - source: energy
-    targets:
-      - target: health
-        condition: "source < 0.2"
-        on_trigger:
-          - spawn_effect: "energy_crash"
-```
-
 ### Declared variables
 
 Effects read/write supported variables from the canonical pack-scope roster. Every
@@ -1637,6 +1728,7 @@ declaration states its access roles; an effect's write needs `writable_by: [engi
 # doc-guard: skip
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: []
   declarations:
   - id: is_caffeinated

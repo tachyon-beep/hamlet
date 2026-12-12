@@ -1,11 +1,12 @@
 ---
 brain:
-  description: M4 L2 token-recurrent attention regression cell
+  description: L2 token-set regression cell, recurrent with attention aggregation
   encoder:
     type: token_set
-    slot_identity: none
+    slot_identity: learned
     row_encoder:
-      mode: linear
+      mode: interaction_mlp
+      hidden_width: 128
     token_embed_dim: 128
     aggregator:
       type: attention

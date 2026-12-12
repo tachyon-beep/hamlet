@@ -191,7 +191,7 @@ def test_snapshot_covers_each_present_world_state_owner(profile, compiled, monke
         assert scheduled["entity_id"] == snap.world_id
         assert scheduled["effect_instance"] == scheduled["context_overrides"]["effect"]["instance_id"] == (snap.world_id, 4)
         assert effects["next_instance_id"] == 5
-        assert effects["rng"]["state"] == reading(env.effect_manager.world_rngs[row].get_state())
+        assert effects["rng"]["state"] == reading(env.command_streams.world_rngs[row].get_state())
         other = api.capture_world_snapshot(env, row=3, step_result=step, world_ids=env.world_ids, inventory=expected)
         assert not other.owned["effects"]["effects_in_world"] and not other.owned["effects"]["scheduled"]
         inventory_slot = int((env.item_inventory.slots[row] == item_id).nonzero().item())

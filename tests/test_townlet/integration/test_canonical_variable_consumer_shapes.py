@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import terminal_pay_terms
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -112,6 +113,7 @@ def test_boolean_state_has_numeric_reward_consumer_semantics(tmp_path: Path, sco
     else:
         drive["extrinsic"] = [{"id": "signal", "kind": "step", "when": "true", "value": "0.0 + 0.5 * where(signal, 1.0, 0.0)"}]
         expected = 0.5 if value else 0.0
+    drive["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     universe = UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
     _, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))

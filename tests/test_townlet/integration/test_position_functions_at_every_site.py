@@ -191,8 +191,12 @@ def _pack(root: Path, function: str) -> Path:
     _edit(level / "curriculum.yaml", lambda p: p["curriculum"]["enabled_affordances"].append("beacon"))
     _edit(
         level / "drive.yaml",
+        # The pack's terminal terms stay: each authored terminal (the meters' lethal ones) is paid.
         lambda p: p["drive"].update(
-            extrinsic=[{"id": "distance", "kind": "step", "when": "true", "value": value}],
+            extrinsic=[
+                {"id": "distance", "kind": "step", "when": "true", "value": value},
+                *(term for term in p["drive"]["extrinsic"] if term["kind"] == "terminal"),
+            ],
             shaping=[{"id": "potential", "kind": "potential", "value": value}],
         ),
     )

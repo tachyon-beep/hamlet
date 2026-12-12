@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -38,15 +38,13 @@ from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.dto.token_spec import (
     DESCRIPTOR_BLOCK_WIDTH,
     MAX_POSITION_RANK,
-    METER_SIGNATURE_WIDTH,
     SCOPE_VOCABULARY,
     VALUE_BLOCK_WIDTH,
     CompactTokenTypeLayout,
-    MeterDeclaration,
     TokenSubject,
     TokenTypeSchema,
-    meter_signature,
     require_exposure_normalization,
+    structure_ref,
     value_block_width_used,
 )
 from townlet.universe.dto.token_spec import (
@@ -65,9 +63,9 @@ __all__ = [
     "ItemSlotBatch",
     "ItemStateSlotDeclaration",
     "ItemTokenPublisher",
-    "MeterTokenPublisher",
     "RegistryVariableElementPublisher",
     "SelfTokenPublisher",
+    "StructureTokenPublisher",
     "TokenCapacityError",
     "TokenPublishContext",
     "TokenTypePublisher",
@@ -353,7 +351,6 @@ class TokenPublishContext:
 
     positions: torch.Tensor | None = None  # [N, D] observer positions (substrate dtype)
     velocities: torch.Tensor | None = None  # [N, D] velocity features (bounded, caller's contract)
-    meters: torch.Tensor | None = None  # [N, num_meters] meter state
     # `[C, D]` in COMPILED SLOT ORDER, precomputed by the caller whenever the affordance
     # layout changes — never per tick (affordance layouts are
     # static between resets, and the per-tick Python loop + `torch.stack` this replaced
@@ -483,72 +480,6 @@ class SelfTokenPublisher:
                 rows[:, 0, self._vel0 : self._vel0 + dim] = ctx.velocities.to(dtype=rows.dtype)
 
 
-class MeterTokenPublisher:
-    """`meter` (static, one slot per declared meter): compact live value block.
-
-    `environment.yaml` range_type is the sole value-transform authority.
-    Its same-kind NormalizationSpec drives the shared compiled normalizer, while the
-    compiled positional context carries the kind and parameters attached by the network.
-    """
-
-    type_name = "meter"
-
-    def __init__(
-        self,
-        schema: TokenTypeSchema,
-        layout: CompactTokenTypeLayout,
-        meters: Sequence[MeterDeclaration],
-        meter_columns: Mapping[str, int],
-        device: torch.device,
-    ) -> None:
-        self._schema = _require_type(schema, "meter")
-        self._layout = _require_layout(schema, layout, "meter")
-        names = [meter.name for meter in meters]
-        duplicates = sorted({name for name in names if names.count(name) > 1})
-        if duplicates:
-            raise ValueError(f"Meter token input has duplicate meter declaration(s): {duplicates}")
-        if len(meters) != schema.capacity:
-            raise ValueError(f"Meter declaration count {len(meters)} does not match compiled meter token capacity {schema.capacity}")
-        by_name = {meter.name: meter for meter in meters}
-        columns: list[int] = []
-        normalizations: list[tuple[str, NormalizationSpec, int, int]] = []
-        for binding in schema.slot_bindings:
-            meter = by_name.get(binding.filler_ref)
-            if meter is None:
-                raise ValueError(f"Meter token slot {binding.slot_index} is bound to undeclared meter {binding.filler_ref!r}")
-            if binding.filler_ref not in meter_columns:
-                raise ValueError(f"Meter {binding.filler_ref!r} has no column in the runtime meter state tensor")
-            columns.append(meter_columns[binding.filler_ref])
-            normalizations.append((f"meter:{meter.name}", meter.normalization, 0, 1))
-            computed_signature = meter_signature(meter)
-            signature = _slot_context_slice(schema, binding.slot_index, "initial", METER_SIGNATURE_WIDTH)
-            if signature != computed_signature:
-                raise ValueError(
-                    f"Meter token slot {binding.slot_index} compiled identity disagrees with runtime declaration "
-                    f"for {meter.name!r}; recompile the config pack"
-                )
-            compiled_width = _slot_context_slice(schema, binding.slot_index, "value_width_used", 1)[0]
-            expected_width = value_block_width_used(meter.normalization) / VALUE_BLOCK_WIDTH
-            if compiled_width != expected_width:
-                raise ValueError(
-                    f"Meter token slot {binding.slot_index} compiled value width disagrees with runtime declaration "
-                    f"for {meter.name!r}; recompile the config pack"
-                )
-        self._columns = torch.tensor(columns, dtype=torch.long, device=device)
-        self._normalizer = CompiledValueNormalizer(normalizations, device)
-        self._value0 = _lane(layout, "value_0")
-
-    def publish(self, rows: torch.Tensor, ctx: TokenPublishContext) -> None:
-        if self._schema.capacity == 0:
-            return
-        _require_input(ctx.meters, "MeterTokenPublisher", "meters")
-        assert ctx.meters is not None
-        values = ctx.meters.to(dtype=torch.float32).index_select(1, self._columns)  # [N, C]
-        normalized = self._normalizer.apply(values)
-        rows[:, :, 0] = 1.0
-        rows[:, :, self._value0 : self._value0 + VALUE_BLOCK_WIDTH] = normalized
-
-
 class AffordanceTokenPublisher:
     """`affordance` (static, one slot per placed instance): interaction-type one-hot,
     position, egocentric delta, and the declared effect summary — all under the
@@ -590,6 +521,49 @@ class AffordanceTokenPublisher:
             rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, entity_pos)
         # Out of range => presence 0 AND payload zeroed (spec §3): an invisible token
         # must not leak its static identity.
+        rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
+        rows[:, :, 0] = visible.to(dtype=rows.dtype)
+
+
+class StructureTokenPublisher:
+    """`structure` (static, one slot per blocked cell): presence and the egocentric delta.
+
+    A blocked cell's normalized position is compiled context; only what moves with the
+    observer is live. A cell outside the observer's vision range publishes presence 0 and
+    a zero payload, like every other spatial token.
+    """
+
+    type_name = "structure"
+
+    def __init__(self, schema: TokenTypeSchema, layout: CompactTokenTypeLayout, substrate: SpatialSubstrate, device: torch.device) -> None:
+        self._schema = _require_type(schema, "structure")
+        self._layout = _require_layout(schema, layout, "structure")
+        self._substrate = substrate
+        cells = substrate.blocked_cells()
+        by_ref = {structure_ref(cell): cell for cell in cells}
+        if len(by_ref) != schema.capacity:
+            raise ValueError(f"Substrate declares {len(by_ref)} blocked cell(s); compiled structure capacity is {schema.capacity}")
+        ordered: list[tuple[int, ...]] = []
+        for binding in schema.slot_bindings:
+            cell = by_ref.get(binding.filler_ref)
+            if cell is None:
+                raise ValueError(
+                    f"Structure token slot {binding.slot_index} is bound to {binding.filler_ref!r}, which the substrate "
+                    "does not block; recompile the config pack"
+                )
+            ordered.append(cell)
+        self._cells = torch.tensor(ordered, dtype=substrate.position_dtype, device=device).reshape(len(ordered), substrate.position_dim)
+        self._ego0 = _lane(layout, "egocentric_0")
+
+    def publish(self, rows: torch.Tensor, ctx: TokenPublishContext) -> None:
+        if self._schema.capacity == 0:
+            return
+        _require_input(ctx.positions, "StructureTokenPublisher", "positions")
+        assert ctx.positions is not None
+        dim = self._substrate.position_dim
+        cells = self._cells.unsqueeze(0).expand(rows.shape[0], -1, -1)
+        visible = self._substrate.visible(ctx.positions, cells, ctx.vision_range).to(device=rows.device)
+        rows[:, :, self._ego0 : self._ego0 + dim] = self._substrate.egocentric_delta(ctx.positions, cells)
         rows.masked_fill_(~visible.unsqueeze(-1), 0.0)
         rows[:, :, 0] = visible.to(dtype=rows.dtype)
 

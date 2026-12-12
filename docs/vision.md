@@ -24,16 +24,16 @@ can declare this":
 | --- | --- |
 | Universe compiler | Discovery, validation and compilation of a whole config pack |
 | VFS (variable and feature system) | Typed state, scopes, access policies and observation exposure |
-| VTC (transition compiler) | Action writes, passive dynamics, cascades and terminal conditions |
+| VTC (transition compiler) | Action writes, transition rules (passive dynamics and how one variable drives another) and terminal conditions |
 | Drive | Reward as authored terms: extrinsic and shaping terms (`kind: step` or `terminal`, each a `when` gate and a `value` expression; shaping may also use `kind: potential`, which pays γ·Φ(s′) − Φ(s)) and a weighted intrinsic term |
 | Strata | The kind of space, from aspatial worlds to eight-dimensional grids, and each level's arena: extent, walls, zones, placement and spawn |
 | BAC (brain as code) | The brain's encoder, memory and value head, and the learner: algorithm, optimizer, loss, replay, update schedule and behaviour policy |
 
 The longer arc has three steps. First, the world is config, written in one general language.
 Typed variables, expressions, transition rules, action writes, authored success and failure
-terminals and rewards written as terms have shipped; the demonstration world's rewards are
-written in that language, but its state and endings still use an older survival vocabulary
-(meters, cascades and lethal meter bounds), which is being lowered into it. Second, the
+terminals and rewards written as terms have shipped, and the demonstration world is written in
+that language: its meters are bounded variables, its cascades are transition rules and its
+deaths are failure terminals. Second, the
 agent's mind is config too. Today a brain declares its encoder, memory and value head, and a
 separate learner declares how it trains. The design is a fixed pipeline (perceive, remember,
 evaluate, filter, act) whose overrides and vetoes are an ordered list of declared action filters,
@@ -112,9 +112,11 @@ This is one hand-run witness of one axis, not a measured authoring success rate.
 per-type schema. Measured on 2026-12-07, all 60 compilable shipped levels (2-D and 3-D grids,
 N-dimensional grids, continuous and aspatial worlds) share one token type schema hash, while the
 flat observation width ranges from 4 to 474. Transfer is a property of the type schema rather
-than of a fixed width.
+than of a fixed width. What a brain learns about a particular thing travels the same way: learned
+slot identity is keyed by the declaration it binds, so the embedding a brain learned for `energy`
+carries to any pack that declares `energy`, and roles a designer names as traits carry by name.
 
-**Token networks match the earlier raster baseline.** A frozen L2 (partial observability)
+**The token regression gate does not discriminate.** A frozen L2 (partial observability)
 baseline trained on the old raster observation reached a seed-level IQM of 98.99 mean greedy
 survival steps across five seeds. In September 2026, at the same environment-step budget and on
 seed 45, all four token architectures cleared the 80% acceptance floor (79.19):
@@ -126,9 +128,13 @@ seed 45, all four token architectures cleared the 80% acceptance floor (79.19):
 | Token recurrent | mean | 97.32 | 194,191 |
 | Token recurrent | attention | 99.00 | 260,239 |
 
-This is an engineering regression gate, not a multi-seed convergence study of the current
-default scenarios. That study has not been done. The gate predates the current brain and learner
-declarations and has not been re-run since.
+This gate cannot tell a learning brain from one that ignores its observation: a policy that only
+waits survives exactly 99.00 steps on it, and a uniformly random one 36 (measured in December 2026). So
+these cells are no evidence for or against any token brain. Both mean cells also used a linear row
+encoder, which sees only per-type sums and cannot tell which token holds which value; the
+benchmark's brain templates now use learned slot identity with an interaction MLP. It is not a
+multi-seed convergence study of the current default scenarios. That study has not been done, and
+the gate has not been re-run since its templates changed.
 
 ## Known gaps
 

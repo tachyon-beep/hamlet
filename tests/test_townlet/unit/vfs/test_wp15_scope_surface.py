@@ -215,23 +215,28 @@ def test_l5_compiles_with_no_constant_exposed_variable() -> None:
     """r16: two exposed tick-lifetime variables were written by nothing, so their tokens were
     constant zero. Every exposed variable now tracks state: deficit_energy rises as energy
     drains below its 0.5 target, and is observed with full-range normalization;
-    time_since_last_sleep (WP14) counts the ticks since energy last rose."""
+    time_since_last_sleep (WP14) counts the ticks since energy last rose.
+
+    The four meters are exposed variables too (rows ahead of these two); the rules and
+    affordances write them, so only the two derived variables are checked for change here."""
     universe = UniverseCompiler().compile(L5, primary_level=L5_LEVEL, use_cache=False)
     level = universe.get_level(L5_LEVEL)
     exposed = [variable for variable in level.vfs_variables if "agent" in variable.exposed_to]
-    assert [variable.id for variable in exposed] == ["deficit_energy", "time_since_last_sleep"]
+    meters = ["energy", "health", "money", "sustenance"]
+    assert [variable.id for variable in exposed] == [*meters, "deficit_energy", "time_since_last_sleep"]
     assert level.token_spec.census["variable_element"] == len(exposed)
+    derived = [variable for variable in exposed if variable.id not in meters]
 
     env, step = start_named_action_episode(universe, level=L5_LEVEL, worlds=("first", "second"))
-    energy_index = env.meter_name_to_index["energy"]
-    seen: dict[str, set[float]] = {variable.id: set() for variable in exposed}
+    energy_index = env.vfs_registry.agent_state_columns["energy"]
+    seen: dict[str, set[float]] = {variable.id: set() for variable in derived}
     for _ in range(80):
         dones = step("WAIT").dones
         energy = env.vfs_registry.agent_state()[:, energy_index]
         deficit = env.vfs_registry.get("deficit_energy", reader="engine")
         live = ~dones
         assert torch.allclose(deficit[live], torch.clamp(0.5 - energy[live], min=0.0), atol=1e-6)
-        for variable in exposed:
+        for variable in derived:
             seen[variable.id].update(env.vfs_registry.get(variable.id, reader="engine").tolist())
         if bool(dones.all()):
             break

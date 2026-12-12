@@ -249,7 +249,8 @@ compiled capacity times its compact row width. Full and partial visibility use t
 the same width: partial visibility clears presence and payload for out-of-range spatial tokens.
 
 Cross-universe token transfer is governed by `token_type_schema_hash`, not equal flat widths.
-Flat `feedforward` and `dueling` readers remain positional and therefore use `layout_hash`.
+A `flat_mlp` encoder reads slots by position and gates on `layout_hash`; a `token_set` encoder
+gates on `token_type_schema_hash`, whatever its head.
 
 > **No dimension literals.** Ask the compiled artifact for `token_spec.total_dims`,
 > `token_spec.census`, and `token_spec.row_layout()`.

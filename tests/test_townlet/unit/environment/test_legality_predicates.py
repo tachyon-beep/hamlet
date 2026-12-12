@@ -85,10 +85,10 @@ def test_executor_uses_pre_action_availability_and_existing_closed_path(universe
 
     env._advance_physics(interact, ~env.dones, env._physical_reward)
 
-    # Like a scheduled closure, unavailable INTERACT pays the generic attempt
-    # depletion but does not run SHOP's +2 or register a successful interaction.
+    # An unavailable INTERACT is illegal, and an illegal action writes nothing: it does not
+    # run SHOP's +2, register an interaction, or pay INTERACT's 0.5 cost.
     assert env._action_executor.completed_slot.tolist() == [env.affordance_slots["SHOP"], -1, -1]
-    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].tolist() == [5.5, 3.5, 3.5]
+    assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["fuel"]].tolist() == [5.5, 4.0, 4.0]
 
 
 def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
@@ -99,7 +99,9 @@ def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
         curriculum.read_text().replace("active_temporal: false\n  day_length: null", "active_temporal: true\n  day_length: 24")
     )
     affordances = curriculum.with_name("affordances.yaml")
-    affordances.write_text(affordances.read_text().replace("enabled: false", "enabled: true\n      schedule: [{start: 0, end: 1}]"))
+    gate = "stock >= 1 and fuel >= 4"
+    assert affordances.read_text().count(gate) == 1
+    affordances.write_text(affordances.read_text().replace(gate, f"time_in_window(tick, 0, 1, 24) and {gate}"))
     env = _world(_compile(pack))
     _set(env, "stock", [1, 0, 1])
     interact_id = env.action_ids["INTERACT"]
@@ -112,7 +114,8 @@ def test_opening_hours_and_predicate_both_gate_availability(tmp_path):
 
     env._advance_physics(torch.full((3,), interact_id), ~env.dones, env._physical_reward)
     assert env._action_executor.completed_slot.tolist() == [-1, -1, -1]
-    assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].tolist() == [3.5, 3.5, 3.5]
+    # Closed is illegal: no world pays INTERACT's cost.
+    assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["fuel"]].tolist() == [4.0, 4.0, 4.0]
 
 
 def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):
@@ -124,9 +127,11 @@ def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):
     affordances = pack / "levels" / LEVEL / "affordances.yaml"
     affordances.write_text(affordances.read_text().replace("stock >= 1 and fuel >= 4", "phase_sin(1.0, stock) >= -1.0"))
     actions = pack / "actions.yaml"
+    hold = '    when: "true"\n    commands: []\n  labels:'
+    assert actions.read_text().count(hold) == 1
     actions.write_text(
         actions.read_text().replace(
-            '    when: "true"\n  labels:',
+            hold,
             """    when: "true"
     writes:
     - variable_id: stock
@@ -137,6 +142,7 @@ def test_done_lane_interact_never_reads_availability_after_tick_reset(tmp_path):
       priority: 0
       clamp: null
       telemetry_label: restore_stock
+    commands: []
   labels:""",
         )
     )

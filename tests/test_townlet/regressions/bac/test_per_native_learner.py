@@ -22,7 +22,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import read_level_documents, terminal_pay_terms, write_level_documents
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
 from tests.test_townlet.regressions.fixtures.reward_signal import author_test_extrinsic
@@ -74,7 +74,7 @@ def _authored_pack(destination: Path, *, base: float, alpha: float) -> tuple[Pat
     drive_path = editable_level_document_path(level_dir, "drive.yaml")
     drive_document = yaml.safe_load(drive_path.read_text())
     drive = drive_document["drive"]
-    drive["extrinsic"] = author_test_extrinsic(destination, base)
+    drive["extrinsic"] = author_test_extrinsic(destination, base) + terminal_pay_terms(level_dir)
     drive_path.write_text(yaml.safe_dump(drive_document, sort_keys=False))
     digest = hashlib.sha256()
     for path in sorted(destination.rglob("*.yaml")):

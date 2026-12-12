@@ -11,7 +11,10 @@ when that conservative shortfall is at most ``num_agents - 1``; exact equality i
 reported separately.
 
 Brain widths are never synthesized here. ``--brain-template`` is a required,
-complete ``brain.yaml`` whose architecture and aggregator must match the cell.
+complete ``brain.yaml`` whose architecture and aggregator must match the cell. A
+recurrent cell also installs the committed learner template for its architecture
+(``learner_templates/``), since a recurrent brain needs sequential replay; the
+harness refuses a recurrent cell without one rather than fall back to the flat learner.
 ``--world-roster`` supplies the required explicit world-roster-v1 JSON declaration.
 """
 
@@ -37,11 +40,15 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACK = REPO_ROOT / "configs" / "default_curriculum"
 LEVEL = "L2_partial_observability"
+BENCHMARK_DIR = REPO_ROOT / "configs" / "benchmarks" / "l2_token_regression"
+#: The learner each architecture installs beside its brain; an architecture absent here keeps the pack's learner.
+LEARNER_TEMPLATES = {"token_recurrent": BENCHMARK_DIR / "learner_templates" / "token_recurrent.yaml"}
 MAX_STEPS_PER_EPISODE = 1000
 
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from townlet.config.brain_config import BrainConfig  # noqa: E402
+from townlet.config.learner_config import LearnerConfig  # noqa: E402
 from townlet.config.world_roster import WorldRosterDeclaration  # noqa: E402
 from townlet.demo.run_identity import read_training_run  # noqa: E402
 from townlet.determinism import seed_all  # noqa: E402
@@ -50,6 +57,7 @@ from townlet.training.episode_accounting import (  # noqa: E402
     verified_checkpoint_counters,
 )
 from townlet.training.load_modes import select_latest_checkpoint  # noqa: E402
+from townlet.universe.dto.token_spec import degraded_lines  # noqa: E402
 
 ARCHITECTURES = ("token_feedforward", "token_recurrent")
 AGGREGATORS = ("mean", "attention")
@@ -159,13 +167,56 @@ def _rewrite_seed(pack: Path, seed: int) -> str:
     return "".join(difflib.unified_diff(old_lines, new_lines, fromfile=f"a/{relative}", tofile=f"b/{relative}"))
 
 
-def _install_brain_template(pack: Path, template: Path) -> str:
-    destination = pack / "levels" / LEVEL / "brain.yaml"
+def _install_level_template(pack: Path, template: Path, name: str) -> str:
+    destination = pack / "levels" / LEVEL / name
     destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        raise FileExistsError(f"{destination} already exists; a template replaces the pack default, never a level declaration")
     new_lines = template.read_text().splitlines(keepends=True)
     destination.write_text("".join(new_lines))
     relative = destination.relative_to(pack)
     return "".join(difflib.unified_diff([], new_lines, fromfile="/dev/null", tofile=f"b/{relative}"))
+
+
+def learner_template_for(architecture: str) -> Path | None:
+    """The committed learner template a cell installs, or None to keep the pack's learner.
+
+    A recurrent brain needs sequential replay, which the flat pack learner does not declare;
+    a recurrent cell without its template refuses here instead of failing at compile.
+    """
+    if architecture not in ARCHITECTURES:
+        raise ValueError(f"unknown architecture {architecture!r}; expected one of {ARCHITECTURES}")
+    template = LEARNER_TEMPLATES.get(architecture)
+    if template is None:
+        if architecture == "token_recurrent":
+            raise ValueError("token_recurrent cells need a learner template with sequential replay; none is registered")
+        return None
+    if not template.is_file():
+        raise FileNotFoundError(f"{architecture} cells install the learner template {template}, which does not exist")
+    document = yaml.safe_load(template.read_text())
+    if not isinstance(document, dict) or set(document) != {"learner"}:
+        raise ValueError(f"{template} must author the template under the 'learner:' wrapper")
+    learner = LearnerConfig.model_validate(document["learner"])
+    if architecture == "token_recurrent" and not learner.replay.type.startswith("sequential_"):
+        raise ValueError(f"{template}: a token_recurrent cell needs sequential replay, not {learner.replay.type!r}")
+    return template
+
+
+def install_templates(pack: Path, brain_template: Path, architecture: str) -> tuple[str, Path | None]:
+    """Install a cell's brain, and its learner template if its architecture has one.
+
+    Returns the unified diff of what was installed and the learner template used.
+    """
+    learner_template = learner_template_for(architecture)
+    diff = _install_level_template(pack, brain_template, "brain.yaml")
+    if learner_template is not None:
+        diff += _install_level_template(pack, learner_template, "learner.yaml")
+    return diff, learner_template
+
+
+def _learner_template_sha256(architecture: str) -> str | None:
+    template = learner_template_for(architecture)
+    return None if template is None else hashlib.sha256(template.read_bytes()).hexdigest()
 
 
 def _hardware_metadata() -> dict[str, Any]:
@@ -215,7 +266,7 @@ def validate_resume_run(
     if read_run_world_roster(run_dir, metadata) != world_roster:
         raise ValueError("Resume requires the exact original authored world roster and order")
     expected: dict[str, Any] = {
-        "format": "l2-token-regression-1",
+        "format": "l2-token-regression-2",
         "architecture": architecture,
         "aggregator": aggregator,
         "seed": seed,
@@ -226,6 +277,7 @@ def validate_resume_run(
         "world_roster_manifest_digest": world_roster.manifest_digest,
         **identity,
         "brain_template_sha256": hashlib.sha256(brain_template.read_bytes()).hexdigest(),
+        "learner_template_sha256": _learner_template_sha256(architecture),
     }
     for key, value in expected.items():
         if metadata.get(key) != value:
@@ -252,6 +304,7 @@ def prepare_run(
     if budget != expected_budget:
         raise ValueError(f"seed {seed} requires the frozen budget {expected_budget}; got {budget}")
     validate_brain_template(brain_template, architecture=architecture, aggregator=aggregator)
+    learner_template_for(architecture)
     identity = require_clean_acceptance_inputs()
     _pin_run_root(run_root, identity=identity)
     run_dir = run_directory(run_root, architecture, aggregator, seed)
@@ -275,11 +328,11 @@ def prepare_run(
     shutil.copytree(PACK, pack)
     shutil.rmtree(pack / ".compiled", ignore_errors=True)
     seed_diff = _rewrite_seed(pack, seed)
-    brain_diff = _install_brain_template(pack, brain_template)
-    (run_dir / "pack.diff").write_text(seed_diff + brain_diff)
+    template_diff, learner_template = install_templates(pack, brain_template, architecture)
+    (run_dir / "pack.diff").write_text(seed_diff + template_diff)
     template_bytes = brain_template.read_bytes()
     metadata: dict[str, Any] = {
-        "format": "l2-token-regression-1",
+        "format": "l2-token-regression-2",
         "architecture": architecture,
         "aggregator": aggregator,
         "seed": seed,
@@ -291,13 +344,15 @@ def prepare_run(
         **identity,
         "brain_template": str(brain_template.resolve()),
         "brain_template_sha256": hashlib.sha256(template_bytes).hexdigest(),
+        "learner_template": None if learner_template is None else str(learner_template.resolve()),
+        "learner_template_sha256": _learner_template_sha256(architecture),
         "hardware": _hardware_metadata(),
     }
     (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
     return run_dir, metadata
 
 
-def runtime_model_metadata(runner: Any) -> dict[str, int | str | None]:
+def runtime_model_metadata(runner: Any) -> dict[str, Any]:
     """Capture the instantiated network and compiler-owned identity surfaces."""
     if runner.population is None:
         raise RuntimeError("population must be initialized before capturing model metadata")
@@ -309,6 +364,9 @@ def runtime_model_metadata(runner: Any) -> dict[str, int | str | None]:
         "compiled_token_type_schema_hash": level.token_type_schema_hash,
         "compiled_token_layout_hash": level.layout_hash,
         "compiled_observation_schema_hash": level.observation_schema_hash,
+        # What the cell's brain cannot bind on this level (`[]` when nothing): an architecture
+        # comparison must say which cells ran degraded.
+        "degraded": list(degraded_lines(level.binding_degradations)),
     }
 
 
@@ -506,6 +564,8 @@ def cmd_train(args: argparse.Namespace) -> None:
         (run_dir / "meta.json").write_text(json.dumps(metadata, indent=2, sort_keys=True))
 
     write_training_curves(run_dir)
+    for line in metadata["degraded"]:
+        print(f"[l2_token_regression] {args.architecture}/{args.aggregator} {line}")
     print(
         f"[l2_token_regression] {args.architecture}/{args.aggregator} seed {args.seed}: "
         f"{realized}/{args.env_step_budget} live-agent steps -> {run_dir}"
@@ -656,6 +716,11 @@ def _read_seed_result(run_root: Path, architecture: str, aggregator: str, seed: 
     for key in identity_keys:
         if not isinstance(metadata.get(key), str) or not metadata[key]:
             raise ValueError(f"{meta_path}: {key} must be a non-empty string")
+    degraded = metadata.get("degraded")
+    if not isinstance(degraded, list) or any(not isinstance(line, str) or not line.startswith("degraded: ") for line in degraded):
+        raise ValueError(f"{meta_path}: degraded must be a list of `degraded:` lines")
+    if "learner_template_sha256" not in metadata or metadata["learner_template_sha256"] != _learner_template_sha256(architecture):
+        raise ValueError(f"{meta_path}: learner_template_sha256 must match the committed {architecture} learner template, or be null")
     transitions = read_transition_artifact(run_dir)
     if transitions[-1][1] != realized:
         raise ValueError(f"{run_dir / 'transitions.csv'}: final counter {transitions[-1][1]} != realized_live_agent_steps {realized}")
@@ -673,6 +738,8 @@ def _read_seed_result(run_root: Path, architecture: str, aggregator: str, seed: 
         "mean_survival": float(mean),
         "parameter_count": parameter_count,
         **{key: metadata[key] for key in identity_keys},
+        "learner_template_sha256": metadata["learner_template_sha256"],
+        "degraded": tuple(degraded),
         "run_dir": str(run_dir),
     }
 
@@ -696,12 +763,14 @@ def summarize_results(run_root: Path) -> dict[str, Any]:
             model_identity_keys = (
                 "parameter_count",
                 "brain_template_sha256",
+                "learner_template_sha256",
                 "compiled_brain_hash",
                 "compiled_token_type_schema_hash",
                 "compiled_token_layout_hash",
                 "compiled_observation_schema_hash",
             )
             model_identity = {key: _one_identity(seeds, key, context=f"{architecture}/{aggregator} seeds") for key in model_identity_keys}
+            degraded = list(_one_identity(seeds, "degraded", context=f"{architecture}/{aggregator} seeds"))
             cells.append(
                 {
                     "architecture": architecture,
@@ -712,6 +781,7 @@ def summarize_results(run_root: Path) -> dict[str, Any]:
                     "budget_exact": budget_exact,
                     "budget_compliant": budget_compliant,
                     "passed": score_passed and budget_compliant,
+                    "degraded": degraded,
                     "model_identity": model_identity,
                 }
             )
@@ -746,6 +816,9 @@ def cmd_summarize(args: argparse.Namespace) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, sort_keys=True))
     print(json.dumps(result, indent=2, sort_keys=True))
+    for cell in result["cells"]:
+        for line in cell["degraded"]:
+            print(f"[l2_token_regression] {cell['architecture']}/{cell['aggregator']} {line}", file=sys.stderr)
     print(f"[l2_token_regression] summary -> {output}", file=sys.stderr)
 
 

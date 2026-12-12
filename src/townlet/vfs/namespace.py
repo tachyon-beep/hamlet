@@ -206,17 +206,6 @@ step's interactions (``REQUIRES_INTERACTIONS``), which are per agent row and rea
 interaction at reset. Nothing else carries them: a value evaluated from state alone,
 such as a potential, must not read the previous step's interactions."""
 
-ENGINE_TEMPORAL = ReadContext(
-    label="an engine temporal gate",
-    variable_scopes=frozenset(),
-    item=None,
-    engine={"time_of_day": "float"},
-    locals={},
-    carries=frozenset(),
-    draw_rows="scalar",
-    affordance_row=False,
-)
-
 GLOBAL_EXPRESSION = ReadContext(
     label="a global variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL}),
@@ -428,8 +417,6 @@ class Namespace:
     # -- enumeration ------------------------------------------------------------------
 
     def _engine(self, context: ReadContext) -> dict[str, Symbol]:
-        if context is ENGINE_TEMPORAL:
-            return {name: Symbol(SymbolKind.ENGINE, name, kind, None, False, 0, False) for name, kind in context.engine.items()}
         found = {ENGINE_TICK: Symbol(SymbolKind.ENGINE, ENGINE_TICK, "float", VariableScope.GLOBAL, True, 0, False)}
         for name, engine_type in context.engine.items():
             found[name] = Symbol(SymbolKind.ENGINE, name, engine_type, VariableScope.AGENT, False, 0, False)

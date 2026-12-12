@@ -18,6 +18,7 @@ import torch
 
 from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRecord, WorldRosterDeclaration, world_binding
 from townlet.environment import parent_custody, vectorized_env
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 
 ROLES = ("population", "curiosity", "curriculum", "exploration", "network", "optimizer", "scheduler", "replay", "selection")
@@ -31,7 +32,8 @@ def compiled():
 
 def receiver(compiled, *, manual=False):
     roster = WorldRosterDeclaration(WORLD_IDS)
-    env = compiled.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        compiled,
         num_agents=2,
         level_name=compiled.metadata.primary_level,
         device=torch.device("cpu"),

@@ -47,19 +47,26 @@ def _term(term_id: str, text: str) -> RewardTerm:
 def _potential_pack(root: Path, phi: str, *, gamma: float | None = None, lethal: bool = False) -> CompiledUniverse:
     """A copy of the pack whose drive authors the potential ``phi``, optionally under a learner discounting by ``gamma``.
 
-    With ``lethal`` the out_of_fuel terminal and its term are deleted and fuel is declared lethal,
-    so the lowered lethal terminal ends a world that runs out of fuel instead."""
+    With ``lethal`` the out_of_fuel terminal and its term are replaced by the lethal terminal
+    ``fuel_lethal_min``, authored first with a 0.0 term as a pack writes a lethal bound, which ends
+    a world that runs out of fuel instead."""
     pack = shutil.copytree(PACK, root / "terminal_goal", ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels" / LEVEL
     _edit(level / "drive.yaml", lambda drive: drive["drive"]["shaping"].append({"id": "phi", "kind": "potential", "value": phi}))
     if gamma is not None:
         _edit(level / "learner.yaml", lambda learner: learner["learner"]["algorithm"].update(gamma=gamma))
     if lethal:
-        _edit(level / "bars.yaml", lambda bars: bars["bars"]["meters"][0]["bounds"].update(lethal_min=True))
-        _edit(level / "terminals.yaml", lambda terminals: terminals["terminals"]["conditions"].pop())
+        lethal = {"id": "fuel_lethal_min", "when": "fuel <= 0.0", "outcome": "failure"}
+        _edit(
+            level / "terminals.yaml",
+            lambda terminals: terminals["terminals"].update(conditions=[lethal, *terminals["terminals"]["conditions"][:-1]]),
+        )
+        pay = {"id": "fuel_lethal_min_pay", "kind": "terminal", "terminal": "fuel_lethal_min", "when": "true", "value": "0.0"}
         _edit(
             level / "drive.yaml",
-            lambda drive: drive["drive"].update(extrinsic=[t for t in drive["drive"]["extrinsic"] if t.get("terminal") != "out_of_fuel"]),
+            lambda drive: drive["drive"].update(
+                extrinsic=[t for t in drive["drive"]["extrinsic"] if t.get("terminal") != "out_of_fuel"] + [pay]
+            ),
         )
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False, write_cache=False)
 
@@ -95,7 +102,7 @@ def test_every_term_kind_is_world_local(tmp_path):
         if tick == 2:
             # World 0 reaches the goal: its terminal term pays, its step term does not.
             assert a.info["terminal"].tolist() == [0, -1, -1]
-            fuel = treatment.vfs_registry.agent_state()[0, treatment.meter_name_to_index["fuel"]].item()
+            fuel = treatment.vfs_registry.agent_state()[0, treatment.vfs_registry.agent_state_columns["fuel"]].item()
             assert a.info["reward_components"]["extrinsic"][0].item() == pytest.approx(1.0 + 0.25 * fuel)
     # The potential pays gamma * Phi(s') - Phi(s) to the acting world: progress 0 -> 1, 1 -> 2, then the
     # goal step zeroes Phi(s'); once ended on entry the world is paid nothing.
@@ -128,7 +135,7 @@ def test_delirium_intrinsic_weight_at_low_energy(level, weight):
     """L0_5 suppresses curiosity below 0.2 energy; L0_0 never does."""
     curriculum = UniverseCompiler().compile(Path("configs/default_curriculum"), primary_level=level)
     env, step = start_vector_action_episode(curriculum, level=level, worlds=("delirium",))
-    env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] = 0.1
+    env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]] = 0.1
     calculator = env._reward_calculator
     runtime = calculator._runtime
     assert runtime.program.intrinsic == "curiosity"
@@ -155,8 +162,16 @@ def test_delirium_pair_stays_authored_and_contrasting():
     assert (bug.drive.intrinsic.base_weight, fix.drive.intrinsic.base_weight) == (0.5, 0.1)
     assert bug.drive.intrinsic.weight == "1.0"
     assert fix.drive.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
-    assert [term.value for term in bug.drive.extrinsic] == ["1.0 * energy * health"]
-    assert [term.value for term in fix.drive.extrinsic] == ["0.01 + 0.5 * energy + 0.5 * health"]
+    # Both pay a lethal ending nothing.
+    lethal = [("terminal", "energy_lethal_min", "0.0"), ("terminal", "health_lethal_min", "0.0")]
+    assert [(term.kind, getattr(term, "terminal", None), term.value) for term in bug.drive.extrinsic] == [
+        ("step", None, "1.0 * energy * health"),
+        *lethal,
+    ]
+    assert [(term.kind, getattr(term, "terminal", None), term.value) for term in fix.drive.extrinsic] == [
+        ("step", None, "0.01 + 0.5 * energy + 0.5 * health"),
+        *lethal,
+    ]
     # The bug side's unit weight folds away; the fix side keeps its crisis expression.
     assert bug.reward_program.weight is None
     assert fix.reward_program.weight is not None and fix.reward_program.weight.origin.pointer.endswith("drive:intrinsic.weight")
@@ -219,7 +234,7 @@ PHI = "fuel + 0.5 * progress"
 
 def _phi(env) -> torch.Tensor:
     """Phi over the env's current state, with the evaluator's own float32 operations."""
-    fuel = env.vfs_registry.agent_state()[:, env.meter_name_to_index["fuel"]].clone()
+    fuel = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["fuel"]].clone()
     progress = env.vfs_registry.get("progress", reader="engine").clone()
     return fuel + torch.tensor(0.5).reshape(1) * progress
 
@@ -255,12 +270,12 @@ def test_potential_pays_minus_phi_entry_when_a_terminal_fires(tmp_path, lethal):
     """On the ending step a world pays exactly -Phi(s): Phi(s') of an ended world is 0.
 
     Without ``lethal`` the authored terminals fire (goal on world 0 at tick 2, out_of_fuel on
-    worlds 1 and 2 at tick 3). With it, out_of_fuel is deleted and fuel declared lethal, so the
-    lowered lethal terminal fires instead."""
+    worlds 1 and 2 at tick 3). With it, out_of_fuel is replaced by the lethal terminal
+    ``fuel_lethal_min``, which fires instead and pays its 0.0 term, so the step's shaping is -Phi(s)."""
     universe = _potential_pack(tmp_path, PHI, lethal=lethal)
     entries = universe.get_level(LEVEL).terminal_program.to_plain()
     fuel = "fuel_lethal_min" if lethal else "out_of_fuel"
-    assert {entry["id"]: entry["origin"] for entry in entries} == {"goal": "authored", fuel: "lowered" if lethal else "authored"}
+    assert [entry["id"] for entry in entries] == (["fuel_lethal_min", "goal"] if lethal else ["goal", "out_of_fuel"])
     goal_index, fuel_index = (next(i for i, entry in enumerate(entries) if entry["id"] == name) for name in ("goal", fuel))
     ticks = _potential_steps(universe, [["ADVANCE", "WAIT", "WAIT"]] * 4)
     active, winner, entry, _, paid = ticks[2]

@@ -1,6 +1,6 @@
 """`encoder.slot_identity`: `none` is the network as it was before slot identity existed; `learned` adds one
-learned embedding per static slot at the token's first nonlinearity before pooling. Slot
-embeddings transfer only between identical slot bindings."""
+learned embedding per declaration at the token's first nonlinearity before pooling. Transfer
+carries each embedding row by the declaration it stands for."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import torch
 import yaml
 
 from tests.test_townlet._fixtures.brain_configs import token_brain
+from tests.test_townlet.helpers.transfer_identities import transfer_identities
 from tests.test_townlet.unit.agent.test_token_set_qnetwork import make_spec, row_layout_slices
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import QNetwork
@@ -32,7 +33,7 @@ from townlet.config.brain_config import (
 from townlet.training.checkpoint_utils import load_token_network_state_by_type_with_policy
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto.token_spec import TOKEN_TYPE_FILLER_KIND, TokenSpec
+from townlet.universe.dto.token_spec import TOKEN_TYPE_FILLER_KIND, TokenSpec, identity_table_keys
 
 _TOKEN_SET = Path("configs/test/bac_remediation/token_set")
 _RECURRENT = Path("configs/test/bac_remediation/recurrent")
@@ -79,19 +80,24 @@ def _state_digest(net: QNetwork) -> str:
 # `lstm.layers.0.*` where the capture read `lstm.*`; with that rename mapped back, the keys and
 # the byte digest equal the 5ff9aa9a766 capture and the Q-values are unchanged (measured on
 # fa01adbc474). The recurrent digest below is the same bytes under the new names.
+# The Q-values also read the level's affordance static context, which a token_set encoder adds to
+# each affordance row. They were re-captured when affordance prices became commands and acting
+# costs became rules, and again when modulation stopped scaling costs, each of which moved that
+# context; the keys and digest did not move, and with the previous context swapped back in the
+# network reproduces the previous Q-values within the tolerance below (measured both times).
+# Meters becoming variables (token-2.0) removed the meter token type and narrowed the affordance
+# and widened the variable rows, so the keys lost exactly the `meter` entries (measured: the new
+# keys equal the old keys without them) and the digest and Q-values were re-captured.
 _BEFORE_SLOT_IDENTITY = {
     "token_set": (
         (
             "encoder.encoders.self.weight",
             "encoder.encoders.self.bias",
-            "encoder.encoders.meter.weight",
-            "encoder.encoders.meter.bias",
             "encoder.encoders.affordance.weight",
             "encoder.encoders.affordance.bias",
             "encoder.encoders.variable_element.weight",
             "encoder.encoders.variable_element.bias",
             "encoder.type_embeddings.affordance",
-            "encoder.type_embeddings.meter",
             "encoder.type_embeddings.self",
             "encoder.type_embeddings.variable_element",
             "q_head.0.weight",
@@ -101,91 +107,91 @@ _BEFORE_SLOT_IDENTITY = {
             "q_head.3.weight",
             "q_head.3.bias",
         ),
-        "bc678be88d1755998af21ee5f62fdf6233d465e59e2c60c93515511a1fb5c228",
+        "53224a225bdfab260b6d9284c6acf31ff21cd5b421a36c5fd33f8160b1646697",
         [
             [
-                0.11484954,
-                -0.32799226,
-                0.15717000,
-                -0.38120219,
-                -0.19578755,
-                -0.19141258,
-                -0.05265103,
-                -0.07295452,
-                0.42790535,
-                -0.48397243,
-                0.47139004,
-                0.34373289,
+                -0.52262306,
+                0.39593095,
+                -0.17293257,
+                0.09560667,
+                0.68655539,
+                0.51005465,
+                0.09886326,
+                -0.0179339,
+                0.73900056,
+                0.56068504,
+                -0.06159084,
+                0.37866157,
             ],
             [
-                0.12828664,
-                -0.35458949,
-                0.19939348,
-                -0.32792103,
-                -0.19083613,
-                -0.20576441,
-                -0.02263418,
-                -0.08490965,
-                0.36359987,
-                -0.53969157,
-                0.50529742,
-                0.33633339,
+                -0.44932523,
+                0.34867117,
+                -0.09135677,
+                0.05961156,
+                0.55304635,
+                0.58495522,
+                0.07976505,
+                0.00204014,
+                0.82240796,
+                0.50241494,
+                0.05641443,
+                0.30346256,
             ],
             [
-                0.14072183,
-                -0.32754239,
-                0.17647165,
-                -0.32611156,
-                -0.19203767,
-                -0.21003251,
-                -0.03665955,
-                -0.05688093,
-                0.38951868,
-                -0.53508425,
-                0.51603305,
-                0.36074623,
+                -0.4980562,
+                0.33560976,
+                -0.15070219,
+                0.04241411,
+                0.58893108,
+                0.50365734,
+                0.07435822,
+                0.00832264,
+                0.74704677,
+                0.53963959,
+                0.02100515,
+                0.34286872,
             ],
             [
-                0.11632812,
-                -0.44525760,
-                0.25938225,
-                -0.28591514,
-                -0.19273752,
-                -0.22369406,
-                -0.01682033,
-                -0.07275844,
-                0.31080654,
-                -0.56602043,
-                0.51607668,
-                0.33046880,
+                -0.48022842,
+                0.30922219,
+                -0.13748638,
+                0.05211325,
+                0.58309317,
+                0.52972203,
+                0.06325769,
+                -0.00356219,
+                0.74878734,
+                0.53741014,
+                0.04501993,
+                0.33109614,
             ],
             [
-                0.15189104,
-                -0.40539297,
-                0.21730030,
-                -0.25890240,
-                -0.23522779,
-                -0.25724241,
-                -0.06139223,
-                -0.03291128,
-                0.37792671,
-                -0.52252072,
-                0.50271082,
-                0.35936236,
+                -0.51533425,
+                0.45561245,
+                -0.13475148,
+                0.11336385,
+                0.64294434,
+                0.55584425,
+                0.06172022,
+                -0.03565082,
+                0.74474871,
+                0.56045783,
+                -0.0550089,
+                0.41939008,
             ],
             [
-                0.14738993,
-                -0.40241075,
-                0.27104786,
-                -0.32900330,
-                -0.21601769,
-                -0.20047063,
-                -0.08535268,
-                -0.06776994,
-                0.39763629,
-                -0.53271991,
-                0.47887310,
-                0.33344704,
+                -0.52677929,
+                0.38377082,
+                -0.16551071,
+                0.09608155,
+                0.67231095,
+                0.53934205,
+                0.07035689,
+                -0.04099631,
+                0.72563696,
+                0.58912611,
+                -0.05395435,
+                0.38628626,
             ],
         ],
     ),
@@ -195,10 +201,6 @@ _BEFORE_SLOT_IDENTITY = {
             "encoder.encoders.self.0.bias",
             "encoder.encoders.self.2.weight",
             "encoder.encoders.self.2.bias",
-            "encoder.encoders.meter.0.weight",
-            "encoder.encoders.meter.0.bias",
-            "encoder.encoders.meter.2.weight",
-            "encoder.encoders.meter.2.bias",
             "encoder.encoders.affordance.0.weight",
             "encoder.encoders.affordance.0.bias",
             "encoder.encoders.affordance.2.weight",
@@ -208,7 +210,6 @@ _BEFORE_SLOT_IDENTITY = {
             "encoder.encoders.variable_element.2.weight",
             "encoder.encoders.variable_element.2.bias",
             "encoder.type_embeddings.affordance",
-            "encoder.type_embeddings.meter",
             "encoder.type_embeddings.self",
             "encoder.type_embeddings.variable_element",
             "encoder.q_proj.weight",
@@ -230,94 +231,94 @@ _BEFORE_SLOT_IDENTITY = {
             "q_head.3.weight",
             "q_head.3.bias",
         ),
-        "42c468857bf1c659ed70fd990ad6ec953485085fc9db5d933d864f72ff68913e",
+        "93b2db77994bf0a1c1cb50ec7afeae96f68405ea8ccd886e4fb603d5a2c3000d",
         [
             [
                 [
-                    0.29734662,
-                    -0.17814809,
-                    -0.40340149,
-                    -0.28060621,
-                    -0.15130916,
-                    0.63440675,
-                    0.32917944,
-                    -0.13257864,
-                    -0.34895712,
-                    0.56719977,
-                    -0.38774887,
-                    -0.69065118,
+                    -0.07518914,
+                    -0.15993112,
+                    0.42703271,
+                    0.11472851,
+                    -0.81081736,
+                    0.35497677,
+                    0.46827832,
+                    0.30098316,
+                    0.57322526,
+                    0.95209289,
+                    0.47673848,
+                    -0.81142628,
                 ],
                 [
-                    0.30523145,
-                    -0.17169924,
-                    -0.50482762,
-                    -0.26683488,
-                    -0.16955505,
-                    0.73840612,
-                    0.25355673,
-                    -0.04970318,
-                    -0.36952037,
-                    0.63026106,
-                    -0.41602129,
-                    -0.75528347,
+                    -0.10589778,
+                    -0.25966677,
+                    0.51899487,
+                    0.17897505,
+                    -0.90608102,
+                    0.40306136,
+                    0.40386015,
+                    0.33804631,
+                    0.62974107,
+                    0.95478958,
+                    0.55217063,
+                    -0.85894823,
                 ],
                 [
-                    0.31996700,
-                    -0.17737812,
-                    -0.53526270,
-                    -0.27380985,
-                    -0.17554307,
-                    0.78365737,
-                    0.22436932,
-                    -0.02515699,
-                    -0.37469792,
-                    0.65759957,
-                    -0.42642927,
-                    -0.77987945,
+                    -0.12120206,
+                    -0.30795476,
+                    0.55217856,
+                    0.20738433,
+                    -0.94383776,
+                    0.41828308,
+                    0.36955535,
+                    0.35160708,
+                    0.64479303,
+                    0.94418514,
+                    0.57506299,
+                    -0.87020004,
                 ],
             ],
             [
                 [
-                    0.29912859,
-                    -0.17968045,
-                    -0.40472519,
-                    -0.28173593,
-                    -0.15188558,
-                    0.63581407,
-                    0.32784161,
-                    -0.13329399,
-                    -0.34707251,
-                    0.56713855,
-                    -0.38607273,
-                    -0.69171250,
+                    -0.077728,
+                    -0.1605231,
+                    0.42978239,
+                    0.11502434,
+                    -0.81291956,
+                    0.3576892,
+                    0.46400625,
+                    0.29991627,
+                    0.57303834,
+                    0.95451492,
+                    0.47918049,
+                    -0.81359434,
                 ],
                 [
-                    0.30699584,
-                    -0.17275453,
-                    -0.50660229,
-                    -0.26774251,
-                    -0.17012951,
-                    0.73940563,
-                    0.25146911,
-                    -0.04966341,
-                    -0.37033838,
-                    0.63104993,
-                    -0.41573378,
-                    -0.75678837,
+                    -0.1051998,
+                    -0.25913769,
+                    0.51868409,
+                    0.17925757,
+                    -0.90550542,
+                    0.40242642,
+                    0.40486932,
+                    0.33854476,
+                    0.62977111,
+                    0.954207,
+                    0.55171561,
+                    -0.85873675,
                 ],
                 [
-                    0.32132521,
-                    -0.17807212,
-                    -0.53607988,
-                    -0.27454466,
-                    -0.17613351,
-                    0.78357869,
-                    0.22268122,
-                    -0.02567399,
-                    -0.37573490,
-                    0.65769809,
-                    -0.42667341,
-                    -0.78070354,
+                    -0.11760943,
+                    -0.30856946,
+                    0.54795086,
+                    0.20748527,
+                    -0.94218457,
+                    0.41441849,
+                    0.37487227,
+                    0.35321185,
+                    0.64546025,
+                    0.94036883,
+                    0.57179487,
+                    -0.86702633,
                 ],
             ],
         ],
@@ -325,12 +326,28 @@ _BEFORE_SLOT_IDENTITY = {
 }
 
 
+#: The brains these packs declared before meters became variables, when each used `none`. The
+#: packs now declare `learned` (energy and health became twins); the parity pin keeps measuring
+#: the `none` network these declarations build.
+_NONE_ENCODERS = {
+    "token_set": {"slot_identity": "none", "row_encoder": {"mode": "linear"}},
+    "recurrent": {"slot_identity": "none"},
+}
+
+
+def _none_brain(case: str, brain: BrainConfig) -> BrainConfig:
+    payload = brain.model_dump()
+    payload["encoder"].update(_NONE_ENCODERS[case])
+    return BrainConfig.model_validate(payload)
+
+
 @pytest.mark.parametrize(("case", "pack"), [("token_set", _TOKEN_SET), ("recurrent", _RECURRENT)])
 def test_none_is_the_network_before_slot_identity_on_a_compiled_level(case: str, pack: Path) -> None:
     level = _compiled(pack).get_level(_LEVEL)
-    assert isinstance(level.brain.encoder, TokenSetConfig) and level.brain.encoder.slot_identity == "none"
+    brain = _none_brain(case, level.brain)
+    assert isinstance(brain.encoder, TokenSetConfig) and brain.encoder.slot_identity == "none"
     spec = level.token_spec
-    net = _seeded(level.brain, spec, level.action_metadata.total_actions)
+    net = _seeded(brain, spec, level.action_metadata.total_actions)
     obs = torch.rand(6, spec.total_dims, generator=torch.Generator().manual_seed(7))
 
     keys, digest, expected_q = _BEFORE_SLOT_IDENTITY[case]
@@ -346,7 +363,9 @@ def test_none_is_the_network_before_slot_identity_on_a_compiled_level(case: str,
 _ROW_ENCODERS = {"linear": {"mode": "linear"}, "interaction_mlp": {"mode": "interaction_mlp", "hidden_width": 12}}
 _AGGREGATORS = {"mean": {"type": "mean"}, "attention": {"type": "attention", "num_heads": 2}}
 #: The combinations in which a static slot embedding can bind to its slot's content, measured
-#: by the slot-swap test below. The brain declaration refuses `learned` everywhere else.
+#: by the slot-swap test below. Elsewhere (a linear row encoder under mean) the embedding is read
+#: only through which tokens are present: the compiler refuses `learned` there as inert unless
+#: some embedded slot's presence varies.
 _BINDS = {("linear", "attention"), ("interaction_mlp", "mean"), ("interaction_mlp", "attention")}
 _COMBINATIONS = [(row, aggregator) for row in _ROW_ENCODERS for aggregator in _AGGREGATORS]
 
@@ -379,7 +398,7 @@ def test_learned_adds_only_a_zero_init_embedding_per_static_slot(case: str, pack
     level = _compiled(pack).get_level(_LEVEL)
     spec = level.token_spec
     action_dim = level.action_metadata.total_actions
-    none = level.brain
+    none = _none_brain(case, level.brain)
     assert isinstance(none.encoder, TokenSetConfig)
     if none.encoder.row_encoder.mode == "linear" and none.encoder.aggregator.type == "mean":
         # The shipped token_set brain is linear under mean, which refuses `learned`; use attention.
@@ -411,17 +430,17 @@ def test_learned_adds_only_a_zero_init_embedding_per_static_slot(case: str, pack
 
 
 def test_dynamic_types_get_no_slot_embedding() -> None:
-    spec = make_spec(meters=2, affordances=1, items=3)
+    spec = make_spec(variables=2, affordances=1, items=3)
     net = NetworkFactory.build(_brain("linear", "attention", "learned"), obs_dim=spec.total_dims, action_dim=3, token_spec=spec)
     assert net.token_set_encoder.slot_embeddings is not None
-    assert set(net.token_set_encoder.slot_embeddings) == {"self", "meter", "affordance"}
+    assert set(net.token_set_encoder.slot_embeddings) == {"self", "affordance", "variable_element"}
     assert TOKEN_TYPE_FILLER_KIND["item"] == "dynamic" and "item" in net.token_type_names
 
 
-def _twin_meter_obs(spec: TokenSpec) -> tuple[torch.Tensor, torch.Tensor]:
-    """Two present meter rows with different content, and the same observation with them swapped."""
+def _twin_variable_obs(spec: TokenSpec) -> tuple[torch.Tensor, torch.Tensor]:
+    """Two present variable rows with different content, and the same observation with them swapped."""
     slices = row_layout_slices(spec)
-    (a0, a1), (b0, b1) = slices[("meter", 0)], slices[("meter", 1)]
+    (a0, a1), (b0, b1) = slices[("variable_element", 0)], slices[("variable_element", 1)]
     obs = torch.zeros(1, spec.total_dims)
     obs[0, slices[("self", 0)][0]] = 1.0
     obs[0, a0], obs[0, b0] = 1.0, 1.0
@@ -439,7 +458,7 @@ def test_slot_swap_moves_the_pool_exactly_where_learned_can_bind(row: str, aggre
     """(a) Swap the contents of two static slots of one type. Under `none` the pooled output never
     moves; under `learned` it moves in every combination but a linear row encoder under mean,
     where the embedding is a constant beside an affine token: the one combination refused."""
-    spec = make_spec(meters=2, affordances=0, items=0)
+    spec = make_spec(variables=2, affordances=0, items=0)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(0)
         net = NetworkFactory.build(
@@ -448,8 +467,8 @@ def test_slot_swap_moves_the_pool_exactly_where_learned_can_bind(row: str, aggre
     if slot_identity == "learned":
         assert net.token_set_encoder.slot_embeddings is not None
         with torch.no_grad():
-            net.token_set_encoder.slot_embeddings["meter"].normal_(generator=torch.Generator().manual_seed(5))
-    obs, swapped = _twin_meter_obs(spec)
+            net.token_set_encoder.slot_embeddings["variable_element"].normal_(generator=torch.Generator().manual_seed(5))
+    obs, swapped = _twin_variable_obs(spec)
     with torch.no_grad():
         moved = (net.pooled_embedding(obs) - net.pooled_embedding(swapped)).abs().max().item()
     if slot_identity == "learned" and (row, aggregator) in _BINDS:
@@ -472,12 +491,20 @@ def test_none_binds_a_value_to_its_descriptor_exactly_where_learned_can_bind(row
     structural zero is distinguishable from an unlucky draw (a ReLU whose active set happens to
     coincide for both rows is affine on them)."""
     spec = _compiled(_TOKEN_SET).get_level(_LEVEL).token_spec
-    meter = spec.get_type("meter")
-    assert meter is not None and meter.slot_context_payloads[0] != meter.slot_context_payloads[1], "non-twin slots"
-    layout = spec.compact_layout().get_type("meter")
+    variables = spec.get_type("variable_element")
+    assert variables is not None
+    # Two differently declared static slots (the pack's energy and health are twins; pick the
+    # first pair whose declared descriptors differ).
+    first, second = next(
+        (i, j)
+        for i in range(variables.capacity)
+        for j in range(i + 1, variables.capacity)
+        if variables.slot_context_payloads[i] != variables.slot_context_payloads[j]
+    )
+    layout = spec.compact_layout().get_type("variable_element")
     assert layout is not None and layout.dynamic_features[0] == "presence"
     width = layout.compact_row_width
-    (a0, a1), (b0, b1) = ((layout.start + slot * width, layout.start + (slot + 1) * width) for slot in (0, 1))
+    (a0, a1), (b0, b1) = ((layout.start + slot * width, layout.start + (slot + 1) * width) for slot in (first, second))
     obs = torch.rand(16, spec.total_dims, generator=torch.Generator().manual_seed(4), dtype=torch.float64)
     obs[:, a0], obs[:, b0] = 1.0, 1.0
     swapped = obs.clone()
@@ -498,24 +525,19 @@ def test_none_binds_a_value_to_its_descriptor_exactly_where_learned_can_bind(row
 
 
 @pytest.mark.parametrize(("row", "aggregator"), _COMBINATIONS)
-def test_learned_is_refused_exactly_where_it_cannot_bind(row: str, aggregator: str) -> None:
-    """(c) The brain declaration refuses `learned` where the swap test shows it cannot work,
-    naming what would; `none` is accepted everywhere."""
+def test_the_declaration_accepts_every_slot_identity(row: str, aggregator: str) -> None:
+    """(c) Whether `learned` does anything depends on the level (which slots' presence varies), so
+    the brain declaration accepts it everywhere; the compiler refuses it where it is inert
+    (test_binding_findings)."""
     assert _brain(row, aggregator, "none").encoder.type == "token_set"
-    if (row, aggregator) in _BINDS:
-        assert _brain(row, aggregator, "learned").encoder.type == "token_set"
-        return
-    with pytest.raises(ValueError, match="slot_identity: learned cannot work") as refusal:
-        _brain(row, aggregator, "learned")
-    message = str(refusal.value)
-    assert "interaction_mlp" in message and "attention" in message and "slot_identity: none" in message
+    assert _brain(row, aggregator, "learned").encoder.type == "token_set"
 
 
 # --------------------------------------------------------------------------- transfer
 
 
-def _learned_net(meters: int, *, seed: int) -> QNetwork:
-    spec = make_spec(meters=meters, affordances=1, items=0)
+def _learned_net(variables: int, *, seed: int) -> QNetwork:
+    spec = make_spec(variables=variables, affordances=1, items=0)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(seed)
         net = NetworkFactory.build(_brain("interaction_mlp", "mean", "learned"), obs_dim=spec.total_dims, action_dim=3, token_spec=spec)
@@ -526,59 +548,83 @@ def _learned_net(meters: int, *, seed: int) -> QNetwork:
     return net
 
 
-@pytest.mark.parametrize("target_meters", [2, 3], ids=["equal_capacity", "different_capacity"])
-def test_partial_transfer_across_bindings_keeps_per_type_weights_and_cold_starts_slot_embeddings(target_meters: int, caplog) -> None:
-    # Equal capacities give equal shapes: slot i of the source would load silently onto whatever
-    # slot i names in the target. It must not.
-    source, target = _learned_net(2, seed=1), _learned_net(target_meters, seed=2)
+def _specs(source_variables: int, target_variables: int):
+    return make_spec(variables=source_variables, affordances=1, items=0), make_spec(variables=target_variables, affordances=1, items=0)
+
+
+@pytest.mark.parametrize("target_variables", [2, 3], ids=["equal_capacity", "different_capacity"])
+def test_partial_transfer_keeps_per_type_weights_and_carries_slot_rows_by_key(target_variables: int, caplog) -> None:
+    # Equal capacities give equal shapes; what decides a row is the declaration it stands for.
+    source, target = _learned_net(2, seed=1), _learned_net(target_variables, seed=2)
+    source_spec, target_spec = _specs(2, target_variables)
     before = {key: value.clone() for key, value in target.state_dict().items()}
     with caplog.at_level(logging.WARNING):
         report = load_token_network_state_by_type_with_policy(
-            target, source.state_dict(), parameter_policy="partial", same_slot_bindings=False
+            target, source.state_dict(), parameter_policy="partial", **transfer_identities(source_spec, target_spec)
         )
 
-    slot_keys = {key for key in before if key.startswith("encoder.slot_embeddings.")}
-    assert slot_keys == {f"encoder.slot_embeddings.{name}" for name in ("self", "meter", "affordance")}
+    slot_keys = {key for key in target.state_dict() if key.startswith("encoder.slot_embeddings.")}
+    assert slot_keys == {f"encoder.slot_embeddings.{name}" for name in ("self", "affordance", "variable_element")}
     after = target.state_dict()
-    for key in slot_keys:
-        assert torch.equal(after[key], before[key]), key
-        assert key in report.cold_started_parameters and key in report.dropped_parameters
-        assert key not in report.loaded_parameters
-    for key in ("encoder.encoders.meter.0.weight", "encoder.type_embeddings.meter", "encoder.encoders.self.2.weight"):
+    source_rows = {t: list(keys) for t, keys in identity_table_keys(source_spec).items()}
+    for type_name, keys in identity_table_keys(target_spec).items():
+        table = after[f"encoder.slot_embeddings.{type_name}"]
+        for row, key in enumerate(keys):
+            if key in source_rows[type_name]:
+                expected = source.state_dict()[f"encoder.slot_embeddings.{type_name}"][source_rows[type_name].index(key)]
+                assert torch.equal(table[row], expected), key.label
+            else:
+                # A row the source lacks keeps the target's own value.
+                assert torch.equal(table[row], before[f"encoder.slot_embeddings.{type_name}"][row]), key.label
+        # A table whose keys match row for row loads whole; otherwise it is written by key.
+        whole = list(keys) == source_rows[type_name]
+        assert (f"encoder.slot_embeddings.{type_name}" in report.loaded_parameters) == whole
+        assert (f"encoder.slot_embeddings.{type_name}" in report.keyed_parameters) == (not whole)
+    for key in ("encoder.encoders.variable_element.0.weight", "encoder.type_embeddings.variable_element", "encoder.encoders.self.2.weight"):
         assert key in report.loaded_parameters
         assert torch.equal(after[key], source.state_dict()[key])
-    assert not report.is_clean
+    assert report.is_clean == (target_variables == 2)
+    assert bool(report.cold_keys["variable_element"]) == (target_variables == 3)
 
 
-def test_strict_transfer_across_bindings_refuses_slot_embeddings() -> None:
-    source, target = _learned_net(2, seed=1), _learned_net(2, seed=2)
+def test_strict_transfer_refuses_unequal_key_sets() -> None:
+    source, target = _learned_net(2, seed=1), _learned_net(3, seed=2)
     before = {key: value.clone() for key, value in target.state_dict().items()}
-    with pytest.raises(ValueError, match=r"slot embeddings .* do not transfer; per-type weights do"):
+    with pytest.raises(
+        ValueError, match=r"strict_complete.*different `variable_element` identities\. Only in the source: \[\]\. Only in the target: \['"
+    ):
         load_token_network_state_by_type_with_policy(
-            target, source.state_dict(), parameter_policy="strict_complete", same_slot_bindings=False
+            target, source.state_dict(), parameter_policy="strict_complete", **transfer_identities(*_specs(2, 3))
         )
     assert all(torch.equal(value, before[key]) for key, value in target.state_dict().items())
 
 
-def test_strict_transfer_between_identical_bindings_carries_slot_embeddings() -> None:
+def test_strict_transfer_between_equal_key_sets_carries_slot_embeddings() -> None:
     source, target = _learned_net(2, seed=1), _learned_net(2, seed=2)
     report = load_token_network_state_by_type_with_policy(
-        target, source.state_dict(), parameter_policy="strict_complete", same_slot_bindings=True
+        target, source.state_dict(), parameter_policy="strict_complete", **transfer_identities(*_specs(2, 2))
     )
     assert report.is_clean
     assert all(torch.equal(value, source.state_dict()[key]) for key, value in target.state_dict().items())
 
 
 def test_slot_identity_moves_the_brain_hash_that_transfer_compares(tmp_path: Path) -> None:
+    # A pack whose variables a `none` token_set brain can tell apart, on a brain that binds
+    # (an interaction MLP under mean) and so also accepts `learned`: only slot_identity differs
+    # between the two compiles.
     pack = tmp_path / "pack"
-    shutil.copytree(Path("configs/test/token_set_smoke"), pack, ignore=shutil.ignore_patterns(".compiled"))
-    level = "L1_attention"
-    none = UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
-    brain_yaml = pack / "levels" / level / "brain.yaml"
-    payload = yaml.safe_load(brain_yaml.read_text())
-    payload["brain"]["encoder"]["slot_identity"] = "learned"
-    brain_yaml.write_text(yaml.safe_dump(payload, sort_keys=False))
-    learned = UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+    shutil.copytree(Path("configs/test/token_none_distinct"), pack, ignore=shutil.ignore_patterns(".compiled"))
+    level = "L0_distinct"
+    brain_yaml = pack / "brain.yaml"
+
+    def compile_with(slot_identity: str):
+        payload = yaml.safe_load(brain_yaml.read_text())
+        payload["brain"]["encoder"]["slot_identity"] = slot_identity
+        brain_yaml.write_text(yaml.safe_dump(payload, sort_keys=False))
+        return UniverseCompiler().compile(pack, primary_level=level, use_cache=False, write_cache=False)
+
+    none = compile_with("none")
+    learned = compile_with("learned")
     assert none.authored_brain_hash != learned.authored_brain_hash
     assert none.get_level(level).token_type_schema_hash == learned.get_level(level).token_type_schema_hash
     assert none.get_level(level).layout_hash == learned.get_level(level).layout_hash

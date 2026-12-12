@@ -31,7 +31,15 @@ def authored_pack(tmp_path_factory):
         lambda config: config["shaping"].append({"id": "completed_bed", "kind": "step", "when": 'completed("Bed")', "value": "0.25"}),
     )
     edit_meter_variable(pack, "money", initial_value=1.0)
-    edit("levels/L0/affordances.yaml", "affordances", lambda config: config["affordances"][0].update(costs={"money": 0.25}))
+
+    def price_bed(config):
+        # A price of 0.25 money: a ``requires`` conjunct and a leading on_start command.
+        bed = config["affordances"][0]
+        assert bed["name"] == "Bed" and bed["requires"] == "true"
+        bed["requires"] = "money >= 0.25"
+        bed["interactions"]["on_start"].insert(0, {"modify": "money", "value": "money - 0.25"})
+
+    edit("levels/L0/affordances.yaml", "affordances", price_bed)
     return pack
 
 

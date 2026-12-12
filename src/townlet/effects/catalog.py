@@ -37,7 +37,6 @@ class EffectCatalog:
     effects: dict[str, CompiledEffect]
     max_active_effects: dict[str, int] | None
     effect_name_to_id: dict[str, int] | None = None
-    effect_id_to_name: dict[int, str] | None = None
 
     def __post_init__(self) -> None:
         scope_names = tuple(scope.value for scope in EffectScope)
@@ -58,7 +57,6 @@ class EffectCatalog:
         # Build deterministic ID mapping for encoding effects in observations.
         ordered_ids = sorted(self.effects.keys())
         self.effect_name_to_id = {name: idx for idx, name in enumerate(ordered_ids)}
-        self.effect_id_to_name = {idx: name for name, idx in self.effect_name_to_id.items()}
 
     def get(self, effect_id: str) -> CompiledEffect:
         """Get compiled effect by ID.

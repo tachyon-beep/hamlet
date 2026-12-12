@@ -8,9 +8,17 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 Pre-release, version 0.2.0.
 
-- A universe compiler that turns a YAML config pack (variables, meters, affordances, effects,
+- A universe compiler that turns a YAML config pack (variables, rules, affordances, effects,
   items, actions, arena, drive, terminals, brain and learner) into one frozen, hash-carrying
   `CompiledUniverse`.
+- Meters are ordinary bounded variables, read and written by their bare id. Depletion, recovery and
+  cascades are transition rules, and a lethal bound is an authored failure terminal. The `bars`
+  family, the `meter` token, cascades, modulations and an affordance's `costs`, `costs_per_tick`
+  and `opening_hours` are removed: a price is a `requires` conjunct and a leading command, and
+  opening hours are an `available_when` conjunct. Meters publish as `variable_element` tokens, and a
+  token-set brain declares `encoder.slot_identity`. The viewer's meter labels, formats, colours and
+  critical thresholds are declared in the observer-only `presentation` family.
+- Each blocked arena cell publishes a `structure` token.
 - A vectorized PyTorch runtime: N independent worlds per batch, token observations, grid,
   N-dimensional, continuous and aspatial substrates, and partial observability.
 - Declarative rewards: a level's drive is authored as expression terms (extrinsic, shaping and a
@@ -20,9 +28,12 @@ Pre-release, version 0.2.0.
 - Requires Python 3.14 or newer; built against PyTorch 2.15.
 - `python -m townlet.universe check` steps a level with random legal actions, branches every legal
   action from the same state, and reports actions that always behave identically, actions never legal
-  and terminals never fired.
-- Configs that declare something the engine never uses are refused: an item arena with an empty
-  catalog, and opening hours on a level without a clock. `environment.cascade_graph`,
+  and terminals never fired. It also reports rule conditions that never held, variables that never
+  changed or sat on one bound, `requires` that never held or never failed, observations that saturate
+  inside their declared bounds, actions writing one variable through both `commands` and `writes`, and
+  the structure token count.
+- Configs that declare something the engine never uses are refused, such as an item arena with an
+  empty catalog. `environment.cascade_graph`,
   `environment.modulation_graph`, `enabled_by_default` and the `on_early_exit` and `on_failure`
   interaction stages are removed. The survival curriculum drops the REST and MEDITATE actions, which
   did exactly what WAIT does.
@@ -30,14 +41,14 @@ Pre-release, version 0.2.0.
   and every affordance an `available_when`, written in the expression language and evaluated per
   world. Illegal actions are masked out and their writes never run; a level with no possibly legal
   action is refused at compile, and a world that reaches one raises `NoLegalActionError`.
-- A level family (curriculum, bars, affordances, terminals, drive, arena, learner, evaluation and
+- A level family (curriculum, rules, affordances, terminals, drive, arena, learner, evaluation and
   item appearance) may be declared once at pack scope, as the brain already could. A level that
   declares its own replaces it whole. `run` stays per level.
 - The drive's `composition` block (normalize and clip) is removed; no shipped pack used it. The
   reward ledger's composition component remains and carries only the float32 rounding of the
   delivered reward.
 - New expression functions: `completed("NAME")` and `interacted("NAME")` read this step's
-  interactions per world, and `fraction(bar.m)` normalises a meter by its declared bounds.
+  interactions per world, and `fraction(x)` normalises a bounded variable by its declared bounds.
   `distance_to_affordance`, `in_range` and `direction_to_affordance` measure with the substrate's
   declared metric and boundary (shortest path across a `wrap` axis); their metric argument is gone.
 - Each level's drive compiles to a reward program carried in the compiled universe and checked on

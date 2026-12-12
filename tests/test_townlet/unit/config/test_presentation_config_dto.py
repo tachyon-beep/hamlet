@@ -24,6 +24,8 @@ def _minimal(**overrides):
                 "label": "Money",
                 "format": {"kind": "currency", "symbol": "$", "decimals": 0},
                 "color": "#fbbf24",
+                "critical_below": None,
+                "critical_above": None,
             }
         },
         "affordances": {"EAT": {"label": "Eat", "icon": "\U0001f37d️"}},
@@ -56,31 +58,63 @@ def test_empty_sections_are_legal() -> None:
     ],
 )
 def test_the_three_format_kinds(fmt: dict) -> None:
-    cfg = PresentationConfig.model_validate(_minimal(meters={"m": {"label": "M", "format": fmt, "color": "#000000"}}))
+    cfg = PresentationConfig.model_validate(
+        _minimal(meters={"m": {"label": "M", "format": fmt, "color": "#000000", "critical_below": None, "critical_above": None}})
+    )
     assert cfg.meters["m"].format.kind == fmt["kind"]
 
 
 def test_currency_requires_symbol_and_plain_forbids_it() -> None:
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(
-            _minimal(meters={"m": {"label": "M", "format": {"kind": "currency", "decimals": 0}, "color": "#000"}})
+            _minimal(
+                meters={
+                    "m": {
+                        "label": "M",
+                        "format": {"kind": "currency", "decimals": 0},
+                        "color": "#000",
+                        "critical_below": None,
+                        "critical_above": None,
+                    }
+                }
+            )
         )
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(
-            _minimal(meters={"m": {"label": "M", "format": {"kind": "plain", "symbol": "$", "decimals": 0}, "color": "#000"}})
+            _minimal(
+                meters={
+                    "m": {
+                        "label": "M",
+                        "format": {"kind": "plain", "symbol": "$", "decimals": 0},
+                        "color": "#000",
+                        "critical_below": None,
+                        "critical_above": None,
+                    }
+                }
+            )
         )
 
 
 def test_unknown_format_kind_is_rejected() -> None:
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(
-            _minimal(meters={"m": {"label": "M", "format": {"kind": "dollars", "decimals": 0}, "color": "#000"}})
+            _minimal(
+                meters={
+                    "m": {
+                        "label": "M",
+                        "format": {"kind": "dollars", "decimals": 0},
+                        "color": "#000",
+                        "critical_below": None,
+                        "critical_above": None,
+                    }
+                }
+            )
         )
 
 
-@pytest.mark.parametrize("missing", ["label", "format", "color"])
+@pytest.mark.parametrize("missing", ["label", "format", "color", "critical_below", "critical_above"])
 def test_a_declared_meter_entry_declares_every_field(missing: str) -> None:
-    entry = {"label": "M", "format": {"kind": "plain", "decimals": 1}, "color": "#000000"}
+    entry = {"label": "M", "format": {"kind": "plain", "decimals": 1}, "color": "#000000", "critical_below": None, "critical_above": None}
     del entry[missing]
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(_minimal(meters={"m": entry}))
@@ -99,7 +133,18 @@ def test_stray_keys_fail_at_parse_time() -> None:
         PresentationConfig.model_validate(_minimal(theme="dark"))
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(
-            _minimal(meters={"m": {"label": "M", "format": {"kind": "plain", "decimals": 1}, "color": "#000", "icon": "x"}})
+            _minimal(
+                meters={
+                    "m": {
+                        "label": "M",
+                        "format": {"kind": "plain", "decimals": 1},
+                        "color": "#000",
+                        "critical_below": None,
+                        "critical_above": None,
+                        "icon": "x",
+                    }
+                }
+            )
         )
 
 
@@ -115,5 +160,47 @@ def test_version_is_required_and_pinned() -> None:
 def test_negative_decimals_rejected() -> None:
     with pytest.raises(ValidationError):
         PresentationConfig.model_validate(
-            _minimal(meters={"m": {"label": "M", "format": {"kind": "plain", "decimals": -1}, "color": "#000"}})
+            _minimal(
+                meters={
+                    "m": {
+                        "label": "M",
+                        "format": {"kind": "plain", "decimals": -1},
+                        "color": "#000",
+                        "critical_below": None,
+                        "critical_above": None,
+                    }
+                }
+            )
         )
+
+
+def _meter(**fields):
+    entry = {"label": "M", "format": {"kind": "plain", "decimals": 2}, "color": None, "critical_below": None, "critical_above": None}
+    entry.update(fields)
+    return PresentationConfig.model_validate(_minimal(meters={"m": entry})).meters["m"]
+
+
+def test_color_null_declares_the_viewer_colour_by_value() -> None:
+    assert _meter(color=None).color is None
+
+
+@pytest.mark.parametrize(
+    "color", ["#fff", "#ffff", "#fbbf24", "#fbbf24cc", "rebeccapurple", "Red", "rgb(1, 2, 3)", "hsl(120 50% 50%)", "oklch(0.7 0.1 200)"]
+)
+def test_a_css_colour_is_accepted(color: str) -> None:
+    assert _meter(color=color).color == color
+
+
+@pytest.mark.parametrize("color", ["", "#12", "#12345", "fbbf24", "money-gold", "rgb(1, 2, 3", "url(x)", "#fbbf24; x"])
+def test_a_colour_that_is_not_css_refuses_at_parse(color: str) -> None:
+    with pytest.raises(ValidationError, match="is not a CSS colour"):
+        _meter(color=color)
+
+
+def test_critical_thresholds_are_finite_numbers_or_null() -> None:
+    entry = _meter(critical_below=0.2, critical_above=0.9)
+    assert (entry.critical_below, entry.critical_above) == (0.2, 0.9)
+    for field in ("critical_below", "critical_above"):
+        for bad in (float("nan"), float("inf"), "low"):
+            with pytest.raises(ValidationError):
+                _meter(**{field: bad})

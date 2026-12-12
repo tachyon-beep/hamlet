@@ -109,7 +109,7 @@ def _assert_recorded(runner, rows, *, reason, steps):
 
 
 def _force_meter_depletion(monkeypatch, *, lane, tick):
-    real_depletion = VectorizedHamletEnv._apply_vtc_passive_depletion
+    real_depletion = VectorizedHamletEnv._run_tick_phase
     ticks = 0
 
     def deplete(env, *args, **kwargs):
@@ -119,7 +119,7 @@ def _force_meter_depletion(monkeypatch, *, lane, tick):
         if ticks == tick:
             env.vfs_registry.agent_state()[lane].zero_()
 
-    monkeypatch.setattr(VectorizedHamletEnv, "_apply_vtc_passive_depletion", deplete)
+    monkeypatch.setattr(VectorizedHamletEnv, "_run_tick_phase", deplete)
 
 
 @pytest.mark.parametrize(

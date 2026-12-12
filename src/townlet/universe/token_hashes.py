@@ -109,6 +109,12 @@ def canonical_observation_schema(spec: TokenSpec) -> dict[str, Any]:
             {"context_ref": context.context_ref, "fixed_payload": list(context.fixed_payload)}
             for context in token_type.effect_catalog_contexts
         ]
+        # Present only on a type whose published tokens carry a trait: a level with none hashes
+        # exactly as it did before traits existed, since its brain reads nothing more.
+        if token_type.type_name in spec.traits:
+            type_traits = spec.traits[token_type.type_name]
+            type_entry["trait_names"] = list(type_traits.names)
+            type_entry["trait_rows"] = [list(row) for row in type_traits.rows]
     return layout
 
 

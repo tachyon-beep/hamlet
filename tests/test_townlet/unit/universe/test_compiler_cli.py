@@ -80,6 +80,7 @@ def test_cli_validate_reports_vfs_domain_errors_without_traceback(tmp_path, caps
             """
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: []
   declarations:
     - id: first

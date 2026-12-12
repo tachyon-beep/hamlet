@@ -5,6 +5,11 @@ drive:
     kind: step
     when: 'true'
     value: 'c'
+  - id: energy_lethal_min_pay
+    kind: terminal
+    terminal: energy_lethal_min
+    when: "true"
+    value: "0.0"
   shaping:
   - id: approach_food
     kind: step

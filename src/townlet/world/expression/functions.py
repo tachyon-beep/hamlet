@@ -28,6 +28,7 @@ axes by ``shape`` alone; there is no hand-kept list of admitted functions anywhe
 
 from __future__ import annotations
 
+import functools
 import math
 import operator
 from collections.abc import Callable, Mapping
@@ -150,6 +151,16 @@ def _literal_int_at(index: int, label: str) -> LiteralRule:
         return []
 
     return check
+
+
+def _positive_period(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    if len(args) == 4:
+        period = _number_literal(args[3])
+        if period is None or isinstance(period, bool) or not period > 0:
+            return [(None, f"Function '{name}' takes its period as a positive number literal (the clock's period).")]
+    return []
 
 
 def _one_hot_classes(
@@ -423,11 +434,20 @@ def _history_alpha(
 # --- Argument validation -----------------------------------------------------------
 
 
+def arity_problem(name: str, arity: int, min_args: int, max_args: int | None) -> str | None:
+    """The one wording of a wrong argument count, naming the form to write."""
+    written_as = f"write {FUNCTION_SPECS[name].signature}"
+    if arity < min_args:
+        return f"Function '{name}' expects at least {min_args} args, got {arity}: {written_as}"
+    if max_args is not None and arity > max_args:
+        return f"Function '{name}' expects at most {max_args} args, got {arity}: {written_as}"
+    return None
+
+
 def _ensure_arg_count(name: str, args: list[str], min_args: int, max_args: int | None) -> None:
-    if len(args) < min_args:
-        raise ValueError(f"Function '{name}' expects at least {min_args} args, got {len(args)}")
-    if max_args is not None and len(args) > max_args:
-        raise ValueError(f"Function '{name}' expects at most {max_args} args, got {len(args)}")
+    problem = arity_problem(name, len(args), min_args, max_args)
+    if problem is not None:
+        raise ValueError(problem)
 
 
 def _ensure_all_numeric(name: str, args: list[str]) -> None:
@@ -1286,11 +1306,10 @@ def _eval_simplex_noise(operands: list[Typed], context: ExecutionContext, arg_no
 
 def _eval_time_in_window(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
     args: list[Any] = [operand.value for operand in operands]
-    time_value = args[0]
-    period = torch.tensor(24.0, device=time_value.device, dtype=time_value.dtype)
+    # One common dtype: an integer clock read against a fractional window or period is not truncated.
+    dtype = functools.reduce(torch.promote_types, (arg.dtype for arg in args))
+    time_value, start_raw, end_raw, period = (arg.to(device=args[0].device, dtype=dtype) for arg in args)
     hour = torch.remainder(time_value, period)
-    start_raw = args[1].to(device=time_value.device, dtype=time_value.dtype)
-    end_raw = args[2].to(device=time_value.device, dtype=time_value.dtype)
     start = torch.remainder(start_raw, period)
     end = torch.remainder(end_raw, period)
 
@@ -1453,6 +1472,13 @@ def _eval_acted(operands: list[Typed], context: ExecutionContext, arg_nodes: tup
     if actions is None:
         raise RuntimeError("acted() requires this step's actions on the execution context")
     return actions.acted == actions.ids[_string_arg(operands[0].value)]
+
+
+def _eval_acted_movement(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    actions = _interactions(context).actions
+    if actions is None:
+        raise RuntimeError("acted_movement() requires this step's actions on the execution context")
+    return actions.moved
 
 
 def _eval_fraction(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
@@ -2154,14 +2180,17 @@ _register(
 _register(
     _numeric_spec(
         "time_in_window",
-        signature="time_in_window(time, start, end)",
-        summary="True when `time` modulo a 24-tick day lies in `[start, end)`, wrapping past midnight.",
+        signature="time_in_window(time, start, end, period)",
+        summary=(
+            "True when `time` modulo `period` lies in `[start, end)`, wrapping past the period's end; "
+            "a window of a whole period is always open. `period` is a positive number literal."
+        ),
         returns="bool",
         family=FAMILY_TEMPORAL,
-        arity=3,
+        arity=4,
         return_type=_return_bool,
         eval_fn=_eval_time_in_window,
-        literal_rules=(),
+        literal_rules=(_positive_period,),
     )
 )
 _register(
@@ -2588,6 +2617,27 @@ _register(
             lambda: _ensure_string_arg("acted", args[0], 1),
         ),
         eval_fn=_eval_acted,
+        literal_rules=(),
+    )
+)
+_register(
+    FunctionSpec(
+        name="acted_movement",
+        signature="acted_movement()",
+        summary=(
+            "True in a world that acted with one of the substrate's movement actions this step (as `acted`: chosen, "
+            "live on entry and legal at entry), even where the move changed nothing. False at reset, and on a "
+            "substrate with no movement."
+        ),
+        returns="bool",
+        family=FAMILY_AFFORDANCE,
+        requires=(REQUIRES_ACTIONS,),
+        shape=SHAPE_AGENT_ROWS,
+        min_args=0,
+        max_args=0,
+        return_type=_return_bool,
+        validate_args=lambda args: _ensure_arg_count("acted_movement", args, 0, 0),
+        eval_fn=_eval_acted_movement,
         literal_rules=(),
     )
 )

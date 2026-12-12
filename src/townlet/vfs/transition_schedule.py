@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import torch
 
-from townlet.config.bars_v2_config import ResolvedMeter
 from townlet.config.rules_config import effective_rule_sources
 from townlet.vfs.bounds import clamp_where
 from townlet.vfs.profiles import CompiledGlobalProfile
@@ -16,20 +15,15 @@ from townlet.vfs.random_draws import DrawInstant
 from townlet.vfs.schema import VariableDef
 from townlet.vfs.transition_graph import TransitionPhaseGraph
 from townlet.vfs.vtc import (
+    STORING_COMPOSITIONS,
+    PhaseWrite,
     VTCActionWriteProgram,
-    VTCAffordanceGateProgram,
     VTCBoundsClampProgram,
     VTCInteractionProgressProgram,
-    VTCModulationProgram,
-    VTCPassiveDepletionProgram,
-    VTCThresholdCascadeProgram,
     VTCTransitionRuleProgram,
-    compile_vtc_affordance_gates_with_phase_graph,
+    commit_phase_writes,
     compile_vtc_bounds_clamps_with_phase_graph,
     compile_vtc_interaction_progress_with_phase_graph,
-    compile_vtc_modulations_with_phase_graph,
-    compile_vtc_passive_depletions_with_phase_graph,
-    compile_vtc_threshold_cascades_with_phase_graph,
     lower_vtc_affordance_occupancy,
     lower_vtc_transition_rules,
     refuse_unknown_acted_actions,
@@ -37,6 +31,7 @@ from townlet.vfs.vtc import (
 )
 from townlet.world.expression.checked import Expr
 from townlet.world.expression.context import InteractionSlots, VariableBounds
+from townlet.world.expression.evaluator import same_device
 
 
 @dataclass(frozen=True)
@@ -45,11 +40,7 @@ class VTCTransitionSchedule:
 
     phase_graph: TransitionPhaseGraph
     action_write_program: VTCActionWriteProgram
-    affordance_gate_program: VTCAffordanceGateProgram
     interaction_progress_program: VTCInteractionProgressProgram
-    passive_depletion_program: VTCPassiveDepletionProgram
-    modulation_program: VTCModulationProgram
-    threshold_cascade_program: VTCThresholdCascadeProgram
     transition_rule_program: VTCTransitionRuleProgram
     bounds_clamp_program: VTCBoundsClampProgram
 
@@ -79,7 +70,7 @@ class VTCTransitionState:
     """Updated state returned by the generic transition runner.
 
     ``written_targets`` is what the caller commits: every target an action write or rule
-    fired on, and every bounded variable (the meter kernels and bounds clamps write them
+    fired on, and every bounded variable when the bounds phase ran (its clamps write them
     unconditionally).
     """
 
@@ -90,18 +81,28 @@ class VTCTransitionState:
 class VTCTransitionRunner:
     """Execute compiled transition programs by configured phase name."""
 
-    def __init__(self, schedule: VTCTransitionSchedule) -> None:
+    def __init__(self, schedule: VTCTransitionSchedule, *, device: torch.device) -> None:
         self.schedule = schedule
+        self.device = torch.device(device)
         # Each bounded variable's declared bounds, from its clamp_and_validate rule (one per
         # bounded variable the engine writes). An action write or transition rule that targets
-        # one is held to them when its phase commits, as passive depletion and cascades clamp
-        # their own writes. An effect's write is not: it lands in the registry unclamped, so a
-        # later phase (an after_effects rule) reads it as written until clamp_and_validate.
+        # one is held to them when its phase commits; an effect's write, when the effects tick
+        # that opens after_effects commits (``VariableRegistry.commit_worlds``).
         self._bounds: dict[str, tuple[float, float]] = {}
         for rule in schedule.bounds_clamp_program.rules:
             assert rule.clamp is not None, rule.telemetry_label
             self._bounds[rule.variable_id] = rule.clamp
-        self._bounded = frozenset(self._bounds)
+        # Made once on the runner's device: a bounded variable is a float32 scalar (``VariableDef``
+        # admits bounds on nothing else), and a phase commit clamps with these every step.
+        self._bound_tensors: dict[str, tuple[torch.Tensor, torch.Tensor, tuple[int, int]]] = {}
+        for name, (low, high) in self._bounds.items():
+            low_t = torch.tensor(low, dtype=torch.float32, device=self.device)
+            high_t = torch.tensor(high, dtype=torch.float32, device=self.device)
+            self._bound_tensors[name] = (low_t, high_t, (low_t._version, high_t._version))
+        self._literals = schedule.transition_rule_program.bind_literals(self.device)
+        # A diagnostic seam (`check`): called with every write of a phase before it commits.
+        # It observes; it never changes a write, and the step runs the same without it.
+        self.write_observer: Callable[[PhaseWrite], None] | None = None
 
     def phases_after(self, phase: str) -> tuple[str, ...]:
         graph = self.schedule.phase_graph
@@ -114,15 +115,63 @@ class VTCTransitionRunner:
         attempted: set[str] = set()
         for phase in phases:
             self.schedule.phase_graph.sort_key(phase)
-            state, action_targets = self._run_action_writes(phase, context, state)
-            attempted.update(action_targets)
-            state = self._run_passive_depletions(phase, context, state)
-            state = self._run_threshold_cascades(phase, context, state)
-            state, rule_targets = self._run_transition_rules(phase, context, state)
-            attempted.update(rule_targets)
-            state = self._run_bounds_clamps(phase, context, state)
+            state, written = self._commit_unit(phase, context, state)
+            attempted.update(written)
+            state, clamped = self._run_bounds_clamps(phase, context, state)
+            attempted.update(clamped)
 
-        return VTCTransitionState(vfs_state=state, written_targets=frozenset(attempted | self._bounded))
+        return VTCTransitionState(vfs_state=state, written_targets=frozenset(attempted))
+
+    def _commit_unit(
+        self,
+        phase: str,
+        context: VTCTransitionContext,
+        state: dict[str, torch.Tensor],
+    ) -> tuple[dict[str, torch.Tensor], frozenset[str]]:
+        """One phase's declared writes as one unit: action writes and rules read the phase-entry
+        snapshot, compose (``commit_phase_writes``), and each bounded target's written cells are
+        clamped once."""
+        snapshot = dict(state)
+        writes: list[PhaseWrite] = []
+        attempted: set[str] = set()
+        written: dict[str, torch.Tensor] = {}
+        if any(write.phase == phase for write in self.schedule.action_write_program.writes):
+            if context.actions is None:
+                # The compiler admits action writes only at phase_graph.action_phases, which
+                # step() runs with the tick's actions; reaching here is an engine defect.
+                raise AssertionError(f"Transition phase '{phase}' ran without actions but schedules VTC action writes")
+            action_writes, action_targets, action_cells = self.schedule.action_write_program.phase_writes(
+                phase=phase,
+                actions=context.actions,
+                phase_snapshot=snapshot,
+                active_mask=context.active_mask,
+                device=context.device,
+                draws=context.draws,
+                variable_bounds=context.variable_bounds,
+            )
+            writes.extend(action_writes)
+            attempted.update(action_targets)
+            _merge_cells(written, action_cells)
+        rule_writes, rule_targets, rule_cells = self.schedule.transition_rule_program.phase_writes(
+            phase=phase,
+            phase_snapshot=snapshot,
+            active_mask=context.active_mask,
+            device=context.device,
+            draws=context.draws,
+            interactions=context.interactions,
+            variable_bounds=context.variable_bounds,
+            literals=self._literals,
+        )
+        writes.extend(rule_writes)
+        attempted.update(rule_targets)
+        _merge_cells(written, rule_cells)
+        if self.write_observer is not None:
+            for write in writes:
+                self.write_observer(write)
+        if not writes:
+            return state, frozenset()
+        committed = self._same_state(commit_phase_writes(snapshot, writes), state)
+        return self._clamp_written_rows(committed, written), frozenset(attempted)
 
     @staticmethod
     def _same_state(updated: Mapping[str, torch.Tensor], state: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
@@ -130,90 +179,12 @@ class VTCTransitionRunner:
             raise KeyError(f"VTC transition produced unknown state variable(s) {sorted(set(updated) - set(state))}")
         return dict(updated)
 
-    def _run_action_writes(
-        self,
-        phase: str,
-        context: VTCTransitionContext,
-        state: dict[str, torch.Tensor],
-    ) -> tuple[dict[str, torch.Tensor], frozenset[str]]:
-        writes = tuple(write for write in self.schedule.action_write_program.writes if write.phase == phase)
-        if not writes:
-            return state, frozenset()
-        if context.actions is None:
-            # The compiler admits action writes only at phase_graph.action_phases, which
-            # step() runs with the tick's actions; reaching here is an engine defect.
-            raise AssertionError(f"Transition phase '{phase}' ran without actions but schedules VTC action writes")
-
-        updated = replace(self.schedule.action_write_program, writes=writes).apply(
-            actions=context.actions,
-            vfs_state=state,
-            active_mask=context.active_mask,
-            device=context.device,
-            draws=context.draws,
-            variable_bounds=context.variable_bounds,
-        )
-        next_state = self._clamp_written_rows(self._same_state(updated.values, state), updated.written_rows)
-        return next_state, updated.attempted_targets
-
-    def _run_passive_depletions(
-        self,
-        phase: str,
-        context: VTCTransitionContext,
-        state: dict[str, torch.Tensor],
-    ) -> dict[str, torch.Tensor]:
-        rules = tuple(rule for rule in self.schedule.passive_depletion_program.rules if rule.phase == phase)
-        if not rules:
-            return state
-        return VTCPassiveDepletionProgram(rules).apply(
-            state=state,
-            active_mask=context.active_mask,
-            device=context.device,
-        )
-
-    def _run_threshold_cascades(
-        self,
-        phase: str,
-        context: VTCTransitionContext,
-        state: dict[str, torch.Tensor],
-    ) -> dict[str, torch.Tensor]:
-        rules = tuple(rule for rule in self.schedule.threshold_cascade_program.rules if rule.phase == phase)
-        if not rules:
-            return state
-        return VTCThresholdCascadeProgram(rules).apply(
-            state=state,
-            active_mask=context.active_mask,
-            device=context.device,
-        )
-
-    def _run_transition_rules(
-        self,
-        phase: str,
-        context: VTCTransitionContext,
-        state: dict[str, torch.Tensor],
-    ) -> tuple[dict[str, torch.Tensor], frozenset[str]]:
-        rules = tuple(rule for rule in self.schedule.transition_rule_program.rules if rule.phase == phase)
-        if not rules:
-            return state, frozenset()
-        result = replace(self.schedule.transition_rule_program, rules=rules).apply(
-            vfs_state=state,
-            active_mask=context.active_mask,
-            device=context.device,
-            draws=context.draws,
-            interactions=context.interactions,
-            variable_bounds=context.variable_bounds,
-        )
-        # A rule on a bounded variable is held to its bounds at the phase commit, as an action
-        # write's is.
-        next_state = self._clamp_written_rows(self._same_state(result.values, state), result.written_rows)
-        return next_state, result.attempted_targets
-
     def _clamp_written_rows(self, state: dict[str, torch.Tensor], written: Mapping[str, torch.Tensor]) -> dict[str, torch.Tensor]:
         """Hold each bounded variable's rows a phase's writes fired in to its declared bounds, at the phase commit.
 
         The writes of one phase compose first (each reads the phase-entry snapshot; additive
-        deltas commute), then the committed variable is clamped once, so the next reader (a
-        rule in the same phase after the action writes, a cascade, an effect) never sees a
-        written value outside its bounds. Only the worlds whose write fired are clamped: a
+        deltas fold by value), then the committed variable is clamped once, so the next reader (a
+        later phase, an effect) never sees a written value outside its bounds. Only the worlds whose write fired are clamped: a
         world that did not write keeps its value, whatever another world wrote (S1). An
         unbounded target is not clamped.
         """
@@ -222,30 +193,48 @@ class VTCTransitionRunner:
                 continue
             value = state[name]
             assert cells.shape == value.shape, (name, tuple(cells.shape), tuple(value.shape))
-            low, high = (torch.tensor(bound, dtype=value.dtype, device=value.device) for bound in self._bounds[name])
-            state[name] = clamp_where(value, cells, low, high)
+            state[name] = clamp_where(value, cells, *self._bound_tensors_for(name, value))
         return state
+
+    def _bound_tensors_for(self, name: str, value: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """``name``'s declared bounds as made at construction, refused where they no longer fit ``value``."""
+        low, high, versions = self._bound_tensors[name]
+        if value.dtype != torch.float32:
+            raise TypeError(f"Bounded variable '{name}' is {value.dtype}; its bounds are float32")
+        if not same_device(value.device, self.device):
+            raise RuntimeError(f"Bounded variable '{name}' is on {value.device}, the transition runner on {self.device}")
+        if (low._version, high._version) != versions:
+            raise RuntimeError(f"The bounds of '{name}' were written in place after the transition runner made them")
+        return low, high
 
     def _run_bounds_clamps(
         self,
         phase: str,
         context: VTCTransitionContext,
         state: dict[str, torch.Tensor],
-    ) -> dict[str, torch.Tensor]:
+    ) -> tuple[dict[str, torch.Tensor], frozenset[str]]:
         rules = tuple(rule for rule in self.schedule.bounds_clamp_program.rules if rule.phase == phase)
         if not rules:
-            return state
-        return VTCBoundsClampProgram(rules).apply(
+            return state, frozenset()
+        clamped = VTCBoundsClampProgram(rules).apply(
             state=state,
             device=context.device,
         )
+        return clamped, frozenset(rule.variable_id for rule in rules)
+
+
+def _merge_cells(written: dict[str, torch.Tensor], cells: Mapping[str, torch.Tensor]) -> None:
+    """OR each target's fired cells into ``written``."""
+    for name, rows in cells.items():
+        if name in written:
+            rows = written[name] | rows
+        written[name] = rows
 
 
 def lower_transition_schedule(
     *,
     runtime_action_space: Any,
     level: Any,
-    meters: Sequence[ResolvedMeter],
     level_name: str,
     vfs_variables: Sequence[VariableDef],
     expression_profiles: Sequence[CompiledGlobalProfile | None],
@@ -253,8 +242,7 @@ def lower_transition_schedule(
 ) -> VTCTransitionSchedule:
     """Compile all VTC rule families into one runtime transition schedule.
 
-    ``level`` supplies the level's effective declarations (its ``rules``, affordances and
-    bars cascades); ``meters`` are its meters joined onto their variables (``resolve_meters``);
+    ``level`` supplies the level's effective declarations (its ``rules`` and affordances);
     ``level_name`` keys the rules' checked expressions and source locations.
 
     ``expression_profiles`` are the compiled global and agent profiles, in evaluation
@@ -276,11 +264,7 @@ def lower_transition_schedule(
         phase_graph,
         checked,
     )
-    affordance_gates = compile_vtc_affordance_gates_with_phase_graph(level.affordances.affordances, phase_graph)
     interaction_progress = compile_vtc_interaction_progress_with_phase_graph(level.affordances.affordances, phase_graph)
-    passive_depletions = compile_vtc_passive_depletions_with_phase_graph(meters, phase_graph)
-    modulations = compile_vtc_modulations_with_phase_graph(level.affordances.modulations, phase_graph)
-    threshold_cascades = compile_vtc_threshold_cascades_with_phase_graph(level.bars.cascades, meters, phase_graph)
     rule_program = lower_vtc_transition_rules(
         effective_rule_sources(level.rules), targets, phase_graph, checked, scope_key=f"levels/{level_name}/rules"
     )
@@ -296,11 +280,102 @@ def lower_transition_schedule(
     return VTCTransitionSchedule(
         phase_graph=phase_graph,
         action_write_program=action_writes,
-        affordance_gate_program=affordance_gates,
         interaction_progress_program=interaction_progress,
-        passive_depletion_program=passive_depletions,
-        modulation_program=modulations,
-        threshold_cascade_program=threshold_cascades,
         transition_rule_program=rule_program,
         bounds_clamp_program=bounds_clamps,
     )
+
+
+@dataclass(frozen=True)
+class WriteOrderRefusal:
+    """Two writes of one phase on one target whose committed result would depend on their order,
+    or (``composition == "clamp"``) an authored ``clamp:`` on an ``additive_delta`` that shares
+    its target and phase with another write.
+
+    ``first`` and ``second`` describe the writes; ``first_ref`` and ``second_ref`` locate them:
+    ``("action", name, write index)`` or ``("rule", rule index, write index)``, which the
+    compiler resolves through its source map.
+    """
+
+    phase: str
+    target: str
+    first: str
+    first_ref: tuple[str, str | int, int]
+    second: str
+    second_ref: tuple[str, str | int, int]
+    composition: str
+
+
+#: One write as the order check sees it: (description, location ref, composition, the action
+#: it belongs to or None for a rule, whether it authors priority, whether it carries a clamp).
+_OrderEntry = tuple[str, tuple[str, str | int, int], str, str | None, bool, bool]
+
+
+def write_order_refusals(
+    schedule: VTCTransitionSchedule,
+    *,
+    rule_sources: Sequence[Mapping[str, Any]],
+) -> list[WriteOrderRefusal]:
+    """The writes one commit unit cannot compose without an authored order.
+
+    Every write of a phase reads the phase-entry snapshot, so two writes on one target that can
+    both fire in one world commit a result that depends on which composes first, unless both
+    are ``additive_delta`` (their sum is folded by value, ``commit_phase_writes``). Such a pair
+    is refused unless each write authors ``priority``: an action write always does, and a rule
+    write does when its rule or the write declares one. Two writes of different actions never
+    both fire (one action per world per step). An authored ``clamp:`` is refused on an
+    ``additive_delta`` that shares its target and phase with any other write: the commit clamps
+    the declared bounds once, and a clamp between writes would make the result depend on their
+    order.
+    """
+    entries: dict[tuple[str, str], list[_OrderEntry]] = {}
+    for action_write in schedule.action_write_program.writes:
+        group = (action_write.phase, action_write.variable_id)
+        if group not in entries:
+            entries[group] = []
+        entries[group].append(
+            (
+                f"action `{action_write.action_name}` write `{action_write.telemetry_label}`",
+                ("action", action_write.action_name, action_write.write_index),
+                action_write.composition,
+                action_write.action_name,
+                True,
+                action_write.clamp is not None,
+            )
+        )
+    for rule in schedule.transition_rule_program.rules:
+        group = (rule.phase, rule.variable_id)
+        if group not in entries:
+            entries[group] = []
+        rule_index, write_index = rule.source_index
+        source = rule_sources[rule_index]
+        entries[group].append(
+            (
+                f"rule `{rule.rule_id}`",
+                ("rule", rule_index, write_index),
+                rule.composition,
+                None,
+                "priority" in source or "priority" in source["writes"][write_index],
+                rule.clamp is not None,
+            )
+        )
+    refusals: list[WriteOrderRefusal] = []
+    for (phase, target), group_entries in entries.items():
+        for entry in group_entries:
+            if entry[2] == "additive_delta" and entry[5] and len(group_entries) > 1:
+                other = next(candidate for candidate in group_entries if candidate is not entry)
+                refusals.append(WriteOrderRefusal(phase, target, entry[0], entry[1], other[0], other[1], "clamp"))
+        for first_index, first in enumerate(group_entries):
+            for second in group_entries[first_index + 1 :]:
+                if first[3] is not None and second[3] is not None and first[3] != second[3]:
+                    continue
+                if first[2] == second[2] == "additive_delta":
+                    continue
+                if first[4] and second[4]:
+                    continue
+                # A storing write (overwrite and its kin) replaces whatever composed before it.
+                composition = second[2]
+                if first[2] in STORING_COMPOSITIONS or second[2] in STORING_COMPOSITIONS:
+                    composition = "overwrite"
+                refusals.append(WriteOrderRefusal(phase, target, first[0], first[1], second[0], second[1], composition))
+    return refusals

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from types import MappingProxyType
@@ -13,7 +14,6 @@ from townlet.config.interaction_type import INTERACTION_TYPES, PROGRESS_INTERACT
 from townlet.vfs import vtc_kernels
 from townlet.vfs.namespace import (
     ENGINE_AGENT_ID,
-    ENGINE_TEMPORAL,
     TRANSITION_RULE,
     TRANSITION_WRITE,
     ExpansionDepthError,
@@ -42,7 +42,7 @@ from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType,
 from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
 from townlet.world.expression.domain import require_written_in_domain
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     EVERY_REQUIREMENT,
@@ -70,70 +70,6 @@ class VTCActionWriteSource(Protocol):
 
     @property
     def writes(self) -> Sequence[WriteSpec | Mapping[str, Any]]: ...
-
-
-class VTCThresholdCascadeSource(Protocol):
-    """Minimal cascade shape needed by the VTC threshold-cascade compiler."""
-
-    @property
-    def source(self) -> str: ...
-
-    @property
-    def target(self) -> str: ...
-
-    @property
-    def threshold(self) -> float: ...
-
-    @property
-    def strength(self) -> float: ...
-
-
-class VTCPassiveDepletionSource(Protocol):
-    """Minimal meter shape needed by the VTC passive-depletion compiler (``ResolvedMeter``)."""
-
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def depletion(self) -> Any: ...
-
-    @property
-    def recovery(self) -> Any: ...
-
-    @property
-    def low(self) -> float: ...
-
-    @property
-    def high(self) -> float: ...
-
-
-class VTCModulationSource(Protocol):
-    """Minimal modulation shape needed by the VTC modulation compiler."""
-
-    @property
-    def bar(self) -> str: ...
-
-    @property
-    def affordances(self) -> Sequence[str]: ...
-
-    @property
-    def type(self) -> str: ...
-
-    @property
-    def threshold(self) -> float: ...
-
-    @property
-    def min_multiplier(self) -> float: ...
-
-
-class VTCAffordanceGateSource(Protocol):
-    """Minimal affordance shape needed by the VTC operating-hour gate compiler."""
-
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def opening_hours(self) -> Any: ...
 
 
 class VTCInteractionProgressSource(Protocol):
@@ -184,52 +120,12 @@ class CompiledVTCActionWrite:
     priority: int
     clamp: tuple[float, float] | None
     telemetry_label: str = field(metadata={"identity": False})
+    write_index: int = field(metadata={"identity": False})
+    """The write's index in its action's authored ``writes``: where a diagnostic locates it."""
     authored_expression: Expr
     authored_condition_ast: ASTNode | None
     draw_site: str | None
     """``action:<name>:<write index>`` when the expression or condition draws (``random_draws``); else None."""
-
-
-@dataclass(frozen=True)
-class CompiledVTCThresholdCascade:
-    """A parsed VTC threshold-delta relationship rule."""
-
-    rule_id: str
-    kind: str
-    source_variable_id: str
-    variable_id: str
-    expression: str = field(metadata={"identity": False})
-    expression_ast: ASTNode
-    condition: str = field(metadata={"identity": False})
-    condition_ast: ASTNode
-    composition: str
-    phase: str
-    priority: int
-    clamp: tuple[float, float] | None
-    telemetry_label: str = field(metadata={"identity": False})
-    cascade_threshold: float
-    cascade_strength: float
-
-
-@dataclass(frozen=True)
-class CompiledVTCPassiveDepletion:
-    """A parsed VTC passive-depletion rule."""
-
-    rule_id: str
-    kind: str
-    source_variable_id: str
-    variable_id: str
-    expression: str = field(metadata={"identity": False})
-    expression_ast: ASTNode
-    condition: str | None = field(metadata={"identity": False})
-    condition_ast: ASTNode | None
-    composition: str
-    phase: str
-    priority: int
-    clamp: tuple[float, float] | None
-    telemetry_label: str = field(metadata={"identity": False})
-    passive_rate: float
-    recovery_rate: float
 
 
 @dataclass(frozen=True)
@@ -245,48 +141,6 @@ class CompiledVTCBoundsClamp:
     rule_id: str
     kind: str
     source_variable_id: str
-    variable_id: str
-    expression: str = field(metadata={"identity": False})
-    expression_ast: ASTNode
-    condition: str | None = field(metadata={"identity": False})
-    condition_ast: ASTNode | None
-    composition: str
-    phase: str
-    priority: int
-    clamp: tuple[float, float] | None
-    telemetry_label: str = field(metadata={"identity": False})
-
-
-@dataclass(frozen=True)
-class CompiledVTCModulation:
-    """A parsed VTC affordance modulation rule."""
-
-    rule_id: str
-    kind: str
-    source_variable_id: str
-    target_affordance_id: str
-    variable_id: str
-    expression: str = field(metadata={"identity": False})
-    expression_ast: ASTNode
-    condition: str | None = field(metadata={"identity": False})
-    condition_ast: ASTNode | None
-    composition: str
-    phase: str
-    priority: int
-    clamp: tuple[float, float] | None
-    telemetry_label: str = field(metadata={"identity": False})
-    modulation_threshold: float
-    min_multiplier: float
-
-
-@dataclass(frozen=True)
-class CompiledVTCAffordanceGate:
-    """A parsed VTC operating-hour gate for one affordance."""
-
-    rule_id: str
-    kind: str
-    source_variable_id: str
-    target_affordance_id: str
     variable_id: str
     expression: str = field(metadata={"identity": False})
     expression_ast: ASTNode
@@ -357,6 +211,9 @@ class CompiledVTCTransitionRule:
     priority: int
     clamp: tuple[float, float] | None
     telemetry_label: str = field(metadata={"identity": False})
+    source_index: tuple[int, int] = field(metadata={"identity": False})
+    """The (rule index, write index) of the write in its authored ``rules``: where a diagnostic
+    locates it, and whose writes share an authored ``priority``."""
     target_scope: VariableScope
     authored_expression: Expr
     authored_condition_ast: ASTNode | None
@@ -416,6 +273,96 @@ class VTCWriteResult:
     values: dict[str, torch.Tensor]
     attempted_targets: frozenset[str]
     written_rows: dict[str, torch.Tensor]
+
+
+@dataclass(frozen=True)
+class PhaseWrite:
+    """One write of a phase's commit unit, computed from the phase-entry snapshot.
+
+    ``value`` is storage-typed and ``mask`` selects the cells the write fired on; both have the
+    target's exact shape. ``order`` is ``(priority, writer, index)``, the sequence a write that
+    is not an ``additive_delta`` composes in (writer 0 for an action write, 1 for a rule).
+    ``compose`` applies the write onto a running value with the writer's own composition.
+    ``rule_id`` names the transition rule a rule write belongs to; it is ``None`` for an action write.
+    """
+
+    variable_id: str
+    composition: str
+    order: tuple[int, int, int]
+    clamp: tuple[float, float] | None
+    value: torch.Tensor
+    mask: torch.Tensor
+    site: str
+    compose: Any
+    rule_id: str | None
+
+
+def commit_phase_writes(snapshot: Mapping[str, torch.Tensor], writes: Sequence[PhaseWrite]) -> dict[str, torch.Tensor]:
+    """One phase's writes composed onto its entry snapshot, out of place.
+
+    Every write read the same snapshot. On a target that only ``additive_delta`` writes
+    reach, the result depends only on the snapshot and the set of deltas that fired: per
+    element they are added in ascending value order (``_fold_additive``). Any other mix
+    composes in ``order``; the compiler admits such a mix on one target only where order
+    is authored (``order_dependent_writes``) or the writers exclude each other.
+    """
+    values = dict(snapshot)
+    by_target: dict[str, list[PhaseWrite]] = {}
+    for write in writes:
+        if write.variable_id not in by_target:
+            by_target[write.variable_id] = []
+        by_target[write.variable_id].append(write)
+    for target, group in by_target.items():
+        base = snapshot[target]
+        if all(write.composition == "additive_delta" for write in group):
+            values[target] = _fold_additive(base, group)
+            continue
+        priority_state: dict[str, torch.Tensor] = {}
+        value = base
+        for write in sorted(group, key=lambda item: item.order):
+            value = write.compose(value, priority_state)
+        values[target] = value
+    return values
+
+
+def _fold_additive(base: torch.Tensor, group: Sequence[PhaseWrite]) -> torch.Tensor:
+    """``base`` plus every delta that fired on each element, added in ascending value order.
+
+    A lone write is exactly ``where(mask, clamp(base + value), base)``, as it always was. Two or
+    more fold by value, never by authored order or id: the deltas are sorted per element (the
+    ones that did not fire as the largest value) and the first ``fired`` of them are added in
+    turn, each through ``torch.where``, so an element no write fired on keeps its bits. An
+    authored ``clamp:`` on a shared additive target is refused at compile; the commit clamps
+    the declared bounds once, after the fold.
+    """
+    for write in group:
+        if tuple(write.mask.shape) != tuple(base.shape) or tuple(write.value.shape) != tuple(base.shape):
+            raise ValueError(
+                f"{write.site}: mask {tuple(write.mask.shape)} and value {tuple(write.value.shape)} "
+                f"must have the target's shape {tuple(base.shape)}"
+            )
+    if len(group) == 1:
+        (write,) = group
+        candidate, overflow = _compose_candidate("additive_delta", base, write.value)
+        require_written_in_domain(candidate, overflow, write.mask, site=write.site)
+        return cast(torch.Tensor, vtc_kernels.apply_masked_candidate(base, _clamp_in_dtype(candidate, write.clamp), write.mask))
+    clamped = [write.site for write in group if write.clamp is not None]
+    if clamped:
+        raise AssertionError(f"Engine defect: additive writes sharing a target carry an authored clamp: {clamped}")
+    if base.is_floating_point():
+        absent = torch.tensor(float("inf"), dtype=base.dtype, device=base.device)
+    else:
+        absent = torch.tensor(torch.iinfo(base.dtype).max, dtype=base.dtype, device=base.device)
+    deltas = torch.stack([torch.where(write.mask, write.value, absent) for write in group])
+    fired = torch.stack([write.mask for write in group]).to(dtype=torch.int64).sum(dim=0)
+    ordered = torch.sort(deltas, dim=0).values
+    value = base
+    for index, write in enumerate(group):
+        live = fired > index
+        candidate, overflow = _compose_candidate("additive_delta", value, ordered[index])
+        require_written_in_domain(candidate, overflow, live, site=write.site)
+        value = torch.where(live, candidate, value)
+    return value
 
 
 def _record_written_rows(written: dict[str, torch.Tensor], variable_id: str, write_mask: torch.Tensor) -> None:
@@ -627,7 +574,7 @@ def _element_payload_refusal(
     )
 
 
-_STORING_COMPOSITIONS = frozenset({"overwrite", "last_write_wins", "priority_write", "clamp"})
+STORING_COMPOSITIONS = frozenset({"overwrite", "last_write_wins", "priority_write", "clamp"})
 _ARITHMETIC_COMPOSITIONS = MappingProxyType({"additive_delta": OperatorType.ADD, "multiplicative_modifier": OperatorType.MUL})
 
 
@@ -639,7 +586,7 @@ def _compose_candidate(
 
     Integer ``additive_delta`` and ``multiplicative_modifier`` follow the operator rule: exact
     in int64, outside the domain past it (``checked_int_arithmetic``), never wrapped."""
-    if composition in _STORING_COMPOSITIONS:
+    if composition in STORING_COMPOSITIONS:
         return expression_value, None
     if composition == "min":
         return torch.minimum(phase_value, expression_value), None
@@ -1007,29 +954,84 @@ class VTCActionWriteProgram:
         )
 
         updated = {name: value.to(device=device).clone() for name, value in vfs_state.items()}
-        actions_on_device = actions.to(device=device)
-        active_mask_on_device = active_mask.to(device=device)
 
         attempted_targets: set[str] = set()
         written_rows: dict[str, torch.Tensor] = {}
         for phase_writes in self._iter_phase_groups():
             phase_snapshot = dict(updated)
-            phase_effects = self._compute_phase_effects(
-                phase_writes=phase_writes,
+            writes, attempted, written = self.phase_writes(
+                phase=phase_writes[0].phase,
+                actions=actions,
                 phase_snapshot=phase_snapshot,
-                actions=actions_on_device,
-                active_mask=active_mask_on_device,
+                active_mask=active_mask,
                 device=device,
                 draws=draws,
                 variable_bounds=variable_bounds,
             )
-            attempted_targets.update(effect.write.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
-            for effect in phase_effects:
-                target = phase_snapshot[effect.write.variable_id]
-                _record_written_rows(written_rows, effect.write.variable_id, self._written_cells(effect.write, effect.write_mask, target))
-            updated = self._commit_phase_effects(phase_snapshot, phase_effects)
+            attempted_targets.update(attempted)
+            for name, cells in written.items():
+                _record_written_rows(written_rows, name, cells)
+            updated = commit_phase_writes(phase_snapshot, writes)
 
         return VTCWriteResult(updated, frozenset(attempted_targets), written_rows)
+
+    def phase_writes(
+        self,
+        *,
+        phase: str,
+        actions: torch.Tensor,
+        phase_snapshot: Mapping[str, torch.Tensor],
+        active_mask: torch.Tensor,
+        device: torch.device,
+        draws: DrawInstant | None,
+        variable_bounds: VariableBounds,
+    ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
+        """``phase``'s writes computed from ``phase_snapshot``, uncommitted: the writes, the targets
+        any of them fired on, and each target's fired cells in its own shape."""
+        phase_writes = tuple(write for write in self.writes if write.phase == phase)
+        if not phase_writes:
+            return [], frozenset(), {}
+        effects = self._compute_phase_effects(
+            phase_writes=phase_writes,
+            phase_snapshot=phase_snapshot,
+            actions=actions.to(device=device),
+            active_mask=active_mask.to(device=device),
+            device=device,
+            draws=draws,
+            variable_bounds=variable_bounds,
+        )
+        attempted = frozenset(effect.write.variable_id for effect in effects if bool(effect.write_mask.any()))
+        written: dict[str, torch.Tensor] = {}
+        writes: list[PhaseWrite] = []
+        for index, effect in enumerate(effects):
+            write = effect.write
+            target = phase_snapshot[write.variable_id]
+            cells = self._written_cells(write, effect.write_mask, target)
+            _record_written_rows(written, write.variable_id, cells)
+
+            writes.append(
+                PhaseWrite(
+                    variable_id=write.variable_id,
+                    composition=write.composition,
+                    order=(write.priority, 0, index),
+                    clamp=write.clamp,
+                    value=effect.expression_value,
+                    mask=cells,
+                    site=f"action {write.action_name} {write.telemetry_label} {write.composition} write to {write.variable_id}",
+                    compose=functools.partial(self._compose_effect, effect),
+                    rule_id=None,
+                )
+            )
+        return writes, attempted, written
+
+    def _compose_effect(self, effect: _VTCActionWriteEffect, value: torch.Tensor, priority_state: dict[str, torch.Tensor]) -> torch.Tensor:
+        return self._apply_composed_write(
+            write=effect.write,
+            phase_value=value,
+            expression_value=effect.expression_value,
+            write_mask=effect.write_mask,
+            priority_state=priority_state,
+        )
 
     def _iter_phase_groups(self) -> list[tuple[CompiledVTCActionWrite, ...]]:
         phase_groups: list[tuple[CompiledVTCActionWrite, ...]] = []
@@ -1104,26 +1106,6 @@ class VTCActionWriteProgram:
             )
 
         return tuple(phase_effects)
-
-    def _commit_phase_effects(
-        self,
-        phase_snapshot: Mapping[str, torch.Tensor],
-        phase_effects: Sequence[_VTCActionWriteEffect],
-    ) -> dict[str, torch.Tensor]:
-        phase_values = dict(phase_snapshot)
-        priority_state: dict[str, torch.Tensor] = {}
-
-        for effect in phase_effects:
-            phase_value = phase_values[effect.write.variable_id]
-            phase_values[effect.write.variable_id] = self._apply_composed_write(
-                write=effect.write,
-                phase_value=phase_value,
-                expression_value=effect.expression_value,
-                write_mask=effect.write_mask,
-                priority_state=priority_state,
-            )
-
-        return phase_values
 
     def _apply_composed_write(
         self,
@@ -1405,147 +1387,6 @@ class VTCActionWriteProgram:
 
 
 @dataclass(frozen=True)
-class VTCThresholdCascadeProgram:
-    """Executable collection of compiled VTC threshold-delta cascade rules."""
-
-    rules: tuple[CompiledVTCThresholdCascade, ...]
-
-    def apply(
-        self,
-        *,
-        state: Mapping[str, torch.Tensor],
-        active_mask: torch.Tensor,
-        device: torch.device,
-        strength_multiplier: float = 1.0,
-    ) -> dict[str, torch.Tensor]:
-        """Apply compiled threshold cascades to a state snapshot; only each rule's target changes."""
-        if strength_multiplier <= 0:
-            raise ValueError("threshold cascade strength_multiplier must be positive")
-        if active_mask.dim() != 1:
-            raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
-
-        updated = {name: value.to(device=device) for name, value in state.items()}
-        active_mask_on_device = active_mask.to(device=device, dtype=torch.bool)
-
-        for phase_rules in self._iter_phase_groups(self.rules):
-            phase_snapshot = dict(updated)
-            phase_values = dict(updated)
-
-            for rule in phase_rules:
-                if rule.variable_id not in phase_values:
-                    raise KeyError(f"VTC threshold cascade targets unknown bar '{rule.variable_id}'")
-                if rule.source_variable_id not in phase_snapshot:
-                    raise KeyError(f"VTC threshold cascade reads unknown bar '{rule.source_variable_id}'")
-                if rule.composition != "additive_delta":
-                    raise NotImplementedError(f"VTC threshold cascade composition '{rule.composition}' is not scriptable")
-                clamp_low, clamp_high = _required_clamp(rule.clamp, rule.telemetry_label)
-
-                target_value = phase_values[rule.variable_id]
-                source_value = phase_snapshot[rule.source_variable_id].to(device=device, dtype=target_value.dtype)
-                phase_values[rule.variable_id] = vtc_kernels.apply_threshold_cascade(
-                    source_value,
-                    target_value,
-                    active_mask_on_device,
-                    rule.cascade_threshold,
-                    rule.cascade_strength,
-                    strength_multiplier,
-                    clamp_low,
-                    clamp_high,
-                )
-
-            updated = phase_values
-
-        return updated
-
-    @staticmethod
-    def _iter_phase_groups(rules: Sequence[CompiledVTCThresholdCascade]) -> list[tuple[CompiledVTCThresholdCascade, ...]]:
-        phase_groups: list[tuple[CompiledVTCThresholdCascade, ...]] = []
-        current_phase: str | None = None
-        current_group: list[CompiledVTCThresholdCascade] = []
-
-        for rule in rules:
-            if current_phase is None:
-                current_phase = rule.phase
-            if rule.phase != current_phase:
-                phase_groups.append(tuple(current_group))
-                current_group = []
-                current_phase = rule.phase
-            current_group.append(rule)
-
-        if current_group:
-            phase_groups.append(tuple(current_group))
-        return phase_groups
-
-
-@dataclass(frozen=True)
-class VTCPassiveDepletionProgram:
-    """Executable collection of compiled VTC passive-depletion rules."""
-
-    rules: tuple[CompiledVTCPassiveDepletion, ...]
-
-    def apply(
-        self,
-        *,
-        state: Mapping[str, torch.Tensor],
-        active_mask: torch.Tensor,
-        device: torch.device,
-    ) -> dict[str, torch.Tensor]:
-        """Apply passive depletion to meters using a VTC phase snapshot; only each rule's target changes."""
-        if active_mask.dim() != 1:
-            raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
-
-        updated = {name: value.to(device=device) for name, value in state.items()}
-        active_mask_on_device = active_mask.to(device=device, dtype=torch.bool)
-
-        for phase_rules in self._iter_phase_groups(self.rules):
-            phase_values = dict(updated)
-
-            for rule in phase_rules:
-                if rule.variable_id not in phase_values:
-                    raise KeyError(f"VTC passive depletion targets unknown bar '{rule.variable_id}'")
-                if rule.condition_ast is not None:
-                    raise NotImplementedError(f"VTC passive depletion condition '{rule.telemetry_label}' is not scriptable")
-                if rule.composition != "overwrite":
-                    raise NotImplementedError(f"VTC passive depletion composition '{rule.composition}' is not scriptable")
-                clamp_low, clamp_high = _required_clamp(rule.clamp, rule.telemetry_label)
-
-                phase_value = phase_values[rule.variable_id]
-                if phase_value.shape != active_mask_on_device.shape:
-                    raise ValueError(f"VTC passive depletion bar '{rule.variable_id}' must have one value per world")
-                phase_values[rule.variable_id] = vtc_kernels.apply_passive_depletion(
-                    phase_value,
-                    active_mask_on_device,
-                    rule.passive_rate,
-                    rule.recovery_rate,
-                    clamp_low,
-                    clamp_high,
-                )
-
-            updated = phase_values
-
-        return updated
-
-    @staticmethod
-    def _iter_phase_groups(rules: Sequence[CompiledVTCPassiveDepletion]) -> list[tuple[CompiledVTCPassiveDepletion, ...]]:
-        phase_groups: list[tuple[CompiledVTCPassiveDepletion, ...]] = []
-        current_phase: str | None = None
-        current_group: list[CompiledVTCPassiveDepletion] = []
-
-        for rule in rules:
-            if current_phase is None:
-                current_phase = rule.phase
-            if rule.phase != current_phase:
-                phase_groups.append(tuple(current_group))
-                current_group = []
-                current_phase = rule.phase
-            current_group.append(rule)
-
-        if current_group:
-            phase_groups.append(tuple(current_group))
-        return phase_groups
-
-
-@dataclass(frozen=True)
 class VTCBoundsClampProgram:
     """Executable collection of compiled bounds-invariant rules.
 
@@ -1570,131 +1411,6 @@ class VTCBoundsClampProgram:
             clamp_low, clamp_high = _required_clamp(rule.clamp, rule.telemetry_label)
             updated[rule.variable_id] = torch.clamp(updated[rule.variable_id], min=clamp_low, max=clamp_high)
         return updated
-
-
-@dataclass(frozen=True)
-class VTCModulationProgram:
-    """Executable collection of compiled VTC affordance modulation rules."""
-
-    rules: tuple[CompiledVTCModulation, ...]
-
-    def compute_affordance_multiplier(
-        self,
-        affordance_name: str,
-        state: Mapping[str, torch.Tensor],
-        *,
-        active_mask: torch.Tensor,
-        device: torch.device,
-    ) -> torch.Tensor:
-        """Compute the composed multiplier for an affordance from compiled modulation rules."""
-        if active_mask.dim() != 1:
-            raise ValueError(f"active_mask must be rank-1, got shape {tuple(active_mask.shape)}")
-
-        state_on_device = {name: value.to(device=device) for name, value in state.items()}
-        dtype = self._infer_dtype(state_on_device)
-        active_mask_on_device = active_mask.to(device=device, dtype=torch.bool)
-        multiplier = torch.ones(active_mask_on_device.shape, device=device, dtype=dtype)
-        matching_rules = tuple(rule for rule in self.rules if rule.target_affordance_id == affordance_name)
-
-        for phase_rules in self._iter_phase_groups(matching_rules):
-            phase_value = multiplier
-            phase_snapshot = dict(state_on_device)
-
-            for rule in phase_rules:
-                if rule.source_variable_id not in phase_snapshot:
-                    raise KeyError(f"VTC modulation reads unknown bar '{rule.source_variable_id}'")
-                if rule.condition_ast is not None:
-                    raise NotImplementedError(f"VTC modulation condition '{rule.telemetry_label}' is not scriptable")
-                if rule.composition != "multiplicative_modifier":
-                    raise NotImplementedError(f"VTC modulation composition '{rule.composition}' is not scriptable")
-                clamp_low, clamp_high = _required_clamp(rule.clamp, rule.telemetry_label)
-
-                source_value = phase_snapshot[rule.source_variable_id].to(device=device, dtype=phase_value.dtype)
-                phase_value = vtc_kernels.apply_modulation_multiplier(
-                    phase_value,
-                    source_value,
-                    active_mask_on_device,
-                    rule.modulation_threshold,
-                    rule.min_multiplier,
-                    clamp_low,
-                    clamp_high,
-                )
-
-            multiplier = phase_value
-
-        return torch.where(active_mask_on_device, multiplier, torch.zeros_like(multiplier))
-
-    @staticmethod
-    def _infer_dtype(state: Mapping[str, torch.Tensor]) -> torch.dtype:
-        if not state:
-            return torch.float32
-        first_bar = next(iter(state.values()))
-        return first_bar.dtype if first_bar.is_floating_point() else torch.float32
-
-    @staticmethod
-    def _iter_phase_groups(rules: Sequence[CompiledVTCModulation]) -> list[tuple[CompiledVTCModulation, ...]]:
-        phase_groups: list[tuple[CompiledVTCModulation, ...]] = []
-        current_phase: str | None = None
-        current_group: list[CompiledVTCModulation] = []
-
-        for rule in rules:
-            if current_phase is None:
-                current_phase = rule.phase
-            if rule.phase != current_phase:
-                phase_groups.append(tuple(current_group))
-                current_group = []
-                current_phase = rule.phase
-            current_group.append(rule)
-
-        if current_group:
-            phase_groups.append(tuple(current_group))
-        return phase_groups
-
-
-@dataclass(frozen=True)
-class VTCAffordanceGateProgram:
-    """Executable collection of compiled VTC operating-hour gates."""
-
-    rules: tuple[CompiledVTCAffordanceGate, ...]
-
-    def is_affordance_open(self, affordance_name: str, *, time_of_day: int | float | torch.Tensor, device: torch.device) -> bool:
-        """Return whether one affordance is open for the current temporal state."""
-        values = self.compute(time_of_day=time_of_day, device=device)
-        try:
-            value = values[affordance_name]
-        except KeyError as exc:
-            raise KeyError(f"VTC affordance gates have no rule for affordance '{affordance_name}'") from exc
-        if value.numel() != 1:
-            raise ValueError(f"VTC affordance gate for '{affordance_name}' produced non-scalar shape {tuple(value.shape)}")
-        return bool(value.item())
-
-    def compute(self, *, time_of_day: int | float | torch.Tensor, device: torch.device) -> dict[str, torch.Tensor]:
-        """Evaluate all operating-hour gates from the VTC temporal snapshot."""
-        time_tensor = self._time_tensor(time_of_day, device=device)
-        frame = Frame(1, ())
-        symbols = Namespace(variables=(), item_profiles={}).entries(ENGINE_TEMPORAL)
-        reads = bind_reads(frame, symbols, {"time_of_day": time_tensor.reshape(1)})
-        context = ExecutionContext(
-            frame, reads, device, None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
-        )
-        evaluator = Evaluator(frame, context)
-        values: dict[str, torch.Tensor] = {}
-        for rule in self.rules:
-            value = evaluator.settled_live(rule.expression_ast, site=f"affordance gate {rule.telemetry_label}", live=None).to(
-                device=device, dtype=torch.bool
-            )
-            if value.numel() != 1:
-                raise ValueError(f"VTC affordance gate '{rule.telemetry_label}' produced non-scalar shape {tuple(value.shape)}")
-            values[rule.target_affordance_id] = value.reshape(())
-        return values
-
-    @staticmethod
-    def _time_tensor(time_of_day: int | float | torch.Tensor, *, device: torch.device) -> torch.Tensor:
-        if isinstance(time_of_day, torch.Tensor):
-            if time_of_day.numel() != 1:
-                raise ValueError(f"time_of_day must be scalar, got shape {tuple(time_of_day.shape)}")
-            return time_of_day.to(device=device, dtype=torch.float32).reshape(())
-        return torch.tensor(float(time_of_day), device=device, dtype=torch.float32)
 
 
 @dataclass(frozen=True)
@@ -1838,6 +1554,13 @@ class VTCTransitionRuleProgram:
     rules: tuple[CompiledVTCTransitionRule, ...]
     symbols: Mapping[str, Symbol] = field(metadata={"identity": False})
 
+    def bind_literals(self, device: torch.device) -> BoundLiterals:
+        """Every rule's literals as tensors on ``device``, for ``apply``."""
+        return BoundLiterals(
+            (ast for rule in self.rules for ast in (rule.expression_ast, rule.condition_ast) if ast is not None),
+            device=device,
+        )
+
     @property
     def reads_actions(self) -> bool:
         """Whether any rule reads this step's actions (``acted()``)."""
@@ -1857,8 +1580,11 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        literals: BoundLiterals,
     ) -> VTCWriteResult:
         """Apply compiled transition-rule writes using phase snapshots and masked commits.
+
+        ``literals`` is ``bind_literals(device)`` of this program, made once by the caller.
 
         ``variable_bounds`` is the registry's declared bounds, what a ``fraction()`` scales by.
 
@@ -1886,26 +1612,86 @@ class VTCTransitionRuleProgram:
 
         updated = {name: value.to(device=device).clone() for name, value in vfs_state.items()}
 
-        active = active_mask.to(device=device, dtype=torch.bool)
         attempted_targets: set[str] = set()
         written_rows: dict[str, torch.Tensor] = {}
         for phase_rules in self._iter_phase_groups(self.rules):
             phase_snapshot = dict(updated)
-            phase_effects = self._compute_phase_effects(
-                phase_rules=phase_rules,
+            writes, attempted, written = self.phase_writes(
+                phase=phase_rules[0].phase,
                 phase_snapshot=phase_snapshot,
-                active_mask=active,
+                active_mask=active_mask,
                 device=device,
                 draws=draws,
                 interactions=interactions,
                 variable_bounds=variable_bounds,
+                literals=literals,
             )
-            attempted_targets.update(effect.rule.variable_id for effect in phase_effects if bool(effect.write_mask.any()))
-            for effect in phase_effects:
-                _record_written_rows(written_rows, effect.rule.variable_id, effect.write_mask)
-            updated = self._commit_phase_effects(phase_snapshot, phase_effects)
+            attempted_targets.update(attempted)
+            for name, cells in written.items():
+                _record_written_rows(written_rows, name, cells)
+            updated = commit_phase_writes(phase_snapshot, writes)
 
         return VTCWriteResult(updated, frozenset(attempted_targets), written_rows)
+
+    def phase_writes(
+        self,
+        *,
+        phase: str,
+        phase_snapshot: Mapping[str, torch.Tensor],
+        active_mask: torch.Tensor,
+        device: torch.device,
+        draws: DrawInstant | None,
+        interactions: InteractionSlots | None,
+        variable_bounds: VariableBounds,
+        literals: BoundLiterals,
+    ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
+        """``phase``'s rule writes computed from ``phase_snapshot``, uncommitted: the writes, the
+        targets any of them fired on, and each target's fired cells in its own shape."""
+        phase_rules = tuple(rule for rule in self.rules if rule.phase == phase)
+        if not phase_rules:
+            return [], frozenset(), {}
+        effects = self._compute_phase_effects(
+            phase_rules=phase_rules,
+            phase_snapshot=phase_snapshot,
+            active_mask=active_mask.to(device=device, dtype=torch.bool),
+            device=device,
+            draws=draws,
+            interactions=interactions,
+            variable_bounds=variable_bounds,
+            literals=literals,
+        )
+        attempted = frozenset(effect.rule.variable_id for effect in effects if bool(effect.write_mask.any()))
+        written: dict[str, torch.Tensor] = {}
+        writes: list[PhaseWrite] = []
+        for index, effect in enumerate(effects):
+            rule = effect.rule
+            _record_written_rows(written, rule.variable_id, effect.write_mask)
+
+            writes.append(
+                PhaseWrite(
+                    variable_id=rule.variable_id,
+                    composition=rule.composition,
+                    order=(rule.priority, 1, index),
+                    clamp=rule.clamp,
+                    value=effect.expression_value,
+                    mask=effect.write_mask,
+                    site=f"rule {rule.rule_id} {rule.composition} write to {rule.variable_id}",
+                    compose=functools.partial(self._compose_effect, effect),
+                    rule_id=rule.rule_id,
+                )
+            )
+        return writes, attempted, written
+
+    def _compose_effect(
+        self, effect: _VTCTransitionRuleEffect, value: torch.Tensor, priority_state: dict[str, torch.Tensor]
+    ) -> torch.Tensor:
+        return self._apply_composed_write(
+            rule=effect.rule,
+            phase_value=value,
+            expression_value=effect.expression_value,
+            write_mask=effect.write_mask,
+            priority_state=priority_state,
+        )
 
     @staticmethod
     def _iter_phase_groups(rules: Sequence[CompiledVTCTransitionRule]) -> list[tuple[CompiledVTCTransitionRule, ...]]:
@@ -1936,6 +1722,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        literals: BoundLiterals,
     ) -> tuple[_VTCTransitionRuleEffect, ...]:
         phase_effects: list[_VTCTransitionRuleEffect] = []
         context_vfs = dict(phase_snapshot)
@@ -1971,7 +1758,7 @@ class VTCTransitionRuleProgram:
                     variable_bounds=variable_bounds,
                     interactions=frame_interactions,
                 )
-                evaluators[frame] = Evaluator(frame, context)
+                evaluators[frame] = FoldedEvaluator(frame, context, literals)
             rule_evaluator = evaluators[frame]
             rule_context = rule_evaluator.context
             if rule.draw_site is not None:
@@ -2005,26 +1792,6 @@ class VTCTransitionRuleProgram:
         if rule.target_scope == VariableScope.AFFORDANCE:
             return tuple(int(axis) for axis in target.shape[:2])
         return (int(target.shape[0]),)
-
-    def _commit_phase_effects(
-        self,
-        phase_snapshot: Mapping[str, torch.Tensor],
-        phase_effects: Sequence[_VTCTransitionRuleEffect],
-    ) -> dict[str, torch.Tensor]:
-        phase_values = dict(phase_snapshot)
-        priority_state: dict[str, torch.Tensor] = {}
-
-        for effect in phase_effects:
-            phase_value = phase_values[effect.rule.variable_id]
-            phase_values[effect.rule.variable_id] = self._apply_composed_write(
-                rule=effect.rule,
-                phase_value=phase_value,
-                expression_value=effect.expression_value,
-                write_mask=effect.write_mask,
-                priority_state=priority_state,
-            )
-
-        return phase_values
 
     def _apply_composed_write(
         self,
@@ -2378,6 +2145,7 @@ def lower_vtc_transition_rules(
                     priority=write["priority"],
                     clamp=write["clamp"],
                     telemetry_label=write["telemetry_label"],
+                    source_index=(rule_index, write_index),
                     target_scope=target.scope,
                     draw_site=_draw_site(f"rule:{rule['rule_id']}:{write_index}", expression_ast, condition_ast),
                     rule_condition_draws=0 if rule_predicate is None else _draw_count(rule_predicate.ast),
@@ -2820,6 +2588,7 @@ def _compile_vtc_action_writes_with_phase_graph(
                     priority=write.priority,
                     clamp=write.clamp,
                     telemetry_label=write.telemetry_label,
+                    write_index=write_index,
                     draw_site=_draw_site(f"action:{action.name}:{write_index}", expression_ast, condition_ast),
                     authored_expression=expression_expr,
                     authored_condition_ast=None if condition_expr is None else condition_expr.ast,
@@ -2875,111 +2644,6 @@ def _coerce_write_spec(write: WriteSpec | Mapping[str, Any], action_name: str) -
     raise TypeError(f"Action '{action_name}' write entry must be a WriteSpec or mapping")
 
 
-def compile_vtc_threshold_cascades(
-    cascades: Sequence[VTCThresholdCascadeSource | Mapping[str, Any]],
-    meters: Sequence[VTCPassiveDepletionSource | Mapping[str, Any]],
-) -> VTCThresholdCascadeProgram:
-    """Compile bars.yaml cascades into VTC threshold-delta transition rules."""
-    return compile_vtc_threshold_cascades_with_phase_graph(cascades, meters, TransitionPhaseGraph.default())
-
-
-def compile_vtc_threshold_cascades_with_phase_graph(
-    cascades: Sequence[VTCThresholdCascadeSource | Mapping[str, Any]],
-    meters: Sequence[VTCPassiveDepletionSource | Mapping[str, Any]],
-    phase_graph: TransitionPhaseGraph,
-) -> VTCThresholdCascadeProgram:
-    """Compile bars.yaml cascades using an explicit VTC transition phase graph.
-
-    ``meters`` supplies the declared bounds of each cascade's *target*: a cascade
-    writes the target meter, so the target's ceiling is the one that applies.
-    """
-    compiled_rules: list[CompiledVTCThresholdCascade] = []
-    bounds_by_meter: dict[str, tuple[float, float]] = {}
-    for raw_meter in meters:
-        if isinstance(raw_meter, Mapping):
-            bounds_by_meter[str(raw_meter["name"])] = _coerce_meter_bounds(raw_meter["bounds"])
-        else:
-            bounds_by_meter[raw_meter.name] = (float(raw_meter.low), float(raw_meter.high))
-
-    for priority, raw_cascade in enumerate(cascades):
-        cascade = _coerce_threshold_cascade(raw_cascade)
-        threshold_literal = _format_rule_float(cascade["threshold"])
-        strength_literal = _format_rule_float(-cascade["strength"])
-        condition = f"{cascade['source']} < {threshold_literal}"
-        expression = (
-            "0.0"
-            if cascade["threshold"] == 0.0
-            else f"{strength_literal} * (({threshold_literal} - {cascade['source']}) / {threshold_literal})"
-        )
-        source_ast = _variable_read(cascade["source"])
-        threshold_ast = _generated_float(cascade["threshold"])
-        delta_ast: ASTNode = Constant(0.0)
-        if cascade["threshold"] != 0.0:
-            fraction = BinaryOp(BinaryOp(threshold_ast, OperatorType.SUB, source_ast), OperatorType.DIV, threshold_ast)
-            delta_ast = BinaryOp(_generated_float(-cascade["strength"]), OperatorType.MUL, fraction)
-        rule_id = cascade["rule_id"]
-        target_bounds = bounds_by_meter.get(cascade["target"])
-        if target_bounds is None:
-            raise ValueError(
-                "Threshold cascade targets a meter with no declared bounds.\n"
-                f"  Cascade: {rule_id}\n"
-                f"  Target meter: {cascade['target']}\n"
-                f"  Meters supplied: {sorted(bounds_by_meter)}\n"
-                "  Rule: a cascade writes its target, so the target must declare bounds.min/bounds.max."
-            )
-        compiled_rules.append(
-            CompiledVTCThresholdCascade(
-                rule_id=rule_id,
-                kind="threshold_delta",
-                source_variable_id=cascade["source"],
-                variable_id=cascade["target"],
-                expression=expression,
-                expression_ast=delta_ast,
-                condition=condition,
-                condition_ast=BinaryOp(source_ast, OperatorType.LT, threshold_ast),
-                composition="additive_delta",
-                phase="after_tick",
-                priority=priority,
-                clamp=target_bounds,
-                telemetry_label=f"threshold_delta:{rule_id}",
-                cascade_threshold=cascade["threshold"],
-                cascade_strength=cascade["strength"],
-            )
-        )
-
-    return VTCThresholdCascadeProgram(
-        rules=tuple(
-            sorted(
-                compiled_rules,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.rule_id),
-            )
-        )
-    )
-
-
-def _coerce_threshold_cascade(cascade: VTCThresholdCascadeSource | Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(cascade, Mapping):
-        source = str(cascade["source"])
-        target = str(cascade["target"])
-        threshold = float(cascade["threshold"])
-        strength = float(cascade["strength"])
-        rule_id = str(cascade.get("id") or cascade.get("rule_id") or f"{source}->{target}")
-    else:
-        source = cascade.source
-        target = cascade.target
-        threshold = float(cascade.threshold)
-        strength = float(cascade.strength)
-        rule_id = str(getattr(cascade, "id", None) or f"{source}->{target}")
-
-    return {
-        "rule_id": rule_id,
-        "source": source,
-        "target": target,
-        "threshold": threshold,
-        "strength": strength,
-    }
-
-
 def compile_vtc_bounds_clamps_with_phase_graph(
     bounded: Sequence[tuple[str, tuple[float, float]]],
     phase_graph: TransitionPhaseGraph,
@@ -3019,189 +2683,6 @@ def compile_vtc_bounds_clamps_with_phase_graph(
             )
         )
     )
-
-
-def compile_vtc_passive_depletions(meters: Sequence[VTCPassiveDepletionSource | Mapping[str, Any]]) -> VTCPassiveDepletionProgram:
-    """Compile meter passive depletion rates into VTC overwrite rules."""
-    return compile_vtc_passive_depletions_with_phase_graph(meters, TransitionPhaseGraph.default())
-
-
-def compile_vtc_passive_depletions_with_phase_graph(
-    meters: Sequence[VTCPassiveDepletionSource | Mapping[str, Any]],
-    phase_graph: TransitionPhaseGraph,
-) -> VTCPassiveDepletionProgram:
-    """Compile meter passive depletion rates using an explicit VTC transition phase graph."""
-    compiled_rules: list[CompiledVTCPassiveDepletion] = []
-
-    for priority, raw_meter in enumerate(meters):
-        meter = _coerce_passive_depletion(raw_meter)
-        depletion_literal = _format_rule_float(meter["passive"])
-        expression = f"{meter['name']} - {depletion_literal}"
-        expression += f" + {_format_rule_float(meter['natural'])}"
-        compiled_rules.append(
-            CompiledVTCPassiveDepletion(
-                rule_id=f"passive:{meter['name']}",
-                kind="passive_depletion",
-                source_variable_id=meter["name"],
-                variable_id=meter["name"],
-                expression=expression,
-                expression_ast=BinaryOp(
-                    BinaryOp(_variable_read(meter["name"]), OperatorType.SUB, _generated_float(meter["passive"])),
-                    OperatorType.ADD,
-                    _generated_float(meter["natural"]),
-                ),
-                condition=None,
-                condition_ast=None,
-                composition="overwrite",
-                phase="tick",
-                priority=priority,
-                clamp=(meter["bounds_min"], meter["bounds_max"]),
-                telemetry_label=f"passive_depletion:{meter['name']}",
-                passive_rate=meter["passive"],
-                recovery_rate=meter["natural"],
-            )
-        )
-
-    return VTCPassiveDepletionProgram(
-        rules=tuple(
-            sorted(
-                compiled_rules,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.rule_id),
-            )
-        )
-    )
-
-
-def _coerce_meter_bounds(bounds: Mapping[str, Any]) -> tuple[float, float]:
-    """Read the declared [min, max] off a mapping-form meter's bounds.
-
-    Shared by the passive-depletion and threshold-cascade coercions so the declared
-    ceiling is read one way in both.
-    """
-    return float(bounds["min"]), float(bounds["max"])
-
-
-def _coerce_passive_depletion(meter: VTCPassiveDepletionSource | Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(meter, Mapping):
-        name = str(meter["name"])
-        recovery = meter["recovery"]
-        natural = float(recovery["natural"] if isinstance(recovery, Mapping) else recovery.natural)
-        depletion = meter["depletion"]
-        passive = float(depletion["passive"] if isinstance(depletion, Mapping) else getattr(depletion, "passive"))
-        bounds_min, bounds_max = _coerce_meter_bounds(meter["bounds"])
-    else:
-        name = meter.name
-        natural = float(meter.recovery.natural)
-        passive = float(meter.depletion.passive)
-        bounds_min, bounds_max = float(meter.low), float(meter.high)
-    return {
-        "name": name,
-        "passive": passive,
-        "natural": natural,
-        "bounds_min": bounds_min,
-        "bounds_max": bounds_max,
-    }
-
-
-def compile_vtc_modulations(modulations: Sequence[VTCModulationSource | Mapping[str, Any]]) -> VTCModulationProgram:
-    """Compile affordance modulation parameters into VTC multiplier rules."""
-    return compile_vtc_modulations_with_phase_graph(modulations, TransitionPhaseGraph.default())
-
-
-def compile_vtc_modulations_with_phase_graph(
-    modulations: Sequence[VTCModulationSource | Mapping[str, Any]],
-    phase_graph: TransitionPhaseGraph,
-) -> VTCModulationProgram:
-    """Compile affordance modulation parameters using an explicit VTC transition phase graph."""
-    compiled_rules: list[CompiledVTCModulation] = []
-
-    for raw_modulation in modulations:
-        modulation = _coerce_modulation(raw_modulation)
-        for affordance in modulation["affordances"]:
-            threshold_literal = _format_rule_float(modulation["threshold"])
-            min_multiplier_literal = _format_rule_float(modulation["min_multiplier"])
-            one = Constant(1.0)
-            expression_ast: ASTNode = one
-            if modulation["threshold"] == 0.0:
-                expression = "1.0"
-            else:
-                expression = (
-                    f"where({modulation['bar']} < {threshold_literal}, "
-                    f"{min_multiplier_literal} + (1.0 - {min_multiplier_literal}) * "
-                    f"({modulation['bar']} / {threshold_literal}), 1.0)"
-                )
-                source_ast = _variable_read(modulation["bar"])
-                threshold_ast = _generated_float(modulation["threshold"])
-                min_ast = _generated_float(modulation["min_multiplier"])
-                ratio = BinaryOp(source_ast, OperatorType.DIV, threshold_ast)
-                slope = BinaryOp(one, OperatorType.SUB, min_ast)
-                affine = BinaryOp(min_ast, OperatorType.ADD, BinaryOp(slope, OperatorType.MUL, ratio))
-                expression_ast = FunctionCall("where", (BinaryOp(source_ast, OperatorType.LT, threshold_ast), affine, one))
-            rule_id = f"{modulation['bar']}->{affordance}"
-            compiled_rules.append(
-                CompiledVTCModulation(
-                    rule_id=rule_id,
-                    kind="modulation",
-                    source_variable_id=modulation["bar"],
-                    target_affordance_id=affordance,
-                    variable_id=f"affordance.{affordance}.multiplier",
-                    expression=expression,
-                    expression_ast=expression_ast,
-                    condition=None,
-                    condition_ast=None,
-                    composition="multiplicative_modifier",
-                    # Not runner-dispatched: the affordance engine reads these multipliers
-                    # while it applies affordance effects, so they belong to that phase.
-                    phase="after_interactions",
-                    priority=len(compiled_rules),
-                    # B3: this clamp bounds an affordance EFFECTIVENESS MULTIPLIER, not a
-                    # meter. [0, 1] is the multiplier's own domain and has nothing to do
-                    # with bars.*.bounds — do not "harmonise" it onto the declared meter
-                    # bounds the way WS-1(e) did for the passive/cascade/runtime clamps.
-                    clamp=(0.0, 1.0),
-                    telemetry_label=f"modulation:{rule_id}",
-                    modulation_threshold=modulation["threshold"],
-                    min_multiplier=modulation["min_multiplier"],
-                )
-            )
-
-    return VTCModulationProgram(
-        rules=tuple(
-            sorted(
-                compiled_rules,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.rule_id),
-            )
-        )
-    )
-
-
-def _coerce_modulation(modulation: VTCModulationSource | Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(modulation, Mapping):
-        bar = str(modulation["bar"])
-        affordances = [str(affordance) for affordance in modulation["affordances"]]
-        modulation_type = str(modulation["type"])
-        threshold = float(modulation["threshold"])
-        min_multiplier = float(modulation["min_multiplier"])
-    else:
-        bar = modulation.bar
-        affordances = [str(affordance) for affordance in modulation.affordances]
-        modulation_type = str(modulation.type)
-        threshold = float(modulation.threshold)
-        min_multiplier = float(modulation.min_multiplier)
-
-    if modulation_type != "linear_multiplier":
-        raise ValueError(
-            f"Unsupported VTC modulation type '{modulation_type}' for bar '{bar}': the one modulation type is "
-            "'linear_multiplier' (an affordance's effect scales linearly from min_multiplier at bar value 0.0 up to "
-            "1.0 at threshold). Declare type: linear_multiplier."
-        )
-
-    return {
-        "bar": bar,
-        "affordances": affordances,
-        "threshold": threshold,
-        "min_multiplier": min_multiplier,
-    }
 
 
 def compile_vtc_interaction_progress(
@@ -3333,103 +2814,6 @@ def _coerce_interaction_progress_affordance(
         "interaction_type": interaction_type,
         "duration_ticks": duration,
     }
-
-
-def compile_vtc_affordance_gates(affordances: Sequence[VTCAffordanceGateSource | Mapping[str, Any]]) -> VTCAffordanceGateProgram:
-    """Compile affordance opening hours into VTC action-legality gate rules."""
-    return compile_vtc_affordance_gates_with_phase_graph(affordances, TransitionPhaseGraph.default())
-
-
-def compile_vtc_affordance_gates_with_phase_graph(
-    affordances: Sequence[VTCAffordanceGateSource | Mapping[str, Any]],
-    phase_graph: TransitionPhaseGraph,
-) -> VTCAffordanceGateProgram:
-    """Compile affordance opening hours using an explicit VTC transition phase graph."""
-    compiled_rules: list[CompiledVTCAffordanceGate] = []
-
-    for priority, raw_affordance in enumerate(affordances):
-        affordance = _coerce_affordance_gate(raw_affordance)
-        expression = _opening_hours_expression(affordance["windows"])
-        name = affordance["name"]
-        compiled_rules.append(
-            CompiledVTCAffordanceGate(
-                rule_id=f"{_rule_slug(name)}_open_window",
-                kind="affordance_gate",
-                source_variable_id="time_of_day",
-                target_affordance_id=name,
-                variable_id=f"opening_hours:{name}",
-                expression=expression,
-                expression_ast=_opening_hours_ast(affordance["windows"]),
-                condition=None,
-                condition_ast=None,
-                composition="overwrite",
-                phase="before_movement",
-                priority=priority,
-                clamp=None,
-                telemetry_label=f"affordance_gate:{name}",
-            )
-        )
-
-    return VTCAffordanceGateProgram(
-        rules=tuple(
-            sorted(
-                compiled_rules,
-                key=lambda item: (phase_graph.sort_key(item.phase), item.priority, item.rule_id),
-            )
-        )
-    )
-
-
-def _coerce_affordance_gate(affordance: VTCAffordanceGateSource | Mapping[str, Any]) -> dict[str, Any]:
-    if isinstance(affordance, Mapping):
-        name = str(affordance["name"])
-        opening_hours = affordance["opening_hours"]
-    else:
-        name = affordance.name
-        opening_hours = affordance.opening_hours
-
-    enabled = _opening_hours_enabled(opening_hours)
-    if not enabled:
-        return {"name": name, "windows": [(0.0, 24.0)]}
-
-    windows = _opening_hours_windows(opening_hours)
-    if not windows:
-        raise ValueError(f"Affordance '{name}' opening_hours.enabled=true requires at least one VTC gate window")
-    return {"name": name, "windows": windows}
-
-
-def _opening_hours_enabled(opening_hours: Any) -> bool:
-    if isinstance(opening_hours, Mapping):
-        return bool(opening_hours["enabled"])
-    return bool(opening_hours.enabled)
-
-
-def _opening_hours_windows(opening_hours: Any) -> list[tuple[float, float]]:
-    schedule = opening_hours["schedule"] if isinstance(opening_hours, Mapping) else opening_hours.schedule
-    windows: list[tuple[float, float]] = []
-    for window in schedule:
-        if isinstance(window, Mapping):
-            start = window["start"]
-            end = window["end"]
-        else:
-            start = window.start
-            end = window.end
-        windows.append((float(start), float(end)))
-    return windows
-
-
-def _opening_hours_expression(windows: Sequence[tuple[float, float]]) -> str:
-    expressions = [f"time_in_window(time_of_day, {_format_rule_float(start)}, {_format_rule_float(end)})" for start, end in windows]
-    return " or ".join(expressions)
-
-
-def _opening_hours_ast(windows: Sequence[tuple[float, float]]) -> ASTNode:
-    clock = Variable("time_of_day")
-    nodes = (FunctionCall("time_in_window", (clock, _generated_float(start), _generated_float(end))) for start, end in windows)
-    result: ASTNode = next(nodes)
-    for node in nodes:
-        result = BinaryOp(result, OperatorType.OR, node)
-    return result
 
 
 def _config_field(config: Any, field: str, default: Any = None) -> Any:

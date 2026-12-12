@@ -1,25 +1,17 @@
-"""The affordance identity's spawn-target lanes are deleted (phase B3d).
+"""The affordance payload carries no spawn-effect lanes, and one type schema spans substrates.
 
-`spawn_target_index_zero` could never be set: a constant spawn target refuses at compile
-([EFFECT-SPAWN-TARGET], S1), so an affordance's spawn_effect can only name `target`. A
-one-value one-hot carries nothing beyond the `spawn_effect_*` write source, so the whole
-axis leaves `SpawnedEffectIdentity` and the affordance payload. The width moves by
-`census["affordance"] × EFFECT_SUMMARY_K × 2` lanes on every pack; no checkpoint exists.
+The spawn-target axis went first (a constant spawn target refuses at compile, [EFFECT-SPAWN-TARGET],
+S1); the whole command summary, spawned-effect identity included, went with token-2.0. The
+affordance payload is its declared parameters (interaction type and duration) plus position.
 """
 
 from __future__ import annotations
 
-from dataclasses import fields
 from pathlib import Path
 
-from townlet.effects import affordance_identity
-from townlet.effects.affordance_identity import SpawnedEffectIdentity
+import townlet.universe.dto.token_spec as token_spec
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.dto.token_spec import (
-    AFFORDANCE_SIGNATURE_WIDTH,
-    PAYLOAD_SCHEMAS,
-    SPAWN_EFFECT_IDENTITY_FEATURES,
-)
+from townlet.universe.dto.token_spec import AFFORDANCE_SIGNATURE_WIDTH, PAYLOAD_SCHEMAS
 from townlet.universe.token_hashes import compute_token_type_schema_hash
 
 REPO = Path(__file__).resolve().parents[4]
@@ -33,16 +25,9 @@ TRANSFER_PACKS = (
 )
 
 
-def test_no_spawn_target_lane_in_the_affordance_payload() -> None:
-    assert not any(feature.startswith("spawn_target") for feature in SPAWN_EFFECT_IDENTITY_FEATURES)
-    assert not any("spawn_target" in feature for feature in PAYLOAD_SCHEMAS["affordance"])
-    assert SPAWN_EFFECT_IDENTITY_FEATURES[:2] == ("spawn_intensity", "spawn_duration")
-
-
-def test_spawned_effect_identity_has_no_target_axis() -> None:
-    assert [field.name for field in fields(SpawnedEffectIdentity)] == ["intensity", "duration", "scope", "reapply_policy", "observable"]
-    assert not hasattr(affordance_identity, "SPAWN_EFFECT_TARGETS")
-    assert not hasattr(affordance_identity, "SpawnEffectTarget")
+def test_no_spawn_effect_lane_in_the_affordance_payload() -> None:
+    assert not any("spawn" in feature or feature.startswith("effect_") for feature in PAYLOAD_SCHEMAS["affordance"])
+    assert not hasattr(token_spec, "SPAWN_EFFECT_IDENTITY_FEATURES")
 
 
 def test_affordance_signature_width_follows_the_payload_schema() -> None:

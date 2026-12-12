@@ -33,6 +33,7 @@ from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.identity import identity, resolve_value
 from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
+    LEVEL_HASH_KEYS,
     PACK_HASH_KEYS,
     assert_checkpoint_identity,
     attach_universe_metadata,
@@ -52,15 +53,8 @@ COMPARED = frozenset(
         "action_dim",
         "layout_hash",
         "token_type_schema_hash",
-        "drive_hash",
-        "brain_hash",
-        "curriculum_hash",
-        "bars_hash",
-        "affordances_hash",
-        "items_appearance_hash",
-        "learner_hash",
-        "run_hash",
         "primary_level",
+        *(key for key, _ in LEVEL_HASH_KEYS),
         *PACK_HASH_KEYS,
     }
 )
@@ -235,7 +229,7 @@ def test_hidden_declaration_moved_into_an_earlier_fragment_moves_variables_ident
     declarations.remove(hidden)
     (split_pack / "variables.yaml").write_text(yaml.safe_dump(payload, sort_keys=False))
     # "aaa_" sorts before "variables.yaml", so the moved declaration now leads the merged roster.
-    fragment = {"variables": {"version": "1.0", "declarations": [hidden]}}
+    fragment = {"variables": {"version": "1.0", "traits": {}, "declarations": [hidden]}}
     (split_pack / "aaa_more_state.yaml").write_text(yaml.safe_dump(fragment, sort_keys=False))
 
     assert _moved(_compile(base_pack), _compile(split_pack)) == {"variables_hash"}
@@ -328,3 +322,33 @@ def test_canonical_expression_ast_strips_positions_and_keeps_constant_types() ->
     assert identity(parser.parse("x*1")) == identity(parser.parse("( x ) * 1"))
     assert identity(parser.parse("x * 1")) != identity(parser.parse("x * 3"))
     assert identity(parser.parse("1")) != identity(parser.parse("1.0"))
+
+
+def _change_tick_energy_rule(payload: dict[str, Any]) -> None:
+    (rule,) = [rule for rule in payload["rules"]["rules"] if rule["id"] == "tick_energy"]
+    (write,) = rule["writes"]
+    assert write["expression"] == "(-0.01)", "witness tick_energy write changed; re-derive this test"
+    write["expression"] = "(-0.02)"
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "mutate"),
+    [
+        ("actions.yaml", _respell_advance_write("2.0")),
+        (f"levels/{LEVEL}/rules.yaml", _change_tick_energy_rule),
+    ],
+    ids=["action_write", "transition_rule"],
+)
+def test_a_changed_write_expression_moves_transition_graph_and_vfs_hash(
+    tmp_path: Path, relative_path: str, mutate: Callable[[dict[str, Any]], None]
+) -> None:
+    """A compiled write's expression text and AST are not identity; `authored_expression` is the
+    one copy that is, so an edited expression moves `transition_graph_hash` and `vfs_hash`."""
+    base_pack = _pack(tmp_path, "base")
+    changed_pack = _pack(tmp_path, "changed")
+    _edit_yaml(changed_pack / relative_path, mutate)
+
+    base = _compile(base_pack).get_level(LEVEL)
+    changed = _compile(changed_pack).get_level(LEVEL)
+    assert base.transition_graph_hash != changed.transition_graph_hash
+    assert base.vfs_hash != changed.vfs_hash

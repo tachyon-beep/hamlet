@@ -178,7 +178,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useSimulationStore } from './stores/simulation'
-import { isMeterCritical, meterLabel, formatMeterValue, cascadeText } from './utils/formatting'
+import { criticalNote, isMeterCritical, meterLabel, formatMeterValue } from './utils/formatting'
 import Grid from './components/Grid.vue'
 import AspatialView from './components/AspatialView.vue'
 import MeterPanel from './components/MeterPanel.vue'
@@ -225,10 +225,9 @@ watch(() => store.currentEpisode, (newEpisode, oldEpisode) => {
   }
 })
 
-// Watch for critical meter events. "Critical" is a declared fact (a lethal bound within
-// reach — see isMeterCritical); the message is built from the declared cascades. Nothing
-// here knows a meter's name. With no metadata (server predates the contract),
-// no events fire.
+// Watch for critical meter events. "Critical" is a declared fact: the value is past a
+// threshold the pack's presentation declares (see isMeterCritical). Nothing here knows a
+// meter's name. Without a presentation declaration no meter is critical and no events fire.
 watch(() => store.agentMeters, (newMeters) => {
   if (!newMeters || !newMeters.agent_0) return
 
@@ -237,22 +236,17 @@ watch(() => store.agentMeters, (newMeters) => {
 
   for (const meta of store.meterMetadata) {
     const value = meters[meta.name]
-    if (value === undefined || !isMeterCritical(value, meta)) continue
-
     const entry = store.presentation && store.presentation.meters
       ? store.presentation.meters[meta.name] ?? null
       : null
-    const label = meterLabel(meta.name, entry)
-    const cascade = cascadeText(meta, store.meterMetaByName, store.presentation)
+    if (value === undefined || !isMeterCritical(value, meta.bounds, entry)) continue
 
     const event = {
       id: eventIdCounter++,
       meterName: meta.name,
-      label,
+      label: meterLabel(meta.name, entry),
       display: formatMeterValue(value, meta.bounds, entry),
-      cascade: cascade
-        ? `${label} critical ${cascade.replace('→', '→ cascades into')}`
-        : `${label} critical (lethal bound)`,
+      note: criticalNote(meta.bounds, entry),
       timestamp: Date.now()
     }
 

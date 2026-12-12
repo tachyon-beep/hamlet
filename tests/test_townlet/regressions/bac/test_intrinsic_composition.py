@@ -9,7 +9,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet.helpers.drive import authored_drive, install_drive, step_term
+from tests.test_townlet.helpers.drive import authored_drive, install_drive, pay_every_terminal, step_term
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import (
     FAMILIES,
     IDS,
@@ -65,7 +65,8 @@ def real_composer(env: Any, base: float) -> None:
         # A reach of 2**24 makes the approach bonus 0.1 to within 1e-7 anywhere on the grid.
         shaping=[step_term("approach", f'clamp(0.1 * (1.0 - distance_to_affordance("{target}") / 16777216.0), 0.0, 0.1)')],
     )
-    install_drive(env, config)
+    # Every authored terminal needs a terminal term: the level's lethal bounds pay 0.0, as its pack does.
+    install_drive(env, pay_every_terminal(config, env.level.terminal_program))
 
 
 def wait_control(monkeypatch: Any, rig: Any) -> None:
@@ -222,7 +223,7 @@ def test_real_effect_pending_cancellation_preserves_successor(temporal_compiled:
         pending = tuple(manager.scheduler.pending[due])
         assert pending
         if terminal:
-            env.vfs_registry.agent_state()[0, env.meter_name_to_index["health"]] = 0.001
+            env.vfs_registry.agent_state()[0, env.vfs_registry.agent_state_columns["health"]] = 0.001
         initialized.append((active, due, pending))
         return env._get_observations()  # Final genuine reading BEFORE reset record/private snapshot.
 

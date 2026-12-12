@@ -8,6 +8,7 @@ from typing import Any
 
 import msgpack
 import pytest
+import yaml
 
 import townlet.universe.compiled as compiled_module
 from townlet.universe.compiled import CompiledUniverse
@@ -94,29 +95,6 @@ def test_load_rejects_token_rank_tampering_against_persisted_grid2d_substrate(
     _rehash_primary_token_artifact(payload)
 
     with pytest.raises(ValueError, match=r"position_rank.*substrate"):
-        CompiledUniverse.from_dict(payload)
-
-
-@pytest.mark.parametrize("mutation", ["reference", "order", "context", "capacity"])
-def test_load_rejects_meter_binding_tampering_even_with_recomputed_hashes(
-    compiled_token_payload: dict[str, Any],
-    mutation: str,
-) -> None:
-    payload = deepcopy(compiled_token_payload)
-    bindings = _token_type(_level(payload)["token_spec"], "meter")["slot_bindings"]
-    if mutation == "reference":
-        bindings[0]["filler_ref"] = "ghost-meter"
-    elif mutation == "order":
-        bindings[0]["filler_ref"], bindings[1]["filler_ref"] = bindings[1]["filler_ref"], bindings[0]["filler_ref"]
-    elif mutation == "context":
-        contexts = _token_type(_level(payload)["token_spec"], "meter")["slot_context_payloads"]
-        current = contexts[0][0]
-        contexts[0][0] = 0.25 if current != 0.25 else 0.5
-    else:
-        _remove_last_non_effect_slot(_token_type(_level(payload)["token_spec"], "meter"))
-    _rehash_primary_token_artifact(payload)
-
-    with pytest.raises(ValueError, match=r"meter.*slot (?:bindings|context)"):
         CompiledUniverse.from_dict(payload)
 
 
@@ -552,14 +530,29 @@ def test_load_rechecks_token_set_indistinguishability(tmp_path: Path) -> None:
 
     public = _variable("first")
     public.update(exposed_to=["agent"], normalization={"kind": "minmax", "min": 0.0, "max": 10.0, "clip": True})
-    payload = _compile(_pack(tmp_path, [public, {**public, "id": "second"}])).to_dict()
+    pack = _pack(tmp_path, [public, {**public, "id": "second"}])
+    # The pack's meters are exposed variables too, and some are declared identical: give each its own
+    # initial value so the only twins the recheck can find are the two declared here.
+    state = pack / "concepts" / "state.yml"  # where the borrowed _pack writes the catalog
+    variables = yaml.safe_load(state.read_text())
+    meters = [d for d in variables["variables"]["declarations"] if d["scope"] == "agent" and d.get("bounds") is not None]
+    for index, meter in enumerate(meters):
+        low, high = meter["bounds"]
+        meter["initial_value"] = low + (high - low) * (0.9 - 0.1 * index)
+    state.write_text(yaml.safe_dump(variables, sort_keys=False))
+    payload = _compile(pack).to_dict()
     assert _level(payload)["brain"]["encoder"]["type"] == "flat_mlp"
 
-    brain = token_brain(embed_dim=16, head_width=32, aggregator={"type": "mean"}, row_encoder=None)
+    # A binding brain: a linear row encoder under mean compiles always-present twins (it reads sums only).
+    brain = token_brain(
+        embed_dim=16, head_width=32, aggregator={"type": "mean"}, row_encoder={"mode": "interaction_mlp", "hidden_width": 8}
+    )
     for key in ("brain_hash", "pack_brain_hash", "authored_brain_hash"):
         payload[key] = identity(brain)
     payload["pack_brain"] = _level(payload)["brain"] = brain.model_dump(mode="json")
     _level(payload)["brain_hash"] = payload["brain_hash"]
 
-    with pytest.raises(ValueError, match=r"token_spec.*cannot be rebuilt:[\s\S]*TOKEN-IDENTITY"):
+    with pytest.raises(
+        ValueError, match=r"token_spec.*cannot be rebuilt:[\s\S]*TOKEN-IDENTITY[\s\S]*Variable 'first' and Variable 'second'"
+    ):
         CompiledUniverse.from_dict(payload)

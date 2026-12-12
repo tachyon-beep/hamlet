@@ -1,0 +1,10 @@
+stratum:
+  substrate:
+    type: grid
+
+    grid:
+      topology: square
+      distance_metric: manhattan
+      diagonals: false
+
+  temporal_support: disabled

@@ -85,7 +85,7 @@ def _interact_once(universe: CompiledUniverse) -> tuple[torch.Tensor, dict[str, 
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=tuple(f"w{i}" for i in range(len(destinations))))
     walk_to_affordances(env, step, destinations)
     step(torch.full((len(destinations),), env.action_ids["INTERACT"], dtype=torch.long))
-    return env.vfs_registry.agent_state().clone(), dict(env.meter_name_to_index)
+    return env.vfs_registry.agent_state().clone(), dict(env.vfs_registry.agent_state_columns)
 
 
 def test_each_affordance_command_reads_its_own_row(tmp_path: Path) -> None:

@@ -154,8 +154,9 @@ items on the ground is refused. The rest of the arena (`max_items_per_agent × a
 is for carried items. Each world draws its item randomness (random placement, `random` spawn
 positions, poisson and normal schedules) from its own stream. Each stream is keyed by the explicit training seed, stable world ID and that world’s
 episode sequence. Reordering lanes or adding a spectator preserves the placement of an existing
-world given the same declarations, local inputs and item draws. When an item despawns its live item-scoped effects and their delayed work
-are discarded with it (no hook runs: the item's state row is gone). A carried item's position,
+world given the same declarations, local inputs and item draws. When an item despawns its live item-scoped effects, their delayed work and the
+item's own pending `delay` blocks are discarded with it (no hook runs: the item's state row is
+gone; see [delayed work](effects.md#delayed-work)). A carried item's position,
 for `spawn_item position: self` as for its observation token, is its holder's.
 
 ### 2. Items Appearance (Level-Specific)
@@ -613,6 +614,7 @@ Items use VFS profiles to store persistent state. Each item instance has a uniqu
 # doc-guard: skip
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: [durable]
   declarations:
   - id: durability

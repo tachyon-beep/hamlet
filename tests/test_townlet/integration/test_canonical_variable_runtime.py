@@ -9,6 +9,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import terminal_pay_terms
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, controlled_action_schedule
@@ -26,6 +27,7 @@ def _pack(tmp_path: Path, declarations: list[dict]) -> Path:
     payload = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": ["default_item"],
             "declarations": declarations,
         }
@@ -85,6 +87,7 @@ def test_declared_mutation_and_named_reward_consume_the_same_state(tmp_path: Pat
     drive_path = pack / "levels" / LEVEL / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())
     drive["drive"]["extrinsic"] = [{"id": "score", "kind": "step", "when": "true", "value": "0.0 + 0.5 * score"}]
+    drive["drive"]["extrinsic"] += terminal_pay_terms(pack / "levels" / LEVEL)
     drive["drive"]["shaping"] = []
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     universe = _compile(pack)

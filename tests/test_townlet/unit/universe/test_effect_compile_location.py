@@ -47,6 +47,7 @@ def test_catalog_compile_error_carries_the_effect_id() -> None:
 
     config = EffectsConfig(
         version="1.0",
+        traits={},
         max_active_effects={"global": 1, "agent": 1, "item": 1, "affordance": 1},
         effect_definitions=[_effect("agent", BARE_INCREMENT), _effect("global", OLD_SPELLING)],
     )

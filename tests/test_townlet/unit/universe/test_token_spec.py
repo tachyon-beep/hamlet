@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,24 +22,22 @@ from tests.test_townlet.helpers.manual_episode import create_world_environment, 
 from tests.test_townlet.helpers.token_widths import fixed_width_for
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
-from townlet.effects.affordance_identity import AffordanceMeterWrite
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import (
     _VARIABLE_TYPE_DTYPE,
-    AFFORDANCE_EFFECT_ENTRY_WIDTH,
-    AFFORDANCE_EFFECT_MAGNITUDE_OFFSET,
-    AFFORDANCE_EFFECT_METER_OFFSET,
+    AFFORDANCE_DURATION_FEATURES,
     AFFORDANCE_SIGNATURE_WIDTH,
+    BOUNDS_FEATURES,
+    DESCRIPTOR_BLOCK_FEATURES,
     DESCRIPTOR_BLOCK_WIDTH,
     DTYPE_FLAG_WIDTH,
     DTYPE_VOCABULARY,
     EFFECT_STATIC_FEATURES,
-    EFFECT_SUMMARY_K,
+    ENCODING_VERSION,
     LIFETIME_ONE_HOT_WIDTH,
     LIFETIME_VOCABULARY,
     MAX_POSITION_RANK,
     MEAN_CENSUS_ADVISORY,
-    METER_SIGNATURE_WIDTH,
     NORMALIZATION_KIND_ONE_HOT_WIDTH,
     NORMALIZATION_PARAM_SLOTS,
     NORMALIZATION_PARAM_VECTOR_WIDTH,
@@ -53,31 +52,28 @@ from townlet.universe.dto.token_spec import (
     VARIABLE_TYPE_VOCABULARY,
     EffectDeclaration,
     ExposedVariable,
-    MeterDeclaration,
     SlotBinding,
     TokenContext,
     TokenIdentity,
     TokenSpec,
-    TokenSpecRefusalError,
     TokenSubject,
     TokenTypeSchema,
     affordance_capacity,
     agent_capacity,
-    check_indistinguishability,
+    bounds_vector,
     describe_variable,
     effect_capacity,
     effect_static_payload,
-    effect_summary,
+    encode_bound,
     item_capacity,
     mean_census_advisory,
-    meter_capacity,
-    meter_signature,
     normalize_declared_scalar,
     require_exposure_normalization,
     require_position_rank,
     saturate,
     self_capacity,
     static_payload_signature,
+    twin_groups,
     value_block_width_used,
     variable_element_bindings,
     variable_element_capacity,
@@ -87,6 +83,8 @@ from townlet.vfs.schema import NormalizationSpec, VariableDef, VariableScope
 from townlet.vfs.semantic_type import SemanticType
 
 # --------------------------------------------------------------------------- fixtures
+
+_BOUNDS_START = DESCRIPTOR_BLOCK_FEATURES.index(BOUNDS_FEATURES[0])
 
 
 def _minmax(lo: float = 0.0, hi: float = 1.0, clip: bool = True) -> NormalizationSpec:
@@ -104,6 +102,7 @@ def _var(
     default: object = 0.0,
     shape: tuple[int, ...] = (),
     owner_slot: int | None = None,
+    bounds: tuple[float, float] | None = None,
 ) -> ExposedVariable:
     return ExposedVariable(
         id=var_id,
@@ -114,6 +113,7 @@ def _var(
         default=default,
         shape=shape,
         normalization=normalization if normalization is not None else _minmax(),
+        bounds=bounds,
         owner_slot=owner_slot,
     )
 
@@ -124,22 +124,6 @@ def _subject(var_id: str) -> TokenSubject:
 
 def _identity(var: ExposedVariable) -> TokenIdentity:
     return TokenIdentity(var.subject, ("variable", *static_payload_signature(var, owner_capacity=None)))
-
-
-def _meter(name: str = "energy", initial: float = 1.0, lo: float = 0.0, hi: float = 1.0) -> MeterDeclaration:
-    return MeterDeclaration(
-        name=name,
-        normalization=NormalizationSpec(kind="minmax", min=lo, max=hi, clip=True),
-        initial=initial,
-        min=lo,
-        max=hi,
-        lethal_min=True,
-        lethal_max=False,
-        passive_depletion=0.01,
-        move_depletion=0.02,
-        interact_depletion=0.05,
-        natural_recovery=0.0,
-    )
 
 
 def _static_bindings(n: int, prefix: str, *, signature_width: int | None = None) -> tuple[SlotBinding, ...]:
@@ -161,11 +145,12 @@ def build_token_type(type_name: str, bindings: tuple[SlotBinding, ...]) -> Token
     )
 
 
-def _token_spec(types: tuple[TokenTypeSchema, ...], *, encoding_version: str = "token-1.1") -> TokenSpec:
+def _token_spec(types: tuple[TokenTypeSchema, ...], *, encoding_version: str = ENCODING_VERSION) -> TokenSpec:
     return TokenSpec(
         types=types,
         position_rank=2,
         transport_version=TOKEN_TRANSPORT_VERSION,
+        traits={},
         encoding_version=encoding_version,
     )
 
@@ -192,24 +177,12 @@ def _l0_0_reset_observation() -> _LevelObservation:
     return _LevelObservation(spec=level.token_spec, tensor=observation, deployed_affordance_slots=deployed)
 
 
-def _write(meter_name: str, form: int, delta: float | None) -> AffordanceMeterWrite:
-    return AffordanceMeterWrite(
-        meter_name=meter_name,
-        form=form,  # type: ignore[arg-type]
-        delta=delta,
-        stage="on_start",
-        source="interaction",
-        target="target",
-        spawned_effect=None,
-    )
-
-
 # --------------------------------------------------------------------------- roster
 
 
 class TestRoster:
     def test_roster_order_is_stable_and_seven_live(self):
-        assert TOKEN_TYPE_ROSTER == ("self", "meter", "affordance", "agent", "item", "effect", "variable_element")
+        assert TOKEN_TYPE_ROSTER == ("self", "affordance", "agent", "item", "effect", "variable_element", "structure")
         assert set(PAYLOAD_SCHEMAS) == set(TOKEN_TYPE_ROSTER)
 
     def test_reserved_names_are_three_and_disjoint(self):
@@ -242,7 +215,6 @@ class TestRoster:
     def test_engine_constants(self):
         assert MAX_POSITION_RANK == 8
         assert VALUE_BLOCK_WIDTH == 2
-        assert EFFECT_SUMMARY_K == 5
         assert MEAN_CENSUS_ADVISORY == 64
 
 
@@ -280,9 +252,10 @@ class TestDescriptorBlock:
             describe_variable(var, element_index=0, owner_capacity=None)
 
     def test_descriptor_block_width_is_pinned(self):
-        # Single pin so drift is loud: 4 (scope) + 2 (semantic) + 9 + 5 + 3 + 3 + 1 (initial) + 1 (log count) + 2.
-        # The scope one-hot fell 7 -> 4 when pair/message/agent_private were deleted (VFS WP15).
-        assert DESCRIPTOR_BLOCK_WIDTH == 30
+        # Single pin so drift is loud: 4 (scope) + 2 (semantic) + 9 + 5 + 4 (bounds) + 3 + 3 + 1 (initial)
+        # + 1 (log count) + 2. The scope one-hot fell 7 -> 4 when pair/message/agent_private were
+        # deleted; the four bounds lanes joined when meters became bounded variables.
+        assert DESCRIPTOR_BLOCK_WIDTH == 34
         assert len(PAYLOAD_SCHEMAS["variable_element"]) == (MAX_POSITION_RANK + 1) + (VALUE_BLOCK_WIDTH + 1) + DESCRIPTOR_BLOCK_WIDTH
 
     def test_describe_variable_has_descriptor_width_and_marks_declaration(self):
@@ -375,57 +348,84 @@ class TestWidthRules:
 
 class TestIndistinguishability:
     def test_identical_signatures_refuse_naming_both_with_code_and_pair(self):
+        from townlet.universe.compilers.observation import _twin_refusal
+
         a = _var("world_temp", default=0.3)
         b = _var("season_clock", default=0.3)
-        with pytest.raises(TokenSpecRefusalError, match="world_temp.*season_clock.*permutation-invariant") as excinfo:
-            check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
-        refusal = excinfo.value
+        ((first, second),) = twin_groups([_identity(a), _identity(b)])
+        refusal = _twin_refusal(first, second, sums_only=False)
+        assert re.search("world_temp.*season_clock.*reads tokens as a set", str(refusal))
         assert refusal.code == "TOKEN-IDENTITY"
         assert refusal.subject == TokenSubject("variable", "season_clock", None)
         assert refusal.related == TokenSubject("variable", "world_temp", None)
         # The message names what the descriptor carries and never prescribes a behavioural change.
         message = str(refusal)
-        assert "scope, semantic type, normalization kind and bounds" in message
-        assert "Add a distinguishing" not in message and "initial value." not in message
+        assert "(scope, semantic type, normalization, bounds, dtype, lifetime, initial value, shape)" in message
+        assert "Add a distinguishing" not in message
+        assert "Do not change a declared parameter to make them differ" in message
 
     def test_one_distinguishing_parameter_passes(self):
         a = _var("world_temp", default=0.3)
         b = _var("season_clock", default=0.3, lifetime="tick")
-        check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
+        assert twin_groups([_identity(a), _identity(b)]) == ()
         c = _var("season_clock", default=0.3, semantic_type="temporal")
-        check_indistinguishability([_identity(a), _identity(c)], learned_binds=True)
+        assert twin_groups([_identity(a), _identity(c)]) == ()
         d = _var("season_clock", default=0.3, normalization=_minmax(0.0, 24.0))
-        check_indistinguishability([_identity(a), _identity(d)], learned_binds=True)
+        assert twin_groups([_identity(a), _identity(d)]) == ()
 
     def test_different_declared_initial_distinguishes(self):
         a = _var("world_temp", default=0.3)
         b = _var("season_clock", default=0.7)
-        check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
+        assert twin_groups([_identity(a), _identity(b)]) == ()
         assert static_payload_signature(a, owner_capacity=None) != static_payload_signature(b, owner_capacity=None)
+
+    def test_declared_bounds_alone_distinguish(self):
+        """Prediction: two variables equal in every declared parameter except their bounds have
+        different identities, also for neighbouring large bounds (signed log1p keeps 10001 and
+        10002 apart in float32, where plain saturation merges them)."""
+        for low, high in (((0.0, 1.0), (0.0, 2.0)), ((0.0, 10001.0), (0.0, 10002.0)), ((-10001.0, 0.0), (-10002.0, 0.0))):
+            a = _var("left", bounds=low)
+            b = _var("right", bounds=high)
+            assert twin_groups([_identity(a), _identity(b)]) == ()
+            assert static_payload_signature(a, owner_capacity=None) != static_payload_signature(b, owner_capacity=None)
+        same_a = _var("left", bounds=(0.0, 10000.0))
+        same_b = _var("right", bounds=(0.0, 10000.0))
+        assert len(twin_groups([_identity(same_a), _identity(same_b)])) == 1
 
     def test_scope_is_part_of_coordinate_space(self):
         a = _var("x", scope="global")
         b = _var("y", scope="agent")
-        check_indistinguishability([_identity(a), _identity(b)], learned_binds=True)
+        assert twin_groups([_identity(a), _identity(b)]) == ()
 
     def test_identities_of_different_kinds_never_collide(self):
         # The kind leads the signature: an affordance and an effect cannot alias a variable.
         shared = ("payload", 1.0, 0.0)
-        check_indistinguishability(
-            [
-                TokenIdentity(TokenSubject("affordance", "BED", None), ("affordance", *shared)),
-                TokenIdentity(TokenSubject("effect", "rest", None), ("effect", *shared)),
-            ],
-            learned_binds=True,
+        assert (
+            twin_groups(
+                [
+                    TokenIdentity(TokenSubject("affordance", "BED", None), ("affordance", *shared)),
+                    TokenIdentity(TokenSubject("effect", "rest", None), ("effect", *shared)),
+                ]
+            )
+            == ()
         )
 
     def test_item_variable_subject_is_profile_qualified(self):
         var = _var("medical.durability", scope="item")
         qualified = ExposedVariable(
-            var.id, var.scope, var.semantic_type, var.type, var.lifetime, var.default, var.shape, var.normalization, profile="medical"
+            var.id,
+            var.scope,
+            var.semantic_type,
+            var.type,
+            var.lifetime,
+            var.default,
+            var.shape,
+            var.normalization,
+            var.bounds,
+            profile="medical",
         )
         assert qualified.subject == TokenSubject("variable", "durability", "medical")
-        assert qualified.subject.display == "Item variable 'medical.durability'"
+        assert qualified.subject.display == "Item variable 'medical:durability'"
         with pytest.raises(ValueError, match="qualified by its profile"):
             ExposedVariable(
                 "durability",
@@ -436,6 +436,7 @@ class TestIndistinguishability:
                 var.default,
                 var.shape,
                 var.normalization,
+                var.bounds,
                 profile="medical",
             )
 
@@ -444,9 +445,8 @@ class TestIndistinguishability:
 
 
 class TestCapacity:
-    def test_self_and_meter(self):
+    def test_self(self):
         assert self_capacity() == 1
-        assert meter_capacity([_meter("energy"), _meter("health")]) == 2
 
     def test_affordance_from_metadata_count(self):
         assert affordance_capacity(affordance_count=14) == 14
@@ -535,179 +535,40 @@ class TestPositionRank:
 
 class TestPayloadSchemas:
     def test_affordance_payload_layout(self):
+        """The affordance payload is its interaction type, its duration and its position: what it
+        does to variables is the rules' business, so no write summary rides on the token."""
         features = PAYLOAD_SCHEMAS["affordance"]
         n_interaction = len(get_args(InteractionType))
         assert n_interaction >= 1  # size derives from the enum; the layout below is the contract
         assert [f for f in features if f.startswith("interaction_type_")] == [f"interaction_type_{t}" for t in get_args(InteractionType)]
-        assert "duration_applicable" in features
-        assert "duration_ticks" in features
+        assert features[n_interaction : n_interaction + 2] == AFFORDANCE_DURATION_FEATURES == ("duration_applicable", "duration_ticks")
         assert sum(f.startswith("position_") for f in features) == MAX_POSITION_RANK + 1
         assert sum(f.startswith("egocentric_") for f in features) == MAX_POSITION_RANK
-        assert sum(f.startswith("effect_") for f in features) == EFFECT_SUMMARY_K * AFFORDANCE_EFFECT_ENTRY_WIDTH + 1
-        assert features[-1] == "effect_count"
-        assert (
-            len(features)
-            == n_interaction + 2 + 24 + (MAX_POSITION_RANK + 1) + MAX_POSITION_RANK + EFFECT_SUMMARY_K * AFFORDANCE_EFFECT_ENTRY_WIDTH + 1
+        assert not any(f.startswith("effect_") for f in features)
+        assert len(features) == n_interaction + 2 + (MAX_POSITION_RANK + 1) + MAX_POSITION_RANK
+
+    def test_structure_payload_is_position_and_egocentric_delta(self):
+        assert PAYLOAD_SCHEMAS["structure"] == tuple(f"position_{i}" for i in range(MAX_POSITION_RANK)) + ("position_rank",) + tuple(
+            f"egocentric_{i}" for i in range(MAX_POSITION_RANK)
         )
 
-    def test_meter_payload_carries_value_block_and_signature(self):
-        features = PAYLOAD_SCHEMAS["meter"]
-        assert len(features) == (VALUE_BLOCK_WIDTH + 1) + METER_SIGNATURE_WIDTH
-        sig = meter_signature(_meter("energy", initial=0.5, lo=0.0, hi=1.0))
-        assert len(sig) == METER_SIGNATURE_WIDTH
-        assert sig[0] == pytest.approx(0.5)
+    def test_variable_element_payload_carries_the_bounds_lanes(self):
+        features = PAYLOAD_SCHEMAS["variable_element"]
+        start = features.index(BOUNDS_FEATURES[0])
+        assert features[start : start + len(BOUNDS_FEATURES)] == BOUNDS_FEATURES
 
-    def test_meter_signature_identifies_the_declared_normalization(self):
-        linear = _meter("linear", initial=0.5)
-        binary = MeterDeclaration(**{**linear.__dict__, "name": "binary", "normalization": NormalizationSpec(kind="binary", threshold=0.5)})
-        assert meter_signature(linear) != meter_signature(binary)
+    def test_unbounded_variable_reads_absent_flags_and_zero_bounds(self):
+        assert bounds_vector(None) == (0.0, 0.0, 1.0, 1.0)
+        block = describe_variable(_var("free", normalization=_minmax(0.0, 10.0)), element_index=0, owner_capacity=None)
+        assert block[_BOUNDS_START : _BOUNDS_START + 4] == (0.0, 0.0, 1.0, 1.0)
 
-    def test_meter_signature_is_bounded_and_scale_free(self):
-        money = MeterDeclaration(
-            name="money",
-            normalization=NormalizationSpec(kind="minmax", min=0.0, max=999999.0, clip=True),
-            initial=0.0,
-            min=0.0,
-            max=999999.0,
-            lethal_min=False,
-            lethal_max=False,
-            passive_depletion=100.0,
-            move_depletion=0.0,
-            interact_depletion=0.0,
-            natural_recovery=5000.0,
-        )
-        sig = meter_signature(money)
-        assert all(0.0 <= f <= 1.0 for f in sig)
-        # Same meter declared in other units → the scale-free behavioral portion is
-        # unchanged. Absolute range/normalization bounds deliberately carry unit identity.
-        scaled = MeterDeclaration(
-            name="money_k",
-            normalization=NormalizationSpec(kind="minmax", min=0.0, max=999.999, clip=True),
-            initial=0.0,
-            min=0.0,
-            max=999.999,
-            lethal_min=False,
-            lethal_max=False,
-            passive_depletion=0.1,
-            move_depletion=0.0,
-            interact_depletion=0.0,
-            natural_recovery=5.0,
-        )
-        scaled_sig = meter_signature(scaled)
-        assert scaled_sig[:7] == pytest.approx(sig[:7])
-        assert scaled_sig[7] != sig[7]  # declared range
-        assert scaled_sig[8:12] == sig[8:12]  # normalization-kind one-hot
-        assert scaled_sig[12] == sig[12]  # min = 0 in both declarations
-        assert scaled_sig[13] != sig[13]  # absolute normalization max
-        assert scaled_sig[14] == sig[14] == 0.0  # no separate scale parameter on minmax
-
-    def test_effect_summary_ranks_by_target_relative_magnitude(self):
-        meters = {
-            "energy": _meter("energy", lo=0.0, hi=1.0),
-            "money": MeterDeclaration(
-                name="money",
-                normalization=NormalizationSpec(kind="minmax", min=0.0, max=1000.0, clip=True),
-                initial=0.0,
-                min=0.0,
-                max=1000.0,
-                lethal_min=False,
-                lethal_max=False,
-                passive_depletion=0.0,
-                move_depletion=0.0,
-                interact_depletion=0.0,
-                natural_recovery=0.0,
-            ),
-        }
-        # +800 on a 0–1000 meter (0.8 of range) outranks +0.3 on a 0–1 meter, despite the ranges.
-        block = effect_summary(
-            (
-                _write("energy", 1, 0.3),
-                _write("money", 1, 800.0),
-            ),
-            meters,
-        )
-        entry = AFFORDANCE_EFFECT_ENTRY_WIDTH
-        first, second = block[:entry], block[entry : 2 * entry]
-        assert (first[0], first[AFFORDANCE_EFFECT_MAGNITUDE_OFFSET], first[AFFORDANCE_EFFECT_MAGNITUDE_OFFSET + 1]) == (
-            1.0,
-            pytest.approx(0.8),
-            1.0,
-        )
-        assert (second[0], second[AFFORDANCE_EFFECT_MAGNITUDE_OFFSET], second[AFFORDANCE_EFFECT_MAGNITUDE_OFFSET + 1]) == (
-            1.0,
-            pytest.approx(0.3),
-            1.0,
-        )
-        assert first[AFFORDANCE_EFFECT_METER_OFFSET:] == pytest.approx(meter_signature(meters["money"]))
-        # Absent entries are zero-marked; every feature stays bounded.
-        assert block[2 * entry :] == (0.0,) * ((EFFECT_SUMMARY_K - 2) * entry)
-        assert all(-1.0 <= f <= 1.0 for f in block)
-
-    @pytest.mark.parametrize("delta", (float("nan"), float("inf"), float("-inf")))
-    def test_effect_summary_rejects_non_finite_declared_deltas(self, delta: float):
-        with pytest.raises(ValueError, match="finite"):
-            effect_summary(
-                (_write("energy", 1, delta),),
-                {"energy": _meter("energy", lo=0.0, hi=1.0)},
-            )
-
-    def test_effect_summary_ranks_only_unknown_magnitudes_first_then_all_known_by_magnitude(self):
-        meters = {"energy": _meter("energy"), "mood": _meter("mood")}
-        block = effect_summary(
-            (
-                _write("energy", -1, 0.1),
-                _write("mood", -1, None),
-                _write("energy", 1, 0.9),
-            ),
-            meters,
-        )
-        entry = AFFORDANCE_EFFECT_ENTRY_WIDTH
-
-        def values(index: int) -> tuple[float, float, float]:
-            start = index * entry
-            return (
-                block[start],
-                block[start + AFFORDANCE_EFFECT_MAGNITUDE_OFFSET],
-                block[start + AFFORDANCE_EFFECT_MAGNITUDE_OFFSET + 1],
-            )
-
-        assert values(0) == (-1.0, 0.0, 0.0)
-        assert values(1) == (1.0, pytest.approx(0.9), 1.0)
-        assert values(2) == (-1.0, pytest.approx(0.1), 1.0)
-
-    def test_effect_summary_keeps_unknown_magnitudes_then_ranks_all_known_writes(self):
-        meters = {"energy": _meter("energy")}
-        block = effect_summary(
-            (
-                _write("energy", -1, None),
-                _write("energy", 1, 0.9),
-                _write("energy", 1, 0.8),
-                _write("energy", 1, 0.7),
-                _write("energy", 1, 0.6),
-            ),
-            meters,
-        )
-        entry = AFFORDANCE_EFFECT_ENTRY_WIDTH
-
-        def values(index: int) -> tuple[float, float, float]:
-            start = index * entry
-            return (
-                block[start],
-                block[start + AFFORDANCE_EFFECT_MAGNITUDE_OFFSET],
-                block[start + AFFORDANCE_EFFECT_MAGNITUDE_OFFSET + 1],
-            )
-
-        assert values(0) == (-1.0, 0.0, 0.0)
-        assert values(1) == (1.0, pytest.approx(0.9), 1.0)
-        assert values(2) == (1.0, pytest.approx(0.8), 1.0)
-        assert values(3) == (1.0, pytest.approx(0.7), 1.0)
-        assert values(4) == (1.0, pytest.approx(0.6), 1.0)
-
-    def test_effect_summary_refuses_more_than_fixed_k_reachable_writes(self):
-        writes = tuple(_write("energy", 1, float(index)) for index in range(6))
-
-        with pytest.raises(ValueError, match=rf"EFFECT_SUMMARY_K|at most {EFFECT_SUMMARY_K}|{EFFECT_SUMMARY_K}.*writes"):
-            effect_summary(writes, {"energy": _meter("energy")})
+    def test_bounded_variable_reads_signed_log_bounds(self):
+        block = describe_variable(_var("money", bounds=(-5.0, 10000.0)), element_index=0, owner_capacity=None)
+        low, high, low_absent, high_absent = block[_BOUNDS_START : _BOUNDS_START + 4]
+        assert (low_absent, high_absent) == (0.0, 0.0)
+        assert low == pytest.approx(encode_bound(-5.0)) and low < 0.0
+        assert high == pytest.approx(encode_bound(10000.0)) and 0.0 < high < 1.0
+        assert bounds_vector((0.0, 10001.0)) != bounds_vector((0.0, 10002.0))
 
     def test_effect_payload_carries_declared_duration_and_reapply_policy(self):
         features = PAYLOAD_SCHEMAS["effect"]
@@ -745,7 +606,6 @@ class TestTokenSpecArtifact:
         return _token_spec(
             (
                 build_token_type("self", _static_bindings(1, "self")),
-                build_token_type("meter", _static_bindings(8, "meter", signature_width=METER_SIGNATURE_WIDTH)),
                 build_token_type(
                     "affordance",
                     _static_bindings(14, "aff", signature_width=AFFORDANCE_SIGNATURE_WIDTH),
@@ -754,6 +614,7 @@ class TestTokenSpecArtifact:
                 build_token_type("item", _dynamic_bindings(2, "item")),
                 build_token_type("effect", ()),
                 build_token_type("variable_element", ()),
+                build_token_type("structure", _static_bindings(3, "structure")),
             )
         )
 
@@ -763,7 +624,7 @@ class TestTokenSpecArtifact:
         assert spec.total_dims == sum(
             compact.get_type(t.type_name).capacity * compact.get_type(t.type_name).compact_row_width for t in spec.types
         )
-        assert spec.total_dims == 1 * 5 + 8 * 3 + 14 * 5 + 2 * 8 == 115
+        assert spec.total_dims == 1 * 5 + 14 * 5 + 2 * 8 + 3 * 3 == 100
         assert spec.fixed_total_dims == sum(t.capacity * t.fixed_row_width for t in spec.types) == fixed_width_for(spec.census)
 
     def test_width_names_are_explicit_and_compact_layout_is_per_type(self):
@@ -785,7 +646,7 @@ class TestTokenSpecArtifact:
 
     def test_census_counts(self):
         spec = self._spec()
-        assert spec.census == {"self": 1, "meter": 8, "affordance": 14, "agent": 0, "item": 2, "effect": 0, "variable_element": 0}
+        assert spec.census == {"self": 1, "affordance": 14, "agent": 0, "item": 2, "effect": 0, "variable_element": 0, "structure": 3}
 
     def test_row_layout_presence_leads_each_row(self):
         spec = self._spec()
@@ -836,7 +697,7 @@ class TestTokenSpecArtifact:
 
     def test_types_must_follow_roster_order(self):
         with pytest.raises(ValueError, match="roster order"):
-            _token_spec((build_token_type("meter", ()), build_token_type("self", _static_bindings(1, "s"))))
+            _token_spec((build_token_type("affordance", ()), build_token_type("self", _static_bindings(1, "s"))))
 
     def test_duplicate_type_refuses(self):
         with pytest.raises(ValueError, match="duplicate"):
@@ -845,18 +706,18 @@ class TestTokenSpecArtifact:
     def test_capacity_must_equal_bindings(self):
         with pytest.raises(ValueError, match="capacity"):
             TokenTypeSchema(
-                type_name="meter",
-                payload_features=PAYLOAD_SCHEMAS["meter"],
+                type_name="affordance",
+                payload_features=PAYLOAD_SCHEMAS["affordance"],
                 capacity=3,
-                slot_bindings=_static_bindings(2, "m", signature_width=METER_SIGNATURE_WIDTH),
-                slot_context_payloads=((0.0,) * len(PAYLOAD_SCHEMAS["meter"]),) * 2,
+                slot_bindings=_static_bindings(2, "a", signature_width=AFFORDANCE_SIGNATURE_WIDTH),
+                slot_context_payloads=((0.0,) * len(PAYLOAD_SCHEMAS["affordance"]),) * 2,
                 effect_catalog_contexts=(),
             )
 
     def test_payload_features_must_match_engine_schema(self):
         with pytest.raises(ValueError, match="payload schema"):
             TokenTypeSchema(
-                type_name="meter",
+                type_name="affordance",
                 payload_features=("wrong",),
                 capacity=0,
                 slot_bindings=(),
@@ -865,13 +726,13 @@ class TestTokenSpecArtifact:
             )
 
     def test_slot_binding_indices_are_dense_from_zero(self):
-        bad = (SlotBinding(slot_index=1, filler_kind="static", filler_ref="m:1", scope=None),)
+        bad = (SlotBinding(slot_index=1, filler_kind="static", filler_ref="a:1", scope=None),)
         with pytest.raises(ValueError, match="slot_index"):
-            build_token_type("meter", bad)
+            build_token_type("affordance", bad)
 
-    @pytest.mark.parametrize("type_name", ("self", "meter", "affordance", "agent", "item", "variable_element"))
+    @pytest.mark.parametrize("type_name", ("self", "affordance", "agent", "item", "variable_element", "structure"))
     def test_non_effect_slot_requires_one_complete_context(self, type_name: str):
-        filler_kind = "static" if type_name in {"self", "meter", "affordance", "variable_element"} else "dynamic"
+        filler_kind = "static" if type_name in {"self", "affordance", "variable_element", "structure"} else "dynamic"
         binding = SlotBinding(
             slot_index=0, filler_kind=filler_kind, filler_ref="decl", scope="global" if type_name == "variable_element" else None
         )
@@ -879,9 +740,9 @@ class TestTokenSpecArtifact:
         with pytest.raises(ValueError, match=rf"{type_name}.*slot context"):
             _build_token_type(type_name, (binding,), slot_context_payloads=(), effect_catalog_contexts=())
 
-    @pytest.mark.parametrize("type_name", ("self", "meter", "affordance", "agent", "item", "variable_element"))
+    @pytest.mark.parametrize("type_name", ("self", "affordance", "agent", "item", "variable_element", "structure"))
     def test_non_effect_slot_rejects_wrong_context_width(self, type_name: str):
-        filler_kind = "static" if type_name in {"self", "meter", "affordance", "variable_element"} else "dynamic"
+        filler_kind = "static" if type_name in {"self", "affordance", "variable_element", "structure"} else "dynamic"
         binding = SlotBinding(
             slot_index=0, filler_kind=filler_kind, filler_ref="decl", scope="global" if type_name == "variable_element" else None
         )
@@ -892,10 +753,10 @@ class TestTokenSpecArtifact:
     @pytest.mark.parametrize("non_finite", (float("nan"), float("inf"), float("-inf")))
     def test_context_payload_rejects_non_finite_features(self, non_finite: float):
         binding = SlotBinding(slot_index=0, filler_kind="static", filler_ref="decl", scope=None)
-        payload = (non_finite,) + (0.0,) * (len(PAYLOAD_SCHEMAS["meter"]) - 1)
+        payload = (non_finite,) + (0.0,) * (len(PAYLOAD_SCHEMAS["affordance"]) - 1)
 
-        with pytest.raises(ValueError, match=r"meter.*context payload.*finite"):
-            _build_token_type("meter", (binding,), slot_context_payloads=(payload,), effect_catalog_contexts=())
+        with pytest.raises(ValueError, match=r"affordance.*context payload.*finite"):
+            _build_token_type("affordance", (binding,), slot_context_payloads=(payload,), effect_catalog_contexts=())
 
     def test_effect_uses_named_catalog_contexts_only(self):
         binding = SlotBinding(slot_index=0, filler_kind="dynamic", filler_ref="effect:agent:0", scope=None)
@@ -912,7 +773,7 @@ class TestTokenSpecArtifact:
         assert schema.effect_catalog_contexts[0].context_ref == "effect:regen"
 
     def test_encoding_version(self):
-        assert self._spec().encoding_version == "token-1.1"
+        assert self._spec().encoding_version == ENCODING_VERSION == "token-2.0"
 
 
 # --------------------------------------------------------------------------- census advisory
@@ -987,7 +848,7 @@ class TestItemProfileExposureRefusals:
     def test_exposed_item_variable_without_agent_read_access_refuses(self):
         compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", "float")
         compiled_vfs_profiles.item_profiles["medical"].variables[0].readable_by = ["engine"]
-        with pytest.raises(ValueError, match=r"medical\.durability.*exposure requires read access"):
+        with pytest.raises(ValueError, match=r"medical:durability.*exposure requires read access"):
             variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1, affordance_bindings=())
 
     def test_exposed_item_variable_with_zero_item_capacity_refuses(self):
@@ -996,7 +857,7 @@ class TestItemProfileExposureRefusals:
         # items.yaml, or the item-count arithmetic sums to 0) — there is no item-arena
         # slot to bind it against.
         compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", "float")
-        with pytest.raises(ValueError, match=r"medical\.durability.*compiled `item` token capacity is 0"):
+        with pytest.raises(ValueError, match=r"medical:durability.*compiled `item` token capacity is 0"):
             variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=0, affordance_bindings=())
 
     @pytest.mark.parametrize("var_type", ["int", "vec2i", "vec3i"])
@@ -1004,5 +865,5 @@ class TestItemProfileExposureRefusals:
         # These types cannot be produced by canonical scalar-like item declarations.
         # Invalid internal products must refuse rather than acquire a compatibility landing.
         compiled_vfs_profiles = _compiled_item_profiles("medical", "durability", var_type)
-        with pytest.raises(ValueError, match=rf"medical\.durability.*'{var_type}'.*no token dtype landing yet"):
+        with pytest.raises(ValueError, match=rf"medical:durability.*'{var_type}'.*no token dtype landing yet"):
             variable_element_bindings(compiled_vfs_profiles, (), item_capacity_value=1, affordance_bindings=())

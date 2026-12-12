@@ -7,7 +7,7 @@ import torch
 import yaml
 from test_successor_producer import _write, _write_pack
 
-from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
+from tests.test_townlet.helpers.config_builder import append_rules, read_level_documents, set_meter_action_costs, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
@@ -86,35 +86,27 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                 }
             },
         )
-        bars_path = pack / "levels" / "L0" / "bars.yaml"
-        bars = yaml.safe_load(bars_path.read_text())
-        bars["bars"]["meters"][1]["depletion"]["move"] = 0.1
-        _write(bars_path, bars)
+        set_meter_action_costs(level, "health", move=0.1, interact=0.0)
     if terminal:
-        _write(
-            pack / "rules.yaml",
-            {
-                "rules": {
-                    "version": "1.0",
-                    "rules": [
+        append_rules(
+            pack,
+            [
+                {
+                    "id": "authored_early_death",
+                    "phase": "after_effects",
+                    "condition": "(agent_id < 2) and (tick >= 1)",
+                    "writes": [
                         {
-                            "id": "authored_early_death",
-                            "phase": "after_effects",
-                            "condition": "(agent_id < 2) and (tick >= 1)",
-                            "writes": [
-                                {
-                                    "variable_id": "energy",
-                                    "expression": "0.0",
-                                    "composition": "overwrite",
-                                    "condition": None,
-                                    "clamp": None,
-                                    "effect": None,
-                                }
-                            ],
+                            "variable_id": "energy",
+                            "expression": "0.0",
+                            "composition": "overwrite",
+                            "condition": None,
+                            "clamp": None,
+                            "effect": None,
                         }
                     ],
                 }
-            },
+            ],
         )
     universe = UniverseCompiler().compile(pack, primary_level="L0", use_cache=False)
     return start_vector_action_episode(universe, level="L0", worlds=("first", "second", "third", "fourth"))
@@ -170,7 +162,7 @@ def test_inactive_item_intent_freezes_world_and_live_actions_work(tmp_path: Path
     assert not rewards[:2].any()
     _assert_snapshot(env, slice(0, 2), frozen)
     if name in {"USE_SLOT_0", "POLISH", "TOUCH"}:
-        assert env.vfs_registry.agent_state()[2:, env.meter_name_to_index["money"]].tolist() == [1.0, 1.0]
+        assert env.vfs_registry.agent_state()[2:, env.vfs_registry.agent_state_columns["money"]].tolist() == [1.0, 1.0]
     if name == "GET":
         assert (env.item_inventory.slots[2:] != -1).all()
     if name == "DROP_SLOT_0":
@@ -212,14 +204,14 @@ def test_movement_and_velocity_freeze_after_eligible_final_action(tmp_path: Path
     assert env._velocity[:2].ne(0).any(dim=1).all()
     frozen = _snapshot(env, slice(0, 2))
     live_before = env.positions[2:].clone()
-    health_before = env.vfs_registry.agent_state()[:, env.meter_name_to_index["health"]].clone()
+    health_before = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["health"]].clone()
     following = _movement_names(env)
     if not inactive_move:
         following[:2] = ["WAIT", "WAIT"]
     _, _, _, info = _step(env, advance, following)
     assert not info["newly_terminal"].any()
     assert env.positions[2:].ne(live_before).any(dim=1).all()
-    torch.testing.assert_close(env.vfs_registry.agent_state()[2:, env.meter_name_to_index["health"]], health_before[2:] - 0.1)
+    torch.testing.assert_close(env.vfs_registry.agent_state()[2:, env.vfs_registry.agent_state_columns["health"]], health_before[2:] - 0.1)
     _assert_snapshot(env, slice(0, 2), frozen)
 
 
@@ -237,7 +229,7 @@ def test_terminal_causing_item_action_executes_once(tmp_path: Path, name: str) -
     elif name == "DROP_SLOT_0":
         assert (env.item_inventory.slots == -1).all()
     else:
-        assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["money"]].tolist() == [1.0] * 4
+        assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["money"]].tolist() == [1.0] * 4
     frozen = _snapshot(env, slice(0, 2))
     _step(env, advance, [action, action, "WAIT", "WAIT"])
     _assert_snapshot(env, slice(0, 2), frozen)

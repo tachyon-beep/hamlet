@@ -13,9 +13,12 @@ from pathlib import Path
 import yaml
 
 from tests.test_townlet._fixtures.brain_configs import token_brain
+from tests.test_townlet.helpers.config_builder import set_meter_tick_rates
 from tests.test_townlet.helpers.manual_episode import create_world_environment
+from tests.test_townlet.helpers.meter_variables import meter_columns, tick_drain
 from tests.test_townlet.unit.population.test_vectorized_population import _make_authored_population
 from townlet.agent.networks import TokenSetEncoder
+from townlet.demo.presentation import build_bar_roster
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.token_hashes import compute_token_layout_hash
@@ -44,6 +47,7 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
                 "name": name,
                 "description": description,
                 "when": "true",
+                "commands": [],
             }
         )
         existing.add(name)
@@ -57,11 +61,8 @@ def _build_two_level_pack(tmp_path: Path, config_pack_factory) -> Path:
     dest_level = pack_dir / "levels" / "L1_alt"
     shutil.copytree(src_level, dest_level)
 
-    # Change compiler-owned meter identity without changing its shape.
-    bars_path = dest_level / "bars.yaml"
-    bars_data = yaml.safe_load(bars_path.read_text())
-    bars_data["bars"]["meters"][0]["depletion"]["passive"] = 0.0125
-    bars_path.write_text(yaml.safe_dump(bars_data, sort_keys=False))
+    # Change the level's meter dynamics without changing its shape: energy's authored tick rule.
+    set_meter_tick_rates(dest_level, "energy", passive=0.0125, natural=0.0)
 
     # Enable an extra custom action (MEDITATE) in L1_alt.
     training_path = dest_level / "curriculum.yaml"
@@ -115,8 +116,8 @@ def test_level_action_metadata_respected(tmp_path, config_pack_factory, compile_
     assert base_mask_l1[0, meditate_id], "L1_alt should enable MEDITATE via level action metadata"
 
 
-def test_affordance_gate_program_uses_selected_level_order(tmp_path, config_pack_factory, compile_universe, cpu_device):
-    """Temporal gates must compile from the selected level, not the primary level."""
+def test_affordance_availability_uses_selected_level_order(tmp_path, config_pack_factory, compile_universe, cpu_device):
+    """Availability predicates bind from the selected level, not the primary level."""
 
     compiled = _compile_two_level_pack(tmp_path, config_pack_factory, compile_universe)
     level0 = compiled.get_level("L0_test")
@@ -127,10 +128,9 @@ def test_affordance_gate_program_uses_selected_level_order(tmp_path, config_pack
     assert level0_affordances != level1_affordances  # Sanity: order actually differs
 
     env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
-    gate_targets = [rule.target_affordance_id for rule in env.vtc_affordance_gate_program.rules]
-
     assert not hasattr(env, "action_mask_table")
-    assert gate_targets == level1_affordances
+    assert list(env.affordance_names) == level1_affordances
+    assert set(env._availability_predicates) <= set(level1_affordances)
 
 
 def test_selected_non_primary_level_carries_its_own_meter_runtime_declarations(
@@ -145,8 +145,11 @@ def test_selected_non_primary_level_carries_its_own_meter_runtime_declarations(
     env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
     assert primary.token_spec.total_dims == selected.token_spec.total_dims
-    assert primary.meter_declarations != selected.meter_declarations
-    assert env.level.meter_declarations is selected.meter_declarations
+    assert tick_drain(primary, "energy") == 0.01
+    assert tick_drain(selected, "energy") == 0.0125
+    assert primary.transition_schedule != selected.transition_schedule
+    assert env.level.transition_schedule is selected.transition_schedule
+    assert tick_drain(env.level, "energy") == 0.0125
 
 
 def test_reward_program_and_bar_indices_come_from_selected_non_primary_level(
@@ -159,8 +162,9 @@ def test_reward_program_and_bar_indices_come_from_selected_non_primary_level(
     selected = compiled.get_level("L1_alt")
     env = create_world_environment(compiled, level="L1_alt", worlds=("metadata-world",), device=cpu_device)
 
-    expected = {meter.name: meter.index for meter in selected.meter_metadata.meters}
-    assert env.meter_name_to_index == expected
+    expected = {row["name"]: row["index"] for row in build_bar_roster(compiled, "L1_alt")}
+    assert expected
+    assert meter_columns(env) == expected
     assert env._reward_calculator._runtime.program is selected.reward_program
     assert selected.reward_program.level == "L1_alt"
 

@@ -4,6 +4,7 @@ actions:
   - name: WAIT
     when: "true"
     description: Do nothing (pass turn)
+    commands: []
   - name: ADVANCE
     when: "true"
     description: Advance public state and engine-only reward state
@@ -24,5 +25,6 @@ actions:
       priority: 0
       clamp: null
       telemetry_label: advance_hidden_score
+    commands: []
   labels:
     preset: gaming

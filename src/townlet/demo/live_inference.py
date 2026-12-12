@@ -24,7 +24,7 @@ from townlet.curriculum.base import CurriculumManager
 from townlet.curriculum.factory import build_curriculum
 from townlet.demo.database import read_recording_roots, read_scoped_recordings
 from townlet.demo.evaluation_view import DecisionStream, EvaluationRunView, ServingCuriosity, configure_policy, resolve_evaluation_view
-from townlet.demo.presentation import build_meter_metadata, presentation_payload
+from townlet.demo.presentation import build_bar_roster, presentation_payload
 from townlet.demo.run_identity import read_training_run
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST, viewer_origins
 from townlet.device import process_device
@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 # Evaluation protocol identity is separate from checkpoint identity.
-LIVE_INFERENCE_SCHEMA_VERSION = "2.0.0"
+LIVE_INFERENCE_SCHEMA_VERSION = "4.0.0"
 _REWARD_CONTRIBUTORS = ("extrinsic", "intrinsic", "shaping")
 _REWARD_COMPONENTS = (*_REWARD_CONTRIBUTORS, "composition")
 
@@ -299,7 +299,8 @@ class LiveInferenceServer:
     def _build_observer_metadata(self) -> dict[str, Any]:
         """What a frontend needs to render the universe without knowing what the game is.
 
-        ``meters``: declared bounds, lethality and cascade edges per meter, in compiled order.
+        ``meters``: the bar roster, ``{name, index, bounds}`` per drawn variable
+        (:func:`~townlet.demo.presentation.build_bar_roster`).
         ``presentation``: the pack's opt-in ``presentation`` declaration as JSON, read from the
         compiled artifact, or ``None`` if the pack omits it. Both are static per
         universe and ride on ``connected``.
@@ -307,9 +308,15 @@ class LiveInferenceServer:
         if self.compiled_universe is None:
             return {"meters": [], "presentation": None}
         return {
-            "meters": build_meter_metadata(self.compiled_universe),
+            "meters": build_bar_roster(self.compiled_universe, self.compiled_universe.metadata.primary_level),
             "presentation": presentation_payload(self.compiled_universe.presentation),
         }
+
+    def _bar_values(self, env: ViewerWorld) -> dict[str, float]:
+        """World 0's value of each drawn variable, keyed by variable id, from the bar roster."""
+        assert self.compiled_universe is not None
+        state = env.vfs_registry.agent_state()[0].cpu().tolist()
+        return {row["name"]: float(state[row["index"]]) for row in build_bar_roster(self.compiled_universe, env.level_name)}
 
     def _affordance_icon(self, name: str) -> str | None:
         """The declared icon for an affordance, or ``None`` when the pack declares none."""
@@ -907,10 +914,8 @@ class LiveInferenceServer:
             {"name": name, "count": count} for name, count in sorted(self.affordance_interactions.items(), key=lambda x: x[1], reverse=True)
         ]
 
-        # Get final meter states for death certificate (dynamic from config)
-        final_meters = {}
-        for meter_name, idx in env.meter_name_to_index.items():
-            final_meters[meter_name] = float(env.vfs_registry.agent_state()[0, idx].item())
+        # The drawn variables' final values for the death certificate.
+        final_meters = self._bar_values(env)
 
         # Get agent age and progress toward the viewer's episode cap for death certificate
         agent_age = int(env.step_counts[0].item())
@@ -976,11 +981,7 @@ class LiveInferenceServer:
                 "config must explicitly enumerate all actions."
             )
 
-        # Get meters dynamically from environment configuration
-        # Use meter_name_to_index to support configs with varying meter sets
-        meters = {}
-        for meter_name, idx in self.env.meter_name_to_index.items():
-            meters[meter_name] = self.env.vfs_registry.agent_state()[0, idx].item()
+        meters = self._bar_values(self.env)
 
         # Convert Q-values to list for JSON serialization (enforce full action space)
         q_values_list = q_values.cpu().tolist()

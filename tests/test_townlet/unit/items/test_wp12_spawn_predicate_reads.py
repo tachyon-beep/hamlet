@@ -156,7 +156,6 @@ def test_compile_schema_and_runtime_context_cannot_drift(tmp_path):
     schema = SpawnPredicateReads.namespace(
         variables=VFSCompiler().build_runtime_variables(
             raw.variables,
-            meters=[meter.name for meter in raw.levels[LEVEL].bars.meters],
             affordances=[a.name for a in raw.levels[LEVEL].affordances.affordances],
             deployed=raw.levels[LEVEL].curriculum.curriculum.enabled_affordances,
         ),

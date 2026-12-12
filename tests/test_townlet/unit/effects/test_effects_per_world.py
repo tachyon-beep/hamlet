@@ -89,7 +89,7 @@ def _epistemic_pack(tmp_path: Path, *, declarations: list[dict], effects: list[d
     variables = _yaml(pack / "variables.yaml")
     variables["variables"]["declarations"] += declarations
     _write(pack / "variables.yaml", variables)
-    effects_payload: dict[str, Any] = {"version": "1.0", "effect_definitions": effects}
+    effects_payload: dict[str, Any] = {"version": "1.0", "traits": {}, "effect_definitions": effects}
     if effects:
         effects_payload["max_active_effects"] = budget
     _write(pack / "effects.yaml", {"effects": effects_payload})
@@ -491,7 +491,7 @@ def test_same_seed_is_the_same_run(items_universe) -> None:
 def test_a_bare_bar_write_from_an_item_effect_is_its_items_world_only(items_universe) -> None:
     env, step = _items_env(items_universe, num_agents=3)
     apple = next(iter(env.item_manager.worlds[0].active.values()))
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     before = env.vfs_registry.agent_state()[:, energy].clone()
     env.effect_manager.spawn_effect(
         "drain", apple.vfs_index, 1.0, env.global_tick, vfs_registry=env.vfs_registry, item_manager=env.item_manager

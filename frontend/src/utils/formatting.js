@@ -5,10 +5,10 @@
  *
  * Presentation is DECLARED, honest by default, and never inferred from a variable's name.
  * Nothing in this module takes a meter or affordance name to decide how a value
- * looks: every meter function is driven by the meter's declared metadata (`bounds`,
- * `lethal_min` / `lethal_max`, `cascades_to`, sent on the `connected` message) plus an
- * optional presentation entry from the pack's `presentation.yaml`. Absent a declaration, the
- * honest default renders the raw value against its declared range — no `%`, no `$`.
+ * looks: every meter function is driven by the meter's declared bounds (sent on the
+ * `connected` message) plus an optional presentation entry from the pack's `presentation`
+ * declaration. Absent a declaration, the honest default renders the raw value against its
+ * declared range — no `%`, no `$` — and no meter is ever critical.
  */
 
 /**
@@ -93,22 +93,77 @@ export function formatMeterValue(value, bounds, entry) {
   }
 }
 
-/** Fraction of the declared range within which a lethal bound counts as "critical". */
-const CRITICAL_BAND = 0.2
+/**
+ * How far a meter sits inside its declared critical thresholds, as a fraction of its declared
+ * range: negative once it is past one. `critical_below` / `critical_above` come from the
+ * pack's presentation entry; null on a side declares no cue there. Null when the meter has no
+ * entry or no threshold (it can never be critical).
+ * @param {number} value - Raw meter value
+ * @param {{min: number, max: number}} bounds - Declared bounds
+ * @param {{critical_below: number|null, critical_above: number|null}|null|undefined} entry
+ * @returns {number|null}
+ */
+export function criticalMargin(value, bounds, entry) {
+  if (!entry) return null
+  const range = bounds.max - bounds.min
+  if (!(range > 0)) return null
+  const margins = []
+  if (entry.critical_below !== null && entry.critical_below !== undefined) {
+    margins.push((value - entry.critical_below) / range)
+  }
+  if (entry.critical_above !== null && entry.critical_above !== undefined) {
+    margins.push((entry.critical_above - value) / range)
+  }
+  return margins.length ? Math.min(...margins) : null
+}
 
 /**
- * Whether a meter is critical: it has a lethal bound and the value is within 20% of the
- * declared range of that bound. A meter with no lethal bound is never critical.
+ * Whether a meter is critical: its value is past a declared threshold (below `critical_below`
+ * or above `critical_above`). A meter without a threshold is never critical.
  * @param {number} value - Raw meter value
- * @param {{bounds: {min:number,max:number}, lethal_min: boolean, lethal_max: boolean}|null|undefined} meta
+ * @param {{min: number, max: number}} bounds - Declared bounds
+ * @param {{critical_below: number|null, critical_above: number|null}|null|undefined} entry
  * @returns {boolean}
  */
-export function isMeterCritical(value, meta) {
-  if (!meta) return false
-  const fraction = getMeterFraction(value, meta.bounds)
-  if (meta.lethal_min && fraction < CRITICAL_BAND) return true
-  if (meta.lethal_max && fraction > 1 - CRITICAL_BAND) return true
-  return false
+export function isMeterCritical(value, bounds, entry) {
+  const margin = criticalMargin(value, bounds, entry)
+  return margin !== null && margin < 0
+}
+
+/**
+ * The threshold note for a meter, e.g. "critical below 0.20", formatted like its value.
+ * Empty string when the meter declares no threshold.
+ * @param {{min: number, max: number}} bounds - Declared bounds
+ * @param {object|null|undefined} entry - Declared presentation for this meter
+ * @returns {string}
+ */
+export function criticalNote(bounds, entry) {
+  if (!entry) return ''
+  const sides = []
+  if (entry.critical_below !== null && entry.critical_below !== undefined) {
+    sides.push(`below ${formatMeterValue(entry.critical_below, bounds, entry)}`)
+  }
+  if (entry.critical_above !== null && entry.critical_above !== undefined) {
+    sides.push(`above ${formatMeterValue(entry.critical_above, bounds, entry)}`)
+  }
+  return sides.length ? `critical ${sides.join(' or ')}` : ''
+}
+
+/**
+ * Bar colour: the declared colour, or, when the entry declares `color: null` or there is no
+ * entry, a colour by value: green above 60% of the declared range, amber above 30%, red at or
+ * below 30%.
+ * @param {number} value - Raw meter value
+ * @param {{min: number, max: number}} bounds - Declared bounds
+ * @param {{color: string|null}|null|undefined} entry
+ * @returns {string}
+ */
+export function meterColor(value, bounds, entry) {
+  if (entry && entry.color) return entry.color
+  const fraction = getMeterFraction(value, bounds)
+  if (fraction > 0.6) return 'var(--color-success)'
+  if (fraction > 0.3) return 'var(--color-warning)'
+  return 'var(--color-error)'
 }
 
 /**
@@ -163,23 +218,6 @@ export function affordanceIcon(type, presentation, iconFromPayload) {
  */
 export function affordanceGlyph(type, presentation, iconFromPayload) {
   return affordanceIcon(type, presentation, iconFromPayload) ?? nameGlyph(type)
-}
-
-/**
- * Human-readable cascade line for a meter, from its declared `cascades_to`, e.g.
- * "→ Health + Energy". Empty string when the meter cascades into nothing.
- * @param {{cascades_to: string[]}|null|undefined} meta - This meter's metadata
- * @param {Object<string, object>} metaByName - All meter metadata keyed by name (unused for labels today, kept so callers can pass one map)
- * @param {{meters: Object}|null|undefined} presentation
- * @returns {string}
- */
-export function cascadeText(meta, metaByName, presentation) {
-  if (!meta || !meta.cascades_to || meta.cascades_to.length === 0) return ''
-  const labels = meta.cascades_to.map(target => {
-    const entry = presentation && presentation.meters ? presentation.meters[target] : undefined
-    return meterLabel(target, entry)
-  })
-  return `→ ${labels.join(' + ')}`
 }
 
 /**

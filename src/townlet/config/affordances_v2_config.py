@@ -5,13 +5,16 @@ Philosophy: All behavioral parameters must be explicitly specified.
 No implicit defaults. Operator accountability.
 
 Design: Validates affordances.yaml structure from v2.1 hierarchical configs.
-Includes affordance parameters AND modulation parameters in same file.
 
 Structure:
     affordances:
       version: "1.0"
       affordances: [...]    # How affordances behave in this curriculum level
-      modulations: [...]    # How bars affect affordance effectiveness
+
+An affordance is its availability (``available_when``), its gate (``requires``) and its
+interaction commands. A cost, a fatigue scaling or opening hours is authored with those: a cost
+is a ``requires`` conjunct and a leading command, a scaling a ``let`` and the commands that read
+it, hours an ``available_when`` conjunct (``docs/config-schemas/affordances.md``).
 """
 
 from collections.abc import Mapping
@@ -22,52 +25,19 @@ from pydantic_core import PydanticCustomError
 
 from townlet.config.effects_config import CommandConfig
 from townlet.config.interaction_type import AFFORDANCE_LIFECYCLE_STAGES, PROGRESS_INTERACTION_TYPES, InteractionType
-from townlet.numeric import require_float32
+from townlet.config.trait_roles import TraitRoles
 
 __all__ = [
-    "TimeWindowConfig",
-    "OpeningHoursConfig",
     "AffordanceParamConfig",
-    "ModulationParamConfig",
     "AffordancesV2Config",
 ]
 
 
-class TimeWindowConfig(BaseModel):
-    """Time window configuration for opening hours."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    start: int = Field(ge=0, le=23, description="Opening hour (0-23)")
-    end: int = Field(ge=1, le=28, description="Closing hour (1-28, can exceed 24 for overnight)")
-
-    @model_validator(mode="after")
-    def validate_time_order(self) -> TimeWindowConfig:
-        """Ensure start < end (except for overnight windows)."""
-        # Allow overnight windows (e.g., 22-6 becomes 22-30)
-        # This is validated at a higher level if needed
-        return self
-
-
-class OpeningHoursConfig(BaseModel):
-    """Opening hours configuration."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    enabled: bool = Field(description="Whether opening hours are enabled (false = 24/7 availability)")
-    schedule: list[TimeWindowConfig] = Field(
-        default_factory=list, description="Time windows when affordance is available (empty if enabled=false)"
-    )
-
-    @model_validator(mode="after")
-    def validate_schedule_required_when_enabled(self) -> OpeningHoursConfig:
-        """If enabled=true, schedule must not be empty."""
-        if self.enabled and not self.schedule:
-            raise ValueError(
-                "opening_hours.schedule must not be empty when opening_hours.enabled=true. "
-                "Provide at least one time window or set enabled=false for 24/7 availability."
-            )
-        return self
+_REPLACED_AFFORDANCE_KEYS = {
+    "costs": "a cost is a `requires` conjunct (`m >= c`) and a leading on_start command (`modify: m, value: m - c`)",
+    "costs_per_tick": "a per-tick cost is a `requires` conjunct (`m >= c`) and a leading per_tick command (`modify: m, value: m - c`)",
+    "opening_hours": "hours are an `available_when` conjunct: `time_in_window(<clock>, start, end, <period>)`",
+}
 
 
 class AffordanceParamConfig(BaseModel):
@@ -79,12 +49,12 @@ class AffordanceParamConfig(BaseModel):
     Example:
         >>> affordance = AffordanceParamConfig(
         ...     name="EAT",
-        ...     costs={"energy": 0.05, "money": 5.0},
-        ...     interactions={"on_start": [{"modify": "satiation", "value": "satiation + 0.4"}]},
+        ...     interactions={
+        ...         "on_start": [{"modify": "money", "value": "money - 5.0"}, {"modify": "satiation", "value": "satiation + 0.4"}]
+        ...     },
         ...     interaction_type="instant",
         ...     available_when="true",
-        ...     requires="true",
-        ...     opening_hours=OpeningHoursConfig(enabled=True, schedule=[...]),
+        ...     requires="money >= 5.0",
         ... )
     """
 
@@ -92,25 +62,12 @@ class AffordanceParamConfig(BaseModel):
 
     name: str = Field(min_length=1, description="Affordance name (must match environment.yaml)")
 
-    # Affordability gates (checked BEFORE execution) -------------------------
-    costs: dict[str, float] = Field(
-        default_factory=dict,
-        description="Resource costs required to use this affordance (affordability check). "
-        "Example: {'energy': 0.2} means agent needs energy >= 0.2 to interact.",
-    )
-    costs_per_tick: dict[str, float] = Field(
-        default_factory=dict, description="Resource costs per tick for multi_tick affordances (affordability check)."
-    )
-
-    # Effect outcomes (applied AFTER affordability check passes) -------------
-
     # Effects commands (unified with Items system)
     interactions: dict[str, list[CommandConfig]] = Field(
         description=(
             "Effects commands for affordance lifecycle stages. "
             "Unified with Items system (declarative Effects). "
-            "Stages: on_start, per_tick, on_completion. "
-            "NOTE: Use costs/costs_per_tick for affordability gates, interactions for outcomes."
+            "Stages: on_start, per_tick, on_completion."
         ),
     )
 
@@ -129,7 +86,7 @@ class AffordanceParamConfig(BaseModel):
     )
 
     # Availability                      --------------------------------------
-    available_when: str = Field(min_length=1, description="Boolean availability expression, combined with opening hours.")
+    available_when: str = Field(min_length=1, description="Boolean availability expression: where false, INTERACT here is masked.")
     requires: str = Field(
         min_length=1,
         description=(
@@ -138,13 +95,16 @@ class AffordanceParamConfig(BaseModel):
             "co-located affordance resolves."
         ),
     )
-    opening_hours: OpeningHoursConfig = Field(description="Availability schedule")
 
-    @field_validator("costs", "costs_per_tick")
+    @model_validator(mode="before")
     @classmethod
-    def validate_costs_float32(cls, costs: dict[str, float]) -> dict[str, float]:
-        """Retain only costs with an exact, non-zero-preserving float32 representation."""
-        return {meter_name: require_float32(amount, field=f"affordance meter cost {meter_name!r}") for meter_name, amount in costs.items()}
+    def refuse_replaced_keys(cls, data: object) -> object:
+        """A key the engine no longer reads refuses, naming what is written instead."""
+        if isinstance(data, Mapping):
+            for key, replacement in _REPLACED_AFFORDANCE_KEYS.items():
+                if key in data:
+                    raise ValueError(f"Affordance {data.get('name')!r}: `{key}` is not an affordance field; {replacement}.")
+        return data
 
     @model_validator(mode="after")
     def validate_interaction_semantics(self) -> AffordanceParamConfig:
@@ -185,53 +145,12 @@ class AffordanceParamConfig(BaseModel):
                 f"{unreachable_stages}; reachable stages are {sorted(reachable_stages)}."
             )
 
-        if self.interaction_type == "instant" and self.costs_per_tick:
-            raise ValueError(f"Affordance '{self.name}': interaction_type='instant' does not execute costs_per_tick; leave it empty.")
-        if self.interaction_type == "multi_tick" and self.costs:
-            raise ValueError(f"Affordance '{self.name}': interaction_type='multi_tick' does not execute costs; leave it empty.")
-
         return self
-
-
-class ModulationParamConfig(BaseModel):
-    """Modulation parameter configuration for curriculum level.
-
-    Defines how bars affect affordance effectiveness.
-
-    Example:
-        >>> modulation = ModulationParamConfig(
-        ...     bar="energy",
-        ...     affordances=["WORK"],
-        ...     type="linear_multiplier",
-        ...     threshold=0.3,
-        ...     min_multiplier=0.5,
-        ... )
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    bar: str = Field(min_length=1, description="Bar name")
-    affordances: list[str] = Field(min_length=1, description="Affordance names affected by this modulation")
-    type: Literal["linear_multiplier"] = Field(description="Modulation type")
-    threshold: float = Field(ge=0.0, le=1.0, description="Threshold below which modulation applies")
-    min_multiplier: float = Field(ge=0.0, le=1.0, description="Minimum effectiveness multiplier")
-
-    @field_validator("affordances")
-    @classmethod
-    def validate_unique_affordances(cls, affordances: list[str]) -> list[str]:
-        """Ensure affordances list has no duplicates."""
-        duplicates = [aff for aff in affordances if affordances.count(aff) > 1]
-        if duplicates:
-            raise ValueError(
-                f"Duplicate affordance names in modulation: {list(set(duplicates))}. Each affordance must appear only once per modulation."
-            )
-        return affordances
 
 
 class AffordancesV2Config(BaseModel):
     """Affordances configuration for Config v2.1.
 
-    Combines affordance parameters and modulation parameters in same file.
     ALL FIELDS REQUIRED (no defaults) - enforces operator accountability.
 
     Validation:
@@ -241,7 +160,6 @@ class AffordancesV2Config(BaseModel):
         >>> config = AffordancesV2Config(
         ...     version="1.0",
         ...     affordances=[...],
-        ...     modulations=[...],
         ... )
     """
 
@@ -249,7 +167,18 @@ class AffordancesV2Config(BaseModel):
 
     version: Literal["1.0"] = Field(description="Config version")
     affordances: list[AffordanceParamConfig] = Field(description="Affordance parameters for this curriculum level")
-    modulations: list[ModulationParamConfig] = Field(description="Modulation parameters for this curriculum level")
+    # Named roles, each listing the affordances that play it. Required: `{}` when the pack names none.
+    traits: TraitRoles = Field(description="Trait roles, each listing the affordances that play it")
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_modulations(cls, data: object) -> object:
+        if isinstance(data, Mapping) and "modulations" in data:
+            raise ValueError(
+                "`modulations` is not an affordances field: a scaling is a `let` in the affordance's command list, "
+                "read by the commands it scales (`let: eff, value: <factor>`, then `modify: m, value: m + delta * eff`)."
+            )
+        return data
 
     @field_validator("affordances")
     @classmethod

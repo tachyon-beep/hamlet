@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from tests.test_townlet._fixtures.lifecycle_programs import symbols_for_level
+from tests.test_townlet.helpers.meter_variables import declared_meters
 from townlet.universe.compiler import UniverseCompiler
 
 
@@ -38,8 +39,9 @@ def test_compiler_handles_a_meters_only_variable_catalog():
     assert compiled.compiled_vfs_profiles.global_profile is None
     agent_profile = compiled.compiled_vfs_profiles.agent_profile
     assert agent_profile is not None
-    meters = compiled.get_level("L0_masking").meter_metadata.meters
-    assert [var.name for var in agent_profile.variables] == [meter.name for meter in meters]
+    meters = list(declared_meters(config_dir))
+    assert meters
+    assert [var.name for var in agent_profile.variables] == meters
     assert all(var.ast is None for var in agent_profile.variables)
     # Effects catalog should still compile (no VFS dependencies required)
     assert compiled.compiled_effect_catalog is not None

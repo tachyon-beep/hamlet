@@ -16,6 +16,7 @@ from tests.test_townlet.fixtures.bac_curiosity.world_snapshot import (
     _freeze,
     capture_world_snapshot,
 )
+from tests.test_townlet.helpers.config_builder import set_meter_tick_rates
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import IDS, policy
 from tests.test_townlet.regressions.fixtures.episode_lanes import include_end_lane_action
 from tests.test_townlet.regressions.fixtures.training_parent import make_configured_parent
@@ -145,11 +146,8 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
         authored = yaml.safe_load(drive.read_text())
         authored["drive"]["intrinsic"]["base_weight"] = 0.1
         drive.write_text(yaml.safe_dump(authored))
-        bars = level / "bars.yaml"
-        authored = yaml.safe_load(bars.read_text())
-        energy = next(meter for meter in authored["bars"]["meters"] if meter["name"] == "energy")
-        energy["depletion"]["passive"] = 0.01
-        bars.write_text(yaml.safe_dump(authored))
+        # The pack's energy recovers nothing; drain it by 0.01 a tick.
+        set_meter_tick_rates(level, "energy", passive=0.01, natural=0.0)
         variables = root / "variables.yaml"
         authored = yaml.safe_load(variables.read_text())
         if items:
@@ -397,7 +395,10 @@ def test_private_updates_after_world_owned_delayed_draw(tmp_path, monkeypatch, f
     original = compile_population(tmp_path, len(IDS), aspatial=True, items=True, delayed=True)
     moved = (IDS[0], IDS[1], IDS[3], TARGET, *IDS[4:], "spectator")
     expanded = compile_population(tmp_path, len(moved), aspatial=True, items=True, delayed=True)
-    selected = policy(original, family, "per_world")
+    # 32 hidden units: at the shared fixture's 8, ICM's encoder can be inactive on every row the draw
+    # changes, so its losses (and the optimizer state compared below) coincide by initialisation.
+    drive = declare_intrinsic(family, scope="per_world", min_survival_fraction=0.01, max_entries=4, hidden_dim=32)
+    selected = resolve_exploration_policy(drive, behaviour=original.get_level("L0_test").learner.behaviour, worlds=2, max_episode_length=20)
     samples = []
     with torch.random.fork_rng(devices=[]):
         for universe, roster, active in ((original, IDS, True), (expanded, moved, True), (expanded, moved, False)):
@@ -412,7 +413,7 @@ def test_private_updates_after_world_owned_delayed_draw(tmp_path, monkeypatch, f
                         assert effect is not None and not effect.observable
                 assert len(env.item_manager.items_in_world(row)) == 1
                 before = local_bank(rig, TARGET)
-                generator = mgr.world_rngs.get(row)
+                generator = mgr.streams.world_rngs.get(row)
                 pre_draw = generator.get_state().clone() if active else None
                 trace, _ = run_steps(rig, patch, ticks=5, perturb=roster == moved, scope="per_world", peer_end_tick=None, items=True)
                 after = local_bank(rig, TARGET)

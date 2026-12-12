@@ -52,6 +52,12 @@ def temporal_env(masking_env):
     return masking_env
 
 
+def _set_clock(env, tick: int) -> None:
+    """Put ``env``'s clock at ``tick``: hours are ``available_when`` reads of the registry's ``tick``."""
+    env.global_tick = tick
+    env._publish_engine_tick()
+
+
 class TestBoundaryMasking:
     """Test that movement actions are masked at grid boundaries.
 
@@ -225,7 +231,7 @@ class TestInteractMasking:
 
         job_pos = masking_env.affordance_layout["Job"][0]
         masking_env.positions[0] = job_pos.clone()
-        masking_env.time_of_day = 10  # within operating hours
+        _set_clock(masking_env, 10)  # within operating hours
 
         masks = masking_env.get_action_masks()
 
@@ -241,11 +247,11 @@ class TestInteractMasking:
             affordance_pos = masking_env.affordance_layout[affordance_name][0]
             masking_env.positions[0] = affordance_pos.clone()
             if affordance_name == "Job":
-                masking_env.time_of_day = 10
+                _set_clock(masking_env, 10)
             elif affordance_name == "Bar":
-                masking_env.time_of_day = 20
+                _set_clock(masking_env, 20)
             else:
-                masking_env.time_of_day = 0
+                _set_clock(masking_env, 0)
 
             masks = masking_env.get_action_masks()
 
@@ -311,12 +317,12 @@ class TestTimeBasedMasking:
         masking_env.positions[0] = job_pos.clone()
 
         # 10am: Job is open
-        masking_env.time_of_day = 10
+        _set_clock(masking_env, 10)
         masks_open = masking_env.get_action_masks()
         assert masks_open[0, 4], "INTERACT should be available on Job at 10am"
 
         # 7pm: Job is closed
-        masking_env.time_of_day = 19
+        _set_clock(masking_env, 19)
         masks_closed = masking_env.get_action_masks()
         assert not masks_closed[0, 4], "INTERACT should be masked on Job at 7pm"
 
@@ -328,12 +334,12 @@ class TestTimeBasedMasking:
         masking_env.positions[0] = bar_pos.clone()
 
         # Noon: Bar is closed
-        masking_env.time_of_day = 12
+        _set_clock(masking_env, 12)
         masks_closed = masking_env.get_action_masks()
         assert not masks_closed[0, 4], "INTERACT should be masked on Bar at noon"
 
         # 8pm: Bar is open
-        masking_env.time_of_day = 20
+        _set_clock(masking_env, 20)
         masks_open = masking_env.get_action_masks()
         assert masks_open[0, 4], "INTERACT should be available on Bar at 8pm"
 
@@ -345,12 +351,12 @@ class TestTimeBasedMasking:
         masking_env.positions[0] = bar_pos.clone()
 
         # 2am: Bar is still open (wraps to 4am)
-        masking_env.time_of_day = 2
+        _set_clock(masking_env, 2)
         masks_open = masking_env.get_action_masks()
         assert masks_open[0, 4], "INTERACT should be available on Bar at 2am"
 
         # 5am: Bar is closed
-        masking_env.time_of_day = 5
+        _set_clock(masking_env, 5)
         masks_closed = masking_env.get_action_masks()
         assert not masks_closed[0, 4], "INTERACT should be masked on Bar at 5am"
 
@@ -563,7 +569,7 @@ class TestActionMaskingIntegration:
         # Place on Job at night
         job_pos = masking_env.affordance_layout["Job"][0]
         masking_env.positions[0] = job_pos.clone()
-        masking_env.time_of_day = 20  # 8pm (Job closed)
+        _set_clock(masking_env, 20)  # 8pm (Job closed)
 
         masks = masking_env.get_action_masks()
 
@@ -585,7 +591,7 @@ class TestActionMaskingIntegration:
         # Place on Bed (24/7, free)
         bed_pos = masking_env.affordance_layout["Bed"][0]
         masking_env.positions[0] = bed_pos.clone()
-        masking_env.time_of_day = 12
+        _set_clock(masking_env, 12)
 
         masks = masking_env.get_action_masks()
 

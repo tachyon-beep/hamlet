@@ -1,5 +1,8 @@
 arena:
-  blocked: []
+  # The blocked cell gives A a token type (structure) that B and C lack, so the transfer
+  # tests keep exercising the drop, cold-start and strict-refusal paths. Do not remove it.
+  # It sits in a corner, off the path between the spawn cells and BED (2,2) or FOOD (3,3).
+  blocked: [[0, 4]]
   axes: [{size: 5, boundary: clamp}, {size: 5, boundary: clamp}]
   zones: {}
   placement:

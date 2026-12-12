@@ -76,26 +76,6 @@ def resolve_references(
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name
 
-        meter_names = {meter.name for meter in level.bars.meters}
-        for index, cascade in enumerate(level.bars.cascades):
-            cascade_key = f"levels/{level_name}/bars:cascades[{index}]"
-            if cascade.source not in meter_names:
-                errors.add(
-                    CompilationMessage(
-                        code=ErrorCode.UAC_RES_CASCADE,
-                        message=f"Cascade references unknown source meter '{cascade.source}'.",
-                        location=locate(source_map, f"{cascade_key}.source", str(level_dir / "bars")),
-                    )
-                )
-            if cascade.target not in meter_names:
-                errors.add(
-                    CompilationMessage(
-                        code=ErrorCode.UAC_RES_CASCADE,
-                        message=f"Cascade references unknown target meter '{cascade.target}'.",
-                        location=locate(source_map, f"{cascade_key}.target", str(level_dir / "bars")),
-                    )
-                )
-
         # Interaction command paths resolve, or refuse naming the one spelling to write,
         # when stage 6 compiles every interaction pipeline (VFS round-2 S5).
 

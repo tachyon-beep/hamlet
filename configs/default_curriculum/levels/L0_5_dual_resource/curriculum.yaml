@@ -2,7 +2,7 @@ curriculum:
 
   # L0_5: the fix side of "Low Energy Delirium", on L1's meters.
   # Energy and health are the two lethal resources. The four deployed
-  # affordances restore every lethal chain under L1's bars: SLEEP (energy),
+  # affordances restore every lethal chain under L1's rules: SLEEP (energy),
   # EAT (satiation, which cascades into both), DOCTOR (health) and WORK (the
   # money EAT and DOCTOR cost). EAT is not strictly required: SLEEP, WORK and
   # DOCTOR alone can outpace starvation's downstream damage.

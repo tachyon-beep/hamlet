@@ -36,6 +36,11 @@ def _static(count: int, type_name: str) -> tuple[SlotBinding, ...]:
     return tuple(SlotBinding(slot_index=i, filler_kind="static", filler_ref=f"{type_name}:{i}", scope=None) for i in range(count))
 
 
+def _variables(count: int) -> tuple[SlotBinding, ...]:
+    """Agent-scope variable rows (where former meters publish)."""
+    return tuple(SlotBinding(slot_index=i, filler_kind="static", filler_ref=f"variable:{i}", scope="agent") for i in range(count))
+
+
 def _dynamic(count: int, prefix: str) -> tuple[SlotBinding, ...]:
     return tuple(SlotBinding(slot_index=i, filler_kind="dynamic", filler_ref=f"{prefix}:{i}", scope=None) for i in range(count))
 
@@ -49,18 +54,19 @@ def _type(type_name: str, bindings: tuple[SlotBinding, ...]):
     )
 
 
-def make_spec(*, meters: int = 3, affordances: int = 2, items: int = 2) -> TokenSpec:
-    """A mixed-type spec: self + meters + affordances + agent(0) + items."""
+def make_spec(*, variables: int = 3, affordances: int = 2, items: int = 2) -> TokenSpec:
+    """A mixed-type spec: self + affordances + agent(0) + items + agent-scope variables."""
     return TokenSpec(
         types=(
             _type("self", _static(1, "self")),
-            _type("meter", _static(meters, "meter")),
             _type("affordance", _static(affordances, "affordance")),
             _type("agent", ()),
             _type("item", _dynamic(items, "item")),
+            _type("variable_element", _variables(variables)),
         ),
         position_rank=2,
         transport_version=TOKEN_TRANSPORT_VERSION,
+        traits={},
     )
 
 
@@ -90,20 +96,20 @@ def make_obs(spec: TokenSpec, batch_size: int, *, present: set[tuple[str, int]],
 
 
 def present_rows(spec: TokenSpec) -> set[tuple[str, int]]:
-    """self + all meters + first affordance + first item present; rest absent."""
+    """self + all variables + first affordance + first item present; rest absent."""
     rows = {("self", 0), ("affordance", 0), ("item", 0)}
-    meter_type = spec.get_type("meter")
-    assert meter_type is not None
-    rows |= {("meter", i) for i in range(meter_type.capacity)}
+    variable_type = spec.get_type("variable_element")
+    assert variable_type is not None
+    rows |= {("variable_element", i) for i in range(variable_type.capacity)}
     return rows
 
 
 class TestConstruction:
     def test_moduledict_keys_are_the_live_roster(self):
         net = make_network(make_spec())
-        assert set(net.encoder.encoders.keys()) == {"self", "meter", "affordance", "item"}
-        assert set(net.encoder.type_embeddings.keys()) == {"self", "meter", "affordance", "item"}
-        assert net.token_type_names == ("self", "meter", "affordance", "item")
+        assert set(net.encoder.encoders.keys()) == {"self", "affordance", "item", "variable_element"}
+        assert set(net.encoder.type_embeddings.keys()) == {"self", "affordance", "item", "variable_element"}
+        assert net.token_type_names == ("self", "affordance", "item", "variable_element")
 
     def test_capacity_zero_type_gets_no_encoder(self):
         net = make_network(make_spec())
@@ -126,6 +132,7 @@ class TestConstruction:
             types=(_type("agent", ()),),
             position_rank=2,
             transport_version=TOKEN_TRANSPORT_VERSION,
+            traits={},
         )
         with pytest.raises(ValueError, match="capacity > 0"):
             make_network(empty)
@@ -193,8 +200,8 @@ class TestForward:
             payload_grad = obs.grad[:, start + 1 : end]
             assert torch.equal(payload_grad, torch.zeros_like(payload_grad)), f"absent row {name}[{slot}] leaked gradient"
         # Present rows must carry real gradient (the test would pass vacuously otherwise).
-        meter_start, meter_end = slices[("meter", 0)]
-        assert obs.grad[:, meter_start + 1 : meter_end].abs().sum() > 0
+        variable_start, variable_end = slices[("variable_element", 0)]
+        assert obs.grad[:, variable_start + 1 : variable_end].abs().sum() > 0
 
     def test_fully_absent_type_encoder_gets_exact_zero_weight_grad(self, aggregator, num_heads):
         """A type with no present token in the batch contributes exact-zero gradient
@@ -215,10 +222,10 @@ class TestForward:
         assert embedding_grad is not None
         assert torch.equal(embedding_grad, torch.zeros_like(embedding_grad))
         # A present type's encoder DID learn something.
-        meter_encoder = net.encoder.encoders["meter"]
-        assert isinstance(meter_encoder, nn.Linear)
-        assert meter_encoder.weight.grad is not None
-        assert meter_encoder.weight.grad.abs().sum() > 0
+        variable_encoder = net.encoder.encoders["variable_element"]
+        assert isinstance(variable_encoder, nn.Linear)
+        assert variable_encoder.weight.grad is not None
+        assert variable_encoder.weight.grad.abs().sum() > 0
 
     def test_all_empty_set_survives_the_unmask_guard(self, aggregator, num_heads):
         """A batch row with zero present tokens forwards finite (no softmax NaN) and
@@ -238,17 +245,17 @@ class TestForward:
         """Permuting whole rows (presence + payload) within each type's block leaves
         the Q-values unchanged — the set reading, re-pinned on the MIXED-TYPE set."""
         torch.manual_seed(7)
-        spec = make_spec(meters=4, affordances=3, items=3)
+        spec = make_spec(variables=4, affordances=3, items=3)
         net = make_network(spec, aggregator=aggregator, num_heads=num_heads)
         slices = row_layout_slices(spec)
         obs = make_obs(
             spec,
             3,
-            present={("self", 0), ("meter", 0), ("meter", 2), ("affordance", 1), ("item", 0), ("item", 2)},
+            present={("self", 0), ("variable_element", 0), ("variable_element", 2), ("affordance", 1), ("item", 0), ("item", 2)},
             seed=11,
         )
         permuted = obs.clone()
-        permutations = {"meter": [2, 0, 3, 1], "affordance": [1, 2, 0], "item": [2, 1, 0]}
+        permutations = {"variable_element": [2, 0, 3, 1], "affordance": [1, 2, 0], "item": [2, 1, 0]}
         for type_name, order in permutations.items():
             blocks = [obs[:, slice(*slices[(type_name, s)])] for s in range(len(order))]
             for dst, src in enumerate(order):
@@ -305,13 +312,13 @@ class TestReviewRound1Pins:
         denominator would scale it by 1/n_tokens (task-9 review M1)."""
         spec = make_spec()
         net = make_network(spec)
-        obs = make_obs(spec, 1, present={("meter", 0)}, seed=5)
-        layout = spec.compact_layout().get_type("meter")
+        obs = make_obs(spec, 1, present={("variable_element", 0)}, seed=5)
+        layout = spec.compact_layout().get_type("variable_element")
         assert layout is not None
         dynamic_rows = obs[:, layout.start : layout.end].view(1, layout.capacity, layout.compact_row_width)
         with torch.no_grad():
-            payload = net.encoder.input_assembler.expand_type("meter", dynamic_rows)[:, 0, 1:]
-            expected = net.encoder.encoders["meter"](payload) + net.encoder.type_embeddings["meter"]
+            payload = net.encoder.input_assembler.expand_type("variable_element", dynamic_rows)[:, 0, 1:]
+            expected = net.encoder.encoders["variable_element"](payload) + net.encoder.type_embeddings["variable_element"]
             pooled = net.pooled_embedding(obs)
         assert torch.allclose(pooled, expected, atol=1e-6)
 

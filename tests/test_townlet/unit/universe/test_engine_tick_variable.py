@@ -19,7 +19,7 @@ def _compile(config_dir: Path):
 
 
 def _write_variables(config_dir: Path, declarations: list[dict]) -> None:
-    payload = {"variables": {"version": "1.0", "item_profiles": ["default_item"], "declarations": declarations}}
+    payload = {"variables": {"version": "1.0", "traits": {}, "item_profiles": ["default_item"], "declarations": declarations}}
     (config_dir / "variables.yaml").write_text(yaml.safe_dump(keep_pack_meters(config_dir, payload), sort_keys=False))
 
 

@@ -10,13 +10,14 @@ import os
 import pickle
 import shutil
 import stat
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from functools import cached_property
 from itertools import pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 import torch
@@ -49,6 +50,7 @@ from townlet.training.load_modes import (
     run_directory,
 )
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.dto.token_spec import IdentityKey, degraded_lines
 from townlet.universe.families import CheckpointField, Role, checkpoint_fields, resume_gate_hash
 from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext
 from townlet.vfs.schema import agent_state_roster
@@ -77,7 +79,9 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 15: native curiosity BANK has no scope-conversion state.
 # 31: meters are registry state; the agent state roster replaces the meter count.
 # 32: a completion's agent-state reading is `final_state` (was `final_meters`).
-CHECKPOINT_FORMAT_VERSION = 32
+# 33: no `bars` family hash; the gated family set derives from the registry.
+# 34: the level's binding degradations (`degraded:` lines) are recorded, never compared.
+CHECKPOINT_FORMAT_VERSION = 34
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -119,6 +123,7 @@ _DEMO_RUNTIME_KEYS = frozenset(
         "vfs_hash",
         "token_type_schema_hash",
         "layout_hash",
+        "binding_degradations",
     }
 )
 
@@ -245,6 +250,9 @@ def validate_demo_checkpoint_payload(checkpoint: Mapping[str, Any]) -> None:
         recording_root_locator(sinks["recording_root"], context="checkpoint sink_envelope.recording_root")
     elif sinks["recording_root"] is not None:
         raise ValueError("checkpoint sink_envelope.recording_root requires enabled recording")
+    degradations = checkpoint["binding_degradations"]
+    if type(degradations) is not list or any(type(line) is not str or not line.startswith("degraded: ") for line in degradations):
+        raise ValueError("Demo checkpoint binding_degradations must be a list of `degraded:` lines.")
     verdict = checkpoint["declared_horizon_verdict"]
     if (
         type(verdict) is not dict
@@ -376,6 +384,15 @@ def validate_demo_checkpoint_runtime_fields(
         raise ValueError("Demo checkpoint vfs_persistent_state must be a dictionary of variable id to tensor.")
 
     _validate_current_vfs_random_state(checkpoint["vfs_random_state"])
+
+
+def attach_binding_degradations(checkpoint: dict[str, Any], level: CompiledUniverse.LevelMetadata) -> None:
+    """Record what the level's brain cannot bind, as its ``degraded:`` lines (``[]`` when none).
+
+    A record for whoever reads the checkpoint, not an identity field: nothing compares it, and a
+    resume recomputes the lines from the compiled level. That is why it is not stamped by
+    `attach_universe_metadata`, which stamps only what `assert_checkpoint_identity` compares."""
+    checkpoint["binding_degradations"] = list(degraded_lines(level.binding_degradations))
 
 
 def attach_universe_metadata(checkpoint: dict[str, Any], universe: CompiledUniverse) -> None:
@@ -641,6 +658,15 @@ class TokenRosterReport:
     A shape mismatch outside the per-type encoders drops the source tensor and
     cold-starts the target parameter of the same name. Missing parameters are the
     subset of cold-starts whose names are absent from the source.
+
+    Learned slot tables (``encoder.slot_embeddings.<type>``) are carried row by identity key. A
+    table whose keys equal the source's, row for row, is copied whole and is a loaded parameter
+    like any other: every loaded parameter is bitwise the source tensor of its name.
+    ``keyed_parameters`` are the other target tables, written whole: each target key's row is the
+    source row of the same key; a row the source lacks keeps the target's value. Per type, ``*_keys`` name
+    the keys carried, cold (target only) and dropped (source only); ``*_traits`` do the same for
+    trait vectors, which are carried by name. A type with any cold or dropped key or trait is
+    partial.
     """
 
     loaded_types: tuple[str, ...]
@@ -652,10 +678,39 @@ class TokenRosterReport:
     missing_parameters: tuple[str, ...]
     cold_started_parameters: tuple[str, ...]
     dropped_parameters: tuple[str, ...]
+    keyed_parameters: tuple[str, ...]
+    carried_keys: Mapping[str, tuple[str, ...]]
+    cold_keys: Mapping[str, tuple[str, ...]]
+    dropped_keys: Mapping[str, tuple[str, ...]]
+    carried_traits: Mapping[str, tuple[str, ...]]
+    cold_traits: Mapping[str, tuple[str, ...]]
+    dropped_traits: Mapping[str, tuple[str, ...]]
 
     @property
     def is_clean(self) -> bool:
-        return not (self.cold_started_parameters or self.dropped_parameters)
+        # A trait's vector is a parameter named by the trait, so an unequal trait set is already a
+        # cold-started or dropped parameter. A slot table carried by key is one parameter whose
+        # rows may still be cold or dropped.
+        return not (
+            self.cold_started_parameters or self.dropped_parameters or any(self.cold_keys.values()) or any(self.dropped_keys.values())
+        )
+
+    @property
+    def identity_line(self) -> str:
+        """What the load assumed equal between the two packs, and what it could not carry."""
+
+        def listed(per_type: Mapping[str, tuple[str, ...]]) -> str:
+            names = sorted({name for names in per_type.values() for name in names})
+            if not names:
+                return "none"
+            return ", ".join(names)
+
+        return (
+            f"Carried by id: {listed(self.carried_keys)}. Cold: {listed(self.cold_keys)}. "
+            f"Dropped: {listed(self.dropped_keys)}. Traits carried: {listed(self.carried_traits)}. "
+            f"Cold: {listed(self.cold_traits)}. Dropped: {listed(self.dropped_traits)}. "
+            "Carried identities assume the same declared parameters in both packs."
+        )
 
 
 @dataclass(frozen=True)
@@ -779,23 +834,37 @@ def _validate_token_transfer_destinations(
 
 
 _TOKEN_ENCODER_PARAMETER_PREFIX = "encoder.encoders."
-#: ``slot_identity: learned`` slot embeddings: slot ``i`` names a declaration only within one set
-#: of slot bindings, so they transfer only between identical bindings, whatever their shapes.
+#: ``slot_identity: learned`` tables, one row per identity key of the type: carried row by key.
 _TOKEN_SLOT_EMBEDDING_PREFIX = "encoder.slot_embeddings."
+#: Trait vectors, ``encoder.trait_embeddings.<type>.trait_<name>``: carried by exact name.
+_TOKEN_TRAIT_PREFIX = "encoder.trait_embeddings."
+_TRAIT_NAME_PREFIX = "trait_"
+
+
+@dataclass(frozen=True)
+class TokenIdentities:
+    """What one side of a transfer's tables and trait vectors stand for: per tabled type, its
+    table rows' identity keys in row order; per type, the trait names it has a vector for."""
+
+    keys: Mapping[str, Sequence[IdentityKey]]
+    traits: Mapping[str, Sequence[str]]
 
 
 def load_token_network_state_by_type(
     network: torch.nn.Module,
     source_state: Mapping[str, torch.Tensor],
 ) -> TokenRosterReport:
-    """Partially transfer raw weights only when the source has per-type encoder parameters."""
+    """Partially transfer raw weights only when the source has per-type encoder parameters.
+
+    A raw state dict carries no identity keys, so its slot tables are never carried (equal shapes
+    can hide different bindings): each is reported dropped and the target's cold. Trait vectors
+    carry by exact name, which is their key."""
     if not any(key.startswith(_TOKEN_ENCODER_PARAMETER_PREFIX) for key in source_state):
         raise ValueError(
             "Token transfer requires a token_set source encoder, but the source state has no per-type encoder parameters "
             "(flat_mlp or incomplete state)."
         )
-    # A raw state dict carries no slot bindings, so its slot embeddings are never trusted.
-    return load_token_network_state_by_type_with_policy(network, source_state, parameter_policy="partial", same_slot_bindings=False)
+    return _load_token_network_state(network, source_state, parameter_policy="partial", identities=None)
 
 
 def load_token_network_state_by_type_with_policy(
@@ -803,20 +872,63 @@ def load_token_network_state_by_type_with_policy(
     source_state: Mapping[str, torch.Tensor],
     *,
     parameter_policy: Literal["partial", "strict_complete"],
-    same_slot_bindings: bool,
+    source_keys: Mapping[str, Sequence[IdentityKey]],
+    target_keys: Mapping[str, Sequence[IdentityKey]],
+    source_traits: Mapping[str, Sequence[str]],
+    target_traits: Mapping[str, Sequence[str]],
 ) -> TokenRosterReport:
-    """Load learned parameters by token type and exact state key.
+    """Load learned parameters by token type, identity key and exact state key.
 
-    Partial transfer loads matching parameters and reports all omitted or discarded
-    keys. Strict transfer requires a complete bidirectional match. Slot embeddings
-    (``slot_identity: learned``) load like any parameter when ``same_slot_bindings`` (the
-    source and target layouts bind every slot to the same declaration). Otherwise a slot
-    index names a different declaration, so partial transfer cold-starts the target's and
-    discards the source's, and strict transfer refuses either side carrying them. Both policies
-    refuse shape mismatches on shared types before writing any target parameter.
-    Target-owned buffers are never written. Destination strides and storage must
+    Partial transfer loads matching parameters and reports all omitted or discarded keys. Strict
+    transfer requires a complete bidirectional match: every parameter, every table key and every
+    trait on both sides, in any order. A learned slot table is written whole: each target key's
+    row is the source row of the same key; a row the source lacks keeps the target's value. Trait vectors carry
+    by name. Both policies refuse shape mismatches on shared types before writing any target
+    parameter. Target-owned buffers are never written. Destination strides and storage must
     establish that the writes cannot overlap any other target tensor.
     """
+    identities = (TokenIdentities(source_keys, source_traits), TokenIdentities(target_keys, target_traits))
+    return _load_token_network_state(network, source_state, parameter_policy=parameter_policy, identities=identities)
+
+
+def _names(per_type: Mapping[str, tuple[str, ...]], type_name: str) -> list[str]:
+    """One type's names from a report's per-type mapping; a type it does not list has none."""
+    if type_name in per_type:
+        return list(per_type[type_name])
+    return []
+
+
+def _trait_parameter(type_name: str, trait: str) -> str:
+    return f"{_TOKEN_TRAIT_PREFIX}{type_name}.{_TRAIT_NAME_PREFIX}{trait}"
+
+
+def _traits_in(keys: set[str]) -> dict[str, set[str]]:
+    """Per type, the trait names a state's parameter names hold a vector for."""
+    found: dict[str, set[str]] = {}
+    for key in keys:
+        if key.startswith(_TOKEN_TRAIT_PREFIX):
+            type_name, parameter = key[len(_TOKEN_TRAIT_PREFIX) :].split(".", 1)
+            if type_name not in found:
+                found[type_name] = set()
+            found[type_name].add(parameter.removeprefix(_TRAIT_NAME_PREFIX))
+    return found
+
+
+def _require_traits(side: str, declared: Mapping[str, Sequence[str]], held: dict[str, set[str]]) -> None:
+    named = {type_name: set(names) for type_name, names in declared.items() if names}
+    if named != held:
+        raise ValueError(
+            f"Token transfer {side} trait vectors {sorted(held.items())} disagree with its compiled traits {sorted(named.items())}"
+        )
+
+
+def _load_token_network_state(
+    network: torch.nn.Module,
+    source_state: Mapping[str, torch.Tensor],
+    *,
+    parameter_policy: Literal["partial", "strict_complete"],
+    identities: tuple[TokenIdentities, TokenIdentities] | None,
+) -> TokenRosterReport:
     from townlet.agent.networks import QNetwork, TokenSetEncoder
 
     if not isinstance(network, QNetwork) or not isinstance(network.encoder, TokenSetEncoder):
@@ -825,7 +937,7 @@ def load_token_network_state_by_type_with_policy(
         raise ValueError(f"Unknown token transfer parameter policy: {parameter_policy!r}")
 
     def _type_of(key: str) -> str | None:
-        for prefix in (_TOKEN_ENCODER_PARAMETER_PREFIX, "encoder.type_embeddings."):
+        for prefix in (_TOKEN_ENCODER_PARAMETER_PREFIX, "encoder.type_embeddings.", _TOKEN_SLOT_EMBEDDING_PREFIX, _TOKEN_TRAIT_PREFIX):
             if key.startswith(prefix):
                 return key[len(prefix) :].split(".", 1)[0]
         return None
@@ -837,17 +949,18 @@ def load_token_network_state_by_type_with_policy(
     source_keys = set(source_state)
     target_keys = set(target_parameters)
     loaded: set[str] = set()
+    keyed: dict[str, torch.Tensor] = {}
+    carried_keys: dict[str, tuple[str, ...]] = {}
+    cold_keys: dict[str, tuple[str, ...]] = {}
+    dropped_keys: dict[str, tuple[str, ...]] = {}
 
-    slot_embeddings = sorted(key for key in source_keys | target_keys if key.startswith(_TOKEN_SLOT_EMBEDDING_PREFIX))
-    if not same_slot_bindings and parameter_policy == "strict_complete" and slot_embeddings:
-        raise ValueError(
-            f"Token transfer strict_complete cannot carry slot embeddings {tuple(slot_embeddings)}: the source and target bind "
-            "their slots to different declarations, so slot_identity: learned embeddings do not transfer; per-type weights "
-            "do. Use the partial policy, which cold-starts them."
-        )
+    source_trait_names, target_trait_names = _traits_in(source_keys), _traits_in(target_keys)
+    if identities is not None:
+        _require_traits("source", identities[0].traits, source_trait_names)
+        _require_traits("target", identities[1].traits, target_trait_names)
 
     for key in sorted(source_keys & target_keys):
-        if not same_slot_bindings and key.startswith(_TOKEN_SLOT_EMBEDDING_PREFIX):
+        if key.startswith(_TOKEN_SLOT_EMBEDDING_PREFIX):
             continue
         source_tensor = source_state[key]
         target_tensor = target_parameters[key]
@@ -861,9 +974,76 @@ def load_token_network_state_by_type_with_policy(
                 f"{tuple(source_tensor.shape)} in the checkpoint but {tuple(target_tensor.shape)} in the current network."
             )
 
-    cold_started = target_keys - loaded
-    dropped = source_keys - loaded
-    partial_types = shared_types & {_type_of(key) for key in cold_started | dropped}
+    if identities is not None:
+        source_ids, target_ids = identities
+        for key in sorted((source_keys | target_keys) - loaded):
+            if not key.startswith(_TOKEN_SLOT_EMBEDDING_PREFIX):
+                continue
+            type_name = key[len(_TOKEN_SLOT_EMBEDDING_PREFIX) :]
+            source_rows: tuple[IdentityKey, ...] = ()
+            if key in source_keys:
+                if type_name not in source_ids.keys:
+                    raise ValueError(f"Token transfer source table {key!r} has no identity keys")
+                source_rows = tuple(source_ids.keys[type_name])
+                if source_state[key].shape[0] != len(source_rows):
+                    raise ValueError(
+                        f"Token transfer source table {key!r} has {source_state[key].shape[0]} rows for {len(source_rows)} keys"
+                    )
+            if key not in target_keys:
+                # The target has no table for the type: the source table is a dropped parameter.
+                dropped_keys[type_name] = tuple(sorted(row.label for row in source_rows))
+                continue
+            if type_name not in target_ids.keys:
+                raise ValueError(f"Token transfer target table {key!r} has no identity keys")
+            target_rows = tuple(target_ids.keys[type_name])
+            target_tensor = target_parameters[key]
+            if target_tensor.shape[0] != len(target_rows):
+                raise ValueError(f"Token transfer target table {key!r} has {target_tensor.shape[0]} rows for {len(target_rows)} keys")
+            if key not in source_keys:
+                # The source has no table for the type: the target table is a cold-started parameter.
+                cold_keys[type_name] = tuple(sorted(row.label for row in target_rows))
+                continue
+            if source_state[key].shape[1:] != target_tensor.shape[1:]:
+                raise ValueError(
+                    f"Token payload-schema mismatch on shared type {type_name!r}: table {key!r} rows are "
+                    f"{tuple(source_state[key].shape[1:])} in the checkpoint but {tuple(target_tensor.shape[1:])} in the current network."
+                )
+            if target_rows == source_rows:
+                # The same keys in the same rows: the table is the source's, copied whole.
+                loaded.add(key)
+                carried_keys[type_name] = tuple(sorted(row.label for row in target_rows))
+                cold_keys[type_name] = dropped_keys[type_name] = ()
+                continue
+            # A row not carried keeps the target's value, as a table or module not carried does.
+            table = target_tensor.detach().clone()
+            index = {row: position for position, row in enumerate(source_rows)}
+            with torch.no_grad():
+                for position, row in enumerate(target_rows):
+                    if row in index:
+                        table[position].copy_(source_state[key][index[row]])
+            keyed[key] = table
+            carried_keys[type_name] = tuple(sorted(row.label for row in target_rows if row in index))
+            cold_keys[type_name] = tuple(sorted(row.label for row in target_rows if row not in index))
+            dropped_keys[type_name] = tuple(sorted(row.label for row in source_rows if row not in set(target_rows)))
+
+    carried_traits: dict[str, tuple[str, ...]] = {}
+    cold_traits: dict[str, tuple[str, ...]] = {}
+    dropped_traits: dict[str, tuple[str, ...]] = {}
+    for type_name in sorted(set(source_trait_names) | set(target_trait_names)):
+        held: set[str] = set()
+        wanted: set[str] = set()
+        if type_name in source_trait_names:
+            held = source_trait_names[type_name]
+        if type_name in target_trait_names:
+            wanted = target_trait_names[type_name]
+        carried_traits[type_name] = tuple(sorted(name for name in wanted & held if _trait_parameter(type_name, name) in loaded))
+        cold_traits[type_name] = tuple(sorted(name for name in wanted if _trait_parameter(type_name, name) not in loaded))
+        dropped_traits[type_name] = tuple(sorted(name for name in held if _trait_parameter(type_name, name) not in loaded))
+
+    cold_started = target_keys - loaded - set(keyed)
+    dropped = source_keys - loaded - set(keyed)
+    unequal = {type_name for per_type in (cold_keys, dropped_keys) for type_name, names in per_type.items() if names}
+    partial_types = shared_types & ({_type_of(key) for key in cold_started | dropped} | unequal)
     report = TokenRosterReport(
         loaded_types=tuple(sorted(shared_types - partial_types)),
         cold_started_types=tuple(sorted(target_types - source_types)),
@@ -874,37 +1054,67 @@ def load_token_network_state_by_type_with_policy(
         missing_parameters=tuple(sorted(target_keys - source_keys)),
         cold_started_parameters=tuple(sorted(cold_started)),
         dropped_parameters=tuple(sorted(dropped)),
+        keyed_parameters=tuple(sorted(keyed)),
+        carried_keys=MappingProxyType(carried_keys),
+        cold_keys=MappingProxyType(cold_keys),
+        dropped_keys=MappingProxyType(dropped_keys),
+        carried_traits=MappingProxyType(carried_traits),
+        cold_traits=MappingProxyType(cold_traits),
+        dropped_traits=MappingProxyType(dropped_traits),
     )
     if parameter_policy == "strict_complete" and not report.is_clean:
+        identity_types = sorted(
+            type_name
+            for per_type in (report.cold_keys, report.dropped_keys, report.cold_traits, report.dropped_traits)
+            for type_name, names in per_type.items()
+            if names
+        )
+        refusal = "".join(
+            f" The source and target declare different `{type_name}` identities. Only in the source: "
+            f"{_names(report.dropped_keys, type_name)}. Only in the target: {_names(report.cold_keys, type_name)}. "
+            f"Traits only in the source: {_names(report.dropped_traits, type_name)}. Only in the target: "
+            f"{_names(report.cold_traits, type_name)}."
+            for type_name in dict.fromkeys(identity_types)
+        )
+        if refusal:
+            refusal += (
+                " Learned identity is carried by declaration id and traits by name. Use the partial policy to carry the "
+                "shared ones and cold-start the rest."
+            )
         raise ValueError(
             f"Token transfer strict_complete requires a complete parameter match: "
-            f"cold-started target parameters {report.cold_started_parameters}, discarded source parameters {report.dropped_parameters}"
+            f"cold-started target parameters {report.cold_started_parameters}, discarded source parameters "
+            f"{report.dropped_parameters}.{refusal}"
         )
 
-    _validate_token_transfer_destinations(target_parameters, network.named_buffers(), loaded)
+    _validate_token_transfer_destinations(target_parameters, network.named_buffers(), loaded | set(keyed))
 
     # Validate copyability too: matching shapes alone do not make tensors
     # copyable (for example, a tensor on the meta device has no data).
     with torch.no_grad():
         prepared: dict[str, torch.Tensor] = {}
-        for key in report.loaded_parameters:
+        for key in sorted(loaded):
             try:
                 prepared[key] = torch.empty_like(target_parameters[key]).copy_(source_state[key])
             except (RuntimeError, NotImplementedError, TypeError) as exc:
                 raise ValueError(f"Token transfer parameter {key!r} cannot be copied to the target") from exc
+        prepared.update(keyed)
         for key, value in prepared.items():
             target_parameters[key].copy_(value)
 
+    if identities is not None:
+        logger.info("token-net transfer identities: %s", report.identity_line)
     if not report.is_clean:
         logger.warning(
             "token-net roster mismatch at cross-universe load: loaded types %s; partial types %s; "
-            "cold-started types %s; dropped types %s; cold-started parameters %s; discarded source parameters %s.",
+            "cold-started types %s; dropped types %s; cold-started parameters %s; discarded source parameters %s. %s",
             report.loaded_types,
             report.partial_types,
             report.cold_started_types,
             report.dropped_types,
             report.cold_started_parameters,
             report.dropped_parameters,
+            report.identity_line,
         )
     return report
 

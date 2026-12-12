@@ -1,0 +1,30 @@
+affordances:
+  version: '1.0'
+  traits: {}
+  affordances:
+  - name: BED
+    interaction_type: instant
+    available_when: "true"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: energy
+        value: energy + 0.1
+      - spawn_effect: warmth
+        target: target
+        intensity: 1.0
+      per_tick: []
+      on_completion: []
+  - name: FOOD
+    interaction_type: instant
+    available_when: "true"
+    requires: "true"
+    interactions:
+      on_start:
+      - modify: energy
+        value: energy + 0.2
+      - spawn_effect: fullness
+        target: target
+        intensity: 1.0
+      per_tick: []
+      on_completion: []

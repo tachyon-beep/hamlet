@@ -47,7 +47,7 @@ def env(tmp_path):
 
 
 def test_denied_transition_target_prevents_all_bar_vfs_done_mutation(env):
-    energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]]
+    energy = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]]
     before = energy.clone()
     state = VTCTransitionState(
         vfs_state={"allowed": torch.tensor([8.0, 8.0]), "literal": torch.tensor([3.0, 3.0]), "energy": torch.tensor([0.0, 0.0])},
@@ -68,7 +68,7 @@ def test_unused_immutable_snapshot_is_not_written(env):
     env._commit_vtc_transition_state(state)
     assert torch.equal(env.vfs_registry.get("allowed", reader="engine"), torch.tensor([8.0, 8.0]))
     assert torch.equal(env.vfs_registry.get("literal", reader="engine"), torch.tensor([3.0, 3.0]))
-    assert torch.all(env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]] == 0.0)
+    assert torch.all(env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]] == 0.0)
     assert not env.dones.any()  # Transition writes no longer own the terminal decision.
 
 

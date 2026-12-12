@@ -23,7 +23,7 @@ def test_agent_effect_does_not_survive_reset(tmp_path, monkeypatch) -> None:
     env = parent.env
     manager = env.effect_manager
     assert manager is not None
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     tick = manager.tick
 
     def spawn_and_tick(**kwargs):

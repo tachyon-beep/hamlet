@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.universe.stages import CompilationStage
@@ -57,8 +58,8 @@ def test_world_identity_uses_the_requested_levels_training_and_brain(tmp_path):
     roster = WorldRosterDeclaration(("alpha",))
 
     def identity(artifact, level):
-        env = artifact.create_environment(
-            num_agents=1, level_name=level, device="cpu", world_roster=roster, lane_world_ids=roster.world_ids, training_seed=42
+        env = VectorizedHamletEnv.from_universe(
+            artifact, num_agents=1, level_name=level, device="cpu", world_roster=roster, lane_world_ids=roster.world_ids, training_seed=42
         )
         return env.semantic_execution_identity
 

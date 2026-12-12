@@ -4,6 +4,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
+from tests.test_townlet._fixtures.delayed_ticks import tick_with_delays
 from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import EffectCatalog
 from townlet.effects.context import ExecutionContext
@@ -11,6 +12,7 @@ from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
 from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.world.expression.type_checker import TypeCheckError
 
 
@@ -41,8 +43,7 @@ def test_delay_enqueues_and_executes_after_ticks():
         catalog=EffectCatalog(effects={}, max_active_effects=None),
         command_executor=CommandExecutor(),
         scheduler=scheduler,
-        world_ids=("first", "second"),
-        training_seed=16,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
     )
 
     from townlet.effects.context import ExecutionContext
@@ -79,8 +80,7 @@ def test_delay_runs_through_effect_manager_tick():
         catalog=EffectCatalog(effects={}, max_active_effects=None),
         command_executor=CommandExecutor(),
         scheduler=scheduler,
-        world_ids=("first", "second"),
-        training_seed=16,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
     )
 
     meter_store, bars = meter_registry({"energy": torch.tensor([0])})
@@ -89,11 +89,11 @@ def test_delay_runs_through_effect_manager_tick():
 
     executor.execute(compiled_delay, context)
 
-    manager.tick(vfs_registry=meter_store, current_step=0)
-    manager.tick(vfs_registry=meter_store, current_step=1)
+    tick_with_delays(manager, vfs_registry=meter_store, current_step=0)
+    tick_with_delays(manager, vfs_registry=meter_store, current_step=1)
     assert torch.equal(bars["energy"], torch.tensor([0]))
 
-    manager.tick(vfs_registry=meter_store, current_step=2)
+    tick_with_delays(manager, vfs_registry=meter_store, current_step=2)
     assert torch.equal(bars["energy"], torch.tensor([5]))
 
 
@@ -125,7 +125,10 @@ def test_delay_cancelled_on_effect_despawn():
     )
     scheduler = Scheduler(time_enabled=True)
     manager = EffectManager(
-        catalog=catalog, command_executor=CommandExecutor(), scheduler=scheduler, world_ids=("first", "second"), training_seed=16
+        catalog=catalog,
+        command_executor=CommandExecutor(),
+        scheduler=scheduler,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
     )
 
     meter_store, bars = meter_registry({"energy": torch.tensor([0])})

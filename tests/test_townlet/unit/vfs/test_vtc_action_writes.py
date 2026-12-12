@@ -57,8 +57,6 @@ def _action(*, action_id: int, name: str, writes: list[WriteSpec]) -> ActionConf
         id=action_id,
         name=name,
         type="passive",
-        costs={},
-        effects={},
         delta=None,
         enabled=True,
         description=None,
@@ -172,7 +170,7 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
                 composition="additive_delta",
                 phase="after_interactions",
                 priority=0,
-                clamp=(0.0, 1.0),
+                clamp=None,
                 telemetry_label="energy_add_one",
             ),
             _write_with_metadata(
@@ -182,7 +180,7 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
                 composition="additive_delta",
                 phase="after_interactions",
                 priority=1,
-                clamp=(0.0, 1.0),
+                clamp=None,
                 telemetry_label="energy_add_two",
             ),
             _write_with_metadata(
@@ -218,7 +216,11 @@ def test_vtc_action_writes_composes_additive_and_multiplicative_writes() -> None
         draws=None,
     ).values
 
-    assert torch.allclose(updated["energy"], torch.tensor([1.0, 0.7]))
+    # The two deltas on energy fold onto the snapshot in ascending value order (0.15, then 0.2)
+    # and nothing clamps them here: the runner clamps a bounded target once at its commit, and
+    # an authored clamp on a shared additive write refuses at compile.
+    folded = (torch.tensor(0.7) + torch.tensor(0.15)) + torch.tensor(0.2)
+    assert torch.equal(updated["energy"], torch.stack([folded, torch.tensor(0.7)]))
     assert torch.allclose(updated["fatigue"], torch.tensor([0.8, 2.0]))
 
 

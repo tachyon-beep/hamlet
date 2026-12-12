@@ -256,7 +256,7 @@ def test_epsilon_and_adaptive_completion_once(tmp_path: Path, monkeypatch: pytes
 
     def short_world(env: VectorizedHamletEnv) -> torch.Tensor:
         reset(env)
-        env.vfs_registry.agent_state()[env.world_ids.index(IDS[0]), env.meter_name_to_index["health"]] = 0.001
+        env.vfs_registry.agent_state()[env.world_ids.index(IDS[0]), env.vfs_registry.agent_state_columns["health"]] = 0.001
         return env._get_observations()
 
     def before_select(runtime: ExplorationRuntime, *args: Any, **kwargs: Any) -> Any:

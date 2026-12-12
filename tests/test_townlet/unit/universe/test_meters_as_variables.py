@@ -1,7 +1,8 @@
 """Meters are bounded agent variables.
 
-A meter is declared in the pack's ``variables`` with ``bounds``; ``bars`` keeps its rates, cascades
-and lethal flags, keyed by the variable id. This file holds the refusals of the old surface and of
+A meter is declared in the pack's ``variables`` with ``bounds``; its rates and cascades are
+``rules`` and its lethal bounds are ``terminals``. There is no ``bars`` declaration and no meter
+role: a former meter is an ordinary variable. This file holds the refusals of the old surface and of
 bounds, ``fraction()`` over any bounded variable, and what a level that does not deploy an
 affordance reads from the affordance functions.
 """
@@ -17,6 +18,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
@@ -193,7 +195,7 @@ def test_the_bare_meter_id_reads_the_meter(tmp_path: Path) -> None:
     assert env.vfs_registry.get("fuel_seen", reader="engine").tolist() == env.vfs_registry.get("fuel", reader="engine").tolist() == [3.0]
 
 
-# -- 2. The meter declaration moved: environment.meters and the bars copies refuse ------------------
+# -- 2. The meter declaration moved: environment.meters refuses; a former meter is a plain variable ---
 
 
 def test_environment_meters_refuses_naming_the_variables_declaration(tmp_path: Path) -> None:
@@ -205,72 +207,28 @@ def test_environment_meters_refuses_naming_the_variables_declaration(tmp_path: P
 
 
 @pytest.mark.parametrize(
-    ("field", "edit", "replacement"),
-    [
-        ("initial", lambda meter: meter.update(initial=4.0), "initial_value"),
-        ("bounds.min", lambda meter: meter["bounds"].update(min=0.0), "bounds"),
-        ("bounds.max", lambda meter: meter["bounds"].update(max=8.0), "bounds"),
-    ],
+    "fields",
+    [{"bounds": None}, {"exposed_to": [], "normalization": None}, {"scope": "global", "bounds": None}],
+    ids=["unbounded", "unexposed", "global"],
 )
-def test_a_bars_copy_of_the_variable_declaration_refuses_naming_the_replacement(
-    tmp_path: Path, field: str, edit: Any, replacement: str
-) -> None:
-    pack = _copy(tmp_path, TIE)
-    path = pack / "levels" / TIE_LEVEL / "bars.yaml"
-    bars = _yaml(path)
-    edit(bars["bars"]["meters"][0])
-    _dump(path, bars)
-    message = _refused(pack, TIE_LEVEL)
-    assert replacement in message and "variables" in message, message
-
-
-@pytest.mark.parametrize(
-    ("fields", "needle"),
-    [
-        ({"bounds": None}, "declares bounds: null; a meter is bounded"),
-        ({"exposed_to": [], "normalization": None}, "must be exposed to the agent"),
-        ({"scope": "global", "bounds": None}, "must be a stored agent-scope scalar"),
-    ],
-)
-def test_a_bars_meter_must_name_an_exposed_bounded_agent_scalar(tmp_path: Path, fields: dict[str, Any], needle: str) -> None:
-    """The fix is on the variable, so the refusal is located at its declaration, under its own code."""
+def test_a_former_meter_is_an_ordinary_variable(tmp_path: Path, fields: dict[str, Any]) -> None:
+    """No meter role remains: a variable the rules and terminals drive may be unbounded, hidden or global."""
     pack = _copy(tmp_path, TIE)
     _edit_variable(pack, "fuel", **fields)
-    message = _refused(pack, TIE_LEVEL, "variable 'fuel' is a bars meter", needle)
-    assert _located_line(message, "METER-VARIABLE") == "- id: fuel"
+    level = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
+    (fuel,) = [variable for variable in level.vfs_variables if variable.id == "fuel"]
+    assert fuel.scope.value == fields.get("scope", "agent")
+    assert (fuel.bounds is None) == ("bounds" in fields)
 
 
-def test_each_meter_variable_problem_is_its_own_diagnostic(tmp_path: Path) -> None:
+def test_an_exposure_problem_is_one_diagnostic_at_the_variable(tmp_path: Path) -> None:
     pack = _copy(tmp_path, TIE)
     _edit_variable(pack, "fuel", bounds=None, normalization={"kind": "zscore", "mean": 0.0, "std": 1.0})
     with pytest.raises(CompilationError) as caught:
         _compile(pack, TIE_LEVEL)
-    issues = [issue for issue in caught.value.issues if issue.code == "METER-VARIABLE"]
-    assert len(issues) == 2, str(caught.value)
-    assert {("bounds: null" in issue.message, "is not a meter token type" in issue.message) for issue in issues} == {
-        (True, False),
-        (False, True),
-    }
-
-
-def test_a_meter_variable_problem_is_reported_once_however_many_levels_name_it(tmp_path: Path) -> None:
-    pack = _copy(tmp_path, CURRICULUM)
-    _edit_variable(pack, "energy", bounds=None)
-    with pytest.raises(CompilationError) as caught:
-        _compile(pack, WITHOUT_SHOWER)
-    (issue,) = [issue for issue in caught.value.issues if issue.code == "METER-VARIABLE"]
-    levels = sorted(path.name for path in (pack / "levels").iterdir() if path.is_dir())
-    assert all(f"'{level}'" in issue.message for level in levels), issue.message
-
-
-def test_a_bars_meter_naming_no_variable_is_located_at_its_bars_entry(tmp_path: Path) -> None:
-    pack = _copy(tmp_path, TIE)
-    path = pack / "levels" / TIE_LEVEL / "bars.yaml"
-    bars = _yaml(path)
-    bars["bars"]["meters"][0]["name"] = "stamina"
-    _dump(path, bars)
-    message = _refused(pack, TIE_LEVEL, "bars meter 'stamina' names no declared variable")
-    assert _located_line(message, "METER_VOCAB_MISMATCH") == "- name: stamina"
+    (issue,) = [issue for issue in caught.value.issues if issue.code == "TOKEN-EXPOSURE"]
+    assert "Variable 'fuel' exposes with normalization kind 'zscore'" in issue.message
+    assert _located_line(str(caught.value), "TOKEN-EXPOSURE") == "- id: fuel"
 
 
 def test_presentation_draws_a_bounded_variable_no_bars_drives(tmp_path: Path) -> None:
@@ -280,7 +238,15 @@ def test_presentation_draws_a_bounded_variable_no_bars_drives(tmp_path: Path) ->
     display = {
         "presentation": {
             "version": "1.0",
-            "meters": {"charge": {"label": "Charge", "format": {"kind": "plain", "decimals": 1}, "color": "#fbbf24"}},
+            "meters": {
+                "charge": {
+                    "label": "Charge",
+                    "format": {"kind": "plain", "decimals": 1},
+                    "color": "#fbbf24",
+                    "critical_below": None,
+                    "critical_above": None,
+                }
+            },
             "affordances": {},
         }
     }
@@ -302,26 +268,28 @@ def test_presentation_draws_a_bounded_variable_no_bars_drives(tmp_path: Path) ->
     ],
     ids=lambda spec: spec["kind"],
 )
-def test_a_meter_observes_as_one_of_the_two_lane_meter_types(tmp_path: Path, normalization: dict[str, Any]) -> None:
+def test_a_meter_observes_as_one_variable_row_under_each_bounded_kind(tmp_path: Path, normalization: dict[str, Any]) -> None:
     pack = _copy(tmp_path, TIE)
     _edit_variable(pack, "fuel", normalization=normalization)
-    declaration = next(m for m in _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL).meter_declarations if m.name == "fuel")
-    assert declaration.normalization.kind == normalization["kind"]
+    level = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
+    (fuel,) = [variable for variable in level.vfs_variables if variable.id == "fuel"]
+    assert fuel.normalization is not None and fuel.normalization.kind == normalization["kind"]
+    rows = level.token_spec.get_type("variable_element")
+    assert [binding.filler_ref for binding in rows.slot_bindings].count("fuel") == 1
 
 
 @pytest.mark.parametrize(
     ("normalization", "needle"),
     [
-        ({"kind": "none"}, "is not a meter token type"),
-        ({"kind": "zscore", "mean": 0.0, "std": 1.0}, "is not a meter token type"),
-        ({"kind": "one_hot", "categories": 4}, "is not a meter token type"),
-        ({"kind": "minmax", "clip": False, "min": 0.0, "max": 8.0}, "is not a meter token type"),
-        ({"kind": "log_scaled", "clip": False, "min": 0.0, "max": 8.0}, "is not a meter token type"),
-        ({"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}, "do not match its declared bounds"),
+        ({"kind": "none"}, "exposes with normalization kind 'none'"),
+        ({"kind": "zscore", "mean": 0.0, "std": 1.0}, "exposes with normalization kind 'zscore'"),
+        ({"kind": "one_hot", "categories": 4}, "exposes with normalization kind 'one_hot'"),
+        ({"kind": "minmax", "clip": False, "min": 0.0, "max": 8.0}, "exposes with normalization kind 'minmax' (clip: false)"),
+        ({"kind": "log_scaled", "clip": False, "min": 0.0, "max": 8.0}, "exposes with normalization kind 'log_scaled' (clip: false)"),
         ({"kind": "binary", "threshold": float("nan")}, "binary threshold"),
         ({"kind": "cyclical_sin_cos", "period": float("inf")}, "cyclical period"),
     ],
-    ids=["none", "zscore", "one_hot", "minmax_unclipped", "log_unclipped", "range_off_bounds", "nan_threshold", "inf_period"],
+    ids=["none", "zscore", "one_hot", "minmax_unclipped", "log_unclipped", "nan_threshold", "inf_period"],
 )
 def test_a_meter_type_outside_the_two_lane_vocabulary_refuses(tmp_path: Path, normalization: dict[str, Any], needle: str) -> None:
     pack = _copy(tmp_path, TIE)
@@ -355,46 +323,28 @@ def test_a_range_normalization_without_clip_refuses(tmp_path: Path, kind: str) -
     _refused(pack, TIE_LEVEL, f"{kind} normalization requires an explicit 'clip' parameter")
 
 
-def test_a_meter_named_twice_in_bars_refuses(tmp_path: Path) -> None:
-    pack = _copy(tmp_path, TIE)
-    path = pack / "levels" / TIE_LEVEL / "bars.yaml"
-    bars = _yaml(path)
-    bars["bars"]["meters"].append(dict(bars["bars"]["meters"][0]))
-    _dump(path, bars)
-    _refused(pack, TIE_LEVEL, "Duplicate meter names found: ['fuel']")
-
-
-def test_a_meter_state_refusal_locates_at_the_variable_and_a_dynamics_refusal_at_bars(tmp_path: Path) -> None:
-    """Initial value, bounds and type live on the variable; rates on the bars entry. Each refusal points at its owner."""
+def test_a_meter_state_refusal_locates_at_the_variable_and_a_dynamics_refusal_at_its_rule(tmp_path: Path) -> None:
+    """Initial value, bounds and type live on the variable; rates on the tick rule. Each refusal points at its owner."""
     state = _copy(tmp_path / "state", TIE)
-    _edit_variable(state, "fuel", normalization={"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0})
-    assert _located_line(_refused(state, TIE_LEVEL, "do not match its declared bounds"), "TOKEN-SPEC") == "- id: fuel"
+    _edit_variable(state, "fuel", normalization={"kind": "zscore", "mean": 0.0, "std": 1.0})
+    assert _located_line(_refused(state, TIE_LEVEL, "exposes with normalization kind 'zscore'"), "TOKEN-EXPOSURE") == "- id: fuel"
     dynamics = _copy(tmp_path / "dynamics", TIE)
-    path = dynamics / "levels" / TIE_LEVEL / "bars.yaml"
-    bars = _yaml(path)
-    bars["bars"]["meters"][0]["depletion"]["passive"] = 1e39
-    _dump(path, bars)
-    assert _located_line(_refused(dynamics, TIE_LEVEL, "passive_depletion"), "TOKEN-SPEC") == "- name: fuel"
+    path = dynamics / "levels" / TIE_LEVEL / "rules.yaml"
+    rules = _yaml(path)
+    rules["rules"]["rules"][0]["writes"][0]["expression"] = "(-1e39)"
+    _dump(path, rules)
+    assert "(-1e39)" in _located_line(_refused(dynamics, TIE_LEVEL, "outside the float32 range"), "VTC-WRITE-TYPE")
 
 
-def test_a_bars_meter_naming_no_variable_refuses(tmp_path: Path) -> None:
-    pack = _copy(tmp_path, TIE)
-    path = pack / "levels" / TIE_LEVEL / "bars.yaml"
-    bars = _yaml(path)
-    bars["bars"]["meters"][0]["name"] = "stamina"
-    _dump(path, bars)
-    _refused(pack, TIE_LEVEL, "bars meter 'stamina' names no declared variable")
-
-
-def test_a_bounded_exposed_variable_no_bars_names_is_a_variable_not_a_meter(tmp_path: Path) -> None:
-    """The level's bars choose its meters; a bounded variable outside them observes as a variable."""
+def test_a_bounded_exposed_variable_adds_one_variable_row(tmp_path: Path) -> None:
+    """Every exposed variable observes the same way; a new bounded one adds one variable row and moves no other."""
     pack = _copy(tmp_path, TIE)
     before = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
     normalization = {"kind": "minmax", "clip": True, "min": 0.0, "max": 4.0}
     _add_variables(pack, _decl("stamina", bounds=[0.0, 4.0], exposed_to=["agent"], normalization=normalization))
     level = _compile(pack, TIE_LEVEL).get_level(TIE_LEVEL)
-    assert [m.name for m in level.meter_declarations] == [m.name for m in before.meter_declarations]
-    assert "stamina" not in [m.name for m in level.meter_declarations]
+    refs = [b.filler_ref for b in level.token_spec.get_type("variable_element").slot_bindings]
+    assert refs == [b.filler_ref for b in before.token_spec.get_type("variable_element").slot_bindings] + ["stamina"]
     assert level.token_spec.census["variable_element"] == before.token_spec.census.get("variable_element", 0) + 1
 
 
@@ -534,14 +484,18 @@ def test_fraction_scales_any_bounded_variable_by_its_declared_bounds(tmp_path: P
     _add_variables(pack, _decl("charge", bounds=[2.0, 6.0], initial_value=5.0), first=True)
     _add_variables(pack, _decl("charge_fraction", expression="fraction(charge)"), _decl("fuel_fraction", expression="fraction(fuel)"))
     universe = _compile(pack, TIE_LEVEL)
-    assert [meter.name for meter in universe.get_level(TIE_LEVEL).meter_metadata.meters] == ["fuel"]
     env, act = start_named_action_episode(universe, level=TIE_LEVEL, worlds=("w",))
     assert env.vfs_registry.agent_state_names == ("charge", "fuel", "progress")
-    assert env.meter_name_to_index == {"fuel": 1}
+    assert env.vfs_registry.agent_state_columns["fuel"] == 1
     act("ADVANCE")
     # charge is (5 - 2) / (6 - 2); fuel drains 1.0 a tick from 4.0 within [0, 8], so after one step it is 3 / 8.
     assert env.vfs_registry.get("charge_fraction", reader="engine").tolist() == [0.75]
     assert env.vfs_registry.get("fuel_fraction", reader="engine").tolist() == [0.375]
+
+
+def _meter_names(universe: CompiledUniverse, level: str) -> list[str]:
+    """The level's former meters: its bounded agent-scope scalars, in declaration order."""
+    return [v.id for v in universe.get_level(level).vfs_variables if v.scope == VariableScope.AGENT and v.bounds is not None]
 
 
 def _meters_and_observations(universe: CompiledUniverse, level: str) -> tuple[dict[str, torch.Tensor], list[torch.Tensor]]:
@@ -553,7 +507,8 @@ def _meters_and_observations(universe: CompiledUniverse, level: str) -> tuple[di
         result = step(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long, device=env.device))
         observations.append(result.observations.clone())
     state = env.vfs_registry.agent_state()
-    return {name: state[:, column].clone() for name, column in env.meter_name_to_index.items()}, observations
+    columns = env.vfs_registry.agent_state_columns
+    return {name: state[:, columns[name]].clone() for name in _meter_names(universe, level)}, observations
 
 
 def test_a_stored_agent_scalar_declared_ahead_of_the_meters_joins_the_roster_and_moves_no_meter(tmp_path: Path) -> None:
@@ -566,7 +521,8 @@ def test_a_stored_agent_scalar_declared_ahead_of_the_meters_joins_the_roster_and
     universe = _compile(ahead, WITHOUT_SHOWER)
     env, _ = start_vector_action_episode(universe, level=WITHOUT_SHOWER, worlds=("a",))
     assert env.vfs_registry.agent_state_names[0] == "ledger"
-    assert set(env.meter_name_to_index.values()) == set(range(1, len(env.meter_name_to_index) + 1))
+    meters = _meter_names(universe, WITHOUT_SHOWER)
+    assert meters and {env.vfs_registry.agent_state_columns[name] for name in meters} == set(range(1, len(meters) + 1))
     after_meters, after_obs = _meters_and_observations(universe, WITHOUT_SHOWER)
     assert before_meters.keys() == after_meters.keys()
     for name in before_meters:
@@ -655,7 +611,7 @@ def _rule(rule_id: str, phase: str, variable_id: str, expression: str, *, compos
 
 
 def _write_rules(pack: Path, level: str, *rules: dict[str, Any]) -> None:
-    _dump(pack / "levels" / level / "rules.yaml", {"rules": {"version": "1.0", "rules": list(rules)}})
+    append_rules(pack, rules, path=pack / "levels" / level / "rules.yaml")
 
 
 # fraction() is served wherever a bounded variable is readable. In the lethal-tie fixture fuel drains
@@ -856,6 +812,7 @@ def claim_universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse
                     "telemetry_label": "claim_sleep",
                 }
             ],
+            "commands": [],
         }
     )
     _dump(pack / "actions.yaml", actions)

@@ -44,6 +44,40 @@ and a global variable, or a meter by its bare id (`energy`). Use `when: "true"` 
 action has no condition. Omitting the field, using a non-boolean expression, or
 reading an unknown name is an error. A masked custom action cannot run its writes.
 
+Every custom action also declares `commands`, a command list (`[]` for none) in the grammar of
+[effects](effects.md) and affordance interactions: `modify`, `let`, `spawn_effect`, `spawn_item`,
+`sample`, `if`, `for_each`, `switch`, `parallel` and `delay`. It runs in the movement step, in
+each world where the action was taken while live and legal, and commits there as one unit: its
+commands read what the earlier ones wrote, and bounded variables are clamped once when the list
+ends. `target` names the acting agent; `self` names nothing. The action's `writes` are a separate
+unit at their declared phase; a write in a phase after the movement step reads the committed
+list's result. A `delay` block in the list runs at its due tick, or is dropped if the episode ends
+or the agent dies first ([delayed work](effects.md#delayed-work)).
+
+```yaml
+# doc-guard: skip
+custom_actions:
+  - name: EAT
+    when: "apples > 0"
+    description: "Eat an apple"
+    writes: []
+    commands:
+      - modify: apples
+        value: "apples - 1"
+      - spawn_effect: sated
+        target: target
+        intensity: 1.0
+```
+
+**`commands` or `writes`?** Use `commands` for what the action does at once, in order: a step
+that reads the one before it, a `spawn_effect`, `spawn_item`, `sample` or `delay`, or anything
+that should be committed before the phase's rules run. Use `writes` for a change that belongs to
+a phase and should compose with the other writes there: each reads the phase's entry snapshot, and
+all of them, rules included, combine by their compositions before one clamp. Do not target one
+variable both ways in one action. The two are separate commit units, so the `writes` overwrite or
+add to what the `commands` already committed. `python -m townlet.universe check` reports an
+action that does this.
+
 A `when` may not call a random draw (`uniform`, `normal_dist`): the compiler refuses it and names the
 fix, which is to declare the drawn quantity as a global or agent expression variable and read it by
 name. An affordance's `available_when` may draw, because it reads what that affordance's commands

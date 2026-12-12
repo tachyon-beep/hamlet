@@ -19,6 +19,7 @@ import yaml
 
 from tests.test_townlet._fixtures.brain_configs import token_brain
 from tests.test_townlet._fixtures.declaration_docs import yaml_document
+from tests.test_townlet.helpers.config_builder import set_meter_tick_rates
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.agent.network_factory import NetworkFactory
 from townlet.agent.networks import QNetwork, TokenSetEncoder
@@ -29,12 +30,14 @@ from townlet.config.brain_config import (
     RowEncoderConfig,
 )
 from townlet.config.world_roster import WorldRosterDeclaration
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import PAYLOAD_SCHEMAS, TOKEN_TRANSPORT_VERSION, SlotBinding, TokenSpec, build_token_type
 
 _VARIABLES = """
 variables:
   version: '1.0'
+  traits: {}
   item_profiles: []
   declarations:
   - id: deficit_energy
@@ -111,49 +114,6 @@ variables:
     expression: 'where(tick % 2 == 0, 0.75, 0.25)'
     normalization: {kind: minmax, min: 0.0, max: 1.0, clip: true}
 """
-_BARS = """
-bars:
-  version: '1.0'
-  meters:
-  - name: energy
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: true, lethal_max: false}
-  - name: health
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: true, lethal_max: false}
-  - name: satiation
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: false, lethal_max: false}
-  - name: hygiene
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: false, lethal_max: false}
-  - name: money
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: false, lethal_max: false}
-  - name: fitness
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: false, lethal_max: false}
-  - name: mood
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: false, lethal_max: false}
-  - name: social
-    depletion: {passive: 0.0, move: 0.0, interact: 0.0}
-    recovery: {natural: 0.0}
-    bounds: {lethal_min: false, lethal_max: false}
-  cascades:
-  - {source: satiation, target: health, threshold: 0.3, strength: 0.004}
-  - {source: satiation, target: energy, threshold: 0.3, strength: 0.006}
-  - {source: mood, target: energy, threshold: 0.2, strength: 0.001}
-  - {source: hygiene, target: mood, threshold: 0.4, strength: 0.003}
-  - {source: hygiene, target: social, threshold: 0.4, strength: 0.0}
-"""
 
 
 @dataclass(frozen=True)
@@ -188,7 +148,9 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     variables = yaml.safe_load(_VARIABLES)
     variables["variables"]["declarations"][:0] = meters
     (pack / "variables.yaml").write_text(yaml.safe_dump(variables, sort_keys=False))
-    (pack / "levels" / "L0_test" / "bars.yaml").write_text(_BARS)
+    # Still meters: zero every meter's tick rates.
+    for meter in meters:
+        set_meter_tick_rates(pack / "levels" / "L0_test", meter["id"], passive=0.0, natural=0.0)
     brain_path = pack / "brain.yaml"
     document = yaml.safe_load(brain_path.read_text())["brain"]
     document["encoder"]["row_encoder"] = {"mode": "interaction_mlp", "hidden_width": 1}
@@ -198,7 +160,8 @@ def authored_pair(tmp_path_factory: pytest.TempPathFactory) -> AuthoredPair:
     assert config.encoder.row_encoder == InteractionMLPRowEncoderConfig(mode="interaction_mlp", hidden_width=1)
     universe = UniverseCompiler().compile(pack, primary_level="L0_test", use_cache=False)
     worlds = ("binding-left", "binding-right")
-    env = universe.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        universe,
         level_name="L0_test",
         num_agents=len(worlds),
         device="cpu",
@@ -281,7 +244,7 @@ def _toy_spec() -> TokenSpec:
         slot_context_payloads=contexts,
         effect_catalog_contexts=(),
     )
-    return TokenSpec(types=(schema,), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
+    return TokenSpec(types=(schema,), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
 
 
 def _new_model(kind: str, spec: TokenSpec, aggregator: str, mode: str, width: int | None, action_dim: int) -> Any:
@@ -330,6 +293,9 @@ def _set_feature(encoder: TokenSetEncoder, spec: TokenSpec, mode: str, authored:
     assert schema is not None
     value = schema.payload_features.index("value_0")
     descriptor = schema.payload_features.index("declared_initial")
+    # The pack's meters are agent-scope variable rows through the same encoder; the authored
+    # feature binds the global witnesses only, so an agent-scope row never clears its threshold.
+    scope = schema.payload_features.index("scope_global")
     with torch.no_grad():
         for row in encoder.encoders.values():
             for parameter in row.parameters():
@@ -342,7 +308,8 @@ def _set_feature(encoder: TokenSetEncoder, spec: TokenSpec, mode: str, authored:
         else:
             row[0].weight[0, value] = 3.0 if authored else 1.0
             row[0].weight[0, descriptor] = 4.0 if authored else 1.0
-            row[0].bias[0] = -3.5 if authored else -1.0
+            row[0].weight[0, scope] = 4.0 if authored else 0.0
+            row[0].bias[0] = -7.5 if authored else -1.0
             row[2].weight[0, 0] = 1 / 3 if authored else 1.0
     _attention_as_mean(encoder)
 

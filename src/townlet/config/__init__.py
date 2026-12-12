@@ -10,7 +10,6 @@ Philosophy:
 
 from townlet.config.actions_config import ActionsConfig
 from townlet.config.affordances_v2_config import AffordancesV2Config
-from townlet.config.bars_v2_config import BarsV2Config
 from townlet.config.curriculum_config import CurriculumConfig
 from townlet.config.environment_config import EnvironmentConfig
 from townlet.config.evaluation_config import EvaluationConfig
@@ -28,7 +27,6 @@ __all__ = [
     "StratumConfig",
     "EnvironmentConfig",
     "ActionsConfig",
-    "BarsV2Config",
     "AffordancesV2Config",
     "CurriculumConfig",
     "LearnerConfig",

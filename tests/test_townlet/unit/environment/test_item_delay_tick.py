@@ -22,7 +22,7 @@ class DummyItemHandler:
 
 
 def test_item_delay_uses_current_tick(cpu_device):
-    scheduler = Scheduler()
+    scheduler = Scheduler(time_enabled=True)
     handler = DummyItemHandler(scheduler)
 
     class DummyEnv:
@@ -42,9 +42,6 @@ def test_item_delay_uses_current_tick(cpu_device):
             self._movement_deltas = torch.zeros((1, 2), device=cpu_device)
             self.device = cpu_device
             self.action_ids = {"INTERACT": None}
-            self.bars_config = type("BC", (), {"meters": []})()
-            self.meter_count = 1
-            self.meter_name_to_index = {}
             self.action_dim = 1
 
         def _execute_actions(self, actions):

@@ -12,7 +12,9 @@ from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.compiler import CommandCompiler
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.items.instance import ItemInstance
 from townlet.items.manager import ItemManager
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
@@ -113,8 +115,8 @@ def _services(
     manager = EffectManager(
         catalog=EffectCatalog(effects=effects, max_active_effects={"global": 0, "agent": 2, "item": 2, "affordance": 0}),
         command_executor=CommandExecutor(),
-        world_ids=("first", "second"),
-        training_seed=16,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
     )
     catalog = ItemsCatalogConfig(
         version="1.0",

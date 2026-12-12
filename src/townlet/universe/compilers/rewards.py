@@ -28,7 +28,7 @@ from townlet.config.drive_config import DriveConfig, DriveTerm, PotentialTerm, S
 from townlet.environment.reward_ledger import NonFiniteRewardError
 from townlet.universe.ast_codec import encode_ast
 from townlet.universe.compilers.expressions import level_namespace
-from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals, LoweredTerminal
+from townlet.universe.compilers.terminals import CompiledTerminals
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -40,8 +40,8 @@ from townlet.vfs.vtc import expression_uses_draws
 from townlet.world.expression.ast_nodes import ASTNode, Constant, FunctionCall
 from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr
 from townlet.world.expression.context import ExecutionContext
-from townlet.world.expression.domain import ExpressionDomainError, Typed
-from townlet.world.expression.evaluator import Evaluator
+from townlet.world.expression.domain import ExpressionDomainError
+from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator, same_device
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_POSITIONS
 
@@ -162,40 +162,6 @@ class RewardStep:
     """float32 [P, N], fresh: each potential term's entry Phi(s), in potential order."""
 
 
-class _FoldedEvaluator(Evaluator):
-    """An evaluator serving the program's numeric literals from tensors made once at bind."""
-
-    def __init__(self, frame: Frame, context: ExecutionContext, literals: dict[int, Typed]) -> None:
-        super().__init__(frame, context)
-        self._folded = literals
-
-    def visit_constant(self, node: Constant) -> Typed:
-        folded = self._folded.get(id(node))
-        if folded is None:
-            return super().visit_constant(node)
-        return folded
-
-
-def _constants(ast: ASTNode) -> Iterator[Constant]:
-    pending: list[Any] = [ast]
-    while pending:
-        value = pending.pop()
-        if isinstance(value, Constant):
-            yield value
-        elif isinstance(value, ASTNode):
-            pending.extend(getattr(value, field.name) for field in fields(value))
-        elif isinstance(value, list | tuple):
-            pending.extend(value)
-
-
-def _same_device(a: torch.device, b: torch.device) -> bool:
-    if a.type != b.type:
-        return False
-    if a.type == "cuda":
-        return (a.index if a.index is not None else 0) == (b.index if b.index is not None else 0)
-    return True
-
-
 class RewardRuntime:
     """A level's reward program bound to a world batch and a device, with its literals folded."""
 
@@ -216,13 +182,7 @@ class RewardRuntime:
             if isinstance(expr.ast, Constant) and not isinstance(expr.ast.value, bool | str)
         }
         # Every literal inside an expression, as ``Evaluator.visit_constant`` would make it each step.
-        lead = (1,) * Frame(worlds, ()).lead
-        self._constants: dict[int, Typed] = {
-            id(node): Typed(torch.tensor(node.value, device=self.device).reshape(lead), type(node.value).__name__, 0, None)
-            for expr in program._exprs()
-            for node in _constants(expr.ast)
-            if not isinstance(node.value, str)
-        }
+        self._constants = BoundLiterals((expr.ast for expr in program._exprs()), device=self.device)
 
     # Evaluation ---------------------------------------------------------------------------
 
@@ -242,7 +202,7 @@ class RewardRuntime:
             return literal
         if draws is not None and expression_uses_draws(expr.ast):
             stream_context = replace(context, draws=draws.stream(site, context.frame.shape))
-            evaluator = _FoldedEvaluator(stream_context.frame, stream_context, self._constants)
+            evaluator = FoldedEvaluator(stream_context.frame, stream_context, self._constants)
         try:
             value = evaluator.settled_live(expr.ast, site=site, live=live)
         except ExpressionDomainError as exc:
@@ -256,7 +216,7 @@ class RewardRuntime:
 
     def potential(self, context: ExecutionContext, *, active: torch.Tensor) -> tuple[torch.Tensor, ...]:
         """Each potential term's Phi over the context's state, float32 [N], in term order."""
-        evaluator = _FoldedEvaluator(context.frame, context, self._constants)
+        evaluator = FoldedEvaluator(context.frame, context, self._constants)
         return tuple(
             self._evaluate(context, evaluator, term.value, site=f"drive:{term.id}:value", term=term.id, live=active, draws=None)
             for term in self.program.potentials
@@ -281,9 +241,9 @@ class RewardRuntime:
             raise ValueError(f"runtime_intrinsic_scale must have shape ({self.worlds},), got {tuple(runtime_scale.shape)}")
         if runtime_scale.dtype != torch.float32:
             raise TypeError("runtime_intrinsic_scale must have dtype torch.float32")
-        if not _same_device(intrinsic_raw.device, self.device):
+        if not same_device(intrinsic_raw.device, self.device):
             raise RuntimeError(f"Intrinsic tensor on {intrinsic_raw.device} but the reward program on {self.device}")
-        if not _same_device(runtime_scale.device, self.device):
+        if not same_device(runtime_scale.device, self.device):
             raise RuntimeError(f"runtime_intrinsic_scale on {runtime_scale.device} but the reward program on {self.device}")
         if self.has_potential and phi_entry is None:
             raise ValueError("A reward program with potential terms needs the entry potentials")
@@ -292,7 +252,7 @@ class RewardRuntime:
         instant: DrawInstant | None = None
         if self.uses_draws:
             instant = draws()
-        evaluator = _FoldedEvaluator(context.frame, context, self._constants)
+        evaluator = FoldedEvaluator(context.frame, context, self._constants)
         done_now = winner >= 0
         stepping = active & ~done_now
         ledgers: dict[str, torch.Tensor] = {}
@@ -508,17 +468,10 @@ class _Lowering:
         return RewardTerm(term.id, ledger, term.kind, terminal_index, gate, value, uses_draws)
 
     def terminal_index(self, term: TerminalTerm, key: str, terminals: CompiledTerminals) -> int | None:
-        authored = {entry.id: index for index, entry in enumerate(terminals.entries) if isinstance(entry, AuthoredTerminal)}
-        lowered = {entry.id: entry.bound for entry in terminals.entries if isinstance(entry, LoweredTerminal)}
+        authored = {entry.id: index for index, entry in enumerate(terminals.entries)}
         if term.terminal in authored:
             return authored[term.terminal]
-        if (bound := lowered.get(term.terminal)) is not None:
-            message = (
-                f"term {term.id!r} names {term.terminal!r}, a lowered lethal flag, which ends the episode with reward 0; "
-                f'to pay at this bound, author the terminal (when: "{bound.meter} {bound.operator} {bound.threshold}") '
-                "and clear the flag."
-            )
-        elif not authored:
+        if not authored:
             message = (
                 f"term {term.id!r} names terminal {term.terminal!r}, but this level authors no terminals: a terminal term "
                 "pays only on the transition an authored terminal wins."
@@ -599,7 +552,7 @@ def lower_drive(
             lowered = lowering.term(authored_term, ledger, index, terminal_index)
             if lowered is not None:
                 terms.append(lowered)
-    authored = [entry.id for entry in terminals.entries if isinstance(entry, AuthoredTerminal)]
+    authored = [entry.id for entry in terminals.entries]
     if missing := [name for name in authored if name not in paid_terminals]:
         lowering.refuse(
             f"authored terminal(s) {missing} have no `kind: terminal` term. What an episode end pays is an authored "

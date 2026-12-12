@@ -12,6 +12,7 @@ import torch
 import yaml
 
 from tests.test_townlet.fixtures.bac_curiosity.world_snapshot import SnapshotInventory, StepReading, capture_world_snapshot
+from tests.test_townlet.helpers.config_builder import set_meter_tick_rates
 from tests.test_townlet.regressions.bac.test_parent_intrinsic_handoff import policy
 from tests.test_townlet.regressions.fixtures.training_parent import make_configured_parent
 from townlet.universe.compiler import UniverseCompiler
@@ -22,10 +23,8 @@ def controller_profile(tmp_path_factory):
     path = tmp_path_factory.mktemp("pw15") / "episode_lanes"
     shutil.copytree(Path("configs/test/episode_lanes"), path, ignore=shutil.ignore_patterns(".compiled"))
     level = path / "levels/L0_test"
-    bars = yaml.safe_load((level / "bars.yaml").read_text())
-    energy = next(row for row in bars["bars"]["meters"] if row["name"] == "energy")
-    energy["depletion"]["passive"] = 0.1
-    (level / "bars.yaml").write_text(yaml.safe_dump(bars))
+    # The pack's energy recovers nothing; drain it by 0.1 a tick.
+    set_meter_tick_rates(level, "energy", passive=0.1, natural=0.0)
     doc = yaml.safe_load((level / "run.yaml").read_text())
     doc["run"]["identity"]["worlds"] = 3
     (level / "run.yaml").write_text(yaml.safe_dump(doc))

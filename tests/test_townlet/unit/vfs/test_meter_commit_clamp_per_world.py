@@ -3,10 +3,12 @@
 When a phase writes a meter, the committed meter is clamped to its declared bounds. The
 clamp used to run over the whole column whenever the write fired in *any* world, so a world
 that did not write was clamped too. That changes its state whenever its meter is out of
-bounds at the commit, which an item command (an unclamped writer before the action phases)
-reaches: world 1 uses an apple at full energy (``1.0 + 0.3``). If world 0 writes energy in
-the same tick, world 1's ``1.3`` was clamped to ``1.0`` before passive depletion (ending at
-``0.99``); if world 0 waits, it depletes to ``1.29`` and ends at ``1.0``.
+bounds at the commit. Every engine step now commits its own worlds (an item list, an
+interaction, the effects tick), so no shipped writer leaves a meter out of bounds there; the
+test injects one: world 1 uses an apple, and its energy is set to ``1.3`` after the item list
+has run and committed. If world 0 writes energy in the same tick, a whole-column clamp holds
+world 1's ``1.3`` at ``1.0`` before passive depletion (ending at ``0.99``); if world 0 waits,
+it depletes to ``1.29`` and ends at ``1.0``.
 
 The world-0 differential: two runs that differ only in world 0's actions leave worlds
 1..N-1 bitwise identical. ``PING`` covers the action-write commit and ``FLAG`` (arming a
@@ -18,11 +20,13 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_positions
 from townlet.determinism import seed_all
 from townlet.universe.compiled import CompiledUniverse
@@ -68,12 +72,14 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
             "when": "true",
             "description": "Rewrite its own energy unchanged",
             "writes": [_action_write("energy", "energy", "after_interactions")],
+            "commands": [],
         },
         {
             "name": "FLAG",
             "when": "true",
             "description": "Arm the energy rule in its own world",
             "writes": [_action_write("flag", "1.0", "after_movement")],
+            "commands": [],
         },
     ]
     _dump(pack / "actions.yaml", actions)
@@ -95,8 +101,10 @@ def universe(tmp_path_factory: pytest.TempPathFactory) -> CompiledUniverse:
     _dump(pack / "variables.yaml", variables)
     rule_write = {"variable_id": "energy", "expression": "energy", "composition": "overwrite", "condition": None}
     rule_write.update({"clamp": None, "effect": None})
-    rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "writes": [rule_write]}
-    _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": [rule]}})
+    # PING's write and this rule both store energy in after_interactions: each authors a
+    # priority, or the pair refuses as order-dependent.
+    rule = {"id": "flagged_energy", "phase": "after_interactions", "condition": "flag > 0.5", "priority": 0, "writes": [rule_write]}
+    append_rules(pack, [rule])
     curriculum = _yaml(pack / "levels" / LEVEL / "curriculum.yaml")
     curriculum["curriculum"]["enabled_actions"] = {"custom": ["WAIT", "PING", "FLAG"]}
     _dump(pack / "levels" / LEVEL / "curriculum.yaml", curriculum)
@@ -131,21 +139,32 @@ def _run(universe: CompiledUniverse, world0_action: str) -> tuple[list[list[dict
     walk_to_positions(env, step, targets)
 
     ids = env.action_ids
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     script = ["GET", "USE_SLOT_0", "WAIT", "WAIT", "WAIT"]
     trace: list[list[dict[str, Any]]] = []
-    energy_before_use = float("nan")
+    overshoot = float("nan")
+    execute = env._action_executor.move
+    injecting = [False]
+
+    def move_then_overshoot(actions: torch.Tensor) -> None:
+        execute(actions)
+        if injecting[0]:
+            env.vfs_registry.agent_state()[USER, energy] = 1.3
+
     for tick, user_action in enumerate(script):
         actions = torch.full((N,), ids["WAIT"], dtype=torch.long)
         actions[0] = ids[world0_action]
         actions[USER] = ids[user_action]
         assert bool(env.get_action_masks()[torch.arange(N), actions].all()), (tick, actions)
-        if user_action == "USE_SLOT_0":
+        injecting[0] = user_action == "USE_SLOT_0"
+        if injecting[0]:
             assert apple.instance_id in env.item_manager.worlds[USER].held
-            energy_before_use = float(env.vfs_registry.agent_state()[USER, energy])
-        result = step(actions)
+        with patch.object(env._action_executor, "move", move_then_overshoot):
+            result = step(actions)
+        if injecting[0]:
+            overshoot = 1.3
         trace.append([_snapshot(env, world, result.observations, result.rewards) for world in range(N)])
-    return trace, energy_before_use
+    return trace, overshoot
 
 
 def _assert_equal(a: Any, b: Any, where: str) -> None:
@@ -163,11 +182,11 @@ def _assert_equal(a: Any, b: Any, where: str) -> None:
 
 @pytest.mark.parametrize("writer", ["PING", "FLAG"])
 def test_world0s_meter_write_never_clamps_another_worlds_row(universe: CompiledUniverse, writer: str) -> None:
-    quiet, energy_before_use = _run(universe, "WAIT")
+    quiet, overshoot = _run(universe, "WAIT")
     loud, _ = _run(universe, writer)
 
-    # The trigger was reached: the apple pushed world USER's energy over its bound.
-    assert energy_before_use + 0.3 > 1.0 + 0.01
+    # The trigger was reached: world USER's energy stood over its bound when the phases ran.
+    assert overshoot > 1.0 + 0.01
     for step, (a, b) in enumerate(zip(quiet, loud, strict=True)):
         for world in range(1, N):
             _assert_equal(a[world], b[world], f"step {step} world {world}")

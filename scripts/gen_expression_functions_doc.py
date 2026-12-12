@@ -54,7 +54,8 @@ FAMILY_NOTES: dict[str, str] = {
         "run only in global and agent variable expressions. Their first argument names a variable (a meter is one) "
         "or `tick`; window, depth and alpha are literals. Each reads the history of committed values, one per "
         "tick, which is episode-scoped and seeded with the value the argument held when the episode began. See "
-        "[variables.md](variables.md#history-operators). `time_in_window` measures a 24-tick day."
+        "[variables.md](variables.md#history-operators). `time_in_window` measures the period it is given: "
+        "write the period of the clock it reads."
     ),
     "Spatial": (
         "Vector variables only (`vec2i`, `vec3i`, `vec2f`, `vec3f`, `vecNi`, `vecNf`); the distance between two scalars is `abs(a - b)`. "

@@ -55,7 +55,9 @@ def test_an_authored_reduce_is_refused_at_parse_at_its_line(tmp_path: Path) -> N
     }
     budget = {"global": 0, "agent": 2, "item": 0, "affordance": 0}
     (pack / "effects.yaml").write_text(
-        yaml.safe_dump({"effects": {"version": "1.0", "max_active_effects": budget, "effect_definitions": [effect]}}, sort_keys=False)
+        yaml.safe_dump(
+            {"effects": {"version": "1.0", "max_active_effects": budget, "traits": {}, "effect_definitions": [effect]}}, sort_keys=False
+        )
     )
 
     with pytest.raises(CompilationError) as refusal:

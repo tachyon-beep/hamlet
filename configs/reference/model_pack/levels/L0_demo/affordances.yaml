@@ -1,68 +1,50 @@
 affordances:
   version: "1.0"
+  traits: {}
 
   affordances:
     - name: EAT
       interaction_type: instant
-      costs:
-        energy: 0.05
-      costs_per_tick: {}
       interactions:
         on_start:
+          - modify: energy
+            value: energy - 0.05
           - modify: "mood"
             value: "mood + 0.05"
           - modify: "energy"
             value: "energy + 0.2"
         per_tick: []
         on_completion: []
-      available_when: "true"
-      requires: "true"
-      opening_hours:
-        enabled: true
-        schedule:
-          - start: 0
-            end: 24
+      available_when: "time_in_window(tick, 0, 24, 24)"
+      requires: "energy >= 0.05"
 
     - name: SLEEP
       interaction_type: multi_tick
       duration_ticks: 3
-      costs: {}
-      costs_per_tick:
-        energy: 0.005
       interactions:
         on_start: []
         per_tick:
+          - modify: energy
+            value: energy - 0.005
           - modify: "energy"
             value: "energy + 0.1"
         on_completion: []
-      available_when: "true"
-      requires: "true"
-      opening_hours:
-        enabled: true
-        schedule:
-          - start: 0
-            end: 24
+      available_when: "time_in_window(tick, 0, 24, 24)"
+      requires: "energy >= 0.005"
 
     - name: WORK
       interaction_type: multi_tick
       duration_ticks: 2
-      costs: {}
-      costs_per_tick:
-        energy: 0.05
       interactions:
         on_start: []
         per_tick:
+          - modify: energy
+            value: energy - 0.05
           - modify: "energy"
             value: "energy - 0.01"
           - modify: "mood"
             value: "mood + 0.05"
         on_completion: []
-      available_when: "true"
-      requires: "true"
-      opening_hours:
-        enabled: true
-        schedule:
-          - start: 0
-            end: 24
+      available_when: "time_in_window(tick, 0, 24, 24)"
+      requires: "energy >= 0.05"
 
-  modulations: []

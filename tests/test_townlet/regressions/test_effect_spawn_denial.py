@@ -12,7 +12,9 @@ from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.context import ExecutionContext
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.vfs.profiles import CompiledItemProfile, CompiledVariable
 from townlet.vfs.registry import VariableRegistry
 from townlet.world.expression import ExpressionParser
@@ -59,8 +61,8 @@ def _setup(policy: str) -> tuple[EffectManager, VariableRegistry, dict[str, torc
     manager = EffectManager(
         catalog=EffectCatalog(effects={effect.id: effect}, max_active_effects={"global": 0, "agent": 0, "item": 3, "affordance": 0}),
         command_executor=CommandExecutor(),
-        world_ids=("first", "second"),
-        training_seed=16,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
     )
     return manager, registry, bars
 
@@ -267,11 +269,9 @@ def test_successful_cascade_uses_prior_writes_and_samples_target_once() -> None:
     # The target is sampled once, from the effect's world stream (S1), not the global one.
     assert torch.equal(torch.get_rng_state(), global_rng)
     world = manager.get_all_active_effects()[0].world
-    reference = EffectManager(catalog=manager.catalog, world_ids=("first", "second"), training_seed=16).world_rng(
-        world, torch.device("cpu")
-    )
+    reference = CommandStreams(world_ids=("first", "second"), training_seed=16).world_rng(world, torch.device("cpu"))
     torch.rand((), generator=reference)
-    assert torch.equal(manager.world_rngs[world].get_state(), reference.get_state())
+    assert torch.equal(manager.streams.world_rngs[world].get_state(), reference.get_state())
 
 
 @pytest.mark.parametrize("entry", ["context", "environment"])

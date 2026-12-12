@@ -58,8 +58,6 @@ def multi_tick_universe(tmp_path_factory):
     assert sleep["interaction_type"] == "instant", "SLEEP interaction fixture has drifted"
     sleep["interaction_type"] = "multi_tick"
     sleep["duration_ticks"] = 3
-    sleep["costs"] = {}
-    sleep["costs_per_tick"] = {"energy": 0.0}
     sleep["interactions"]["on_completion"] = sleep["interactions"]["on_start"]
     sleep["interactions"]["on_start"] = []
     affordances.write_text(yaml.safe_dump(document, sort_keys=False))
@@ -76,7 +74,7 @@ def _env_with_one_dead_agent(universe, *, level: str, affordance: str):
 
 def test_a_dead_agent_is_not_charged_the_interaction_cost(universe):
     env, _ = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     before = env.vfs_registry.agent_state()[:, energy].clone()
     env._action_executor._execute_actions(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long))
     after = env.vfs_registry.agent_state()[:, energy]
@@ -86,7 +84,7 @@ def test_a_dead_agent_is_not_charged_the_interaction_cost(universe):
 
 def test_a_dead_agent_does_not_complete_an_instant_interaction(universe):
     env, step = _env_with_one_dead_agent(universe, level=LEVEL, affordance="WORK")
-    money = env.meter_name_to_index["money"]
+    money = env.vfs_registry.agent_state_columns["money"]
     before = env.vfs_registry.agent_state()[1, money].item()
     info = step(torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long)).info
     assert info["successful_interactions"].get(0) == "WORK", "vacuity: live agent did not interact"
@@ -97,7 +95,7 @@ def test_a_dead_agent_does_not_complete_an_instant_interaction(universe):
 
 def test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing(multi_tick_universe):
     env, _ = _env_with_one_dead_agent(multi_tick_universe, level=L3_LEVEL, affordance="SLEEP")
-    energy = env.meter_name_to_index["energy"]
+    energy = env.vfs_registry.agent_state_columns["energy"]
     before = env.vfs_registry.agent_state()[:, energy].clone()
     interact = torch.full((2,), env.action_ids["INTERACT"], dtype=torch.long)
     progress_after_first_tick = None

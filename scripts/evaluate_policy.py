@@ -41,6 +41,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     overrides = {name: getattr(args, name) for name in OVERRIDES if getattr(args, name) is not None}
     report = evaluate_policy(config=args.config, level=args.level, checkpoint=args.checkpoint, episodes=args.episodes, overrides=overrides)
+    for line in report["degraded"]:
+        print(line, file=sys.stderr)
     text = json.dumps(report, indent=2, sort_keys=True)
     if args.output is None:
         print(text)

@@ -1,0 +1,9 @@
+experiment:
+  version: "1.0"
+  experiment_name: "token_none_distinct"
+  metadata:
+    name: "Distinct declarations under slot_identity none"
+    description: >-
+      Three exposed variables that differ in kind (a gauge, a log-scaled counter and a cyclical
+      clock), read by a binding set encoder with nothing per slot. Their declared parameters tell
+      them apart, so the level compiles with no near-twin report and no degraded stamp.

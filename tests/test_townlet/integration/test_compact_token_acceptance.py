@@ -730,7 +730,7 @@ def _effect_spec() -> TokenSpec:
         slot_context_payloads=(),
         effect_catalog_contexts=tuple(contexts),
     )
-    return TokenSpec(types=(schema,), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION)
+    return TokenSpec(types=(schema,), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
 
 
 def test_multiworld_effect_context() -> None:

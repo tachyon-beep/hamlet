@@ -1,5 +1,5 @@
 actions:
   version: '1.0'
   custom_actions:
-  - {name: WAIT, when: 'true', description: Do nothing}
+  - {name: WAIT, when: 'true', description: Do nothing, commands: []}
   labels: {preset: gaming}

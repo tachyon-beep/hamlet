@@ -575,6 +575,11 @@ class TestCheckpointRoundTrip:
         assert torch.equal(target.record.observation, source.record.observation)
 
 
+def _meters(level) -> list[str]:
+    """A level's meters: its bounded agent-scope scalar variables, in declaration order."""
+    return [v.id for v in level.vfs_variables if v.scope == "agent" and v.type == "scalar" and v.bounds is not None]
+
+
 class TestVariableMeterCheckpoints:
     @pytest.fixture
     def four_meter(self, task001_env_4meter):
@@ -595,7 +600,7 @@ class TestVariableMeterCheckpoints:
         # The agent state roster replaces the meter count and names: every stored agent scalar in
         # declaration order, here the four meters and the pack's two stored progress scalars.
         assert metadata["agent_state_names"] == list(four_meter.env.vfs_registry.agent_state_names)
-        assert [name for name in metadata["agent_state_names"] if name in four_meter.env.meter_name_to_index] == [
+        assert [name for name in metadata["agent_state_names"] if name in _meters(four_meter.env.level)] == [
             "energy",
             "health",
             "money",
@@ -608,7 +613,7 @@ class TestVariableMeterCheckpoints:
         target = build_authored_parent(four_meter.env.config_pack_path, four_meter.env.world_ids, level_name=four_meter.env.level_name)
         assert checkpoint["population_state"]["universe_metadata"]["agent_state_names"] == list(target.env.vfs_registry.agent_state_names)
         other = build_authored_parent(_copy_pack(tmp_path, "eight-meter"), tuple(f"meter-{i}" for i in range(8)))
-        assert len(other.env.level.meter_declarations) == 8
+        assert len(_meters(other.env.level)) == 8
         with pytest.raises(ValueError, match="observation_schema_hash mismatch"):
             other.population.validate_native_checkpoint_data(checkpoint["population_state"], mode="completed_boundary")
         checkpoint["population_state"]["universe_metadata"]["agent_state_names"] = list(other.env.vfs_registry.agent_state_names)
@@ -676,11 +681,41 @@ class TestVariableMeterCheckpoints:
         shutil.copytree(Path("configs/test/model_config_4meter"), pack)
         shutil.copytree(pack / "levels" / primary_level, pack / "levels" / selected_level)
 
-        bars_path = pack / "levels" / selected_level / "bars.yaml"
-        bars = yaml.safe_load(bars_path.read_text())
-        # A meter's initial value is pack-wide (its variable declaration); a level changes its dynamics.
-        bars["bars"]["meters"][0]["depletion"]["passive"] = 0.25
-        bars_path.write_text(yaml.safe_dump(bars, sort_keys=False))
+        # A meter is pack-wide (its variable declaration) and its dynamics are rules, which no token
+        # encodes; the level changes what an observed affordance is: SLEEP now takes three ticks.
+        # A multi-tick interaction needs the level's temporal mechanics, so the pack gains a clock.
+        variables_path = pack / "variables.yaml"
+        variables = yaml.safe_load(variables_path.read_text())
+        variables["variables"]["declarations"].append(
+            {
+                "id": "day_phase",
+                "readable_by": ["engine", "agent"],
+                "writable_by": ["engine"],
+                "scope": "global",
+                "type": "scalar",
+                "lifetime": "episode",
+                "semantic_type": "temporal",
+                "exposed_to": ["agent"],
+                "expression": "tick",
+                "normalization": {"kind": "cyclical_sin_cos", "period": 24},
+                "initial_value": 0.0,
+                "bounds": None,
+            }
+        )
+        variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
+        curriculum_path = pack / "levels" / selected_level / "curriculum.yaml"
+        curriculum = yaml.safe_load(curriculum_path.read_text())
+        curriculum["curriculum"].update(active_temporal=True, day_length={"period_of": "day_phase"})
+        curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+        affordances_path = pack / "levels" / selected_level / "affordances.yaml"
+        affordances = yaml.safe_load(affordances_path.read_text())
+        sleep = next(affordance for affordance in affordances["affordances"]["affordances"] if affordance["name"] == "SLEEP")
+        assert sleep["interaction_type"] == "instant", "fixture drifted: re-derive the edit"
+        sleep.update(interaction_type="multi_tick", duration_ticks=3)
+        # A multi-tick interaction pays on completion.
+        stages = sleep["interactions"]
+        stages["on_start"], stages["on_completion"] = [], stages["on_start"] + stages["on_completion"]
+        affordances_path.write_text(yaml.safe_dump(affordances, sort_keys=False))
 
         universe = compile_universe(pack, primary_level=primary_level)
         worlds = tuple(f"level-{lane}" for lane in range(universe.get_level(primary_level).run.identity.worlds))

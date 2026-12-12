@@ -1,0 +1,10 @@
+experiment:
+  version: "1.0"
+  experiment_name: "effect_twins"
+  metadata:
+    name: "Two effects identical in every declared parameter"
+    description: >-
+      BED spawns `warmth` and FOOD spawns `fullness`: two catalogued, observable effects equal in
+      scope, duration and reapply policy, so their tokens carry the same payload. Under
+      slot_identity learned each catalog entry gets its own learned embedding, selected by the
+      token's context_index lane, and the brain can tell which effect a token is.

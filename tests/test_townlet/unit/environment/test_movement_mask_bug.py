@@ -10,6 +10,7 @@ Bug Location: src/townlet/environment/vectorized_env.py:595
 import torch
 
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import action_cost, meter_columns, tick_drain
 
 
 def _action_tensor(env, action_name: str) -> torch.Tensor:
@@ -32,16 +33,15 @@ def _approach_bed(env, step):
 
 
 def _meter_idx(env, name: str) -> int | None:
-    """Lookup meter index from runtime metadata."""
+    """Lookup a meter's column in the agent state (None when the level has no such meter)."""
 
-    return env.meter_name_to_index.get(name)
+    return meter_columns(env).get(name)
 
 
 def _passive_rate(env, name: str) -> float:
-    """Lookup passive decay from the compiled VTC passive-depletion program."""
+    """The per-tick drain the level's authored tick rule applies to ``name``."""
 
-    (rate,) = (rule.passive_rate for rule in env.vtc_passive_depletion_program.rules if rule.variable_id == name)
-    return rate
+    return tick_drain(env.level, name)
 
 
 def test_aspatial_interact_should_not_pay_movement_cost(aspatial_env):
@@ -49,7 +49,7 @@ def test_aspatial_interact_should_not_pay_movement_cost(aspatial_env):
 
     Energy costs breakdown (JANK-03):
     - Base depletion: 0.5% (existence cost)
-    - Interaction cost: 0.5% (from bars.yaml: base_interaction_cost)
+    - Interaction cost: 0.5% (the interact_cost rule)
     - Movement cost: 0% (INTERACT is not movement)
     - Total: 1.0%
 
@@ -75,9 +75,9 @@ def test_aspatial_interact_should_not_pay_movement_cost(aspatial_env):
     final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
-    # Should pay base_depletion + base_interaction_cost (from bars.yaml)
+    # Should pay base_depletion + the interact_cost rule's charge
     base_depletion = _passive_rate(env, "energy")
-    interaction_cost = next(bar.depletion.interact for bar in env.bars_config.meters if bar.name == "energy")
+    interaction_cost = action_cost(env.level, "energy", "interact_cost")
     expected_cost = base_depletion + interaction_cost
     actual_cost = energy_cost
 
@@ -88,7 +88,7 @@ def test_aspatial_wait_should_not_pay_movement_cost(aspatial_env):
     """Aspatial WAIT should pay base_depletion only (not movement costs).
 
     Energy costs breakdown (JANK-03):
-    - Base depletion: 0.5% (from bars.yaml - existence cost)
+    - Base depletion: 0.5% (the tick rule - existence cost)
     - Movement cost: 0% (WAIT is not movement)
     - Total: 0.5%
 
@@ -123,7 +123,7 @@ def test_1d_interact_should_not_pay_movement_cost(continuous1d_env):
 
     Energy costs breakdown (JANK-03):
     - Base depletion: 0.5% (existence cost)
-    - Interaction cost: 0.5% (from bars.yaml: base_interaction_cost)
+    - Interaction cost: 0.5% (the interact_cost rule)
     - Movement cost: 0% (INTERACT is not movement)
     - Total: 1.0%
 
@@ -148,7 +148,7 @@ def test_1d_interact_should_not_pay_movement_cost(continuous1d_env):
     final_energy = env.vfs_registry.agent_state()[0, energy_idx].item()
     energy_cost = initial_energy - final_energy
 
-    # Should pay base_depletion + base_interaction_cost (from bars.yaml)
+    # Should pay base_depletion + the interact_cost rule's charge
     expected_cost = 0.010  # 0.005 base + 0.005 interaction
     actual_cost = energy_cost
 
@@ -193,7 +193,7 @@ def test_aspatial_hygiene_satiation_only_pay_base_depletion(aspatial_env):
     """Aspatial INTERACT should not drain movement-specific hygiene/satiation penalties.
 
     Hygiene/satiation costs:
-    - Base depletion: 0.3% hygiene, 0.4% satiation (from bars.yaml)
+    - Base depletion: 0.3% hygiene, 0.4% satiation (their tick rules)
     - Movement penalties: 0% (INTERACT is not movement)
 
     This test verifies hygiene/satiation only pay base_depletion, not the
@@ -285,7 +285,7 @@ def test_3d_interact_should_not_pay_movement_cost(continuous3d_env):
     energy_cost = initial_energy - final_energy
 
     base_depletion = _passive_rate(env, "energy")
-    interaction_cost = next(bar.depletion.interact for bar in env.bars_config.meters if bar.name == "energy")
+    interaction_cost = action_cost(env.level, "energy", "interact_cost")
     expected_cost = base_depletion + interaction_cost
     assert abs(energy_cost - expected_cost) < 1e-6, f"3D INTERACT should cost {expected_cost:.3%}, but cost {energy_cost:.3%}"
 
@@ -329,6 +329,6 @@ def test_3d_vertical_movement_should_pay_movement_cost(continuous3d_env):
     energy_cost = initial_energy - final_energy
 
     base_depletion = _passive_rate(env, "energy")
-    move_cost = next(bar.depletion.move for bar in env.bars_config.meters if bar.name == "energy")
+    move_cost = action_cost(env.level, "energy", "move_cost")
     expected_cost = base_depletion + move_cost  # 0.005 base + 0.005 movement (uniform cost)
     assert abs(energy_cost - expected_cost) < 1e-6, f"3D UP_Z should cost {expected_cost:.3%}, but cost {energy_cost:.3%}"

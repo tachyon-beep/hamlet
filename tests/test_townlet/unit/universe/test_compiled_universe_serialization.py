@@ -166,9 +166,6 @@ def test_compiled_universe_round_trip_serialization(minimal_compiled_universe_wi
         ("schema_version", "0.0"),
         ("substrate_type", "aspatial"),
         ("position_dim", -1),
-        ("meter_count", -1),
-        ("meter_names", []),
-        ("meter_name_to_index", {}),
         ("affordance_count", -1),
         ("affordance_ids", []),
         ("affordance_id_to_index", {}),
@@ -348,7 +345,9 @@ def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
     path.write_text(yaml.safe_dump(variables, sort_keys=False))
     original = UniverseCompiler().compile(pack, primary_level="L1_full_observability", use_cache=False)
     restored = _msgpack_round_trip(original)
-    assert restored.vfs_evaluation_marks == original.vfs_evaluation_marks == {"global": {"day_phase"}, "agent": {"local_phase"}}
+    assert (
+        restored.vfs_evaluation_marks == original.vfs_evaluation_marks == {"global": {"day_phase"}, "agent": {"local_phase", "mood_factor"}}
+    )
 
     payload = original.to_dict()
     del payload["vfs_evaluation_marks"][scope]

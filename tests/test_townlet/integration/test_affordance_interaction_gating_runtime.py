@@ -1,20 +1,9 @@
-"""Declared costs — all of them — gate the live interaction.
+"""A price on any meter gates the live interaction.
 
-WS-1(d). Before the fix the executor read a single hardcoded ``money`` meter index
-via ``get_affordance_cost()``, so an affordance declaring an ``energy`` or ``mood``
-cost was affordable to an agent who could not pay it. Everything but money was
-declared, validated, documented, and ignored at runtime.
-
-Two further defects fell out of the same code path:
-
-* ``get_affordance_cost()``'s docstring promised a *"Normalized cost [0, 1] where
-  1.0 = $100"* and in fact returned the raw declared amount.
-* ``apply_instant_interaction`` had ``check_affordability: bool = False`` — the
-  safe behaviour was opt-in, and every production caller left it off.
-
-Affordability is now a precondition: the executor gates on ``can_afford`` and the
-engine *raises* rather than silently narrowing the mask. Narrowing would let the
-caller record a completed interaction the engine had declined.
+A price is a ``requires`` conjunct (``m >= c``) and a leading on_start command
+(``modify: m, value: m - c``), so an energy price gates exactly as a money one does. The
+affordance engine holds no affordability rule of its own: ``requires`` is checked by the
+executor as the interaction resolves, and an agent that cannot pay does not interact.
 """
 
 from __future__ import annotations
@@ -46,7 +35,9 @@ def _pack(tmp_path: Path, name: str, *, sleep_energy_cost: float | None = None) 
         doc = yaml.safe_load(path.read_text())
         entries = doc["affordances"]["affordances"]
         sleep = next(a for a in entries if a["name"] == "SLEEP")
-        sleep["costs"] = {"energy": sleep_energy_cost}
+        assert sleep["requires"] == "true"
+        sleep["requires"] = f"energy >= {sleep_energy_cost}"
+        sleep["interactions"]["on_start"].insert(0, {"modify": "energy", "value": f"energy - {sleep_energy_cost}"})
         path.write_text(yaml.safe_dump(doc, sort_keys=False))
 
     return target
@@ -62,7 +53,7 @@ def _env(pack: Path):
     [(0.0, True), (0.9, False)],
 )
 def test_declared_non_money_costs_gate_the_live_interaction(tmp_path: Path, sleep_energy_cost: float, expect_interaction: bool) -> None:
-    """The same two buyers can interact only when they can pay the authored energy cost."""
+    """The same two buyers can interact only when they can pay the authored energy price."""
     pack = _pack(tmp_path, f"sleep{sleep_energy_cost}", sleep_energy_cost=sleep_energy_cost)
     env, step = _env(pack)
     walk_to_affordances(env, step, ("SLEEP", "SLEEP"))
@@ -89,27 +80,14 @@ def test_engine_exposes_no_optin_affordability_guard() -> None:
     assert not hasattr(
         AffordanceEngine, "get_affordance_cost"
     ), "get_affordance_cost returned only the money component, and lied about normalizing it"
-    assert not hasattr(AffordanceEngine, "_check_affordability"), "the private helper is now the public can_afford"
-    assert hasattr(AffordanceEngine, "can_afford")
+    assert not hasattr(AffordanceEngine, "_check_affordability")
+    assert not hasattr(AffordanceEngine, "can_afford"), "a price is the affordance's requires; the engine holds no affordability rule"
 
     signature = inspect.signature(AffordanceEngine.apply_instant_interaction)
     assert "check_affordability" not in signature.parameters, "affordability is a precondition, never an option"
     assert (
         signature.parameters["current_tick"].default is inspect.Parameter.empty
     ), "current_tick must have NO default — a silent 0 breaks the effect RNG seed and the scheduler anchor"
-
-
-def test_engine_refuses_agents_that_cannot_pay(tmp_path: Path) -> None:
-    """The engine asserts the precondition rather than trusting the caller."""
-    pack = _pack(tmp_path, "refuse", sleep_energy_cost=0.9)
-    env, _ = _env(pack)
-
-    with pytest.raises(ValueError, match="cannot pay"):
-        env.affordance_engine.apply_instant_interaction(
-            affordance_name="SLEEP",
-            agent_mask=torch.ones(env.num_agents, dtype=torch.bool),
-            current_tick=0,
-        )
 
 
 def test_multi_tick_without_temporal_mechanics_is_rejected_at_compile_time(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 from townlet.vfs.transition_graph import INTERACTION_PHASE, MOVEMENT_PHASE, TransitionPhaseGraph
@@ -48,7 +49,7 @@ def _write_rule(rule_id: str, phase: str, variable_id: str, expression: str) -> 
 def _with_rules(tmp_path: Path, source: Path, name: str, *rules: dict[str, Any]) -> Path:
     pack = tmp_path / name
     shutil.copytree(source, pack, ignore=shutil.ignore_patterns(".compiled"))
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": list(rules)}}, sort_keys=False))
+    append_rules(pack, list(rules))
     return pack
 
 
@@ -98,10 +99,11 @@ def _witness_with_probes(tmp_path: Path) -> Path:
         "probes",
         _write_rule("before_movement", "before_movement", "energy_before_movement", "energy"),
         _write_rule("after_movement", MOVEMENT_PHASE, "energy_after_movement", "energy"),
+        _write_rule("at_interaction", INTERACTION_PHASE, "energy_at_interaction", "energy"),
     )
     path = pack / "variables.yaml"
     payload = yaml.safe_load(path.read_text())
-    for variable_id in ("energy_before_movement", "energy_after_movement"):
+    for variable_id in ("energy_before_movement", "energy_after_movement", "energy_at_interaction"):
         payload["variables"]["declarations"].append(
             {
                 "id": variable_id,
@@ -120,19 +122,22 @@ def _witness_with_probes(tmp_path: Path) -> Path:
     return pack
 
 
-def test_a_rule_at_after_movement_reads_the_state_movement_left(tmp_path: Path) -> None:
-    """World 0 moves (paying the declared move cost); world 1 waits. The after-movement rule
-    sees world 0's cost already paid; the rule at ``before_movement`` does not."""
+def test_the_move_cost_rule_commits_with_after_movement(tmp_path: Path) -> None:
+    """World 0 moves; world 1 waits. The move cost is the pack's ``after_movement`` rule on
+    ``acted_movement()``. A phase's rules all read its entry state and commit together, so a sibling
+    rule at ``after_movement`` reads energy before the cost, and the next phase reads it paid."""
     universe = UniverseCompiler().compile(_witness_with_probes(tmp_path), primary_level=WITNESS_LEVEL, use_cache=False)
     env, step = start_vector_action_episode(universe, level=WITNESS_LEVEL, worlds=("mover", "waiter"))
     masks = env.get_action_masks()
     move = next(a.id for a in env.action_space.actions if a.type == "movement" and bool(masks[0, a.id]))
     start = env.positions.clone()
-    entry_energy = env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]].clone()
+    entry_energy = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]].clone()
     step(torch.tensor([move, env.action_ids["WAIT"]]))
     assert not torch.equal(env.positions[0], start[0]) and torch.equal(env.positions[1], start[1])
     before = env.vfs_registry.get("energy_before_movement", reader="engine")
     after = env.vfs_registry.get("energy_after_movement", reader="engine")
+    at_interaction = env.vfs_registry.get("energy_at_interaction", reader="engine")
     move_cost = torch.tensor(0.01, dtype=entry_energy.dtype)
     assert torch.equal(before, entry_energy)
-    assert torch.equal(after, torch.stack([entry_energy[0] - move_cost, entry_energy[1]]))
+    assert torch.equal(after, entry_energy)
+    assert torch.equal(at_interaction, torch.stack([entry_energy[0] - move_cost, entry_energy[1]]))

@@ -99,8 +99,8 @@ def test_metadata_for_level_reprojects_primary_level(tmp_path: Path) -> None:
     level_name)``, a live env built at level B from a universe compiled at level A
     carried A's identity.
 
-    Reachable through the documented multi-level API (``create_environment`` /
-    ``from_universe``), which is the entire reason ``all_levels`` exists.
+    Reachable through the documented multi-level API (``VectorizedHamletEnv.from_universe``),
+    which is the entire reason ``all_levels`` exists.
     """
     universe = _compile(tmp_path, "L0_0_minimal")
 

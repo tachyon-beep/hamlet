@@ -1,5 +1,6 @@
 variables:
   version: '1.0'
+  traits: {}
   item_profiles:
   - garment_stats
   - default_item

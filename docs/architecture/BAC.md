@@ -76,6 +76,17 @@ projections use `encoder.encoders.<type>.weight/bias`; interaction MLPs use Line
 `0` and `2` under the same type prefix. Transfer matches token types by those parameter
 names. Only brains with a token-set encoder are eligible.
 
+Two kinds of learned identity sit beside the per-type weights. Under
+`slot_identity: learned`, `encoder.slot_embeddings.<type>` holds one row per declared thing (a
+variable or element, an affordance, an affordance-scope row, an effect catalog entry, a blocked
+cell), keyed by the level's compiled `identity_keys`, never by slot index. Each declared trait
+is one vector, `encoder.trait_embeddings.<type>.trait_<name>`, added to every token that carries
+it, under either value of `slot_identity`. Both enter at the token's first nonlinearity.
+Transfer carries a slot-table row by its identity key and a trait vector by its name, and
+reports carried, cold and dropped keys and traits per type; `strict_complete` refuses any cold
+or dropped one. A raw state load has no keys and carries no slot table. The designer's view is
+[brain.md](../config-schemas/brain.md#does-my-brain-know-which-variable-is-which).
+
 ### 2.4 Provenance
 
 `brain_hash` covers the selected network only. The artifact records

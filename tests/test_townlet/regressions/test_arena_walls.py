@@ -139,7 +139,9 @@ def test_map_lowers_like_explicit_axes_walls_and_box_zones(effects):
         doc["arena"]["blocked"] = []
     open_grid = _compile(pack, EFFECTS_LEVEL).get_level(EFFECTS_LEVEL)
     assert open_grid.arena_hash != explicit.arena_hash
-    assert open_grid.layout_hash == explicit.layout_hash
+    # Each wall cell is a structure token, so the walls are part of the layout; the type system is not.
+    assert explicit.token_spec.census["structure"] == 2 and open_grid.token_spec.census["structure"] == 0
+    assert open_grid.layout_hash != explicit.layout_hash
     assert open_grid.token_type_schema_hash == explicit.token_type_schema_hash
 
 
@@ -601,14 +603,17 @@ def test_grid_items_cannot_land_in_a_pocket_off_the_spacing_lattice(tmp_path):
     _refuses_at(pack, "L0_smoke", level / "arena.yaml", "Free cell [1, 1] is unreachable", ErrorCode.ARENA_INVALID)
 
 
-def test_reordered_bars_keep_recorded_values_under_compiled_meter_names(tmp_path, monkeypatch):
+def test_reordered_meters_keep_recorded_values_under_compiled_meter_names(tmp_path, monkeypatch):
+    """Declaration order is the meter order; reordering the variables keeps each value under its own name."""
     level = "L1_two_rooms"
     pack = shutil.copytree("configs/test/two_rooms", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     level_dir = pack / "levels" / level
-    with edit(level_dir / "bars.yaml") as doc:
-        meters = doc["bars"]["meters"]
-        meters[0], meters[2] = meters[2], meters[0]
-    edit_meter_variable(pack, meters[2]["name"], initial_value=0.625)
+    with edit(pack / "variables.yaml") as doc:
+        declarations = doc["variables"]["declarations"]
+        first, third = (index for index, declaration in enumerate(declarations) if declaration["id"] in ("energy", "money"))
+        declarations[first], declarations[third] = declarations[third], declarations[first]
+        assert [d["id"] for d in declarations][:3] == ["money", "health", "energy"]
+    edit_meter_variable(pack, "energy", initial_value=0.625)
     with edit(level_dir / "run.yaml") as doc:
         doc["run"]["envelope"]["recording"] = recording_config().model_dump(mode="json")
     monkeypatch.chdir(tmp_path)

@@ -1,5 +1,6 @@
 effects:
   version: "1.0"
+  traits: {}
 
   effect_definitions:
     # ── The winter process — the world acting on the agent ────────────────────

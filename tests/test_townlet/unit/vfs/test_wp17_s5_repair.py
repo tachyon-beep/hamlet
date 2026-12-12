@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -119,10 +120,13 @@ def _pack(
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
+        append_rules(pack, rules)
     if effects is not None:
         budget = {"global": 1, "agent": 1, "item": 1, "affordance": 0}
-        _dump(pack / "effects.yaml", {"effects": {"version": "1.0", "max_active_effects": budget, "effect_definitions": effects}})
+        _dump(
+            pack / "effects.yaml",
+            {"effects": {"version": "1.0", "max_active_effects": budget, "traits": {}, "effect_definitions": effects}},
+        )
     if sleep_on_start is not None:
         path = pack / "levels" / LEVEL / "affordances.yaml"
         affordances = _yaml(path)

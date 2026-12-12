@@ -172,10 +172,21 @@ def test_temporal_operator_catalogue_evaluates_windows_and_phases():
         "now": torch.tensor([8, 12]),
     }
 
-    assert torch.equal(_eval_expr("time_in_window(time, 21, 6)", vfs), torch.tensor([True, False]))
-    assert torch.equal(_eval_expr("time_in_window(time, 9, 17)", vfs), torch.tensor([False, True]))
+    assert torch.equal(_eval_expr("time_in_window(time, 21, 6, 24)", vfs), torch.tensor([True, False]))
+    assert torch.equal(_eval_expr("time_in_window(time, 9, 17, 24)", vfs), torch.tensor([False, True]))
     assert torch.allclose(_eval_expr("phase_sin(phase, 24)", vfs), torch.tensor([1.0, 0.0]), atol=1e-6)
     assert torch.allclose(_eval_expr("phase_cos(phase, 24)", vfs), torch.tensor([0.0, -1.0]), atol=1e-6)
+
+
+def test_time_in_window_reads_its_period_wrapping_past_its_end():
+    """Normal, end-past-the-period and whole-period windows, on a 24 and a 10 period."""
+    hours = torch.tensor([10.0, 19.0, 20.0, 26.0, 29.0, 0.0, 23.0])
+    vfs = {"t": hours}
+    assert _eval_expr("time_in_window(t, 9, 18, 24)", vfs).tolist() == [True, False, False, False, False, False, False]
+    assert _eval_expr("time_in_window(t, 18, 28, 24)", vfs).tolist() == [False, True, True, True, False, True, True]
+    assert _eval_expr("time_in_window(t, 0, 24, 24)", vfs).tolist() == [True] * 7
+    # The same hours on a 10-tick period: 10 -> 0, 19 -> 9, 20 -> 0, 26 -> 6, 29 -> 9, 0, 23 -> 3.
+    assert _eval_expr("time_in_window(t, 8, 2, 10)", vfs).tolist() == [True, True, True, False, True, True, False]
 
 
 def test_typechecker_accepts_vtc_recommended_operator_signatures():
@@ -198,4 +209,4 @@ def test_typechecker_accepts_vtc_recommended_operator_signatures():
     assert checker.check(parser.parse("nearest(position, candidates)")) == "int"
     assert checker.check(parser.parse("distance(position, target)")) == "float"
     assert checker.check(parser.parse("within_radius(position, target, 1.5)")) == "bool"
-    assert checker.check(parser.parse("time_in_window(time, 9, 17)")) == "bool"
+    assert checker.check(parser.parse("time_in_window(time, 9, 17, 24)")) == "bool"

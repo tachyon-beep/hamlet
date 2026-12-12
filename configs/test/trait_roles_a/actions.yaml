@@ -1,0 +1,13 @@
+actions:
+  version: '1.0'
+  custom_actions:
+  - name: WAIT
+    when: "true"
+    description: Drift
+    commands: []
+  - name: TRAVEL
+    when: "true"
+    description: Travel, burning fuel and risking the hull
+    commands: []
+  labels:
+    preset: gaming

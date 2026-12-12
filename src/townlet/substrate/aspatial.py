@@ -128,8 +128,6 @@ class AspatialSubstrate(SpatialSubstrate):
                 name="INTERACT",
                 type="interaction",
                 delta=None,
-                costs={},
-                effects={},
                 description="Interact with affordance (aspatial, no position required)",
                 icon=None,
                 source="substrate",

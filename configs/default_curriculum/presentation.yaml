@@ -1,0 +1,55 @@
+# How the live viewer shows this pack. Observer-only: nothing here enters a hash, an observation
+# or a reward. Every bar is listed in the variables' declaration order; color null colours a bar
+# by its value. critical_below marks the two meters whose floor is a terminal (terminals.yaml).
+presentation:
+  version: "1.0"
+  meters:
+    energy:
+      label: Energy
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: 0.2
+      critical_above: null
+    health:
+      label: Health
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: 0.2
+      critical_above: null
+    satiation:
+      label: Satiation
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: null
+      critical_above: null
+    hygiene:
+      label: Hygiene
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: null
+      critical_above: null
+    money:
+      label: Money
+      format: {kind: plain, decimals: 0}
+      color: null
+      critical_below: null
+      critical_above: null
+    fitness:
+      label: Fitness
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: null
+      critical_above: null
+    mood:
+      label: Mood
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: null
+      critical_above: null
+    social:
+      label: Social
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: null
+      critical_above: null
+  affordances: {}

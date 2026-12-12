@@ -40,11 +40,12 @@ def spec() -> TokenSpec:
     return TokenSpec(
         types=(
             _type("self", _static(1, "self")),
-            _type("meter", _static(2, "meter")),
             _type("item", _dynamic(2, "item")),
+            _type("structure", _static(2, "cell")),
         ),
         position_rank=2,
         transport_version=TOKEN_TRANSPORT_VERSION,
+        traits={},
     )
 
 
@@ -58,7 +59,7 @@ def obs_with(spec: TokenSpec, batch_size: int, present: set[tuple[str, int]], *,
     return obs
 
 
-PRESENT = {("self", 0), ("meter", 0), ("meter", 1)}
+PRESENT = {("self", 0), ("structure", 0), ("structure", 1)}
 
 _DUELING = {
     "type": "dueling_q",
@@ -125,7 +126,7 @@ def test_absent_type_gradient_is_exactly_zero_and_present_types_are_not(spec, ro
         return float(torch.stack([p.grad.norm() for p in groups[group] if p.grad is not None]).norm()) if groups[group] else 0.0
 
     assert norm("Encoder/item") == 0.0
-    assert norm("Encoder/meter") > 0.0
+    assert norm("Encoder/structure") > 0.0
     assert norm("Encoder/self") > 0.0
 
 
@@ -141,8 +142,8 @@ class TestPresence:
     def test_counts_flips_both_directions(self, spec):
         encoder = _token_net(spec, aggregator={"type": "mean"}).token_set_encoder
         before = obs_with(spec, 2, PRESENT)
-        after = obs_with(spec, 2, {("self", 0), ("meter", 0), ("item", 1)})
-        # meter[1] present to absent and item[1] absent to present: 2 flips per sample.
+        after = obs_with(spec, 2, {("self", 0), ("structure", 0), ("item", 1)})
+        # structure[1] present to absent and item[1] absent to present: 2 flips per sample.
         assert (encoder.presence(before) ^ encoder.presence(after)).sum(dim=1).tolist() == [2, 2]
 
     def test_payload_change_is_not_a_flip(self, spec):

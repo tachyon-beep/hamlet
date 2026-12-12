@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any, Literal
 import torch
 
 if TYPE_CHECKING:
+    from townlet.effects.scheduler import Scheduler
+    from townlet.effects.streams import CommandStreams
     from townlet.items.inventory import InventoryState
     from townlet.items.manager import ItemManager
     from townlet.substrate.base import SpatialSubstrate
@@ -37,6 +39,8 @@ class ItemActionHandler:
         vfs_registry: VariableRegistry,
         effect_manager: Any | None = None,
         *,
+        streams: CommandStreams,
+        scheduler: Scheduler,
         agent_positions: Callable[[], torch.Tensor],
         affordance_layout: Callable[[], AffordanceLayout],
         substrate: SpatialSubstrate,
@@ -52,12 +56,16 @@ class ItemActionHandler:
                 `spawn_item position: self`)
             affordance_layout: The env's affordance layout, read when a command runs
             substrate: The level substrate, whose declared metric the position functions use
+            streams: The environment's per-world command streams, which item commands draw from
+            scheduler: The environment's delayed-work scheduler, which item `delay` blocks join
         """
         self.manager = manager
         self.inventory: InventoryState = manager.inventory
         self.command_executor = command_executor
         self.vfs_registry = vfs_registry
         self.effect_manager = effect_manager or NullEffectManager()
+        self.streams = streams
+        self.scheduler = scheduler
         self.agent_positions = agent_positions
         self.affordance_layout = affordance_layout
         self.substrate = substrate
@@ -71,8 +79,8 @@ class ItemActionHandler:
         item_type: str,
         agent_idx: int,
         interaction: Literal["on_pickup", "on_use", "on_drop"],
-        item_vfs_index: int | None = None,  # NEW: Item's VFS index for self-modification
-        current_tick: int | None = None,
+        item_vfs_index: int | None,
+        current_tick: int,
     ) -> None:
         """Execute Effects commands for item interaction.
 
@@ -115,17 +123,17 @@ class ItemActionHandler:
             target_index=agent_idx,  # Agent is the target
             self_is_item=True,  # NEW: Mark self as item for VFS routing
             effect_manager=self.effect_manager,
+            streams=self.streams,
             item_manager=self.manager,
-            scheduler=getattr(self.effect_manager, "scheduler", None),
-            current_tick=current_tick or 0,
+            scheduler=self.scheduler,
+            current_tick=current_tick,
             agent_positions=self.agent_positions(),
             affordance_layout=self.affordance_layout(),
             substrate=self.substrate,
         )
 
         # Execute all commands
-        for command in commands:
-            self.command_executor.execute(command, context)
+        self.command_executor.execute_commands(commands, context)
 
     def handle_get_action(
         self,
@@ -227,16 +235,16 @@ class ItemActionHandler:
             target_index=agent_idx,
             self_is_item=True,
             effect_manager=self.effect_manager,
+            streams=self.streams,
             item_manager=self.manager,
-            scheduler=getattr(self.effect_manager, "scheduler", None),
+            scheduler=self.scheduler,
             current_tick=current_tick,
             agent_positions=self.agent_positions(),
             affordance_layout=self.affordance_layout(),
             substrate=self.substrate,
         )
 
-        for command in commands:
-            self.command_executor.execute(command, context)
+        self.command_executor.execute_commands(commands, context)
 
     def compute_custom_action_masks(self, action_space, action_masks: torch.Tensor, agent_positions: torch.Tensor) -> None:
         """Mask custom item actions based on availability."""

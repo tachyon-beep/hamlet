@@ -54,3 +54,5 @@ class LevelInteractions:
 
     affordances: dict[str, CompiledAffordance]
     items: ItemCatalogProgram | None
+    # Each custom action's command list, by action name (`[]` where it authors none).
+    custom_actions: dict[str, list[CommandNode]]

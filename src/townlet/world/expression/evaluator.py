@@ -1,6 +1,9 @@
 """Evaluate each expression node with explicit world axes and static element rank."""
 
 import operator
+from collections.abc import Iterable, Iterator
+from dataclasses import fields
+from typing import Any
 
 import torch
 
@@ -63,6 +66,70 @@ def _logical_poison(lhs: Typed, rhs: Typed, *, decided_by: bool) -> torch.Tensor
     return poison & ~(deciding[0] | deciding[1])
 
 
+def constants(ast: ASTNode) -> Iterator[Constant]:
+    """Every literal in ``ast``."""
+    pending: list[Any] = [ast]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, Constant):
+            yield value
+        elif isinstance(value, ASTNode):
+            pending.extend(getattr(value, field.name) for field in fields(value))
+        elif isinstance(value, list | tuple):
+            pending.extend(value)
+
+
+def same_device(a: torch.device, b: torch.device) -> bool:
+    """Whether two devices name one device (``cuda`` is ``cuda:0``)."""
+    if a.type != b.type:
+        return False
+    if a.type == "cuda":
+        return (a.index if a.index is not None else 0) == (b.index if b.index is not None else 0)
+    return True
+
+
+class BoundLiterals:
+    """The numeric literals of a set of expressions, made once as tensors on one device.
+
+    ``Evaluator.visit_constant`` otherwise fills a new tensor for each literal every time it is
+    evaluated. A bound literal is served only while it is still what was bound: the same node,
+    the same device, the same default float dtype, and never written in place. Anything else
+    raises rather than serve a stale value.
+    """
+
+    def __init__(self, asts: Iterable[ASTNode], *, device: torch.device) -> None:
+        self.device = torch.device(device)
+        self.default_dtype = torch.get_default_dtype()
+        self._bound: dict[int, tuple[Constant, torch.Tensor, int]] = {}
+        for ast in asts:
+            for node in constants(ast):
+                if isinstance(node.value, str) or id(node) in self._bound:
+                    continue
+                tensor = torch.tensor(node.value, device=self.device)
+                self._bound[id(node)] = (node, tensor, tensor._version)
+
+    def __len__(self) -> int:
+        return len(self._bound)
+
+    def tensor_for(self, node: Constant, device: torch.device) -> torch.Tensor | None:
+        """``node``'s bound tensor, or None when ``node`` is not one of the bound literals."""
+        entry = self._bound.get(id(node))
+        if entry is None:
+            return None
+        bound, tensor, version = entry
+        if bound is not node:
+            raise RuntimeError(f"Bound literal {node.value!r}: its node was replaced after binding")
+        if not same_device(torch.device(device), self.device):
+            raise RuntimeError(f"Literals bound on {self.device} evaluated on {device}; bind them on that device")
+        if torch.get_default_dtype() != self.default_dtype:
+            raise RuntimeError(
+                f"Literals bound under default dtype {self.default_dtype} evaluated under {torch.get_default_dtype()}; bind them again"
+            )
+        if tensor._version != version:
+            raise RuntimeError(f"Bound literal {node.value!r} was written in place after binding")
+        return tensor
+
+
 class Evaluator(ASTVisitor):
     def __init__(self, frame: Frame, context: ExecutionContext):
         if frame != context.frame:
@@ -94,6 +161,8 @@ class Evaluator(ASTVisitor):
         poison = self.frame.settle(result.poison, 0)
         if live is not None:
             poison = poison & live
+        # One host sync per checked result, and it is needed: a domain error raises on the step
+        # it happens, naming the live worlds it happened in, so the host must read the rows.
         bad = poison.reshape(self.frame.worlds, -1).any(dim=1).nonzero().flatten().tolist()
         if bad:
             raise ExpressionDomainError(site, tuple(i + world_offset for i in bad))
@@ -102,7 +171,11 @@ class Evaluator(ASTVisitor):
         kind = type(node.value).__name__
         if isinstance(node.value, str):
             return Typed(node.value, kind, 0, None)
-        return Typed(torch.tensor(node.value, device=self.context.device).reshape((1,) * self.frame.lead), kind, 0, None)
+        # The literal is made on the host, where it costs no sync, and filled on the device: a
+        # fill carries its value as a kernel argument, where torch.tensor(..., device=) copies
+        # from host memory and syncs. Same value and dtype, overflow to inf included.
+        host = torch.tensor(node.value)
+        return Typed(torch.full((1,) * self.frame.lead, host.item(), dtype=host.dtype, device=self.context.device), kind, 0, None)
 
     def _read(self, path: str) -> Typed:
         symbol, value = self.context.reads[path]
@@ -185,3 +258,17 @@ class Evaluator(ASTVisitor):
         assert isinstance(condition.value, torch.Tensor) and isinstance(yes.value, torch.Tensor) and isinstance(no.value, torch.Tensor)
         mask = condition.value.reshape(*condition.value.shape, *(1,) * rank)
         return Typed(torch.where(mask, yes.value, no.value), kind, rank, select_poison(condition, yes.poison, no.poison))
+
+
+class FoldedEvaluator(Evaluator):
+    """An evaluator serving its bound literals from tensors made once, at bind."""
+
+    def __init__(self, frame: Frame, context: ExecutionContext, literals: BoundLiterals) -> None:
+        super().__init__(frame, context)
+        self.literals = literals
+
+    def visit_constant(self, node: Constant) -> Typed:
+        tensor = self.literals.tensor_for(node, self.context.device)
+        if tensor is None:
+            return super().visit_constant(node)
+        return Typed(tensor.reshape((1,) * self.frame.lead), type(node.value).__name__, 0, None)

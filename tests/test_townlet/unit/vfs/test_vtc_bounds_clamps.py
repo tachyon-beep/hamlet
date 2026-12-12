@@ -11,7 +11,7 @@ from `bars.*.bounds`, executed at the already-scheduled `clamp_and_validate` slo
 
 This phase enforces bounds at the end of a transition. It does not replace VTC rule
 clamps or environment ceilings applied mid-tick. For example, applying a 0.5 ceiling
-before passive depletion of 0.01 yields 0.49.
+before a tick rule draining 0.01 yields 0.49.
 """
 
 import pytest
@@ -31,11 +31,7 @@ def _empty_schedule_with_bounds(program: vtc.VTCBoundsClampProgram) -> VTCTransi
     return VTCTransitionSchedule(
         phase_graph=TransitionPhaseGraph.default(),
         action_write_program=vtc.VTCActionWriteProgram(writes=(), symbols={}),
-        affordance_gate_program=vtc.VTCAffordanceGateProgram(rules=()),
         interaction_progress_program=vtc.VTCInteractionProgressProgram(progress_rules=(), completion_bonus_rules=()),
-        passive_depletion_program=vtc.VTCPassiveDepletionProgram(rules=()),
-        modulation_program=vtc.VTCModulationProgram(rules=()),
-        threshold_cascade_program=vtc.VTCThresholdCascadeProgram(rules=()),
         transition_rule_program=vtc.VTCTransitionRuleProgram(rules=(), symbols={}),
         bounds_clamp_program=program,
     )
@@ -98,7 +94,7 @@ def test_transition_runner_executes_bounds_clamps_in_clamp_and_validate_phase() 
         ],
         TransitionPhaseGraph.default(),
     )
-    runner = VTCTransitionRunner(_empty_schedule_with_bounds(program))
+    runner = VTCTransitionRunner(_empty_schedule_with_bounds(program), device=torch.device("cpu"))
     context = VTCTransitionContext(
         variable_bounds={},
         vfs_state={"energy": torch.tensor([1.7, -0.3], dtype=torch.float32)},

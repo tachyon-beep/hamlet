@@ -23,6 +23,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode, start_vector_action_episode, walk_to_affordances
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
@@ -90,7 +91,7 @@ def _pack(tmp_path: Path, *, declarations: list[dict], writes: list[dict], rules
     advance["writes"] = writes
     _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
+        append_rules(pack, rules)
     return pack
 
 

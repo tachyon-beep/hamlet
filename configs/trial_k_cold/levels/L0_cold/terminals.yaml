@@ -1,0 +1,5 @@
+# Converted from this pack's lethal bounds.
+terminals:
+  conditions:
+  - {id: health_lethal_min, when: health <= 0.0, outcome: failure}
+  - {id: comfort_lethal_min, when: comfort <= 0.0, outcome: failure}

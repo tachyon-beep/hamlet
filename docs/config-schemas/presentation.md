@@ -3,8 +3,9 @@
 ---
 ## AI-Friendly Frontmatter
 
-**Purpose**: How an observer (the live-inference frontend) *shows* a universe — labels, value
-formats, colours, affordance icons — declared by the pack, optional, observer-only.
+**Purpose**: How an observer (the live-inference frontend) *shows* a universe — which variables
+are drawn as bars, labels, value formats, colours, critical thresholds, affordance icons —
+declared by the pack, optional, observer-only.
 
 **When to Read**: Building a showcase / "locked" pack that should render prettified stats;
 changing how the frontend renders meters or affordances; wondering why the frontend no longer
@@ -18,22 +19,27 @@ affordance references in stage 5, and carries the parsed `PresentationConfig` on
 `CompiledUniverse.presentation`. The live-inference server reads it from the artifact and forwards
 it on the `connected` message. It enters no semantic hash — presentation cannot change
 observations, rewards, transitions, or checkpoint compatibility. **Absent is the honest
-default**: every meter renders from its variable's declared `bounds`, uniformly (bar = fraction of
-the declared range, value shown plainly, "critical" = within 20% of a declared lethal bound,
-relationships drawn from declared cascades). No site — compiler, server or frontend — may infer
+default**: every exposed, bounded agent-scope scalar renders from its declared `bounds`,
+uniformly (bar = fraction of the declared range, value shown plainly, coloured by value), and no
+meter is ever marked critical: "critical" is a threshold the pack declares
+(`critical_below` / `critical_above`), never inferred. No site — compiler, server or frontend — may infer
 presentation from a variable's or affordance's name. An entry for a meter or affordance the pack
 does not declare is a located compile refusal (`[UAC-RES-PRESENTATION] file:line`), not an
 ignored key.
 
 **Reading Strategy**:
 - **Quick**: "Schema" below is the whole surface — three format kinds, two entry types.
+- **Example**: `configs/default_curriculum/presentation.yaml` declares every bar plainly, colours
+  by value, and marks energy and health critical below 0.2.
 
 **Related Documents**:
-- `docs/config-schemas/bars.md` — where a meter's lethality and cascades are declared; its
-  bounds are its variable's `bounds` (`variables.md`). The honest default renders from these.
+- `docs/config-schemas/variables.md` — a bar's bounds are its variable's `bounds`; the honest
+  default renders from these.
+- `docs/config-schemas/terminals.md` — what actually ends an episode. A critical threshold is a
+  cue for the person watching; it ends nothing.
 - `src/townlet/config/presentation_config.py` — the DTO.
 - `src/townlet/universe/compiler.py` (`_resolve_presentation`) — the stage 5 reference check.
-- `src/townlet/demo/presentation.py` — the meter-metadata and presentation payloads.
+- `src/townlet/demo/presentation.py` — the bar roster and presentation payloads.
 - `frontend/src/utils/formatting.js` — the honest rendering rules on the consumer side.
 
 ---
@@ -60,29 +66,32 @@ transitions through their own declarations, not through `presentation`.
 ```
 configs/<pack>/
 ├── stratum.yaml, environment.yaml, ...   # compiled by the universe compiler
-├── presentation.yaml                     # OPTIONAL observer settings; discovered by content
-└── levels/<level>/bars.yaml              # declares bounds + lethality the honest default uses
+├── variables.yaml                        # declares the bounds every bar is drawn against
+└── presentation.yaml                     # OPTIONAL observer settings; discovered by content
 ```
 
 - Discovered by the universe compiler as the pack-scope `presentation` family: a document whose
   top level is `version` with `meters` and `affordances` mappings, in any `.yaml`/`.yml` under
   the pack root (see [declaration discovery](declarations.md)). The filename is transport.
-- Validated in two places, both at compile time: `PresentationConfig` at parse (stage 1), and
-  the meter references against the levels' `bars` meters and the affordance references against
-  the pack's `environment` declaration in stage 5
-  (`[UAC-RES-PRESENTATION]`).
+- Validated in two places, both at compile time: `PresentationConfig` at parse (stage 1:
+  fields, format kinds, CSS colours, finite thresholds), and in stage 5
+  (`[UAC-RES-PRESENTATION]`): each meter entry must name a bounded agent-scope scalar of the
+  pack's `variables`, its critical thresholds must lie inside that variable's bounds with
+  `critical_below < critical_above`, and each affordance entry must name an affordance of the
+  pack's `environment` declaration.
 - Carried on the artifact as `CompiledUniverse.presentation` (`None` when absent) and
   serialized with it (artifact schema 1.34). It enters **no** semantic hash: compiling a pack with
   and without the declaration retains identical `environment_hash`, `items_hash`, `brain_hash`,
-  `bars_hash`, `affordances_hash`, `vfs_hash`, `observation_schema_hash`, `action_schema_hash`,
+  `variables_hash`, `affordances_hash`, `vfs_hash`, `observation_schema_hash`, `action_schema_hash`,
   `transition_graph_hash` and `drive_hash` (`tests/test_townlet/unit/demo/test_presentation.py`),
-  and no checkpoint gate compares it. The compiler's *cache key* hashes every discovered
+  and no checkpoint gate compares it: a run resumes across a changed label, colour or critical
+  threshold. The compiler's *cache key* hashes every discovered
   document, so adding the declaration invalidates a compile cache — a transport-cache effect, not
   an execution-semantic change.
 - Read by the live-inference server from the compiled universe it already holds
   (`LiveInferenceServer._build_observer_metadata`, `_affordance_icon`); nothing re-opens a file.
 - Forwarded to the frontend on the `connected` message as `presentation` (or `null`), next to
-  `meters` (declared bounds/lethality/cascades per meter, compiled order — see "Payload").
+  `meters` (the bars: name, agent-state column and declared bounds — see "Payload").
 
 ## Schema
 
@@ -90,14 +99,22 @@ configs/<pack>/
 presentation:
   version: "1.0"                       # required, pinned
 
-  meters:                              # required (may be {}), keyed by meter name
+  meters:                              # required (may be {}), keyed by variable id; drawn in this order
     money:
       label: Money                     # display label
       format:                          # exactly one of the three kinds
         kind: currency                 # plain | percent | currency
         symbol: "$"                    # currency ONLY (forbidden on the other kinds)
         decimals: 0                    # all kinds, ≥ 0
-      color: "#fbbf24"                 # CSS colour for the meter's bar
+      color: "#fbbf24"                 # a CSS colour for the bar, or null: coloured by value
+      critical_below: null             # marked critical while the value is below this, or null
+      critical_above: null             # marked critical while the value is above this, or null
+    energy:
+      label: Energy
+      format: {kind: plain, decimals: 2}
+      color: null
+      critical_below: 0.2
+      critical_above: null
 
   affordances:                         # required (may be {}), keyed by affordance name
     EAT:
@@ -110,19 +127,31 @@ presentation:
 | field | type | notes |
 |---|---|---|
 | `version` | `"1.0"` | required |
-| `meters.<name>` | entry | `<name>` must be a meter the compiled universe declares |
+| `meters.<name>` | entry | `<name>` must be a bounded agent-scope scalar the pack's `variables` declare |
 | `meters.<name>.label` | non-empty string | required |
 | `meters.<name>.format.kind` | `plain` / `percent` / `currency` | required |
 | `meters.<name>.format.decimals` | int ≥ 0 | required on every kind |
 | `meters.<name>.format.symbol` | non-empty string | required for `currency`, forbidden otherwise |
-| `meters.<name>.color` | non-empty string | required; any CSS colour |
+| `meters.<name>.color` | CSS colour or `null` | required; a hex colour (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), a CSS named colour, or an `rgb()`/`hsl()`/`hwb()`/`lab()`/`lch()`/`oklab()`/`oklch()` function; `null` colours the bar by value (see below) |
+| `meters.<name>.critical_below` | finite number or `null` | required; in the variable's own units, inside its declared bounds; `null` declares no cue from below |
+| `meters.<name>.critical_above` | finite number or `null` | required; as above, from above; when both are set, `critical_below < critical_above` |
 | `affordances.<name>` | entry | `<name>` must be an affordance the compiled universe declares |
 | `affordances.<name>.label` | non-empty string | required |
 | `affordances.<name>.icon` | non-empty string | required |
 
 Every model is `extra="forbid"`; a declared entry declares **all** of its fields (no partial
-entries, no per-field defaults). Meters and affordances you do not list simply get the honest
-default.
+entries, no per-field defaults). With a declaration, the viewer draws exactly the meters it lists,
+in the order listed; affordances you do not list get the honest default glyph.
+
+**Colour.** A declared colour is used as written. `color: null` colours the bar by the fraction
+of its declared range: above 0.6 the success colour, above 0.3 the warning colour, otherwise the
+error colour (`frontend/src/utils/formatting.js: meterColor`).
+
+**Critical.** A meter is critical while its value is strictly below `critical_below` or strictly
+above `critical_above`. The viewer pulses its bar, notes "critical below X" under it, logs a
+critical event, and lists it on the death certificate. A threshold is a cue for the person
+watching: it changes nothing the agent observes and ends nothing. An episode ends only by an
+authored terminal.
 
 **Format kinds**
 
@@ -134,23 +163,23 @@ default.
 
 ## The honest default (what you get without the file)
 
-The frontend renders every meter from the `meters` payload alone:
+The frontend draws every exposed, bounded agent-scope scalar, in declaration order, from the
+`meters` payload alone:
 
 - **bar width / `aria-valuenow`** = `(value − bounds.min) / (bounds.max − bounds.min)`, clamped
   to [0, 1] — a large-range meter is a mostly-empty bar, not a bar pegged at 100%;
 - **value** = the raw number, precision chosen from the range width (range ≤ 1 → 2 decimals,
   ≤ 100 → 1, else 0) — never `%`, never a currency symbol;
-- **critical** = the meter has a declared lethal bound and the value is within 20% of the range
-  of it;
-- **relationships** = the declared cascade edges (`bars.yaml: cascades`), rendered as
-  "→ target + target";
+- **colour** = by value, as for `color: null` above;
+- **critical** = never: no threshold is declared;
 - **affordance glyph** = a deterministic abbreviation of the affordance name, never a lookup
   table: split on non-alphanumerics; two or more words → first letter of each of the first three
   (`DRINK_WATER` → `DW`, `CLEAN_HOUSE` → `CH`); one word → its first two characters (`EAT` →
   `EA`); upper-cased (`frontend/src/utils/formatting.js: nameGlyph`);
-- **death certificate** = only meters near a *declared* lethal bound are listed (within 30% of
-  the range → "low", within 20% → "critical"), shown with the same formatting rules; a meter
-  with no lethal bound never appears, whatever its magnitude.
+- **death certificate** = no meters are listed. With a declaration, a meter appears when its
+  value is past a declared threshold ("critical") or within 10% of the range of one ("low"),
+  shown with its declared format; a meter with no declared threshold never appears, whatever
+  its magnitude.
 
 ## Payload (what the server sends)
 
@@ -158,13 +187,13 @@ On `connected`:
 
 ```json
 "meters": [
-  {"name": "energy", "index": 0, "bounds": {"min": 0.0, "max": 1.0},
-   "lethal_min": true, "lethal_max": false,
-   "cascades_to": [], "cascades_from": ["satiation", "mood"]},
+  {"name": "energy", "index": 0, "bounds": {"min": 0.0, "max": 1.0}},
   ...
 ],
 "presentation": null
 ```
+
+`index` is the variable's column in the agent state, where the server reads the value it sends.
 
 `presentation` is `null` or the validated file as JSON (`{"meters": {...}, "affordances": {...}}`).
 Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon or `null`.
@@ -174,8 +203,10 @@ Per-affordance `icon` in `state_update.grid.affordances[]` is the declared icon 
 | mistake | result |
 |---|---|
 | entry for a meter/affordance the pack does not declare | `[UAC-RES-PRESENTATION] <file>:<line>` in stage 5, naming the offender and the declared set |
+| critical threshold outside the variable's bounds, or `critical_below >= critical_above` | `[UAC-RES-PRESENTATION] <file>:<line>` in stage 5 |
+| `color` that is not a CSS colour, or a threshold that is not a finite number | `[LOAD_ERROR]` at parse |
 | `symbol` on a non-currency format, or missing on `currency` | `[LOAD_ERROR]` at parse |
-| unknown `kind`, missing field, stray key, wrong `version` | `[LOAD_ERROR]` at parse |
+| unknown `kind`, missing field (including `color`, `critical_below` or `critical_above`), stray key, wrong `version` | `[LOAD_ERROR]` at parse |
 | document missing one of `version` / `meters` / `affordances` | not recognised as a presentation declaration: `[DECLARATION_UNKNOWN]` at discovery |
 | declaration absent | not an error — the honest default |
 

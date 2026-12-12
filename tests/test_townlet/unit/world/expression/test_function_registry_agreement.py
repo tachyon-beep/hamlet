@@ -96,7 +96,7 @@ CASES: dict[str, str] = {
     "perlin_noise": "perlin_noise(f, g)",
     "simplex_noise": "simplex_noise(f, g, 3)",
     # Temporal
-    "time_in_window": "time_in_window(i, 1, 3)",
+    "time_in_window": "time_in_window(i, 1, 3, 24)",
     "phase_sin": "phase_sin(i, 24.0)",
     "phase_cos": "phase_cos(i, 24)",
     "lag": "lag(f, 1)",
@@ -119,6 +119,7 @@ CASES: dict[str, str] = {
     "completed": 'completed("WORK")',
     "interacted": 'interacted("WORK")',
     "acted": 'acted("WORK")',
+    "acted_movement": "acted_movement()",
     "fraction": "fraction(f)",
 }
 
@@ -190,7 +191,10 @@ def make_context() -> ExecutionContext:
         substrate=Grid2DSubstrate(8, 8, ("clamp", "clamp"), "manhattan", "square", False, blocked=()),
         variable_bounds={"f": (torch.tensor(0.0), torch.tensor(2.0))},
         interactions=InteractionSlots(
-            torch.tensor([0, -1, 0]), torch.tensor([0, 0, -1]), {"WORK": 0}, ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1})
+            torch.tensor([0, -1, 0]),
+            torch.tensor([0, 0, -1]),
+            {"WORK": 0},
+            ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1}, torch.tensor([False, False, False])),
         ),
     )
 

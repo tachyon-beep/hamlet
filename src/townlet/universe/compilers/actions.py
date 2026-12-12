@@ -59,7 +59,6 @@ class ActionCompiler:
                     type=action_type,  # type: ignore[arg-type]
                     enabled=enabled,
                     source=source,  # type: ignore[arg-type]
-                    costs={},
                     description=description,
                     movement_delta=movement_delta,
                     source_affordance=source_affordance,
@@ -247,8 +246,6 @@ class ActionCompiler:
                 type=action.type,
                 enabled=action.enabled,
                 source=action.source,
-                costs=dict(action.costs),
-                effects={},
                 delta=action.movement_delta,
                 description=action.description or None,
                 icon=None,

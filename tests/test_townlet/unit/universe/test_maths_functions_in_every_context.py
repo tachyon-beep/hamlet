@@ -20,9 +20,11 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -71,7 +73,7 @@ def _rule(pack: Path, number: str) -> None:
     _declare(pack, _variable("scratch", "agent", None))
     write = {"variable_id": "scratch", "expression": number, "composition": "overwrite", "condition": None, "clamp": None, "effect": None}
     rule = {"id": "maths", "phase": "after_effects", "condition": None, "writes": [write]}
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
 
 
 def _action_write(pack: Path, number: str) -> None:
@@ -154,7 +156,8 @@ def test_the_read_context_type_checks_the_call(tmp_path: Path, context: str) -> 
 def _trace(universe: CompiledUniverse, seed: int, steps: int = 24) -> str:
     seed_all(seed)
     ids = tuple(f"maths-{lane}" for lane in range(3))
-    env = universe.create_environment(
+    env = VectorizedHamletEnv.from_universe(
+        universe,
         level_name=LEVEL,
         num_agents=len(ids),
         device=torch.device("cpu"),

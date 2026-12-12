@@ -4,9 +4,11 @@ actions:
   - name: WAIT
     when: "true"
     description: Do nothing (pass turn)
+    commands: []
   - name: REST
     when: "true"
     description: Passive energy recovery (test action)
+    commands: []
   - name: END_LANE
     when: "true"
     description: Deterministic lifecycle witness
@@ -19,5 +21,6 @@ actions:
       priority: 0
       clamp: null
       telemetry_label: end_lane
+    commands: []
   labels:
     preset: gaming

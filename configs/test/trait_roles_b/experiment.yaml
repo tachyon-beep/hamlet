@@ -1,0 +1,10 @@
+experiment:
+  version: '1.0'
+  experiment_name: trait_roles_b
+  metadata:
+    name: A second ship, three gauges in the first ship's two roles
+    description: >-
+      fuel and reserve_fuel both carry burned_by_moving; armor carries lost_to_hazards. All three
+      are equal in every declared parameter, so fuel and reserve_fuel are twins in their traits
+      too: under slot_identity none they are refused. The pack brain is learned, as in
+      trait_roles_a, so a brain trained on one ship loads on the other.

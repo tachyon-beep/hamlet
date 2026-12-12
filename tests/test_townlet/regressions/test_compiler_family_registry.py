@@ -32,8 +32,8 @@ def _edit(path: Path, old: str, new: str) -> str:
 
 
 def test_meter_name_refused_at_its_declaration(pack: Path) -> None:
-    bars = pack / "levels/L0_test/bars.yaml"
-    location = _edit(bars, "name: energy", "name: two words")
+    """A meter's name is its variable id: a non-identifier is refused at the variable's line."""
+    location = _edit(pack / "variables.yaml", "- id: energy", "- id: two words")
     with pytest.raises(CompilationError) as raised:
         _compile(pack)
     assert any(issue.location == location and "expression identifier" in issue.message for issue in raised.value.issues)
@@ -41,11 +41,11 @@ def test_meter_name_refused_at_its_declaration(pack: Path) -> None:
 
 def test_independent_schema_errors_are_collected(pack: Path) -> None:
     actions = _edit(pack / "actions.yaml", "actions:\n", "actions:\n  unknown_action_field: true\n")
-    bars = _edit(pack / "levels/L0_test/bars.yaml", "bars:\n", "bars:\n  unknown_bar_field: true\n")
+    rules = _edit(pack / "levels/L0_test/rules.yaml", "rules:\n", "rules:\n  unknown_rules_field: true\n")
     with pytest.raises(CompilationError) as raised:
         _compile(pack)
     assert any(issue.location == actions and "unknown_action_field" in issue.message for issue in raised.value.issues)
-    assert any(issue.location == bars and "unknown_bar_field" in issue.message for issue in raised.value.issues)
+    assert any(issue.location == rules and "unknown_rules_field" in issue.message for issue in raised.value.issues)
 
 
 def test_singleton_member_collision_and_other_family_error_are_collected(pack: Path) -> None:
@@ -57,11 +57,11 @@ def test_singleton_member_collision_and_other_family_error_are_collected(pack: P
     source = yaml.safe_dump(document, sort_keys=False)
     actions.write_text(source)
     first, second = (line for line, text in enumerate(source.splitlines(), 1) if text == "  - name: WAIT")
-    bars = _edit(pack / "levels/L0_test/bars.yaml", "bars:\n", "bars:\n  unknown_bar_field: true\n")
+    rules = _edit(pack / "levels/L0_test/rules.yaml", "rules:\n", "rules:\n  unknown_rules_field: true\n")
 
     with pytest.raises(CompilationError) as raised:
         _compile(pack)
-    assert any(issue.location == bars and "unknown_bar_field" in issue.message for issue in raised.value.issues)
+    assert any(issue.location == rules and "unknown_rules_field" in issue.message for issue in raised.value.issues)
     assert any(
         issue.location == f"{actions}:{second}"
         and "Duplicate actions identifier 'WAIT'" in issue.message
@@ -70,14 +70,15 @@ def test_singleton_member_collision_and_other_family_error_are_collected(pack: P
     )
 
 
-def test_unknown_cascade_target_points_to_field_in_second_fragment(pack: Path) -> None:
-    fragment = pack / "levels/L0_test/z_cascades.yaml"
+def test_unknown_rule_target_points_to_its_rule_in_second_fragment(pack: Path) -> None:
+    fragment = pack / "levels/L0_test/z_rules.yaml"
     fragment.write_text(
-        "bars:\n  cascades:\n    - source: energy\n      target: unknown_meter\n      threshold: 0.3\n      strength: 0.1\n"
+        "rules:\n  rules:\n    - id: stray\n      phase: tick\n      condition: null\n      writes:\n"
+        "        - {variable_id: unknown_meter, expression: '0.0', composition: overwrite, condition: null, clamp: null, effect: null}\n"
     )
     with pytest.raises(CompilationError) as raised:
         _compile(pack)
-    assert any(issue.location == f"{fragment}:4" and "unknown_meter" in issue.message for issue in raised.value.issues)
+    assert any(issue.location == f"{fragment}:3" and "unknown_meter" in issue.message for issue in raised.value.issues)
 
 
 def test_deep_expression_refused_at_its_declaration(pack: Path) -> None:

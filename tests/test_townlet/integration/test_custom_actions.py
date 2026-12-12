@@ -8,6 +8,7 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import meter_columns
 
 
 def _enable_rest_and_meditate(data: dict) -> None:
@@ -34,6 +35,7 @@ def custom_actions_pack(tmp_path):
                 "name": name,
                 "description": f"Test action {name}",
                 "when": "true",
+                "commands": [],
             }
         )
 
@@ -82,7 +84,7 @@ def test_rest_action_without_vtc_write_only_runs_passive_step_dynamics(cpu_env_f
     _, step = start_manual_episode(env)
 
     rest = env.action_space.get_action_by_name("REST")
-    mood_idx = env.meter_name_to_index.get("mood")
+    mood_idx = meter_columns(env).get("mood")
     assert mood_idx is not None, "mood meter must be present in config"
 
     step(torch.tensor([rest.id], device=env.device))

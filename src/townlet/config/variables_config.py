@@ -5,8 +5,10 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
+from townlet.config.trait_roles import TraitRoles
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.schema import Bounds, NormalizationSpec, VariableScope, check_bounds
 from townlet.vfs.semantic_type import SemanticType
@@ -208,6 +210,14 @@ class VariableDeclaration(BaseModel):
         low, high = self.bounds
         if isinstance(value, bool) or not isinstance(value, int | float) or not low <= value <= high:
             raise ValueError(f"Variable '{self.id}' initial_value{where} {value!r} lies outside its bounds [{low}, {high}]")
+        # The value is stored in float32: an initial strictly inside the bounds must stay inside there,
+        # or a condition on the bound (a terminal, a guard) reads a different world at reset.
+        value32, low32, high32 = (float(np.float32(x)) for x in (value, low, high))
+        if low < value < high and not low32 < value32 < high32:
+            raise ValueError(
+                f"Variable '{self.id}' initial_value{where} {value!r} lies strictly inside its bounds [{low}, {high}] "
+                f"but collapses onto a bound in float32 storage ({value32!r})"
+            )
 
     def _validate_literal(self) -> None:
         value = self.initial_value
@@ -287,6 +297,8 @@ class VariablesConfig(BaseModel):
     item_profiles: list[str] = Field(json_schema_extra={"identity_unordered": True})
     # Declaration order is semantic (it orders the agent state roster and the meters), so it is identity.
     declarations: list[VariableDeclaration]
+    # Named roles, each listing the variables that play it. Required: `{}` when the pack names none.
+    traits: TraitRoles
 
     @model_validator(mode="after")
     def validate_roster(self) -> VariablesConfig:

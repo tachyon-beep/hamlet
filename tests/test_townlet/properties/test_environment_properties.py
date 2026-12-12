@@ -20,6 +20,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
+from tests.test_townlet.helpers.meter_variables import meter_roster
 from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.determinism import seed_all
 
@@ -112,10 +113,13 @@ class TestEnvironmentBoundaryProperties:
             actions = _draw_legal_actions(env, data)
             result = step(actions)
 
-            for meter in env.level.meter_declarations:
-                column = env.vfs_registry.agent_state()[:, env.meter_name_to_index[meter.name]]
-                assert torch.all(column >= meter.min), (meter.name, column, meter.min)
-                assert torch.all(column <= meter.max), (meter.name, column, meter.max)
+            meters = [variable for variable in env.level.vfs_variables if variable.id in meter_roster(env.level)]
+            assert meters
+            for meter in meters:
+                low, high = meter.bounds
+                column = env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns[meter.id]]
+                assert torch.all(column >= low), (meter.id, column, low)
+                assert torch.all(column <= high), (meter.id, column, high)
 
             # Stop if all agents dead
             if torch.all(result.dones):

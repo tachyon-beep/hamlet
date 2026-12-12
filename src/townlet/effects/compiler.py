@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
-from townlet.effects.command_context import loop_body_context
+from townlet.effects.command_context import LET_TYPES, delay_body_context, let_names, loop_body_context, with_let
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.sites import CommandSite, admits
 from townlet.vfs.namespace import (
     ANY_ITEM,
     EFFECT_PIPELINE,
@@ -20,7 +21,7 @@ from townlet.vfs.namespace import (
 )
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
-from townlet.world.expression.references import ENTITY_NAMES
+from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
 __all__ = ["CommandCompileError", "CommandCompiler"]
@@ -137,19 +138,46 @@ class CommandCompiler:
         Raises:
             TypeCheckError: If path invalid or type mismatch
         """
-        return self.compile_at(node, "command")
+        return self.compile_at(node, "command", self.context)
 
-    def compile_at(self, node: CommandNode, origin: str) -> CommandNode:
-        return self._compile_command(node, self.context, origin)
+    def compile_at(self, node: CommandNode, origin: str, binding: ReadContext) -> CommandNode:
+        """Compile the command at ``origin`` under ``binding`` (``binding_after`` the command before it)."""
+        return self._compile_command(node, binding, origin)
+
+    def binding_after(self, node: CommandNode, binding: ReadContext, origin: str) -> ReadContext:
+        """The binding of the command after ``node`` (authored at ``origin``) in its list: a ``let``
+        binds its name for the commands after it."""
+        return self._after(node, binding, origin)
+
+    def _after(self, node: CommandNode, binding: ReadContext, origin: str) -> ReadContext:
+        """The binding of the command after ``node`` (authored at ``origin``) in its list."""
+        if node.type != CommandType.LET:
+            return binding
+        assert node.path is not None and node.value_expr is not None
+        return with_let(binding, node.path, self._checked(node.value_expr, binding, f"{origin}.value").type)
 
     def _compile_child(self, node: CommandNode, binding: ReadContext, origin: str, segment: str) -> CommandNode:
-        """Compile a nested command; a refusal carries the child's authored path (``then[1]``)."""
+        """Compile a nested command on its own; a refusal carries its authored path (``parallel[1]``)."""
         try:
             return self._compile_command(node, binding, f"{origin}.{segment}")
         except CommandCompileError as exc:
             raise CommandCompileError(str(exc), (segment, *exc.path)) from exc
         except TypeCheckError as exc:
             raise CommandCompileError(str(exc), (segment,)) from exc
+
+    def _compile_children(self, nodes: Sequence[CommandNode], binding: ReadContext, origin: str, segment: str) -> list[CommandNode]:
+        """Compile a nested list; a refusal carries the child's authored path (``then[1]``)."""
+        compiled: list[CommandNode] = []
+        for index, node in enumerate(nodes):
+            child = f"{segment}[{index}]"
+            try:
+                compiled.append(self._compile_command(node, binding, f"{origin}.{child}"))
+            except CommandCompileError as exc:
+                raise CommandCompileError(str(exc), (child, *exc.path)) from exc
+            except TypeCheckError as exc:
+                raise CommandCompileError(str(exc), (child,)) from exc
+            binding = self._after(node, binding, f"{origin}.{child}")
+        return compiled
 
     def _compile_command(self, node: CommandNode, binding: ReadContext, origin: str) -> CommandNode:
         schema = self._schema(binding)
@@ -174,6 +202,12 @@ class CommandCompiler:
                 raise TypeCheckError(f"Type mismatch for path '{path}': expected {target_type}, got {value_type}")
 
             return replace(node, path=path, value_ast=value_ast, value_expr=None)
+
+        elif node.type == CommandType.LET:
+            assert node.path is not None and node.value_expr is not None
+            # The expression stage has refused a let whose value is not a number or a bool.
+            value_ast, _ = self._lower(self._checked(node.value_expr, binding, f"{origin}.value"))
+            return replace(node, value_ast=value_ast, value_expr=None)
 
         elif node.type == CommandType.SPAWN_EFFECT:
             if node.effect_id is None:
@@ -284,8 +318,8 @@ class CommandCompiler:
                 node,
                 condition_ast=cond_ast,
                 condition_expr=None,
-                then_commands=[self._compile_child(cmd, binding, origin, f"then[{index}]") for index, cmd in enumerate(node.then_commands)],
-                else_commands=[self._compile_child(cmd, binding, origin, f"else[{index}]") for index, cmd in enumerate(node.else_commands)],
+                then_commands=self._compile_children(node.then_commands, binding, origin, "then"),
+                else_commands=self._compile_children(node.else_commands, binding, origin, "else"),
             )
 
         elif node.type == CommandType.FOR_EACH:
@@ -315,7 +349,7 @@ class CommandCompiler:
             # An inventory element is an item of any profile; any other collection keeps the binding.
             body_binding = loop_body_context(node, binding)
 
-            nested = [self._compile_child(cmd, body_binding, origin, f"do[{index}]") for index, cmd in enumerate(node.body)]
+            nested = self._compile_children(node.body, body_binding, origin, "do")
 
             # Explicitly reject nested for_each until vectorized semantics are defined
             def _child_commands(cmd: CommandNode) -> list[CommandNode]:
@@ -358,9 +392,7 @@ class CommandCompiler:
                 when_ast, when_type = self._lower(checked_expr)
                 if when_type != switch_type:
                     raise TypeCheckError(f"SWITCH case type mismatch: switch is {switch_type}, case is {when_type}")
-                compiled_body = [
-                    self._compile_child(cmd, binding, origin, f"cases[{case_index}].do[{index}]") for index, cmd in enumerate(body)
-                ]
+                compiled_body = self._compile_children(body, binding, origin, f"cases[{case_index}].do")
                 compiled_cases.append((when_ast, compiled_body))
 
             return replace(
@@ -369,9 +401,7 @@ class CommandCompiler:
                 switch_expr=None,
                 cases=(),
                 case_asts=compiled_cases,
-                default_commands=[
-                    self._compile_child(cmd, binding, origin, f"default[{index}]") for index, cmd in enumerate(node.default_commands)
-                ],
+                default_commands=self._compile_children(node.default_commands, binding, origin, "default"),
             )
 
         elif node.type == CommandType.PARALLEL:
@@ -408,7 +438,10 @@ class CommandCompiler:
 
             # Compile branches
             return replace(
-                node, parallel_commands=[self._compile_child(bc, binding, origin, f"parallel[{i}]") for i, bc in enumerate(branches)]
+                node,
+                parallel_commands=[
+                    self._compile_child(branch, binding, origin, f"parallel[{index}]") for index, branch in enumerate(branches)
+                ],
             )
 
         elif node.type == CommandType.DELAY:
@@ -429,7 +462,7 @@ class CommandCompiler:
                 node,
                 delay_ticks_ast=ticks_ast,
                 delay_ticks_expr=None,
-                delay_commands=[self._compile_child(cmd, binding, origin, f"do[{index}]") for index, cmd in enumerate(node.delay_commands)],
+                delay_commands=self._compile_children(node.delay_commands, delay_body_context(binding), origin, "do"),
             )
 
         elif node.type == CommandType.SPAWN_ITEM:
@@ -455,7 +488,13 @@ class CommandCompiler:
         Returns:
             Commands with validated, compiled expressions
         """
-        return [self.compile_command(node) for node in nodes]
+        compiled: list[CommandNode] = []
+        binding = self.context
+        for index, node in enumerate(nodes):
+            origin = f"command[{index}]"
+            compiled.append(self.compile_at(node, origin, binding))
+            binding = self.binding_after(node, binding, origin)
+        return compiled
 
 
 def spawn_target_literal_refusal(target: str) -> str:
@@ -467,44 +506,149 @@ def spawn_target_literal_refusal(target: str) -> str:
     )
 
 
-def authored_command_expressions(node: CommandNode, origin: str, binding: ReadContext) -> Iterator[tuple[str, str, ReadContext]]:
-    """Resolve the expression operands of one command and its lexical child bindings.
-
-    CommandParser has already separated literal operands (collections, entity selectors,
-    random positions) from expressions. Keep this walk on CommandNode, not YAML fields.
-    """
-    operands = (
-        ("value", node.value_expr),
-        ("target", node.target_expr if node.target not in ENTITY_NAMES else None),
-        ("position", node.position_expr if node.position_expr not in _POSITION_OPERANDS else None),
-        ("if", node.condition_expr),
-        ("for_each", node.collection_expr),
-        ("switch", node.switch_expr),
-        ("delay", node.delay_ticks_expr),
-    )
-    for suffix, text in operands:
-        if text is not None:
-            yield f"{origin}.{suffix}", text, binding
-    for name, value in (node.sample_params or {}).items():
-        if (node.sample_distribution or "").lower() == "categorical" and name == "probs":
-            if isinstance(value, (list, tuple)):
-                for index, probability in enumerate(value):
-                    yield f"{origin}.params.{name}[{index}]", str(probability), binding
-        else:
-            yield f"{origin}.params.{name}", str(value), binding
-
-    loop_binding = loop_body_context(node, binding)
-    children = [
-        ("then", node.then_commands, binding),
-        ("else", node.else_commands, binding),
-        ("do", node.body, loop_binding),
-        ("parallel", node.parallel_commands, binding),
-        ("default", node.default_commands, binding),
-        ("do", node.delay_commands, binding),
-    ]
-    for index, (when, body) in enumerate(node.cases):
-        yield f"{origin}.cases[{index}].when", when, binding
-        children.append((f"cases[{index}].do", body, binding))
-    for suffix, body, child_binding in children:
+def _authored_lets(node: CommandNode, origin: str, found: dict[str, str]) -> dict[str, str]:
+    """Every ``let`` in ``node`` and the lists nested in it, by name, at its first authored key."""
+    if node.type == CommandType.LET and node.path is not None and node.path not in found:
+        found[node.path] = f"{origin}.let"
+    for suffix, body, _ in _nested(node):
         for index, child in enumerate(body):
-            yield from authored_command_expressions(child, f"{origin}.{suffix}[{index}]", child_binding)
+            _authored_lets(child, f"{origin}.{suffix}[{index}]", found)
+    for index, branch in enumerate(node.parallel_commands or ()):
+        _authored_lets(branch, f"{origin}.parallel[{index}]", found)
+    return found
+
+
+def _nested(node: CommandNode) -> list[tuple[str, Sequence[CommandNode], bool]]:
+    """Each command list nested in ``node`` (parallel branches aside), and whether it is delayed:
+    a delayed list runs after its enclosing list has ended, so it sees none of its lets."""
+    lists: list[tuple[str, Sequence[CommandNode], bool]] = [
+        ("then", node.then_commands, False),
+        ("else", node.else_commands, False),
+        ("do", node.body, False),
+        ("default", node.default_commands, False),
+        ("do", node.delay_commands, True),
+    ]
+    lists.extend((f"cases[{index}].do", body, False) for index, (_, body) in enumerate(node.cases))
+    return lists
+
+
+class CommandListChecker:
+    """Check every expression operand of a command list, in order, in the binding it is read in.
+
+    A ``let`` binds its name for the commands after it in its own list and in the lists nested in
+    them (a delayed block excepted: it runs after its list has ended). ``check(key, text,
+    binding)`` proves one operand and returns its type, or None when it is refused (and reported),
+    with the read paths ``binding`` refused; ``refuse(key, message)`` reports a refused ``let``, and
+    explains a refused read of a ``let`` name where it is not bound.
+    """
+
+    def __init__(
+        self,
+        namespace: Namespace,
+        *,
+        check: Callable[[str, str, ReadContext], tuple[str | None, frozenset[str]]],
+        refuse: Callable[[str, str], None],
+        locate: Callable[[str], str],
+        site: CommandSite,
+    ) -> None:
+        self.namespace = namespace
+        self.check = check
+        self.refuse = refuse
+        self.locate = locate
+        self.site = site
+
+    def check_list(self, nodes: Sequence[CommandNode], prefix: str, binding: ReadContext) -> None:
+        lets: dict[str, str] = {}
+        for index, node in enumerate(nodes):
+            _authored_lets(node, f"{prefix}[{index}]", lets)
+        self._list(nodes, prefix, binding, lets, {})
+
+    def _list(
+        self, nodes: Sequence[CommandNode], prefix: str, binding: ReadContext, lets: Mapping[str, str], bound: Mapping[str, str]
+    ) -> None:
+        own = dict(bound)
+        for index, node in enumerate(nodes):
+            binding = self._node(node, f"{prefix}[{index}]", binding, lets, own)
+
+    def _node(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
+        """Check ``node`` and its nested lists; the binding of the command after it."""
+        if not admits(self.site, node.type):
+            self.refuse(origin, f"{self.site.value} does not admit `{node.type.value}` commands")
+        for key, text in self._operands(node, origin):
+            self._operand(key, text, binding, lets)
+        if node.type == CommandType.LET:
+            binding = self._let(node, origin, binding, lets, bound)
+        for suffix, body, delayed in _nested(node):
+            if delayed:
+                self._list(body, f"{origin}.{suffix}", delay_body_context(binding), lets, {})
+            else:
+                child = binding
+                if node.type == CommandType.FOR_EACH:
+                    child = loop_body_context(node, binding)
+                self._list(body, f"{origin}.{suffix}", child, lets, bound)
+        for index, branch in enumerate(node.parallel_commands or ()):
+            branch_origin = f"{origin}.parallel[{index}]"
+            if branch.type == CommandType.LET:
+                self.refuse(
+                    f"{branch_origin}.let",
+                    f"let '{branch.path}' is a parallel branch of its own, so no command can read it; bind it before the parallel",
+                )
+                continue
+            self._node(branch, branch_origin, binding, lets, dict(bound))
+        return binding
+
+    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str]) -> str | None:
+        """Check one operand; its type, or None when it is refused."""
+        value_type, refused = self.check(key, text, binding)
+        for name in sorted((refused & lets.keys()) - let_names(binding)):
+            self.refuse(
+                key,
+                f"reads '{name}', which the let at {self.locate(lets[name])} binds, but not here: a let binds its name for "
+                "the commands after it in its own list and in the lists nested in them (not in a delay)",
+            )
+        return value_type
+
+    def _let(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
+        assert node.path is not None and node.value_expr is not None
+        name, key = node.path, f"{origin}.let"
+        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets)
+        if name in bound:
+            self.refuse(
+                key,
+                f"let '{name}' is already bound by the let at {self.locate(bound[name])}; "
+                "a name is bound once in a list and the lists nested in it",
+            )
+        elif self.namespace.variable(name) is not None:
+            self.refuse(key, f"let '{name}' is the name of a declared variable; a let takes a name no variable has")
+        elif name in RESERVED_NAMES or name in binding.engine or name in binding.locals:
+            self.refuse(key, f"let '{name}' is a name the engine binds; a let takes a name of its own")
+        elif value_type is not None and value_type not in LET_TYPES:
+            self.refuse(f"{origin}.value", f"let '{name}' binds a {value_type}; a let binds a number or a bool")
+        elif value_type is not None:
+            bound[name] = key
+            return with_let(binding, name, value_type)
+        return binding
+
+    @staticmethod
+    def _operands(node: CommandNode, origin: str) -> list[tuple[str, str]]:
+        """The expression operands ``node`` itself reads (CommandParser has already separated
+        literal operands: collections, entity selectors, random positions)."""
+        operands = [
+            ("target", node.target_expr if node.target not in ENTITY_NAMES else None),
+            ("position", node.position_expr if node.position_expr not in _POSITION_OPERANDS else None),
+            ("if", node.condition_expr),
+            ("for_each", node.collection_expr),
+            ("switch", node.switch_expr),
+            ("delay", node.delay_ticks_expr),
+        ]
+        if node.type != CommandType.LET:
+            operands.insert(0, ("value", node.value_expr))
+        found = [(f"{origin}.{suffix}", text) for suffix, text in operands if text is not None]
+        for name, value in (node.sample_params or {}).items():
+            if (node.sample_distribution or "").lower() == "categorical" and name == "probs":
+                if isinstance(value, (list, tuple)):
+                    found.extend((f"{origin}.params.{name}[{index}]", str(probability)) for index, probability in enumerate(value))
+            else:
+                found.append((f"{origin}.params.{name}", str(value)))
+        found.extend((f"{origin}.cases[{index}].when", when) for index, (when, _) in enumerate(node.cases))
+        return found

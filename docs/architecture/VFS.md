@@ -15,7 +15,8 @@
 > The dated architecture and audit caveats below are historical where they describe those
 > removed authoring languages; they do not supply alternative supported payloads.
 > A meter is an ordinary variable: a bounded `agent` scalar in the `variables` declaration,
-> read and written by its bare id (`bars` keeps only its rates, cascades and lethal flags).
+> read and written by its bare id. Its rates and cascades are `rules` and its lethal bounds are
+> `terminals`; there is no `bars` declaration.
 > The `bar.<m>` spelling named in the dated notes below is refused at compile.
 
 **Document Type**: Design Specification + Integration Specification  
@@ -384,7 +385,7 @@ declaration remains a possible future extension.
 
 An exposed variable contributes a compiled `variable_element` token slot when its declaration
 has an executable, finite token payload. Engine-owned state uses the other closed token types:
-`self`, `meter`, `affordance`, `agent`, `item`, and `effect`.
+`self`, `affordance`, `agent`, `item`, `effect` and `structure`.
 
 The compiler owns token order and capacity. Authors declare state, exposure and semantics; they
 do not declare flat offsets or semantic-group slices. The token-type schema hash is the transfer
@@ -1155,8 +1156,8 @@ Current implementation is partial but real:
 - `VFSProfileCompiler` compiles profile expressions on the read/derived-variable path: AST parsing, dependency graph construction, topological sorting, cycle detection, and expression type checking.
 - `VFSEvaluator` evaluates compiled profile variables by mark-and-sweep — the marked expressions and their in-profile dependencies, in dependency order — once per instant, after the transition phases that write VFS state. There is one evaluation mode: `eager` and the `evaluation_mode` field are deleted.
 - `VTCActionWriteProgram` executes the first write-path slice for `ActionConfig.writes`: parsed expressions, phase ordering, composition modes, clamps, conditions, active-agent masks, and atomic per-phase commit batches.
-- Generated VTC programs own passive depletion, threshold cascades, affordance modulation, operating-hour gates, interaction progress, bounds clamps and terminal checks. Rewards are not a VTC program: each level's compiled reward program (`universe/compilers/rewards.py`) evaluates them after the transition (§11.4).
-- `vtc_kernels.py` contains TorchScript kernels for generated hot transition paths: masked action-write commits, passive depletion, threshold cascades, linear affordance modulation, and terminal-condition checks. Arbitrary action-write expressions still evaluate through the typed expression AST before entering scripted tensor composition.
+- Generated VTC programs own interaction progress and bounds clamps; authored rules and terminals own dynamics, costs of acting and terminal checks. Rewards are not a VTC program: each level's compiled reward program (`universe/compilers/rewards.py`) evaluates them after the transition (§11.4).
+- `vtc_kernels.py` contains the masked-candidate commit kernel for transition writes. Arbitrary action-write expressions still evaluate through the typed expression AST before entering scripted tensor composition.
 - Generated transition programs have no interpreter fallback helpers. Unsupported generated-rule forms fail loudly instead of silently routing through an old imperative executor.
 
 The remaining VTC work is now scope expansion and hardening: full action write validation, occupancy and contention, relational/social scopes, dynamic variables, and telemetry side-effect compilation.
@@ -1495,9 +1496,11 @@ capacity_remaining
 The first two examples are entries of a `rules` declaration
 (`RulesConfig`, `docs/config-schemas/rules.md`). A rule's reads are
 derived from its condition and expression; `condition`, `clamp` and `effect` are required
-(write `null` for none). The shipped packs declare the same two mechanics in `bars.yaml`
-(`depletion`, `cascades`), which compile to generated VTC programs. A transition rule is the
-general form for state that is not a meter.
+(write `null` for none). The shipped packs write the same two mechanics as `tick` and
+`after_tick` rules of their `rules` declarations. Each example's `additive_delta` shares its
+meter and phase with those shipped depletion or cascade writes, so it carries no `clamp:` (refused there):
+the deltas are summed and the phase commit holds the meter to its declared bounds once
+([writes that share a target](../config-schemas/rules.md#writes-that-share-a-target)).
 
 Passive depletion:
 
@@ -1510,7 +1513,7 @@ Passive depletion:
       expression: "-0.005"
       composition: "additive_delta"
       condition: null
-      clamp: [0.0, 1.0]
+      clamp: null
       effect: null
 ```
 
@@ -1525,7 +1528,7 @@ Threshold cascade:
       expression: "-0.015 * ((0.2 - satiation) / 0.2)"
       composition: "additive_delta"
       condition: null
-      clamp: [0.0, 1.0]
+      clamp: null
       effect: null
 ```
 
@@ -1541,15 +1544,14 @@ in the pack's `variables.declarations`:
   semantic_type: "custom"
   initial_value: false
   bounds: null
-  expression: "time_in_window(tick, 9, 18)"
+  expression: "time_in_window(tick, 9, 18, 24)"
   readable_by: ["engine", "agent"]
   writable_by: ["engine"]
   exposed_to: []
 ```
 
-(`time_in_window` takes the hour modulo a 24-tick day. To gate when an affordance can be used,
-the shipped surface is `opening_hours` in `affordances.yaml`, which compiles to the generated
-operating-hours program.)
+(`time_in_window` takes the hour modulo the period it is given. To gate when an affordance can
+be used, write the same condition as an `available_when` conjunct in `affordances.yaml`.)
 
 Interaction progress has no authored form. The engine generates its VTC program from each
 affordance's declared interaction (§11.4). The design-era rule shown here before
@@ -1733,7 +1735,6 @@ A changes B only if a norm applies
 | Type | Description | Example |
 | --- | --- | --- |
 | `depletion` | Passive reduction over time | hygiene decays per tick |
-| `modulation` | Source changes target rate | fitness modifies health decay |
 | `threshold_delta` | Penalty/bonus once source crosses threshold | low satiation hits health |
 | `temporal_gate` | Time controls availability | job open 09:00–18:00 |
 | `capacity_gate` | Affordance use limited by occupancy | one bed user only |
@@ -1765,7 +1766,7 @@ rules:
           expression: "-0.010 * ((0.2 - health) / 0.2)"
           composition: "additive_delta"
           condition: null
-          clamp: [0.0, 1.0]
+          clamp: null
 ```
 
 Transition-rule example, in the shipped `rules` grammar
@@ -1813,17 +1814,11 @@ rules:
           clamp: [0.0, 1.0]
 ```
 
-### 14.4 Modulation rules are narrower than transition rules
+### 14.4 Affordance scaling is a `let`
 
-Transition rules take `condition:` and any non-claim composition. The **modulation** family
-does not. It is generated from the `modulations` list of the affordances declaration
-(`ModulationParamConfig`: `bar`, `affordances`, `type: linear_multiplier`, `threshold`,
-`min_multiplier`, `extra="forbid"`), and `compile_vtc_modulations_with_phase_graph` always
-emits `condition=None` and `composition="multiplicative_modifier"`. A conditioned or
-differently composed modulation therefore cannot be authored. The `NotImplementedError`
-branches in `compute_affordance_multiplier` (`vtc.py:1300-1303`) are unreachable from a pack.
-(Corrected 2026-10-31. The 2026-08-25 caveat here said such a modulation "compiles green and
-raises at the first `env.step`"; the authoring surface no longer has the fields to reach it.)
+There is no modulation family. A scaling that a meter applies to an affordance's effect is a
+`let` at the head of the affordance's command list, read by the commands it scales
+([affordances](../config-schemas/affordances.md#scaling-by-a-meter-fatigue)).
 
 ---
 
@@ -2261,58 +2256,17 @@ earlier version of the hash.
 
 ### 18.3 Snapshot layout
 
-Recommended run bundle:
+A pack is discovered by content, not by filename ([declarations](../config-schemas/declarations.md)).
+`configs/default_curriculum` is laid out conventionally: pack-scope declarations at the root
+(`actions`, `affordances`, `arena`, `brain`, `drive`, `effects`, `environment`, `evaluation`,
+`experiment`, `items`, `learner`, `presentation`, `rules`, `stratum`, `terminals`, `variables`),
+and under `levels/<level>/` the `curriculum` and `run` every level declares plus any pack
+family the level replaces whole (L0_0 replaces `arena`, `drive` and `rules`; L3 replaces
+`affordances`).
 
-```text
-configs/<run_name>/
-  actions.yaml
-  brain.yaml
-  environment.yaml
-  experiment.yaml
-  items.yaml
-  stratum.yaml
-  variables.yaml            # the one required variables declaration
-  effects.yaml
-  levels/<level_name>/
-    curriculum.yaml
-    bars.yaml
-    affordances.yaml
-    drive.yaml
-    training.yaml
-    items.yaml              # optional level appearance state
-  rules.yaml
-  cognitive_topology.yaml
-  agent_architecture.yaml
-  execution_graph.yaml
-```
-
-Snapshot:
-
-```text
-runs/<run_name>__<timestamp>/
-  config_snapshot/
-    actions.yaml
-    brain.yaml
-    environment.yaml
-    experiment.yaml
-    items.yaml
-    stratum.yaml
-    variables.yaml
-    effects.yaml
-    levels/
-    rules.yaml
-    cognitive_topology.yaml
-    agent_architecture.yaml
-    execution_graph.yaml
-  compiled/
-    observation_spec.json
-    action_spec.json
-    transition_graph.json
-    hashes.json
-  checkpoints/
-  telemetry/
-  logs/
-```
+The unified server copies the whole pack into the run directory as `config_snapshot/` when it
+starts (`UnifiedServer._persist_config_snapshot`). Identity is the compiled artifact's hashes,
+recorded in each checkpoint (§18.4), not the snapshot.
 
 ### 18.4 Resume rule
 
@@ -2371,19 +2325,17 @@ Compiler and expression tests:
 
 ```bash
 uv run pytest tests/test_townlet/unit/vfs/test_expression_integration.py -v
-uv run pytest tests/test_townlet/unit/vfs/test_expression_spatial.py tests/test_townlet/unit/vfs/test_expression_temporal.py tests/test_townlet/unit/vfs/test_expression_noise.py -v
+uv run pytest tests/test_townlet/unit/vfs/test_expression_spatial.py tests/test_townlet/unit/vfs/test_expression_noise.py -v
 uv run pytest tests/test_townlet/unit/vfs/test_vfs_evaluator.py -v
 uv run pytest tests/test_townlet/unit/vfs/test_transition_graph.py tests/test_townlet/unit/vfs/test_phase_graph_truth.py -v
 uv run pytest tests/test_townlet/unit/vfs/test_vtc_action_writes.py -v
 ```
 
-Per-domain VTC rule tests (these carry the equivalence coverage):
+Per-domain VTC tests:
 
 ```bash
-uv run pytest tests/test_townlet/unit/vfs/test_vtc_passive_depletions.py tests/test_townlet/unit/vfs/test_vtc_threshold_cascades.py tests/test_townlet/unit/vfs/test_vtc_modulations.py -v
-uv run pytest tests/test_townlet/unit/vfs/test_vtc_affordance_gates.py tests/test_townlet/unit/vfs/test_vtc_interaction_progress.py -v
-uv run pytest tests/test_townlet/unit/vfs/test_vtc_terminal_conditions.py tests/test_townlet/unit/vfs/test_vtc_reward_components.py -v
-uv run pytest tests/test_townlet/unit/vfs/test_vtc_passive_dynamics_equivalence.py -v
+uv run pytest tests/test_townlet/unit/vfs/test_vtc_transition_rules.py tests/test_townlet/unit/vfs/test_vtc_bounds_clamps.py -v
+uv run pytest tests/test_townlet/unit/vfs/test_vtc_interaction_progress.py tests/test_townlet/unit/vfs/test_vtc_affordance_occupancy.py -v
 ```
 
 Provenance tests:

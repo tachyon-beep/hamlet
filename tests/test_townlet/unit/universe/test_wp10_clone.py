@@ -20,7 +20,7 @@ def test_clone_of_a_freshly_compiled_universe_is_a_deep_equal_copy() -> None:
 
     assert cloned is not universe
     assert cloned.metadata == universe.metadata and cloned.metadata is not universe.metadata
-    assert dict(cloned.metadata.meter_name_to_index) == dict(universe.metadata.meter_name_to_index)
+    assert dict(cloned.metadata.affordance_id_to_index) == dict(universe.metadata.affordance_id_to_index)
     assert cloned.variables_hash == universe.variables_hash
     level, original = cloned.get_level("L0_simple"), universe.get_level("L0_simple")
     assert level is not original
@@ -36,4 +36,4 @@ def test_universe_metadata_deepcopies_with_its_read_only_views() -> None:
     universe = UniverseCompiler().compile(Path("configs/static_epistemic_access"), primary_level="L0_simple", use_cache=False)
     copied = deepcopy(universe.metadata)
     assert copied == universe.metadata
-    assert type(copied.meter_name_to_index).__name__ == "mappingproxy"
+    assert type(copied.affordance_id_to_index).__name__ == "mappingproxy"

@@ -68,7 +68,8 @@ uv run python -m townlet.universe inspect configs/default_curriculum \
     --primary-level L1_full_observability
 
 # Step sampled worlds and report actions that are never legal, actions with identical
-# outcomes, terminals that never fire and states with no legal action
+# outcomes, terminals that never fire, states with no legal action, and rules, variables
+# and requires that never did anything
 uv run python -m townlet.universe check configs/default_curriculum \
     --level L0_5_dual_resource --ticks 20 --seed 0
 ```
@@ -178,12 +179,13 @@ stated explicitly, and unknown keys are refused. See
 ```text
 configs/default_curriculum/
   experiment.yaml   stratum.yaml   environment.yaml   actions.yaml   variables.yaml
-  brain.yaml        items.yaml     effects.yaml       arena.yaml     bars.yaml
-  affordances.yaml  drive.yaml     learner.yaml       evaluation.yaml
+  brain.yaml        items.yaml     effects.yaml       arena.yaml     rules.yaml
+  affordances.yaml  drive.yaml     learner.yaml       evaluation.yaml terminals.yaml
+  presentation.yaml
   levels/<level>/
     curriculum.yaml   # time limit, enabled actions and affordances, vision, clock
     run.yaml          # seed, world count, episode horizon, checkpoints, recording
-    ...               # any family this level replaces (arena, bars, drive, terminals, ...)
+    ...               # any family this level replaces (arena, rules, drive, terminals, ...)
 ```
 
 ### The compiler
@@ -200,7 +202,7 @@ configs/default_curriculum/
 | --- | --- | --- |
 | Substrates | Shipped | `grid` (2-D square, or 3-D with `topology: cubic`), `gridnd` (4 to 8 dimensions), `continuous` (1 to 3), `continuousnd` (4 to 8) and `aspatial`. Manhattan, Euclidean or Chebyshev distance. The pack's `stratum` fixes the kind of space and the movement vocabulary. |
 | Arenas | Shipped | Each spatial level declares its extent, `clamp`/`wrap`/`bounce`/`sticky` boundaries, blocked cells or a character map, zones, affordance placement (random or fixed, resampled per episode or not) and spawn. |
-| Walls in the observation | Intended | Walls are enforced through action masks. There is no wall or structure token, so an agent does not observe them directly. |
+| Walls in the observation | Shipped | Walls are enforced through action masks, and each blocked arena cell publishes one `structure` token, so an agent observes them. Partial vision filters them like any spatial token. |
 | Mixed discrete and continuous axes | Intended | Every axis of a substrate is the same kind. |
 | Authored position writes | Intended | No action or effect can move an agent to a declared position (a lift, a teleport). |
 
@@ -248,13 +250,12 @@ and [transition rules](docs/config-schemas/rules.md).
 
 | Capability | Status | What it does |
 | --- | --- | --- |
-| Meters | Shipped | Bounded quantities with passive, movement and interaction depletion, recovery, cascades between meters, and optional lethal bounds. |
-| Meters as ordinary variables | Partial | A meter is declared in `variables` as a bounded `agent` scalar and read and written by its bare id; `bars` adds only its rates, cascades and lethal flags. Intended: meters still have their own `meter` token type, and folding it into the variable tokens will change the token type schema hash once. |
-| Affordances | Shipped | Things to interact with: costs, per-tick costs, multi-tick interactions, opening hours, an `available_when` gate and the writes each interaction makes. |
+| Meters | Shipped | A meter is an ordinary bounded variable, read and written by its bare id. Depletion, recovery and cascades between meters are transition rules, and a lethal bound is an authored failure terminal. Meters publish as `variable_element` tokens. |
+| Affordances | Shipped | Things to interact with: instant and multi-tick interactions, an `available_when` gate (opening hours are a `time_in_window` conjunct), a `requires` gate (a price is a `requires` conjunct and a leading command) and the writes each interaction makes. |
 | Effects | Shipped | Timed effects attached to an agent, an item, an affordance or the world, with commands on spawn, on each tick, on despawn and on interruption, and a declared cap on active instances per scope. No shipped level uses one. |
 | Items | Shipped | Item types with their own state, inventory slots, and engine actions to pick up, use and drop. No shipped level uses one. |
 | Actions and legality | Shipped | Custom actions with writes. Every action declares a boolean `when` and every affordance an `available_when`; illegal actions are masked and their writes never run. |
-| Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. No demonstration level declares one: their episodes end at a lethal meter bound or the curriculum time limit. |
+| Terminals | Shipped | Authored `success` and `failure` conditions that end an episode. The demonstration levels declare two failure terminals, at zero energy and zero health; otherwise an episode ends at the curriculum time limit. |
 
 The action space is composed: substrate movement, then `INTERACT`, then the pack's custom
 actions in authored order, then item actions when the pack has items. A terminal looks like
@@ -268,11 +269,13 @@ terminals:
   - {id: out_of_fuel, when: "fuel <= 0.0", outcome: failure}
 ```
 
-The reference pages for [affordances](docs/config-schemas/affordances.md),
+[Affordances](docs/config-schemas/affordances.md) has a current reference page. The pages for
 [effects](docs/config-schemas/effects.md) and [items](docs/config-schemas/items.md) carry banners
 listing where they are out of date; the DTOs in `src/townlet/config/` and the packs under
-`configs/test/` (`effects_smoke`, `items_smoke`) are the working reference. Meters are documented
-in [bars](docs/config-schemas/bars.md) and terminals in [terminals](docs/config-schemas/terminals.md).
+`configs/test/` (`effects_smoke`, `items_smoke`) are the working reference. A meter is a bounded
+variable ([variables](docs/config-schemas/variables.md)); its rates and cascades are
+[rules](docs/config-schemas/rules.md) and its lethal bounds are
+[terminals](docs/config-schemas/terminals.md).
 
 ### Rewards
 
@@ -315,7 +318,7 @@ formulas are recipes written as terms; [drive](docs/config-schemas/drive.md) lis
 
 | Capability | Status | What it does |
 | --- | --- | --- |
-| Token observations | Shipped | The observation is a fixed set of typed tokens (`self`, `meter`, `affordance`, `agent`, `item`, `effect`, `variable_element`), each with a fixed payload schema and a per-level capacity. Absence is a token's own presence flag. |
+| Token observations | Shipped | The observation is a fixed set of typed tokens (`self`, `affordance`, `agent`, `item`, `effect`, `variable_element`, `structure`), each with a fixed payload schema and a per-level capacity. Absence is a token's own presence flag. |
 | Partial observability | Shipped | `active_vision: partial` hides tokens outside `vision_range` without changing the observation width. Every spatial substrate supports it; aspatial levels refuse it. |
 | Declared observation gates | Intended | Visibility is a fixed range, not an authored per-observer expression. |
 | Brain slots | Shipped | `brain.yaml` declares an encoder (`flat_mlp`, or `token_set` with `mean` or `attention` pooling), memory (`none` or `lstm`) and a head (`q` or `dueling_q`). |
@@ -350,10 +353,8 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 
 | Capability | The gap |
 | --- | --- |
-| Meter tokens as variable tokens | A meter is a bounded `agent` variable declared in `variables`, and `bars` keeps only its rates, cascades and lethal flags, keyed by variable id. Meters still publish their own `meter` token type; folding it into the variable tokens will move the token type schema hash once. |
 | One artifact per pack | `compile` needs an explicit primary level; artifacts are cached per level. |
 | Several agents per world, and communication | Not declarable; a batch is N independent single-agent worlds. |
-| Wall or structure token | Deferred; walls are carried by action masks. |
 | Brain action filters and decision trace | No filter or trace exists; a brain is a network and a learner. |
 | Learner reward transform | Not built: clipping or running reward-scale normalisation, declared on the learner and applied where training targets are built, so the logged reward stays the authored one. The old drive `composition` block did a fixed form of this in the wrong place and is gone. |
 | Model export | No export path. |

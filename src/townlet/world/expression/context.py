@@ -28,11 +28,13 @@ class ActionsTaken:
 
     ``acted`` holds the action id each world acted with this step: chosen, live on entry
     and legal at entry; -1 otherwise. ``ids`` maps every action name of the level's action
-    space to its id.
+    space to its id. ``moved`` is true in each world that acted (as ``acted``) with one of the
+    substrate's movement actions, whether or not the move changed its position.
     """
 
     acted: torch.Tensor
     ids: Mapping[str, int]
+    moved: torch.Tensor
 
 
 @dataclass(frozen=True)

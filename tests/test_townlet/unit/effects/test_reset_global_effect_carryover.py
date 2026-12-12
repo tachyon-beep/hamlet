@@ -33,7 +33,7 @@ def test_global_effect_does_not_survive_reset(tmp_path) -> None:
     parent = start_pack_parent(PACK, tmp_path / "pack", LEVEL, WORLDS)
     env = parent.env
     manager = env.effect_manager
-    money = env.meter_name_to_index["money"]
+    money = env.vfs_registry.agent_state_columns["money"]
 
     initial_money = env.vfs_registry.agent_state()[:, money].clone()
     _work(parent)

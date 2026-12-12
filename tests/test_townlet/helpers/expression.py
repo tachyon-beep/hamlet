@@ -7,6 +7,7 @@ import torch
 
 from townlet.vfs.namespace import GLOBAL_EXPRESSION, Namespace, Symbol, SymbolKind
 from townlet.vfs.schema import VariableScope
+from townlet.vfs.storage_dtype import storage_dtype
 from townlet.world.expression.context import ExecutionContext
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
@@ -78,6 +79,19 @@ def evaluate_profile(evaluator, profile, bars, vfs_state, *args, **kwargs):
     )
     # A fixture evaluates every world as live unless it passes the done worlds' mask.
     kwargs.setdefault("live", torch.ones(worlds, dtype=torch.bool, device=kwargs.get("device", torch.device("cpu"))))
+    # A running world's state holds every variable's current value (the registry's), and the
+    # evaluator requires it of each expression variable: a fixture that names none starts them at 0.
+    current = {
+        v.name: torch.zeros(
+            worlds,
+            *((v.dims,) if v.dims is not None else tuple(v.shape or ())),
+            dtype=torch.float32 if v.type == "float" else storage_dtype(v.type),
+            device=kwargs.get("device", torch.device("cpu")),
+        )
+        for v in profile.variables
+        if v.ast is not None and v.name not in vfs_state and v.name not in bars
+    }
+    vfs_state = {**current, **vfs_state}
     declared = dict.fromkeys((v.name for v in profile.variables), ("float", ()))
     for v in profile.variables:
         declared[v.name] = (v.type, tuple(v.shape or ()))

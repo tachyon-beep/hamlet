@@ -18,8 +18,6 @@ from townlet.universe.dto import (
     ActionSpaceMetadata,
     AffordanceInfo,
     AffordanceMetadata,
-    MeterInfo,
-    MeterMetadata,
     UniverseMetadata,
 )
 
@@ -43,7 +41,6 @@ def test_universe_metadata_round_trip() -> None:
     metadata = compiled.metadata
     level = compiled.get_level(compiled.metadata.primary_level)
     action_meta = level.action_metadata
-    meter_meta = level.meter_metadata
     affordance_meta = level.affordance_metadata
 
     def _round_trip(dataclass_obj, factory):
@@ -51,8 +48,6 @@ def test_universe_metadata_round_trip() -> None:
         return factory(payload)
 
     def _meta_factory(payload: dict) -> UniverseMetadata:
-        payload["meter_names"] = tuple(payload["meter_names"])
-        payload["meter_name_to_index"] = payload["meter_name_to_index"]
         payload["affordance_ids"] = tuple(payload["affordance_ids"])
         payload["affordance_id_to_index"] = payload["affordance_id_to_index"]
         return UniverseMetadata(**payload)
@@ -69,22 +64,16 @@ def test_universe_metadata_round_trip() -> None:
             label_domain=payload.get("label_domain"),
         )
 
-    def _meter_meta_factory(payload: dict) -> MeterMetadata:
-        meters = tuple(MeterInfo(**meter) for meter in payload["meters"])
-        return MeterMetadata(meters=meters)
-
     def _affordance_meta_factory(payload: dict) -> AffordanceMetadata:
         affordances = tuple(AffordanceInfo(**aff) for aff in payload["affordances"])
         return AffordanceMetadata(affordances=affordances)
 
     reconstructed_metadata = _round_trip(metadata, _meta_factory)
     reconstructed_action_meta = _round_trip(action_meta, _action_meta_factory)
-    reconstructed_meter_meta = _round_trip(meter_meta, _meter_meta_factory)
     reconstructed_affordance_meta = _round_trip(affordance_meta, _affordance_meta_factory)
 
     assert reconstructed_metadata == metadata
     assert reconstructed_action_meta == action_meta
-    assert reconstructed_meter_meta == meter_meta
     assert reconstructed_affordance_meta == affordance_meta
 
 
@@ -106,7 +95,7 @@ def test_compiled_universe_msgpack_round_trip(tmp_path: Path) -> None:
     assert reconstructed_level.layout_hash == compiled_level.layout_hash
     assert reconstructed_level.observation_schema_hash == compiled_level.observation_schema_hash
     assert reconstructed_level.action_metadata == compiled_level.action_metadata
-    assert reconstructed_level.meter_metadata == compiled_level.meter_metadata
+    assert reconstructed_level.vfs_variables == compiled_level.vfs_variables
     assert reconstructed_level.affordance_metadata == compiled_level.affordance_metadata
     with pytest.raises(FrozenInstanceError):
         reconstructed.metadata = None  # type: ignore[attr-defined]

@@ -71,6 +71,9 @@ class DiscreteGridSubstrate(SpatialSubstrate):
     def _uniform_positions(self, num_agents: int, device: torch.device, *, generator: torch.Generator) -> torch.Tensor:
         """Uniform cells over the whole grid, walls included: the unwalled draw."""
 
+    def blocked_cells(self) -> tuple[tuple[int, ...], ...]:
+        return tuple(tuple(int(axis) for axis in cell) for cell in sorted(self._blocked))
+
     def free_cells(self) -> list[GridCell]:
         """Every cell an entity may occupy: the substrate's own cell order minus its walls."""
         blocked = set(self._blocked)

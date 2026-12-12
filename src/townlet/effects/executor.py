@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import torch
@@ -69,6 +70,30 @@ def _switch_operand(value: Any, device: torch.device) -> torch.Tensor | str:
     raise ValueError(f"Unsupported switch value type: {type(value).__name__}")
 
 
+def _cascade_depth_message(context: ExecutionContext, effect_id: str | None) -> str:
+    """Name the spawn chain that reached the cascade depth limit, its cycle, and the world."""
+    from townlet.effects.manager import EffectManager
+
+    chain: tuple[str, ...] = ()
+    if isinstance(context.effect_manager, EffectManager):
+        chain = context.effect_manager.spawn_chain()
+    spawned = str(effect_id)
+    path = (*chain, spawned)
+    rendered = " -> ".join(f"`{name}`" for name in path)
+    message = (
+        f"Effect cascade depth limit exceeded in world {context.world_row()}: spawning `{spawned}` at depth "
+        f"{context.spawn_depth} (limit {MAX_CASCADE_DEPTH}), on_spawn chain {rendered}."
+    )
+    if spawned in chain:
+        start = len(chain) - 1 - chain[::-1].index(spawned)
+        cycle = " -> ".join(f"`{name}`" for name in (*chain[start:], spawned))
+        message += (
+            f" The cycle {cycle} re-runs on_spawn every time its condition holds: delay an edge, "
+            "use reapply_policy merge or renew on a member, or make an edge's condition fail."
+        )
+    return message
+
+
 class CommandExecutor:
     """Execute effect commands against runtime context.
 
@@ -77,25 +102,42 @@ class CommandExecutor:
     """
 
     def __init__(self) -> None:
-        # No parser needed! ASTs are pre-compiled
-        pass
+        # The let bindings of each command list being run, innermost last: a list sees its own
+        # and its enclosing lists' (the compiler refuses any other read). Each value is
+        # (expression type, [1] tensor).
+        self._scopes: list[dict[str, tuple[str, torch.Tensor]]] = []
 
     def execute(self, command: CommandNode, context: ExecutionContext) -> None:
-        """Execute single command.
-
-        Args:
-            command: CommandNode with pre-compiled ASTs
-            context: Runtime execution context
+        """Execute single command, as a list of one.
 
         Raises:
             NotImplementedError: For unimplemented command types
         """
-        self._preflight_command(command, context)
-        self._dispatch(command, context)
+        self.execute_commands([command], context)
+
+    def execute_commands(self, commands: Sequence[CommandNode], context: ExecutionContext) -> None:
+        """Execute one command list in order, in a scope of its own: a ``let`` binds its name for the
+        commands after it in this list and the lists nested in them, and the binding ends with the list."""
+        self._run_list(commands, context, {})
+
+    def _run_list(self, commands: Sequence[CommandNode], context: ExecutionContext, scope: dict[str, tuple[str, torch.Tensor]]) -> None:
+        self._scopes.append(scope)
+        try:
+            for command in commands:
+                self._preflight_command(command, context)
+                self._dispatch(command, context)
+        finally:
+            self._scopes.pop()
+
+    def _run_nested(self, commands: Sequence[CommandNode], context: ExecutionContext) -> None:
+        """A list nested in the running one: it reads the enclosing bindings; its own end with it."""
+        self._run_list(commands, context, dict(self._scopes[-1]))
 
     def _dispatch(self, command: CommandNode, context: ExecutionContext) -> None:
         if command.type == CommandType.MODIFY:
             self._execute_modify(command, context)
+        elif command.type == CommandType.LET:
+            self._execute_let(command, context)
         elif command.type == CommandType.SPAWN_EFFECT:
             if command.target_ast is not None:
                 from townlet.effects.admission import permission_denial_rng
@@ -170,6 +212,19 @@ class CommandExecutor:
             for nested in command.default_commands or []:
                 self._preflight_command(nested, context)
 
+    def _execute_let(self, command: CommandNode, context: ExecutionContext) -> None:
+        """Evaluate the value once, where the command stands, and bind it for the rest of the list."""
+        assert command.path is not None and command.value_ast is not None
+        eval_ctx = self._make_eval_context(context, effect=context.effect)
+        evaluator = Evaluator(eval_ctx.frame, eval_ctx)
+        result = evaluator.evaluate(command.value_ast)
+        if result.poison is not None:
+            world = context.world_row()
+            if context.row_is_live(world):
+                evaluator.check_live(result, site=f"let {command.path}", live=None, world_offset=world)
+        assert isinstance(result.value, torch.Tensor)
+        self._scopes[-1][command.path] = (result.kind, eval_ctx.frame.settle(result.value, result.rank))
+
     def _execute_modify(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute modify command.
 
@@ -213,7 +268,7 @@ class CommandExecutor:
 
         # Check cascade depth limit
         if context.spawn_depth >= MAX_CASCADE_DEPTH:
-            raise RuntimeError(f"Effect cascade depth limit exceeded ({MAX_CASCADE_DEPTH}). Check for infinite spawn loops.")
+            raise RuntimeError(_cascade_depth_message(context, command.effect_id))
 
         # Resolve target index (evaluate expression if needed)
         target_value: str | int | None = command.target
@@ -465,8 +520,7 @@ class CommandExecutor:
         if not live:
             return
         branch_context = context if mask is context.write_mask else context.copy(write_mask=mask)
-        for cmd in commands:
-            self.execute(cmd, branch_context)
+        self._run_nested(commands, branch_context)
 
     def _execute_for_each(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute a preauthorized body for each resolved target."""
@@ -477,8 +531,7 @@ class CommandExecutor:
             for body_cmd in command.body or []:
                 self._preflight_command(body_cmd, child_context)
         for child_context in children:
-            for body_cmd in command.body or []:
-                self.execute(body_cmd, child_context)
+            self._run_nested(command.body or [], child_context)
 
     def _inventory_item_contexts(self, context: ExecutionContext) -> list[ExecutionContext]:
         """Inspect current qualified inventory policies without evaluating expressions."""
@@ -495,7 +548,7 @@ class CommandExecutor:
             item = inventory.items.get(instance_id)
             if item is None:
                 raise ValueError(f"Item instance {instance_id} not found in inventory metadata")
-            contexts.append(context.copy(target_index=item.vfs_index, target_is_item=True, iterator_value=instance_id))
+            contexts.append(context.copy(target_index=item.vfs_index, target_is_item=True))
         return contexts
 
     def _for_each_contexts(self, command: CommandNode, context: ExecutionContext) -> list[ExecutionContext]:
@@ -549,7 +602,6 @@ class CommandExecutor:
             child_context = context.copy(
                 target_index=target_idx,  # For items, this is vfs_index
                 target_is_item=target_is_item,
-                iterator_value=idx,
             )
 
             contexts.append(child_context)
@@ -584,7 +636,7 @@ class CommandExecutor:
     def _execute_parallel(self, command: CommandNode, context: ExecutionContext) -> None:
         """Execute branches sequentially (logical parallel) with disjoint writes enforced at compile time."""
         for branch in command.parallel_commands or []:
-            self.execute(branch, context)
+            self._run_nested([branch], context)
 
     def _execute_delay(self, command: CommandNode, context: ExecutionContext) -> None:
         """Enqueue delayed commands via scheduler (if available)."""
@@ -648,11 +700,8 @@ class CommandExecutor:
         """The stream this pipeline's randomness draws from: its world's own (S1), if any."""
         if context.rng is not None:
             return context.rng
-        from townlet.effects.manager import EffectManager
-
-        world = context.world_row()
-        if isinstance(context.effect_manager, EffectManager):
-            return context.effect_manager.world_rng(world, device)
+        if context.streams is not None:
+            return context.streams.world_rng(context.world_row(), device)
         return None
 
     def _make_eval_context(self, context: ExecutionContext, effect: Any | None) -> ExprExecutionContext:
@@ -701,6 +750,10 @@ class CommandExecutor:
                 elapsed_ticks=torch.tensor([effect.elapsed_ticks], device=device, dtype=torch.float32),
                 duration_remaining=torch.tensor([effect.duration_remaining], device=device, dtype=torch.float32),
             )
+        if self._scopes and self._scopes[-1]:
+            lets = self._scopes[-1]
+            read_context = replace(read_context, locals={**read_context.locals, **{name: kind for name, (kind, _) in lets.items()}})
+            values.update({name: value for name, (_, value) in lets.items()})
         layout = context.affordance_layout
         positions = context.agent_positions
         reads = bind_reads(frame, namespace.entries(read_context), values)
@@ -717,13 +770,3 @@ class CommandExecutor:
             variable_bounds=bounds,
             interactions=None,
         )
-
-    def execute_commands(self, commands: list[CommandNode], context: ExecutionContext) -> None:
-        """Execute list of commands in order.
-
-        Args:
-            commands: List of command nodes
-            context: Execution context
-        """
-        for command in commands:
-            self.execute(command, context)

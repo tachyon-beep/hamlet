@@ -145,8 +145,8 @@ def test_gradients_flow_into_the_per_type_encoders(setup) -> None:
 
     net.zero_grad()
     net(obs).sum().backward()
-    grads = {name: encoder.weight.grad for name, encoder in net.encoder.encoders.items()}
-    assert any(g is not None and torch.any(g != 0.0) for g in grads.values()), "loss must reach the token encoders"
+    grads = [parameter.grad for encoder in net.encoder.encoders.values() for parameter in encoder.parameters()]
+    assert any(g is not None and torch.any(g != 0.0) for g in grads), "loss must reach the token encoders"
 
 
 def test_declared_attention_reaches_the_built_network(attention_setup) -> None:

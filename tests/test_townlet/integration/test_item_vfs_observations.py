@@ -10,6 +10,21 @@ from tests.test_townlet.helpers.manual_episode import create_world_environment, 
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_compiled_parent, step_named_actions
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
+from townlet.vfs.schema import VariableScope
+
+# The variable_element token publishes every exposed registry variable: the pack's three
+# exposed agent scalars (its meters, in declaration order) and the item-arena slots.
+ITEMS_SMOKE_AGENT_ROWS = ["energy", "health", "money"]
+
+
+def _item_slots(env) -> list[int]:
+    """The variable_element slots bound to item-scope variables; the agent rows are pinned apart."""
+    bindings = env.token_spec.get_type("variable_element").slot_bindings
+    assert [b.filler_ref for b in bindings if b.scope is not VariableScope.ITEM] == ITEMS_SMOKE_AGENT_ROWS
+    item_slots = [b.slot_index for b in bindings if b.scope is VariableScope.ITEM]
+    assert item_slots and all(bindings[slot].filler_ref.startswith("medical.durability[") for slot in item_slots)
+    return item_slots
+
 
 # NOTE: These tests are designed to fail loudly until Task 3 of the Runtime VFS+Effects
 # Integration Plan is complete.
@@ -136,12 +151,13 @@ def test_exposed_item_variable_publishes_through_the_item_arena():
     layout = env.token_spec.compact_layout().get_type("variable_element")
     assert layout is not None and layout.capacity > 0
     v0 = layout.dynamic_features.index("value_0")
+    item_slots = _item_slots(env)
 
     def rows():
         obs = env._get_observations()
         return obs[0, layout.start : layout.start + layout.capacity * layout.compact_row_width].view(
             layout.capacity, layout.compact_row_width
-        )
+        )[item_slots]
 
     def present_count(r: torch.Tensor) -> int:
         return int((r[:, 0] == 1.0).sum().item())
@@ -215,14 +231,13 @@ def test_qualified_item_policy_and_observation_cold_cache_two_resets(tmp_path, c
     env = parent.env
     layout = env.token_spec.compact_layout().get_type("variable_element")
     value_lane = layout.dynamic_features.index("value_0")
-    bindings = env.token_spec.get_type("variable_element").slot_bindings
-    assert bindings and all(binding.filler_ref.startswith("medical.durability[") for binding in bindings)
+    item_slots = _item_slots(env)
 
     def observations():
         obs = env._get_observations()
         return obs[:, layout.start : layout.start + layout.capacity * layout.compact_row_width].reshape(
             2, layout.capacity, layout.compact_row_width
-        )
+        )[:, item_slots]
 
     def advance_with_item_event(event):
         execute = env._action_executor.interact

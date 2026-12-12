@@ -110,28 +110,27 @@ class TestVTCTransitionRunnerBenchmarks:
 
     @pytest.mark.benchmark(group="vtc-runner")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
-    def test_vtc_passive_depletion(self, benchmark, _compile_universe, num_agents):
-        """The passive-depletion phase is per-tick on every agent; it is one
-        of the candidates the architecture report flags for vectorisation."""
+    def test_vtc_tick_phase(self, benchmark, _compile_universe, num_agents):
+        """The ``tick`` phase (each meter's authored drain and recovery) runs every tick on every agent."""
         env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
-        _record_scale_axes(benchmark, env, label=f"vtc_passive_depletion_n{num_agents}")
+        _record_scale_axes(benchmark, env, label=f"vtc_tick_phase_n{num_agents}")
 
-        def _depletion():
-            env._apply_vtc_passive_depletion(~env.dones)
+        def _tick():
+            env._run_tick_phase(~env.dones)
 
-        benchmark(_depletion)
+        benchmark(_tick)
 
     @pytest.mark.benchmark(group="vtc-runner")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)
-    def test_vtc_threshold_cascades(self, benchmark, _compile_universe, num_agents):
-        """Threshold cascades run on every tick and are a per-agent hot path."""
+    def test_vtc_after_tick_phase(self, benchmark, _compile_universe, num_agents):
+        """The ``after_tick`` phase (the authored threshold cascades) runs every tick on every agent."""
         env, _ = _build_env(_compile_universe, "configs/default_curriculum", "L1_full_observability", num_agents=num_agents)
-        _record_scale_axes(benchmark, env, label=f"vtc_threshold_cascades_n{num_agents}")
+        _record_scale_axes(benchmark, env, label=f"vtc_after_tick_phase_n{num_agents}")
 
-        def _cascades():
-            env._apply_vtc_threshold_cascades(~env.dones)
+        def _after_tick():
+            env._run_after_tick_phase(~env.dones)
 
-        benchmark(_cascades)
+        benchmark(_after_tick)
 
     @pytest.mark.benchmark(group="vtc-runner")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)

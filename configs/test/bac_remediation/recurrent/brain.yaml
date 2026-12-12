@@ -2,7 +2,7 @@ brain:
   description: Brain config for default_curriculum (migrated from agent.yaml)
   encoder:
     type: token_set
-    slot_identity: none
+    slot_identity: learned
     row_encoder:
       mode: interaction_mlp
       hidden_width: 32

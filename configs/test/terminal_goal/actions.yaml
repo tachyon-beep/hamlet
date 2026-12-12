@@ -4,6 +4,7 @@ actions:
   - name: WAIT
     when: "true"
     description: Wait
+    commands: []
   - name: ADVANCE
     when: "true"
     description: One step toward the goal
@@ -16,5 +17,6 @@ actions:
       priority: 0
       clamp: null
       telemetry_label: advance
+    commands: []
   labels:
     preset: gaming

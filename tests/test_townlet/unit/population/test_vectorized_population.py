@@ -42,7 +42,6 @@ POPULATION_CHECKPOINT_KEYS = {
 }
 POPULATION_UNIVERSE_METADATA_KEYS = {
     "agent_state_names",
-    "version",
     "obs_dim",
     "observation_schema_hash",
     "action_dim",
@@ -789,7 +788,8 @@ class TestPopulationCheckpointSchema:
         (
             pytest.param("agent_state_names", ["wrong"], "agent state roster mismatch", id="agent-state-roster"),
             pytest.param("agent_state_names", ("wrong",), "must be a list of strings", id="agent-state-roster-type"),
-            pytest.param("version", "wrong", "bar config version mismatch", id="bar-version"),
+            pytest.param("observation_schema_hash", "wrong", "observation_schema_hash mismatch", id="observation-schema-hash"),
+            pytest.param("action_dim", 10**6, "action_dim mismatch", id="action-dim"),
         ),
     )
     def test_loader_validates_every_universe_metadata_value(

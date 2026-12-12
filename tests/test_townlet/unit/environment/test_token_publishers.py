@@ -23,8 +23,7 @@ import torch
 
 import townlet.environment.token_publishers as token_publishers
 from townlet.agent.token_input import TokenInputAssembler
-from townlet.config.affordances_v2_config import AffordanceParamConfig, OpeningHoursConfig
-from townlet.effects.affordance_identity import AffordanceMeterWrite
+from townlet.config.affordances_v2_config import AffordanceParamConfig
 from townlet.environment.observation_encoder import TokenObservationEncoder, _split_variable_element_slots, build_token_observation_encoder
 from townlet.environment.token_publishers import (
     AffordanceTokenPublisher,
@@ -37,9 +36,9 @@ from townlet.environment.token_publishers import (
     ItemSlotBatch,
     ItemStateSlotDeclaration,
     ItemTokenPublisher,
-    MeterTokenPublisher,
     RegistryVariableElementPublisher,
     SelfTokenPublisher,
+    StructureTokenPublisher,
     TokenCapacityError,
     TokenPublishContext,
     bind_dynamic_slots,
@@ -52,15 +51,12 @@ from townlet.universe.dto.token_spec import (
     AFFORDANCE_DURATION_FEATURES,
     DESCRIPTOR_BLOCK_WIDTH,
     EFFECT_STATIC_FEATURES,
-    INTERACTION_TYPE_VOCABULARY,
     MAX_POSITION_RANK,
-    OPENING_HOURS_FEATURES,
     PAYLOAD_SCHEMAS,
     TOKEN_TRANSPORT_VERSION,
     TOKEN_TYPE_ROSTER,
     VALUE_BLOCK_WIDTH,
     EffectDeclaration,
-    MeterDeclaration,
     SlotBinding,
     TokenContext,
     TokenSpec,
@@ -68,8 +64,7 @@ from townlet.universe.dto.token_spec import (
     build_token_type,
     effect_static_payload,
     element_coordinate_block,
-    meter_signature,
-    value_block_width_used,
+    structure_ref,
 )
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import NormalizationSpec, VariableDef, VariableScope
@@ -124,7 +119,7 @@ def _dynamic_type(type_name: str, capacity: int):
 
 
 def _rows(capacity: int, type_name: str, batch: int = 2) -> torch.Tensor:
-    if type_name in {"self", "meter", "affordance", "variable_element"}:
+    if type_name in {"self", "affordance", "variable_element", "structure"}:
         schema = _static_type(type_name, [f"{type_name}:{index}" for index in range(capacity)])
     else:
         schema = _dynamic_type(type_name, capacity)
@@ -133,7 +128,7 @@ def _rows(capacity: int, type_name: str, batch: int = 2) -> torch.Tensor:
 
 
 def _lane(type_name: str, feature: str) -> int:
-    if type_name in {"self", "meter", "affordance", "variable_element"}:
+    if type_name in {"self", "affordance", "variable_element", "structure"}:
         schema = _static_type(type_name, [f"{type_name}:0"])
     else:
         schema = _dynamic_type(type_name, 1)
@@ -141,7 +136,7 @@ def _lane(type_name: str, feature: str) -> int:
 
 
 def _spec(schema) -> TokenSpec:
-    return TokenSpec(types=(schema,), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION)
+    return TokenSpec(types=(schema,), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
 
 
 def _layout(schema):
@@ -154,50 +149,7 @@ def _expand(schema, rows: torch.Tensor) -> torch.Tensor:
     return TokenInputAssembler(_spec(schema)).expand_type(schema.type_name, rows)
 
 
-_METERS = [
-    MeterDeclaration(
-        name="energy",
-        normalization=NormalizationSpec(kind="minmax", min=0.0, max=1.0, clip=True),
-        initial=0.8,
-        min=0.0,
-        max=1.0,
-        lethal_min=True,
-        lethal_max=False,
-        passive_depletion=0.005,
-        move_depletion=0.006,
-        interact_depletion=0.0,
-        natural_recovery=0.0,
-    ),
-    MeterDeclaration(
-        name="money",
-        normalization=NormalizationSpec(kind="minmax", min=0.0, max=100.0, clip=True),
-        initial=50.0,
-        min=0.0,
-        max=100.0,
-        lethal_min=False,
-        lethal_max=False,
-        passive_depletion=0.0,
-        move_depletion=0.0,
-        interact_depletion=0.0,
-        natural_recovery=0.0,
-    ),
-]
-_METER_COLUMNS = {"energy": 0, "money": 1}
 _BOUNDED = NormalizationSpec(kind="minmax", min=0.0, max=1.0, clip=True)
-
-
-def _meter_type(meters: list[MeterDeclaration]):
-    contexts = [_meter_context(meter) for meter in meters]
-    return _static_type("meter", [meter.name for meter in meters], contexts)
-
-
-def _meter_context(meter: MeterDeclaration) -> tuple[float, ...]:
-    signature_start = PAYLOAD_SCHEMAS["meter"].index("initial")
-    payload = list(_payload("meter"))
-    signature = meter_signature(meter)
-    payload[signature_start : signature_start + len(signature)] = signature
-    payload[PAYLOAD_SCHEMAS["meter"].index("value_width_used")] = value_block_width_used(meter.normalization) / VALUE_BLOCK_WIDTH
-    return tuple(payload)
 
 
 def _sig(seed: float) -> tuple[float, ...]:
@@ -292,6 +244,37 @@ class TestCompiledValueNormalizer:
         with pytest.raises(ValueError, match="bounded normalization kind"):
             CompiledValueNormalizer([("a", NormalizationSpec(kind="zscore", mean=0.0, std=1.0), 0, 1)], DEVICE)
 
+    @pytest.mark.parametrize(
+        ("index", "kind"),
+        ((0, "minmax"), (1, "log_scaled"), (2, "cyclical_sin_cos"), (3, "binary")),
+    )
+    @pytest.mark.parametrize(
+        "bad_value",
+        (
+            pytest.param(float("nan"), id="nan"),
+            pytest.param(float("inf"), id="positive_inf"),
+            pytest.param(float("-inf"), id="negative_inf"),
+        ),
+    )
+    def test_non_finite_live_value_refuses_naming_the_kind(self, index: int, kind: str, bad_value: float):
+        normalizer = CompiledValueNormalizer(
+            [
+                ("linear", NormalizationSpec(kind="minmax", min=0.0, max=99.0, clip=True), 0, 1),
+                ("log", NormalizationSpec(kind="log_scaled", min=0.0, max=99.0, clip=True), 0, 1),
+                ("clock", NormalizationSpec(kind="cyclical_sin_cos", period=24.0), 0, 1),
+                ("switch", NormalizationSpec(kind="binary", threshold=0.5), 0, 1),
+            ],
+            DEVICE,
+        )
+        values = [49.5, 9.0, 6.0, 1.0]
+        values[index] = bad_value
+        with pytest.raises(ValueError, match=rf"non-finite live values.*{kind}"):
+            normalizer.apply(torch.tensor([values]))
+
+    def test_cyclical_period_that_underflows_float32_refuses_at_construction(self):
+        with pytest.raises(ValueError, match="cyclical period must not underflow"):
+            CompiledValueNormalizer([("clock", NormalizationSpec(kind="cyclical_sin_cos", period=1e-320), 0, 1)], DEVICE)
+
 
 class TestSelfTokenPublisher:
     def test_position_and_velocity_wiring(self):
@@ -322,7 +305,7 @@ def test_rank_zero_publishers_have_no_position_lane_or_context_requirement():
     substrate = AspatialSubstrate()
 
     def rank_zero_layout(schema):
-        spec = TokenSpec(types=(schema,), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
+        spec = TokenSpec(types=(schema,), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
         layout = spec.compact_layout().get_type(schema.type_name)
         assert layout is not None
         return layout
@@ -385,254 +368,28 @@ def test_rank_zero_publishers_have_no_position_lane_or_context_requirement():
     assert torch.count_nonzero(item_rows[:, :, 1:]) == 0
 
 
-class TestMeterTokenPublisher:
-    def _publisher(self):
-        schema = _meter_type(_METERS)
-        return MeterTokenPublisher(schema, _layout(schema), _METERS, _METER_COLUMNS, DEVICE)
-
-    def test_declare_then_that_row_moves(self):
-        publisher = self._publisher()
-        rows = _rows(2, "meter")
-        v0 = _lane("meter", "value_0")
-        publisher.publish(rows, TokenPublishContext(meters=torch.tensor([[0.8, 25.0], [0.2, 100.0]])))
-        assert rows[0, 0, v0].item() == pytest.approx(0.8)
-        assert rows[0, 1, v0].item() == pytest.approx(0.25)  # money's DECLARED range position
-        assert rows[1, 1, v0].item() == pytest.approx(1.0)
-
-    def test_zero_value_is_present_not_absent(self):
-        # Presence legitimately-zero != absent: a meter AT its min still publishes.
-        publisher = self._publisher()
-        rows = _rows(2, "meter")
-        publisher.publish(rows, TokenPublishContext(meters=torch.zeros((2, 2))))
-        assert rows[:, :, 0].tolist() == [[1.0, 1.0], [1.0, 1.0]]
-        assert rows[0, 0, _lane("meter", "value_0")].item() == 0.0
-        # ... and the static signature block still distinguishes the two meters.
-        schema = _meter_type(_METERS)
-        expanded = _expand(schema, rows)
-        sig0 = 1 + PAYLOAD_SCHEMAS["meter"].index("initial")
-        assert expanded[0, 0, sig0:].tolist() != expanded[0, 1, sig0:].tolist()
-
-    def test_identity_uses_binding_refs_and_fixed_payload_uses_slot_contexts(self):
-        schema = _meter_type([_METERS[1], _METERS[0]])
-        rows = _rows(2, "meter", batch=1)
-
-        MeterTokenPublisher(schema, _layout(schema), _METERS, _METER_COLUMNS, DEVICE).publish(
-            rows,
-            TokenPublishContext(meters=torch.tensor([[0.8, 25.0]])),
-        )
-
-        expanded = _expand(schema, rows)
-        signature_start = 1 + PAYLOAD_SCHEMAS["meter"].index("initial")
-        context_signature_start = PAYLOAD_SCHEMAS["meter"].index("initial")
-        assert expanded[0, 0, signature_start:].tolist() == pytest.approx(schema.slot_context_payloads[0][context_signature_start:])
-        assert expanded[0, 1, signature_start:].tolist() == pytest.approx(schema.slot_context_payloads[1][context_signature_start:])
-        assert rows[0, 0, _lane("meter", "value_0")].item() == pytest.approx(0.25)
-        assert rows[0, 1, _lane("meter", "value_0")].item() == pytest.approx(0.8)
-
-    def test_unbound_meter_refuses_at_construction(self):
-        schema = _static_type("meter", ["energy", "ghost"], [_meter_context(_METERS[0]), _meter_context(_METERS[1])])
-        with pytest.raises(ValueError, match="undeclared meter 'ghost'"):
-            MeterTokenPublisher(schema, _layout(schema), _METERS, _METER_COLUMNS, DEVICE)
-
-    def test_duplicate_meter_declaration_refuses_before_dictionary_collapse(self):
-        duplicate = [_METERS[0], _METERS[0]]
-        with pytest.raises(ValueError, match="duplicate meter declaration.*energy"):
-            schema = _meter_type(duplicate)
-            MeterTokenPublisher(schema, _layout(schema), duplicate, {"energy": 0}, DEVICE)
-
-    def test_meter_declaration_count_must_equal_compiled_capacity(self):
-        with pytest.raises(ValueError, match="declaration count.*capacity"):
-            schema = _meter_type([_METERS[0]])
-            MeterTokenPublisher(schema, _layout(schema), _METERS, _METER_COLUMNS, DEVICE)
-
-    def test_declared_range_type_drives_both_value_lanes_and_identity(self):
-        common = {
-            "initial": 0.0,
-            "min": 0.0,
-            "max": 99.0,
-            "lethal_min": False,
-            "lethal_max": False,
-            "passive_depletion": 0.0,
-            "move_depletion": 0.0,
-            "interact_depletion": 0.0,
-            "natural_recovery": 0.0,
-        }
-        meters = [
-            MeterDeclaration(name="linear", normalization=NormalizationSpec(kind="minmax", min=0.0, max=99.0, clip=True), **common),
-            MeterDeclaration(name="log", normalization=NormalizationSpec(kind="log_scaled", min=0.0, max=99.0, clip=True), **common),
-            MeterDeclaration(name="clock", normalization=NormalizationSpec(kind="cyclical_sin_cos", period=24.0), **common),
-            MeterDeclaration(name="switch", normalization=NormalizationSpec(kind="binary", threshold=0.5), **common),
-        ]
-        schema = _meter_type(meters)
-        columns = {meter.name: index for index, meter in enumerate(meters)}
-        rows = _rows(4, "meter", batch=1)
-
-        MeterTokenPublisher(schema, _layout(schema), meters, columns, DEVICE).publish(
-            rows,
-            TokenPublishContext(meters=torch.tensor([[49.5, 9.0, 6.0, 0.5]])),
-        )
-
-        value0 = _lane("meter", "value_0")
-        value1 = _lane("meter", "value_1")
-        assert rows[0, 0, value0 : value1 + 1].tolist() == pytest.approx([0.5, 0.0])
-        assert rows[0, 1, value0 : value1 + 1].tolist() == pytest.approx([0.5, 0.0])
-        assert rows[0, 2, value0 : value1 + 1].tolist() == pytest.approx([1.0, 0.0], abs=1e-6)
-        assert rows[0, 3, value0 : value1 + 1].tolist() == [0.0, 0.0]
-        expanded = _expand(schema, rows)
-        width = 1 + PAYLOAD_SCHEMAS["meter"].index("value_width_used")
-        assert expanded[0, :, width].tolist() == [0.5, 0.5, 1.0, 0.5]
-
-        signature = 1 + PAYLOAD_SCHEMAS["meter"].index("initial")
-        assert len({tuple(expanded[0, index, signature:].tolist()) for index in range(4)}) == 4
-
-    @pytest.mark.parametrize(
-        ("meter_index", "kind"),
-        (
-            (0, "minmax"),
-            (1, "log_scaled"),
-            (2, "cyclical_sin_cos"),
-            (3, "binary"),
-        ),
-    )
-    @pytest.mark.parametrize(
-        "bad_value",
-        (
-            pytest.param(float("nan"), id="nan"),
-            pytest.param(float("inf"), id="positive_inf"),
-            pytest.param(float("-inf"), id="negative_inf"),
-        ),
-    )
-    def test_non_finite_live_meter_value_refuses_before_mutating_rows(self, meter_index: int, kind: str, bad_value: float):
-        common = {
-            "initial": 0.0,
-            "min": 0.0,
-            "max": 99.0,
-            "lethal_min": False,
-            "lethal_max": False,
-            "passive_depletion": 0.0,
-            "move_depletion": 0.0,
-            "interact_depletion": 0.0,
-            "natural_recovery": 0.0,
-        }
-        meters = [
-            MeterDeclaration(name="linear", normalization=NormalizationSpec(kind="minmax", min=0.0, max=99.0, clip=True), **common),
-            MeterDeclaration(name="log", normalization=NormalizationSpec(kind="log_scaled", min=0.0, max=99.0, clip=True), **common),
-            MeterDeclaration(name="clock", normalization=NormalizationSpec(kind="cyclical_sin_cos", period=24.0), **common),
-            MeterDeclaration(name="switch", normalization=NormalizationSpec(kind="binary", threshold=0.5), **common),
-        ]
-        rows = _rows(4, "meter", batch=1)
-        before = rows.clone()
-        values = [49.5, 9.0, 6.0, 1.0]
-        values[meter_index] = bad_value
-
-        with pytest.raises(ValueError, match=rf"non-finite live values.*{kind}"):
-            MeterTokenPublisher(
-                (schema := _meter_type(meters)),
-                _layout(schema),
-                meters,
-                {meter.name: index for index, meter in enumerate(meters)},
-                DEVICE,
-            ).publish(rows, TokenPublishContext(meters=torch.tensor([values])))
-
-        assert torch.equal(rows, before)
-
-    def test_cyclical_factor_that_would_be_non_finite_refuses_at_declaration(self):
-        with pytest.raises(ValueError, match="cyclical.*float32"):
-            MeterDeclaration(
-                name="clock",
-                normalization=NormalizationSpec(kind="cyclical_sin_cos", period=1e-320),
-                initial=0.0,
-                min=0.0,
-                max=1.0,
-                lethal_min=False,
-                lethal_max=False,
-                passive_depletion=0.0,
-                move_depletion=0.0,
-                interact_depletion=0.0,
-                natural_recovery=0.0,
-            )
-
-    def test_encoder_builds_meter_publisher_from_compiled_level_declarations(self):
-        meter = MeterDeclaration(
-            name="clock",
-            initial=6.0,
-            normalization=NormalizationSpec(kind="cyclical_sin_cos", period=24.0),
-            min=0.0,
-            max=24.0,
-            lethal_min=False,
-            lethal_max=False,
-            passive_depletion=0.0,
-            move_depletion=0.0,
-            interact_depletion=0.0,
-            natural_recovery=0.0,
-        )
-        env = SimpleNamespace(
-            token_spec=TokenSpec(types=(_meter_type([meter]),), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION),
-            level=SimpleNamespace(meter_declarations=(meter,)),
-            meter_name_to_index={"clock": 0},
-            device=DEVICE,
-        )
-
-        encoder = build_token_observation_encoder(env)
-        observation = encoder.encode(1, TokenPublishContext(meters=torch.tensor([[6.0]])))
-
-        value0 = _lane("meter", "value_0")
-        value1 = _lane("meter", "value_1")
-        assert observation[0, value0 : value1 + 1].tolist() == pytest.approx([1.0, 0.0], abs=1e-6)
-
-
-_METERS_BY_NAME = {meter.name: meter for meter in _METERS}
-
-
 def _affordance(name: str, interaction_type: str, duration_ticks: int | None = None) -> AffordanceParamConfig:
     return AffordanceParamConfig(
         name=name,
         interaction_type=interaction_type,  # type: ignore[arg-type]
         duration_ticks=duration_ticks,
-        costs={},
-        costs_per_tick={},
         interactions={"on_start": [], "per_tick": [], "on_completion": []},
         available_when="true",
         requires="true",
-        opening_hours=OpeningHoursConfig(enabled=False),
     )
 
 
-def _write(meter_name: str, delta: float) -> AffordanceMeterWrite:
-    return AffordanceMeterWrite(meter_name, 1, delta, "on_start", "interaction", "target", None)
-
-
 _AFFORDANCE_SIGNATURES = [
-    affordance_signature(
-        affordance=_affordance("EAT", "instant"),
-        effect_deltas=(_write("energy", 0.3),),
-        meters=_METERS_BY_NAME,
-    ),
-    affordance_signature(
-        affordance=_affordance("SLEEP", "multi_tick", 3),
-        effect_deltas=(
-            _write("energy", 0.5),
-            _write("money", -10.0),
-        ),
-        meters=_METERS_BY_NAME,
-    ),
+    affordance_signature(_affordance("EAT", "instant")),
+    affordance_signature(_affordance("SLEEP", "multi_tick", 3)),
 ]
 
 
 def _affordance_type():
     contexts: list[tuple[float, ...]] = []
-    n_interactions = len(INTERACTION_TYPE_VOCABULARY)
-    duration_start = n_interactions
-    opening_start = duration_start + len(AFFORDANCE_DURATION_FEATURES)
-    summary_start = opening_start + len(OPENING_HOURS_FEATURES)
     for signature in _AFFORDANCE_SIGNATURES:
         payload = list(_payload("affordance"))
-        payload[:n_interactions] = signature[:n_interactions]
-        payload[n_interactions : n_interactions + len(AFFORDANCE_DURATION_FEATURES)] = signature[duration_start:opening_start]
-        payload[opening_start : opening_start + len(OPENING_HOURS_FEATURES)] = signature[opening_start:summary_start]
-        effect_start = PAYLOAD_SCHEMAS["affordance"].index("effect_0_form")
-        payload[effect_start : effect_start + len(signature[summary_start:-1])] = signature[summary_start:-1]
-        payload[PAYLOAD_SCHEMAS["affordance"].index("effect_count")] = signature[-1]
+        payload[: len(signature)] = signature
         contexts.append(tuple(payload))
     return _static_type("affordance", ["EAT", "SLEEP"], contexts)
 
@@ -661,11 +418,9 @@ class TestAffordanceTokenPublisher:
         it_multi = 1 + PAYLOAD_SCHEMAS["affordance"].index("interaction_type_multi_tick")
         assert expanded[0, 0, it_instant].item() == 1.0 and expanded[0, 0, it_multi].item() == 0.0
         assert expanded[0, 1, it_multi].item() == 1.0
-        # effect summary forms: +1 is an unconditional direct literal delta; 0 is absent.
-        p0 = 1 + PAYLOAD_SCHEMAS["affordance"].index("effect_0_form")
-        p1 = 1 + PAYLOAD_SCHEMAS["affordance"].index("effect_1_form")
-        assert expanded[0, 0, p0].item() == 1.0 and expanded[0, 0, p1].item() == 0.0
-        assert expanded[0, 1, p0].item() == 1.0 and expanded[0, 1, p1].item() == 1.0
+        # duration: applicable only to the multi-tick affordance.
+        applicable = 1 + PAYLOAD_SCHEMAS["affordance"].index(AFFORDANCE_DURATION_FEATURES[0])
+        assert expanded[0, 0, applicable].item() == 0.0 and expanded[0, 1, applicable].item() == 1.0
 
     def test_egocentric_moves_with_the_agent(self):
         publisher = self._publisher()
@@ -725,6 +480,65 @@ class TestAffordanceTokenPublisher:
         assert rows[0, 0, 0] == 1.0
         assert rows[0, 1, 0] == 0.0
         assert torch.all(rows[0, 1] == 0.0)
+
+
+def _walled_substrate() -> Grid2DSubstrate:
+    return Grid2DSubstrate(
+        width=8,
+        height=8,
+        boundaries=("clamp",) * 2,
+        distance_metric="manhattan",
+        topology="square",
+        enable_diagonals=True,
+        blocked=((2, 3), (7, 7)),
+    )
+
+
+def _structure_type(cells=((2, 3), (7, 7))):
+    return _static_type("structure", [structure_ref(cell) for cell in cells])
+
+
+class TestStructureTokenPublisher:
+    def _publisher(self):
+        schema = _structure_type()
+        return StructureTokenPublisher(schema, _layout(schema), _walled_substrate(), DEVICE)
+
+    def test_full_observability_publishes_every_blocked_cell_with_its_delta(self):
+        rows = _rows(2, "structure")
+        self._publisher().publish(rows, TokenPublishContext(positions=torch.tensor([[0, 0], [2, 3]])))
+        ego0 = _lane("structure", "egocentric_0")
+        assert rows[:, :, 0].tolist() == [[1.0, 1.0], [1.0, 1.0]]
+        assert rows[0, 0, ego0 : ego0 + 2].tolist() == pytest.approx([2 / 7, 3 / 7])
+        assert rows[1, 0, ego0 : ego0 + 2].tolist() == [0.0, 0.0]
+
+    def test_presence_toggles_with_vision_and_hidden_cells_publish_nothing(self):
+        rows = _rows(2, "structure", batch=1)
+        # vision_range 0.5 on an 8-wide grid -> radius 2: (2, 3) is out of range from (0, 0) (distance 5).
+        self._publisher().publish(rows, TokenPublishContext(positions=torch.tensor([[0, 0]]), vision_range=0.5))
+        assert rows[0, :, 0].tolist() == [0.0, 0.0]
+        assert rows.abs().sum().item() == 0.0
+        rows = _rows(2, "structure", batch=1)
+        self._publisher().publish(rows, TokenPublishContext(positions=torch.tensor([[2, 2]]), vision_range=0.5))
+        assert rows[0, :, 0].tolist() == [1.0, 0.0]
+
+    def test_a_binding_the_substrate_does_not_block_refuses(self):
+        schema = _structure_type(((2, 3), (6, 6)))
+        with pytest.raises(ValueError, match="'cell:6,6'.*does not block"):
+            StructureTokenPublisher(schema, _layout(schema), _walled_substrate(), DEVICE)
+
+    def test_capacity_must_equal_the_substrates_blocked_cells(self):
+        schema = _structure_type(((2, 3),))
+        with pytest.raises(ValueError, match="2 blocked cell.*capacity is 1"):
+            StructureTokenPublisher(schema, _layout(schema), _walled_substrate(), DEVICE)
+
+    def test_encoder_builds_the_structure_publisher_from_the_substrate(self):
+        env = SimpleNamespace(
+            token_spec=TokenSpec(types=(_structure_type(),), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION, traits={}),
+            substrate=_walled_substrate(),
+            device=DEVICE,
+        )
+        observation = build_token_observation_encoder(env).encode(1, TokenPublishContext(positions=torch.tensor([[2, 3]])))
+        assert observation.reshape(2, -1)[:, 0].tolist() == [1.0, 1.0]
 
 
 class TestAgentTokenPublisher:
@@ -1195,6 +1009,34 @@ class TestRegistryVariableElementPublisher:
         vw = 1 + PAYLOAD_SCHEMAS["variable_element"].index("value_width_used")
         assert expanded[0, 0, vw].item() == pytest.approx(2 / VALUE_BLOCK_WIDTH)
 
+    @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")], ids=["nan", "inf", "-inf"])
+    def test_non_finite_live_value_refuses_before_mutating_rows(self, bad_value: float):
+        registry = _registry()
+        publisher, schema = self._publisher(registry, ["temp", "mood"])
+        # A sentinel in every lane: any write before the check (presence or value) shows.
+        rows = _rows(schema.capacity, "variable_element").fill_(0.5)
+        registry.set("mood", torch.tensor([2.0, 8.0]), writer="engine")
+        registry.scope_arenas["agent"].tensor[1, registry.agent_state_columns["mood"]] = bad_value
+        before = rows.clone()
+        with pytest.raises(ValueError, match="non-finite live values.*mood"):
+            publisher.publish(rows, TokenPublishContext())
+        assert torch.equal(rows, before)
+
+    def test_a_variable_at_its_lower_bound_is_present_not_absent(self):
+        # Presence is not the value: a variable sitting at its minimum still publishes.
+        registry = _registry()
+        publisher, schema = self._publisher(registry, ["temp", "mood"])
+        registry.set("temp", torch.tensor([0.0, 0.0]), writer="engine")
+        registry.set("mood", torch.tensor([0.0, 0.0]), writer="engine")
+        rows = _rows(schema.capacity, "variable_element")
+        publisher.publish(rows, TokenPublishContext())
+        v0 = _lane("variable_element", "value_0")
+        assert rows[:, :, 0].tolist() == [[1.0, 1.0], [1.0, 1.0]]
+        assert rows[:, :, v0].tolist() == [[0.0, 0.0], [0.0, 0.0]]
+        expanded = _expand(schema, rows)
+        d0 = 1 + PAYLOAD_SCHEMAS["variable_element"].index("scope_global")
+        assert expanded[0, 0, d0:].tolist() != expanded[0, 1, d0:].tolist()
+
     def test_engine_only_binding_refused_before_slot_binding(self):
         registry = _registry(extra_vars=[_engine_only_agent_var("secret")])
         bindings = _registry_bindings(["secret"])
@@ -1425,8 +1267,8 @@ def _full_spec(registry: VariableRegistry, element_refs: list[str]) -> TokenSpec
     for type_name in TOKEN_TYPE_ROSTER:
         if type_name == "self":
             types.append(_static_type("self", ["self"]))
-        elif type_name == "meter":
-            types.append(_meter_type(_METERS))
+        elif type_name == "structure":
+            types.append(_static_type("structure", []))
         elif type_name == "affordance":
             types.append(_affordance_type())
         elif type_name == "item":
@@ -1435,23 +1277,19 @@ def _full_spec(registry: VariableRegistry, element_refs: list[str]) -> TokenSpec
             types.append(_variable_type(element_bindings))
         else:
             types.append(_dynamic_type(type_name, 0))
-    return TokenSpec(types=tuple(types), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION)
+    return TokenSpec(types=tuple(types), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
 
 
 def _encoder(registry: VariableRegistry, spec: TokenSpec) -> TokenObservationEncoder:
     substrate = _substrate()
     self_type = spec.get_type("self")
-    meter_type = spec.get_type("meter")
     affordance_type = spec.get_type("affordance")
     agent_type = spec.get_type("agent")
     item_type = spec.get_type("item")
     effect_type = spec.get_type("effect")
     element_type = spec.get_type("variable_element")
-    assert all(
-        token_type is not None for token_type in (self_type, meter_type, affordance_type, agent_type, item_type, effect_type, element_type)
-    )
+    assert all(token_type is not None for token_type in (self_type, affordance_type, agent_type, item_type, effect_type, element_type))
     assert self_type is not None
-    assert meter_type is not None
     assert affordance_type is not None
     assert agent_type is not None
     assert item_type is not None
@@ -1466,7 +1304,6 @@ def _encoder(registry: VariableRegistry, spec: TokenSpec) -> TokenObservationEnc
 
     publishers = [
         SelfTokenPublisher(self_type, layout_for("self"), substrate),
-        MeterTokenPublisher(meter_type, layout_for("meter"), _METERS, _METER_COLUMNS, DEVICE),
         AffordanceTokenPublisher(affordance_type, layout_for("affordance"), substrate),
         AgentTokenPublisher(agent_type, layout_for("agent"), substrate),
         ItemTokenPublisher(item_type, layout_for("item"), substrate, owner_slot_capacity=2),
@@ -1485,7 +1322,6 @@ def _full_ctx(registry_positions=None) -> TokenPublishContext:
     return TokenPublishContext(
         positions=registry_positions if registry_positions is not None else torch.tensor([[0, 0], [4, 4]]),
         velocities=torch.zeros((2, 2)),
-        meters=torch.tensor([[0.8, 25.0], [0.2, 100.0]]),
         affordance_positions=torch.tensor([[[2, 3], [7, 7]]]).expand(2, -1, -1),
         affordance_deployed=torch.tensor([True, True]),
     )
@@ -1505,7 +1341,7 @@ class TestTokenObservationEncoder:
         bindings = _registry_bindings(["temp", "mood"]) + [
             SlotBinding(slot_index=2, filler_kind="static", filler_ref="food.nutrition[0]", scope=VariableScope.ITEM)
         ]
-        spec = TokenSpec(types=(_variable_type(bindings),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION)
+        spec = TokenSpec(types=(_variable_type(bindings),), position_rank=0, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
         item_profiles = {
             "food": SimpleNamespace(
                 variables=[
@@ -1549,11 +1385,11 @@ class TestTokenObservationEncoder:
         assert observation.shape == (2, spec.total_dims)
         # Row layout agreement: presence flags sit exactly where row_layout says.
         for type_name, _slot, start, _end in spec.row_layout():
-            if type_name in ("self", "meter", "affordance", "variable_element"):
+            if type_name in ("self", "affordance", "variable_element"):
                 assert observation[0, start].item() in (0.0, 1.0)
-        # meter block: first meter row's presence is 1 at its layout offset.
-        meter_rows = [row for row in spec.row_layout() if row[0] == "meter"]
-        assert observation[0, meter_rows[0][2]].item() == 1.0
+        # variable_element block: first row's presence is 1 at its layout offset.
+        element_rows = [row for row in spec.row_layout() if row[0] == "variable_element"]
+        assert observation[0, element_rows[0][2]].item() == 1.0
 
     def test_capacity_without_publisher_refuses(self):
         registry = _registry()
@@ -1569,6 +1405,7 @@ class TestTokenObservationEncoder:
             types=(_static_type("self", ["self"]),),
             position_rank=2,
             transport_version=TOKEN_TRANSPORT_VERSION,
+            traits={},
         )
 
         class FakePublisher:
@@ -1587,7 +1424,7 @@ class TestTokenObservationEncoder:
         registry = _registry()
         bindings = _registry_bindings(["temp", "mood"])
         schema = _variable_type(bindings)
-        spec = TokenSpec(types=(schema,), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION)
+        spec = TokenSpec(types=(schema,), position_rank=2, transport_version=TOKEN_TRANSPORT_VERSION, traits={})
         publisher_a = RegistryVariableElementPublisher(schema, _layout(schema), registry, (0, 1), DEVICE)
         publisher_b = RegistryVariableElementPublisher(schema, _layout(schema), registry, (0,), DEVICE)
         with pytest.raises(ValueError, match="overlapping slot claims") as excinfo:

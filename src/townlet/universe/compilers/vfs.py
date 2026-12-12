@@ -19,10 +19,6 @@ from townlet.world.expression.checked import Expr
 _ENGINE_TICK_ID = "tick"
 
 
-class _SpawnPredicateRefusedError(Exception):
-    """One spawn predicate the runtime could not evaluate; the message says why."""
-
-
 _DETERMINISTIC_TENSOR_INITIALIZERS = frozenset({"zeros", "ones", "eye"})
 
 
@@ -118,31 +114,27 @@ class VFSCompiler:
         )
 
     def build_runtime_variables(
-        self, config: VariablesConfig, *, meters: Sequence[str], affordances: Sequence[str], deployed: Collection[str]
+        self, config: VariablesConfig, *, affordances: Sequence[str], deployed: Collection[str]
     ) -> tuple[VariableDef, ...]:
         """Lower each authored registry variable exactly once, in declaration order, with its declared static access policy.
 
         Declaration order is semantic: it orders the agent state roster (every stored agent scalar,
-        ``agent_state_roster``). ``meters`` are the level's meter ids (``resolve_meters``); a meter is
-        published by the ``meter`` token, not as a ``variable_element``, so its compiled definition
-        carries no exposure. ``affordances`` is the level's affordance roster in slot order and
+        ``agent_state_roster``). ``affordances`` is the level's affordance roster in slot order and
         ``deployed`` the ones it deploys: a per-affordance initial value lowers onto the level's own rows."""
-        meter_ids = frozenset(meters)
         return (
             _engine_tick_variable_def(),
             *(
-                self._variable_to_definition(
-                    variable, affordances=affordances, deployed=deployed, exposed_to=() if variable.id in meter_ids else variable.exposed_to
-                )
+                self._variable_to_definition(variable, affordances=affordances, deployed=deployed)
                 for variable in config.declarations
                 if variable.scope != VariableScope.ITEM
             ),
         )
 
     def _variable_to_definition(
-        self, variable: VariableDeclaration, *, affordances: Sequence[str], deployed: Collection[str], exposed_to: Sequence[str]
+        self, variable: VariableDeclaration, *, affordances: Sequence[str], deployed: Collection[str]
     ) -> VariableDef:
-        """One declaration as a validated runtime definition; ``exposed_to`` is the exposure it is lowered with."""
+        """One declaration as a validated runtime definition."""
+        exposed_to = variable.exposed_to
         mode = variable.initial_value_mode
         params = variable.initial_value_params
         default = variable.initial_value

@@ -41,6 +41,11 @@ class SourceMap:
                 candidate = trimmed
         return None
 
+    def exact(self, key: str) -> str | None:
+        """``path:line`` of exactly ``key``, never of an enclosing declaration."""
+        origin = self._origins.get(key)
+        return origin.location if origin is not None else None
+
     def lookup(self, location: str) -> str | None:
         origin = self.lookup_origin(location)
         return origin.location if origin is not None else None

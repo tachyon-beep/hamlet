@@ -40,17 +40,20 @@ def test_build_pack_source_map_records_drive_modifier_lines() -> None:
 
 
 def test_build_pack_source_map_records_cascade_lines() -> None:
+    """A cascade is a rule; its condition is located at its own line."""
     source_map = DeclarationStore.discover(Path("configs/test/model_config")).source_map
-    bars_doc = yaml.safe_load(Path("configs/test/model_config/levels/L0_test/bars.yaml").read_text())
-    cascades = bars_doc["bars"]["cascades"]
-    assert cascades, "test pack must declare at least one cascade"
-    key = "levels/L0_test/bars:cascades[0].target"
+    rules_doc = yaml.safe_load(Path("configs/test/model_config/levels/L0_test/rules.yaml").read_text())
+    cascades = [index for index, rule in enumerate(rules_doc["rules"]["rules"]) if rule["id"].startswith("cascade_")]
+    assert cascades, "test pack must declare at least one cascade rule"
+    index = cascades[0]
+    key = f"levels/L0_test/rules:rules[{index}].condition"
 
     origin = source_map.lookup_origin(key)
     assert origin is not None
-    assert origin.pointer == "cascades[0].target"
+    assert origin.pointer == f"rules[{index}].condition"
     assert origin.line is not None
-    assert origin.path.read_text().splitlines()[origin.line - 1].strip() == f"target: {cascades[0]['target']}"
+    expected = f"condition: {rules_doc['rules']['rules'][index]['condition']}"
+    assert origin.path.read_text().splitlines()[origin.line - 1].strip() == expected
 
 
 def test_drive_term_error_carries_drive_line(tmp_path: Path) -> None:
@@ -74,12 +77,12 @@ def test_affordance_semantic_error_carries_affordances_line(tmp_path: Path) -> N
     config_dir = _copy_experiment(tmp_path)
     aff_path = config_dir / "levels" / "L0_test" / "affordances.yaml"
     aff_doc = yaml.safe_load(aff_path.read_text())
-    aff_doc["affordances"]["affordances"][0]["costs"]["ghost_meter"] = 1.0
+    aff_doc["affordances"]["affordances"][0]["interactions"]["on_start"].append({"modify": "ghost_meter", "value": "1.0"})
     aff_path.write_text(yaml.safe_dump(aff_doc))
 
     with pytest.raises(CompilationError) as excinfo:
         UniverseCompiler().compile(config_dir, primary_level="L0_test", use_cache=False)
 
     message = str(excinfo.value)
-    assert "AFFORDANCE_INVALID_METER" in message
+    assert "EFFECT-COMPILE" in message and "ghost_meter" in message
     assert re.search(r"affordances\.yaml:\d+", message), message

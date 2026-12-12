@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import logging
 import signal
 import threading
@@ -48,6 +49,7 @@ from townlet.training.checkpoint_utils import (
     CHECKPOINT_FORMAT_VERSION,
     DeclaredHorizonVerdict,
     assert_checkpoint_identity,
+    attach_binding_degradations,
     attach_universe_metadata,
     authorize_checkpoint_scope,
     clean_checkpoint_staging,
@@ -82,6 +84,7 @@ from townlet.training.native_rng import NativeRNGState
 from townlet.training.telemetry import DriveTelemetry, EpisodeScalars, EpisodeTelemetry, episode_scalars
 from townlet.training.tensorboard_logger import OwnedEpisodeDisplay, TensorBoardLogger
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.dto.token_spec import degraded_lines
 
 logger = logging.getLogger(__name__)
 
@@ -948,6 +951,7 @@ class DemoRunner:
         # WS-1 task 5: unconditional. The old `if universe is not None:` skip meant a
         # checkpoint could be written with ZERO provenance keys, making every guard vacuous.
         attach_universe_metadata(checkpoint, self.compiled)
+        attach_binding_degradations(checkpoint, self.level)
         self._stamp_capture(checkpoint)
         validate_demo_checkpoint_payload(checkpoint)
         validate_demo_checkpoint_runtime_fields(
@@ -1648,6 +1652,9 @@ class DemoRunner:
             logger.info("Episode recording disabled")
 
         self.db.set_system_state("effective_telemetry", effective_telemetry)
+        # What this level's brain cannot bind: recorded on every run, `[]` when nothing.
+        degraded = degraded_lines(level.binding_degradations)
+        self.db.set_system_state("binding_degradations", json.dumps(list(degraded)))
         startup_pending = True
 
         # Training loop
@@ -2140,6 +2147,8 @@ class DemoRunner:
                     # A stop can advance the checkpoint sequence without advancing
                     # the episode. Only an actual completion owns these events.
                     self.tb_logger.writer.add_text("Training/Effective_Settings", effective_telemetry, self.current_episode)
+                    if degraded:
+                        self.tb_logger.writer.add_text("Training/Degraded", "\n".join(degraded), self.current_episode)
                     self.tb_logger.log_in_stream_hparams(hparams=self.hparams, metrics={}, step=2 * self.current_episode)
                     startup_pending = False
                 self.current_episode += 1

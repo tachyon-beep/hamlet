@@ -19,7 +19,14 @@ from townlet.world.expression.ast_nodes import (
     Variable,
     read_paths,
 )
-from townlet.world.expression.functions import FUNCTION_SPECS, REQUIRES_POSITIONS, SHAPE_AGENT_ROWS, SHAPE_DRAW, FunctionFacts
+from townlet.world.expression.functions import (
+    FUNCTION_SPECS,
+    REQUIRES_POSITIONS,
+    SHAPE_AGENT_ROWS,
+    SHAPE_DRAW,
+    FunctionFacts,
+    arity_problem,
+)
 from townlet.world.expression.parser import BracketIndexError, ExpressionParser
 from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
 
@@ -58,8 +65,10 @@ class Expr:
 class ExpressionCheckError(TypeCheckError):
     """All independently established refusals at one expression's origin."""
 
-    def __init__(self, origin: Origin, text: str, problems: list[tuple[str | None, str]]) -> None:
+    def __init__(self, origin: Origin, text: str, problems: list[tuple[str | None, str]], *, refused: frozenset[str]) -> None:
         self.origin = origin
+        self.refused = refused
+        """The read paths ``text`` names that its context does not bind."""
         self.problems = tuple((code, f"{origin.pointer}: expression {text!r} {message}") for code, message in problems)
         super().__init__("; ".join(message for _, message in self.problems))
 
@@ -79,7 +88,9 @@ def _checked_calls(ast: ASTNode, origin: Origin, text: str) -> list[FunctionCall
         if not isinstance(node, ASTNode):
             continue
         if depth > MAX_EXPRESSION_DEPTH:
-            raise ExpressionCheckError(origin, text, [("EXPRESSION-DEPTH", f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH}")])
+            raise ExpressionCheckError(
+                origin, text, [("EXPRESSION-DEPTH", f"exceeds the AST depth limit of {MAX_EXPRESSION_DEPTH}")], refused=frozenset()
+            )
         if isinstance(node, FunctionCall):
             calls.append(node)
         pending.extend((getattr(node, field.name), depth + 1) for field in reversed(fields(node)))
@@ -137,9 +148,9 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
     try:
         ast = _PARSER.parse(text)
     except BracketIndexError as exc:
-        raise ExpressionCheckError(origin, text, [("EXPRESSION-INDEX", str(exc))]) from exc
+        raise ExpressionCheckError(origin, text, [("EXPRESSION-INDEX", str(exc))], refused=frozenset()) from exc
     except (ParseBaseException, ValueError, RecursionError) as exc:
-        raise ExpressionCheckError(origin, text, [("EXPRESSION-SYNTAX", f"does not parse: {exc}")]) from exc
+        raise ExpressionCheckError(origin, text, [("EXPRESSION-SYNTAX", f"does not parse: {exc}")], refused=frozenset()) from exc
 
     calls = _checked_calls(ast, origin, text)
     symbols = namespace.entries(context)
@@ -156,11 +167,9 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         if spec is None:
             problems.append((None, f"does not type-check: Unknown function '{call.function_name}'"))
             continue
-        arity = len(call.arguments)
-        if arity < spec.min_args:
-            problems.append((None, f"does not type-check: Function '{spec.name}' expects at least {spec.min_args} args, got {arity}"))
-        elif spec.max_args is not None and arity > spec.max_args:
-            problems.append((None, f"does not type-check: Function '{spec.name}' expects at most {spec.max_args} args, got {arity}"))
+        arity_refusal = arity_problem(spec.name, len(call.arguments), spec.min_args, spec.max_args)
+        if arity_refusal is not None:
+            problems.append((None, f"does not type-check: {arity_refusal}"))
         if facts is not None and facts.aspatial and REQUIRES_POSITIONS in spec.requires:
             problems.append(
                 (
@@ -185,10 +194,10 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
     result, type_problems = checker.check_all(ast, refused, {name: symbol.element_rank for name, symbol in symbols.items()})
     problems.extend((None, f"does not type-check: {reason}") for reason in type_problems)
     if problems:
-        raise ExpressionCheckError(origin, text, list(dict.fromkeys(problems)))
+        raise ExpressionCheckError(origin, text, list(dict.fromkeys(problems)), refused=frozenset(refused))
     assert result is not None
     try:
         rows = _rows(ast, symbols, context.draw_rows)
     except TypeCheckError as exc:
-        raise ExpressionCheckError(origin, text, [(None, f"has no provable shape: {exc}")]) from exc
+        raise ExpressionCheckError(origin, text, [(None, f"has no provable shape: {exc}")], refused=frozenset()) from exc
     return Expr(ast, result, rows, frozenset(symbols[path] for path in paths), context, origin)

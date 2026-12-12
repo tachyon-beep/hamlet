@@ -146,15 +146,16 @@ def test_inspect_reports_fresh_then_stale_after_pack_edit(tmp_path: Path, capsys
     fresh = json.loads(capsys.readouterr().out)["freshness"]
     assert fresh == {"status": "fresh", "source_pack": str(pack.resolve()), "source_pack_origin": "argument", "reasons": []}
 
-    bars = pack / "levels" / LEVEL / "bars.yaml"
-    bars.write_text(bars.read_text() + "\n# edited after compile\n")
+    rules = pack / "levels" / LEVEL / "rules.yaml"
+    rules.write_text(rules.read_text() + "\n# edited after compile\n")
 
     assert cli.main(["inspect", str(pack), "--primary-level", LEVEL]) == 0
     captured = capsys.readouterr()
     assert f"Freshness: STALE, checked against {pack.resolve()} (argument)" in captured.out
     assert "WARNING: artifact freshness is STALE" in captured.err
 
-    bars.write_text(bars.read_text().replace("passive: 0.01", "passive: 0.02", 1))
+    assert "expression: (-0.01)" in rules.read_text()
+    rules.write_text(rules.read_text().replace("expression: (-0.01)", "expression: (-0.02)", 1))
     assert cli.main(["inspect", str(pack), "--primary-level", LEVEL, "--format", "json"]) == 0
     stale = json.loads(capsys.readouterr().out)["freshness"]
     assert stale["status"] == "stale"

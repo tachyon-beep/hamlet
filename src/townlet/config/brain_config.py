@@ -51,22 +51,15 @@ RowEncoderConfig = Annotated[LinearRowEncoderConfig | InteractionMLPRowEncoderCo
 SlotIdentity = Literal["learned", "none"]
 
 
-def slot_identity_can_bind(row_encoder: RowEncoderConfig, aggregator: SetAggregatorConfig) -> bool:
-    """Whether a learned slot embedding meets a nonlinearity with its token's content before pooling:
-    the interaction MLP's ReLU, or attention. A linear row encoder under mean has neither."""
-    return row_encoder.mode == "interaction_mlp" or aggregator.type == "attention"
-
-
 class TokenSetConfig(_BrainDeclaration):
     """Encode rows by compiled token type and pool without regard to row order.
 
     ``slot_identity`` is required. ``none`` gives the encoder nothing per slot: two tokens of one
-    type with equal declared parameters alias, and the compiler refuses them ``[TOKEN-IDENTITY]``.
-    ``learned`` adds one learned embedding per static slot at the token's first nonlinearity before
-    pooling (inside an ``interaction_mlp`` row encoder, ahead of its ReLU; after a ``linear`` row
-    projection, ahead of ``attention``), so each static slot is identifiable the way a flat MLP
-    identifies a slot by position. A ``linear`` row encoder under ``mean`` has no such point and
-    refuses ``learned``. Slot embeddings transfer only between identical slot bindings.
+    type with equal declared parameters alias. ``learned`` adds one learned embedding per static
+    slot at the token's first nonlinearity before pooling (inside an ``interaction_mlp`` row
+    encoder, ahead of its ReLU; after a ``linear`` row projection, ahead of ``attention``). What
+    each brain can do with either, and what the compiler refuses, depends on the level (which
+    tokens' presence varies), so the compiler decides it per level, not this declaration.
     """
 
     type: Literal["token_set"]
@@ -80,18 +73,6 @@ class TokenSetConfig(_BrainDeclaration):
         if self.aggregator.type == "attention" and self.token_embed_dim % self.aggregator.num_heads != 0:
             raise ValueError(
                 f"token_embed_dim ({self.token_embed_dim}) must be divisible by aggregator.num_heads ({self.aggregator.num_heads})"
-            )
-        return self
-
-    @model_validator(mode="after")
-    def refuse_slot_identity_that_cannot_bind(self) -> TokenSetConfig:
-        if self.slot_identity == "learned" and not slot_identity_can_bind(self.row_encoder, self.aggregator):
-            raise ValueError(
-                "slot_identity: learned cannot work with row_encoder: {mode: linear} and aggregator: {type: mean}. Each token "
-                "stays affine in its content up to the mean pool, so a per-slot embedding adds one constant that no swap of "
-                "slot contents changes. Declare row_encoder: {mode: interaction_mlp, hidden_width: <n>} (the embedding enters "
-                "ahead of its ReLU), or aggregator: {type: attention, num_heads: <n>} (the embedding enters ahead of "
-                "attention), or slot_identity: none."
             )
         return self
 

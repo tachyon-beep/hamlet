@@ -5,7 +5,9 @@ from tests.test_townlet.helpers.meter_registry import meter_registry
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.executor import CommandExecutor
 from townlet.effects.manager import EffectManager
+from townlet.effects.scheduler import Scheduler
 from townlet.effects.schema import CommandNode, CommandType
+from townlet.effects.streams import CommandStreams
 from townlet.world.expression.parser import ExpressionParser
 
 
@@ -38,7 +40,13 @@ def test_on_interrupt_executes_when_replaced():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
 
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
@@ -95,7 +103,13 @@ def test_on_interrupt_executes_on_merge():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn first instance
@@ -147,7 +161,13 @@ def test_on_interrupt_executes_on_manual_cancel():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn effect
@@ -198,7 +218,13 @@ def test_on_interrupt_not_called_for_other_policies():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
     # Spawn first buff
@@ -258,7 +284,13 @@ def test_on_interrupt_skips_on_despawn():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])})
 
     # Spawn first focus effect
@@ -295,9 +327,9 @@ def test_interrupt_reason_set_in_context():
 
     # Create a custom executor that captures context
     class CapturingExecutor(CommandExecutor):
-        def execute(self, command, context):
+        def execute_commands(self, commands, context):
             captured_context["interrupt_reason"] = context.interrupt_reason
-            super().execute(command, context)
+            super().execute_commands(commands, context)
 
     capturing_executor = CapturingExecutor()
 
@@ -325,7 +357,11 @@ def test_interrupt_reason_set_in_context():
     )
 
     manager = EffectManager(
-        catalog=catalog, device="cpu", command_executor=capturing_executor, world_ids=("first", "second"), training_seed=16
+        catalog=catalog,
+        device="cpu",
+        command_executor=capturing_executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
     )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0])})
 
@@ -384,7 +420,13 @@ def test_on_interrupt_with_multiple_commands():
         },
     )
 
-    manager = EffectManager(catalog=catalog, device="cpu", command_executor=executor, world_ids=("first", "second"), training_seed=16)
+    manager = EffectManager(
+        catalog=catalog,
+        device="cpu",
+        command_executor=executor,
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
     meter_store, bars = meter_registry({"mood": torch.tensor([1.0]), "health": torch.tensor([1.0])})
 
     # Spawn first effect

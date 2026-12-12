@@ -1,0 +1,9 @@
+run:
+  identity:
+    seed: 42
+    worlds: 1
+    episodes: 5
+  envelope:
+    checkpoint_interval: 5
+    recording: null
+    output_subdir: L1_none

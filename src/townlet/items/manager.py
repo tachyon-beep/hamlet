@@ -13,6 +13,7 @@ import torch
 
 if TYPE_CHECKING:
     from townlet.config.items_config import ItemAppearanceRuleConfig, ItemsAppearanceConfig
+    from townlet.effects.scheduler import Scheduler
     from townlet.substrate.base import SpatialSubstrate
     from townlet.vfs.random_draws import VFSWorldContext
     from townlet.vfs.registry import VariableRegistry
@@ -140,6 +141,7 @@ class ItemManager:
         device: torch.device | str,
         vfs_registry: VariableRegistry | None = None,
         effect_manager: Any | None = None,
+        scheduler: Scheduler,
     ) -> None:
         """Initialize ItemManager.
 
@@ -150,6 +152,8 @@ class ItemManager:
             substrate: The world's substrate; placement and co-location ask it
             device: PyTorch device
             vfs_registry: VFS registry for item state storage
+            scheduler: The environment's delayed-work scheduler; an item's pending blocks
+                are cancelled when it despawns
 
         The manager owns its worlds' inventory (`self.inventory`, one row per world's
         agent): a held item that despawns (expiry, effect) is purged from its slot in
@@ -170,6 +174,7 @@ class ItemManager:
         self.device = torch.device(device) if isinstance(device, str) else device
         self.vfs_registry = vfs_registry  # Store VFS registry
         self.effect_manager = effect_manager
+        self.scheduler = scheduler
         self.inventory = InventoryState(batch_size=num_worlds, max_items_per_agent=catalog.max_items_per_agent, device=str(self.device))
         self._debug_items = os.getenv("HAMLET_DEBUG_ITEMS", "").strip().lower() in {"1", "true", "yes", "on"}
         self._logger = logging.getLogger("hamlet.items")
@@ -541,9 +546,11 @@ class ItemManager:
         self.inventory.purge_instance(instance_id)
 
         # Discard the item's live effects and delayed work before its row is freed: an
-        # effect outliving its item would read an unregistered row (and kill the batch).
+        # effect or a delayed block outliving its item would read an unregistered row (and
+        # kill the batch).
         if self.effect_manager is not None:
             self.effect_manager.discard_item_effects(item.vfs_index)
+        self.scheduler.cancel(scope="item", entity_id=item.vfs_index)
 
         state.free_rows.add(item.vfs_index)
 

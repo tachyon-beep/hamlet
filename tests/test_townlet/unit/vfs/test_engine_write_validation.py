@@ -27,6 +27,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.registry_draws import registry_draws
 from tests.test_townlet.regressions.fixtures.episode_lanes import start_pack_parent, step_named_actions
@@ -115,7 +116,7 @@ def _transition_rule(pack: Path, write: dict[str, Any]) -> None:
         "condition": None,
         "writes": [{**write, "effect": None}],
     }
-    (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": [rule]}}, sort_keys=False))
+    append_rules(pack, [rule])
 
 
 def _variable(**fields: Any) -> VariableDef:

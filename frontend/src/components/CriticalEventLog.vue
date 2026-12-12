@@ -34,10 +34,7 @@
               <span class="event-value">{{ event.display }}</span>
             </div>
             <div class="event-timestamp">{{ formatTimestamp(event.timestamp) }}</div>
-            <div v-if="event.cascade" class="event-cascade">
-              <span class="cascade-label">Cascade:</span>
-              <span class="cascade-text">{{ event.cascade }}</span>
-            </div>
+            <div v-if="event.note" class="event-note">{{ event.note }}</div>
           </div>
         </div>
       </TransitionGroup>
@@ -108,13 +105,13 @@ const healthMessage = computed(() => {
   const urgency = healthUrgency.value
 
   if (urgency === 'none') {
-    return 'Agent maintaining homeostasis. No cascade risks detected.'
+    return 'Every meter is inside its declared critical thresholds.'
   } else if (urgency === 'low') {
-    return 'Minor cascade risk. Monitor affected meters to prevent escalation.'
+    return 'One or two meters have crossed their declared critical thresholds.'
   } else if (urgency === 'medium') {
-    return 'Moderate cascade detected. Multiple systems affected. Intervention advised.'
+    return 'Three or four meters have crossed their declared critical thresholds.'
   } else { // high
-    return 'Severe cascade in progress. Death risk imminent without immediate action.'
+    return 'Five or more meters have crossed their declared critical thresholds.'
   }
 })
 
@@ -329,22 +326,12 @@ function formatTimestamp(timestamp) {
   font-family: 'Monaco', 'Courier New', monospace;
 }
 
-.event-cascade {
+.event-note {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
   margin-top: 2px;
   padding-top: 4px;
   border-top: 1px solid var(--color-border);
-}
-
-.cascade-label {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-warning);
-  margin-right: var(--spacing-xs);
-}
-
-.cascade-text {
-  font-style: italic;
 }
 
 .clear-button {

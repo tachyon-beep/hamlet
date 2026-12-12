@@ -1,0 +1,21 @@
+items:
+  version: '1.0'
+  item_types:
+  - id: battery
+    exclusive: true
+    vfs_profile: cell
+    description: Restores energy when used
+    duration: null
+    cooldown: null
+    interactions:
+      on_pickup: []
+      on_use:
+      - modify: energy
+        value: energy + 0.3
+      on_drop: []
+    name: Battery
+    icon: "B"
+    tags:
+    - battery
+  max_items_per_agent: 0
+  max_items_in_world: 2

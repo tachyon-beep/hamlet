@@ -43,7 +43,7 @@ _TOKEN = {
         "row_encoder": {"mode": "interaction_mlp", "hidden_width": 8},
         "token_embed_dim": 16,
         "aggregator": {"type": "mean"},
-        "slot_identity": "none",
+        "slot_identity": "learned",
     },
     "memory": {"type": "none"},
     "head": {"type": "q", "hidden": [16]},

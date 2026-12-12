@@ -1,7 +1,7 @@
 curriculum:
 
   # L2: Partial observability (POMDP)
-  # 8×8 grid, full vocabulary (8 bars, 14 affordances)
+  # 8×8 grid, full vocabulary (8 meters, 14 affordances)
   # Nearby tokens are selected by the declared visibility radius.
   # Recurrent token brains can retain information across steps.
 

@@ -29,6 +29,7 @@ import yaml
 
 from tests.test_townlet._fixtures.command_namespace import command_compiler
 from tests.test_townlet._fixtures.lifecycle_programs import symbols_for_level
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.expression import expression_context
 from tests.test_townlet.helpers.manual_episode import start_named_action_episode
 from townlet.config.effects_config import CommandConfig
@@ -147,7 +148,7 @@ def _pack(
         advance["writes"] = writes
         _dump(pack / "actions.yaml", actions)
     if rules is not None:
-        _dump(pack / "rules.yaml", {"rules": {"version": "1.0", "rules": rules}})
+        append_rules(pack, rules)
     return pack
 
 
@@ -164,7 +165,7 @@ def _read(env: VectorizedHamletEnv, name: str) -> list:
 
 
 def _meter(env: VectorizedHamletEnv, name: str) -> list:
-    return env.vfs_registry.agent_state()[:, env.meter_name_to_index[name]].tolist()
+    return env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns[name]].tolist()
 
 
 def _refused(pack: Path, *needles: str, level: str = LEVEL) -> str:
@@ -511,7 +512,6 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
         .build_symbols(
             variables=VFSCompiler().build_runtime_variables(
                 raw.variables,
-                meters=[meter.name for meter in raw.levels[ITEMS_LEVEL].bars.meters],
                 affordances=[a.name for a in raw.levels[ITEMS_LEVEL].affordances.affordances],
                 deployed=raw.levels[ITEMS_LEVEL].curriculum.curriculum.enabled_affordances,
             ),

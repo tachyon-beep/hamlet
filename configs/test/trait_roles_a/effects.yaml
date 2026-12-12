@@ -1,0 +1,28 @@
+effects:
+  version: "1.0"
+  traits:
+    protective: [shielded]
+  max_active_effects: {global: 0, agent: 2, item: 0, affordance: 0}
+  effect_definitions:
+    - id: shielded
+      scope: agent
+      duration: 5
+      reapply_policy: renew
+      observable: true
+      on_spawn: []
+      on_tick:
+        - modify: hull
+          value: "hull + (0.01 * intensity)"
+      on_despawn: []
+      on_interrupt: []
+    - id: fatigued
+      scope: agent
+      duration: 5
+      reapply_policy: renew
+      observable: true
+      on_spawn: []
+      on_tick:
+        - modify: fuel
+          value: "fuel - (0.01 * intensity)"
+      on_despawn: []
+      on_interrupt: []

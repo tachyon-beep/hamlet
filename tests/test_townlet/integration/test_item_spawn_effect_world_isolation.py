@@ -88,5 +88,5 @@ def test_other_worlds_are_bitwise_identical_to_a_run_without_the_use(universe):
     assert torch.equal(used.vfs_registry.agent_state()[others], control.vfs_registry.agent_state()[others])
     assert torch.equal(used.positions[others], control.positions[others])
     assert torch.equal(used_observations[:, others], control_observations[:, others])
-    health = used.meter_name_to_index["health"]
+    health = used.vfs_registry.agent_state_columns["health"]
     assert used.vfs_registry.agent_state()[USER, health] < control.vfs_registry.agent_state()[USER, health]

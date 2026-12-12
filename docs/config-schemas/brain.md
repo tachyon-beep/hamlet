@@ -48,18 +48,23 @@ as its type's count grows: when any type's compiled count exceeds `MEAN_CENSUS_A
 `slot_identity` is required on every `token_set` encoder, and `flat_mlp` refuses it.
 
 - **`none`** gives the encoder nothing per slot. Two tokens of one type with equal
-  declared parameters alias for every weight setting. The compiler refuses such
-  declarations `[TOKEN-IDENTITY]`, whatever the memory or head, and names the
-  second declaration (see [variables](variables.md)).
-- **`learned`** adds one learned embedding per static slot. The `self`, `meter`,
-  `affordance` and `variable_element` slots are bound at compile time. The embedding
-  enters at the token's first nonlinearity before pooling, so it combines with the
-  slot's content instead of adding a constant to the pool. A static slot is then
-  identifiable the way a `flat_mlp` identifies a slot by position, and the compiler
-  does not refuse `[TOKEN-IDENTITY]` for static types.
-  - Dynamic slots (`agent`, `item`, `effect`) are assigned at runtime and get no
-    embedding. `[TOKEN-IDENTITY]` still refuses two identical observable effects under
-    `learned`.
+  declared parameters alias for every weight setting. On a brain that binds tokens
+  (`interaction_mlp` or `attention`) without memory, the compiler refuses such
+  declarations `[TOKEN-IDENTITY]` and names the second declaration (see
+  [variables](variables.md)). With `memory: lstm` it compiles them, stamped
+  `history_only`: the brain can tell them apart only from how they change over time.
+- **`learned`** adds one learned embedding per declared thing, not per slot index. The
+  `self`, `affordance`, `variable_element` and `structure` slots are bound at compile time, and
+  each reads the row of the declaration it stands for: a variable (or one element of a tensor
+  variable), an affordance, an affordance-scope variable's row for one affordance, a blocked
+  cell. The rows of one item-profile variable share one embedding whatever their owner slot
+  (the owner slot is a payload lane). An `effect` slot is assigned at runtime and reads the row
+  of the catalog entry its `context_index` lane names, so an effect is identified wherever it
+  sits. The embedding enters at the token's first nonlinearity before pooling, so it combines
+  with the token's content instead of adding a constant to the pool, and the compiler does not
+  refuse `[TOKEN-IDENTITY]` for the types that have one.
+  - `agent` and `item` slots are assigned at runtime and get no embedding: what an item is
+    reaches the brain through its profile's exposed variables.
   - Each table is sized from the compiled token spec and starts at zero. At
     initialization the network therefore equals the `none` network built from the same
     seed.
@@ -72,22 +77,82 @@ content: the pooled output must change under `learned` and stay unchanged under 
 |---|---|---|---|
 | `interaction_mlp` | `mean` or `attention` | after the first linear layer, ahead of its ReLU (`[capacity, hidden_width]`) | accepted |
 | `linear` | `attention` | after the projection, ahead of attention (`[capacity, token_embed_dim]`) | accepted |
-| `linear` | `mean` | nowhere: each token stays affine in its content up to the mean, so an embedding is one constant that no swap changes | refused at compile, naming the two alternatives |
+| `linear` | `mean` | as a constant per present token: it tells which slots are present, never which holds which value | refused at compile (`BRAIN-SLOT-IDENTITY-INERT`) on a level where every embedded token is always present |
 
 The same limit holds under `none`. Swapping only the values of two differently declared static
 slots of one type, with their descriptors left in place, never moves the pooled output of a
 `linear` row encoder under `mean`: every value enters the pool additively. The other three
-combinations can bind a value to its declaration. On a `linear` × `mean` brain, the
-`[TOKEN-IDENTITY]` refusal therefore names a declared difference between the twins, or
-`learned` together with `interaction_mlp` or `attention`, never `learned` alone.
+combinations can bind a value to its declaration. A `linear` × `mean` level therefore compiles
+stamped `sums_only` for each token type with two or more slots, and twins on it are refused only
+where their presence varies; the refusal names `learned` (which tells which twin is present)
+together with `interaction_mlp` or `attention` (which tells which holds which value).
 
-**The price of `learned`.** Slot embeddings transfer only between identical slot bindings
-(equal `layout_hash`); per-type weights transfer across universes. In another universe a
-slot index names a different declaration, so partial transfer cold-starts the target's
-slot embeddings and discards the source's, reporting both. `strict_complete` transfer
-refuses a checkpoint that carries them. A raw cross-universe state load never trusts them.
-The two values have different `brain_hash`es, so a `none` brain and a `learned` brain never
-exchange weights.
+**Transfer.** An embedding row carries to another pack wherever its declaration has the same
+identity there: the same variable id (and element), affordance, effect id or blocked cell. A
+transfer copies each target row from the source row of the same identity, leaves a row the
+source lacks at the target's value (zero on a fresh network) and drops a row the target lacks, reporting the three per token type as
+carried, cold and dropped; slot order and capacity do not matter. A table whose rows match one
+for one is copied whole. Trait vectors carry by trait name. `strict_complete` refuses any cold or
+dropped row or trait. A raw state load, which has no compiled identities, never carries a slot
+table, and carries trait vectors by name. After a transfer the report's line reads, for example,
+`Carried by id: energy, health. Cold: extra. Dropped: threat_level. Traits carried:
+burned_by_moving. Cold: none. Dropped: lost_to_hazards. Carried identities assume the same
+declared parameters in both packs.`
+
+An id is a promise between packs. Two packs that both say `energy` and mean different things
+transfer silently, and a carried row helps only as far as the token's other declared
+parameters match: if the new pack's `fuel` runs 0 to 100 where the old one ran 0 to 1, the brain
+meets a token it never trained on. The two values of `slot_identity` have different
+`brain_hash`es, so a `none` brain and a `learned` brain never exchange weights.
+
+### Does my brain know which variable is which?
+
+A variable reaches a `token_set` brain as a token: its value, its declared parameters and its
+[traits](variables.md#traits). Not its name, and not your rules. Two variables you declared alike
+are the same token twice. The same holds for deployed affordances on an aspatial substrate (on a
+spatial one, position tells them apart), the rows of an exposed affordance-scope variable, and
+observable effects, whose tokens carry their scope, duration, reapply policy and traits but not
+what their commands do.
+
+| Your brain | What it knows | What you do |
+|---|---|---|
+| `flat_mlp` | Everything by position. | Nothing. It cannot be moved to another pack, and it does not read traits. |
+| `token_set`, `slot_identity: none` | Only what you declared about each thing. Two things declared alike are refused on a feedforward brain. A recurrent brain compiles them, stamped `history_only`: it can tell which is which only from how they change. | Use it when your variables, affordances and effects really are told apart by their parameters or traits. Its weights move to any pack. |
+| `token_set`, `slot_identity: learned` | Each variable, affordance, effect and blocked cell also gets its own learned embedding. | Use it when two things are alike on paper and different in your rules. The embeddings move to another pack wherever the thing has the same id. |
+| `token_set` with traits | Each trait is a learned vector shared by everything that carries it. | Use them when a role recurs under different names between packs, or several things play one role. |
+| A `linear` row encoder with a `mean` aggregator | Totals, and which tokens are present. Never which token holds which value. | A baseline. Wherever a token type has two or more slots, `check` reports it and every record of the run is stamped `degraded`. Things declared alike compile where they are always present and are refused where their presence varies. |
+
+A ship with two gauges, `fuel` and `hull`, both 0 to 1 and both starting full. Moving burns
+fuel; hazard cells damage the hull. Under `none` the compiler refuses the pair, because the
+brain would see "one gauge at 0.2, one at 0.9" and not which. Do not start one of them at 0.9
+to get past this: that changes your world, and `python -m townlet.universe check` reports the
+pair as near-twins. Declare `slot_identity: learned`.
+
+Moving a trained brain to a second ship pack: its `fuel` embedding is carried to the new pack's
+`fuel`. A gauge the new pack adds starts cold. A gauge you renamed starts cold. And the carry is
+only as good as the match: if the new pack's `fuel` runs 0 to 100 where the old one ran 0 to 1,
+the brain meets a token it never trained on. Transfer also checks that each value head means the
+same thing in both packs: the same action, and the same reward, which is the level's drive
+(`drive_hash`) together with its exploration's reward settings. A drive names terminals by id, so two
+ships whose drives pay on differently named terminals (`hull_breached` in one, `breached` in the
+other) are refused with `reward_mismatch`. Name them alike.
+
+**Traits.** The second ship has `fuel`, `reserve_fuel` and `armor`. Name the roles once at the
+root of `variables`, each with the things that play it:
+`traits: {burned_by_moving: [fuel, reserve_fuel], lost_to_hazards: [armor]}`, where the first ship
+wrote `traits: {burned_by_moving: [fuel], lost_to_hazards: [hull]}`. Each trait's vector is
+carried by name. What a shared trait does, in a supervised probe made while designing this (not
+reproduced in this repository, and not measured under reinforcement learning): a brain trained on
+the first ship reads the second ship's roles correctly up to one constant offset before any
+training there, and on one of two brain shapes it then trains faster. It does not make
+the second pack work untrained, and whether the offset changes which action the agent picks has
+not been measured. A trait on the wrong thing is worse than no trait. Traits help only as far as
+the other declared parameters match.
+
+Two things with the same parameters and the same traits are still twins: under `none` the second
+ship's `fuel` and `reserve_fuel` are refused. Declare `slot_identity: learned` as well; the trait
+is then what the two share and the embedding is what tells them apart. The packs
+`configs/test/trait_roles_a` and `configs/test/trait_roles_b` are these two ships.
 
 ## Memory
 

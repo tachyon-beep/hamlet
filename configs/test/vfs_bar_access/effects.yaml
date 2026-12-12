@@ -1,5 +1,6 @@
 effects:
   version: "1.0"
+  traits: {}
 
   # active_effects/on_demand_effects were dead field names from an older effects.yaml
   # schema generation (pre-dating EffectsConfig's version/effect_definitions shape) —

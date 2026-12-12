@@ -20,6 +20,7 @@ def minimal_compiled_universe_with_profiles(tmp_path: Path):
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {
@@ -68,6 +69,7 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
     profiles = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": [],
             "declarations": [
                 {
@@ -90,6 +92,7 @@ def minimal_compiled_universe_with_effects(tmp_path: Path):
     # Add effects.yaml
     effects = {
         "version": "1.0",
+        "traits": {},
         "effect_definitions": [
             {
                 "id": "energy_regen",

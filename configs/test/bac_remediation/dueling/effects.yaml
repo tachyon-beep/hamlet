@@ -1,4 +1,5 @@
 effects:
   version: "1.0"
+  traits: {}
 
   effect_definitions: []

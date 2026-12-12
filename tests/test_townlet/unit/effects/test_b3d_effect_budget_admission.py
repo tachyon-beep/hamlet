@@ -20,6 +20,8 @@ from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 from townlet.config.effects_config import EffectScope
 from townlet.effects.catalog import CompiledEffect, EffectCatalog
 from townlet.effects.manager import EffectManager, SpawnRefusal
+from townlet.effects.scheduler import Scheduler
+from townlet.effects.streams import CommandStreams
 from townlet.vfs.random_draws import VFSWorldContext
 
 MODEL_PACK = Path("configs/reference/model_pack")
@@ -45,7 +47,12 @@ def _manager(**budget: int) -> EffectManager:
         effects={"stacker": _effect("stacker", "stack"), "renewer": _effect("renewer", "renew")},
         max_active_effects={"global": 0, "agent": 1, "item": 0, "affordance": 0} | budget,
     )
-    return EffectManager(catalog=catalog, device="cpu", world_ids=("first", "second"), training_seed=16)
+    return EffectManager(
+        catalog=catalog,
+        device="cpu",
+        streams=CommandStreams(world_ids=("first", "second"), training_seed=16),
+        scheduler=Scheduler(time_enabled=True),
+    )
 
 
 def test_a_stack_beyond_the_budget_is_refused_in_that_world_only() -> None:

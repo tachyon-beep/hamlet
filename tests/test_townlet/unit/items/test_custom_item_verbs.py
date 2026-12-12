@@ -4,7 +4,7 @@ import torch
 
 from tests.test_townlet._fixtures.lifecycle_programs import make_item_manager
 from tests.test_townlet._fixtures.spatial import no_position_reads
-from tests.test_townlet.utils.builders import item_world_context, make_grid2d_substrate
+from tests.test_townlet.utils.builders import command_streams, item_world_context, make_grid2d_substrate
 from townlet.config.items_config import (
     ItemCustomCommand,
     ItemInteractionsConfig,
@@ -36,9 +36,9 @@ class _CommandExecutorStub:
     def __init__(self) -> None:
         self.calls: list[tuple[str, int]] = []
 
-    def execute(self, command, context) -> None:
+    def execute_commands(self, commands, context) -> None:
         # Record (command, target_index) for assertion
-        self.calls.append((command, context.target_index))
+        self.calls.extend((command, context.target_index) for command in commands)
 
 
 class _VFSRegistryStub:
@@ -100,6 +100,8 @@ def test_custom_item_verbs_masking_and_dispatch():
         manager=manager,
         command_executor=executor,
         vfs_registry=vfs_registry,
+        streams=command_streams(manager.num_worlds),
+        scheduler=manager.scheduler,
         **no_position_reads(manager.num_worlds),
     )
 

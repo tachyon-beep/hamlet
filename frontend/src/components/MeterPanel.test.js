@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MeterPanel from './MeterPanel.vue'
 
-// Two declared meters, in compiled index order: a wide-range non-lethal one first, then a
-// unit-range lethal one. Names are deliberately arbitrary — nothing may key on them.
+// Two declared meters, in compiled index order: a wide-range one first, then a unit-range
+// one. Names are deliberately arbitrary — nothing may key on them.
 const meterMetadata = [
-  { name: 'coins', index: 0, bounds: { min: 0, max: 999999 }, lethal_min: false, lethal_max: false, cascades_to: [], cascades_from: [] },
-  { name: 'vigor', index: 1, bounds: { min: 0, max: 1 }, lethal_min: true, lethal_max: false, cascades_to: ['coins'], cascades_from: [] }
+  { name: 'coins', index: 0, bounds: { min: 0, max: 999999 } },
+  { name: 'vigor', index: 1, bounds: { min: 0, max: 1 } }
 ]
 
 const agentMeters = { agent_0: { meters: { vigor: 0.1, coins: 22.5 } } }
@@ -63,21 +63,33 @@ describe('MeterPanel', () => {
     expect(wrapper.find('[data-meter="vigor"] .meter-value').text()).toBe('0.10')
   })
 
-  it('marks lethal bounds and critical state from declarations only', () => {
-    const wrapper = mountPanel()
+  it('marks critical state and its note from declared thresholds only', () => {
+    const plain = { kind: 'plain', decimals: 2 }
+    const presentation = {
+      meters: {
+        vigor: { label: 'Vigor', format: plain, color: null, critical_below: 0.2, critical_above: null },
+        coins: { label: 'Coins', format: { kind: 'plain', decimals: 0 }, color: null, critical_below: null, critical_above: null }
+      },
+      affordances: {}
+    }
+    const wrapper = mountPanel(presentation)
     const vigor = wrapper.find('[data-meter="vigor"]')
     expect(vigor.classes()).toContain('critical')
-    expect(vigor.find('.meter-lethal').exists()).toBe(true)
-    expect(vigor.find('.meter-lethal').text()).toContain('min')
+    expect(vigor.find('.meter-critical-note').text()).toContain('critical below 0.20')
     const coins = wrapper.find('[data-meter="coins"]')
     expect(coins.classes()).not.toContain('critical')
-    expect(coins.find('.meter-lethal').exists()).toBe(false)
+    expect(coins.find('.meter-critical-note').exists()).toBe(false)
+    // Without a declaration nothing is critical, however low.
+    const bare = mountPanel(null).find('[data-meter="vigor"]')
+    expect(bare.classes()).not.toContain('critical')
+    expect(bare.find('.meter-critical-note').exists()).toBe(false)
   })
 
-  it('renders cascade text from declared cascades_to', () => {
-    const wrapper = mountPanel()
-    expect(wrapper.find('[data-meter="vigor"] .meter-relationship').text()).toBe('→ Coins')
-    expect(wrapper.find('[data-meter="coins"] .meter-relationship').exists()).toBe(false)
+  it('color null ramps by fraction of the declared range', () => {
+    const entry = { label: 'Vigor', format: { kind: 'plain', decimals: 2 }, color: null, critical_below: null, critical_above: null }
+    const wrapper = mountPanel({ meters: { vigor: entry }, affordances: {} })
+    // 0.1 of [0, 1] is below the 0.3 ramp step.
+    expect(wrapper.find('[data-meter="vigor"] [role="progressbar"]').attributes('style')).toContain('var(--color-error)')
   })
 
   it('skips declared meters absent from the agent payload', () => {
@@ -98,8 +110,8 @@ describe('MeterPanel', () => {
   it('does not special-case any meter name in the rendered markup', () => {
     // Render with a completely different vocabulary and assert output shape is identical.
     const alt = [
-      { name: 'zeta', index: 0, bounds: { min: 0, max: 999999 }, lethal_min: false, lethal_max: false, cascades_to: [], cascades_from: [] },
-      { name: 'omega', index: 1, bounds: { min: 0, max: 1 }, lethal_min: true, lethal_max: false, cascades_to: ['zeta'], cascades_from: [] }
+      { name: 'zeta', index: 0, bounds: { min: 0, max: 999999 } },
+      { name: 'omega', index: 1, bounds: { min: 0, max: 1 } }
     ]
     const a = mountPanel().html().replace(/coins/g, 'N1').replace(/Coins/g, 'N1c').replace(/vigor/g, 'N2').replace(/Vigor/g, 'N2c')
     const b = mount(MeterPanel, {

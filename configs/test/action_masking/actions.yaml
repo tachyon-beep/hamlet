@@ -5,6 +5,7 @@ actions:
     - name: WAIT
       when: "true"
       description: "Do nothing (pass turn)"
+      commands: []
 
   labels:
     preset: gaming

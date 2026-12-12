@@ -20,6 +20,7 @@ import pytest
 import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
+from tests.test_townlet.helpers.meter_variables import meter_columns
 from townlet.universe.compiler import UniverseCompiler
 
 PACK = Path("configs/test/drive_recipes")
@@ -162,7 +163,7 @@ def trace() -> dict[str, list[Tick]]:
     executor = env._action_executor
     slots = {slot: name for name, slot in env.affordance_slots.items()}
     terminals = [entry.id for entry in env.level.terminal_program.entries]
-    column = env.meter_name_to_index
+    column = meter_columns(env)
     plans = [_plan(env, world, PLANS[name]) for world, name in enumerate(WORLDS)]
     # The cited tracking: the last successful affordance, its streak, and the affordances seen.
     last: list[str | None] = [None] * len(WORLDS)

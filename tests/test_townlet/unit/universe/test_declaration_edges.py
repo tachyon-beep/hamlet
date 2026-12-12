@@ -45,13 +45,13 @@ def test_optional_catalog_can_be_absent(pack: Path) -> None:
 @pytest.mark.parametrize("invalid_fragment", [0, 1])
 def test_merged_array_validation_points_to_original_field(pack: Path, invalid_fragment: int) -> None:
     directory = pack / "levels" / "L0_0_minimal"
-    source = directory / "bars.yaml"
-    data = yaml.safe_load(source.read_text())["bars"]
-    paths = [source, directory / "z_bars.yml"]
-    fragments = [{**data, "meters": data["meters"][:1]}, {"version": data["version"], "meters": data["meters"][1:]}]
-    fragments[invalid_fragment]["meters"][0]["depletion"]["passive"] = "oops"
+    source = directory / "rules.yaml"
+    data = yaml.safe_load(source.read_text())["rules"]
+    paths = [source, directory / "z_rules.yml"]
+    fragments = [{**data, "rules": data["rules"][:1]}, {"version": data["version"], "rules": data["rules"][1:]}]
+    fragments[invalid_fragment]["rules"][0]["writes"][0]["clamp"] = "oops"
     for path, fragment in zip(paths, fragments, strict=True):
-        path.write_text(yaml.safe_dump({"bars": fragment}, sort_keys=False))
+        path.write_text(yaml.safe_dump({"rules": fragment}, sort_keys=False))
     invalid = paths[invalid_fragment]
     line = next(index for index, value in enumerate(invalid.read_text().splitlines(), 1) if "oops" in value)
     store = DeclarationStore.discover(pack)
@@ -77,7 +77,7 @@ def test_registry_collision_across_scopes_names_both_origins(pack: Path) -> None
     }
     data["variables"]["declarations"].append(variable)
     source.write_text(yaml.safe_dump(data, sort_keys=False))
-    headers = {key: data["variables"][key] for key in ("version",)}
+    headers = {key: data["variables"][key] for key in ("version", "traits")}
     duplicate = pack / "z_agent.yml"
     duplicate.write_text(yaml.safe_dump({"variables": {**headers, "declarations": [{**variable, "scope": "agent"}]}}, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
@@ -116,7 +116,9 @@ def test_variable_identity_preserves_profile_and_identifier_components(
     data["variables"]["declarations"].extend(declarations[:1] if fragmented else declarations)
     source.write_text(yaml.safe_dump(data, sort_keys=False))
     if fragmented:
-        (pack / "z_variables.yml").write_text(yaml.safe_dump({"variables": {"declarations": declarations[1:]}}, sort_keys=False))
+        (pack / "z_variables.yml").write_text(
+            yaml.safe_dump({"variables": {"traits": {}, "declarations": declarations[1:]}}, sort_keys=False)
+        )
 
     raw = RawConfigsV21.from_experiment_dir(pack)
 
@@ -193,7 +195,7 @@ def test_duplicate_item_variable_preserves_both_origins(pack: Path, fragmented: 
     data["variables"]["declarations"].append(variable)
     duplicate = pack / "z_variables.yml" if fragmented else source
     if fragmented:
-        duplicate.write_text(yaml.safe_dump({"variables": {"declarations": [dict(variable)]}}, sort_keys=False))
+        duplicate.write_text(yaml.safe_dump({"variables": {"traits": {}, "declarations": [dict(variable)]}}, sort_keys=False))
     else:
         data["variables"]["declarations"].append(dict(variable))
     source.write_text(yaml.safe_dump(data, sort_keys=False))
@@ -222,10 +224,10 @@ def test_effect_fragments_accept_equal_budget_headers(tmp_path: Path) -> None:
 
 
 def test_duplicate_entity_in_one_document_names_both_lines(pack: Path) -> None:
-    path = pack / "levels" / "L0_0_minimal" / "bars.yaml"
+    path = pack / "levels" / "L0_0_minimal" / "rules.yaml"
     data = yaml.safe_load(path.read_text())
     # A distinct mapping avoids representing this as a YAML alias.
-    data["bars"]["meters"].append(dict(data["bars"]["meters"][0]))
+    data["rules"]["rules"].append(dict(data["rules"]["rules"][0]))
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
         DeclarationStore.discover(pack)
@@ -336,13 +338,13 @@ def test_shared_document_preserves_each_wrapper_line(pack: Path) -> None:
     directory = pack / "levels" / "L0_0_minimal"
     source = directory / "mission.yml"
     source.write_text(
-        "# introduction\n\n" + (directory / "bars.yaml").read_text() + "\n# boundary\n" + (directory / "drive.yaml").read_text()
+        "# introduction\n\n" + (directory / "rules.yaml").read_text() + "\n# boundary\n" + (directory / "drive.yaml").read_text()
     )
-    (directory / "bars.yaml").unlink()
+    (directory / "rules.yaml").unlink()
     (directory / "drive.yaml").unlink()
     lines = source.read_text().splitlines()
     store = DeclarationStore.discover(pack)
-    for family in ("bars", "drive"):
+    for family in ("rules", "drive"):
         line = next(index for index, value in enumerate(lines, 1) if value == f"{family}:")
         assert store.source_map.lookup(f"levels/L0_0_minimal/{family}") == f"{source}:{line}"
 
@@ -354,13 +356,6 @@ def test_clock_authority_mutation_changes_both_resolved_consumers(pack: Path) ->
     profiles = yaml.safe_load(path.read_text())
     next(var for var in profiles["variables"]["declarations"] if var["id"] == "day_phase")["normalization"]["period"] = 30
     path.write_text(yaml.safe_dump(profiles, sort_keys=False))
-    # Opening hours require a 24-tick day (compiler re-review A4); the 30-tick clock is the
-    # subject here, so the level's schedules are switched off rather than refused.
-    affordances_path = pack / "levels" / "L3_temporal_mechanics" / "affordances.yaml"
-    affordances = yaml.safe_load(affordances_path.read_text())
-    for affordance in affordances["affordances"]["affordances"]:
-        affordance["opening_hours"] = {"enabled": False}
-    affordances_path.write_text(yaml.safe_dump(affordances, sort_keys=False))
     after = compiler.compile(pack, primary_level="L3_temporal_mechanics", use_cache=False)
     level = after.get_level("L3_temporal_mechanics")
     clock = next(variable for variable in level.vfs_variables if variable.id == "day_phase")

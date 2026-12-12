@@ -62,6 +62,7 @@ def _token_spec(
         "types": types,
         "position_rank": position_rank,
         "transport_version": "compact-1",
+        "traits": {},
     }
     return TokenSpec(
         **kwargs,
@@ -180,7 +181,7 @@ def test_immutable_context_is_schema_owned_without_duplicating_non_effect_identi
 
 
 def test_current_l1_dynamic_census_is_exactly_102_and_below_the_120_cap(l1_token_spec: TokenSpec) -> None:
-    """L1 uses 102 floats, including one rank-zero token for its authored day_phase clock."""
+    """L1 uses 102 floats: nine rank-zero variable rows (the eight former meters and the day_phase clock)."""
     layout = _compact_layout(l1_token_spec)
 
     assert not hasattr(layout, "reconstruct")
@@ -190,14 +191,14 @@ def test_current_l1_dynamic_census_is_exactly_102_and_below_the_120_cap(l1_token
     assert l1_token_spec.position_rank == 2
     assert l1_token_spec.census == {
         "self": 1,
-        "meter": 8,
         "affordance": 14,
         "agent": 0,
         "item": 0,
         "effect": 0,
-        "variable_element": 1,
+        "variable_element": 9,
+        "structure": 0,
     }
-    assert l1_token_spec.total_dims == layout.dynamic_total_dims == 5 + 24 + 70 + 3 == 102
+    assert l1_token_spec.total_dims == layout.dynamic_total_dims == 5 + 70 + 27 == 102
     assert l1_token_spec.fixed_total_dims == fixed_width_for(l1_token_spec.census)
     assert l1_token_spec.row_layout()[-1][3] == l1_token_spec.total_dims
     assert l1_token_spec.fixed_row_layout()[-1][3] == l1_token_spec.fixed_total_dims
@@ -233,7 +234,6 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
     dynamic_features_by_type = {token_type.type_name: token_type.dynamic_features for token_type in layout.types}
     assert dynamic_features_by_type == {
         "self": ("presence", "position_0", "position_1", "velocity_0", "velocity_1"),
-        "meter": ("presence", "value_0", "value_1"),
         "affordance": ("presence", "position_0", "position_1", "egocentric_0", "egocentric_1"),
         "agent": ("presence", "position_0", "position_1", "egocentric_0", "egocentric_1"),
         "item": (
@@ -255,6 +255,7 @@ def test_compact_l1_rows_exclude_descriptors_and_fixed_rank_padding(l1_token_spe
             "owner_slot_applicable",
         ),
         "variable_element": ("presence", "value_0", "value_1"),
+        "structure": ("presence", "egocentric_0", "egocentric_1"),
     }
     serialized_features = {feature for features in dynamic_features_by_type.values() for feature in features}
     assert "position_rank" not in serialized_features
@@ -458,7 +459,7 @@ def test_effect_context_selector_assembles_world_specific_static_identity_withou
 
 @pytest.mark.parametrize(
     "type_name",
-    ("self", "meter", "affordance", "agent", "item", "effect", "variable_element"),
+    ("self", "affordance", "agent", "item", "effect", "variable_element", "structure"),
 )
 def test_each_compact_token_type_expands_one_type_at_a_time(type_name: str) -> None:
     spec = _single_type_spec(type_name)

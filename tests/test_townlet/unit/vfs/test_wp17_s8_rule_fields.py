@@ -137,6 +137,9 @@ def test_rule_identity_distinguishes_shared_and_write_local_draws() -> None:
 def _pack(tmp_path: Path, name: str, document: str) -> Path:
     pack = tmp_path / name
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
+    # The witness level's own rules (its meters' dynamics) would replace this pack-scope
+    # declaration whole; these tests are about the declaration alone.
+    (pack / "levels" / LEVEL / "rules.yaml").unlink()
     (pack / "rules.yaml").write_text(document)
     return pack
 
@@ -267,8 +270,23 @@ def _value_after_step(universe: CompiledUniverse, action: str) -> float:
     return env.vfs_registry.get("public_state", reader="engine").item()
 
 
-def test_implicit_rule_priorities_bind_declaration_order(tmp_path: Path) -> None:
+def test_two_storing_rules_without_priorities_refuse_naming_both(tmp_path: Path) -> None:
+    """Both rules read one snapshot, so which one stores last would be an implicit order: refused."""
     rules = [_overwrite_rule("first", _overwrite(1.0, "a")), _overwrite_rule("second", _overwrite(2.0, "b"))]
+    with pytest.raises(CompilationError) as refused:
+        _compile_rules(tmp_path, "implicit", rules)
+    message = str(refused.value)
+    assert ErrorCode.VTC_WRITE_ORDER.value in message
+    assert "rules `first` (" in message and "and `second` (" in message
+    assert f"both store `public_state` in `{PHASE}`" in message
+    assert "if both fire, `second` replaces `first` and `first`'s change is lost" in message
+
+
+def test_authored_rule_priorities_bind_declaration_order(tmp_path: Path) -> None:
+    rules = [
+        {**_overwrite_rule("first", _overwrite(1.0, "a")), "priority": 0},
+        {**_overwrite_rule("second", _overwrite(2.0, "b")), "priority": 0},
+    ]
     before = _compile_rules(tmp_path, "before", rules)
     after = _compile_rules(tmp_path, "after", rules[::-1])
     assert [_value_after_step(u, "WAIT") for u in (before, after)] == [2.0, 1.0]

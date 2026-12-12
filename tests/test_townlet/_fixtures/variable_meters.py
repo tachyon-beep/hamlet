@@ -6,9 +6,9 @@ the variable-meter and VFS plumbing without claiming to be production packs.
 Key design points:
     - Base packs are cloned from the canonical v2.1 test config
       (configs/test/model_config) via the shared test_config_pack_path fixture.
-    - bars.yaml and cascades.yaml are rewritten to use 4 or 12 meters.
-    - variables.yaml is generated alongside bars.yaml and must match
-      the meter vocabulary; this drives the VFS layer for TASK-001 scenarios.
+    - The dedicated 4- and 12-meter model packs supply each meter's rules and terminals.
+    - variables.yaml is generated with the 4 or 12 meters (bounded agent scalars); this
+      drives the VFS layer for TASK-001 scenarios.
     - The cloned canonical variable roster is explicitly replaced for sizing tests;
       no retired observation overlay or feasibility bypass is emitted.
 
@@ -74,89 +74,15 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
     source_pack = repo_root / "configs" / "test" / "model_config_4meter"
     shutil.copytree(source_pack, config_4m)
 
-    # Create 4-meter bars.yaml in v2.1 BarsV2Config shape
-    bars_v21 = {
-        "version": "1.0",
-        "meters": [
-            {
-                "name": "energy",
-                "depletion": {
-                    "passive": 0.005,
-                    "move": 0.0,
-                    "interact": 0.0,
-                },
-                "recovery": {"natural": 0.0},
-                "bounds": {
-                    "lethal_min": True,
-                    "lethal_max": False,
-                },
-            },
-            {
-                "name": "health",
-                "depletion": {
-                    "passive": 0.0,
-                    "move": 0.0,
-                    "interact": 0.0,
-                },
-                "recovery": {"natural": 0.001},
-                "bounds": {
-                    "lethal_min": True,
-                    "lethal_max": False,
-                },
-            },
-            {
-                "name": "money",
-                "depletion": {
-                    "passive": 0.0,
-                    "move": 0.0,
-                    "interact": 0.0,
-                },
-                "recovery": {"natural": 0.0},
-                "bounds": {
-                    "lethal_min": False,
-                    "lethal_max": False,
-                },
-            },
-            {
-                "name": "mood",
-                "depletion": {
-                    "passive": 0.001,
-                    "move": 0.0,
-                    "interact": 0.0,
-                },
-                "recovery": {"natural": 0.0},
-                "bounds": {
-                    "lethal_min": False,
-                    "lethal_max": False,
-                },
-            },
-        ],
-        "cascades": [
-            {
-                "source": "mood",
-                "target": "energy",
-                "threshold": 0.2,
-                "strength": 0.01,
-            }
-        ],
-    }
-
-    # Write v2.1 bars.yaml for all curriculum levels in the pack
-    levels_dir = config_4m / "levels"
-    for level_dir in levels_dir.iterdir():
-        if not level_dir.is_dir():
-            continue
-        with open(level_dir / "bars.yaml", "w") as f:
-            yaml.safe_dump({"bars": bars_v21}, f, sort_keys=False)
-
     # NOTE: 4-meter pack now uses dedicated v2.1 model_config_4meter affordances.yaml;
     # we no longer override per-level affordances here.
 
     # Generate matching variables.yaml for 4 meters
-    # Must match bars_config meter count to avoid VFS/bars mismatch
+    # The meters are the pack's bounded agent scalars, declared first.
     vfs_config = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": ["default_item"],
             "declarations": [
                 {
@@ -388,10 +314,11 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
     shutil.copytree(source_pack, config_12m)
 
     # Generate matching variables.yaml for 12 meters
-    # Must match bars_config meter count to avoid VFS/bars mismatch
+    # The meters are the pack's bounded agent scalars, declared first.
     vfs_config = {
         "variables": {
             "version": "1.0",
+            "traits": {},
             "item_profiles": ["default_item"],
             "declarations": [
                 {

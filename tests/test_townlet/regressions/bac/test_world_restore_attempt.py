@@ -16,7 +16,7 @@ import pytest
 import torch
 
 from townlet.config.world_roster import WORLD_LIFECYCLE_SCHEMA, WorldRosterDeclaration, world_binding
-from townlet.environment.vectorized_env import WorldReceiptIssuer
+from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldReceiptIssuer
 from townlet.exploration.scoped_curiosity import CuriosityBank
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.universe.compiler import UniverseCompiler
@@ -54,7 +54,8 @@ class Component:
         selected = compiled.get_level(compiled.metadata.primary_level)
         self.roster = WorldRosterDeclaration(IDS)
         run = selected.run
-        self.env = compiled.create_environment(
+        self.env = VectorizedHamletEnv.from_universe(
+            compiled,
             num_agents=2,
             level_name=compiled.metadata.primary_level,
             device=torch.device("cpu"),

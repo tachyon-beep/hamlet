@@ -32,6 +32,7 @@ from townlet.training.checkpoint_utils import (
 )
 from townlet.training.load_modes import checkpoint_path, digest_identity, filename_sequence
 from townlet.universe.compiled import CompiledUniverse
+from townlet.universe.dto.token_spec import IdentityKey, identity_table_keys, published_trait_names
 from townlet.universe.families import Role, checkpoint_fields
 
 if TYPE_CHECKING:
@@ -60,6 +61,10 @@ class TransferIdentity:
     brain_hash: str
     heads: tuple[HeadMeaning, ...]
     roster: tuple[str, ...]
+    #: Per tabled type, the identity key of each learned slot-table row, in row order.
+    identity_keys: tuple[tuple[str, tuple[IdentityKey, ...]], ...]
+    #: Per published type that carries traits, the trait names it holds a vector for.
+    trait_names: tuple[tuple[str, tuple[str, ...]], ...]
 
     @classmethod
     def from_universe(cls, universe: CompiledUniverse) -> TransferIdentity:
@@ -86,6 +91,7 @@ class TransferIdentity:
             for action in level["runtime_action_space"]["actions"]
         )
         spec = level["token_spec"]
+        token_spec = universe.get_level(name).token_spec
         metadata: dict[str, Any] = {}
         attach_universe_metadata(metadata, universe)
         return cls(
@@ -98,6 +104,8 @@ class TransferIdentity:
             universe.authored_brain_hash,
             heads,
             tuple(t["type_name"] for t in spec["types"] if t["capacity"]),
+            tuple(sorted(identity_table_keys(token_spec).items())),
+            tuple(sorted(published_trait_names(token_spec).items())),
         )
 
 
@@ -337,9 +345,15 @@ def prepare_transfer(
     if _parameter_digest(weights) != source.provenance.parameter_digest:
         raise ValueError("transfer parameter digest disagrees with the source publication")
     staged = copy.deepcopy(online)
-    # The layout hash covers slot-binding identity: equal layouts bind every slot to the same declaration.
+    # Learned slot-table rows carry by identity key and trait vectors by name, whatever the slots.
     parameters = load_token_network_state_by_type_with_policy(
-        staged, weights, parameter_policy=parameter_policy, same_slot_bindings=origin.layout_hash == target.layout_hash
+        staged,
+        weights,
+        parameter_policy=parameter_policy,
+        source_keys=dict(origin.identity_keys),
+        target_keys=dict(target.identity_keys),
+        source_traits=dict(origin.trait_names),
+        target_traits=dict(target.trait_names),
     )
     if any(not torch.isfinite(p).all().item() for p in staged.parameters()):
         raise ValueError("nonfinite staged transfer parameters")

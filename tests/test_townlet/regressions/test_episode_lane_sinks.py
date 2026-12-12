@@ -77,7 +77,7 @@ def run_lane_runner(
         result = original_reset(population, reservation=reservation, retired_world_ids=retired_world_ids)
         episode += 1
         env = population.env
-        assert env.vfs_registry.agent_state()[:, env.meter_name_to_index["energy"]].tolist() == [1.0, 1.0]
+        assert env.vfs_registry.agent_state()[:, env.vfs_registry.agent_state_columns["energy"]].tolist() == [1.0, 1.0]
 
         def select(q_values, agent_states, action_masks, *, draws):
             eligible = torch.nonzero(~env.dones & ~population.episode_completed, as_tuple=False).flatten()

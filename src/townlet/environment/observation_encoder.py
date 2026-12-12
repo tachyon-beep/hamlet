@@ -20,9 +20,9 @@ from townlet.environment.token_publishers import (
     ItemArenaVariableElementPublisher,
     ItemStateSlotDeclaration,
     ItemTokenPublisher,
-    MeterTokenPublisher,
     RegistryVariableElementPublisher,
     SelfTokenPublisher,
+    StructureTokenPublisher,
     TokenPublishContext,
     TokenTypePublisher,
     parse_filler_ref,
@@ -54,12 +54,6 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
     self_type = spec.get_type("self")
     if self_type is not None and self_type.capacity > 0:
         publishers.append(SelfTokenPublisher(self_type, layout_for("self"), env.substrate))
-
-    meter_type = spec.get_type("meter")
-    if meter_type is not None and meter_type.capacity > 0:
-        publishers.append(
-            MeterTokenPublisher(meter_type, layout_for("meter"), env.level.meter_declarations, env.meter_name_to_index, device)
-        )
 
     affordance_type = spec.get_type("affordance")
     if affordance_type is not None and affordance_type.capacity > 0:
@@ -133,6 +127,10 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
                     device=device,
                 )
             )
+
+    structure_type = spec.get_type("structure")
+    if structure_type is not None and structure_type.capacity > 0:
+        publishers.append(StructureTokenPublisher(structure_type, layout_for("structure"), env.substrate, device))
 
     return TokenObservationEncoder(spec, publishers, device)
 

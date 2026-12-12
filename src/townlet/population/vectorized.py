@@ -85,7 +85,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-POPULATION_CHECKPOINT_FORMAT_VERSION = 19  # 19: universe_metadata names the agent state roster.
+POPULATION_CHECKPOINT_FORMAT_VERSION = 20  # 20: universe_metadata carries no bars version (bars is deleted).
 # 1.1.0: reward telemetry carries the composition component.
 TELEMETRY_SCHEMA_VERSION = "1.4.0"
 POPULATION_CHECKPOINT_KEYS = frozenset(
@@ -109,7 +109,6 @@ POPULATION_CHECKPOINT_KEYS = frozenset(
 POPULATION_UNIVERSE_METADATA_KEYS = frozenset(
     {
         "agent_state_names",
-        "version",
         "obs_dim",
         "observation_schema_hash",
         "action_dim",
@@ -2451,7 +2450,6 @@ class VectorizedPopulation(PopulationManager):
             raise RuntimeError("Failed reset or unclassified work cannot export a healthy checkpoint")
         if self._step_active or self._pending_batch_commit is not None or (self._vector_steps and not self._failed_step):
             raise RuntimeError("In-progress vector work cannot masquerade as a healthy checkpoint")
-        bars_config = self.env.bars_config
         replay = self.replay_buffer.serialize()
         state = {
             "version": POPULATION_CHECKPOINT_FORMAT_VERSION,
@@ -2466,7 +2464,6 @@ class VectorizedPopulation(PopulationManager):
             "exploration_state": self._checkpoint_exploration_state(failed_diagnostic=failed_diagnostic),
             "universe_metadata": {
                 "agent_state_names": list(self.env.vfs_registry.agent_state_names),
-                "version": bars_config.version,
                 "obs_dim": self.env.observation_dim,
                 "observation_schema_hash": self.env.level.observation_schema_hash,
                 "action_dim": self.action_dim,
@@ -2914,7 +2911,6 @@ class VectorizedPopulation(PopulationManager):
                 f"checkpoint={checkpoint_action_dim!r}, current={self.action_dim}. "
                 "The action ABI changed; retrain or load the exact compiled level."
             )
-        bars_config = self.env.bars_config
         checkpoint_state_names = metadata["agent_state_names"]
         current_state_names = list(self.env.vfs_registry.agent_state_names)
         if type(checkpoint_state_names) is not list or any(type(name) is not str for name in checkpoint_state_names):
@@ -2924,14 +2920,6 @@ class VectorizedPopulation(PopulationManager):
                 "Checkpoint agent state roster mismatch: "
                 f"checkpoint={checkpoint_state_names!r}, current={current_state_names!r}. "
                 "Cannot load checkpoint trained on a different agent state layout."
-            )
-
-        checkpoint_bars_version = metadata["version"]
-        if not isinstance(checkpoint_bars_version, str):
-            raise ValueError("Population universe_metadata.version must be a string.")
-        if checkpoint_bars_version != bars_config.version:
-            raise ValueError(
-                "Checkpoint bar config version mismatch: " f"checkpoint={checkpoint_bars_version!r}, current={bars_config.version!r}."
             )
 
         # Validate obs_dim matches.

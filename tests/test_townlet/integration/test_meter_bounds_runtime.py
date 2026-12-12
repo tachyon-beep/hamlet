@@ -6,9 +6,9 @@ ceiling of 0.5 followed by a passive decrement of 0.01 reads back as 0.49.
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 import shutil
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -16,23 +16,23 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
+from tests.test_townlet.helpers.config_builder import authored_rules_path
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode, walk_to_affordances
-from tests.test_townlet.helpers.meter_variables import edit_meter_variable
+from tests.test_townlet.helpers.meter_variables import edit_meter_variable, meter_roster
 from townlet.agent.token_input import TokenInputAssembler
 from townlet.environment.action_executor import ActionExecutor
 from townlet.environment.affordance_engine import AffordanceEngine
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiler import UniverseCompiler
-from townlet.vfs import vtc
+from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, Variable
 
 SOURCE_PACK = Path("configs/default_curriculum")
 L1 = "L1_full_observability"
 
 
-def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = None, **meters: dict[str, Any]) -> Path:
-    """Copy the shipped pack into tmp_path, optionally editing one level's bars.yaml and,
-    per keyword, a meter's variable declaration (its initial value and bounds).
+def _pack(tmp_path: Path, level: str, **meters: dict[str, Any]) -> Path:
+    """Copy the shipped pack into tmp_path, editing, per keyword, a meter's variable
+    declaration (its initial value and bounds).
 
     Every `.compiled` artifact is removed: cache validity keys on config hash +
     provenance, and provenance is the package source digest (`_compute_package_source_digest`,
@@ -46,11 +46,6 @@ def _pack(tmp_path: Path, level: str, mutator: Callable[[dict], None] | None = N
     for artifact in dest.rglob("*.msgpack"):
         artifact.unlink()
 
-    if mutator is not None:
-        bars_path = editable_level_document_path(dest / "levels" / level, "bars.yaml")
-        data = yaml.safe_load(bars_path.read_text())
-        mutator(data)
-        bars_path.write_text(yaml.safe_dump(data, sort_keys=False))
     for name, fields in meters.items():
         edit_meter_variable(dest, name, **fields)
     return dest
@@ -66,11 +61,27 @@ def _env(pack: Path, level: str):
     return start_vector_action_episode(universe, level=level, worlds=("meter-world",))
 
 
-def _meter(data: dict, name: str) -> dict:
-    for meter in data["bars"]["meters"]:
-        if meter["name"] == name:
-            return meter
-    raise AssertionError(f"{name} not declared in bars.yaml")
+def _variables_read(node: Any) -> set[str]:
+    """Every variable name a compiled expression reads."""
+    if isinstance(node, Variable):
+        return {node.name}
+    if dataclasses.is_dataclass(node):
+        return set().union(*(_variables_read(getattr(node, field.name)) for field in dataclasses.fields(node)))
+    if isinstance(node, (tuple, list)):
+        return set().union(*(_variables_read(item) for item in node))
+    return set()
+
+
+def _assert_no_lethal_ceiling(universe: Any, level: str, meter: str) -> None:
+    """No authored terminal ends the episode at ``meter``'s ceiling: a lethal bound is an authored
+    terminal, and every terminal predicate that reads the meter is a floor (``<meter> <= c``)."""
+    readers = [entry for entry in universe.get_level(level).terminal_program.entries if meter in _variables_read(entry.predicate)]
+    assert readers
+    for entry in readers:
+        predicate = entry.predicate
+        assert isinstance(predicate, BinaryOp) and predicate.op in (OperatorType.LTE, OperatorType.LT), entry.id
+        assert isinstance(predicate.left, Variable) and predicate.left.name == meter, entry.id
+        assert isinstance(predicate.right, Constant), entry.id
 
 
 def _action(env: VectorizedHamletEnv, name: str) -> int:
@@ -78,16 +89,17 @@ def _action(env: VectorizedHamletEnv, name: str) -> int:
 
 
 def _expanded_meter_row(env: VectorizedHamletEnv, observation: torch.Tensor, meter_name: str) -> torch.Tensor:
-    schema = env.token_spec.get_type("meter")
-    layout = env.token_spec.compact_layout().get_type("meter")
+    """A meter's expanded observation row: the agent-scope ``variable_element`` row bound to it."""
+    schema = env.token_spec.get_type("variable_element")
+    layout = env.token_spec.compact_layout().get_type("variable_element")
     assert schema is not None and layout is not None
     binding = next(binding for binding in schema.slot_bindings if binding.filler_ref == meter_name)
     dynamic_rows = observation[:, layout.start : layout.end].view(observation.shape[0], schema.capacity, layout.compact_row_width)
-    return TokenInputAssembler(env.token_spec).expand_type("meter", dynamic_rows)[0, binding.slot_index]
+    return TokenInputAssembler(env.token_spec).expand_type("variable_element", dynamic_rows)[0, binding.slot_index]
 
 
 def _fixed_meter_feature(env: VectorizedHamletEnv, row: torch.Tensor, feature: str) -> float:
-    schema = env.token_spec.get_type("meter")
+    schema = env.token_spec.get_type("variable_element")
     assert schema is not None
     return row[1 + schema.payload_features.index(feature)].item()
 
@@ -100,15 +112,12 @@ def _fixed_meter_feature(env: VectorizedHamletEnv, row: torch.Tensor, feature: s
 def test_authored_bounds_max_ceilings_the_meter(tmp_path: Path) -> None:
     """A declared ceiling below 1.0 is enforced. Red before this unit: 0.990000."""
 
-    def lower_energy_ceiling(data: dict) -> None:
-        # lethal_max stays false: bounds already drive lethal terminal conditions, and
-        # terminal conditions evaluate AFTER passive depletion, so a true here kills the
-        # agent on the RED leg (energy 0.99 >= 0.5) and masks the assertion entirely.
-        _meter(data, "energy")["bounds"]["lethal_max"] = False
-
     # The initial value must stay inside the declared bounds or the declaration is refused.
-    env, step = _env(_pack(tmp_path, L1, lower_energy_ceiling, energy=_bounded(0.4, 0.5)), L1)
-    energy_idx = env.meter_name_to_index["energy"]
+    env, step = _env(_pack(tmp_path, L1, energy=_bounded(0.4, 0.5)), L1)
+    # No terminal fires at the ceiling: terminals evaluate AFTER passive depletion, so a lethal
+    # ceiling would kill the agent on the RED leg (energy 0.99 >= 0.5) and mask the assertion.
+    _assert_no_lethal_ceiling(env.universe, L1, "energy")
+    energy_idx = env.vfs_registry.agent_state_columns["energy"]
 
     walk_to_affordances(env, step, ("SLEEP",))
     step(torch.tensor([_action(env, "INTERACT")]))
@@ -123,11 +132,9 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
     Red before this unit: 0.990000 / 0.980000 / 0.970000.
     """
 
-    def raise_energy_ceiling(data: dict) -> None:
-        _meter(data, "energy")["bounds"]["lethal_max"] = False
-
-    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling, energy=_bounded(1.0, 2.0)), L1)
-    energy_idx = env.meter_name_to_index["energy"]
+    env, step = _env(_pack(tmp_path, L1, energy=_bounded(1.0, 2.0)), L1)
+    _assert_no_lethal_ceiling(env.universe, L1, "energy")
+    energy_idx = env.vfs_registry.agent_state_columns["energy"]
 
     walk_to_affordances(env, step, ("SLEEP",))
     step(torch.tensor([_action(env, "INTERACT")]))
@@ -143,7 +150,7 @@ def test_authored_bounds_max_above_one_survives_the_passive_depletion_tick(tmp_p
 
 
 def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
-    """The cascade compiler emits its TARGET's declared bounds.
+    """A cascade rule holds its target to the bounds it authors, not to a hardcoded 1.0.
 
     This is the sole regression guard for that change: no cascade in any of the 25
     shipped packs targets a non-unit meter, so the B1+B2 transition_graph_hash equals
@@ -151,12 +158,16 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
     non-unit ceiling discriminates the two.
     """
 
-    def raise_energy_ceiling(data: dict) -> None:
-        _meter(data, "energy")["bounds"]["lethal_max"] = False
-
     meters = {"energy": _bounded(1.8, 2.0), "satiation": {"initial_value": 0.1}}
-    env, step = _env(_pack(tmp_path, L1, raise_energy_ceiling, **meters), L1)
-    energy_idx = env.meter_name_to_index["energy"]
+    pack = _pack(tmp_path, L1, **meters)
+    # No cascade write carries a clamp: the after_tick commit holds energy to its declared bounds.
+    rules = yaml.safe_load(authored_rules_path(pack).read_text())
+    after_tick = [rule for rule in rules["rules"]["rules"] if rule["phase"] == "after_tick"]
+    cascades = [write for rule in after_tick for write in rule["writes"] if write["variable_id"] == "energy"]
+    assert cascades and all(write["clamp"] is None for write in cascades)
+    env, step = _env(pack, L1)
+    _assert_no_lethal_ceiling(env.universe, L1, "energy")
+    energy_idx = env.vfs_registry.agent_state_columns["energy"]
 
     # Fire the declared satiation->energy cascade (threshold 0.3, strength 0.006) with
     # energy already above the old hardcoded 1.0 ceiling.
@@ -173,7 +184,7 @@ def test_shipped_economy_is_solvent(tmp_path: Path) -> None:
     affordances are permanently unaffordable.
     """
     env, step = _env(_pack(tmp_path, L1), L1)
-    money_idx = env.meter_name_to_index["money"]
+    money_idx = env.vfs_registry.agent_state_columns["money"]
 
     walk_to_affordances(env, step, ("WORK",))
     step(torch.tensor([_action(env, "INTERACT")]))
@@ -185,26 +196,11 @@ def test_shipped_economy_is_solvent(tmp_path: Path) -> None:
     step(torch.tensor([move]))
     assert env.vfs_registry.agent_state()[0, money_idx].item() == pytest.approx(earned)
 
+    # A price is its affordance's ``requires``: each one holds at $22.50.
+    resolving = torch.ones(env.num_agents, dtype=torch.bool, device=env.device)
     for affordance, cost in (("EAT", 5.0), ("SHOWER", 1.0), ("LAUNDRY", 2.0), ("COOK", 3.0), ("ENTERTAINMENT", 5.0), ("DOCTOR", 20.0)):
-        affordable = env.affordance_engine.can_afford(affordance, env.vfs_registry.agent_state(), cost_mode="instant")
+        affordable = env._affordance_requirement_mask(affordance, resolving)
         assert bool(affordable[0].item()), f"{affordance} (${cost}) unaffordable at $22.50"
-
-
-def test_modulation_multiplier_clamp_is_not_a_meter_bound() -> None:
-    """B3: the modulation clamp bounds a MULTIPLIER, not a meter — it stays [0, 1].
-
-    Green on production code both before and after this unit. It exists so a later
-    reader does not "harmonise" the last remaining (0.0, 1.0) literal in vtc.py onto
-    the declared meter bounds.
-    """
-    universe = UniverseCompiler().compile(SOURCE_PACK, primary_level=L1, use_cache=False)
-    level = universe.get_level(L1)
-    program = vtc.compile_vtc_modulations(level.affordances.modulations)
-
-    assert program.rules, "no modulation rules compiled — this test would be vacuous"
-    for rule in program.rules:
-        assert rule.clamp == (0.0, 1.0)
-        assert rule.variable_id.startswith("affordance.")
 
 
 def test_no_hardcoded_meter_bounds_remain() -> None:
@@ -213,24 +209,9 @@ def test_no_hardcoded_meter_bounds_remain() -> None:
         AffordanceEngine.apply_instant_interaction,
         AffordanceEngine.apply_vtc_multi_tick_effects,
         ActionExecutor._execute_actions,
-        vtc.compile_vtc_passive_depletions_with_phase_graph,
-        vtc.compile_vtc_threshold_cascades_with_phase_graph,
     ):
         source = inspect.getsource(func)
         assert "0.0, 1.0" not in source, f"{func.__qualname__} still hardcodes a meter bound"
-
-
-def test_meter_without_declared_bounds_is_fatal() -> None:
-    """No hidden defaults: a cascade whose target declares no bounds must raise.
-
-    Unreachable from any config pack — `validation/semantics.py` rejects it earlier — so this is pinned against a
-    synthetic rule list rather than a pack (§0.2 correction 11).
-    """
-    with pytest.raises(ValueError, match="no declared bounds"):
-        vtc.compile_vtc_threshold_cascades(
-            [{"source": "satiation", "target": "energy", "threshold": 0.3, "strength": 0.006}],
-            [{"name": "satiation", "depletion": {"passive": 0.0}, "bounds": {"min": 0.0, "max": 1.0}}],
-        )
 
 
 # --------------------------------------------------------------------------------------
@@ -265,18 +246,13 @@ def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Pa
     linear_affordances = linear.token_spec.get_type("affordance")
     log_affordances = logarithmic.token_spec.get_type("affordance")
     assert linear_affordances is not None and log_affordances is not None
-    assert any(
-        left != right
-        for left, right in zip(
-            linear_affordances.slot_context_payloads,
-            log_affordances.slot_context_payloads,
-            strict=True,
-        )
-    )
-    assert _fixed_meter_feature(linear, linear_row, "normalization_kind_minmax") == 1.0
-    assert _fixed_meter_feature(linear, linear_row, "normalization_kind_log_scaled") == 0.0
-    assert _fixed_meter_feature(logarithmic, log_row, "normalization_kind_minmax") == 0.0
-    assert _fixed_meter_feature(logarithmic, log_row, "normalization_kind_log_scaled") == 1.0
+    # An affordance's token carries no meter signature (interaction, duration and position only),
+    # so a meter's normalization leaves every affordance row unchanged.
+    assert linear_affordances.slot_context_payloads == log_affordances.slot_context_payloads
+    assert _fixed_meter_feature(linear, linear_row, "norm_kind_minmax") == 1.0
+    assert _fixed_meter_feature(linear, linear_row, "norm_kind_log_scaled") == 0.0
+    assert _fixed_meter_feature(logarithmic, log_row, "norm_kind_minmax") == 0.0
+    assert _fixed_meter_feature(logarithmic, log_row, "norm_kind_log_scaled") == 1.0
 
 
 # --------------------------------------------------------------------------------------
@@ -291,17 +267,17 @@ def test_clamp_and_validate_carries_compiled_bounds_rules(tmp_path: Path) -> Non
     a string in DEFAULT_TRANSITION_PHASES, with no rule family ever assigned to it.
     """
     universe = UniverseCompiler().compile(_pack(tmp_path, L1), primary_level=L1, use_cache=False)
-    schedule = universe.get_level(L1).transition_schedule
+    level = universe.get_level(L1)
+    schedule = level.transition_schedule
 
     bounds_rules = {rule.variable_id: rule for rule in schedule.bounds_clamp_program.rules}
-    passive_rules = {rule.variable_id: rule for rule in schedule.passive_depletion_program.rules}
+    declared = {variable.id: tuple(variable.bounds) for variable in level.vfs_variables if variable.id in meter_roster(level)}
 
-    # Same source of truth: every declared meter gets a bounds rule, with the same
-    # declared bounds the passive-depletion per-write clamp already carries.
-    assert set(bounds_rules) == set(passive_rules)
+    # Same source of truth: every declared meter gets a bounds rule with its declared bounds.
+    assert set(bounds_rules) == set(declared)
     for name, rule in bounds_rules.items():
         assert rule.phase == "clamp_and_validate"
-        assert rule.clamp == passive_rules[name].clamp
+        assert rule.clamp == declared[name]
 
     # The bound that made this a P1: money's declared ceiling, not a hardcoded 1.0.
     assert bounds_rules["money"].clamp == (0.0, 999999.0)
@@ -317,7 +293,7 @@ def test_meter_pushed_out_of_bounds_after_cascades_is_clamped_before_terminal_re
     Red before this unit: the meter stays at 5.0 through the phase range.
     """
     env, _ = _env(_pack(tmp_path, L1), L1)
-    energy_idx = env.meter_name_to_index["energy"]
+    energy_idx = env.vfs_registry.agent_state_columns["energy"]
 
     # Simulate a post-cascade write (e.g. a ticking effect's `modify: energy`).
     env.vfs_registry.agent_state()[0, energy_idx] = 5.0

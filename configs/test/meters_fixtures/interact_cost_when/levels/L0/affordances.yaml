@@ -1,38 +1,34 @@
-# Meters fixture: INTERACT costs energy (depletion.interact) on a level whose custom BUY and affordance MINE are gated by predicates; INVEST charges gold then multiplies it, so cost-then-effect order is observable.
+# Meters fixture: INTERACT costs energy (the interact_cost rule) on a level whose custom BUY and affordance MINE are gated by predicates; INVEST charges gold then multiplies it, so cost-then-effect order is observable.
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: MINE
     interaction_type: instant
-    costs: {energy: 0.125}
     available_when: energy >= 0.25
-    requires: "true"
-    opening_hours: {enabled: false}
+    requires: "energy >= 0.125"
     interactions:
       on_start:
+      - {modify: energy, value: energy - 0.125}
       - {modify: gold, value: gold + 1.0}
       per_tick: []
       on_completion: []
   - name: INVEST
     interaction_type: instant
-    costs: {gold: 1.0}
     available_when: 'true'
-    requires: "true"
-    opening_hours: {enabled: false}
+    requires: "gold >= 1.0"
     interactions:
       on_start:
+      - {modify: gold, value: gold - 1.0}
       - {modify: gold, value: gold * 1.5}
       per_tick: []
       on_completion: []
   - name: NAP
     interaction_type: instant
-    costs: {}
     available_when: 'true'
     requires: "true"
-    opening_hours: {enabled: false}
     interactions:
       on_start:
       - {modify: energy, value: energy + 0.5}
       per_tick: []
       on_completion: []
-  modulations: []

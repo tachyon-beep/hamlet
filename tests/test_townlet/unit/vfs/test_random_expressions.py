@@ -17,11 +17,13 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet.helpers.config_builder import append_rules
 from tests.test_townlet.helpers.expression import evaluate_profile
 from tests.test_townlet.helpers.manual_episode import start_manual_episode
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, step_named_actions
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.determinism import seed_all
+from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.items.manager import SpawnPredicateReads
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
@@ -44,7 +46,8 @@ MINMAX = {"kind": "minmax", "min": 0.0, "max": 3.0, "clip": True}
 def _environment(universe, num_agents: int = N, seed: int = 7):
     ids = tuple(f"expression-world-{index}" for index in range(num_agents))
     roster = WorldRosterDeclaration.from_dict({"schema": "world-roster-v1", "world_ids": list(ids)})
-    return universe.create_environment(
+    return VectorizedHamletEnv.from_universe(
+        universe,
         num_agents=num_agents,
         level_name=LEVEL,
         device="cpu",
@@ -113,7 +116,7 @@ def _pack(
     payload["variables"]["declarations"] += declarations
     path.write_text(yaml.safe_dump(payload, sort_keys=False))
     if rules is not None:
-        (pack / "rules.yaml").write_text(yaml.safe_dump({"rules": {"version": "1.0", "rules": rules}}, sort_keys=False))
+        append_rules(pack, rules)
     if advance_writes is not None:
         actions_path = pack / "actions.yaml"
         actions = yaml.safe_load(actions_path.read_text())
@@ -223,7 +226,11 @@ def _quiet(env_like_num_agents: int, wait: int, steps: int) -> list[torch.Tensor
 
 def test_random_draws_compile_in_expressions_rules_and_action_writes(random_universe) -> None:
     schedule = random_universe.get_level(LEVEL).transition_schedule
-    assert {rule.variable_id for rule in schedule.transition_rule_program.rules} == {"roll"}
+    # Apart from the witness level's own meter dynamics (tick_* and cascade_* rules, and its
+    # move_cost and interact_cost action costs), the one rule rolls `roll`.
+    rules = schedule.transition_rule_program.rules
+    dynamics = [rule for rule in rules if rule.rule_id.startswith(("tick_", "cascade_")) or rule.rule_id in ("move_cost", "interact_cost")]
+    assert {rule.variable_id for rule in rules if rule not in dynamics} == {"roll"}
     assert "luck" in {write.variable_id for write in schedule.action_write_program.writes}
 
 
@@ -452,6 +459,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
     program = compile_vtc_transition_rules([_rule("r", "g", "uniform(0.0, 1.0)")], targets)
     with pytest.raises(RuntimeError, match="Engine defect: VTC transition rules ran without the instant's draws"):
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
+            literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
@@ -461,6 +469,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         )
     with pytest.raises(RuntimeError, match="draws for 3 worlds, not 2"):
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
+            literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),

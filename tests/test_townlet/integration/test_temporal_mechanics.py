@@ -27,7 +27,7 @@ These tests were written against a pack whose affordances were Bed / Job / Bar /
 Hospital, one multi-tick and one open 6pm-4am. The shipped pack has neither
 property: every affordance is `interaction_type: instant` and no schedule crosses
 midnight. Both engine capabilities are real — verified live on 2026-08-16, with
-progress advancing 1..n and resetting on completion, `costs_per_tick` charged
+progress advancing 1..n and resetting on completion, a per-tick price charged
 every tick, and an 18->28 window open at 02:00 — but no shipped config exercises
 them, so the fixture below re-parameterizes a copy of the L3 pack.
 
@@ -38,8 +38,8 @@ strictly worse than a red, because it is indistinguishable from coverage.
 
 Every assertion is derived from the declared constants below, never from a
 literal copied out of the vanished pack, and each is verified red by mutation:
-killing the wrapping branch, ignoring `duration_ticks`, and moving
-`costs_per_tick` to completion each fail a different named test.
+killing the wrapping branch, ignoring `duration_ticks`, and moving the
+per-tick price to completion each fail a different named test.
 """
 
 from pathlib import Path
@@ -51,7 +51,7 @@ import yaml
 from tests.test_townlet._fixtures.declaration_docs import editable_level_document_path
 from tests.test_townlet.helpers.config_builder import copy_config_pack, mutate_affordances_yaml, read_level_documents, write_level_documents
 from tests.test_townlet.helpers.manual_episode import start_manual_episode, walk_to_affordances, walk_to_positions
-from tests.test_townlet.helpers.meter_variables import edit_meter_variable
+from tests.test_townlet.helpers.meter_variables import action_cost, edit_meter_variable, meter_columns, tick_drain
 from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored_parent, controlled_action_schedule
 
 # NOT `slow`-marked. The whole file runs in ~15s, and the marker (combined with
@@ -79,8 +79,9 @@ def _meter(env, name: str) -> int:
     Same rule as `_interact_idx`: the old form hardcoded `meters[0, 3]` for money
     and `meters[0, 0]` for energy, which is a name-branch wearing an integer.
     """
-    idx = env.meter_name_to_index.get(name)
-    assert idx is not None, f"meter '{name}' not in compiled vocabulary {list(env.meter_name_to_index)}"
+    columns = meter_columns(env)
+    idx = columns.get(name)
+    assert idx is not None, f"meter '{name}' not in compiled vocabulary {list(columns)}"
     return idx
 
 
@@ -120,14 +121,12 @@ def _decay_per_interacting_tick(env, meter: str) -> float:
     """Net decay on an interaction tick, including natural recovery.
 
     Read from the compiled pack rather than frozen as a literal. The fixture
-    below AUTHORS every affordance parameter it asserts on; the depletion rates
-    it does not author must come from the artifact, or a change to `bars.yaml`
-    turns these tests into an unexplained arithmetic mismatch.
+    below AUTHORS every affordance parameter it asserts on; the tick drain and the
+    INTERACT charge it does not author must come from the artifact (the level's
+    rules), or a change to them turns these tests into an unexplained arithmetic
+    mismatch.
     """
-    for bar in env.bars_config.meters:
-        if bar.name == meter:
-            return float(bar.depletion.passive) + float(bar.depletion.interact) - float(bar.recovery.natural)
-    raise AssertionError(f"meter '{meter}' not found in the compiled bars config")
+    return tick_drain(env.level, meter) + action_cost(env.level, meter, "interact_cost")
 
 
 def _apply_temporal_pack(data: dict) -> None:
@@ -136,18 +135,16 @@ def _apply_temporal_pack(data: dict) -> None:
         name = affordance["name"]
 
         if name == WRAPAROUND_AFFORDANCE:
-            affordance["opening_hours"] = {
-                "enabled": True,
-                "schedule": [{"start": WRAPAROUND_START, "end": WRAPAROUND_END}],
-            }
+            affordance["available_when"] = f"time_in_window(day_phase, {WRAPAROUND_START}, {WRAPAROUND_END}, 24)"
 
         elif name == REST_AFFORDANCE:
             affordance["interaction_type"] = "multi_tick"
             affordance["duration_ticks"] = REST_DURATION
-            affordance["costs"] = {}
-            affordance["costs_per_tick"] = {"money": REST_MONEY_PER_TICK}
+            # A per-tick price: a ``requires`` conjunct and a leading per_tick command.
+            affordance["requires"] = f"money >= {REST_MONEY_PER_TICK}"
             affordance["interactions"]["on_start"] = []
             affordance["interactions"]["per_tick"] = [
+                {"modify": "money", "value": f"money - {REST_MONEY_PER_TICK}"},
                 {"modify": "energy", "value": f"energy + {REST_ENERGY_PER_TICK}"},
             ]
             affordance["interactions"]["on_completion"] = [
@@ -158,8 +155,7 @@ def _apply_temporal_pack(data: dict) -> None:
         elif name == JOB_AFFORDANCE:
             affordance["interaction_type"] = "multi_tick"
             affordance["duration_ticks"] = JOB_DURATION
-            affordance["costs"] = {}
-            affordance["costs_per_tick"] = {}
+            affordance["requires"] = "true"
             affordance["interactions"]["on_start"] = []
             affordance["interactions"]["per_tick"] = [
                 {"modify": "money", "value": f"money + {JOB_PAY_PER_TICK}"},
@@ -344,7 +340,7 @@ class TestOperatingHours:
         assert "WORK" in env.affordance_slots, "WORK affordance not deployed in test config"
         walk_to_affordances(env, step, ("WORK",))
 
-        # 10am: WORK open (L3 declares opening_hours 9-17)
+        # 10am: WORK open (L3 declares its hours 9-17)
         _wait_until(env, step, 10)
         masks = env.get_action_masks()
         assert masks[0, _interact_idx(env)]  # INTERACT allowed
@@ -387,8 +383,8 @@ class TestOperatingHours:
     def test_24_hour_affordances(self, temporal_env):
         """Verify a 24-hour affordance (SLEEP) is available at every hour.
 
-        SLEEP declares `opening_hours.enabled: false`, which the engine treats as
-        always-open. That is asserted here rather than assumed: "no schedule" and
+        SLEEP declares `available_when: "true"`: it has no hours, so it is
+        always open. That is asserted here rather than assumed: "no schedule" and
         "always open" are the same config and opposite behaviours if read wrong.
         """
         env = temporal_env
@@ -482,7 +478,7 @@ class TestMultiTickInteractions:
         assert env.vfs_registry.agent_state()[0, money].item() - initial_money == pytest.approx(expected, abs=0.001)
 
     def test_money_charged_per_tick(self, multitick_env):
-        """`costs_per_tick` is charged every tick, not once at completion.
+        """A per-tick price is charged every tick, not once at completion.
 
         Deliberately stops SHORT of the duration: if the charge were taken on
         completion instead, the balance here would still be the opening one.

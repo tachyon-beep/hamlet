@@ -227,7 +227,7 @@ _DUELING = {
 )
 def test_brain_slots_preserve_seeded_parameters_and_q_values(case, encoder, memory, head):
     config = BrainConfig.model_validate(dict(description="Parity", encoder=encoder, memory=memory, head=head))
-    spec = make_spec(meters=0, affordances=0, items=0)
+    spec = make_spec(variables=0, affordances=0, items=0)
     obs = (
         make_obs(spec, 4, present={("self", 0)}, seed=11)
         if encoder["type"] == "token_set"

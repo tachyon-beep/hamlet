@@ -25,7 +25,7 @@ from townlet.config.drive_config import (
 from townlet.substrate.base import SpatialSubstrate
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.rewards import CompiledRewards, lower_drive, lower_rewards
-from townlet.universe.compilers.terminals import CompiledTerminals
+from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.vfs.namespace import Namespace
@@ -33,6 +33,7 @@ from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import FunctionFacts
+from townlet.world.expression.parser import ExpressionParser
 
 
 def step_term(term_id: str, value: str, when: str = "true") -> StepTerm:
@@ -45,6 +46,19 @@ def terminal_term(term_id: str, terminal: str, value: str, when: str = "true") -
 
 def potential_term(term_id: str, value: str) -> PotentialTerm:
     return PotentialTerm(kind="potential", id=term_id, value=value)
+
+
+def lethal_terminal(meter: str, low: float = 0.0) -> AuthoredTerminal:
+    """The terminal a pack authors to end a world at ``meter``'s low bound (``<meter>_lethal_min``)."""
+    return AuthoredTerminal(f"{meter}_lethal_min", "failure", ExpressionParser().parse(f"{meter} <= {low!r}"))
+
+
+def pay_every_terminal(drive: DriveConfig, terminals: CompiledTerminals, value: str = "0.0") -> DriveConfig:
+    """``drive`` with a ``value`` terminal term for each terminal it does not already pay, after its
+    own extrinsic terms: every authored terminal needs one, and a pack pays a lethal bound ``0.0``."""
+    paid = {term.terminal for term in [*drive.extrinsic, *drive.shaping] if isinstance(term, TerminalTerm)}
+    extra = [terminal_term(f"{entry.id}_pay", entry.id, value) for entry in terminals.entries if entry.id not in paid]
+    return drive.model_copy(update={"extrinsic": [*drive.extrinsic, *extra]}) if extra else drive
 
 
 def authored_drive(

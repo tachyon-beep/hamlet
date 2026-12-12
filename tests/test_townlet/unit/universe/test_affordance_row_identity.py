@@ -5,11 +5,16 @@ declared initial value. The owner lanes carry no slot index, so two rows equal i
 declared parameter (a uniform initial value, or equal mapped values) alias under a
 permutation-invariant encoder with nothing per slot:
 
-- ``token_set`` with ``slot_identity: none`` refuses them, with the brain-dependent way out;
+- ``token_set`` with ``slot_identity: none`` refuses them where their presence varies (this
+  pack's level is partially observed), with the brain-dependent way out;
 - rows that differ in a declared parameter (distinct initial values) compile under ``none``;
 - ``slot_identity: learned``, on a brain where it binds, compiles them and gives each row
   its own slot embedding, which a train step moves;
 - a flat MLP reads slots by position and compiles them unchanged.
+
+The pack's four meters are exposed agent variables too, and their rows lead the
+``variable_element`` type. Two of them (energy and money) are declared identical, so every
+pack here gives money a distinct initial value: the only twins left are the rows under test.
 """
 
 from __future__ import annotations
@@ -51,6 +56,10 @@ def _pack(tmp_path: Path, *, initial: Any, encoder: dict[str, Any]) -> Path:
         pack / "variables.yaml",
         lambda doc: next(d for d in doc["variables"]["declarations"] if d["id"] == "yield_amount").update(initial_value=initial),
     )
+    _edit(
+        pack / "variables.yaml",
+        lambda doc: next(d for d in doc["variables"]["declarations"] if d["id"] == "money").update(initial_value=0.7),
+    )
     _edit(pack / "brain.yaml", lambda doc: doc["brain"].update(encoder=encoder))
     return pack
 
@@ -69,6 +78,12 @@ def _compile(pack: Path) -> CompiledUniverse:
     return UniverseCompiler().compile(pack, primary_level=LEVEL, use_cache=False)
 
 
+def _yield_slots(level: Any) -> list[int]:
+    """The variable_element slots of yield_amount's rows, in affordance order (the meters' rows lead)."""
+    bindings = level.token_spec.get_type("variable_element").slot_bindings
+    return [binding.slot_index for binding in bindings if binding.filler_ref.startswith("yield_amount[")]
+
+
 def _refusal(pack: Path) -> str:
     with pytest.raises(CompilationError) as refused:
         _compile(pack)
@@ -83,8 +98,14 @@ def test_uniform_rows_refuse_under_none_on_linear_mean_naming_only_ways_out_that
     message = _refusal(_pack(tmp_path, initial=0.5, encoder=_set(_LINEAR, _MEAN, "none")))
     assert "[TOKEN-IDENTITY]" in message
     assert "Variable 'yield_amount' (the row of affordance 'SLEEP') and Variable 'yield_amount' (the row of affordance 'WORK')" in message
-    assert "Declare a real difference between the two." in message
-    assert "slot_identity: learned alone is refused on this brain" in message
+    # On this brain learned says which row is present, not which holds which value; it names both ways out.
+    assert (
+        "Declare `encoder.slot_identity: learned`, or give one of them a trait the other lacks. On this brain (a linear "
+        "row encoder under aggregator mean) either tells the agent which of the two is present, not which holds which "
+        "value; for that, also declare `row_encoder: {mode: "
+        "interaction_mlp, hidden_width: <n>}` or `aggregator: {type: attention, num_heads: <n>}`." in message
+    )
+    assert "Do not change a declared parameter to make them differ" in message
     assert "variables.yaml" in message
 
 
@@ -93,7 +114,11 @@ def test_equal_mapped_rows_refuse_under_none_and_name_learned_where_it_binds(tmp
     message = _refusal(_pack(tmp_path, initial=EQUAL_PAIR, encoder=_set(row_encoder, aggregator, "none")))
     assert "[TOKEN-IDENTITY]" in message
     assert "(the row of affordance 'SLEEP') and Variable 'yield_amount' (the row of affordance 'WORK')" in message
-    assert "or declare encoder.slot_identity: learned to give every static slot its own learned embedding" in message
+    assert (
+        "Either declare `encoder.slot_identity: learned`: each declaration then gets its own learned embedding, carried to "
+        "another pack wherever the declaration has the same id. Or give one of them a trait the other lacks, if they play "
+        "different roles." in message
+    )
 
 
 def test_rows_that_clip_to_one_declared_initial_are_one_identity(tmp_path: Path) -> None:
@@ -107,7 +132,7 @@ def test_distinct_rows_compile_under_none(tmp_path: Path, row_encoder, aggregato
     level = _compile(_pack(tmp_path, initial=DISTINCT, encoder=_set(row_encoder, aggregator, "none"))).get_level(LEVEL)
     element = level.token_spec.get_type("variable_element")
     initial = element.payload_features.index("declared_initial")
-    assert [round(context[initial], 6) for context in element.slot_context_payloads] == [0.2, 0.4, 0.6, 0.0]
+    assert [round(element.slot_context_payloads[slot][initial], 6) for slot in _yield_slots(level)] == [0.2, 0.4, 0.6, 0.0]
 
 
 def test_an_undeployed_row_is_padding_not_a_twin(tmp_path: Path) -> None:
@@ -117,7 +142,8 @@ def test_an_undeployed_row_is_padding_not_a_twin(tmp_path: Path) -> None:
 
 def test_a_flat_mlp_compiles_uniform_rows_unchanged(tmp_path: Path) -> None:
     level = _compile(_pack(tmp_path, initial=0.5, encoder=_FLAT)).get_level(LEVEL)
-    assert level.token_spec.census["variable_element"] == 4
+    assert len(_yield_slots(level)) == 4
+    assert level.token_spec.census["variable_element"] == 4 + 4  # the four meters' rows, then yield_amount's
 
 
 @pytest.mark.parametrize(("row_encoder", "aggregator"), [(_MLP, _MEAN), (_LINEAR, _ATTENTION)])
@@ -138,7 +164,7 @@ def test_uniform_rows_compile_under_learned_and_a_train_step_moves_their_slot_em
 
     assert net.encoder is not None and net.encoder.slot_embeddings is not None
     rows = net.encoder.slot_embeddings["variable_element"]
-    assert rows.shape[0] == 4
+    assert rows.shape[0] == level.token_spec.census["variable_element"] == 8
     before = rows.detach().clone()
     optimizer = torch.optim.Adam(net.parameters(), lr=1e-2)
     q_values = net(obs)
@@ -147,5 +173,5 @@ def test_uniform_rows_compile_under_learned_and_a_train_step_moves_their_slot_em
     loss.backward()
     optimizer.step()
     assert torch.isfinite(loss)
-    sleep = universe.metadata.affordance_id_to_index["SLEEP"]
+    sleep = _yield_slots(level)[universe.metadata.affordance_id_to_index["SLEEP"]]
     assert not torch.equal(rows[sleep], before[sleep]), "the present SLEEP row's slot embedding must train"

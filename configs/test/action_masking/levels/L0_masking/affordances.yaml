@@ -1,17 +1,15 @@
 affordances:
   version: '1.0'
+  traits: {}
   affordances:
   - name: Bed
     interaction_type: instant
-    costs:
-      energy: 0.0
-      money: 0.05
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "money >= 0.05"
     interactions:
       on_start:
+      - modify: money
+        value: money - 0.05
       - modify: energy
         value: energy + 0.5
       - modify: health
@@ -20,28 +18,20 @@ affordances:
       on_completion: []
   - name: Hospital
     interaction_type: instant
-    costs:
-      money: 0.15
     available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: false
+    requires: "money >= 0.15"
     interactions:
       on_start:
+      - modify: money
+        value: money - 0.15
       - modify: health
         value: health + 0.4
       per_tick: []
       on_completion: []
   - name: Job
     interaction_type: instant
-    costs: {}
-    available_when: "true"
+    available_when: "time_in_window(tick, 8, 18, 24)"
     requires: "true"
-    opening_hours:
-      enabled: true
-      schedule:
-      - start: 8
-        end: 18
     interactions:
       on_start:
       - modify: money
@@ -52,17 +42,12 @@ affordances:
       on_completion: []
   - name: Bar
     interaction_type: instant
-    costs:
-      money: 0.15
-    available_when: "true"
-    requires: "true"
-    opening_hours:
-      enabled: true
-      schedule:
-      - start: 18
-        end: 28
+    available_when: "time_in_window(tick, 18, 28, 24)"
+    requires: "money >= 0.15"
     interactions:
       on_start:
+      - modify: money
+        value: money - 0.15
       - modify: social
         value: social + 0.5
       - modify: mood
@@ -73,11 +58,8 @@ affordances:
       on_completion: []
   - name: Park
     interaction_type: instant
-    costs: {}
     available_when: "true"
     requires: "true"
-    opening_hours:
-      enabled: false
     interactions:
       on_start:
       - modify: social
@@ -88,4 +70,3 @@ affordances:
         value: mood + 0.05
       per_tick: []
       on_completion: []
-  modulations: []
