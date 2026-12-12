@@ -21,7 +21,9 @@ from townlet.world.expression.ast_nodes import (
 )
 from townlet.world.expression.functions import (
     FUNCTION_SPECS,
+    REQUIRES_AGENT_ROSTER,
     REQUIRES_POSITIONS,
+    SHAPE_AGENT_REDUCTION,
     SHAPE_AGENT_ROWS,
     SHAPE_DRAW,
     FunctionFacts,
@@ -97,10 +99,91 @@ def _checked_calls(ast: ASTNode, origin: Origin, text: str) -> list[FunctionCall
     return calls
 
 
+def reduction_calls(ast: ASTNode) -> list[FunctionCall]:
+    """Every agent-reduction call in ``ast`` (``SHAPE_AGENT_REDUCTION``), outermost first."""
+    found: list[FunctionCall] = []
+    pending: list[object] = [ast]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list | tuple):
+            pending.extend(reversed(node))
+            continue
+        if not isinstance(node, ASTNode):
+            continue
+        if isinstance(node, FunctionCall):
+            spec = FUNCTION_SPECS.get(node.function_name)
+            if spec is not None and spec.shape == SHAPE_AGENT_REDUCTION:
+                found.append(node)
+        pending.extend(getattr(node, ast_field.name) for ast_field in reversed(fields(node)))
+    return found
+
+
+def split_read_paths(ast: ASTNode) -> tuple[frozenset[str], frozenset[str]]:
+    """``(outside, inside)``: the paths read outside any reduction's argument, and those read inside one.
+
+    A path read on both sides is in both sets."""
+    inside: set[str] = set()
+    outside: set[str] = set()
+    pending: list[object] = [ast]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list | tuple):
+            pending.extend(node)
+            continue
+        if not isinstance(node, ASTNode):
+            continue
+        if isinstance(node, Variable):
+            outside.add(node.name)
+        elif isinstance(node, PathAccess):
+            outside.add(".".join(node.segments))
+        elif (
+            isinstance(node, FunctionCall)
+            and node.function_name in FUNCTION_SPECS
+            and (FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION)
+        ):
+            for argument in node.arguments:
+                inside.update(read_paths(argument))
+        else:
+            pending.extend(getattr(node, ast_field.name) for ast_field in fields(node))
+    return frozenset(outside), frozenset(inside)
+
+
+def stale_reduction_reads(ast: ASTNode, agent_expressions: frozenset[str]) -> list[str]:
+    """Why each read of an agent expression variable inside a reduction's argument is refused.
+
+    The global profile is evaluated before the agent profile, so the stored value of an agent
+    expression variable is the previous instant's: a reduction over it (a history read included)
+    would lag the agents it reduces. One rule, with no exception, for global expressions and rules.
+    """
+    found: list[str] = []
+    for call in reduction_calls(ast):
+        for path in sorted(frozenset().union(*(read_paths(argument) for argument in call.arguments))):
+            if path in agent_expressions:
+                message = (
+                    f"'{path}' is an agent expression variable. Global expressions are evaluated before agent expressions, "
+                    f"so {call.function_name}() over '{path}' would reduce last instant's value. Write the expression of "
+                    f"'{path}' inside the reduction."
+                )
+                if message not in found:
+                    found.append(message)
+    return found
+
+
 def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
     """Prove leading registry rows independently of the element type."""
     extra = "scalar"
     children: tuple[ASTNode, ...]
+    if isinstance(node, FunctionCall) and FUNCTION_SPECS[node.function_name].shape == SHAPE_AGENT_REDUCTION:
+        argument = node.arguments[0]
+        argument_rows = _rows(argument, symbols, draw_rows)
+        if argument_rows != "agent":
+            raise TypeCheckError(
+                f"calls {node.function_name}() on a value that is {argument_rows}-shaped, not agent-shaped: it reduces nothing "
+                "that varies per agent. "
+                f"A reduction's argument reads per-agent state (an agent variable, a position function); "
+                "a value with one row per world already is that world's value."
+            )
+        return "scalar"
     if isinstance(node, Constant):
         return "scalar"
     if isinstance(node, Variable):
@@ -129,6 +212,13 @@ def _rows(node: ASTNode, symbols: dict[str, Symbol], draw_rows: str) -> str:
     return next(iter(axes)) if axes else "scalar"
 
 
+def advice(missing: list[str] | tuple[str, ...]) -> str:
+    """Where to compute a value whose function the reading context does not carry."""
+    if REQUIRES_AGENT_ROSTER in missing:
+        return "Declare the quantity as a global expression variable and read it by name."
+    return "Declare the quantity as a global or agent expression variable and read it by name."
+
+
 _PARSER = ExpressionParser()
 
 
@@ -153,12 +243,21 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         raise ExpressionCheckError(origin, text, [("EXPRESSION-SYNTAX", f"does not parse: {exc}")], refused=frozenset()) from exc
 
     calls = _checked_calls(ast, origin, text)
-    symbols = namespace.entries(context)
+    # A reduction's argument reads this world's agents: it is checked against the context's
+    # reduction entries (its entries plus agent scope); every other read against its entries.
+    outside_entries = namespace.entries(context)
+    inside_context = namespace.reduction_context(context)
+    symbols = namespace.entries(inside_context)
     paths = read_paths(ast)
+    outside, inside = split_read_paths(ast)
     problems: list[tuple[str | None, str]] = []
-    refused = paths - symbols.keys()
-    for path in sorted(refused):
+    refused_outside = outside - outside_entries.keys()
+    refused_inside = inside - symbols.keys()
+    refused = refused_outside | refused_inside
+    for path in sorted(refused_outside):
         problems.append((None, f"is refused: {namespace.refusal(path, context)}"))
+    for path in sorted(refused_inside - refused_outside):
+        problems.append((None, f"is refused: {namespace.refusal(path, inside_context)}"))
     facts = namespace.function_facts
     if facts is not None and context.item is not None:
         facts = _with_item_bounds(facts, context.item.profiles)
@@ -180,13 +279,7 @@ def check_expr(text: str, origin: Origin, context: ReadContext, namespace: Names
         missing = [requirement for requirement in spec.requires if requirement not in context.carries]
         if missing:
             needs = " and ".join(missing)
-            problems.append(
-                (
-                    None,
-                    f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. "
-                    "Declare the quantity as a global or agent expression variable and read it by name.",
-                )
-            )
+            problems.append((None, f"calls '{spec.name}', which needs {needs}, which {context.label} does not carry. {advice(missing)}"))
         for rule in spec.literal_rules:
             problems.extend(rule(spec.name, tuple(call.arguments), facts, symbols))
 

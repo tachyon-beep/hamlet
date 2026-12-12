@@ -248,7 +248,9 @@ from townlet.world.expression.checked import Expr, Origin
 # compared on load.
 # 1.90 stores the `traits` mapping of the variables, effects and affordances declarations.
 # 1.91 stores each level's token traits (the traits each published token carries, per type).
-COMPILED_SCHEMA_VERSION = "1.91"
+# 1.92 adds the agent reductions: the global-expression and transition-rule read contexts carry the
+# agent-roster requirement, which a stored read context records.
+COMPILED_SCHEMA_VERSION = "1.92"
 
 _UNIVERSE_PRODUCT_FIELDS: tuple[str, ...] = (
     "compiled_schema_version",

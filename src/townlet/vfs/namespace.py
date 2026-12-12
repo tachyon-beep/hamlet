@@ -36,6 +36,7 @@ from townlet.world.expression.checked import MAX_EXPRESSION_DEPTH
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     REQUIRES_ACTIONS,
+    REQUIRES_AGENT_ROSTER,
     REQUIRES_HISTORY,
     REQUIRES_INTERACTIONS,
     REQUIRES_POSITIONS,
@@ -212,10 +213,12 @@ GLOBAL_EXPRESSION = ReadContext(
     item=None,
     engine={},
     locals={},
-    carries=_PROFILE_REQUIREMENTS,
+    carries=_PROFILE_REQUIREMENTS | {REQUIRES_AGENT_ROSTER},
     draw_rows="scalar",
     affordance_row=False,
 )
+"""A global expression: globals by bare name, and this world's agents only through a reduction
+(``sum_agents(energy)``), the one place outside a transition rule an author may reduce."""
 AGENT_EXPRESSION = ReadContext(
     label="an agent variable expression",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -250,11 +253,14 @@ TRANSITION_WRITE = ReadContext(
 no history and are handed no positions: a position read belongs in an expression variable the
 write reads by name."""
 TRANSITION_RULE = replace(
-    TRANSITION_WRITE, label="a transition rule", carries=TRANSITION_WRITE.carries | {REQUIRES_INTERACTIONS, REQUIRES_ACTIONS}
+    TRANSITION_WRITE,
+    label="a transition rule",
+    carries=TRANSITION_WRITE.carries | {REQUIRES_INTERACTIONS, REQUIRES_ACTIONS, REQUIRES_AGENT_ROSTER},
 )
 """A transition rule: what an action write reads, plus this step's actions and interactions
 (``acted``, ``interacted``, ``completed``). A rule before the interaction phase reads no
-interaction of this step yet."""
+interaction of this step yet. A rule may reduce over this world's agents (``sum_agents``); the
+compiler admits that only where the rule's target is global or affordance scope."""
 SPAWN_PREDICATE = ReadContext(
     label="an item spawn predicate",
     variable_scopes=frozenset({VariableScope.GLOBAL, VariableScope.AGENT}),
@@ -454,6 +460,20 @@ class Namespace:
             found.update({symbol.spelling: symbol for symbol in self.item_state(context.item).values()})
         return found
 
+    @staticmethod
+    def reduction_context(context: ReadContext) -> ReadContext:
+        """What a reduction's argument reads in ``context``: its reads plus this world's agent-scope variables."""
+        if VariableScope.AGENT in context.variable_scopes:
+            return context
+        return replace(context, variable_scopes=context.variable_scopes | {VariableScope.AGENT})
+
+    def reduction_entries(self, context: ReadContext) -> dict[str, Symbol]:
+        """Every spelling a reduction's argument reads in ``context`` (``entries`` plus agent scope).
+
+        The profile evaluator binds these for a global profile, so a reduction's argument meets its
+        agents' values; for a transition rule (which reads agent scope) it equals ``entries``."""
+        return self.entries(self.reduction_context(context))
+
     def schema(self, context: ReadContext) -> dict[str, str]:
         """The type checker's schema: spelling -> expression type."""
         return {spelling: symbol.type for spelling, symbol in self.entries(context).items()}
@@ -489,17 +509,6 @@ class Namespace:
         if path in self.entries(context):
             return None
         return self._refusal(path, context)
-
-    def refusals(self, ast: ASTNode, context: ReadContext) -> list[str]:
-        """Every refused read in ``ast``, plus a call to a function whose context ``context`` does not carry."""
-        found = [message for path in sorted(read_paths(ast)) if (message := self.refusal(path, context)) is not None]
-        call = unserved_requirement(ast, context.carries)
-        if call is not None:
-            found.append(
-                f"it calls {call}, which {context.label} does not carry. "
-                "Declare the quantity as a global or agent expression variable and read it by name."
-            )
-        return found
 
     def _refusal(self, path: str, context: ReadContext) -> str:
         entries = self.entries(context)
@@ -560,7 +569,8 @@ class Namespace:
             return f"which the bound item's profile ({bound}) does not declare (declared by item profile(s) {declared})."
         assert symbol.scope is not None
         if context is GLOBAL_EXPRESSION and symbol.scope == VariableScope.AGENT:
-            return "declared scope 'agent'; a global expression cannot widen to per-agent state."
+            reduce = reduction_suggestion(symbol.name, symbol.type)
+            return f"declared scope 'agent'; a global expression cannot widen to per-agent state.{reduce}"
         readable = ", ".join(sorted(scope.value for scope in context.variable_scopes))
         refused = f"declared scope '{symbol.scope.value}', which {context.label} cannot read (it reads {readable} variables)."
         if symbol.scope == VariableScope.AFFORDANCE:
@@ -600,6 +610,17 @@ class Namespace:
         if in_context:
             return in_context[0]
         return candidates[0] if candidates else None
+
+
+def reduction_suggestion(text: str, value_type: str) -> str:
+    """The reductions that make an agent-shaped ``text`` one value per world, chosen by its type, never its name."""
+    if value_type in {"int", "float"}:
+        return (
+            f" Reduce it over this world's agents: sum_agents({text}), min_agents({text}), max_agents({text}) " f"or mean_agents({text})."
+        )
+    if value_type == "bool":
+        return f" Reduce it over this world's agents: any_agents({text}) or all_agents({text})."
+    return ""
 
 
 def _legacy_root(path: str) -> tuple[str, str] | None:

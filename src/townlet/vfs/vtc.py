@@ -25,6 +25,7 @@ from townlet.vfs.namespace import (
     bind_reads,
     expression_sources,
     inline_expression_reads,
+    reduction_suggestion,
 )
 from townlet.vfs.profiles import CompiledGlobalProfile
 from townlet.vfs.random_draws import DrawInstant
@@ -39,7 +40,7 @@ from townlet.vfs.storage_dtype import (
 from townlet.vfs.transition_graph import INTERACTION_PHASE, TransitionPhaseGraph
 from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
-from townlet.world.expression.checked import Expr, Origin, check_expr
+from townlet.world.expression.checked import Expr, Origin, check_expr, reduction_calls
 from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
 from townlet.world.expression.domain import require_written_in_domain
 from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator
@@ -534,10 +535,78 @@ def _write_shape_refusal(
         shape = expr.rows
         if shape in admitted:
             continue
+        reduce = ""
+        # A reduction is not the fix where the target has row axes and the value reads step state.
+        if shape == "agent" and "scalar" in admitted and not (target_scope in _ROW_AXIS_SCOPES and _step_state_calls(expr.ast)):
+            reduce = reduction_suggestion(text, expr.type)
         return (
             f"{prefix} {kind} '{text}' is {shape}-shaped, but its target '{target_id}' has declared scope "
-            f"'{target_scope.value}', which admits {' or '.join(sorted(admitted))}-shaped values."
+            f"'{target_scope.value}', which admits {' or '.join(sorted(admitted))}-shaped values.{reduce}"
         )
+    return None
+
+
+#: The target scopes whose rule frame has row axes (``Frame(worlds, (affordances,))``). A rule on
+#: one of them runs without this step's interactions and actions, which are one value per world.
+_ROW_AXIS_SCOPES = frozenset({VariableScope.AFFORDANCE})
+#: What only a per-world rule frame (a global or agent target) is served.
+_STEP_STATE = {REQUIRES_INTERACTIONS: "this step's interactions", REQUIRES_ACTIONS: "this step's actions"}
+
+
+def _step_state_calls(ast: ASTNode | None) -> tuple[tuple[str, str], ...]:
+    """The calls in ``ast`` to a function that reads this step's interactions or actions, with what each reads."""
+    if ast is None:
+        return ()
+    found = []
+    for name in _runtime_state_calls(ast):
+        for requirement, what in _STEP_STATE.items():
+            if requirement in FUNCTION_SPECS[name].requires:
+                found.append((name, what))
+    return tuple(found)
+
+
+def _row_axis_step_state_refusal(
+    *, asts: Sequence[tuple[str, ASTNode | None, str]], target_id: str, target_scope: VariableScope, prefix: str
+) -> str | None:
+    """Why a rule on a target with row axes may not read this step's interactions or actions, or None.
+
+    Both are one value per world, served only to a per-world rule frame: a global-target or an
+    agent-target rule. Checked on the call, not on the value's shape, so a reduction over them
+    (one row per world, which an affordance target admits) is refused too."""
+    if target_scope not in _ROW_AXIS_SCOPES:
+        return None
+    for kind, ast, text in asts:
+        calls = _step_state_calls(ast)
+        if calls:
+            name, what = calls[0]
+            return (
+                f"{prefix} {kind} '{text}' calls {name}(), which reads {what}, but its target '{target_id}' has "
+                f"declared scope '{target_scope.value}'. {what[0].upper()}{what[1:]} are served only to global-target "
+                f"and agent-target rules: write the value to a global target and read that by name."
+            )
+    return None
+
+
+def _agent_target_reduction_refusal(
+    *, asts: Sequence[tuple[str, Expr, str]], target_id: str, target_scope: VariableScope, prefix: str
+) -> str | None:
+    """Why a rule on an agent target may not reduce over agents, or None.
+
+    An agent row already reads its own agent's value, so a reduction there would be a second
+    spelling of its argument today, and a team value on every agent's row later: that belongs in
+    a global, written by a global-target rule or a global expression variable."""
+    if target_scope != VariableScope.AGENT:
+        return None
+    for kind, expr, text in asts:
+        calls = reduction_calls(expr.ast)
+        if calls:
+            name = calls[0].function_name
+            return (
+                f"{prefix} {kind} '{text}' calls {name}(), a reduction over this world's agents, but its target "
+                f"'{target_id}' has declared scope '{target_scope.value}': an agent row reads its own agent's value. "
+                f"Write the reduction to a global or affordance target (or a global expression variable) and read "
+                "that by name, or write the argument itself."
+            )
     return None
 
 
@@ -1742,8 +1811,9 @@ class VTCTransitionRuleProgram:
             frame = Frame(row_shape[0], row_shape[1:])
             if frame not in evaluators:
                 reads = bind_reads(frame, self.symbols, context_vfs)
-                # The interaction functions are per world: the compiler refuses them on a
-                # target with row axes, so only a per-world frame is handed the slots.
+                # Interactions and actions are per world: the compiler refuses a call that reads
+                # them on a target with row axes (`_row_axis_step_state_refusal`), so only a
+                # per-world frame is handed the slots.
                 frame_interactions = interactions
                 if frame.rows:
                     frame_interactions = None
@@ -1791,7 +1861,7 @@ class VTCTransitionRuleProgram:
     @staticmethod
     def _target_row_shape(rule: CompiledVTCTransitionRule, target: torch.Tensor) -> tuple[int, ...]:
         """The leading registry axes of the target's rows: ``[worlds]``, or ``[worlds, affordances]``."""
-        if rule.target_scope == VariableScope.AFFORDANCE:
+        if rule.target_scope in _ROW_AXIS_SCOPES:
             return tuple(int(axis) for axis in target.shape[:2])
         return (int(target.shape[0]),)
 
@@ -2117,6 +2187,27 @@ def lower_vtc_transition_rules(
             )
             if early_refusal is not None:
                 refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="phase", message=early_refusal))
+                continue
+            step_state_refusal = _row_axis_step_state_refusal(
+                asts=[("expression", expression_ast, write["expression"]), ("condition", condition_ast, condition or "")],
+                target_id=write["variable_id"],
+                target_scope=target.scope,
+                prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
+            )
+            if step_state_refusal is not None:
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=step_state_refusal))
+                continue
+            reduction_refusal = _agent_target_reduction_refusal(
+                asts=[
+                    ("expression", expression_expr, write["expression"]),
+                    *(("condition", predicate, condition or "") for predicate in predicates),
+                ],
+                target_id=write["variable_id"],
+                target_scope=target.scope,
+                prefix=f"Transition rule '{rule['rule_id']}' write '{write['telemetry_label']}'",
+            )
+            if reduction_refusal is not None:
+                refusals.append(VTCWriteRefusal(origin_key=f"{scope_key}:{rule['rule_id']}", kind="type", message=reduction_refusal))
                 continue
             admitted_shapes = _RULE_ADMITTED_SHAPES[target.scope]
             shape_refusal = _write_shape_refusal(

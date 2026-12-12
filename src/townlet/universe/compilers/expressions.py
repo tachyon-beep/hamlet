@@ -35,7 +35,7 @@ from townlet.vfs.namespace import (
     profile_read_context,
 )
 from townlet.vfs.schema import VariableScope
-from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr
+from townlet.world.expression.checked import Expr, ExpressionCheckError, Origin, check_expr, stale_reduction_reads
 from townlet.world.expression.functions import FunctionFacts
 
 
@@ -102,6 +102,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
     errors = CompilationErrorCollector(stage="Expression resolution")
     roster = raw.variables.declarations
     registry = _registry_roster(raw)
+    agent_expressions = frozenset(v.id for v in roster if v.scope == VariableScope.AGENT and v.expression is not None)
     facts = _function_facts(raw)
     pack_namespace = _namespace(raw, primary_level, facts)
     sites: dict[str, Expr] = {}
@@ -159,6 +160,9 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None, primar
                 errors.add(message, code=code, location=location)
             elif code == ErrorCode.TERMINAL_PREDICATE and not expr.reads:
                 errors.add(f"{key}: a terminal predicate must read state.", code=code, location=location)
+            elif context in (GLOBAL_EXPRESSION, TRANSITION_RULE) and (stale := stale_reduction_reads(expr.ast, agent_expressions)):
+                for message in stale:
+                    errors.add(f"{owner}: {message}" if owner is not None else f"{key}: {message}", code=code, location=location)
             else:
                 into[key] = expr
         return frozenset()

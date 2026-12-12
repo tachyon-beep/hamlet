@@ -457,15 +457,15 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-65 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+71 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
 its context even with literal arguments. The **Needs** column is the context a call needs; a consumer admits a
 call by it alone (every function whose needs the consumer's runtime does not carry refuses at compile, naming
 the consumer), and the VFS shape proof derives a call's row axis from the registry's shape rule, never from a
-hand-kept list: a position function is one row per agent, a draw is one per row of its context, every other
-function joins its arguments' axes.
+hand-kept list: a position function is one row per agent, a draw is one per row of its context, an agent
+reduction is one row per world from a per-agent argument, every other function joins its arguments' axes.
 
 ### Math
 
@@ -511,6 +511,19 @@ Reduced across the *arguments*, never across agents: `mean(energy, health)` is e
 | `product(a, b, ...)` | float | Product of the arguments. | — |
 | `sum(a, b, ...)` | float | Sum of the arguments. | — |
 | `variance(a, b, ...)` | float | Population variance of the arguments. | — |
+
+### Agent reductions
+
+One value per world from one value per agent: the argument is any per-agent scalar expression (an agent variable, a position function, arithmetic over them, a history operator over a stored agent variable), and the result is the world's. The agents are the world's agent roster, which is one agent per world today, so each reduction's value is that agent's (`mean_agents` as float). A reduction is written in a global expression variable or in a transition rule whose target is global or affordance scope; every other context refuses it, naming the global expression variable to declare instead. A global expression variable that reduces is always stored, never inlined into a consumer. The argument may not draw, read item state or an affordance-scope variable, be a world value (`sum_agents(3)`, a global, another reduction), or read an agent expression variable (global expressions are evaluated first, so it would be last instant's): write that expression inside the reduction. `sum_agents`, `min_agents` and `max_agents` keep the argument's type; a bool is counted with `sum_agents(where(p, 1, 0))`. See [variables.md](variables.md#agent-reductions).
+
+| Function | Returns | What it computes | Needs |
+|---|---|---|---|
+| `all_agents(x)` | bool | True where a per-agent condition holds for every one of the world's agents. | this world's agent roster on the context |
+| `any_agents(x)` | bool | True where a per-agent condition holds for at least one of the world's agents. | this world's agent roster on the context |
+| `max_agents(x)` | the argument's type | Largest value of a per-agent number over the world's agents. | this world's agent roster on the context |
+| `mean_agents(x)` | float | Mean of a per-agent number over the world's agents (an int argument: its int sum, cast once, then divided). | this world's agent roster on the context |
+| `min_agents(x)` | the argument's type | Smallest value of a per-agent number over the world's agents. | this world's agent roster on the context |
+| `sum_agents(x)` | the argument's type | Sum of a per-agent number over the world's agents; an int sum that leaves the int range has no value. | this world's agent roster on the context |
 
 ### Logic and masks
 
