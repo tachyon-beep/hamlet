@@ -35,6 +35,19 @@ FAMILY_NOTES: dict[str, str] = {
         "`bounds`, of any scope, or `item.<name>` where every profile the bound item can have bounds `<name>`."
     ),
     "Statistics": "Reduced across the *arguments*, never across agents: `mean(energy, health)` is each agent's own mean.",
+    "Agent reductions": (
+        "One value per world from one value per agent: the argument is any per-agent scalar expression (an agent "
+        "variable, a position function, arithmetic over them, a history operator over a stored agent variable), and the "
+        "result is the world's. The agents are the world's agent roster, which is one agent per world today, so each "
+        "reduction's value is that agent's (`mean_agents` as float). A reduction is written in a global expression "
+        "variable or in a transition rule whose target is global or affordance scope; every other context refuses it, "
+        "naming the global expression variable to declare instead. A global expression variable that reduces is always "
+        "stored, never inlined into a consumer. The argument may not draw, read item state or an affordance-scope "
+        "variable, be a world value (`sum_agents(3)`, a global, another reduction), or read an agent expression "
+        "variable (global expressions are evaluated first, so it would be last instant's): write that expression inside "
+        "the reduction. `sum_agents`, `min_agents` and `max_agents` keep the argument's type; a bool is counted with "
+        "`sum_agents(where(p, 1, 0))`. See [variables.md](variables.md#agent-reductions)."
+    ),
     "Logic and masks": "Boolean combination and masked selection; `gather`/`scatter` index rows of a per-agent value.",
     "Sampling": (
         "`uniform` and `normal_dist` draw once per element of the context they run in, every element its own world's "
@@ -119,8 +132,8 @@ def render_table(specs: dict[str, FunctionSpec]) -> str:
         "its context even with literal arguments. The **Needs** column is the context a call needs; a consumer admits a",
         "call by it alone (every function whose needs the consumer's runtime does not carry refuses at compile, naming",
         "the consumer), and the VFS shape proof derives a call's row axis from the registry's shape rule, never from a",
-        "hand-kept list: a position function is one row per agent, a draw is one per row of its context, every other",
-        "function joins its arguments' axes.",
+        "hand-kept list: a position function is one row per agent, a draw is one per row of its context, an agent",
+        "reduction is one row per world from a per-agent argument, every other function joins its arguments' axes.",
         "",
     ]
     for family in FAMILY_ORDER:

@@ -159,7 +159,9 @@ class VFSEvaluator:
                 "without the instant's draws"
             )
 
-        symbols = namespace.entries(read_context)
+        # A global profile reads this world's agents through its reductions' arguments, so the
+        # reduction entries (the context's entries plus agent scope) are bound.
+        symbols = namespace.reduction_entries(read_context)
         reads = bind_reads(frame, symbols, vfs_state)
         context = ExecutionContext(
             frame,

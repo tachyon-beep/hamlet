@@ -354,7 +354,12 @@ def test_interaction_functions_refuse_on_an_affordance_scope_rule_target(tmp_pat
     pack = _copy(tmp_path, COLOCATED, "rows")
     _declare(pack, _variable("rows", "affordance", {"PREMIUM": 0.0, "BASIC": 0.0}))
     _rules(pack, _rule("rows", "after_effects", "rows", 'where(interacted("BASIC"), 1.0, 0.0)'))
-    with pytest.raises(CompilationError, match="agent-shaped, but its target 'rows' has declared scope 'affordance'"):
+    # Refused by the call's requirement (this step's interactions reach only a per-world rule frame),
+    # before the value's shape is checked, so a reduction over it cannot slip past.
+    with pytest.raises(
+        CompilationError,
+        match=r"calls interacted\(\), which reads this step's interactions, but its target 'rows' has declared scope 'affordance'",
+    ):
         _compile(pack)
 
 

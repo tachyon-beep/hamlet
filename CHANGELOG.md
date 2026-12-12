@@ -22,7 +22,8 @@ Pre-release, version 0.2.0.
 - Whether a token-set brain can tell two tokens apart is decided per level at compile. A
   feedforward brain that binds tokens refuses two declarations identical in every declared
   parameter and trait under `slot_identity: none`; a recurrent one compiles them, stamped
-  `history_only`; a linear row encoder under mean pooling is stamped `sums_only`. The stamps are
+  `history_only`; a linear row encoder under mean pooling is stamped `sums_only` wherever a token
+  type has two or more slots, and still refuses twins whose presence varies. The stamps are
   written to every run record a comparison reads. `slot_identity: learned` gives each declaration
   its own embedding, keyed by its id, and effects their own table. Designers may name shared roles
   as `traits` at the root of variables, effects and affordances. Transfer carries learned identity
@@ -55,6 +56,12 @@ Pre-release, version 0.2.0.
 - The drive's `composition` block (normalize and clip) is removed; no shipped pack used it. The
   reward ledger's composition component remains and carries only the float32 rounding of the
   delivered reward.
+- Agent reductions: `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and
+  `all_agents` give a world value computed from its agents' variables, in a global expression
+  variable or a transition rule with a global or affordance target. Membership is the world's agent
+  roster (one agent per world today). A global containing a reduction is always stored, never
+  inlined. A rule with an affordance target refuses `completed()`, `interacted()`, `acted()` and
+  `acted_movement()`, which are served only to rules on global and agent targets.
 - New expression functions: `completed("NAME")` and `interacted("NAME")` read this step's
   interactions per world, and `fraction(x)` normalises a bounded variable by its declared bounds.
   `distance_to_affordance`, `in_range` and `direction_to_affordance` measure with the substrate's

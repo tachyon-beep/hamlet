@@ -111,7 +111,8 @@ entry remains a valid schema group for item types with no state variables.
   agent scalar/bool expressions produce an agent batch. An agent expression may read
   any global variable by bare name; the global profile evaluates before the agent profile
   each tick, so an agent expression sees this tick's global value. A global expression may
-  not read agent state (scope widening); it refuses at compile. A variable id must be an
+  not read agent state (scope widening); it refuses at compile, except inside an
+  [agent reduction](#agent-reductions) (`sum_agents(energy)`). A variable id must be an
   expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not an expression keyword such as `true`,
   `false`, `and`), may not take a reserved engine name (`tick`, `agent_id`, `self`, `target`,
   `intensity`, `elapsed_ticks`, `duration_remaining`). An expression variable is scalar or bool: a vector/tensor
@@ -121,7 +122,8 @@ entry remains a valid schema group for item types with no state variables.
   position function (`distance_to_affordance`, `in_range`) is one row per agent and so
   belongs to an `agent` variable (live from the first observation, since `reset()` lays
   out affordances and positions before the instant-0 evaluation); a draw (`uniform`,
-  `normal_dist`) is one per row ([random draws](#random-draws)); every other function
+  `normal_dist`) is one per row ([random draws](#random-draws)); an agent reduction
+  (`sum_agents`) is one row per world from a per-agent argument; every other function
   joins its arguments' axes. A constant belongs in initialization.
 - **Exposure:** an empty list means hidden. Exposed variables require a supported bounded
   `normalization`; normalization on a hidden variable is refused. Exposure does not confer
@@ -156,7 +158,8 @@ world. So there is no scope relating two agents: `pair` and `message` (and the
 one-agent world a pair has no partner and a message no addressee. `global` is world state,
 one value per world (VFS WP13). The world axis is engine-internal: an author declares
 `scope: global` and reads it as one scalar (or one declared payload) in their world, and the
-expression shape proof still treats it so: a global expression may not read agent state, and
+expression shape proof still treats it so: a global expression reads agent state only inside an
+[agent reduction](#agent-reductions), and
 an action write may not target a global. At runtime every reader and writer addresses its own
 world's row:
 
@@ -506,7 +509,8 @@ the function registry (every function whose `requires` names temporal history).
   as its own (bool) variable and apply the operator to it. Depths and windows are integer
   literals in 1..256 and `ema`'s alpha a literal in `(0, 1]`; anything else refuses at
   compile (`VFS-PROFILE-COMPILE`). The result has the argument's shape and type rules, so a
-  global expression still cannot read an agent variable, even through `lag`.
+  global expression still cannot read an agent variable through `lag` outside an
+  [agent reduction](#agent-reductions) (`sum_agents(lag(energy, 1))` is admitted).
 - **One sample per instant.** After every expression of an instant has evaluated (reset's
   instant 0, then once per step), the engine records the committed value of each value
   some operator reads. `lag(x, n)` at instant t is x at instant t − n. Every other operator
@@ -555,6 +559,60 @@ the function registry (every function whose `requires` names temporal history).
 - **Identity.** The compiled artifact carries `vfs_history_spec`, the history depth of every
   value read; it is derived from the expressions, whose canonical form (operator, literal
   depths, windows and alphas) is part of `vfs_hash`, so changing a `lag` depth refuses resume.
+
+## Agent reductions
+
+An agent reduction turns one value per agent into one value per world: `sum_agents(x)`,
+`min_agents(x)`, `max_agents(x)`, `mean_agents(x)`, `any_agents(p)` and `all_agents(p)`
+([function reference](expressions.md#agent-reductions)). The agents are the world's agent
+roster. Today a world has exactly one agent, so each reduction's value is that agent's value
+(`mean_agents` as a float); the set is never empty.
+
+- **Where.** A reduction is written in a global expression variable, or in a transition rule
+  whose target is `global` or `affordance` scope. Everywhere else (an agent expression, an
+  action write, a rule on an agent target, a terminal, an action's `when`, a drive term, the
+  intrinsic weight or a potential, a spawn predicate, an affordance's `available_when`,
+  `requires` or commands, an item interaction, an effect) refuses it at compile: those
+  contexts already read this world's agent, so declare the reduction as a global expression
+  variable and read it by name. A rule on an `affordance` target may not call `completed()`,
+  `interacted()` or `acted()`, inside a reduction or not: this step's interactions and actions
+  are served only to rules on `global` and `agent` targets.
+- **The argument.** Any scalar or bool expression that varies per agent: an agent variable,
+  a position function, arithmetic over them, a history operator over a stored agent
+  variable. `max_agents(energy - mean_agents(energy))`,
+  `min_agents(distance_to_affordance("EAT"))` and `any_agents(energy < 0.2 and money < 5.0)`
+  compile. A world value (`sum_agents(3)`, a global, another reduction), item state, an
+  affordance-scope variable, a vector, a draw and `agent_id` (today the world's index in the
+  batch, not an agent's id within the world) refuse. `sum_agents`, `min_agents` and
+  `max_agents` keep the argument's type; `mean_agents` is float; `any_agents` and
+  `all_agents` take a bool. A bool is counted with `sum_agents(where(p, 1, 0))`. The result
+  declares no bounds; for a scaled value write `mean_agents(fraction(energy))`.
+- **Never inlined.** A global expression variable that contains a reduction is always
+  evaluated by the profile and stored. A transition rule, a command pipeline or a spawn
+  predicate that reads it reads that stored value, so it must have `lifetime: episode`; a
+  `tick`-lifetime one refuses at the consumer, naming the fix. A rule that needs this
+  instant's value writes the reduction itself.
+- **The precondition.** A reduction's argument may not read an agent expression variable,
+  even under `lag`. Global expressions are evaluated before agent expressions, so the stored
+  value would be the previous instant's; write that expression inside the reduction instead.
+  An agent expression that calls `completed()`, `interacted()` or a draw therefore cannot be
+  reduced in a global expression: a team count of interactions is a global-target rule
+  writing a stored global, which a drive then reads.
+
+```yaml
+# doc-guard: skip
+- id: lowest_energy
+  scope: global
+  type: scalar
+  lifetime: episode
+  semantic_type: custom
+  readable_by: [engine, agent]
+  writable_by: [engine]
+  exposed_to: []
+  initial_value: 0.0
+  bounds: null
+  expression: min_agents(fraction(energy))
+```
 
 ## Traits
 

@@ -80,6 +80,13 @@ CASES: dict[str, str] = {
     "argmin": "argmin(f, g)",
     "argmax": "argmax(f, 0.5)",
     "count_where": "count_where(b, true)",
+    # Agent reductions (one agent per world: each world's value is its agent's)
+    "sum_agents": "sum_agents(f)",
+    "min_agents": "min_agents(f - 0.5)",
+    "max_agents": "max_agents(i)",
+    "mean_agents": "mean_agents(i)",
+    "any_agents": "any_agents(b)",
+    "all_agents": "all_agents(f > 0.2)",
     # Logic and masks
     "all": "all(b, b)",
     "any": "any(b, true)",
@@ -138,6 +145,9 @@ MIXED_CASES: dict[str, str] = {
     "sign": "sign(i - 2)",
     "min_all": "min_all(i, f)",
     "max_all": "max_all(i, 0.5)",
+    "sum_agents": "sum_agents(i)",
+    "min_agents": "min_agents(i)",
+    "max_agents": "max_agents(f)",
     "where": "where(b, i, 0.5)",
     "masked_add": "masked_add(i, 0.5, b)",
     "masked_set": "masked_set(i, 0.5, b)",

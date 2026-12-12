@@ -33,6 +33,7 @@ import math
 import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from dataclasses import fields as dataclass_fields
 from functools import reduce
 from typing import TYPE_CHECKING, Any, cast
 
@@ -57,9 +58,11 @@ FAMILY_SAMPLING = "Sampling"
 FAMILY_TEMPORAL = "Temporal"
 FAMILY_SPATIAL = "Spatial"
 FAMILY_AFFORDANCE = "Affordance"
+FAMILY_AGENTS = "Agent reductions"
 FAMILY_ORDER: tuple[str, ...] = (
     FAMILY_MATH,
     FAMILY_STATISTICS,
+    FAMILY_AGENTS,
     FAMILY_LOGIC,
     FAMILY_SAMPLING,
     FAMILY_TEMPORAL,
@@ -73,8 +76,21 @@ REQUIRES_RANDOM = "a random stream on the context"
 REQUIRES_INTERACTIONS = "this step's interactions on the context"
 REQUIRES_VARIABLE_BOUNDS = "the declared variable bounds on the context"
 REQUIRES_ACTIONS = "this step's actions on the context"
+REQUIRES_AGENT_ROSTER = "this world's agent roster on the context"
+"""What an agent reduction needs. Every runtime context serves it (the roster is the frame's
+agent rows), so it is never checked at run time: it decides where an author may write a
+reduction (a read context that carries it), and it makes a global expression that reduces
+stored, never inlined into a consumer (``townlet.vfs.namespace.expression_sources``)."""
 EVERY_REQUIREMENT = frozenset(
-    {REQUIRES_HISTORY, REQUIRES_POSITIONS, REQUIRES_RANDOM, REQUIRES_INTERACTIONS, REQUIRES_VARIABLE_BOUNDS, REQUIRES_ACTIONS}
+    {
+        REQUIRES_HISTORY,
+        REQUIRES_POSITIONS,
+        REQUIRES_RANDOM,
+        REQUIRES_INTERACTIONS,
+        REQUIRES_VARIABLE_BOUNDS,
+        REQUIRES_ACTIONS,
+        REQUIRES_AGENT_ROSTER,
+    }
 )
 """Every context requirement a function can declare."""
 
@@ -91,7 +107,10 @@ SHAPE_DRAW = "draw"
 context the call runs in (per world in a global expression or on a global target, per
 agent in an agent expression, an action write or on an agent target), so a literal-only
 call still draws once per row, never once for the whole batch."""
-SHAPES = frozenset({SHAPE_POINTWISE, SHAPE_AGENT_ROWS, SHAPE_DRAW})
+SHAPE_AGENT_REDUCTION = "agent reduction"
+"""One value per world from one value per agent: the argument's rows must be ``agent`` and the
+result's rows are ``scalar``. The agent reductions (``sum_agents`` and its family)."""
+SHAPES = frozenset({SHAPE_POINTWISE, SHAPE_AGENT_ROWS, SHAPE_DRAW, SHAPE_AGENT_REDUCTION})
 
 
 @dataclass(frozen=True)
@@ -1499,6 +1518,126 @@ def _eval_fraction(operands: list[Typed], context: ExecutionContext, arg_nodes: 
     return (cast(torch.Tensor, operands[0].value) - low) / (high - low)
 
 
+# --- Agent reductions -----------------------------------------------------------------------
+
+
+def _per_world_free_argument(
+    name: str, args: tuple[ASTNode, ...], facts: FunctionFacts | None, symbols: Mapping[str, Symbol]
+) -> list[tuple[str | None, str]]:
+    """Refuse a draw or ``agent_id`` anywhere in a reduction's argument. Each is one value per world
+    that coincides with one per agent while a world has one agent, and would diverge when it has more."""
+    from townlet.world.expression.ast_nodes import FunctionCall
+    from townlet.world.expression.references import ENGINE_AGENT_ID
+
+    pending: list[Any] = list(args)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, FunctionCall):
+            spec = FUNCTION_SPECS.get(node.function_name)
+            if spec is not None and spec.shape == SHAPE_DRAW:
+                return [
+                    (
+                        None,
+                        f"calls {name}() over a draw ({node.function_name}): a reduction's argument may not draw, because "
+                        "a draw per world and a draw per agent are not the same value once a world has several agents. "
+                        "Draw in a global expression variable and read it outside the reduction.",
+                    )
+                ]
+        if isinstance(node, Variable) and node.name == ENGINE_AGENT_ID:
+            return [
+                (
+                    None,
+                    f"calls {name}() over '{ENGINE_AGENT_ID}': a reduction's argument may not read it, because today it is "
+                    "the world's index in the batch, not an agent's id within the world, and the two differ once a world "
+                    "has several agents.",
+                )
+            ]
+        if isinstance(node, ASTNode):
+            pending.extend(getattr(node, ast_field.name) for ast_field in dataclass_fields(node))
+        elif isinstance(node, list | tuple):
+            pending.extend(node)
+    return []
+
+
+def _ensure_numeric_reduction(name: str, args: list[str]) -> None:
+    _ensure_arg_count(name, args, 1, 1)
+    if args[0] == "bool":
+        raise ValueError(
+            f"Function '{name}' reduces one number per agent, but its argument is bool. "
+            f"Count the agents where it holds with {name}(where(p, 1, 0))."
+        )
+    if args[0] not in Numeric:
+        raise ValueError(f"Function '{name}' reduces one number per agent; its argument is {args[0]}, not int or float.")
+
+
+def _ensure_bool_reduction(name: str, args: list[str]) -> None:
+    _ensure_arg_count(name, args, 1, 1)
+    if args[0] != "bool":
+        raise ValueError(
+            f"Function '{name}' reduces one truth value per agent; its argument is {args[0]}, not bool. "
+            f"Write a comparison, such as {name}(x > 0.5)."
+        )
+
+
+def _agent_rows(value: torch.Tensor) -> list[torch.Tensor]:
+    """This world's agent rows of a per-agent value, in slot order.
+
+    The frame's leading axis is the world axis, and a world's roster is one agent (S1): the
+    row of world ``w`` is its one agent's value. So each world has exactly one agent row, its
+    own frame row, and no operation here crosses the frame's leading axis.
+    """
+    return [value]
+
+
+def _fold(value: torch.Tensor, op: Callable[[torch.Tensor, torch.Tensor], torch.Tensor]) -> torch.Tensor:
+    """The sequential fold of design-fixed order: ``acc = row[0]``, then ``acc = op(acc, row[i])``."""
+    first, *rest = _agent_rows(value)
+    return reduce(op, rest, first)
+
+
+def _agent_count(value: torch.Tensor) -> int:
+    return len(_agent_rows(value))
+
+
+def _eval_sum_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor | KernelResult:
+    value = cast(torch.Tensor, operands[0].value)
+    if value.is_floating_point():
+        return _fold(value, operator.add)
+    first, *rest = _agent_rows(value)
+    total, invalid = first, torch.zeros_like(first, dtype=torch.bool)
+    for row in rest:
+        total, overflow = checked_int_arithmetic(OperatorType.ADD, total, row)
+        invalid = invalid | overflow
+    return _domain(total, operands, invalid)
+
+
+def _eval_min_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _fold(cast(torch.Tensor, operands[0].value), torch.minimum)
+
+
+def _eval_max_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _fold(cast(torch.Tensor, operands[0].value), torch.maximum)
+
+
+def _eval_mean_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor | KernelResult:
+    value = cast(torch.Tensor, operands[0].value)
+    count = float(_agent_count(value))
+    if value.is_floating_point():
+        return _fold(value.to(torch.float32), operator.add) / count
+    # An int mean is the int64 sum (its overflow marks the world), one cast to float32, then the division.
+    total = _eval_sum_agents(operands, context, arg_nodes)
+    assert isinstance(total, KernelResult)
+    return KernelResult(total.value.to(torch.float32) / count, total.poison)
+
+
+def _eval_any_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _fold(cast(torch.Tensor, operands[0].value), torch.logical_or)
+
+
+def _eval_all_agents(operands: list[Typed], context: ExecutionContext, arg_nodes: tuple[ASTNode, ...]) -> torch.Tensor:
+    return _fold(cast(torch.Tensor, operands[0].value), torch.logical_and)
+
+
 # --- Registry -----------------------------------------------------------------------------
 
 FUNCTION_SPECS: dict[str, FunctionSpec] = {}
@@ -1919,6 +2058,95 @@ _register(
         element_check=_ensure_all_bool,
         eval_fn=_eval_count_where,
         literal_rules=(),
+    )
+)
+
+
+# --- Agent reductions (across this world's agents; the batch axis is never reduced) ---
+def _agent_reduction_spec(
+    name: str,
+    *,
+    summary: str,
+    returns: str,
+    return_type: Callable[[list[str]], str],
+    validate: Callable[[str, list[str]], None],
+    eval_fn: Callable[[list[Typed], ExecutionContext, tuple[ASTNode, ...]], torch.Tensor | KernelResult],
+) -> FunctionSpec:
+    return FunctionSpec(
+        name=name,
+        signature=f"{name}(x)",
+        summary=summary,
+        returns=returns,
+        family=FAMILY_AGENTS,
+        requires=(REQUIRES_AGENT_ROSTER,),
+        shape=SHAPE_AGENT_REDUCTION,
+        min_args=1,
+        max_args=1,
+        return_type=return_type,
+        validate_args=lambda args: validate(name, args),
+        eval_fn=eval_fn,
+        literal_rules=(_per_world_free_argument,),
+    )
+
+
+_register(
+    _agent_reduction_spec(
+        "sum_agents",
+        summary="Sum of a per-agent number over the world's agents; an int sum that leaves the int range has no value.",
+        returns="the argument's type",
+        return_type=_return_first,
+        validate=_ensure_numeric_reduction,
+        eval_fn=_eval_sum_agents,
+    )
+)
+_register(
+    _agent_reduction_spec(
+        "min_agents",
+        summary="Smallest value of a per-agent number over the world's agents.",
+        returns="the argument's type",
+        return_type=_return_first,
+        validate=_ensure_numeric_reduction,
+        eval_fn=_eval_min_agents,
+    )
+)
+_register(
+    _agent_reduction_spec(
+        "max_agents",
+        summary="Largest value of a per-agent number over the world's agents.",
+        returns="the argument's type",
+        return_type=_return_first,
+        validate=_ensure_numeric_reduction,
+        eval_fn=_eval_max_agents,
+    )
+)
+_register(
+    _agent_reduction_spec(
+        "mean_agents",
+        summary="Mean of a per-agent number over the world's agents (an int argument: its int sum, cast once, then divided).",
+        returns="float",
+        return_type=_return_float,
+        validate=_ensure_numeric_reduction,
+        eval_fn=_eval_mean_agents,
+    )
+)
+_register(
+    _agent_reduction_spec(
+        "any_agents",
+        summary="True where a per-agent condition holds for at least one of the world's agents.",
+        returns="bool",
+        return_type=_return_bool,
+        validate=_ensure_bool_reduction,
+        eval_fn=_eval_any_agents,
+    )
+)
+_register(
+    _agent_reduction_spec(
+        "all_agents",
+        summary="True where a per-agent condition holds for every one of the world's agents.",
+        returns="bool",
+        return_type=_return_bool,
+        validate=_ensure_bool_reduction,
+        eval_fn=_eval_all_agents,
     )
 )
 

@@ -34,6 +34,7 @@ from townlet.vfs.random_draws import VFSRandomness, VFSWorldContext, reference_u
 from townlet.vfs.schema import VariableDef, VariableScope
 from townlet.vfs.vtc import VTCTransitionRuleProgram, VTCWriteTarget, compile_vtc_transition_rules
 from townlet.world.expression import ExpressionParser
+from townlet.world.expression.checked import ExpressionCheckError, Origin, check_expr
 
 REPO = Path(__file__).resolve().parents[4]
 WITNESS = REPO / "configs" / "static_epistemic_access"
@@ -408,7 +409,9 @@ def test_an_item_spawn_predicate_refuses_a_draw_and_names_the_expression_variabl
             )
         ],
     )
-    (refusal,) = namespace.refusals(ExpressionParser().parse("uniform(0.0, 1.0) < g"), SPAWN_PREDICATE)
+    with pytest.raises(ExpressionCheckError) as caught:
+        check_expr("uniform(0.0, 1.0) < g", Origin.synthetic("<spawn predicate>", "when"), SPAWN_PREDICATE, namespace)
+    (refusal,) = [message for _, message in caught.value.problems]
     assert "'uniform', which needs a random stream on the context, which an item spawn predicate does not carry" in refusal
     assert "Declare the quantity as a global or agent expression variable and read it by name" in refusal
 

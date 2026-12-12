@@ -10,7 +10,7 @@ import networkx as nx  # type: ignore[import-untyped]
 from townlet.config.variables_config import VariableDeclaration
 from townlet.vfs.access_policy import validate_static_access
 from townlet.vfs.history import same_instant_refs
-from townlet.vfs.namespace import Namespace, profile_read_context
+from townlet.vfs.namespace import Namespace, profile_read_context, reduction_suggestion
 from townlet.vfs.schema import NormalizationSpec, VariableScope
 from townlet.world.expression import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
@@ -334,10 +334,14 @@ class VFSProfileCompiler:
                 f"its shape is {output_shape}, one value per world. Declare '{var.id}' with scope: global, or read "
                 "agent state (an agent variable, a position function) so it varies per agent."
             )
+        reduce = ""
+        if output_shape == "agent":
+            reduce = reduction_suggestion(str(var.expression), "bool" if var.type == "bool" else "float")
+            reduce = reduce.replace(" Reduce it over this world's agents:", " Or reduce it over this world's agents:")
         return (
             f"Variable '{var.id}' is global-scope but its expression '{var.expression}' is {output_shape}-shaped, "
             f"one value per agent (it reads agent state or calls a position function). Declare '{var.id}' with "
-            "scope: agent, or read global state only."
+            f"scope: agent, or read global state only.{reduce}"
         )
 
     def compile_item_profile(
