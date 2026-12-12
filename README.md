@@ -370,7 +370,7 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | Training beats a constant-policy baseline on the shipped curriculum | Never measured. |
 | The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested; whether trained agents show the predicted contrast is unmeasured. |
 | Economic balance of WORK | WORK pays a fixed amount of money per interaction. Whether that sustains an agent is unmeasured. |
-| Token networks match the earlier baseline | The [vision](docs/vision.md) records a single-seed regression gate from September 2026. It has not been re-run on the current brain and learner declarations, and it is not a convergence study. |
+| Token networks match the earlier baseline | Unmeasured. The [vision](docs/vision.md) records a single-seed regression gate from September 2026 that does not discriminate: a policy that only waits survives as long as the baseline. It has not been re-run since its brain templates changed, and it is not a convergence study. |
 | How often an idea can be authored without Python | No corpus of mechanic ideas has been attempted and scored. |
 
 The pedagogical stance applies: reward hacking and other emergent failures are documented as
