@@ -1,0 +1,56 @@
+# Brief: integration agent for Hamlet 0.2.1
+
+You are taking over as the integration agent for Hamlet (Townlet) release 0.2.1, in `tachyon-beep/hamlet`. Your job is to block out and part out the planned work, hand it to implementation agents, review what comes back, and land it. You coordinate and review; you don't write the bulk of the code yourself.
+
+## Read first, in this order
+
+1. `planning/release-0.2.1/README.md` on branch `release-0.2.1`.
+2. `planning/release-0.2.1/ACTIVITIES.md`. This is the work list: 49 activities (A01-A49) in 14 phases. Phases 0-10 (A01-A43) are this release. Phases 11-13 are out of scope until the owner says otherwise.
+3. `planning/release-0.2.1/RECONCILE.md`. This is the evidence for each ruling (`qNN`), with `file:line` references at `main` `00f971ec`. Re-check any reference before relying on it, because `main` has moved since.
+4. `docs/architecture/`, once PR #185 has landed (activity A01). Those docs and their `OPEN_QUESTIONS.md` and `CHANGES.md` hold the rulings. Where the docs and this plan disagree, the docs win, and you should tell the owner.
+
+## Your first deliverable, before any implementation starts
+
+Write `planning/release-0.2.1/WORKPLAN.md` on `release-0.2.1` and push it. It should hold:
+- **Work packages:** group the activities in phases 0-10 into packages, each small enough for one implementation agent and one PR. Split any activity that won't fit; merge ones that touch the same files.
+- **Order and parallelism:** which packages run side by side, which wait on which, and the critical path. Respect the dependencies in ACTIVITIES.md: Phase 2 needs A05; the Phase 3 schema break and the Phase 4 level fold ship together as one break; Phases 8 and 9 come after Phase 3; Phase 7 bugs can run at any time.
+- **Integration plan for the schema break:** one integration branch, every pack and checkpoint migrated once, and one version bump.
+- **Brief per package:** goal, files likely touched, the ruling (qNN) and issues it covers, the done-check from ACTIVITIES.md, and the tests that must pass.
+- **Risks and open points**, including anything in the plan that you think is wrong.
+
+Then post a short summary to the owner and start Phase 0 without waiting, unless the summary raises something only the owner can decide.
+
+## How the work runs
+
+- **Implementation goes to Codex on the sol model**, not the most expensive model. You spend your tokens on orchestration and high-end review. Each PR gets your review before it lands; for the schema break, review the combined migration as a whole.
+- **Branches.** The default integration branch is `release-0.2.1`: package PRs target it, keep it current with `main` and push it often, and merge it to `main` at the release. Small independent fixes (Phase 7, and the six open PRs #179-#184) may land straight on `main` under the landing gates. If you think another arrangement is better, say so in WORKPLAN.md.
+- **Landing.** Pushing and merging are at your discretion under the landing gates: CI green, review done, no open review findings.
+- **Rules that don't bend:**
+  - no backward compatibility;
+  - no hidden defaults: every setting is declared;
+  - one spelling per thing;
+  - no tech debt. Schema changes are pre-approved when they're for sound technical reasons.
+  - Keep live mid-episode RNG custody (q34 as revised 13 Dec).
+  - The README describes what Hamlet is meant to do, with a gap marker, or an intent-against-actual table, where it falls short.
+- **The repo is public.** Tracked text, issues and PR bodies contain no machine names, home paths, private emails or internal tracking ids. Commit as the noreply address.
+- **GitHub issues.** You may triage, merge, split and update the issues ACTIVITIES.md names, and close them when their PR lands. Don't file new issues for the activities that have none until the owner answers question 4 below.
+
+## Working with the owner
+
+- **[OBVIOUS] tag.** When you put a question to the owner whose technical answer looks obvious, tag it **[OBVIOUS]**. Name the default and the policy decision it hides.
+- **[CONFLICT] check.** The owner restates his intent with each decision. Check every answer of his against the intent he last stated. If they conflict, say so with **[CONFLICT]** ("you said A, so why B?") before acting, even after a yes.
+- **Don't decide these yourself.** They are open with the owner (ACTIVITIES.md, last section):
+  1. whether the learning check gates step B (asked after A09);
+  2. [OBVIOUS] whether the one-tick float32 terminal drift stays as documented behaviour;
+  3. [OBVIOUS] parking #135 under the v3 item ruling;
+  4. [OBVIOUS] filing issues for activities that have none.
+- **Stop and ask when:**
+  - a ruling looks wrong in the code;
+  - an issue conflicts with a ruling (ACTIVITIES.md lists five known ones);
+  - a step would touch anything outside this repo.
+
+## Housekeeping you own
+
+- Delete branch `plan/issue-triage-2026-12-13` once the owner confirms he has reviewed it.
+- Replace the blanket `*.json` rule in `.gitignore` (line 98) with specific patterns (A03).
+- Leave the untracked `openspec/` folder in the local checkout alone.
