@@ -117,7 +117,7 @@ def test_attach_universe_metadata(compiled_universe) -> None:
     level = compiled_universe.get_level(LEVEL)
 
     # The cache fingerprint is not identity: a comment edit or file rename moves it while
-    # every semantic hash stays put, so it is not stamped at all (hamlet-2dde1015fe).
+    # every semantic hash stays put, so it is not stamped at all.
     assert "config_hash" not in checkpoint
     assert checkpoint["action_dim"] == level.action_metadata.total_actions
     # The agent state roster replaces the meter count: every stored agent-scope scalar, the meters
@@ -131,13 +131,13 @@ def test_attach_universe_metadata(compiled_universe) -> None:
     assert "meter_count" not in checkpoint
     assert checkpoint["observation_schema_hash"] == level.observation_schema_hash
     assert checkpoint["vfs_hash"] == level.vfs_hash
-    # The observation identity is the two TokenSpec hashes since the unit-3 cut;
+    # The observation identity is the two TokenSpec hashes;
     # `observation_dim` and `observation_field_uuids` died with the ObservationSpec.
     assert checkpoint["token_type_schema_hash"] == level.token_type_schema_hash
     assert checkpoint["layout_hash"] == level.layout_hash
     assert "observation_dim" not in checkpoint
     assert "observation_field_uuids" not in checkpoint
-    # The five pack-scope content hashes (hamlet-2dde1015fe). `items_hash` is a stamped
+    # The pack-scope content hashes. `items_hash` is a stamped
     # None on a pack with no item arena — a value, not an absence.
     for key in PACK_HASH_KEYS:
         assert key in checkpoint

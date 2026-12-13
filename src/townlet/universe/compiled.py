@@ -111,19 +111,19 @@ from townlet.world.expression.checked import Expr, Origin
 
 # 1.17: every compiled `ObservationField` carries a required `feature` (and `feature_ref` for
 # meters) from `townlet.universe.dto.observation_feature`; the runtime dispatches on it instead
-# of on field names (WS-4 unit 4). No pack changes for this cut, so no config fingerprint moves;
+# of on field names. No pack changes for this cut, so no config fingerprint moves;
 # a pre-cut cache would deserialize into a DTO that now requires `feature` and fail obscurely —
 # the bump makes it the "recompile" error instead.
 # 1.20: UniverseMetadata dropped the never-computed economics fields
 # (max_sustainable_income, total_affordance_costs, economic_balance — hardcoded 0.0 since
 # introduction). A 1.19 cache's metadata payload carries the extra keys and would fail
 # UniverseMetadata(**payload) obscurely; the bump makes it the "recompile" error instead.
-# 1.21: the artifact gains the `token_spec` block (unit 3 Task 7) with its two hashes —
+# 1.21: the artifact gains the `token_spec` block with its two hashes —
 # `token_type_schema_hash` (transfer contract) and `layout_hash` (flat-net contract) — and
-# `token_advisories`, ALONGSIDE the unchanged observation_spec family (the swap is Task 10).
+# `token_advisories`, ALONGSIDE the unchanged observation_spec family (swapped in 1.22).
 # The new fields are required in the payload, so a 1.20 cache would fail from_dict on a
 # missing-field error naming one key; the bump makes it the "recompile" error instead.
-# 1.22: THE CUT (unit 3 Task 10). The `observation_spec`, `observation_activity`,
+# 1.22: THE CUT. The `observation_spec`, `observation_activity`,
 # `vfs_observation_fields`, `vfs_observation_spec` and `effect_observation_slots` blocks are
 # DELETED and the `token_spec` block is the artifact's only observation product;
 # `observation_schema_hash` is REDEFINED over the TokenSpec (token-obs spec §5) and therefore
@@ -164,13 +164,13 @@ from townlet.world.expression.checked import Expr, Origin
 # unchanged pack, so the bump is what refuses it.
 # 1.35: `vfs_hash` gains a fifth term — the canonical global/agent expression programs
 # (`compute_expression_schema_hash`) — and `variable_schema_hash` binds `semantic_type`,
-# `exposed_to` and the complete normalization (VFS round-2 F5: expression text and
+# `exposed_to` and the complete normalization (before, expression text and
 # semantic_type entered no checkpoint-gated hash). The artifact also carries the required
 # pack-scope `variables_hash`, the canonical content of the discovered `variables`
 # declaration. The cache key does not move for an unchanged pack, so a 1.34 artifact
 # would serve the old `vfs_hash` and lack the new field; refuse it as stale.
 # 1.36: the pair/message/agent_private scopes, the `extents` block, `message_token` and
-# `UniverseMetadata.num_message_slots` are deleted (VFS WP15). The variable_element scope
+# `UniverseMetadata.num_message_slots` are deleted. The variable_element scope
 # one-hot falls 7 -> 4 lanes, so its row width and the token type schema change; a 1.35
 # artifact of an unchanged pack would serve the old layout, so it is refused as stale.
 # 1.37: the for_each `radius` field is deleted with the `nearby_agents` collection (S1: no
@@ -183,7 +183,7 @@ from townlet.world.expression.checked import Expr, Origin
 # at compile, so `target` was the only value and the lanes carried nothing beyond the
 # `spawn_effect_*` write source. The affordance payload width and the token type schema
 # hash move; a 1.37 artifact of an unchanged pack would serve both stale, so it is refused.
-# 1.39: one spelling per reference (VFS round-2 S5). `effects_schema` and the dead
+# 1.39: one spelling per reference. `effects_schema` and the dead
 # `vfs_expression_schema` leave the artifact: the environment builds a command pipeline's
 # namespace from the compiled roster (`Namespace.of_registry`), exactly as the compiler does.
 # Hydrated command and spawn-predicate ASTs inline pure expression variables; a 1.38
@@ -360,7 +360,7 @@ class CompiledUniverse:
 
     # Marks for which VFS expression variables are evaluated (for mark-and-sweep evaluation).
     # Derived from exposure (profile exposed_to, plus overlay observable), not observation
-    # directly — the field is named for what it does (hamlet-df3a96bbac).
+    # directly — the field is named for what it does.
     vfs_evaluation_marks: dict[str, set[str]] | None = None
     # Format: {"global": {"day_count", "is_night"}, "agent": {"motivation"}}
 

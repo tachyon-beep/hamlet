@@ -1,4 +1,4 @@
-"""`CompiledUniverse.clone()` works on a freshly compiled universe (WP10 follow-up).
+"""`CompiledUniverse.clone()` works on a freshly compiled universe.
 
 Before this, `clone()` raised `TypeError: cannot pickle 'mappingproxy' object` on any universe
 that had not first been round-tripped through `to_dict`/`from_dict`: the action products

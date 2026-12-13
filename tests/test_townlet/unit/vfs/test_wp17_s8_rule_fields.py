@@ -1,6 +1,6 @@
-"""WP17 S8: transition-rule fields are derived or deleted (findings_vfs_round2 S8, r6).
+"""Transition-rule fields are derived or deleted.
 
-`r6_rules_pair_global.py` showed that a rule compiled and ran with `reads: [no_such_variable]`
+A rule used to compile and run with `reads: [no_such_variable]`
 while its expression read something else, and that `kind` changed only a telemetry prefix.
 Now a rule's reads are derived from its expression and condition ASTs, a rule has no kind,
 telemetry names the rule by its id, and the family is `rules`. The old spellings
@@ -70,7 +70,7 @@ def test_a_literal_rule_reads_nothing() -> None:
 
 
 def test_an_expression_naming_nothing_declared_refuses_at_compile() -> None:
-    """r6 `reads_lies` inverted: the only way to claim a read is to read, and an unknown name refuses."""
+    """A rule cannot declare reads it does not make: the only way to claim a read is to read, and an unknown name refuses."""
     with pytest.raises(VTCWriteRefusalError, match="no_such_variable"):
         compile_vtc_transition_rules([_rule("no_such_variable")], TARGETS)
 

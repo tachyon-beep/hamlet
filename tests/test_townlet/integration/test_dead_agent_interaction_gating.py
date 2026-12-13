@@ -1,4 +1,4 @@
-"""Pinning tests for hamlet-88acec4bb5 — dead agents stop transacting (WS-1 sibling 3b).
+"""Pinning tests: dead agents stop transacting.
 
 The INTERACT path builds its mask from the action-id range only
 (``interact_mask = (actions == INTERACT) & substrate_mask``); nothing on it
@@ -6,9 +6,10 @@ consults ``env.dones``, so a dead agent is charged the interaction debit and
 completes interactions on both the instant and multi-tick paths.  These tests
 pin the fix: a dead agent is neither charged nor allowed to complete or
 progress an interaction, while the tracking side-effects that fire on *intent*
-keep their trigger condition (T4).
+keep their trigger condition.
 
-T3 drives ``_execute_actions`` directly rather than ``env.step`` on purpose:
+``test_a_dead_agent_makes_no_multi_tick_progress_and_pays_nothing`` drives
+``_execute_actions`` directly rather than ``env.step`` on purpose:
 passive depletion runs with an all-ones active mask, so through a full step a
 dead agent's meters move by the passive tick regardless of this fix, and the
 "dead delta == 0" assertion is exact only at the executor boundary.  The

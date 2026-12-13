@@ -156,8 +156,7 @@ their roles. A digest in the artifact is not necessarily a checkpoint gate.
    publishes the same declared telemetry — variables, bounds, normalization — and accepts the
    same action vocabulary at the same cadence. Fidelity lives *below* the interface: an agent
    trained against declared telemetry on a coarse substrate can in principle run against a
-   high-fidelity simulation publishing the same manifest. **The export path is not yet built**
-   (tracker `hamlet-0cdb8a6d1a`).
+   high-fidelity simulation publishing the same manifest. **The export path is not yet built.**
 
 > **No dimension literals.** A width written in a document goes stale. Ask the compiled
 > artifact:
@@ -236,7 +235,7 @@ as one design unit.
 **Intent, not built** (from README, stated plainly because older docs blur the line): BAC layers
 1 and 3; one standard compiler for both halves of an experiment (`CompiledBrain` exists only in
 docs); a second demonstrator that varies the domain rather than the substrate; and the
-deployment/export path (`hamlet-0cdb8a6d1a`).
+deployment/export path.
 
 **Authored, learning contrast unmeasured.** The Low Energy Delirium pair ships a multiplicative
 drive in L0_0 and an additive drive with low-energy curiosity suppression in L0_5. Scripted

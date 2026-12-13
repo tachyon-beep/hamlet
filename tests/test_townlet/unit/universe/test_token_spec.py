@@ -1,4 +1,4 @@
-"""TokenSpec — the compiled token artifact and its pure derivations (unit 3, Task 6).
+"""TokenSpec — the compiled token artifact and its pure derivations.
 
 Spec: docs/design/2026-08-22-token-observation-representation-design.md §§1–2.
 Most inputs are synthetic declarations; the presence-layout proof also reads a shipped level's
@@ -330,7 +330,7 @@ class TestWidthRules:
             require_exposure_normalization(_subject("odometer"), spec)
 
     def test_rank_scaled_exposure_refuses_naming_the_ruling(self):
-        with pytest.raises(ValueError, match="rank_scaled.*hamlet-6a6e104523"):
+        with pytest.raises(ValueError, match="rank_scaled is refused at profile-variable exposure"):
             require_exposure_normalization(_subject("rank"), NormalizationSpec(kind="rank_scaled"))
 
     def test_missing_normalization_at_exposure_refuses(self):
@@ -842,7 +842,7 @@ def _compiled_item_profiles(profile_name: str, var_name: str, var_type: str) -> 
 
 class TestItemProfileExposureRefusals:
     """Unit coverage for the two compile-time refusals `_variable_element_artifacts`
-    added at the unit-5 item-profile-exposure landing (token_spec.py). Both were
+    adds for item-profile exposure (token_spec.py). Both were
     previously reachable only through a full compiler run; these hit them directly."""
 
     def test_exposed_item_variable_without_agent_read_access_refuses(self):

@@ -116,7 +116,7 @@ def test_universal_property(action):
 - Control agent positions after reset when testing movement or local observations.
 - Use `pytest.approx()` for floating-point comparisons.
 - Add regression tests near the subsystem they protect; use `tests/test_townlet/regressions/` only when a bug needs a dedicated regression fixture set.
-- Mark CUDA-only scenarios `gpu` (skipped without CUDA). There is no `slow` marker and no default deselection: if a test is too slow for the default suite, make it faster or delete it — a deselected test is an unread part of the gate (`hamlet-a0832f9004`).
+- Mark CUDA-only scenarios `gpu` (skipped without CUDA). There is no `slow` marker and no default deselection: if a test is too slow for the default suite, make it faster or delete it — a deselected test is an unread part of the gate.
 
 ## Markers
 

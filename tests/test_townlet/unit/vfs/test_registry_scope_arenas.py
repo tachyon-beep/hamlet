@@ -1,4 +1,4 @@
-"""Per-scope registry arenas (token-obs unit 3, Task 8 — the Global Constraints storage decision).
+"""Per-scope registry arenas: consolidated storage for the global and agent scopes.
 
 The registry gains item_vfs-style consolidated arenas for the `global` and `agent`
 scopes: one `[rows, elements]` float32 tensor per scope with a compiled index map, where
@@ -6,7 +6,7 @@ scopes: one `[rows, elements]` float32 tensor per scope with a compiled index ma
 STORED as views into the arena, so every write (set / set_engine_value / lifetime reset)
 lands in the arena without any sync step, and the token registry publisher reads one slab
 per scope — this is what lets the publisher's fills be batched (never per-variable Python
-loops) and what retires the clone-per-read at the Task-10 swap (hamlet-c7084169f7).
+loops) and what retires the clone-per-read.
 """
 
 import pytest

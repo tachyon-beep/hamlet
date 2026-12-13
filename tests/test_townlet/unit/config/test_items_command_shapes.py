@@ -1,4 +1,4 @@
-"""Item interaction commands are effects commands and refuse malformed shapes at parse (hamlet-5a87550adb)."""
+"""Item interaction commands are effects commands and refuse malformed shapes at parse."""
 
 import pytest
 from pydantic import ValidationError

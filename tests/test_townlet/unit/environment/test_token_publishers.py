@@ -1,8 +1,7 @@
-"""Token publishers + TokenObservationEncoder (token-obs unit 3, Task 8 — ALONGSIDE).
+"""Token publishers + TokenObservationEncoder.
 
-Everything here drives the new machinery directly with SYNTHETIC declarations (the
-Task-7 pattern): no shipped pack gives `agent`/`effect`/`variable_element` capacity
-today, so their wiring is pinned against constructed TokenTypeSchemas. The pins:
+Everything here drives the machinery directly with SYNTHETIC declarations: no shipped
+pack gives `agent`/`effect`/`variable_element` capacity today, so their wiring is pinned against constructed TokenTypeSchemas. The pins:
 
 - per-type wiring: declare -> exactly that token's row moves;
 - presence legitimately-zero != absent (a zero VALUE keeps presence 1; an absent
@@ -10,7 +9,7 @@ today, so their wiring is pinned against constructed TokenTypeSchemas. The pins:
 - overflow at capacity+1 raises naming type, capacity, source;
 - engine-only state (`agent` with `readable_by: [engine]`, `exposed_to: []`) never lands
   in any agent's rows — the registry publisher authorizes every binding against the
-  declared roles BEFORE slot binding (hamlet-83a043a9b9 by mechanism);
+  declared roles BEFORE slot binding;
 - visibility filter + egocentric wrap ride the substrate contract;
 - replay aliasing: two consecutive encoded ticks never share storage.
 """
@@ -1224,7 +1223,7 @@ class TestItemArenaVariableElementPublisher:
             )
 
     def test_occupant_from_a_different_profile_reads_absent_not_the_declared_profiles_column(self):
-        """Regression for the profile-match fix (unit 5 / hamlet-55b2826a02): a slot
+        """Regression for the profile-match fix: a slot
         declared against `medical.durability` must NOT publish a `food`-profile
         occupant's own value at the same column, even though `item_vfs` is
         profile-agnostic storage and both profiles' single variable happen to share

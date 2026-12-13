@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from townlet.config.effects_config import CommandConfig
-from townlet.effects.collections import COLLECTION_RESOLVERS
+from townlet.effects.collections import COLLECTION_RESOLVERS, REFUSED_COLLECTIONS
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.world.expression.references import ENTITY_NAMES
 
@@ -85,7 +85,7 @@ class CommandParser:
             # Only set collection when it matches a known resolver; otherwise treat as expression.
             collection: str | None = None
             collection_expr: str | None = config.for_each
-            if config.for_each in COLLECTION_RESOLVERS:
+            if config.for_each in COLLECTION_RESOLVERS or config.for_each in REFUSED_COLLECTIONS:
                 collection = config.for_each
                 collection_expr = None
 
@@ -93,7 +93,6 @@ class CommandParser:
                 type=CommandType.FOR_EACH,
                 collection=collection,
                 collection_expr=collection_expr,
-                iterator=config.as_,
                 body=[self.parse_command(cmd) for cmd in config.do],
             )
 

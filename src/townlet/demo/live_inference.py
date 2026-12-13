@@ -481,13 +481,12 @@ class LiveInferenceServer:
         if publication["next_episode"] != latest.next_episode or publication["checkpoint_sequence"] != latest.sequence:
             raise ValueError("Checkpoint boundary disagrees with the selected publication")
 
-        # WS-1 task 5 (hamlet-1029f99f4b): the serving path ran ZERO identity guards —
-        # digest verification above is INTEGRITY (file not corrupted), not IDENTITY
-        # (checkpoint matches this universe). This is the tech-demo path; without the
+        # The serving path must run the identity guard: digest verification above is
+        # INTEGRITY (file not corrupted), not IDENTITY (checkpoint matches this universe). This is the tech-demo path; without the
         # gate it renders an agent trained against a different universe with no error.
         # Raising HERE means no weights are applied below, so the server keeps serving
         # its previous valid checkpoint. No `if ... is not None:` softening — that is
-        # the silent skip this unit exists to delete (plan §3 H8).
+        # the silent skip that would render a mismatched agent.
         if self.compiled_universe is None:
             raise RuntimeError("compiled_universe is None: _initialize_components() must run before a checkpoint can be validated.")
         if self.population is None:
@@ -844,7 +843,7 @@ class LiveInferenceServer:
 
         # Q-values for display: recorded by the selector above. A fallback
         # forward here would advance the rollout hidden state a second time
-        # per step (the double-advance WS-1(b) removed) - raise instead.
+        # per step (a double advance) - raise instead.
         q_values = population.last_selected_q_values
         if q_values is None:
             raise RuntimeError(

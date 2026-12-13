@@ -1,4 +1,4 @@
-"""Affordance-scope state is per world (owner ruling S1: the batch is N independent worlds).
+"""Affordance-scope state is per world (S1: the batch is N independent worlds).
 
 Affordance-scope storage was one ``[num_affordances]`` store shared by every world: an
 occupancy claim in world 0 took the bed in world 1, and a transition rule reading a global

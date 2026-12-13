@@ -69,7 +69,6 @@ def test_constructed_for_each_denial_precedes_first_bar_mutation() -> None:
         CommandNode(
             type=CommandType.FOR_EACH,
             collection="all_agents",
-            iterator="agent",
             body=[
                 CommandNode(type=CommandType.MODIFY, path="energy", value_expr="9.0"),
                 CommandNode(type=CommandType.MODIFY, path="constant", value_expr="2.0"),

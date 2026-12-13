@@ -10,7 +10,7 @@ absent (write-level phase/priority/telemetry_label, rule-level priority) are
 computed values and may be omitted.
 
 A rule declares no ``reads``: what it reads is derived from its expression and
-condition ASTs at compile time (VFS round-2 S8). A rule has no ``kind``: the
+condition ASTs at compile time. A rule has no ``kind``: the
 family is the general declarative per-tick VFS dynamic, and telemetry identifies
 a rule by its id.
 """

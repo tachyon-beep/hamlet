@@ -1,10 +1,10 @@
 """Token-spec refusals are located, coded compile diagnostics; identity is gated on the brain.
 
-VFS round-2 F12 (`r10_indistinguishable.py`): token-spec refusals used to leave the compiler
-as bare ``ValueError``s with no code, stage or ``file:line``. S3: the indistinguishability
+Token-spec refusals used to leave the compiler as bare ``ValueError``s with no code, stage
+or ``file:line``. The indistinguishability
 rule refused two parameter-identical exposed variables for every brain, although only a
 permutation-invariant token encoder (``brain.encoder.type: token_set``) cannot tell such tokens apart; a flat brain reads slots by position.
-Compiler WP5 (C8, effects F15): the same check now covers affordances and catalogued effects.
+The same check now covers affordances and catalogued effects.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.token_spec import identity_keys, identity_table_types
 from townlet.universe.errors import CompilationError
 
-WITNESS_PACK = Path("configs/static_epistemic_access")  # dueling brain, 8x8 grid: the r10 witness
+WITNESS_PACK = Path("configs/static_epistemic_access")  # dueling brain, 8x8 grid: the twin-variable witness
 ASPATIAL_PACK = Path("configs/aspatial_test")  # feedforward brain, no position lanes
 TOKEN_BRAIN = Path("configs/test/token_set_smoke/brain.yaml")  # token_set, mean aggregator
 LEVEL = "L0_simple"
@@ -112,7 +112,7 @@ def _declaration(var_id: str) -> dict[str, Any]:
 
 
 def _twin_variables(pack: Path) -> None:
-    """r10: hunger and thirst, equal in every declared parameter, driven by different writes."""
+    """Hunger and thirst, equal in every declared parameter, driven by different writes."""
 
     def add(payload: dict[str, Any]) -> None:
         payload["variables"]["declarations"].extend([_declaration("hunger"), _declaration("thirst")])
@@ -209,7 +209,7 @@ def _line_of(path: Path, needle: str) -> int:
     raise AssertionError(f"{needle!r} not in {path}")
 
 
-# --------------------------------------------------------------------------- S3 + F12: variables
+# --------------------------------------------------------------------------- variables
 
 
 def test_r10_twin_variables_refuse_under_a_token_brain_with_code_and_both_locations(tmp_path: Path) -> None:
@@ -266,7 +266,7 @@ def test_r10_twin_variables_compile_under_a_linear_mean_brain_stamped_sums_only(
     assert "variable_element" in {d.token_type for d in level.binding_degradations if d.kind == "sums_only"}
 
 
-# --------------------------------------------------------------------------- WP5: affordances and effects
+# --------------------------------------------------------------------------- affordances and effects
 
 
 def test_twin_affordances_on_a_grid_compile_under_a_token_brain(tmp_path: Path) -> None:
@@ -458,7 +458,7 @@ def test_learned_slot_identity_with_a_linear_row_encoder_under_mean_refuses_at_c
         _compile(pack)
 
 
-# --------------------------------------------------------------------------- F12: every token-spec refusal is located
+# --------------------------------------------------------------------------- every token-spec refusal is located
 
 
 @pytest.mark.parametrize(

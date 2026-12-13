@@ -22,6 +22,9 @@ MAX_GRID_CELLS = 10_000
 MAX_CACHE_FILE_SIZE = 10 * 1024 * 1024
 MAX_ITEM_TYPES = 200
 MAX_VFS_PROFILES = 200
+# Concurrent effects one scope entity may carry. The `effect` token capacity is each scope's
+# budget times its entity count, so the budget sizes the observation directly.
+MAX_ACTIVE_EFFECTS_PER_SCOPE = 64
 
 
 def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
@@ -67,6 +70,18 @@ def validate_v21_limits(raw: RawConfigsV21, experiment_dir: Path, source_map: So
             code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
             location=locate(source_map, "variables", f"{experiment_dir}:1"),
         )
+
+    if raw.effects is not None and raw.effects.max_active_effects is not None:
+        for scope, count in sorted(raw.effects.max_active_effects.items()):
+            if count > MAX_ACTIVE_EFFECTS_PER_SCOPE:
+                errors.add(
+                    (
+                        f"Effects max_active_effects exceeds safety limit: {scope}: {count} (max {MAX_ACTIVE_EFFECTS_PER_SCOPE}). "
+                        "Each scope entity reserves that many effect tokens in every observation."
+                    ),
+                    code=ErrorCode.CONFIG_LIMIT_EXCEEDED,
+                    location=locate(source_map, "effects", str(experiment_dir / "effects.yaml")),
+                )
 
     for level_name, level in raw.levels.items():
         axes = grid_axis_sizes(level.arena)

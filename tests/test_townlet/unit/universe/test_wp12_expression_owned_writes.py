@@ -1,7 +1,6 @@
-"""Authored writes to an expression-owned variable refuse at compile (VFS WP12: F11).
+"""Authored writes to an expression-owned variable refuse at compile.
 
-Converted from review-2026-10-24/vfs_round2 r11_lifetime_expression.py case (b). A
-variable that carries an ``expression`` is recomputed by profile evaluation after every
+A variable that carries an ``expression`` is recomputed by profile evaluation after every
 transition, so an action write, a transition-rule write or a command-pipeline write
 (effect, affordance interaction, item hook) to it compiled green and was silently
 discarded: ``after ADVANCE: derived=[2.0] (action wrote 100, rule wrote derived+50;

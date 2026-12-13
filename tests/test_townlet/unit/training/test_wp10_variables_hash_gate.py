@@ -1,4 +1,4 @@
-"""VFS WP10 (round-2 F5): `variables_hash` is the sixth pack hash, stamped and hard-compared.
+"""`variables_hash` is the sixth pack hash, stamped and hard-compared.
 
 The plumbing is generic — `attach_universe_metadata` stamps and `assert_checkpoint_pack_hashes`
 compares every key in `PACK_HASH_KEYS`. The runner-level refusal is exercised with a

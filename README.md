@@ -38,8 +38,22 @@ Every capability below carries one of four statuses:
 The short version: the world half is broadly shipped, the brain is declarable as a network and
 a learner, and resume and evaluation work. The live viewer draws 2-D grids and aspatial worlds
 only, and video export 2-D grids only. Several agents sharing one world, action filters for the
-brain and model export are not built. Nobody has yet measured whether training on the shipped
-curriculum beats a constant policy.
+brain and model export are not built.
+
+**Learning check** (measured 2026-12-13 on CPU: three seeds per level, 500,000 world steps per
+run, each trained policy evaluated over 10 episodes × 8 worlds against a uniform-random and a
+wait-only policy):
+
+| Level | Trained | Random | Wait only | Verdict |
+| --- | --- | --- | --- | --- |
+| `L0_0_minimal` | return 972–984, survives all 1,000 steps | 25–29 | 49.5 | beats both |
+| `L0_5_dual_resource` | return 64.3–65.0, survives about 98 steps | 26 | 65.0 (99 steps) | ties waiting |
+| `L1_full_observability` | return 64.1–64.4, survives about 98 steps | 25–26 | 65.0 (99 steps) | ties waiting |
+
+On `L0_5_dual_resource` and `L1_full_observability` the trained policy chooses WAIT for 98–99% of
+its actions. Within this budget no agent learned to use the affordances to outlive a policy that
+only waits. Whether more training, a different reward or a different learner gets past that is
+unmeasured. The harness is in [`scripts/learning_check/`](scripts/learning_check/) and its protocol is in [`PROTOCOL.md`](scripts/learning_check/PROTOCOL.md).
 
 The [concept index](docs/concepts-index.md) maps each mechanic that once had its own name to how it is written now.
 
@@ -363,8 +377,7 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 
 | Claim | State |
 | --- | --- |
-| Training beats a constant-policy baseline on the shipped curriculum | Never measured. |
-| The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested; whether trained agents show the predicted contrast is unmeasured. |
+| The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested. In the learning check, trained agents in both arms kept energy above 0.2 for the whole evaluation, so the predicted difference had no room to appear: the contrast is untested, not refuted. Training stopped at the step budget with exploration still at about 0.5. |
 | Economic balance of WORK | WORK pays a fixed amount of money per interaction. Whether that sustains an agent is unmeasured. |
 | Token networks match the earlier baseline | Unmeasured. The [vision](docs/vision.md) records a single-seed regression gate from September 2026 that does not discriminate: a policy that only waits survives as long as the baseline. It has not been re-run since its brain templates changed, and it is not a convergence study. |
 | How often an idea can be authored without Python | No corpus of mechanic ideas has been attempted and scored. |

@@ -43,7 +43,7 @@ class CommandCompileError(TypeCheckError):
 
 
 class CommandCompiler:
-    """Compile command pipelines: every path and expression resolves through the one resolver (VFS round-2 S5)."""
+    """Compile command pipelines: every path and expression resolves through the one resolver."""
 
     def __init__(
         self,
@@ -324,7 +324,7 @@ class CommandCompiler:
 
         elif node.type == CommandType.FOR_EACH:
             # Validate required fields are present
-            from townlet.effects.collections import COLLECTION_RESOLVERS
+            from townlet.effects.collections import COLLECTION_RESOLVERS, REFUSED_COLLECTIONS
 
             has_collection = node.collection is not None
             has_collection_expr = node.collection_expr is not None
@@ -340,6 +340,8 @@ class CommandCompiler:
                 assert coll_expr is not None
                 coll_ast, _ = self._lower(self._checked(coll_expr, binding, f"{origin}.for_each"))
             elif has_collection:
+                if node.collection in REFUSED_COLLECTIONS:
+                    raise TypeCheckError(REFUSED_COLLECTIONS[node.collection])
                 if node.collection not in COLLECTION_RESOLVERS:
                     available = sorted(COLLECTION_RESOLVERS.keys())
                     raise TypeCheckError(f"Unknown for_each collection '{node.collection}'. Available: {available}")

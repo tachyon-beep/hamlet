@@ -948,7 +948,7 @@ class DemoRunner:
             },
         }
 
-        # WS-1 task 5: unconditional. The old `if universe is not None:` skip meant a
+        # Unconditional. The old `if universe is not None:` skip meant a
         # checkpoint could be written with ZERO provenance keys, making every guard vacuous.
         attach_universe_metadata(checkpoint, self.compiled, self.level_name)
         attach_binding_degradations(checkpoint, self.level)

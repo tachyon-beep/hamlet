@@ -1,8 +1,8 @@
 """End-to-end checks for the L5 config pack.
 
-Under the owner's S1 ruling the batch is N independent single-agent worlds, so L5 is
-N agents side by side, each alone. It declares no relational state (the pair scope is
-deleted, VFS WP15); its one variable is an agent-scope expression of energy.
+Under S1 the batch is N independent single-agent worlds, so L5 is N agents side by
+side, each alone. It declares no relational state (the pair scope is deleted); its one
+variable is an agent-scope expression of energy.
 """
 
 from pathlib import Path

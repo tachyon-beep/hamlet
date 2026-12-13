@@ -1,4 +1,4 @@
-"""Cancelling an effect cancels exactly its own delayed work (verify_B2c side finding).
+"""Cancelling an effect cancels exactly its own delayed work.
 
 Delayed work was keyed by the effect's (scope, entity) only, and every global effect in a
 world shares the key ('global', w): cancelling one dropped the other's delayed work. And

@@ -527,7 +527,7 @@ class VectorizedPopulation(PopulationManager):
         self.current_obs = torch.zeros((self.num_agents, obs_dim), dtype=torch.float32, device=device)
         self.current_epsilons = torch.zeros(self.num_agents, dtype=torch.float32, device=device)
 
-        # WS-1(b): rollout memory is population-owned; the network holds no state.
+        # Rollout memory is population-owned; the network holds no state.
         self.rollout_hidden: tuple[torch.Tensor, torch.Tensor] | None = None
         if self.is_recurrent:
             recurrent_network = cast(QNetwork, self.q_network)
@@ -1740,7 +1740,7 @@ class VectorizedPopulation(PopulationManager):
             "actions": [],
             "rewards": [],  # Delivered reward
             "dones": [],
-            "next_observations": [],  # WS-1(c): successor for the window-boundary bootstrap
+            "next_observations": [],  # successor for the window-boundary bootstrap
             "next_action_masks": [],
             "legality_recorded": [],
         }
@@ -3445,7 +3445,7 @@ class VectorizedPopulation(PopulationManager):
         del _NATIVE_DATA_ISSUERS[plan]
 
     # ------------------------------------------------------------------ #
-    # Cross-universe token-net load (token-obs unit 3 Task 9)
+    # Cross-universe token-net load
     # ------------------------------------------------------------------ #
     def load_token_network_cross_universe(self, source_q_network_state: dict[str, torch.Tensor]) -> TokenRosterReport:
         """Transfer the overlapping online weights and reset destination learning at a settled boundary."""

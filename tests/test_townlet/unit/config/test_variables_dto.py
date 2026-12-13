@@ -157,7 +157,7 @@ def test_item_reference_null_initializes_actual_arena_as_unbound(tmp_path):
 
 @pytest.mark.parametrize("key,value", [("evaluation_mode", "eager"), ("evaluation_mode", "mark_and_sweep"), ("debug_logging", False)])
 def test_deleted_evaluation_settings_refuse_as_extra_fields(key, value):
-    """Mark-and-sweep is the only evaluator (review-2026-10-24 F3): the settings are not vocabulary."""
+    """Mark-and-sweep is the only evaluator: the settings are not vocabulary."""
     payload = dict(version="1.0", item_profiles=[], declarations=[variable(scope="global")])
     payload[key] = value
     with pytest.raises(ValidationError, match=rf"{key}\n  Extra inputs are not permitted"):

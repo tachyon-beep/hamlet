@@ -1,8 +1,7 @@
-"""WP17 S5 repair pass (verify_B4): reserved names, per-profile item state, read-only tick,
+"""One-spelling edge cases: reserved names, per-profile item state, read-only tick,
 reference compositions, delay on a timeless substrate, and command-level refusal lines.
 
-Each test reproduces one verifier probe (`verify_B4/probes/c_runtime.py`, `add_ref.py`,
-`f_follow.py`, `r_refusals.py`) and pins the compile-time refusal or the corrected runtime.
+Each test reproduces one defect and pins the compile-time refusal or the corrected runtime.
 """
 
 from __future__ import annotations

@@ -280,9 +280,9 @@ at load.
 ## 8. Future direction: hybrid / dimension-declarative substrates (proposed 2026-08-24 — not designed, not built)
 
 **Everything in this section is proposal. Nothing here is implemented, scheduled, or designed
-beyond the sketch below.** Tracker: `hamlet-157deba962` (status: proposed).
+beyond the sketch below.**
 
-The owner proposes a **hybrid substrate**: N-dimensional space that is continuous in some
+The open design question is a **hybrid substrate**: N-dimensional space that is continuous in some
 dimensions and discrete in others. Motivating example — a building: continuous `x, y` within a
 floor, a discrete floor index as the third dimension.
 

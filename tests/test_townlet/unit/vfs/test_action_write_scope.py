@@ -1,8 +1,7 @@
-"""Action writes are scope-typed; transition rules respect the tick's active agents (VFS WP2: V2, V9).
+"""Action writes are scope-typed; transition rules respect the tick's active agents.
 
-Converted from review-2026-10-24/vfs probe1 section F and probe2 section G. An action
-write applies to the acting agent's row, so it must name a target whose declared scope
-has one row per agent. Before WP2 the runtime decided "this target has an agent axis"
+An action write applies to the acting agent's row, so it must name a target whose
+declared scope has one row per agent. The runtime used to decide "this target has an agent axis"
 by ``target.shape[0] == num_agents``: a global tensor whose extent coincided with
 ``num_agents`` was silently masked per agent, any other extent crashed at step, and
 whether a pack ran depended on a training hyperparameter. The target's declared scope
@@ -115,9 +114,9 @@ def _scoped_write_pack(
 
 
 NON_AGENT_TARGETS = {
-    # probe1 F: the global tensor whose extent coincided with num_agents=2.
+    # The global tensor whose extent coincided with num_agents=2.
     "global_tensor": (_declaration("gvec", "global", type="tensor1d", shape=[2], initial_value=[0.0, 0.0]), "global"),
-    # probe1 F: compiled green, crashed at step.
+    # This used to compile green and crash at step.
     "global_scalar": (_declaration("gscalar", "global"), "global"),
     # An affordance variable outside the occupancy-claim form has no row per agent either.
     "affordance": (_declaration("wear", "affordance"), "affordance"),
@@ -140,7 +139,7 @@ def test_non_agent_action_write_target_refuses_at_compile(tmp_path: Path, case: 
 
 @pytest.mark.parametrize("scope", ["zone", "group"])
 def test_zone_and_group_scopes_are_deleted(tmp_path: Path, scope: str) -> None:
-    """probe1 F / probe2 G wrote zone and group rows by agent index; both scopes are gone."""
+    """Action writes once wrote zone and group rows by agent index; both scopes are gone."""
     pack = _scoped_write_pack(tmp_path, scope, _declaration(f"{scope}_heat", scope))
 
     with pytest.raises(CompilationError, match="scope"):

@@ -1,6 +1,6 @@
-"""The post-green P3 sweep (2026-11-01): each cheap, contained fix with the behaviour it changes.
+"""A sweep of small, contained fixes, each pinned with the behaviour it changes.
 
-STATUS.md §7.5: scope-aware undeployed-affordance checks, expression-field-only static facts,
+Covered: scope-aware undeployed-affordance checks, expression-field-only static facts,
 literal draw bounds, located effect budgets, unquoted affordance names, strict artifact keys,
 an exact command round trip, and content-canonical affordance/item hashes.
 """
@@ -207,7 +207,7 @@ def _nested_effect_site(wrapper: str) -> Any:
     wrappers = {
         "delay": {"delay": "1", "do": [inner]},
         "if": {"if": "true", "then": [inner], "else": []},
-        "for_each": {"for_each": "all_agents", "as": "a", "do": [inner]},
+        "for_each": {"for_each": "all_agents", "do": [inner]},
         "switch": {"switch": "1", "cases": [{"when": "1", "do": [inner]}], "default": []},
         "parallel": {"parallel": [inner]},
     }

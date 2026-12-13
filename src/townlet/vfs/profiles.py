@@ -47,7 +47,7 @@ class CompiledVariable:
     # The author's declared observation group, retained for every compiled scope.
     semantic_type: str | None = None
     # The declared normalization — REQUIRED at exposure, absent when unexposed
-    # (token-obs spec §2, normalization authority; hamlet-b8ad2ffcd6).
+    # (token-obs spec §2, normalization authority).
     normalization: NormalizationSpec | None = None
     # The declared inclusive (low, high) bounds of a numeric scalar, or None: the engine
     # clamps a bounded variable to them and ``fraction()`` scales by them.
@@ -364,7 +364,7 @@ class VFSProfileCompiler:
             if item_var.expression is not None:
                 raise ValueError(
                     f"Item-profile variable '{item_var.id}' declares an expression, but item-profile "
-                    "expressions have no evaluator (hamlet-bc0a5deeff) — nothing would ever run it. "
+                    "expressions have no evaluator — nothing would ever run it. "
                     "Declare initial_value and drive the variable via effects, or wait for the "
                     "evaluation build. Refusing loudly beats silent inertness."
                 )

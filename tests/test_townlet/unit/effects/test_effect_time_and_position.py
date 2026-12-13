@@ -1,23 +1,22 @@
-"""Effects read time and position (remediation effects WP3; hamlet-a737e444c0; findings F5, F9).
+"""Effects read time and position.
 
-`probe_a.py` C: `tick` refused at compile in an effect (`Reference traversal requires schema
+`tick` used to refuse at compile in an effect (`Reference traversal requires schema
 entry`) because the effects schema was built from authored declarations only and the engine
 publishes `tick` as an ambient global. It is now in the schema by bare name, as in VFS profiles.
 
-`probe_a.py` D: `distance_to_affordance("FOOD")` compiled and then raised `Spatial operators
+`distance_to_affordance("FOOD")` used to compile and then raised `Spatial operators
 require agent_positions` at the first tick: the env never handed positions to
 `EffectManager.tick`. It now hands agent positions, affordance positions and the substrate,
 and every lifecycle context carries them.
 
-`probe_d.py` Z: `lag(...)` compiled inside an effect and raised `Temporal operators require a
+`lag(...)` used to compile inside an effect and raised `Temporal operators require a
 TemporalHistory` at runtime. Command pipelines keep no history, so history functions refuse at
 compile and name the VFS-profile surface where they work.
 
-`probe_a.py` B3 (`nearby_agents` by the declared metric) is gone with the collection: under
-owner ruling S1 no other agent shares an agent's world, so it was always empty and was deleted.
+`nearby_agents` (by the declared metric) is gone with the collection: under S1 no other
+agent shares an agent's world, so it was always empty and was deleted.
 
-The original probes build on a scratch copy of `effects_smoke` that the branch has since moved
-past, so these tests rebuild each assertion on the current pack.
+Each assertion is built on the current `effects_smoke` pack.
 """
 
 from __future__ import annotations
@@ -93,7 +92,7 @@ def _wait(env, step):
     step(torch.full((env.num_agents,), env.action_ids["WAIT"], dtype=torch.long))
 
 
-# -- probe_a.py C: time -------------------------------------------------------------------
+# -- time --------------------------------------------------------------------------------
 
 
 def test_tick_compiles_in_an_effect_and_reads_the_engine_tick(tmp_path: Path) -> None:
@@ -111,7 +110,7 @@ def test_tick_compiles_in_an_effect_and_reads_the_engine_tick(tmp_path: Path) ->
     assert ticks_at_effect > 0
 
 
-# -- probe_a.py D: position ---------------------------------------------------------------
+# -- position ----------------------------------------------------------------------------
 
 
 def test_distance_to_affordance_evaluates_per_agent_in_an_effect(tmp_path: Path) -> None:
@@ -148,7 +147,7 @@ def test_in_range_evaluates_in_an_effect(tmp_path: Path) -> None:
     assert (loss[1] - loss[0]).item() == pytest.approx(0.1, abs=1e-5)
 
 
-# -- probe_d.py Z: temporal history refuses at compile ------------------------------------
+# -- temporal history refuses at compile -------------------------------------------------
 
 
 @pytest.mark.parametrize("expression", ["health - 0.1 * lag(energy, 1)", "health - 0.001 * delta(energy)"])

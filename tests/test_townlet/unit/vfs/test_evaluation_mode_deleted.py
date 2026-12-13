@@ -1,4 +1,4 @@
-"""V3 (review-2026-10-24 F3, probe2 F): `evaluation_mode` and `eager` are deleted.
+"""`evaluation_mode` and `eager` are deleted.
 
 The eager evaluator rebuilt expression context from each static's declared literal, so an
 expression over an engine-written global static was permanently stale. Mark-and-sweep is
@@ -86,7 +86,7 @@ _GLOBAL_COUNTER = [_declaration("gcount", scope="global"), _declaration("gtwice"
 )
 @pytest.mark.parametrize("headers", [{"evaluation_mode": "eager"}, {"evaluation_mode": "mark_and_sweep"}, {"debug_logging": False}])
 def test_deleted_evaluation_settings_refuse_at_parse(tmp_path: Path, case: str, declarations, rules, headers: dict):
-    """probe2 F `eager_stale` / `eager_agent_static`: the key itself is unknown vocabulary."""
+    """The key itself is unknown vocabulary."""
     (key,) = headers
     pack = _pack(tmp_path, declarations, headers, rules=rules)
     with pytest.raises(CompilationError) as refusal:
@@ -95,7 +95,7 @@ def test_deleted_evaluation_settings_refuse_at_parse(tmp_path: Path, case: str, 
 
 
 def test_expression_over_a_rule_written_global_static_tracks_it(tmp_path: Path):
-    """probe2 F `mas_control`: the single remaining path reads the static's runtime value."""
+    """The single remaining path reads the static's runtime value."""
     pack = _pack(tmp_path, _GLOBAL_COUNTER, {}, rules=_INCREMENT_GCOUNT)
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("first", "second"))

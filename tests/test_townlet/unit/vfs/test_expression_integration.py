@@ -541,7 +541,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
 
 
 def test_agent_expression_reads_globals_by_bare_name_without_a_dependency_edge():
-    """V7: every global id is a scalar input of the agent profile, like `tick`, never an edge."""
+    """Every global id is a scalar input of the agent profile, like `tick`, never an edge."""
     globals_ = [_declaration("day_phase", scope="global", expression="tick"), _declaration("scale", scope="global")]
     agents = [
         _declaration("is_night", scope="agent", type="bool", expression="day_phase > 0.5 and energy < 1.0"),

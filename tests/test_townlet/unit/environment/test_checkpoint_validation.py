@@ -14,8 +14,8 @@ from tests.test_townlet.utils.builders import make_vectorized_env_from_pack
 def invalidate_compiled_cache(test_config_pack_path):
     """Force recompilation so action labels from the compiler are present.
 
-    Removes the whole ``.compiled`` directory rather than a single filename. Since
-    WS-1(a) there is one artifact per level (``universe-<level>.msgpack``), so the
+    Removes the whole ``.compiled`` directory rather than a single filename. There
+    is one artifact per level (``universe-<level>.msgpack``), so the
     old ``unlink("universe.msgpack")`` would silently delete nothing and this suite
     would run against a stale cache — passing for the wrong reason.
     """

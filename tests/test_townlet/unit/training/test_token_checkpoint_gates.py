@@ -1,11 +1,11 @@
-"""Token checkpoint gates + cross-universe token-net load (token-obs unit 3 Task 9).
+"""Token checkpoint gates + cross-universe token-net load.
 
 Additive alongside the existing gates (nothing here replaces the live obs-dim/uuid
-path — that severing is Task 10):
+path):
 
 - `attach_universe_metadata` stamps `token_type_schema_hash` + `layout_hash`;
 - `Token-set encoder checkpoint validation` gates on the
-  type-schema hash INSTEAD of obs-dim/uuids (the token-net path, dead until Task 10);
+  type-schema hash INSTEAD of obs-dim/uuids (the token-net path);
 - `Flat encoder checkpoint validation` adds the
   layout-hash gate ALONGSIDE the obs-dim/uuid legs (the flat-net capability);
 - `load_token_network_state_by_type` loads by ModuleDict type key: intersection,
@@ -162,9 +162,9 @@ class TestAttachStampsTokenHashes:
             "variables_hash",
         ):
             assert field in checkpoint, f"pre-existing checkpoint field {field!r} went missing"
-        # The cache fingerprint is transport, not identity; it is not stamped (hamlet-2dde1015fe).
+        # The cache fingerprint is transport, not identity; it is not stamped.
         assert "config_hash" not in checkpoint
-        # Dropped with their producer at the unit-3 cut.
+        # Dropped with their producer, the ObservationSpec.
         assert "observation_dim" not in checkpoint
         assert "observation_field_uuids" not in checkpoint
 
@@ -478,8 +478,7 @@ class TestCrossUniverseLoadResets:
 
 
 class TestReviewRound1Pins:
-    """Task-9 review fix round: M2 (two-way module loudness), M5 (attach guard),
-    I1 (adaptive wrapper reset)."""
+    """Pins: two-way module loudness, the attach guard and the adaptive wrapper reset."""
 
     def test_target_only_modules_are_reported_cold(self) -> None:
         """Non-per-type parameters the TARGET has but the checkpoint lacks (attention

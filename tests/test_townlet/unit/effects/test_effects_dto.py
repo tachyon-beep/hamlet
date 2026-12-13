@@ -334,7 +334,7 @@ effect_definitions:
     assert config.effect_definitions[1].id == "poisoned"
 
 
-# --- C12: one command kind per node, every field of it authored ---------------------------
+# --- One command kind per node, every field of it authored ---------------------------
 
 
 @pytest.mark.parametrize(
@@ -379,7 +379,7 @@ def test_effects_config_top_level_fields_are_required(missing: str) -> None:
     [
         {"if": "x > 0", "then": [{"modify": "x", "value": "0.0"}], "else": []},
         {"delay": "1", "do": [{"modify": "x", "value": "0.0"}]},
-        {"for_each": "all_agents", "as": "n", "do": [{"modify": "x", "value": "0.0"}]},
+        {"for_each": "all_agents", "do": [{"modify": "x", "value": "0.0"}]},
         {"spawn_item": "potion", "position": "random", "quantity": 2},
     ],
 )
@@ -390,3 +390,10 @@ def test_command_config_dump_is_the_authored_command(payload: dict) -> None:
     assert dumped == CommandConfig.model_validate(payload).model_dump(by_alias=True)
     assert set(dumped) == set(payload)
     assert CommandConfig.model_validate(dumped) == command
+
+
+def test_for_each_as_is_not_a_field() -> None:
+    """`for_each` binds its element to `target`; an authored `as:` name was accepted and never
+    bound, so a body reading it failed far from the cause. It is refused as an extra field."""
+    with pytest.raises(ValidationError, match=r"\bas\b"):
+        CommandConfig.model_validate({"for_each": "all_agents", "as": "n", "do": [{"modify": "x", "value": "0.0"}]})

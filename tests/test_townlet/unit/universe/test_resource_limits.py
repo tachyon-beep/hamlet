@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 from townlet.universe.loaders.v21 import load_v21_configs
 from townlet.universe.validation import limits
-from townlet.universe.validation.limits import MAX_ITEM_TYPES, MAX_VFS_PROFILES
+from townlet.universe.validation.limits import MAX_ACTIVE_EFFECTS_PER_SCOPE, MAX_ITEM_TYPES, MAX_VFS_PROFILES
 
 
 def _make_item_types(count: int, *, profile: str = "default") -> list[dict]:
@@ -121,3 +122,35 @@ def test_item_profile_group_count_is_capped(tmp_path: Path) -> None:
     assert f"{MAX_VFS_PROFILES + 1} (max {MAX_VFS_PROFILES})" in str(caught.value)
     assert caught.value.issues[0].code == "CONFIG_LIMIT_EXCEEDED"
     assert caught.value.issues[0].location == f"{config_dir / 'variables.yaml'}:1"
+
+
+EFFECTS_PACK = Path(__file__).resolve().parents[4] / "configs" / "test" / "effects_smoke"
+
+
+@pytest.mark.parametrize("budget", [MAX_ACTIVE_EFFECTS_PER_SCOPE + 1, 5_000_000])
+def test_effect_scope_budget_is_capped(tmp_path: Path, budget: int) -> None:
+    """Each scope's effect budget multiplies into the observation width; an unbounded one
+    (`agent: 5000000` compiled to a 30M-wide observation) is refused at the limits stage."""
+    config_dir = tmp_path / "effect_budget"
+    shutil.copytree(EFFECTS_PACK, config_dir, ignore=shutil.ignore_patterns(".compiled"))
+    path = config_dir / "effects.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["effects"]["max_active_effects"]["agent"] = budget
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+    with pytest.raises(CompilationError, match="max_active_effects") as caught:
+        UniverseCompiler().compile(config_dir, use_cache=False)
+    assert f"agent: {budget} (max {MAX_ACTIVE_EFFECTS_PER_SCOPE})" in str(caught.value)
+    assert caught.value.issues[0].code == "CONFIG_LIMIT_EXCEEDED"
+    assert caught.value.issues[0].location.startswith(str(config_dir / "effects.yaml"))
+
+
+def test_effect_scope_budget_at_the_cap_compiles(tmp_path: Path) -> None:
+    config_dir = tmp_path / "effect_budget_cap"
+    shutil.copytree(EFFECTS_PACK, config_dir, ignore=shutil.ignore_patterns(".compiled"))
+    path = config_dir / "effects.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["effects"]["max_active_effects"]["agent"] = MAX_ACTIVE_EFFECTS_PER_SCOPE
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+    UniverseCompiler().compile(config_dir, use_cache=False)

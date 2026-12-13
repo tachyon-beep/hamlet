@@ -1,4 +1,4 @@
-"""The command-pipeline namespace is complete: every compiled symbol has its one spelling (VFS round-2 S5)."""
+"""The command-pipeline namespace is complete: every compiled symbol has its one spelling."""
 
 import shutil
 from pathlib import Path

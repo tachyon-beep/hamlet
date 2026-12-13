@@ -79,55 +79,18 @@ def test_inventory_items_returns_non_negative_slots():
     assert result == [1, 3]
 
 
-# --- active_effects resolver tests ---
+# --- active_effects is refused ---
 
 
-def test_active_effects_requires_effect_manager():
-    """active_effects raises if effect_manager is None."""
-    ctx = MockContext(self_index=0, effect_manager=None)
+def test_active_effects_is_not_a_resolvable_collection():
+    """`active_effects` yielded the agent's own row once per effect; it has no resolver, and the
+    effect compiler refuses it with the reason (`test_command_entity_bindings.py`)."""
+    from townlet.effects.collections import COLLECTION_RESOLVERS, REFUSED_COLLECTIONS
 
-    with pytest.raises(ValueError, match="effect_manager required"):
-        resolve_collection("active_effects", ctx)
-
-
-def test_active_effects_requires_self_index():
-    """active_effects raises if self_index is None."""
-    mock_manager = MagicMock()
-    mock_manager.agent_effects = {}
-
-    ctx = MockContext(self_index=None, effect_manager=mock_manager)
-
-    with pytest.raises(ValueError, match="self_index required"):
-        resolve_collection("active_effects", ctx)
-
-
-def test_active_effects_returns_effect_target_ids():
-    """active_effects returns target_entity_id for each active effect."""
-    effect1 = MagicMock()
-    effect1.target_entity_id = 100
-    effect2 = MagicMock()
-    effect2.target_entity_id = 200
-
-    mock_manager = MagicMock()
-    mock_manager.agent_effects = {0: [effect1, effect2]}
-
-    ctx = MockContext(self_index=0, effect_manager=mock_manager)
-
-    result = resolve_collection("active_effects", ctx)
-
-    assert result == [100, 200]
-
-
-def test_active_effects_returns_empty_for_no_effects():
-    """active_effects returns empty list when agent has no effects."""
-    mock_manager = MagicMock()
-    mock_manager.agent_effects = {}  # No effects for any agent
-
-    ctx = MockContext(self_index=0, effect_manager=mock_manager)
-
-    result = resolve_collection("active_effects", ctx)
-
-    assert result == []
+    assert "active_effects" not in COLLECTION_RESOLVERS
+    assert "once per active effect" in REFUSED_COLLECTIONS["active_effects"]
+    with pytest.raises(ValueError, match="Unknown collection type: active_effects"):
+        resolve_collection("active_effects", MockContext(self_index=0, effect_manager=MagicMock()))
 
 
 # --- register_collection_resolver tests ---

@@ -10,9 +10,8 @@ Plus 5 new integration tests for critical gaps.
 
 Total: 17 tests organized into 6 test classes.
 
-STATUS (2026-08-16, hamlet-a0832f9004 then hamlet-551be983a8): 17 tests, all
-passing, and — unlike every previous claim in this docstring — that statement is
-made against a suite that actually runs them.
+All 17 tests run in the default suite, and — unlike every previous claim in this
+docstring — that statement is made against a suite that actually runs them.
 
 This block twice read "ALL TESTS PASSING (17/17)" while 15 of the 17 failed. The
 falsehood was invisible rather than careless: the file was `pytest.mark.slow`,
@@ -56,7 +55,7 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored
 
 # NOT `slow`-marked. The whole file runs in ~15s, and the marker (combined with
 # the `-m "not slow"` that pyproject's default addopts USED to carry) is precisely
-# what hid 15 failing tests here from every gate reading — see hamlet-a0832f9004.
+# what hid 15 failing tests here from every gate reading.
 
 TEMPORAL_LEVEL = "L3_temporal_mechanics"
 

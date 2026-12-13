@@ -1,6 +1,6 @@
 """Config-in / behaviour-out pinning test for recurrent (LSTM) Q-target bootstrapping.
 
-Pins WS-1 defect (c): the last index of every sampled subsequence was treated as
+Pins the defect: the last index of every sampled subsequence was treated as
 terminal, so `gamma` had no effect on the boundary target and every mid-episode
 window boundary lost its bootstrap term.
 

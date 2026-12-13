@@ -1,4 +1,4 @@
-"""One world's action never clamps another world's meters (owner ruling S1; verify_B2c L1).
+"""One world's action never clamps another world's meters (S1).
 
 The movement-cost, interaction-cost and interaction-effect clamps ran `torch.clamp` over
 every row whenever any agent moved or interacted. A meter another world had pushed past

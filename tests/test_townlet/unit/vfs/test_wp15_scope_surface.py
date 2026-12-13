@@ -1,17 +1,15 @@
-"""The VFS scope surface is the scopes something can use (VFS WP15: S2, S6, S7, F8, F14).
+"""The VFS scope surface is the scopes something can use.
 
-Converted from review-2026-10-24/vfs_round2 r5_message_scope.py, r7_agent_private.py and
-r16_L5_inert.py. Under the owner's S1 ruling the env batch is N independent
-single-agent worlds, so:
+Under S1 the env batch is N independent single-agent worlds, so:
 
 - ``pair`` and ``message`` are deleted: a pair has no partner and a message no
   addressee in a one-agent world, and ``append_event`` wrote the sender's own row
-  where nothing could read it (r5).
+  where nothing could read it.
 - ``agent_private`` is deleted: ``agent`` with ``readable_by: [engine]`` and
   ``exposed_to: []`` is the same privacy and keeps every consumer, and the old scope
-  silently overrode a declared ``readable_by: [engine, agent]`` (r7).
+  silently overrode a declared ``readable_by: [engine, agent]``.
 - L5 exposes no constant token: ``deficit_energy`` is an expression of energy, and the
-  never-written ``trust``/``occupied_by``/``time_since_last_sleep`` are gone (r16).
+  never-written ``trust``/``occupied_by``/``time_since_last_sleep`` are gone.
 
 Each deleted name fails at parse with the author's ``file:line`` and the surviving
 vocabulary, never with a migration path.
@@ -116,7 +114,7 @@ def test_pack_declaring_a_deleted_scope_fails_at_parse_with_its_location(tmp_pat
 
 
 def test_append_event_composition_refuses_at_parse() -> None:
-    """r5: append_event wrote the sender's own message row; with no message scope it has no target."""
+    """append_event wrote the sender's own message row; with no message scope it has no target."""
     with pytest.raises(ValidationError, match="composition"):
         WriteSpec(
             variable_id="state",
@@ -192,7 +190,7 @@ def test_engine_only_agent_variable_is_private() -> None:
 
 
 def test_declared_agent_readers_are_never_silently_overridden() -> None:
-    """r7: agent_private refused agent reads its own readable_by granted. The declaration is the authority now."""
+    """agent_private refused agent reads its own readable_by granted. The declaration is the authority now."""
     registry = _registry(["engine", "agent"], [])
     assert registry.get("hidden_reward", reader="agent").shape == (2,)
 
@@ -205,17 +203,17 @@ def test_l5_declares_no_deleted_or_unwritten_relational_state() -> None:
     variables = {variable.id: variable for variable in universe.get_level(L5_LEVEL).vfs_variables}
     assert "trust" not in variables
     assert "occupied_by" not in variables
-    # The unwired literal is gone; WP14 re-added it as a live expression (test_wp14_history.py).
+    # The unwired literal is gone; it returned as a live history expression (test_wp14_history.py).
     agent_expressions = {variable.name: variable.expression for variable in universe.compiled_vfs_profiles.agent_profile.variables}
     assert agent_expressions["time_since_last_sleep"] is not None
     assert {VariableScope(variable.scope) for variable in variables.values()} <= {VariableScope.GLOBAL, VariableScope.AGENT}
 
 
 def test_l5_compiles_with_no_constant_exposed_variable() -> None:
-    """r16: two exposed tick-lifetime variables were written by nothing, so their tokens were
+    """Two exposed tick-lifetime variables were written by nothing, so their tokens were
     constant zero. Every exposed variable now tracks state: deficit_energy rises as energy
     drains below its 0.5 target, and is observed with full-range normalization;
-    time_since_last_sleep (WP14) counts the ticks since energy last rose.
+    time_since_last_sleep counts the ticks since energy last rose.
 
     The four meters are exposed variables too (rows ahead of these two); the rules and
     affordances write them, so only the two derived variables are checked for change here."""

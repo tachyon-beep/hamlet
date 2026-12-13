@@ -35,8 +35,8 @@ class TestEnvironmentConfigLoading:
 
         deficit_energy / deficit_satiation / time_since_last_eat /
         time_since_last_sleep were declared with no runtime writer, so agents
-        observed frozen zeros in slots the ABI claimed were live
-        (hamlet-dc8f887cd5). Deleted per zero-backwards-compat; a declaration
+        observed frozen zeros in slots the ABI claimed were live.
+        Deleted per zero-backwards-compat; a declaration
         may return only together with the authoring surface that drives it.
         """
         import yaml

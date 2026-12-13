@@ -1,4 +1,4 @@
-"""One rule for item capacity (findings_compiler F3, hamlet-45f501e15b).
+"""One rule for item capacity.
 
 The item arena is `max_items_in_world + max_items_per_agent × agents_per_world`. Either capacity
 alone may be 0: a world with items on the ground and no inventory is a legitimate designer shape
@@ -41,7 +41,7 @@ def _items_smoke_with(tmp_path: Path, **capacities: int) -> Path:
 
 
 def test_items_on_the_ground_with_no_inventory_compile_and_spawn(tmp_path: Path) -> None:
-    """F3's reproduction: `max_items_per_agent: 0`, `max_items_in_world: 10`."""
+    """Ground items with no inventory: `max_items_per_agent: 0`, `max_items_in_world: 10`."""
     pack = _items_smoke_with(tmp_path, max_items_per_agent=0)
 
     compiled = UniverseCompiler().compile(pack, use_cache=False)

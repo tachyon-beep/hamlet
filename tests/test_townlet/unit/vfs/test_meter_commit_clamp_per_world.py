@@ -1,4 +1,4 @@
-"""A phase commit holds only the rows its writes fired in to a meter's bounds (owner ruling S1).
+"""A phase commit holds only the rows its writes fired in to a meter's bounds (S1).
 
 When a phase writes a meter, the committed meter is clamped to its declared bounds. The
 clamp used to run over the whole column whenever the write fired in *any* world, so a world

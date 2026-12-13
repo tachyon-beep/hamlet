@@ -1,6 +1,6 @@
-"""Tests for VTC bounds-clamp rules — the `clamp_and_validate` phase (hamlet-f46e2b381a).
+"""Tests for VTC bounds-clamp rules — the `clamp_and_validate` phase.
 
-Before this unit, `clamp_and_validate` appeared exactly once in the codebase — as a
+Originally, `clamp_and_validate` appeared exactly once in the codebase — as a
 string in DEFAULT_TRANSITION_PHASES — with no rule family ever assigned to it. Declared
 bounds were enforced only by per-write clamps at the write sites, and the effect-manager
 tick (which runs after cascades, before terminal conditions) could push a meter out of

@@ -48,7 +48,7 @@ def test_compiler_handles_a_meters_only_variable_catalog():
 
 
 def test_command_namespace_includes_bars_and_globals():
-    """The compiler's command namespace reads meters and globals by bare id (VFS round-2 S5)."""
+    """The compiler's command namespace reads meters and globals by bare id (one spelling per reference)."""
     from townlet.vfs.namespace import EFFECT_PIPELINE
 
     config_dir = Path(__file__).parent.parent.parent.parent / "configs" / "test" / "effects_smoke"

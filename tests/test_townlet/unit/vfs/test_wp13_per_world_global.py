@@ -1,10 +1,10 @@
-"""WP13 (review-2026-10-24 VFS F4, owner ruling S1): `global` state is per world.
+"""`global` state is per world (S1).
 
 The env batch is N independent single-agent worlds. A `global` variable therefore has
 one row per world, engine-internal: the author still declares `scope: global` and reads
-it as one value in their world. Reproduction `r12_global_cross_world.py`: agent 0 using
-SLEEP in world 0 raised the shared `visits` global, so agent 1 in world 1 observed it and
-was rewarded for it. Every reader and writer now addresses its own world's row.
+it as one value in their world. The defect: agent 0 using SLEEP in world 0 raised the
+shared `visits` global, so agent 1 in world 1 observed it and was rewarded for it.
+Every reader and writer now addresses its own world's row.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def _declaration(var_id: str, *, scope: str = "global", exposed: bool = False, *
 
 
 def _pack(tmp_path: Path, *, declarations: list[dict] = (), rules: list[dict] | None = None) -> Path:
-    """r12: a global `visits`, exposed and rewarded at weight 1, raised by SLEEP's `on_start`."""
+    """A global `visits`, exposed and rewarded at weight 1, raised by SLEEP's `on_start`."""
     pack = tmp_path / "pack"
     shutil.copytree(WITNESS, pack, ignore=shutil.ignore_patterns(".compiled"))
 
@@ -116,7 +116,7 @@ def _registry(env, var_id: str) -> list[float]:
     return env.vfs_registry.get(var_id, reader="engine").tolist()
 
 
-# --- r12: one world's interaction never reaches another world ---------------------------
+# --- One world's interaction never reaches another world ---------------------------
 
 
 def test_agent0s_interaction_leaves_agent1s_world_unchanged_in_registry_observation_and_reward(tmp_path: Path) -> None:

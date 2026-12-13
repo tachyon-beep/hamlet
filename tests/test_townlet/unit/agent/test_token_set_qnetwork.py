@@ -1,4 +1,4 @@
-"""QNetwork — the token-native Q-network (token-obs spec §4; unit 3 Task 9).
+"""QNetwork — the token-native Q-network (token-obs spec §4).
 
 Pins the load-bearing contracts:
 - per-type projection encoders in an ``nn.ModuleDict`` keyed by token type NAME;
@@ -305,11 +305,11 @@ class TestTokenSetConfig:
 
 
 class TestReviewRound1Pins:
-    """Task-9 review fix round: M1 (present-count denominator) and I2 (bitwise replay)."""
+    """Pins: the present-count denominator and bitwise replay."""
 
     def test_mean_divides_by_present_count_not_capacity(self):
         """One present token ⇒ pooled mean IS that token's embedding. A capacity
-        denominator would scale it by 1/n_tokens (task-9 review M1)."""
+        denominator would scale it by 1/n_tokens."""
         spec = make_spec()
         net = make_network(spec)
         obs = make_obs(spec, 1, present={("variable_element", 0)}, seed=5)

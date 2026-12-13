@@ -26,10 +26,8 @@ def _item_slots(env) -> list[int]:
     return item_slots
 
 
-# NOTE: These tests are designed to fail loudly until Task 3 of the Runtime VFS+Effects
-# Integration Plan is complete.
-# Task 3 will implement profile-driven item VFS observations.
-# The tests verify test isolation and registry cleanup even when skipped.
+# These tests pin profile-driven item VFS observations, and verify test isolation and
+# registry cleanup.
 
 
 def spawn_and_pickup_item(
@@ -143,7 +141,7 @@ def test_exposed_item_variable_publishes_through_the_item_arena():
     present before any test-driven spawn: the present-row count increases by exactly one
     after a spawn, and the newly-present row carries the spawned item's own value. A lifted
     (held) exclusive item keeps its row: the item batch is every live item of the world,
-    ground and held (hamlet-4b931faaf4, closed by the per-world items change).
+    ground and held.
     """
     universe = UniverseCompiler().compile(Path("configs/test/items_smoke"), use_cache=False)
     env = create_world_environment(universe, level="L0_smoke", worlds=("item-world",), device="cpu")

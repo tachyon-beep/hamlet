@@ -189,7 +189,6 @@ _COMMAND_OPERANDS = (
     "condition_expr",
     "collection",
     "collection_expr",
-    "iterator",
     "switch_expr",
     "delay_ticks_expr",
 )

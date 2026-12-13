@@ -64,7 +64,7 @@ class ItemCustomCommand(BaseModel):
             if not isinstance(cmd, dict):
                 raise ValueError(f"Command must be dict, got {type(cmd)}")
             # The same grammar the effects compiler executes: a malformed shape refuses here,
-            # not at ItemManager construction (hamlet-5a87550adb).
+            # not at ItemManager construction.
             CommandConfig.model_validate(cmd)
         return v
 
@@ -116,7 +116,7 @@ class ItemInteractionsConfig(BaseModel):
             if not isinstance(cmd, dict):
                 raise ValueError(f"Command must be dict, got {type(cmd)}")
             # The same grammar the effects compiler executes: a malformed shape refuses here,
-            # not at ItemManager construction (hamlet-5a87550adb).
+            # not at ItemManager construction.
             CommandConfig.model_validate(cmd)
         return v
 

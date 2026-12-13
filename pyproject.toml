@@ -98,8 +98,6 @@ target-version = ['py314']
 [tool.ruff]
 line-length = 140
 target-version = "py314"
-# Review probe scripts kept as they ran, not maintained code.
-extend-exclude = ["rereview-2026-10-31"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]

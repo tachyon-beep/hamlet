@@ -79,8 +79,8 @@ def build_token_observation_encoder(env: VectorizedHamletEnv) -> TokenObservatio
         # `variable_element` slots are filled by up to three publishers (token-obs spec §3):
         # the registry half (global/agent-scope exposed variables), the affordance half
         # (affordance-scope variables, one row per affordance slot) and the item-arena
-        # half (item-profile state, one slot per compiled `item` token slot — token
-        # unit 5 / hamlet-55b2826a02). The compiler's own convention distinguishes
+        # half (item-profile state, one slot per compiled `item` token slot). The
+        # compiler's own convention distinguishes
         # them: an item-arena slot's filler_ref is `<profile>.<variable>[<owner_slot>]`
         # where `<profile>` names a compiled item profile
         # (token_spec.py::_variable_element_artifacts). Slots split by compiled scope.

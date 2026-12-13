@@ -1,11 +1,10 @@
-"""WP17 S4 + F10 (review-2026-10-24 VFS round 2): expression variables are same-tick inputs to writes.
+"""Expression variables are same-tick inputs to writes.
 
 A designer names a derived quantity (`rich: cash > 0.5`) and gates a write on it
 (`condition: rich`). Before this change the write read the value the last profile
 evaluation stored: one tick behind when an earlier phase of the same tick moved the
 input, and for a `tick`-lifetime variable always its declared literal, because tick
-state resets before the action phases and profiles evaluate only at the end of a step
-(F10, reproduction `r11_lifetime_expression.py` case (a)).
+state resets before the action phases and profiles evaluate only at the end of a step.
 
 Now the compiler substitutes each expression variable's expression (recursively) into
 the write and rule ASTs that read it, so a write reads the expression evaluated on the
@@ -140,7 +139,7 @@ def _cash_pack(tmp_path: Path, *, rich: str = "cash > 0.5", rules: list[dict] | 
 
 
 def test_r11a_bar_money_condition_sees_rich_on_the_same_tick_for_both_lifetimes(tmp_path: Path) -> None:
-    """r11(a) verbatim: `rich: money > 0.1`, money 0.5 throughout; the tick-lifetime write never hit (F10)."""
+    """`rich: money > 0.1`, money 0.5 throughout; the tick-lifetime write used to never hit."""
     pack = _pack(
         tmp_path,
         declarations=[
@@ -224,7 +223,7 @@ def test_changing_the_expression_moves_the_compared_hash(tmp_path: Path) -> None
 
     The canonical write hashes its authored (pre-substitution) AST, and the expression
     enters `vfs_hash` — the hash checkpoints compare — through the expression schema
-    hash (WP10). Together they cover the substituted program.
+    hash. Together they cover the substituted program.
     """
     before = _compile(_cash_pack(tmp_path, rich="cash > 0.5", name="before")).get_level(LEVEL)
     after = _compile(_cash_pack(tmp_path, rich="cash > 0.7", name="after")).get_level(LEVEL)
@@ -371,7 +370,7 @@ def test_write_calling_a_history_operator_directly_refuses() -> None:
 
 
 def test_tick_lifetime_history_read_refuses_at_compile_with_file_line(tmp_path: Path) -> None:
-    """End to end: the profile compiler admits `lag` (WP14); a write reading a tick-lifetime one is located."""
+    """End to end: the profile compiler admits `lag`; a write reading a tick-lifetime one is located."""
     pack = _pack(
         tmp_path,
         declarations=[_decl("lagged", lifetime="tick", expression="lag(money, 1)"), _decl("hits")],

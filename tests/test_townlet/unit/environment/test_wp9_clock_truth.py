@@ -1,4 +1,4 @@
-"""VFS WP9, findings F1 and F2: the observation describes the state the next action is taken in.
+"""The observation describes the state the next action is taken in.
 
 In the observation returned by reset() and by every step(), the registry `tick`, every
 expression derived from it (L3's `day_phase`), and the `time_of_day` that gates the next

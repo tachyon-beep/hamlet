@@ -1,4 +1,4 @@
-"""WP17 S5 (review-2026-10-24 VFS round 2): one variable, one spelling, one resolver.
+"""One variable, one spelling, one resolver.
 
 Before this change every consumer of the expression language had its own namespace:
 a profile expression read ``x``, an action write ``x``/``vfs.x``/``self.vfs.x``/
@@ -531,7 +531,7 @@ def test_compiler_reconstructs_one_command_namespace_from_artifact_inputs(tmp_pa
 
 
 def test_every_effect_spelling_the_schema_admits_the_effect_runtime_serves(tmp_path: Path) -> None:
-    """The F6 class for command pipelines: each spelling of an item-bound effect's schema reads through the real
+    """The spelling-coverage check for command pipelines: each spelling of an item-bound effect's schema reads through the real
     executor context over the environment's registry; an old spelling is served by neither side."""
     universe = _compile(ITEMS)
     env, _ = _episode(universe, ITEMS_LEVEL)

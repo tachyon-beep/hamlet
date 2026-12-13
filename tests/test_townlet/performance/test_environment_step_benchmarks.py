@@ -40,8 +40,7 @@ def _record_scale_axes(benchmark, env, *, label: str) -> None:
     """Pin scale dimensions on the benchmark record so future runs compare.
 
     Captures num_agents, action_dim, observation_dim, position_dim,
-    affordance_count, grid_size — every axis named in the
-    hamlet-2b92152ac9 done_definition.
+    affordance_count, grid_size — every scale axis the benchmarks compare.
     """
     benchmark.extra_info["scenario"] = label
     benchmark.extra_info["num_agents"] = env.num_agents
@@ -86,7 +85,7 @@ class TestEnvironmentStepBenchmarks:
 
 
 class TestActionMaskBenchmarks:
-    """Benchmark the extracted ActionMaskBuilder (hamlet-278239308d)."""
+    """Benchmark the extracted ActionMaskBuilder."""
 
     @pytest.mark.benchmark(group="action-mask")
     @pytest.mark.parametrize("num_agents", _AGENT_SCALE)

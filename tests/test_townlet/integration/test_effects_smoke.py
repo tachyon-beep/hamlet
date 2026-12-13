@@ -94,8 +94,8 @@ def test_effect_modifies_bar_values(compile_universe, effects_smoke_config_path,
     env, step = _episode(universe, 1)
 
     # Start below the declared ceiling so the effect's increase is observable inside
-    # bounds: the clamp_and_validate phase enforces bars.*.bounds on the effects tick
-    # (hamlet-f46e2b381a), so an effect can no longer push energy past bounds.max.
+    # bounds: the clamp_and_validate phase enforces bars.*.bounds on the effects tick,
+    # so an effect can no longer push energy past bounds.max.
     actions = torch.tensor([env.action_ids["WAIT"]], device=env.device)
     for _ in range(10):
         step(actions)

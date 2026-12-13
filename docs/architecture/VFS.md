@@ -5,7 +5,7 @@
 > environment-variable, VFS-profile and static-overlay authoring example below.
 > Type, lifetime, initialization and exposure are explicit in one roster; all variables
 > enter common resolution. Internal compiled profiles remain execution products.
-> Typed token binding scope selects storage. PRD-0004 adds required finite static role
+> Typed token binding scope selects storage. Static epistemic access adds required finite static role
 > policies, checked ordinary/item access, authorized batched publication and attempted-write
 > provenance. `VariableRegistry` is the sole runtime registry; the unchecked
 > `ScopedVariableRegistry` has been deleted. Read the current schema for explicit actors,
@@ -38,13 +38,13 @@ discharged; §4.3 field-UUID role restored from the archive); 25 August 2026, pa
 re-audit of the pass-1 sweep against `src/townlet/` at HEAD — every pass-1
 correction and caveat line reference independently re-derived; §6.2 item-scope mechanism corrected, §9.3 normalization citation
 corrected, §7.2 `ScopedVariableRegistry` access-model caveat added, §11.4 phase list marked shipped; lint sweep); 25 August 2026,
-pass 1 (re-verified against `src/townlet/` at HEAD after token-obs unit 3 / Task 5 landed: §5.1, §6, §6.2, §6.3, §7.2, §7.4, §9.3,
+pass 1 (re-verified against `src/townlet/` at HEAD: §5.1, §6, §6.2, §6.3, §7.2, §7.4, §9.3,
 §12.4, §14.4, §16.3, §18.2, §18.4, §20.9, §21.1, §23 — `set_engine_value` now enforces declared shapes, write-backs raise on
 unknown ids, relational-scope exposure refuses at compile, affordance extents joined the preflight; archived-doc path sweep after
 the 2026-08-24 docs recut; 22 August 2026: §14.3, §16.3, §16.4, §17 Phase 3+, §20.7, §21.1: social-residue authoring surface
 shipped as `transition_rules.yaml` with a no-defaults DTO, examples corrected to the shipped grammar and pinned by
-`tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py` (renamed at the 2026-10-31 S8 re-cut: family `transition_rules`, `reads`/`kind` deleted), hamlet-84cf93a1b9; §14.3, §16.3, §16.4: write-level
-`target` removed, hamlet-175bff4ed5; 21 August 2026 source audit against `src/townlet/`: status header, §4.3, §5.1, §6.3, §7.4,
+`tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py` (renamed at the 2026-10-31 S8 re-cut: family `transition_rules`, `reads`/`kind` deleted); §14.3, §16.3, §16.4: write-level
+`target` removed; 21 August 2026 source audit against `src/townlet/`: status header, §4.3, §5.1, §6.3, §7.4,
 §8.1, §8.4, §11.1, §11.4, §13.2, §16.3, §17, §19, §21.1, §23, §24.2; 16 August 2026: §4.1, §4.3, §8.4 semantic-type vocabulary; body otherwise 15 May 2026)
 **Original VFS Guide Date**: 7 November 2025  
 **Audience**: Engineers integrating VFS into Townlet environments; SDA/Brain-as-Code engineers; curriculum designers; researchers building social, temporal, and multi-agent environments
@@ -333,7 +333,7 @@ metadata:
 Note the distinction, because the names are close: `semantic_class` above is *proposed variable
 metadata* — the variable's causal role, for the research/generalisation side, and it must never
 be used to select compiler or runtime behaviour. The **semantic type** (`semantic_type` in code) is a required declaration with a closed
-vocabulary, `temporal | custom` since VFS WP6 (2026-10-24). It is consumed in two places: as a
+vocabulary, `temporal | custom` since 2026-10-24. It is consumed in two places: as a
 one-hot in an exposed variable's token descriptor, and by the clock detector (a global
 `temporal` variable with `expression: tick`). The group slices this paragraph used to cite,
 and the `bars`/`spatial`/`affordance`/`effects` members that named them, are deleted.
@@ -454,7 +454,7 @@ In VFS terms, actions and affordances should declare:
 ### 5.1 Current scopes
 
 The current repo defines **four** scopes (`VariableScope` in `vfs/schema.py`; corrected
-2026-10-31, VFS WP15):
+2026-10-31):
 
 | Scope | Use case | Example |
 | --- | --- | --- |
@@ -463,15 +463,15 @@ The current repo defines **four** scopes (`VariableScope` in `vfs/schema.py`; co
 | `item` | Per-item-instance state compiled from item profiles | `durability`, `charges`, `spoilage` |
 | `affordance` | Per-affordance-instance occupancy state | `occupied_by` |
 
-**The batch is N independent single-agent worlds** (owner ruling S1, 2026-10-25). No scope
-relates two agents, because no two agents share a world. `pair` and `message` were deleted in
-VFS WP15: a pair had no partner and a message no addressee, `append_event` wrote the sender's own
+**The batch is N independent single-agent worlds** (S1). No scope
+relates two agents, because no two agents share a world. `pair` and `message` were deleted:
+a pair had no partner and a message no addressee, `append_event` wrote the sender's own
 row, and nothing read either. `agent_private` was deleted with them: `agent` with
 `readable_by: [engine]` and `exposed_to: []` is the same privacy and keeps every consumer.
-`zone` and `group` were deleted in VFS WP2. A declaration naming any deleted scope fails at
+`zone` and `group` were deleted earlier. A declaration naming any deleted scope fails at
 parse. A multi-agent world is a future declared parameter (agents per world), not a
-reinterpretation of an existing scope. `global` is world state, one value per world (VFS
-WP13): registry storage is `[num_worlds, *payload]` with `num_worlds == num_agents`, so world
+reinterpretation of an existing scope. `global` is world state, one value per world:
+registry storage is `[num_worlds, *payload]` with `num_worlds == num_agents`, so world
 `i` is agent `i`'s. The axis is engine-internal; authors read a global as one value in their
 world, and the checked expression records its leading row shape as `Expr.rows == "scalar"`. Interactions and agent-scoped
 effects write their own world's row; item-scoped effects write their item's world (items are
@@ -522,7 +522,7 @@ For serious multi-agent and small-society modelling, VFS should still add richer
 | `institution` | `[institution]` | Rules and enforcement | `sanction_probability`, `rule_legitimacy` |
 
 There are no relational or communication scopes today (§5.1). Pair, message and sparse-pair
-storage were deleted (VFS WP6, WP15); relational state, addressed delivery, sender metadata and
+storage were deleted; relational state, addressed delivery, sender metadata and
 message age belong to the multi-agent world design, after agents-per-world is declarable.
 
 ### 5.3 Social observability and privacy
@@ -680,7 +680,7 @@ Key points:
 - Tensors are automatically moved to the registry device.
 - `registry.set()` validates shape and dtype against the declaration and raises on mismatch.
 - `set_engine_value()` — the engine/VTC writeback path (§7.2) — runs the same shape-and-dtype
-  check as `set()` (one shared `_validate_write`, VFS WP7); it differs from `set()` only in
+  check as `set()` (one shared `_validate_write`); it differs from `set()` only in
   that the writer role is fixed to `"engine"`. Nothing in the registry coerces dtype.
 - A VTC action write or transition rule whose expression (or condition) type-checks against
   a target of another declared type is a located compile error (`VTC-WRITE-TYPE`,
@@ -760,17 +760,17 @@ addition validates a new policy and cannot replace an existing variable's author
 
 Runtime VFS evaluation uses `VariableRegistry.set_engine_value()` for evaluator writeback. This
 method is deliberately narrower than direct storage mutation: it requires the variable to exist
-and requires `engine` write permission, and validates shape and dtype exactly as `set()` does
-(VFS WP7). The evaluator settles each expression result into the declared storage dtype first
+and requires `engine` write permission, and validates shape and dtype exactly as `set()` does.
+The evaluator settles each expression result into the declared storage dtype first
 (`to_storage_dtype`), so an int-typed scalar expression widens into float32 and anything else
 mismatched refuses.
 
-> **Corrected 2026-08-25** (`hamlet-d970ef83f0`, token-obs unit 3 Task 5b). This paragraph
+> **Corrected 2026-08-25**. This paragraph
 > previously said `set_engine_value()` "bypasses declaration-shape checks so derived global VFS
 > variables may store batched per-agent results". That carve-out is gone:
 > `set_engine_value()` now validates `value.shape` against the declared element shape for
 > **every** variable (`registry.py`, `_validate_write`), which previously let storage drift
-> permanently from the declared schema (`hamlet-2ca2cb373f`). Since VFS WP13 (2026-10-31) the
+> permanently from the declared schema. Since 2026-10-31 the
 > declared shape of a global scalar is `[num_worlds]` (one value per world, S1), so the check
 > refuses a 0-d, world-less write; the global profile write-back expands a literal-only
 > (world-invariant) expression result into every world's row before writing. A variable whose expression is genuinely per-agent must be
@@ -790,11 +790,11 @@ The registry should guarantee:
 - all values respect declared dtype,
 - optional clamps are applied after transition phases,
 - access control is enforced consistently, including `set_engine_value()` engine permission checks,
-- variable definitions are immutable during a run (runtime add/remove was deleted in VFS WP6).
+- variable definitions are immutable during a run (runtime add/remove was deleted).
 
 ### 7.4 Shape validation
 
-Current state (VFS WP7): `registry.set()` and `set_engine_value()` share one strict
+Current state: `registry.set()` and `set_engine_value()` share one strict
 shape-and-dtype check against the declaration. Write **types** are checked at compile: each
 VTC write expression and condition is type-checked against its target's declared type
 (`VTC-WRITE-TYPE`). The remaining gap is compile-time **shape**: VTC write expressions validate
@@ -1053,7 +1053,7 @@ here described the deleted `ObservationField` / `observation_builder.py` path an
 
 ### 10.1 Current use
 
-Action definitions may carry compiled VTC write rules. The write path parses `WriteSpec.expression` and optional `condition` into ASTs, orders writes by the transition phase graph, and applies masked tensor updates for selected active agents during `env.step`. There is no authored dependency list: `ActionConfig.reads` was deleted 2026-10-31 (VFS round-2 S8) — nothing consumed it, the compiler always emitted an empty tuple, and what an action reads is what its write expressions name.
+Action definitions may carry compiled VTC write rules. The write path parses `WriteSpec.expression` and optional `condition` into ASTs, orders writes by the transition phase graph, and applies masked tensor updates for selected active agents during `env.step`. There is no authored dependency list: `ActionConfig.reads` was deleted 2026-10-31 — nothing consumed it, the compiler always emitted an empty tuple, and what an action reads is what its write expressions name.
 
 ```python
 from townlet.environment.action_config import ActionConfig
@@ -1219,9 +1219,9 @@ Registry Updates + Rewards + Dones + Telemetry
 
 ### 11.4 Transition phases
 
-The phase graph is the executed schedule (corrected 2026-10-24, WP1 of
-`docs/remediation/vfs.md`): `DEFAULT_TRANSITION_PHASES` (`vfs/transition_graph.py`) lists
-exactly the eleven phases `VectorizedHamletEnv.step()` runs, in order, and no others.
+The phase graph is the executed schedule: `DEFAULT_TRANSITION_PHASES`
+(`vfs/transition_graph.py`) lists exactly the eleven phases `VectorizedHamletEnv.step()` runs, in
+order, and no others.
 
 ```text
 0. before_movement
@@ -1551,7 +1551,7 @@ affordance's declared interaction (§11.4). The design-era rule shown here befor
 (`advance_interaction_progress`, over `same_affordance`, `affordance_is_open` and
 `chosen_interact`) named state that no pack declares. It was removed 2026-10-31.
 
-### 12.4 One spelling per reference (2026-10-31, VFS round-2 S5)
+### 12.4 One spelling per reference (2026-10-31)
 
 The 12.3 examples use the shipped grammar. The rule: every consumer (variable expressions, action writes, transition
 rules, effects, affordance and item interactions, item spawn predicates) resolves references
@@ -1626,7 +1626,7 @@ row (S1: a world has one agent, so claims never contend across worlds):
   integer `clamp` high value declaring capacity, and gives the world's claimant the
   first free slot of its world's row without over-allocation.
 
-**Wiring status (2026-08-21, second pass).** Wired end-to-end (hamlet-ef6699ab2a).
+**Wiring status (2026-08-21, second pass).** Wired end-to-end.
 `build_vtc_transition_schedule` compiles ALL action writes through
 `compile_vtc_affordance_occupancy_with_phase_graph`, so any action carrying a
 `source_affordance` gets its claim writes bound to that affordance's registry row.
@@ -1787,7 +1787,7 @@ rules:
 ```
 
 A rule gated on meters (the condition reads them as `health` and `mood`; one spelling
-per reference, VFS round-2 S5):
+per reference):
 
 *Illustrative names: `public_reputation`, `chosen_action`, `CALL_AMBULANCE` are declared by no shipped pack. Declare each in the pack's `variables` before this rule compiles (a bare upper-case name such as `CALL_AMBULANCE` is an identifier like any other, not an action literal).*
 
@@ -1901,7 +1901,7 @@ flexible for arbitrary software-defined needs.
 Option 1 is authored as one agent-scoped `vecNf` variable per causal field, with
 `dims=max_slots`, so storage and observations stay shape-stable while individual slots can
 represent abstract software-defined needs. (A Python factory for these declarations,
-`vfs/dynamic_needs.py`, had no caller and was deleted in VFS WP6.)
+`vfs/dynamic_needs.py`, had no caller and was deleted.)
 Option 2 is authored through ordinary exposed profile variables. A `tensor2d` variable such
 as `need_tokens` in `configs/test/token_set_smoke/variables.yaml` compiles to
 `variable_element` tokens. `TokenSetEncoder` consumes the compiled roster and pools the mixed
@@ -1930,7 +1930,7 @@ If the agent generalises, it is learning relationship structure rather than labe
 
 There is no repo support for this experiment today. A test-only split checker
 (`townlet.vfs.generalisation`) existed with no caller in `src/` and no pack or compiler
-surface feeding it; it was deleted in VFS WP6 (2026-10-24).
+surface feeding it; it was deleted 2026-10-24.
 
 ---
 
@@ -1964,7 +1964,7 @@ communication messages
 
 ### 16.2 Suggested relational variables
 
-> **Design intent, not authorable (2026-10-31, VFS WP15).** The batch is N independent
+> **Design intent, not authorable (2026-10-31).** The batch is N independent
 > single-agent worlds (§5.1), and the `pair` and `group` scopes this sketch uses do not exist.
 > It describes a future multi-agent world, after agents-per-world is declarable.
 
@@ -2004,7 +2004,7 @@ variables:
 ```
 
 This relational set is design history: the `pair`, `message` and `group` scopes and
-their extents were deleted (owner ruling S1, 2026-10-25: the batch is N independent
+their extents were deleted (S1: the batch is N independent
 single-agent worlds). It returns only when agents-per-world becomes declarable.
 
 ### 16.3 Transition rules and effect labels
@@ -2018,7 +2018,7 @@ conditions and write-level conditions are combined before commit. A write is mas
 declared scope: an agent target on each active agent's row, and a global or
 affordance target in each world while that world's agent is active (S1). There is no pair scope (§5.1),
 so no rule relates two agents. The former write-level `target` role annotation
-(e.g. `observer -> actor`) was removed 2026-08-22 (hamlet-175bff4ed5).
+(e.g. `observer -> actor`) was removed 2026-08-22.
 Agent-scope writes use agent vectors such as `chosen_action` or derived
 visibility vectors such as `was_observed`. As with other VTC writes,
 `additive_delta` expressions are deltas, not post-update values.
@@ -2037,7 +2037,7 @@ proves a declared rule mutates an agent-scope variable during `env.step`. No
 shipped pack declares rules yet, so current scenarios still compile an empty
 rule set (see §21.1, item 7).
 
-**Composition coverage (corrected 2026-10-31, VFS WP15):** a rule write admits the 8
+**Composition coverage (corrected 2026-10-31):** a rule write admits the 8
 non-claim §13.2 composition modes (`RULE_WRITE_COMPOSITIONS` in `vtc.py`). The occupancy
 claims `claim_if_free` and `capacity_claim` are action-write only (a rule has no claimant and
 no source affordance); a rule naming one fails at parse. The former compile-green /
@@ -2186,7 +2186,7 @@ token slots rather than a second observation-field path.
 
 #### Phase 3+: Social/relational expansion — storage landed, wiring open (§5.1, §16.3)
 
-1. Add pair/group/affordance/zone scopes. Only `affordance` survives; pair/group/zone (and message) were deleted (VFS WP2, WP15) until agents-per-world is declarable.
+1. Add pair/group/affordance/zone scopes. Only `affordance` survives; pair/group/zone (and message) were deleted until agents-per-world is declarable.
 2. Add social residue rules. **Done 2026-08-22**: authorable via pack-root `transition_rules.yaml` (§16.3).
 3. Add communication variables.
 4. Add dynamic needs or variable-token observations.
@@ -2591,7 +2591,7 @@ execution, hash movement, and failure modes. Refuse unsupported rule shapes at *
 time — §14.4 and §16.3 document the two families that currently get this wrong.
 
 **Add runtime dynamic variables**: not supported. Variables are fixed at compile time; the
-registry's gated add/remove mode had no authoring reach and was deleted in VFS WP6.
+registry's gated add/remove mode had no authoring reach and was deleted.
 
 ---
 
@@ -2613,17 +2613,17 @@ registry's gated add/remove mode had no authoring reach and was deleted in VFS W
    writes, but full write-path type/shape validation is still incomplete.
 4. **Compile-time write-shape validation is still missing** (narrowed 2026-08-25). The runtime
    half of this item is discharged: `set_engine_value()` now enforces the declared element
-   shape for every variable (`hamlet-d970ef83f0`, §7.2), so storage can no longer drift from
+   shape for every variable (§7.2), so storage can no longer drift from
    the declared schema. What remains is that VTC write expressions are validated mid-phase
    against phase-snapshot shapes only (`vtc.py:504-513`); a mis-shaped candidate now fails
    loudly at the commit boundary rather than at compile (§7.4).
 5. **No relational scopes.** The batch is N independent single-agent worlds (§5.1); `pair`
-   and `message` were deleted in VFS WP15. Transition rules (formerly social residue) compile
+   and `message` were deleted. Transition rules (formerly social residue) compile
    as VTC programs over agent, global and affordance state.
 6. **No dynamic variables.** Variables are fixed at compile time. The registry's gated
-   `dynamic_variable_mode` had no config surface and was deleted in VFS WP6 (2026-10-24).
+   `dynamic_variable_mode` had no config surface and was deleted 2026-10-24.
 7. **Transition rules are authorable but not yet authored.** Rules are declarable in
-   the `rules` declaration (no-defaults DTO, 2026-08-22, hamlet-84cf93a1b9; family
+   the `rules` declaration (no-defaults DTO, 2026-08-22; family
    renamed and `reads`/`kind` deleted 2026-10-31, S8; a level family with a pack default since
    2026-12-08), compile
    into the transition schedule, and mutate agent-scope variables
@@ -2690,7 +2690,7 @@ Cache derived features that are expensive but stable across ticks or phases.
 
 ### 22.5 Multi-agent communication
 
-Not authorable. The `message` scope and `append_event` were deleted in VFS WP15 (§5.1): they
+Not authorable. The `message` scope and `append_event` were deleted (§5.1): they
 stored a sender's own buffer with no addressee and no reader. Communication returns with the
 multi-agent world design, as addressed delivery plus a reader.
 

@@ -190,7 +190,7 @@ class VFSEvaluator:
             # never marks a static).
             # context.vfs already carries its CURRENT runtime value from vfs_state; the
             # declared initial value is reported in `result` only and never fed to a
-            # dependent expression (hamlet-df3a96bbac).
+            # dependent expression.
             if var.ast is None:
                 # Report the runtime value (a static initialised by `initial_value_mode` has
                 # no literal initial_value); write-back skips statics either way.

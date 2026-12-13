@@ -1,4 +1,4 @@
-"""An agent_ref holds its own world's agent or null (owner ruling S1).
+"""An agent_ref holds its own world's agent or null (S1).
 
 Row w of every registry scope is world w's, and world w has one agent (agent w). An
 `agent_ref` naming any other agent would be a cross-world read (`x.ref.bar.y` gathered

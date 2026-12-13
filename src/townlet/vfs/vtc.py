@@ -226,7 +226,7 @@ class CompiledVTCTransitionRule:
     reads: tuple[str, ...] = field(metadata={"identity": False})
     """The ids of the variables the expression and condition read, sorted.
 
-    Derived from the two ASTs at compile time, never authored (VFS round-2 S8): each read
+    Derived from the two ASTs at compile time, never authored: each read
     resolves through the one resolver
     (``townlet.vfs.namespace``) to its storage name. The ASTs are already identity, so
     this is not hashed."""
@@ -403,7 +403,7 @@ class VTCWriteTarget:
     shape: tuple[int, ...]
     bounds: tuple[float, float] | None
     expression: ExpressionSource | None
-    """The variable's compiled expression as a write reads it; None for storage (VFS round-2 S4)."""
+    """The variable's compiled expression as a write reads it; None for storage."""
 
 
 def vtc_write_targets(
@@ -428,7 +428,7 @@ def vtc_write_targets(
 
 
 def _write_namespace(targets: Mapping[str, VTCWriteTarget]) -> Namespace:
-    """The one resolver (VFS round-2 S5) over every state a transition write may read or write."""
+    """The one resolver over every state a transition write may read or write."""
     return Namespace(
         variables=[(name, target.scope, target.type, target.shape) for name, target in targets.items()],
         item_profiles={},
@@ -476,7 +476,7 @@ def _inline_write_reads(
     origin_key: str,
     prefix: str,
 ) -> tuple[ASTNode, ASTNode | None] | VTCWriteRefusal:
-    """A write's expression and condition with every expression variable they read inlined (VFS round-2 S4).
+    """A write's expression and condition with every expression variable they read inlined.
 
     Conditions on the rule and on the write combine under one AND node. Reserve
     that node's depth while lowering each operand at its own authored origin.
@@ -711,6 +711,11 @@ def _write_type_refusal(
         return (
             f"{prefix} assigns a {result_type} expression '{expression}' to '{target_id}', declared {target_type} "
             f"(admits {', '.join(sorted(admitted))}). Storage writes never coerce dtype; author an expression of the declared type."
+        )
+    if target_type == "bool" and composition in _ARITHMETIC_COMPOSITIONS:
+        return (
+            f"{prefix} composes '{composition}' into bool '{target_id}'. A truth value has no sum or product; "
+            "write it with overwrite, or compose it with min (and) or max (or)."
         )
     if target_type in BATCH_ROW_REFERENCE_TYPES and _is_constant(expression_ast):
         constant = _constant_value(expression_ast)
@@ -2258,7 +2263,7 @@ def lower_vtc_transition_rules(
 
 
 #: Rule fields the compiler used to accept and now refuses: ``reads`` is derived from
-#: the ASTs and ``kind`` was a label with no behaviour (VFS round-2 S8). The authored
+#: the ASTs and ``kind`` was a label with no behaviour. The authored
 #: DTO refuses them as unknown keys; this catches a mapping source that bypasses it.
 _DELETED_RULE_FIELDS = ("reads", "kind")
 

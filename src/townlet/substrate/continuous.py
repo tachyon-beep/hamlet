@@ -209,7 +209,7 @@ class ContinuousSubstrate(SpatialSubstrate):
         """
         return self._encode_relative(positions, {})
 
-    # --- Token visibility / egocentric contract (token-obs unit 3, Task 8) -----
+    # --- Token visibility / egocentric contract -----
 
     def _token_axis_extents(self, device: torch.device) -> torch.Tensor:
         return torch.tensor([float(max_val - min_val) for min_val, max_val in self.bounds], dtype=torch.float32, device=device)

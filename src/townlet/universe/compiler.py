@@ -209,7 +209,7 @@ class UniverseCompiler:
                 checked=checked,
             )
         except (CircularDependencyError, VariableExpressionError) as exc:
-            # A variable's refusal is located at its declaration (VFS round-2 S5 follow-up).
+            # A variable's refusal is located at its declaration.
             raise self._vfs_domain_compilation_error(
                 CompilationStage.SHARED.label,
                 ErrorCode.VFS_PROFILE_COMPILE,
@@ -390,7 +390,7 @@ class UniverseCompiler:
         """Stage 6 – build shared schemas (VFS) and compile effects catalog."""
         compiled_vfs_profiles = self._vfs_compiler.compile_profiles(raw.variables, checked.sites)
 
-        # Every history ring either profile reads, at its deepest lag (WP14). The profile
+        # Every history ring either profile reads, at its deepest lag. The profile
         # compile above has already refused any temporal call the runtime cannot serve.
         vfs_history_spec = collect_history_requirements(compiled_vfs_profiles.global_profile, compiled_vfs_profiles.agent_profile)
 
@@ -690,8 +690,8 @@ class UniverseCompiler:
         )
         if write_cache:
             # A failed cache write fails the compile. The user asked for an artifact;
-            # reporting success while writing nothing is how hamlet-a141ab5db3 stayed
-            # invisible (a downgraded logger.warning the CLI never displayed).
+            # reporting success while writing nothing hides the failure (a downgraded
+            # logger.warning the CLI never displayed).
             try:
                 cache_dir = self._cache_directory_for(experiment_dir)
                 self._prepare_cache_directory(cache_dir)

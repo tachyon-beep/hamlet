@@ -1,9 +1,8 @@
 """Fields deleted as dead config refuse at parse, naming the authored file and line.
 
-Compiler WP3 (docs/remediation/compiler.md; findings_compiler F4, F5). Each of these
-was once required by the no-defaults DTOs while no code read it, so authors wrote dead
-config that was never validated (a cue on a meter that does not exist, a bogus
-affordance category, an unread checkpoint retention count). They are deleted; an old
+Each of these was once required by the no-defaults DTOs while no code read it, so
+authors wrote dead config that was never validated (a cue on a meter that does not
+exist, a bogus affordance category, an unread checkpoint retention count). They are deleted; an old
 pack that still declares one fails as an extra field at the line that declares it.
 ``RecordingConfig`` used to be ``extra="allow"``, so a typo'd recording key entered
 ``old training digest``; it now refuses like every neighbour.

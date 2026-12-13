@@ -1,8 +1,8 @@
-"""Unit tests for scripts/l2_baseline.py pure functions (token-obs unit 3, Task 1).
+"""Unit tests for scripts/l2_baseline.py pure functions.
 
 Only the pure functions are tested here — pack seed rewriting and IQM. Training,
-greedy eval and curve extraction are exercised operationally in Task 2 (they need
-real GPU runs and are not unit-testable without violating the Phase-0 src freeze).
+greedy eval and curve extraction are exercised operationally (they need real GPU
+runs).
 """
 
 import csv

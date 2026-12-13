@@ -48,7 +48,7 @@ __all__ = ["ItemManager", "SpawnPredicateReads", "WorldItemState"]
 class SpawnPredicateReads:
     """What an item spawn predicate (`when:`) may read, and the runtime values behind it.
 
-    One resolver owns both sides (VFS round-2 S5): `namespace()` is the compiler's
+    One resolver owns both sides: `namespace()` is the compiler's
     symbol table, read in the `SPAWN_PREDICATE` context, and `context()` serves exactly
     the registry scopes that context admits, through the same reference grammar. A
     predicate reads a global- or agent-scope variable (a meter among them) by its bare

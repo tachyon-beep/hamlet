@@ -1,12 +1,12 @@
-"""Held items expire cleanly, and a done world's items are frozen (owner ruling S1; verify_B2c L2, L7).
+"""Held items expire cleanly, and a done world's items are frozen (S1).
 
-L2: `ItemManager.inventory` was never assigned (the manager was built before the
+Expiry while held: `ItemManager.inventory` was never assigned (the manager was built before the
 inventory), so `despawn_item` never purged: an item that expired while held left its id
 in the slot and its metadata, and USE_SLOT on that slot ran the dead item's `on_use`,
 which raised in `_entity_position` and killed the whole batch. The manager now owns its
 worlds' inventory from construction and purges a despawned item in the same call.
 
-L7: item aging and periodic respawn ran over every world, so a done world's items kept
+Done worlds: item aging and periodic respawn ran over every world, so a done world's items kept
 expiring and respawning while its effects and VTC rules were frozen. Both now take the
 live mask.
 """

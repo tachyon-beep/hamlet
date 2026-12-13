@@ -1,6 +1,6 @@
-"""WS-1 task 5 (hamlet-1029f99f4b): the serving path runs the shared identity guard.
+"""The serving path runs the shared checkpoint identity guard.
 
-Before this task, ``LiveInferenceServer._check_and_load_checkpoint`` verified the file
+Previously, ``LiveInferenceServer._check_and_load_checkpoint`` verified the file
 digest (INTEGRITY: the file is not corrupted) and ran ZERO identity guards (the
 checkpoint matches this universe). Measured A/B, 2026-08-11: DemoRunner RAISED on a
 vfs-visible mutation while the serving path returned True with no exception — and this
@@ -384,9 +384,9 @@ async def test_serving_path_refuses_network_action_shape_mismatch_before_mutatio
 
 @pytest.mark.asyncio
 async def test_serving_path_rejects_checkpoint_from_mutated_universe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B2 — THE pinning test. One vfs-visible YAML value separates the universes; the
-    serving path must fail loudly and apply nothing. Before task 5 this returned True
-    with no exception (measured, tracker A/B)."""
+    """THE pinning test. One vfs-visible YAML value separates the universes; the
+    serving path must fail loudly and apply nothing. Before the guard this returned True
+    with no exception (measured A/B)."""
     monkeypatch.chdir(tmp_path)
     base_pack = _copy_pack(tmp_path, "base")
     mutated_pack = _copy_pack(tmp_path, "mutated")
@@ -410,7 +410,7 @@ async def test_serving_path_rejects_checkpoint_from_mutated_universe(tmp_path: P
 
 
 def test_dimension_checks_provably_cannot_catch_a_universe_swap(tmp_path: Path) -> None:
-    """B3 — dimensions and layout stay blind while compiled content identity moves."""
+    """Dimensions and layout stay blind while compiled content identity moves."""
     base_pack = _copy_pack(tmp_path, "base")
     mutated_pack = _copy_pack(tmp_path, "mutated")
     _mutate_energy_passive(mutated_pack)
@@ -599,7 +599,7 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
 
 
 def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B4 — startup propagation. uvicorn (pinned 0.46.0, verified) returns NORMALLY from
+    """Startup propagation. uvicorn (pinned 0.46.0, verified) returns NORMALLY from
     ``serve()`` when lifespan startup fails — which is exactly what happens when the
     identity guard rejects the initial checkpoint inside ``startup()``. Without the
     ``server.started`` check, training runs for hours beside a dead inference server."""
@@ -642,7 +642,7 @@ def test_unified_server_raises_when_inference_server_never_starts(tmp_path: Path
 
 @pytest.mark.asyncio
 async def test_serving_path_rejects_wrong_format_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """B5 — a wrong-format checkpoint is refused by name, before anything else is
+    """A wrong-format checkpoint is refused by name, before anything else is
     trusted to even be present."""
     monkeypatch.chdir(tmp_path)
     pack = _copy_pack(tmp_path, "base")

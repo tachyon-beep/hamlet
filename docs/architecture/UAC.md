@@ -68,7 +68,7 @@ What that buys:
 - **Deployment (target, not built)** — a trained policy is portable to any host that publishes
   the same declared telemetry (variables, bounds, normalization) and accepts the same action
   vocabulary at the same cadence. Fidelity lives *below* the interface. The export path itself
-  is not yet built (`hamlet-0cdb8a6d1a`).
+  is not yet built.
 
 Never quote observation-dimension literals in docs — ask the compiled artifact
 (`token_spec.total_dims`, `token_spec.census`, `token_spec.row_layout()`). See `HLD.md` §5.3.
@@ -163,7 +163,7 @@ scope rules and examples.
 | observability levels | compiled `TokenSpec`: declared exposure + normalization; `active_vision: partial` zeroes out-of-range spatial tokens without changing the width | `VFS.md` §8, `docs/config-schemas/variables.md` (current Cut B contract) |
 | time of day, action masks | `curriculum.yaml` enables actions and the clock. An enabled custom action also needs its world-local `actions.yaml` `when` to hold. INTERACT reads the affordance's `available_when`, where opening hours are a `time_in_window` conjunct. | `docs/config-schemas/enabled_actions.md` (carries a staleness banner), `docs/config-schemas/affordances.md` |
 | grid, positions | **Strata** (promoted out of UAC) | `STRATA.md`; `archive/substrate-system.md` for history |
-| money ≈ $100 at 1.0, clamped | **dead** — the `[0,1]` clamps were removed in WS-1(e); money is a bounded variable like any other | `docs/config-schemas/variables.md` |
+| money ≈ $100 at 1.0, clamped | **dead** — the `[0,1]` clamps were removed; money is a bounded variable like any other | `docs/config-schemas/variables.md` |
 | ageing, retirement, Bed/Job/Hospital/Bar set | never shipped; the shipped demonstration pack is `configs/default_curriculum` (14 affordances) | `CLAUDE.md` "State Representation" |
 | expression snippets in YAML | the closed, typed expression language | `docs/config-schemas/expressions.md` |
 
@@ -217,7 +217,7 @@ Summarised only far enough to route:
   `variable_element` publisher reads through `authorize_read`. See `VFS.md` §6.)*
 - **`variables_reference.yaml` variables never reached the compiler symbol table** — the
   pair / affordance / zone / group / message scopes allocate storage that no effect, affordance
-  or drive can reference (`hamlet-33e520cebd`). Five of nine scopes are unreachable declaratively. *(Superseded 2026-10-31: `variables_reference.yaml` is deleted (Cut B) and every declared variable enters the symbol table; zone, group, pair, message and agent_private are deleted; the scopes are global, agent, item and affordance.)*
+  or drive can reference. Five of nine scopes are unreachable declaratively. *(Superseded 2026-10-31: `variables_reference.yaml` is deleted (Cut B) and every declared variable enters the symbol table; zone, group, pair, message and agent_private are deleted; the scopes are global, agent, item and affordance.)*
 - **`lifetime` is hardcoded** on both required surfaces (environment.yaml → always `tick`;
   profiles → `persistent` / `episode`), so no author-declared counters or accumulators exist.
   *(Superseded: every variable declares `lifetime` (`tick`, `episode` or `persistent`) in the
@@ -238,8 +238,8 @@ not here.
 
 ### Future direction: declared propagation (proposed 2026-08-24 — not designed, not built)
 
-**Everything in this sub-section is proposal — zero implementation exists.** The owner proposes
-making observability itself a UAC/VFS declaration: **observation gates** — a declared
+**Everything in this sub-section is proposal — zero implementation exists.** The design intent
+is to make observability itself a UAC/VFS declaration: **observation gates** — a declared
 per-(observer, source) predicate that masks what reaches an agent's observation. Example shape:
 vision range defined as an expression over a `brightness` variable on a continuous plane,
 latched to zero everywhere except the observer's current floor. Under that model, today's fixed

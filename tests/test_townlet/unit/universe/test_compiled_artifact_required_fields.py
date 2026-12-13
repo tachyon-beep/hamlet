@@ -64,7 +64,6 @@ COMMAND_NODE_FIELDS = (
     "else_commands",
     "collection",
     "collection_expr",
-    "iterator",
     "body",
     "switch_expr",
     "cases",

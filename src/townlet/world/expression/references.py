@@ -1,4 +1,4 @@
-"""The one grammar of a state reference in an expression (VFS round-2 S5).
+"""The one grammar of a state reference in an expression.
 
 Every consumer of the expression language (a variable expression, an action write, a
 transition rule, an effect or interaction pipeline, an item spawn predicate) spells a
