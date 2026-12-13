@@ -37,7 +37,7 @@ From the compiled level it reports:
   three or more that differ in one lane only) are near-twins a binding brain may not learn to
   tell apart, and randomly placed affordances with equal declared lanes are anonymous.
 
-See the [compiler CLI](../architecture/COMPILER.md#cli).
+See the [compiler CLI](../architecture/COMPILER.md#10-usage).
 
 ## Scope and discovery
 

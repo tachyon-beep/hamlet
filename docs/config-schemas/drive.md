@@ -177,6 +177,12 @@ episodes have a survival variance below `threshold` and a mean survival above
 `min_survival_fraction × curriculum.episode.time_limit`, the runtime scale is multiplied by
 `decay_rate`, never below `min_weight`.
 
+> **Rulings that change this section (12 Dec 2026), not built yet.** Annealing reads survival
+> time today (`src/townlet/exploration/adaptive_intrinsic.py:211`). Ruling q19: curiosity
+> annealing and the curriculum's completion clock read a measure the experiment declares, and
+> annealing that names no measure is refused at compile; there is no measures family yet.
+> Ruling q59: curiosity moves from the drive's `intrinsic` block to the learner.
+
 ## 5. Compile refusals
 
 Every refusal is collected, located at the authored line of the field that causes it, and names
@@ -404,7 +410,9 @@ authors this recipe on its own level.
 As energy falls, L0_0's extrinsic reward falls with it while curiosity keeps paying, so novelty
 can come to dominate. L0_5 switches curiosity off below 0.2 energy. The clean A/B is L0_0's world
 with L0_5's drive, a one-file swap. The reward mechanism is tested; whether trained agents show
-the predicted behaviour is unmeasured.
+the predicted behaviour is unmeasured. The learning check of 13 Dec 2026 (README, "Learning
+check") trained both levels, but its agents kept energy above 0.2 for the whole evaluation, so
+the contrast had no room to appear: it is untested, not refuted.
 
 ## 8. Identity
 

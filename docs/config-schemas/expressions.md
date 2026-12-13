@@ -432,7 +432,9 @@ and its target, and nothing is stored. A row the write does not commit, such as 
 world's, keeps its value and never raises. `overwrite`, `last_write_wins`, `priority_write`
 and `clamp` store the expression's own value, which is already checked at the write's
 expression site. So a composed write never stores an infinity, a NaN or a wrapped integer
-for a later reader to be blamed for.
+for a later reader to be blamed for. (`last_write_wins` and `clamp` as compositions store
+exactly as `overwrite` does, `src/townlet/vfs/vtc.py:646`; ruling q25 cuts surface that parses
+but never runs, so they are to be removed. Not done yet.)
 
 ### Function Calls
 
@@ -595,6 +597,19 @@ The geometry functions (`distance_to_affordance`, `in_range`, `direction_to_affo
 | `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
+
+> **Rulings that replace two entries above (12 Dec 2026).** The table is the registry as built
+> at main 00f971ec; these entries landed against a ruling and are to be replaced.
+>
+> - **Agent reductions.** Ruling q27: world aggregates are general filtered reductions,
+>   `*_over(group, var, where:, empty:)` (for example the mean health of the living), and
+>   `sum_agents` was not to be built. `sum_agents`, `min_agents`, `max_agents`, `mean_agents`,
+>   `any_agents` and `all_agents` landed on 13 Dec without `where:` or `empty:`
+>   (`src/townlet/world/expression/functions.py:1602-1637`); they are to be replaced by the
+>   `*_over` family.
+> - **`time_in_window`.** Ruling q32: the period comes from the clock's `day_length`, not an
+>   argument. The function takes an explicit `period` today
+>   (`src/townlet/world/expression/functions.py:2408-2420`); that argument is to be removed.
 
 
 ## Type System

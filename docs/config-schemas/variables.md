@@ -112,7 +112,8 @@ entry remains a valid schema group for item types with no state variables.
   any global variable by bare name; the global profile evaluates before the agent profile
   each tick, so an agent expression sees this tick's global value. A global expression may
   not read agent state (scope widening); it refuses at compile, except inside an
-  [agent reduction](#agent-reductions) (`sum_agents(energy)`). A variable id must be an
+  [agent reduction](#agent-reductions) (`sum_agents(energy)`; the reductions are to be
+  replaced under ruling q27). A variable id must be an
   expression identifier (`[A-Za-z_][A-Za-z0-9_]*`, not an expression keyword such as `true`,
   `false`, `and`), may not take a reserved engine name (`tick`, `agent_id`, `self`, `target`,
   `intensity`, `elapsed_ticks`, `duration_remaining`). An expression variable is scalar or bool: a vector/tensor
@@ -562,6 +563,12 @@ the function registry (every function whose `requires` names temporal history).
 
 ## Agent reductions
 
+> **Ruling q27 (12 Dec 2026): to be replaced.** World aggregates are to be general filtered
+> reductions, `*_over(group, var, where:, empty:)`, so that a filtered aggregate such as the
+> mean health of the living is one call. The six functions below landed on 13 Dec against that
+> ruling, unfiltered and with no `where:` or `empty:`; they are to be replaced by the `*_over`
+> family. This section documents them as built at main 00f971ec.
+
 An agent reduction turns one value per agent into one value per world: `sum_agents(x)`,
 `min_agents(x)`, `max_agents(x)`, `mean_agents(x)`, `any_agents(p)` and `all_agents(p)`
 ([function reference](expressions.md#agent-reductions)). The agents are the world's agent
@@ -718,7 +725,8 @@ against Python code holding internal tensors. Deliberately public outputs or rew
 can reveal hidden inputs. There is no information-theoretic noninterference claim.
 
 Registry and qualified item policies, including hidden ones, contribute to variable/VFS
-semantic identity. Permission order is irrelevant. Artifacts require schema 1.29 and
+semantic identity. Permission order is irrelevant. Artifacts require the current compiled schema (`COMPILED_SCHEMA_VERSION`, 1.93 at main
+00f971ec, `src/townlet/universe/compiled.py:257`) and
 coherent declaration/profile/hash metadata. Exact checkpoint resume and serving reject
 a changed policy before applying weights; deliberate transfer remains separate.
 
