@@ -6,7 +6,7 @@ Merges two plans into one ordered list for an implementation agent:
 
 It also covers the 16 older open issues (#87-#117) and the 7 open PRs (#179-#185).
 
-**How to run it.** An implementation agent builds each activity; a separate reviewer checks each PR before it lands. Merge to main is at the agent's discretion under the landing gates (the owner, 13 Dec). Within a phase, activities marked *parallel* can run as separate implementation tracks. No backward compatibility anywhere. Schema changes are pre-approved when they're for sound technical reasons, under the no-tech-debt rule. The repo is public: issue and PR text uses no internal ids (qNN ids only where `docs/architecture/` defines them), no machine names or home paths.
+**How to run it.** An implementation agent builds each activity; a separate reviewer checks each PR before it lands. Everything lands on `release-0.2.1`, including small fixes; nothing merges straight to `main`, and `release-0.2.1` merges to `main` at the release. Merging to `release-0.2.1` is at the agent's discretion under the landing gates. Because GitHub closes issues only on merges to `main`, "closes #N" takes effect when the release merges (or close each issue by hand when its PR lands). Within a phase, activities marked *parallel* can run as separate implementation tracks. No backward compatibility anywhere. Schema changes are pre-approved when they're for sound technical reasons, under the no-tech-debt rule. The repo is public: issue and PR text uses no internal ids (qNN ids only where `docs/architecture/` defines them), no machine names or home paths.
 
 **Status key for issues.** "closes #N" means the activity's PR should close it. "updates #N" means the issue's scope changes and the agent edits it.
 
@@ -15,14 +15,14 @@ It also covers the 16 older open issues (#87-#117) and the 7 open PRs (#179-#185
 ## Phase 0. Land what is already open (4 activities)
 
 **A01. Land the decided docs (PR #185).** *Track 0.*
-- Do: review PR #185 (draft, CI green). Before merge, mark as built what landed 12-13 Dec (meters as variables, `structure` token, v3 stamps, learning check, pack-scope level families), and mark q27, q30, q32, q58 as "built against the ruling, being undone". Keep the two VFS.md blocks that `test_vfs_doc_transition_rule_examples.py` and `test_verify_r12_repairs.py` read byte-for-byte. Fix the repo doc lines listed in reconcile §3.
+- Do: retarget PR #185 (draft, CI green) to `release-0.2.1` and review it. Before merge, mark as built what landed 12-13 Dec (meters as variables, `structure` token, v3 stamps, learning check, pack-scope level families), and mark q27, q30, q32, q58 as "built against the ruling, being undone". Keep the two VFS.md blocks that `test_vfs_doc_transition_rule_examples.py` and `test_verify_r12_repairs.py` read byte-for-byte. Fix the repo doc lines listed in reconcile §3.
 - Depends on: nothing.
 - Done when: the 13 docs, CHANGES and OPEN_QUESTIONS are in `docs/architecture/`; the README has the intent-vs-actual table; both byte-for-byte tests pass; CI green; merged.
 
 **A02. Review and land the six small fix PRs.** *parallel*
-- Do: review #179 (closes #171), #180 (closes #170), #181 (closes #149), #182 (closes #127), #183 (closes #174), #184 (closes #178); merge each under the gates.
+- Do: retarget #179 (closes #171), #180 (closes #170), #181 (closes #149), #182 (closes #127), #183 (closes #174), #184 (closes #178) from `main` to `release-0.2.1`, review each, and merge under the gates.
 - Note: #183 adds a test of curriculum-disabled movement; A16 (level fold) moves that field, so the test moves with it. #184 adds version checks to actions/environment/experiment declarations; the Phase 3 activities (A10-A15) will bump those versions.
-- Done when: all six merged or sent back with a reason.
+- Done when: all six merged into `release-0.2.1` or sent back with a reason.
 
 **A03. Repo housekeeping after review.**
 - Do: delete branch `plan/issue-triage-2026-12-13` once the owner has reviewed it (it was for review only). Replace the blanket `*.json` rule in `.gitignore` (line 98) with the specific JSON patterns it was meant to catch, so JSON under `planning/` and `docs/` is not silently skipped. Leave the untracked `openspec/` folder in the local checkout alone (it predates this work); the owner decides.

@@ -23,8 +23,9 @@ Then post a short summary to the owner and start Phase 0 without waiting, unless
 ## How the work runs
 
 - **Implementation goes to Codex on the sol model**, not the most expensive model. You spend your tokens on orchestration and high-end review. Each PR gets your review before it lands; for the schema break, review the combined migration as a whole.
-- **Branches.** The default integration branch is `release-0.2.1`: package PRs target it, keep it current with `main` and push it often, and merge it to `main` at the release. Small independent fixes (Phase 7, and the six open PRs #179-#184) may land straight on `main` under the landing gates. If you think another arrangement is better, say so in WORKPLAN.md.
-- **Landing.** Pushing and merging are at your discretion under the landing gates: CI green, review done, no open review findings.
+- **Branches.** Everything lands on `release-0.2.1`, with no direct landings on `main`. That covers small standalone fixes (Phase 7) and the open PRs #179-#185, which you retarget from `main` to `release-0.2.1` before review. Push the branch often, and it merges to `main` at the release. GitHub closes issues only on merges to `main`, so either close each issue by hand when its PR lands on `release-0.2.1`, or let the release merge close them; say which in WORKPLAN.md.
+- **Landing.** Merging into `release-0.2.1` is at your discretion under the landing gates: CI green, review done, no open review findings. The test, lint and config-validation workflows run on any pull request, so PRs into `release-0.2.1` get CI.
+- **CI config is not yours to change.** A separate integration agent is upgrading the integration pipelines. Don't edit `.github/workflows/` or other CI config for the release branch without checking with the owner first. If CI blocks a package, report it rather than working around it.
 - **Rules that don't bend:**
   - no backward compatibility;
   - no hidden defaults: every setting is declared;
