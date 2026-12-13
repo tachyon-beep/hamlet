@@ -365,3 +365,18 @@ def test_an_effect_refusal_cites_the_command(tmp_path: Path) -> None:
 def test_a_retired_meter_interaction_target_names_the_bare_id(tmp_path: Path) -> None:
     pack = _pack(tmp_path, sleep_on_start=[{"modify": "bar.energy", "value": "1.0"}])
     assert "write 'energy'" in str(_refusal(pack))
+
+
+def test_an_undeclared_write_target_names_a_write_and_the_target(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, sleep_on_start=[{"modify": "ghost_target", "value": "1.0"}])
+    message = str(_refusal(pack))
+    assert "'ghost_target'" in message
+    assert "undeclared write target" in message
+    assert "cannot read" not in message
+
+
+def test_an_undeclared_read_keeps_existing_read_wording(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, sleep_on_start=[{"modify": "energy", "value": "ghost_read + 1.0"}])
+    message = str(_refusal(pack))
+    assert "'ghost_read' names no variable or item state" in message
+    assert "can read" in message
