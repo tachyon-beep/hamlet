@@ -36,6 +36,7 @@ Ranking rule: first what silently changes recorded results or the evidence exper
 ### P0. Land what is open (A01, A02). Review only, no Codex.
 - **Scope:** retarget PR #185 and #179-#184 from `main` to `release-0.2.1`; review; merge under the gates. #185 needs the A01 edits first (mark 12-13 Dec landings as built; q27, q30, q32, q58 as "built against the ruling, being undone"; README intent-vs-actual table with gap markers for held-out evaluation, authored position writes and run-time variables).
 - **Why first:** every later package cites a ruling, and until #185 lands the rulings aren't in the repo. The README today calls evaluation "held-out" and "Shipped" (README.md:355); that is the one claim an outside reader would act on wrongly, and A01 fixes it with a gap marker.
+- **Also in A01:** fold the later 13 Dec rulings in `DECISIONS.md` into OPEN_QUESTIONS.md's 13 Dec section, then cut that section of DECISIONS.md to a pointer.
 - **Note:** the six small PRs show no check runs on their heads; retargeting should start CI. If CI doesn't run, report it rather than touching workflows.
 - **Done when:** as A01/A02 in ACTIVITIES.md.
 

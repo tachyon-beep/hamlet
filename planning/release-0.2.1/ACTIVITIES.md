@@ -27,7 +27,7 @@ It also covers the 16 older open issues (#87-#117) and the 7 open PRs (#179-#185
 - Done when: all six merged into `release-0.2.1` or sent back with a reason.
 
 **A03. Repo housekeeping after review.**
-- Do: delete branch `plan/issue-triage-2026-12-13` once the owner has reviewed it (it was for review only). Replace the blanket `*.json` rule in `.gitignore` (line 98) with the specific JSON patterns it was meant to catch, so JSON under `planning/` and `docs/` is not silently skipped. Leave the untracked `openspec/` folder in the local checkout alone (it predates this work); the owner decides.
+- Do: delete branch `plan/issue-triage-2026-12-13` (its content is now in `issue-triage/` in this folder, so nothing is lost). Replace the blanket `*.json` rule in `.gitignore` (line 98) with the specific JSON patterns it was meant to catch, so JSON under `planning/` and `docs/` is not silently skipped. Leave the untracked `openspec/` folder in the local checkout alone (it predates this work); the owner decides.
 - Done when: branch gone; `git check-ignore` passes for a test JSON under `planning/`; CI green.
 
 **A04. Rewrite #117 to match q27.**

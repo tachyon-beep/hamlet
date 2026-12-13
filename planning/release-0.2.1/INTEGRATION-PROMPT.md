@@ -5,10 +5,11 @@ You are taking over as the integration agent for Hamlet (Townlet) release 0.2.1,
 ## Read first, in this order
 
 1. `planning/release-0.2.1/README.md` on branch `release-0.2.1`.
-2. `planning/release-0.2.1/NEXT-STEPS.md`. This is the order of work and the work packages (P0, U1-U6, E1, the migration train T with tracks T1-T9, L, R). Where it differs from ACTIVITIES.md's phase order, it wins.
-3. `planning/release-0.2.1/ACTIVITIES.md`. This is the catalogue: 49 activities (A01-A49) with rulings, issues, dependencies and done-checks. A01-A43 are this release. Phases 11-13 are out of scope until the owner says otherwise.
-4. `planning/release-0.2.1/RECONCILE.md`. This is the evidence for each ruling (`qNN`), with `file:line` references at `main` `00f971ec`. Re-check any reference before relying on it, because `main` has moved since.
-5. `docs/architecture/`, once PR #185 has landed (activity A01). Those docs and their `OPEN_QUESTIONS.md` and `CHANGES.md` hold the rulings. Where the docs and this plan disagree, the docs win, and you should tell the owner.
+2. `planning/release-0.2.1/DECISIONS.md`. Where every decision is recorded, including rulings made after PR #185 and the triage record in `issue-triage/`.
+3. `planning/release-0.2.1/NEXT-STEPS.md`. This is the order of work and the work packages (P0, U1-U6, E1, the migration train T with tracks T1-T9, L, R). Where it differs from ACTIVITIES.md's phase order, it wins.
+4. `planning/release-0.2.1/ACTIVITIES.md`. This is the catalogue: 49 activities (A01-A49) with rulings, issues, dependencies and done-checks. A01-A43 are this release. Phases 11-13 are out of scope until the owner says otherwise.
+5. `planning/release-0.2.1/RECONCILE.md`. This is the evidence for each ruling (`qNN`), with `file:line` references at `main` `00f971ec`. Re-check any reference before relying on it, because `main` has moved since.
+6. `docs/architecture/`, once PR #185 has landed (activity A01). Those docs and their `OPEN_QUESTIONS.md` and `CHANGES.md` hold the rulings. Where the docs and this plan disagree, the docs win, and you should tell the owner.
 
 ## Your first deliverable, before any implementation starts
 
@@ -53,6 +54,6 @@ Then post a short summary to the owner and start Phase 0 without waiting, unless
 
 ## Housekeeping you own
 
-- Delete branch `plan/issue-triage-2026-12-13` once the owner confirms he has reviewed it.
+- Delete branch `plan/issue-triage-2026-12-13`: its content is now in `planning/release-0.2.1/issue-triage/`, so it can go once this folder is on `release-0.2.1`.
 - Replace the blanket `*.json` rule in `.gitignore` (line 98) with specific patterns (A03).
 - Leave the untracked `openspec/` folder in the local checkout alone.
