@@ -11,7 +11,7 @@ Home of the three token-observation identity hashes:
 
 These lived in ``vfs/schema_hashes.py`` while the token path ran alongside the old
 observation path; the move here resolves that module's vfs → universe layering
-inversion (task-7 review M3, ruled "revisit at Task 10 with the swap").
+inversion.
 """
 
 from __future__ import annotations

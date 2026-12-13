@@ -1,4 +1,4 @@
-"""V7 (review-2026-10-24 F8, probe2 A `expr_agent_reads_global`): agent expressions read globals.
+"""Agent expressions read globals.
 
 The runtime evaluates the global profile before the agent profile and hands the agent
 profile the registry state, so a global is an input of an agent expression by bare name.
@@ -61,7 +61,7 @@ def _episode(pack: Path):
 
 
 def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp_path: Path):
-    """probe2 A `expr_agent_reads_global`, plus the tracking half over an engine-writable global."""
+    """An agent expression reads a global, plus the tracking half over an engine-writable global."""
     pack = _pack_with(
         tmp_path,
         [
@@ -95,7 +95,7 @@ def test_agent_expression_compiles_against_a_global_and_tracks_engine_writes(tmp
 
 
 def test_global_expression_reading_an_agent_variable_refuses_at_compile(tmp_path: Path):
-    """probe2 A `expr_global_reads_agent`: scope widening refuses by name, not as 'not found'."""
+    """A global expression reading an agent variable: scope widening refuses by name, not as 'not found'."""
     pack = _pack_with(tmp_path, [_declaration("gb", scope="global", expression="public_state * 2.0")])
     with pytest.raises(CompilationError, match="cannot widen to per-agent state") as caught:
         UniverseCompiler().compile(pack, use_cache=False)

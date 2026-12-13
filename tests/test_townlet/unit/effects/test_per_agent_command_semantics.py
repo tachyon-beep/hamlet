@@ -1,12 +1,11 @@
-"""Per-agent command semantics (review-2026-10-24 effects F1, F2; remediation WP2).
+"""Per-agent command semantics.
 
-F1: a scalar `modify: bar.X` rebound the bar to a stride-0 broadcast view, so the next
-per-agent write to the same bar landed on every agent (`probe_d.py` I3 printed
-`[0.4, 0.4, 0.4]`). A bar write now copies into the existing tensor, and the executor
-checks after every command that no bar was rebound or left as a broadcast view.
+Broadcast writes: a scalar `modify: bar.X` rebound the bar to a stride-0 broadcast view, so
+the next per-agent write to the same bar landed on every agent (`[0.4, 0.4, 0.4]`). A bar
+write now copies into the existing tensor, and the executor checks after every command that no bar was rebound or left as a broadcast view.
 
-F2: the `if` and `switch` commands collapsed a per-agent condition with `.any()` and ran
-the branch for every agent (`probe_b.py` F penalised all three agents when one was low).
+Collapsed conditions: the `if` and `switch` commands collapsed a per-agent condition with
+`.any()` and ran the branch for every agent (all three agents were penalised when one was low).
 They are now masked execution: the condition is evaluated per agent and the branch runs
 with it as a write mask. A scalar condition is the degenerate mask.
 """
@@ -75,11 +74,11 @@ def _no_broadcast_stride(tensor: torch.Tensor) -> bool:
     return all(stride != 0 for stride, size in zip(tensor.stride(), tensor.shape, strict=True) if size > 1)
 
 
-# -- F1: a bar write copies into the existing tensor --------------------------------------
+# -- A bar write copies into the existing tensor --------------------------------------
 
 
 def test_scalar_modify_then_per_agent_modify_hits_one_agent() -> None:
-    """probe_d.py I3, under S1: a bare bar write from agent 1's pipeline is world 1's row only."""
+    """Under S1, a bare bar write from agent 1's pipeline is world 1's row only."""
     scalar = _compile(_modify("health", "0.3"))
     indexed = _compile(_modify("health", "health + 0.1"))
     store, bars = meter_registry({"health": torch.tensor([1.0, 1.0, 1.0])})
@@ -107,7 +106,7 @@ def test_scalar_modify_writes_through_a_column_view_of_the_meter_matrix() -> Non
     assert bars["health"].data_ptr() == meters.data_ptr()
 
 
-# -- F2: if/switch are masked execution ---------------------------------------------------
+# -- if/switch are masked execution -------------------------------------------------------
 
 
 def test_if_runs_then_and_else_per_agent() -> None:
@@ -260,7 +259,7 @@ def test_delay_under_a_partial_mask_carries_the_mask_to_the_delayed_block() -> N
     assert bars["energy"].tolist() == [1.0, 0.0, 1.0]
 
 
-# -- probe_b.py F, end to end through the compiled pack ------------------------------------
+# -- Masked if, end to end through the compiled pack --------------------------------------
 
 
 def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
@@ -295,7 +294,7 @@ def _pack(tmp_path: Path, on_tick: list[dict]) -> Path:
 
 
 def test_if_on_a_per_agent_condition_penalises_only_the_low_agent(tmp_path: Path, monkeypatch) -> None:
-    """probe_b.py F: health [1.0, 0.1, 1.0]; only agent 1 loses 0.5 energy."""
+    """Health [1.0, 0.1, 1.0]; only agent 1 loses 0.5 energy."""
     pack = _pack(tmp_path, [{"if": "health < 0.5", "then": [{"modify": "energy", "value": "energy - 0.5"}], "else": []}])
     universe = UniverseCompiler().compile(pack, use_cache=False)
     env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "low", "right"))

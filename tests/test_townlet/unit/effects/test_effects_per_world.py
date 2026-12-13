@@ -1,4 +1,4 @@
-"""Effects are per world (owner ruling S1: the batch is N independent single-agent worlds).
+"""Effects are per world (S1: the batch is N independent single-agent worlds).
 
 The differential method: two runs that differ only in world 0's actions must leave worlds
 1..N-1 byte-identical, for every effect scope (global, affordance, agent, item) and every
@@ -296,9 +296,7 @@ def test_a_for_each_element_outside_the_pipelines_world_is_refused() -> None:
     from townlet.world.expression.parser import ExpressionParser
 
     body = command_compiler({"energy": "float"}).compile_command(CommandNode(type=CommandType.MODIFY, path="energy", value_expr="0.0"))
-    command = CommandNode(
-        type=CommandType.FOR_EACH, collection_expr="1", collection_ast=ExpressionParser().parse("1"), iterator="x", body=[body]
-    )
+    command = CommandNode(type=CommandType.FOR_EACH, collection_expr="1", collection_ast=ExpressionParser().parse("1"), body=[body])
     store, bars = meter_registry({"energy": torch.ones(2)})
     with pytest.raises(ValueError, match="worlds are independent"):
         CommandExecutor().execute(command, ExecutionContext(vfs_registry=store, target_index=0))
@@ -410,7 +408,7 @@ def test_a_variable_named_velocity_x_is_never_written_by_the_engine(tmp_path: Pa
 
 
 def _items_pack(tmp_path: Path) -> Path:
-    """items_smoke plus the leak probe's edits: item-scoped `drain` (bare bar write) and
+    """items_smoke plus edits that expose a cross-world leak: item-scoped `drain` (bare bar write) and
     `drop_coin` (spawn at self) effects, apple on_use spawning a coin, short-lived coins
     on a short random respawn period, so world 0's actions change its own random draws."""
     pack = tmp_path / "items"
@@ -445,7 +443,7 @@ def _items_env(universe, num_agents: int = N):
 
 
 def test_world0s_item_activity_and_random_draws_leave_every_other_world_identical(items_universe) -> None:
-    """The verifier's items_leak: world 0's extra spawns used to shift every later world's placement."""
+    """Item leak: world 0's extra spawns used to shift every later world's placement."""
     env, _ = _items_env(items_universe)
     names = {a.name: a.id for a in env.action_space.actions}
     cycle = [names["GET"], names["USE_SLOT_0"], names["RIGHT"], names["WAIT"], names["GET"], names["DOWN"], names["DROP_SLOT_0"]]

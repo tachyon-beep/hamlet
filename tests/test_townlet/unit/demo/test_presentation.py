@@ -103,7 +103,7 @@ def test_absent_presentation_is_the_honest_default(universe) -> None:
 
 
 def test_declared_presentation_reaches_the_artifact_and_the_payload(test_config_pack_path: Path, tmp_path: Path) -> None:
-    """F7: the `pres` scratch pack — presentation declared in `display.yaml` — is read at runtime
+    """The `pres` scratch pack — presentation declared in `display.yaml` — is read at runtime
     through the artifact, not through a filename."""
     compiled = _compile(_pack_with_presentation(test_config_pack_path, tmp_path / "pack", DECLARED))
 

@@ -67,7 +67,7 @@ class AspatialSubstrate(SpatialSubstrate):
         num_agents = pos1.shape[0]
         return torch.zeros(num_agents, device=pos1.device)
 
-    # --- Token visibility / egocentric contract (token-obs unit 3, Task 8) -----
+    # --- Token visibility / egocentric contract -----
 
     def visible(self, self_pos: torch.Tensor, entity_pos: torch.Tensor, vision_range: float | None) -> torch.Tensor:
         """No positions, nothing to hide: every entity is visible to every agent."""

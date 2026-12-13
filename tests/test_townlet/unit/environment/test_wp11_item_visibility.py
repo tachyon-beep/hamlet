@@ -1,4 +1,4 @@
-"""WP11 (VFS round-2 F3): item-state rows share the item token's visibility mask.
+"""Item-state rows share the item token's visibility mask.
 
 Under `active_vision: partial` the `item` token zeroes presence and payload for an
 item outside the observer's range, but the item-state `variable_element` companion
@@ -6,8 +6,7 @@ rows used to publish presence 1 with the live value regardless — a POMDP leak:
 policy could see that an item exists in a slot, and its state, while the item itself
 was hidden. Both publishers now consume ONE per-slot mask
 (`token_publishers.item_slot_visibility`), so a state row is present exactly when its
-owner item token is present, per observer world. Converted from
-`review-2026-10-24/vfs_round2/r3_item_state_vision_leak.py`.
+owner item token is present, per observer world.
 """
 
 from __future__ import annotations

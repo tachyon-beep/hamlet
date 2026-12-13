@@ -1,10 +1,9 @@
 """A bare write to an agent-scoped variable is one agent's row, never the batch.
 
-Reproduction of review-2026-10-24 V8 (findings_vfs hamlet-b9a3bcbde2, `probe2.py` C): both
-agents interacting at SLEEP with `modify: public_state value: public_state + 5.0`
+The defect: both agents interacting at SLEEP with `modify: public_state value: public_state + 5.0`
 landed `[10.0, 10.0]` because the whole batch was written once per interactor.
 
-Under one spelling (VFS round-2 S5) a bare agent variable is this world's agent's row
+Under one spelling a bare agent variable is this world's agent's row
 in every pipeline: S1 gives a world one agent, so a global-, affordance- or item-scoped
 effect addresses that agent exactly as an agent-scoped effect or an interaction does.
 """
@@ -174,7 +173,7 @@ def test_compiler_leaves_global_and_item_paths_alone(path: str) -> None:
 
 
 def test_for_each_over_agents_binds_an_agent_target_inside_a_global_pipeline() -> None:
-    loop = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", iterator="agent", body=[_modify("mood", "2.0")])
+    loop = CommandNode(type=CommandType.FOR_EACH, collection="all_agents", body=[_modify("mood", "2.0")])
     command_compiler(SCHEMA).compile_command(loop)
     assert loop.body is not None and loop.body[0].path == "mood"
 
@@ -183,7 +182,6 @@ def test_for_each_over_inventory_items_binds_the_item_and_keeps_the_agent() -> N
     loop = CommandNode(
         type=CommandType.FOR_EACH,
         collection="inventory_items",
-        iterator="item",
         body=[_modify("mood", "2.0"), _modify("item.freshness", "item.freshness - 1.0")],
     )
     command_compiler(SCHEMA).compile_command(loop)

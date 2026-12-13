@@ -1,4 +1,4 @@
-"""Tests for the expression execution context: one reference grammar (VFS round-2 S5)."""
+"""Tests for the expression execution context: one reference grammar."""
 
 import pytest
 import torch

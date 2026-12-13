@@ -48,7 +48,6 @@ effects:
         - if: "world_temp < 0.5"
           then:
             - for_each: all_agents
-              as: a
               do:
                 # F5 — how much of the incoming cold lands is modulated by the
                 # insulation the wearer carries, which is declared on the item.
@@ -66,7 +65,6 @@ effects:
           else:
             # Warm side: the pressure is ABSENT, exactly.
             - for_each: all_agents
-              as: a
               do:
                 - modify: cold_bite
                   value: "0.0"

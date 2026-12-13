@@ -1,4 +1,4 @@
-"""WP16 (F13): the registry captures and restores exactly the persistent-lifetime state."""
+"""The registry captures and restores exactly the persistent-lifetime state."""
 
 from __future__ import annotations
 

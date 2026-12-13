@@ -29,7 +29,6 @@ says where everything else is and how far to rely on it.
 | [config-schemas/](config-schemas/) | Reference for each declaration family | Current, except pages carrying a staleness banner. The DTOs in `src/townlet/config/` are authoritative. |
 | [design/](design/) | The token observation design spec | Accepted designs that the code cites. |
 | [manual/](manual/) | Operator guides: training and the live viewer, TensorBoard, replay, video export, POMDP support | Current. |
-| [remediation/](remediation/) | Working records for the in-flight compiler, VFS, strata and effects remediation | Temporary; removed when that work finishes. |
 
 ## Common traps
 
@@ -49,5 +48,5 @@ says where everything else is and how far to rely on it.
 - Date any status claim, and say what you checked it against.
 - Cite source paths rather than restating behaviour that will change.
 - Do not write a dimension, hash or coverage figure you have not just measured.
-- Some pages still cite numbered decision records (`PDR-NNNN`) or `internal/` paths. Those
-  records are not part of the published repository.
+- Do not cite numbered decision records or tracker ids. Some pages still cite `internal/`
+  paths; those records are not part of the published repository.

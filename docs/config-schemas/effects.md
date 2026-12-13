@@ -1,22 +1,21 @@
 # effects.yaml Configuration
 
-> ⚠️ **Restored to the live tree 2026-08-26 — one required field is missing and one whole vocabulary is absent.**
+> ⚠️ **Restored to the live tree 2026-08-26. The body does not document `max_active_effects`, and two commands have no section.**
 >
 > **⚠️ `max_active_effects` is conditionally REQUIRED whenever effects are declared, and this
 > 1700-line document mentions it zero times.** Omit it and the pack is refused. Its value per
 > scope is the number of instances one scope entity (a world's agent, an item row, a world's
 > affordance, the world itself) may carry at once; a spawn that would add one beyond it is not
 > admitted in that world and is recorded in the step's `info["effect_spawn_refusals"]`. Other
-> worlds are untouched; the publisher never sees an overflow.
+> worlds are untouched; the publisher never sees an overflow. Each value is at most 64, a
+> compile-time limit (`CONFIG_LIMIT_EXCEEDED`): every scope entity reserves that many effect
+> tokens in every observation.
 >
-> **⚠️ The `for_each` collection vocabulary is missing, and described as "future" while it
-> ships.** Measured occurrence counts in this file: `all_agents` **0**, `switch` **1** (the semantics section below),
-> `delay` **0**, `sample` **0**. `for_each: all_agents` is the load-bearing surface for
-> expressing a declarative step over simultaneous agent submissions, and it is not mentioned
-> once — both PRD-0001 Trial O executors reached it only by reading
-> `src/townlet/effects/collections.py`. Tracked as `hamlet-7eadeb214c`.
+> **⚠️ `delay` and `sample` have no command section.** The `for_each` collections
+> (`all_agents`, `inventory_items`, an expression) are in the `for_each` command section below;
+> `for_each: all_agents` is the surface for a declarative step over every agent of a world.
 >
-> **Time and position in effects** (2026-10-24, effects remediation WP3; `hamlet-a737e444c0`).
+> **Time and position in effects.**
 > One account for every command pipeline (effects, affordance interactions, item interactions):
 > - **✅ Time: the bare `tick` variable**, the engine-written step counter. The effects
 >   schema admits the engine's ambient names by bare name, exactly as VFS profile
@@ -274,7 +273,7 @@ Determines where the effect can attach and what context is available to commands
 - **Typical Duration**: 5-50 ticks (temporary state changes)
 
 **Every effect lives in one world.** The env batch is N independent single-agent worlds
-(owner ruling S1, 2026-10-25), and an effect instance belongs to exactly one of them:
+(S1), and an effect instance belongs to exactly one of them:
 
 - an **agent**-scoped effect lives in its agent's world, an **item**-scoped one in its item's
   world (a spawn naming an agent or item of another world is refused: worlds are independent);
@@ -1181,8 +1180,7 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
 
 **Schema**:
 ```yaml
-- for_each: all_agents | inventory_items | active_effects | <expression>
-  as: <name>              # accepted, not yet bound to anything (see below)
+- for_each: all_agents | inventory_items | <expression>
   do:
     - <command>           # an inventory_items element is the bound item (`item.<x>`)
 ```
@@ -1192,8 +1190,8 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
 - `do` (list[Command], REQUIRED): commands run once per element; for `inventory_items` the
   element is the bound item, read and written as `item.<x>`; for `all_agents` it is the
   world's one agent (per-world isolation), the same row a bare agent variable (a meter included) names anyway
-- `as` (string, OPTIONAL): accepted but **not bound** — the body cannot read it yet
-  (review-2026-10-24 effects F4; remediation WP7 decides bind or delete).
+- There is no iterator name: the element is `target` (or the bound item). An authored `as:` is
+  refused as an extra field.
 
 **Collections**:
 - `all_agents`: every agent of the pipeline's world. Under S1 a world holds one agent, so
@@ -1207,8 +1205,10 @@ The no-per-agent-row rule from `if` applies: an item, affordance, `spawn_item` o
   pipeline's world (refused at runtime otherwise: worlds are independent).
 - `nearby_agents` (and its `radius`) is deleted: no other agent shares an agent's world, so it
   was always empty. Authoring it is refused at parse (`radius` is not a field).
-- `active_effects`: see review-2026-10-24 effects F6 before relying on it. Resolved from `self`
-  as an agent: refused at compile (`[COMMAND-ENTITY]`) wherever `self` is not an agent.
+- `active_effects` is refused at compile (`[EFFECT-COMPILE]`) in every pipeline. It would run the
+  body on the agent's own row once per active effect on that agent, never on an effect: no command
+  binds an effect. To act once per active instance, put the commands in that effect's own `on_tick`
+  (or `on_spawn`/`on_despawn`) pipeline.
 
 **Examples**:
 

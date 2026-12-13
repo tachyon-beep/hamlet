@@ -1,6 +1,5 @@
-"""The transition phase graph is the executed schedule (WP1: V1, V6, V14).
+"""The transition phase graph is the executed schedule.
 
-Converted from review-2026-10-24/vfs probe6, probe1 section D and probe4 section B.
 Every phase the graph admits must either apply a write scheduled there or refuse it at
 compile — no phase may compile green and then do nothing, or compile green and crash.
 """
@@ -165,7 +164,7 @@ def test_transition_graph_hash_carries_no_reward_program(tmp_path: Path) -> None
 
 
 def test_expressions_observe_transition_rule_writes_in_the_same_tick(tmp_path: Path) -> None:
-    """V14 (probe2 F mas_control): profile evaluation runs after the transition-rule phase."""
+    """Profile evaluation runs after the transition-rule phase."""
     pack = _transition_rule_pack(tmp_path, "after_effects", variable_id="gcount")
 
     def edit(payload: dict[str, Any]) -> None:

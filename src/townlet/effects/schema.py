@@ -79,7 +79,6 @@ class CommandNode:
     collection: str | None = None  # Simple collection type ("nearby_agents", "all_agents")
     collection_expr: str | None = None  # Expression string (for complex expressions)
     collection_ast: Any | None = None  # ✅ Pre-compiled AST
-    iterator: str | None = None  # Iterator variable name
     body: Sequence[CommandNode] = ()  # Body commands
 
     # switch command fields

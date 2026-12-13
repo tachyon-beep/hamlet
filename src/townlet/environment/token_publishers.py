@@ -138,7 +138,7 @@ _FILLER_REF_PATTERN = re.compile(r"^(?P<base>.+?)(?:\[(?P<element>\d+)\])?$")
 def parse_filler_ref(filler_ref: str) -> tuple[str, int]:
     """Split a `variable_element` filler ref into (variable id, element index).
 
-    The compiler's convention (Task 7): `id` for scalars, `id[i]` for element i of a
+    The compiler's convention: `id` for scalars, `id[i]` for element i of a
     tensor-shaped variable.
     """
     match = _FILLER_REF_PATTERN.match(filler_ref)
@@ -389,7 +389,7 @@ def item_slot_visibility(substrate: SpatialSubstrate, ctx: TokenPublishContext, 
 
     One definition consumed by every publisher that describes a live item — the
     `item` token and its item-state `variable_element` companions — so a hidden item's
-    presence can never leak through a companion row (VFS round-2 F3 / WP11). An item is
+    presence can never leak through a companion row. An item is
     visible to an observer world only when that world HAS it (`active`: items are per
     world, S1), and then by the spatial rule (spec §3): its position is within that
     world's `vision_range` under the substrate's declared metric, or that world's agent
@@ -659,7 +659,7 @@ class ItemTokenPublisher:
             return
         dim = self._substrate.position_dim
         carried = batch.carried.to(dtype=torch.bool)
-        # The one per-slot mask shared with the item-state companion rows (WP11).
+        # The one per-slot mask shared with the item-state companion rows.
         visible = item_slot_visibility(self._substrate, ctx, batch)
         payload = torch.zeros((rows.shape[0], slots.shape[0], rows.shape[2]), dtype=rows.dtype, device=rows.device)
         if dim > 0:
@@ -759,7 +759,7 @@ class EffectTokenPublisher:
 class RegistryVariableElementPublisher:
     """`variable_element`, registry half: global/agent-scope exposed variables, read as
     two batched slabs from the per-scope arenas (`VariableRegistry.scope_arenas`) —
-    never a per-variable Python loop, never a clone per read (hamlet-c7084169f7).
+    never a per-variable Python loop, never a clone per read.
 
     The gather plan authorizes every binding against the registry's immutable role
     and exposure authority before indexing its arena. Convenience getters enforce the same authority;
@@ -895,7 +895,7 @@ class RegistryVariableElementPublisher:
         num_worlds = rows.shape[0]
         arenas = self._registry.scope_arenas
         # Batched slab reads: one gather per scope, straight off the arena — the values
-        # arrive float32 already. Cast policy (hamlet-0268336cd1): float32 is
+        # arrive float32 already. Cast policy: float32 is
         # integer-exact to 2^24, which covers tick-lifetime counters (the engine `tick`
         # rides this path once exposed); PERSISTENT-lifetime counters that could exceed
         # 2^24 remain that ticket's open question — the publisher adds no cast of its
@@ -937,12 +937,11 @@ class ItemArenaVariableElementPublisher:
     sitting where a `medical` item usually lives) still has SOME value at this
     declaration's column; without the profile check that value would publish as this
     variable's live reading. A dead owner slot, or one occupied by the wrong profile,
-    publishes presence 0 with zeroed payload — token unit 5 (hamlet-55b2826a02), the
-    first pack to expose an item-profile variable.
+    publishes presence 0 with zeroed payload.
 
     Presence is further gated, PER OBSERVER WORLD, by the same `item_slot_visibility`
     mask the `item` token publishes under: a state row is present exactly when its
-    owner item token is present (VFS round-2 F3 / WP11). Value and presence are both
+    owner item token is present. Value and presence are both
     per world: each world reads its own arena rows (`ItemSlotBatch.vfs_rows`).
     """
 

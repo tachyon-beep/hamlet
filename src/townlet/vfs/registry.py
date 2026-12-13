@@ -7,7 +7,7 @@ and scope semantics. It handles these scope patterns:
 - agent: Per-agent values (shape [num_agents] or [num_agents, dims])
 - affordance: Per-affordance values in each world (shape [num_worlds, num_affordances, ...])
 
-The batch is N independent single-agent worlds (owner ruling S1, 2026-10-25), so
+The batch is N independent single-agent worlds (S1), so
 ``num_worlds == num_agents`` and world ``i`` is agent ``i``'s world. The world axis is
 engine-internal: an author declares ``scope: global`` (or ``affordance``) and reads it as
 one value (one row per affordance) in their world. No reader or writer reduces across
@@ -60,14 +60,14 @@ def _snapshot_access_policy(identifier: str, declaration: Any) -> StaticAccessPo
 
 @dataclass(frozen=True)
 class ScopeArena:
-    """One per-scope storage arena (token-obs unit 3, Task 8 — the item_vfs shape).
+    """One per-scope storage arena (the item_vfs shape).
 
     ``tensor`` is ``[rows, elements]`` float32 — ``num_worlds`` rows for the global
     scope, ``num_agents`` for the agent scope (equal under S1: one agent per world); ``index`` maps each backed variable id to its
     ``(offset, element_count)`` column span. Backed variables' registry storage tensors
     are VIEWS into this arena, so every write path (set / set_engine_value / lifetime
     reset) lands here with no sync step, and the token registry publisher reads one slab
-    per scope — batched fills, never per-variable Python loops (hamlet-c7084169f7).
+    per scope — batched fills, never per-variable Python loops.
     """
 
     tensor: torch.Tensor
@@ -228,7 +228,7 @@ class VariableRegistry:
 
         # Initialize storage tensors. Per-scope arenas are allocated FIRST so that
         # float32-typed global/agent variables can be stored as views into them
-        # (token-obs unit 3, Task 8 — see ScopeArena).
+        # (see ScopeArena).
         self._storage: dict[str, torch.Tensor] = {}
         self._expected_shapes: dict[str, torch.Size] = {}
         self._expected_dtypes: dict[str, torch.dtype] = {}
@@ -668,8 +668,8 @@ class VariableRegistry:
         Public, permission-checked write-back path for VTC commits and profile
         expression write-backs. It validates the declared shape and dtype exactly as
         ``set`` does — it neither bypasses the declared shape (a global scalar holds
-        exactly one value per world, ``[num_worlds]``) nor coerces dtype (hamlet-2ca2cb373f: a float into a bool target is refused,
-        not truncated). Callers produce storage-typed values; the one admitted
+        exactly one value per world, ``[num_worlds]``) nor coerces dtype (a float into a
+        bool target is refused, not truncated). Callers produce storage-typed values; the one admitted
         conversion, integer widening into float32, lives in ``to_storage_dtype``.
         """
         if variable_id not in self._definitions:

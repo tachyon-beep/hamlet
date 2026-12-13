@@ -1,6 +1,6 @@
 """Test ActionConfig's VFS ``writes`` field.
 
-``ActionConfig.reads`` was deleted (VFS round-2 S8): nothing consumed it, the compiler
+``ActionConfig.reads`` was deleted: nothing consumed it, the compiler
 always emitted an empty tuple, and a declared dependency list that no code checked was a
 second authority over the write expressions. What an action reads is the expressions'
 business.

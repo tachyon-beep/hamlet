@@ -3,7 +3,7 @@
 The batch is independent single-agent worlds (S1): row w of a reference is world w's, so an
 agent_ref holds its own world's agent or null (-1), and an item_ref an item row of its own
 world or null. A reference outside its world is refused at write. A reference is read by its
-bare id like any variable; there is no traversal spelling (VFS round-2 S5: one spelling per
+bare id like any variable; there is no traversal spelling (one spelling per
 reference, and no consumer's schema ever admitted a traversal).
 """
 

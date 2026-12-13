@@ -159,7 +159,7 @@ def test_nested_mismatch_is_located_at_the_nested_command(tmp_path: Path) -> Non
 
 def test_inventory_loop_rebinds_target_to_the_item(tmp_path: Path) -> None:
     """Inside `for_each: inventory_items` from an agent effect, `target` is the loop's item."""
-    loop = {"for_each": "inventory_items", "as": "held", "do": [_spawn("food_poisoning", "target")]}
+    loop = {"for_each": "inventory_items", "do": [_spawn("food_poisoning", "target")]}
     pack = _pack(tmp_path, effects=[_effect("hoarder", "agent", on_spawn=[loop])])
 
     message = _refusal(pack)
@@ -170,11 +170,54 @@ def test_inventory_loop_rebinds_target_to_the_item(tmp_path: Path) -> None:
     assert 'Write target: "self" to spawn it on the effect\'s agent.' in message, message
 
 
-@pytest.mark.parametrize("collection", ["inventory_items", "active_effects"])
-def test_self_indexed_collection_in_an_item_interaction_refuses(tmp_path: Path, collection: str) -> None:
-    """Both collections read `self` as an agent row; in an item interaction `self` is the item."""
+@pytest.mark.parametrize("scope", ["agent", "global"])
+def test_active_effects_collection_refuses_everywhere(tmp_path: Path, scope: str) -> None:
+    """`for_each: active_effects` ran its body on the attached agent's own row once per active
+    effect, never on an effect: no command can bind one. It is refused at compile, where it was
+    admitted (an agent-scoped effect) and everywhere else, saying what it would have done."""
+    loop = {"for_each": "active_effects", "do": [{"modify": "energy", "value": "energy - 0.1"}]}
+    pack = _pack(tmp_path, effects=[_effect("echo", scope, on_tick=[loop])])
+
+    message = _refusal(pack)
+
+    assert "[EFFECT-COMPILE]" in message, message
+    assert "effects.yaml:" in message, message
+    assert "Effect 'echo' failed to compile at on_tick[0]" in message, message
+    assert "would run its body on the agent's own row once per active effect" in message, message
+
+
+def _edit_yaml(path: Path, mutate: Callable[[dict[str, Any]], None]) -> None:
+    payload = yaml.safe_load(path.read_text())
+    mutate(payload)
+    path.write_text(yaml.safe_dump(payload, sort_keys=False))
+
+
+@pytest.mark.parametrize("site", ["item_interaction", "affordance_interaction", "custom_action"])
+def test_active_effects_collection_refuses_in_every_command_pipeline(tmp_path: Path, site: str) -> None:
+    """The refusal is not an effect-definition rule: every command pipeline compiles through it."""
+    loop = {"for_each": "active_effects", "do": [{"modify": "energy", "value": "energy - 0.1"}]}
     pack = _pack(tmp_path)
-    loop = {"for_each": collection, "as": "each", "do": [{"modify": "energy", "value": "energy - 0.1"}]}
+    if site == "item_interaction":
+        _edit_apple(pack, lambda interactions: interactions["on_use"].append(loop))
+    elif site == "affordance_interaction":
+        _edit_yaml(
+            pack / "levels" / LEVEL / "affordances.yaml",
+            lambda payload: payload["affordances"]["affordances"][0]["interactions"]["on_start"].append(loop),
+        )
+    else:
+        _edit_yaml(pack / "actions.yaml", lambda payload: payload["actions"]["custom_actions"][0]["commands"].append(loop))
+
+    message = _refusal(pack)
+
+    assert "[EFFECT-COMPILE]" in message, message
+    assert "would run its body on the agent's own row once per active effect" in message, message
+
+
+@pytest.mark.parametrize("collection", ["inventory_items"])
+def test_self_indexed_collection_in_an_item_interaction_refuses(tmp_path: Path, collection: str) -> None:
+    """`inventory_items` reads `self` as an agent row; in an item interaction `self` is the item."""
+    pack = _pack(tmp_path)
+    loop = {"for_each": collection, "do": [{"modify": "energy", "value": "energy - 0.1"}]}
     items_yaml = _edit_apple(pack, lambda interactions: interactions["on_use"].append(loop))
 
     message = _refusal(pack)

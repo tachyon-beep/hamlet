@@ -1,4 +1,4 @@
-"""Config-in/behaviour-out tests for affordance occupancy wiring (hamlet-ef6699ab2a).
+"""Config-in/behaviour-out tests for affordance occupancy wiring.
 
 compile_vtc_affordance_occupancy existed and passed unit tests, but nothing called
 it from the universe pipeline, so no config pack could express bed/queue/capacity

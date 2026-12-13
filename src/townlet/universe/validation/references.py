@@ -77,7 +77,7 @@ def resolve_references(
         level_dir = experiment_dir / "levels" / level_name
 
         # Interaction command paths resolve, or refuse naming the one spelling to write,
-        # when stage 6 compiles every interaction pipeline (VFS round-2 S5).
+        # when stage 6 compiles every interaction pipeline.
 
         if level.items_appearance is not None:
             for rule in level.items_appearance.items:

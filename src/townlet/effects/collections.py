@@ -27,19 +27,18 @@ def _resolve_inventory_items(context: Any, **_: Any) -> list[int]:
     return item_indices
 
 
-def _resolve_active_effects(context: Any, **_: Any) -> list[int]:
-    if not getattr(context, "effect_manager", None):
-        raise ValueError("effect_manager required for 'active_effects' collection")
-    if context.self_index is None:
-        raise ValueError("self_index required for 'active_effects' collection")
-    effects = context.effect_manager.agent_effects.get(context.self_index, [])
-    return [eff.target_entity_id for eff in effects]
-
+REFUSED_COLLECTIONS: dict[str, str] = {
+    "active_effects": (
+        "for_each 'active_effects' is refused: it would run its body on the agent's own row once per active effect "
+        "on that agent, never on an effect, because no command binds an effect. To act once per active instance, put "
+        "the commands in that effect's own on_tick (or on_spawn/on_despawn) pipeline."
+    ),
+}
+"""Collection names an author may reach for that have no meaning, each with why it is refused."""
 
 COLLECTION_RESOLVERS: dict[str, CollectionResolver] = {
     "all_agents": _resolve_all_agents,
     "inventory_items": _resolve_inventory_items,
-    "active_effects": _resolve_active_effects,
 }
 
 

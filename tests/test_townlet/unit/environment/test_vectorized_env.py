@@ -452,7 +452,7 @@ class TestVectorizedHamletEnvStep:
         step(actions)
         assert env.time_of_day == 1
 
-        # time_of_day is derived from global_tick (token-obs unit 2c) — there is no
+        # time_of_day is derived from global_tick — there is no
         # second counter left to seed independently, so wraparound is driven by
         # stepping global_tick to a full day, not by assigning time_of_day directly.
         for _ in range(23):
@@ -521,7 +521,7 @@ class TestVectorizedHamletEnvStep:
 
 
 class TestVFSWriteBackLoudness:
-    """Unknown-id VFS write-backs raise instead of silently dropping (hamlet-0ddc83e377).
+    """Unknown-id VFS write-backs raise instead of silently dropping.
 
     vtc.py and evaluator.py are already loud; these three sites in vectorized_env.py were
     the last silent-drop paths (global-profile write-back, agent-profile write-back,
@@ -649,7 +649,7 @@ def _step_wait(parent):
 
 
 class TestVectorizedHamletEnvGoldenTick:
-    """Golden tick test: pin env.step's delegation contract (hamlet-278239308d).
+    """Golden tick test: pin env.step's delegation contract.
 
     The architecture report named VectorizedHamletEnv.step as the canonical
     tick choreography. These tests assert that one step actually flows

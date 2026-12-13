@@ -1,7 +1,7 @@
-"""The owner-approved token type-schema payload for "meters as variables".
+"""The expected token type-schema payload for "meters as variables".
 
-The owner approved this exact payload (type names, filler kinds and feature names, in order),
-not a digest of prose. It is a prediction of what the compiler emits: when the compiled schema
+This is the exact payload (type names, filler kinds and feature names, in order), not a
+digest of prose. It is a prediction of what the compiler emits: when the compiled schema
 differs, the test prints a named diff (types and lanes added, removed or reordered) so the
 difference can be read, explained and recorded with its reason, rather than a bare inequality.
 """

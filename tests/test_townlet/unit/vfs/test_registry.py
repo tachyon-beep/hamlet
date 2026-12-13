@@ -788,7 +788,7 @@ class TestRegistryWorldStructureScopes:
     """Test world-structure scope storage."""
 
     def test_variable_scope_enum_has_no_zone_group_pair_message_or_agent_private(self):
-        """zone/group (VFS WP2) and pair/message/agent_private (VFS WP15) are deleted."""
+        """The zone, group, pair, message and agent_private scopes are deleted."""
         from townlet.vfs.schema import VariableScope
 
         assert {scope.value for scope in VariableScope} == {"global", "agent", "item", "affordance"}

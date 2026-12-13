@@ -1,6 +1,6 @@
 # Items Configuration
 
-> ⚠️ **Restored to the live tree 2026-08-26 — stale in several load-bearing places. Tracked as `hamlet-6f27878731`.**
+> ⚠️ **Restored to the live tree 2026-08-26 — stale in several load-bearing places.**
 >
 > Verified 2026-08-26: **no YAML snippet in this document parses as written**, and the required
 > fields **`name`**, **`icon`** and **`tags`** are absent from the document's own field table.
@@ -132,7 +132,7 @@ An empty `item_types` list with either capacity positive is refused with
 or omit the optional `items` declaration for a world without items. Such a world has no item
 tokens or item actions.
 
-**Items are per world** (owner ruling S1, 2026-10-25: the env batch is N independent
+**Items are per world** (S1: the env batch is N independent
 single-agent worlds). Every world has its own items: its own level-start spawns, ground
 occupancy, capacity, cooldowns, respawn timers, rule spawn counts and item-scope state. A pickup,
 spawn, despawn or item effect in one world never touches another. A world whose agent is
@@ -575,9 +575,8 @@ Items support all Effects commands:
 In an item interaction (`on_pickup`, `on_use`, `on_drop`, local and inventory commands) `self` is
 the item and `target` is the acting agent. Spawn an agent-scoped effect on `target` and an
 item-scoped one on `self`; the other spelling is refused at compile as `[EFFECT-SPAWN-TARGET]`,
-at the command's `file:line`, naming the one to write. `for_each: inventory_items` and
-`for_each: active_effects` read `self` as an agent, so an item interaction refuses them
-(`[COMMAND-ENTITY]`).
+at the command's `file:line`, naming the one to write. `for_each: inventory_items` reads
+`self` as an agent, so an item interaction refuses it (`[COMMAND-ENTITY]`).
 
 **spawn_item**: Spawn new item instance (e.g., broken tool drops scrap)
 ```yaml

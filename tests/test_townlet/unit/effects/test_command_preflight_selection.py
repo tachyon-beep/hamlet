@@ -15,7 +15,7 @@ from townlet.vfs.schema import VariableDef
 
 
 def _random_loop(body: list[CommandNode]) -> CommandNode:
-    return CommandNode(type=CommandType.FOR_EACH, collection_expr="uniform(0.0, 1.0)", iterator="agent", body=body)
+    return CommandNode(type=CommandType.FOR_EACH, collection_expr="uniform(0.0, 1.0)", body=body)
 
 
 def _energy_write() -> CommandNode:
@@ -104,7 +104,7 @@ def test_loop_selection_sees_earlier_compound_sibling_write() -> None:
             type=CommandType.PARALLEL,
             parallel_commands=[
                 CommandNode(type=CommandType.MODIFY, path="selector", value_expr="1.0"),
-                CommandNode(type=CommandType.FOR_EACH, collection_expr="selector", iterator="agent", body=[_energy_write()]),
+                CommandNode(type=CommandType.FOR_EACH, collection_expr="selector", body=[_energy_write()]),
             ],
         )
     )
@@ -182,7 +182,6 @@ def test_inventory_profile_denial_precedes_first_selected_item_mutation() -> Non
         CommandNode(
             type=CommandType.FOR_EACH,
             collection="inventory_items",
-            iterator="item",
             body=[CommandNode(type=CommandType.MODIFY, path="item.charge", value_expr="9.0")],
         )
     )

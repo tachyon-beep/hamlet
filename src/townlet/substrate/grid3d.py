@@ -268,7 +268,7 @@ class Grid3DSubstrate(DiscreteGridSubstrate):
 
         return normalized
 
-    # --- Token visibility / egocentric contract (token-obs unit 3, Task 8) -----
+    # --- Token visibility / egocentric contract -----
 
     def normalize_positions(self, positions: torch.Tensor) -> torch.Tensor:
         """Normalize positions to the canonical [0, 1] coordinate range.

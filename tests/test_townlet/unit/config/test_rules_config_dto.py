@@ -4,7 +4,7 @@ The VTC transition-rule compiler (townlet.vfs.vtc) validates rule *semantics*; t
 DTO is the parse-time gate in front of it: extra="forbid" so a typo'd key fails
 loudly instead of silently changing behaviour, and required-nullable behavioural
 fields per the No-Defaults Principle. A rule declares no ``reads`` (derived from
-its ASTs) and no ``kind`` (VFS round-2 S8).
+its ASTs) and no ``kind``.
 """
 
 import pytest

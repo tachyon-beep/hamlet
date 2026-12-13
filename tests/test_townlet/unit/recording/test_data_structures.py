@@ -360,6 +360,49 @@ def test_recording_positions_must_lie_in_their_recorded_arena(mutate, message):
         validate_recording_episode(payload, expected_episode_id=7)
 
 
+def _f32(value: float) -> float:
+    import numpy as np
+
+    return float(np.float32(value))
+
+
+def _continuous_payload(*, step: list[float], bed: list[float]) -> dict:
+    """A continuous recording whose first axis ends at 0.1, which float32 storage holds as 0.10000000149."""
+    from tests.test_townlet.utils.builders import make_test_recording_payload
+    from townlet.substrate.description import describe_continuous
+
+    substrate = describe_continuous([(0.0, 0.1), (-1.0, 1.0)], "clamp", "euclidean", 0.05, 0.05, action_discretization=None)
+    payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal", substrate=substrate)
+    for row in payload["steps"]:
+        row["position"] = list(step)
+    payload["affordances"] = {"Bed": list(bed)}
+    payload["metadata"]["affordance_layout"] = {"Bed": list(bed)}
+    return payload
+
+
+def test_continuous_positions_on_their_float32_bounds_are_accepted():
+    from townlet.recording.data_structures import validate_recording_episode
+
+    validate_recording_episode(_continuous_payload(step=[_f32(0.1), -1.0], bed=[0.0, 1.0]), expected_episode_id=7)
+
+
+@pytest.mark.parametrize(
+    ("step", "bed"),
+    [
+        ([0.25, 0.0], [0.0, 0.0]),
+        ([0.0, -1.5], [0.0, 0.0]),
+        ([0.0, 0.0], [_f32(0.05), 1.5]),
+        ([_f32(0.10000001), 0.0], [0.0, 0.0]),
+    ],
+    ids=["step_above", "step_below", "affordance", "past_float32_bound"],
+)
+def test_continuous_positions_must_lie_in_their_recorded_bounds(step, bed):
+    from townlet.recording.data_structures import validate_recording_episode
+
+    with pytest.raises(ValueError, match="outside its arena"):
+        validate_recording_episode(_continuous_payload(step=step, bed=bed), expected_episode_id=7)
+
+
 @pytest.mark.parametrize(
     "bounds",
     [

@@ -51,6 +51,7 @@ _EPISODE_ROW_REFERENCES: dict[str, str] = {
 }
 _TENSOR_TYPES = frozenset({"tensor1d", "tensor2d", "tensor3d", "tensorNd"})
 _FIXED_VECTOR_WIDTHS = {"vec2i": 2, "vec3i": 3, "vec2f": 2, "vec3f": 3}
+_INTEGER_VECTOR_TYPES = frozenset({"vec2i", "vec3i", "vecNi"})
 
 
 class VariableDeclaration(BaseModel):
@@ -180,7 +181,23 @@ class VariableDeclaration(BaseModel):
                 raise ValueError(f"Variable '{self.id}' deterministic initialization accepts no initial_value_params")
         else:
             self._validate_literal()
+            # One value per declared type: `1` and `1.0` on a scalar are one world, so they
+            # are one identity in every hash that reads the declaration.
+            self.initial_value = self._typed_literal(self.initial_value)
         return self
+
+    def _typed_literal(self, value: Any) -> Any:
+        """A validated literal in its declared type: floats for scalars, float vectors and tensors;
+        ints for integer vectors and references; booleans and null unchanged."""
+        if value is None or isinstance(value, bool):
+            return value
+        if isinstance(value, dict):
+            return {affordance: float(entry) for affordance, entry in value.items()}
+        if isinstance(value, list):
+            return [self._typed_literal(child) for child in value]
+        if self.type in _REFERENCE_TYPES or self.type in _INTEGER_VECTOR_TYPES:
+            return int(value)
+        return float(value)
 
     def _validate_bounds(self) -> None:
         """Bounds are an ordered, finite pair on a stored numeric scalar of any scope, with the initial value inside them."""
@@ -259,7 +276,7 @@ class VariableDeclaration(BaseModel):
             if not axes:
                 if isinstance(payload, bool) or not isinstance(payload, int | float) or not math.isfinite(payload):
                     raise ValueError(f"Variable '{self.id}' initial_value contains a nonfinite or nonnumeric element")
-                if self.type in {"vec2i", "vec3i", "vecNi"} and int(payload) != payload:
+                if self.type in _INTEGER_VECTOR_TYPES and int(payload) != payload:
                     raise ValueError(f"Variable '{self.id}' integer vector initial_value contains a noninteger element")
                 return
             if not isinstance(payload, list) or len(payload) != axes[0]:

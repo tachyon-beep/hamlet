@@ -1,6 +1,6 @@
 """Cache serialization of agent profiles, and loudness of cache-write failures.
 
-Pins hamlet-a141ab5db3 / hamlet-cbb747a51e: a pack declaring `agent_profile`
+Pins two defects: a pack declaring `agent_profile`
 compiled fine but its artifact could not be serialized (`agent_profile` was
 passed to msgpack as a raw CompiledGlobalProfile), and the failed write was
 downgraded to a logger warning while the CLI printed success and exited 0.

@@ -79,8 +79,8 @@ def _engine_tick_variable_def() -> VariableDef:
         lifetime="episode",
         readable_by=["agent", "engine"],
         writable_by=["engine"],
-        # float32 storage is integer-exact to 2^24; persistent-lifetime counters are
-        # hamlet-0268336cd1's question, not this variable's contract.
+        # float32 storage is integer-exact to 2^24; persistent-lifetime counters past it
+        # are an open storage question, not this variable's contract.
         bounds=None,
         computed=False,
         description="Engine-written step counter — the one temporal primitive (token-obs design ruling 6).",

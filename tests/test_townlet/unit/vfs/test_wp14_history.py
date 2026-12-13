@@ -1,7 +1,7 @@
-"""WP14 (review-2026-10-24 VFS F9, S9): the temporal-history operators are live.
+"""The temporal-history operators are live.
 
-Reproduction `r9_history_operators.py`: every profile expression using `lag`, `delta`,
-`moving_average`, `ema`, `rate_of_change`, `rising_edge` or `falling_edge` was refused by
+Every profile expression using `lag`, `delta`,
+`moving_average`, `ema`, `rate_of_change`, `rising_edge` or `falling_edge` used to be refused by
 the shape proof, so `vfs_history_spec` was always None and the history pipeline was dead.
 They are now pointwise in shape, collected from the global and the agent profile, and a
 `lag` read is not a dependency edge, so `t: where(<event>, 0.0, lag(t, 1) + 1.0)` is one
@@ -106,7 +106,7 @@ def _all(env, name: str) -> torch.Tensor:
     return torch.full((env.num_agents,), _action(env, name), dtype=torch.long)
 
 
-# --- r9: every operator compiles, is collected, and tracks ------------------------------------
+# --- Every operator compiles, is collected, and tracks ----------------------------------------
 
 
 R9_CASES = {
@@ -131,7 +131,7 @@ R9_CASES = {
         {"vfs.tick": 1},
         {"ema_tick": [0.0, 0.5, 1.25, 2.125]},
     ),
-    # r9's `rising_edge(tick > 1.0)` names no value; the predicate is declared and named instead.
+    # `rising_edge(tick > 1.0)` names no value; the predicate is declared and named instead.
     "global_rising_edge": (
         [
             _decl("late", scope="global", type_="bool", expression="tick > 1.0"),

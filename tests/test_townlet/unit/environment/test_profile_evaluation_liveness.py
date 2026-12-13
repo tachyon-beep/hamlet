@@ -1,4 +1,4 @@
-"""hamlet-df3a96bbac: expressions evaluate on the shipped default shape —
+"""Expressions evaluate on the shipped default shape —
 mark_and_sweep with canonical variable declarations."""
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ _DEPENDENCY_PROFILES = {
 
 
 def test_static_dependency_of_marked_expression_is_not_clobbered_by_write_back(tmp_path, monkeypatch):
-    """hamlet-df3a96bbac regression: only `derived` is marked (expression, exposed_to
+    """Regression: only `derived` is marked (expression, exposed_to
     defaults to ["agent"]); `base` is a static dependency the evaluator chases via
     add_with_deps and re-emits at its INITIAL value. The write-back loop must skip
     that re-emitted static rather than clobber an engine write with it — while still
@@ -144,7 +144,7 @@ def test_static_dependency_of_marked_expression_is_not_clobbered_by_write_back(t
     assert _global_value(env, "derived") == 100.0  # evaluated FROM the engine-written base
 
 
-# --- Task 6 (hamlet-5d74335111): agent-profile evaluation gets the second call site ---
+# --- Agent-profile evaluation has its own call site ---
 
 _AGENT_PROFILES = {
     "variables": {
@@ -235,8 +235,7 @@ _AGENT_DEPENDENCY_PROFILES = {
 
 
 def test_agent_static_dependency_of_marked_expression_is_not_clobbered_by_write_back(tmp_path, monkeypatch):
-    """Agent-scope mirror of the global regression above (Task 5 fix-round amendment
-    obligation 2): `base` is a static dependency of the marked expression `derived` —
+    """Agent-scope mirror of the global regression above: `base` is a static dependency of the marked expression `derived` —
     the evaluator's dependency chase re-emits `base` at its compile-time initial value
     in `result`, and reusing evaluate_global_profile means the agent write-back loop
     must apply the SAME expression-only filter or it clobbers the engine-written
@@ -280,7 +279,7 @@ def test_agent_expression_wrong_shape_raises_naming_variable_and_shapes(tmp_path
         _make_env(tmp_path, _AGENT_SCALAR_EXPRESSION_PROFILES)
 
 
-# --- review-2026-10-24 F3: statics are storage. The deleted eager evaluator rebuilt
+# --- Statics are storage. The deleted eager evaluator rebuilt
 # expression context from each static's declared literal, so an expression over an
 # engine-written static was permanently stale. Mark-and-sweep is the only path. ---
 

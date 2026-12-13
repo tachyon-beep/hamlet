@@ -1,6 +1,6 @@
 # `rules` declaration
 
-> ✅ **Re-cut 2026-10-31 (VFS round 2, WP17 S8).** The family was `social_residue`; the rule
+> ✅ **Re-cut 2026-10-31.** The family was `social_residue`; the rule
 > carried a required `reads` list the compiler never checked and a three-valued `kind` that
 > changed only a telemetry label. All three are gone: a rule's reads are **derived from its
 > expression and condition**, a rule has no kind, and the family is named for what it is — the
@@ -8,8 +8,8 @@
 >
 > One caveat, not a defect: the example variables `public_reputation`, `was_observed` and
 > `chosen_action` are **not declared in any shipped pack**. Read them as illustrative names,
-> and declare your own before copying an example. There is no `pair` scope (VFS WP15, owner
-> ruling S1: the batch is N independent single-agent worlds), so no rule relates two agents.
+> and declare your own before copying an example. There is no `pair` scope (S1: the batch is N
+> independent single-agent worlds), so no rule relates two agents.
 
 ---
 ## AI-Friendly Frontmatter
@@ -75,7 +75,7 @@ one resolver, an old spelling (`bar.x`, `vfs.x`, `self.vfs.x`, `target.bar.m`)
 refuses naming the one to write, and an expression naming nothing declared refuses, so a rule
 cannot claim to read what does not exist.
 When a rule reads an *expression* variable, the compiler inlines that variable's expression
-into the rule's AST first (WP17 S4), so the derived reads name the **stored** state the rule
+into the rule's AST first, so the derived reads name the **stored** state the rule
 actually reads — a condition `scaled_public > 0.0` over `scaled_public: public_state *
 immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_public",)`.
 
@@ -97,7 +97,7 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 |---|---|---|
 | `variable_id` | yes | a declared VFS variable, a meter included, by its bare id (compile-time checked) |
 | `expression` | yes | `additive_delta` expressions are deltas, not post-update values |
-| `composition` | yes | `WriteSpec`'s vocabulary minus the action-only occupancy claims: `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `clamp`, `priority_write`, `last_write_wins`; `claim_if_free`/`capacity_claim` fail at parse |
+| `composition` | yes | `WriteSpec`'s vocabulary minus the action-only occupancy claims: `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `clamp`, `priority_write`, `last_write_wins`; `claim_if_free`/`capacity_claim` fail at parse. On a `bool` target `additive_delta` and `multiplicative_modifier` are refused at compile (`[VTC-WRITE-TYPE]`); `min` and `max` act as `and` and `or` |
 | `condition` | yes, nullable | ANDed with the rule condition |
 | `clamp` | yes, nullable | `[low, high]` post-write bounds; refused on a `bool` or reference target, which has no numeric value to bound, and on an `additive_delta` that shares its target and phase with another write |
 | `effect` | yes, nullable | vocabulary label (see VFS.md §16.3 table); used in the derived telemetry label |

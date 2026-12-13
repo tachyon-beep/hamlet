@@ -129,7 +129,7 @@ def test_compiler_and_artifact_load_parse_only_through_check_expr(tmp_path, monk
     effects_path = pack / "effects.yaml"
     effects = yaml.safe_load(effects_path.read_text())
     effects["effects"]["effect_definitions"][0]["on_spawn"].append(
-        {"for_each": "inventory_items", "as": "member", "do": [{"modify": "energy", "value": "energy + item.freshness"}]}
+        {"for_each": "inventory_items", "do": [{"modify": "energy", "value": "energy + item.freshness"}]}
     )
     effects_path.write_text(yaml.safe_dump(effects, sort_keys=False))
     path = pack / SITES["affordance"]

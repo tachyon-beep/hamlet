@@ -1,4 +1,4 @@
-"""Effects-layer tests for global-scope resolution (hamlet-cf16cdb6c4, S1 per-world globals).
+"""Effects-layer tests for global-scope resolution (S1 per-world globals).
 
 A global-scoped VFS tensor leads with the world axis (S1: one world per agent), then its
 declared payload. An effects context bound to an agent reads and writes that agent's
@@ -113,7 +113,7 @@ def test_global_vfs_write_path_lands_in_the_contexts_world():
 
 
 def test_a_row_write_to_a_global_writes_the_whole_payload_of_one_world():
-    """A row write never slab-writes container[agent_index] of the payload (hamlet-57a5126baa):
+    """A row write never slab-writes container[agent_index] of the payload:
     the row a global has is its world's, and the payload is written whole.
 
     The effects schema never admits `<global>`; this simulates a stale artifact.
@@ -147,7 +147,7 @@ def test_target_vfs_write_to_agent_var_still_works():
 @pytest.mark.parametrize("path", ["sealed"])
 def test_effect_writes_enforce_writable_by(path: str):
     """Every effects write route commits through registry.set: writable_by is
-    enforced and a refused write leaves storage untouched (hamlet-57a5126baa).
+    enforced and a refused write leaves storage untouched.
 
     The route mutates a clone from registry.get, never registry storage, so an
     authorization refusal cannot leave a partial write behind.

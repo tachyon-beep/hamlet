@@ -1,8 +1,8 @@
-"""`max_active_effects` is enforced at admission, per scope entity, per world (phase B3d).
+"""`max_active_effects` is enforced at admission, per scope entity, per world.
 
 Before: a `stack`-policy effect spawned twice on one agent under `agent: 1` overflowed the
 effect token block at publish, and `TokenCapacityError` killed every world in the batch
-(configs/reference/model_pack L0_demo, B2d verifier). Now the spawn that would exceed the
+(configs/reference/model_pack L0_demo). Now the spawn that would exceed the
 budget is not admitted in that world, the refusal is telemetry, and no other world moves.
 """
 

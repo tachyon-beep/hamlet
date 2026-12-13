@@ -128,7 +128,6 @@ def test_parser_for_each_command():
     config = CommandConfig.model_validate(
         {
             "for_each": "nearby_items",  # Expression-based, not registered resolver
-            "as": "item",
             "do": [{"modify": "item.durability", "value": "item.durability - 1"}],
         }
     )
@@ -138,7 +137,6 @@ def test_parser_for_each_command():
 
     assert node.type == CommandType.FOR_EACH
     assert node.collection_expr == "nearby_items"
-    assert node.iterator == "item"
     assert len(node.body) == 1
     assert node.body[0].type == CommandType.MODIFY
 

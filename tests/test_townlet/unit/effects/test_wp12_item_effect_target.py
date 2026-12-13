@@ -1,10 +1,10 @@
-"""An item-scoped effect is bound to its item, at compile as at runtime (VFS WP12 follow-up, S5).
+"""An item-scoped effect is bound to its item, at compile as at runtime.
 
 EffectManager._lifecycle_context binds an item-scoped effect with `target_is_item`. The
 command compiler once typed its paths against the agent registry: an agent variable
 compiled green and died at step with a bare `KeyError: ('food', 'derived')`.
 
-Under one spelling (VFS round-2 S5) the item's state is `item.<x>`, typed from the item
+Under one spelling the item's state is `item.<x>`, typed from the item
 profiles, and a bare agent variable or `bar.<m>` is the item's world's agent (S1: a
 world has one agent). Spelling the item's state as an agent variable refuses at compile,
 naming `item.<x>`.
@@ -125,7 +125,6 @@ def test_for_each_over_inventory_items_types_target_as_the_item() -> None:
     loop = CommandNode(
         type=CommandType.FOR_EACH,
         collection="inventory_items",
-        iterator="item",
         body=[_modify("item.freshness", "item.freshness * 0.5"), _modify("mood", "1.0")],
     )
     command_compiler(SCHEMA).compile_command(loop)

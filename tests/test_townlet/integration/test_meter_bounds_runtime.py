@@ -153,9 +153,9 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
     """A cascade rule holds its target to the bounds it authors, not to a hardcoded 1.0.
 
     This is the sole regression guard for that change: no cascade in any of the 25
-    shipped packs targets a non-unit meter, so the B1+B2 transition_graph_hash equals
-    the B1-only hash on every real pack (§0.2 correction 4). Only a synthetic
-    non-unit ceiling discriminates the two.
+    shipped packs targets a non-unit meter, so the transition_graph_hash with and without
+    this change is equal on every real pack. Only a synthetic non-unit ceiling
+    discriminates the two.
     """
 
     meters = {"energy": _bounded(1.8, 2.0), "satiation": {"initial_value": 0.1}}
@@ -173,7 +173,7 @@ def test_threshold_cascade_respects_authored_bounds_max(tmp_path: Path) -> None:
     # energy already above the old hardcoded 1.0 ceiling.
     step(torch.tensor([_action(env, "WAIT")]))
 
-    # 1.8 - 0.01 passive - 0.004 cascade. Measured: unpatched 1.000000, B1-only 1.000000.
+    # 1.8 - 0.01 passive - 0.004 cascade. Measured before this change: 1.000000.
     assert env.vfs_registry.agent_state()[0, energy_idx].item() == pytest.approx(1.78584, abs=1e-5)
 
 
@@ -256,7 +256,7 @@ def test_range_type_changes_the_live_meter_token_value_and_identity(tmp_path: Pa
 
 
 # --------------------------------------------------------------------------------------
-# The clamp_and_validate phase (hamlet-f46e2b381a — the architecture half)
+# The clamp_and_validate phase
 # --------------------------------------------------------------------------------------
 
 

@@ -384,7 +384,7 @@ class SequentialReplayBuffer(ReplayCustody):
         Store a complete episode from a plain dictionary or a read-only view over one.
 
         CRIT-07: Now requires 'rewards' key with pre-composed totals.
-        WS-1(c): 'next_observations' is REQUIRED - the boundary bootstrap needs the
+        'next_observations' is REQUIRED - the boundary bootstrap needs the
         successor of every timestep, and a missing key must fail loudly, not default.
 
         Args:
@@ -502,7 +502,7 @@ class SequentialReplayBuffer(ReplayCustody):
                 - 'rewards': [batch_size, seq_len]
                 - 'dones': [batch_size, seq_len]
                 - 'next_observations': [batch_size, seq_len, obs_dim] - successors
-                  (WS-1(c): [:, -1] is the window-boundary bootstrap target)
+                  ([:, -1] is the window-boundary bootstrap target)
                 - 'mask': [batch_size, seq_len] bool - True for valid timesteps,
                           False after terminal (for post-terminal masking in loss)
 

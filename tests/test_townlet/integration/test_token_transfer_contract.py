@@ -1,4 +1,4 @@
-"""The token-net transfer contract (token-obs spec §5; unit 3 Task 9).
+"""The token-net transfer contract (token-obs spec §5).
 
 Three committed fixture packs under `configs/test/` with disjoint token vocabularies
 (beyond the always-live core — `self`/`affordance`/`variable_element` are present in any

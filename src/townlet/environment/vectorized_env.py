@@ -469,8 +469,8 @@ class VectorizedHamletEnv:
         # Serialization width of the compiled token observation.
         self.observation_dim = self.token_spec.total_dims
 
-        # Phases below are private helpers that mutate self in a fixed order
-        # (hamlet-2559b98232). __init__ reads as orchestration; each phase is
+        # Phases below are private helpers that mutate self in a fixed order.
+        # __init__ reads as orchestration; each phase is
         # individually grokable.
         self._initialize_vfs_subsystem()
         self.runtime_registry = None  # the population attaches its registry
@@ -482,7 +482,7 @@ class VectorizedHamletEnv:
         from townlet.effects.scheduler import Scheduler
         from townlet.effects.streams import CommandStreams
 
-        # Use compiled catalog from CompiledUniverse (Task 4.1)
+        # Use compiled catalog from CompiledUniverse
         effect_catalog = universe.compiled_effect_catalog
         # Note: Minimal configs without affordances have None catalog (expected behavior)
         # If affordances exist but catalog missing, compilation would have failed
@@ -851,7 +851,7 @@ class VectorizedHamletEnv:
     def _initialize_vfs_subsystem(self) -> None:
         """Build the VFS variable registry and evaluator.
 
-        Phase method of __init__ (hamlet-2559b98232). Writes:
+        Phase method of __init__. Writes:
         ``vfs_variables``, ``vfs_registry``,
         ``vfs_evaluator``, ``vfs_evaluation_marks``,
         Depends on ``self.metadata``, ``self.num_agents``,
@@ -902,7 +902,7 @@ class VectorizedHamletEnv:
         """Build the item manager, inventory, and action handler — or leave
         every slot None when the universe has no items catalog.
 
-        Phase method of __init__ (hamlet-2559b98232). Must run after meters
+        Phase method of __init__. Must run after meters
         are allocated (the action handler captures the meter index map) and
         after the effect manager + command executor exist.
         """
@@ -956,7 +956,7 @@ class VectorizedHamletEnv:
     def _initialize_affordance_engine(self, num_agents: int) -> None:
         """Build the affordance engine.
 
-        Phase method of __init__ (hamlet-2559b98232). Must run after the
+        Phase method of __init__. Must run after the
         item subsystem; depends on the VFS registry,
         interaction programs, command executor, and effect manager.
         """
@@ -1631,7 +1631,7 @@ class VectorizedHamletEnv:
             # HIGH-02: Use proper VFS API instead of direct _storage access
             current_vfs_state = self._current_vfs_state()
             # One instant of history: seeded at the episode's first instant from this
-            # pre-evaluation state, committed after both profiles (WP14).
+            # pre-evaluation state, committed after both profiles.
             self.vfs_evaluator.begin_instant(current_vfs_state, self.device)
 
             frame = Frame(self.num_agents, ())
@@ -1667,11 +1667,11 @@ class VectorizedHamletEnv:
                 # global expression values, not the pre-write-back snapshot.
                 current_vfs_state = self._current_vfs_state()
 
-            # Evaluate agent profile (hamlet-5d74335111). Compiled agent profiles are
+            # Evaluate agent profile. Compiled agent profiles are
             # CompiledGlobalProfile — the same machinery, the same mark-and-sweep
             # static-skip in evaluate_global_profile, and the same expression-only
             # write-back filter (statics are storage, never re-written from a
-            # dependency-chased initial — hamlet-df3a96bbac applies here too), but
+            # dependency-chased initial, as for globals), but
             # expressions here already produce [num_agents]-shaped tensors from
             # agent-scope reads, so write-back is checked against that exact shape.
             agent_profile = self.universe.compiled_vfs_profiles.agent_profile
@@ -1838,8 +1838,8 @@ class VectorizedHamletEnv:
         value (evaluator.py's add_with_deps; statics also enter vars_to_eval via
         history_spec). Statics are storage, not evaluation output: write back only
         expression variables, or a dependency chase silently clobbers an engine-written
-        static every step (hamlet-df3a96bbac). An unknown variable id is a refusal
-        (hamlet-0ddc83e377); agent-profile expressions must land [num_agents]-shaped.
+        static every step. An unknown variable id is a refusal;
+        agent-profile expressions must land [num_agents]-shaped.
 
         A global expression evaluates per world: one that reads a global or `tick`
         yields one value per world; one that reads only literals is world-invariant and
@@ -1849,12 +1849,12 @@ class VectorizedHamletEnv:
         expression_var_names = {var.name for var in profile.variables if var.ast is not None}
         for var_name, value in updated_vfs.items():
             if var_name not in expression_var_names:
-                continue  # static: storage, never written back (hamlet-df3a96bbac)
+                continue  # static: storage, never written back
             if var_name not in self.vfs_registry.variables:
                 raise KeyError(
                     f"{profile_label} VFS write-back produced unknown variable id '{var_name}'.\n"
                     f"  Write source: {write_source} expression evaluation "
-                    "(vfs_evaluator.evaluate_global_profile) (hamlet-0ddc83e377)."
+                    "(vfs_evaluator.evaluate_global_profile)."
                 )
             frame = Frame(self.num_agents, ())
             self.vfs_registry.set_engine_value(var_name, frame.settle(value, 0).clone())

@@ -116,8 +116,7 @@ def pairwise_axis_deltas(
 
     ``entity_pos`` is either ``[M, D]`` (one entity set every observer shares) or
     ``[N, M, D]`` (a per-observer entity set: row ``i`` is what observer ``i`` sees,
-    e.g. per-world items). Shared helper for the token visibility/egocentric contract
-    (token-obs unit 3 Task 8).
+    e.g. per-world items). Shared helper for the token visibility/egocentric contract.
     Under wrap (``wrap_extents`` = per-axis extent tensor ``[D]``) each axis delta is the
     toroidal shortest signed path: ``((d + e/2) mod e) − e/2``. The half-extent tie on an
     even extent maps deterministically to the NEGATIVE half (remainder arithmetic) —

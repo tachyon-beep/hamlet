@@ -86,7 +86,7 @@ def test_compiled_universe_msgpack_round_trip(tmp_path: Path) -> None:
     reconstructed_level = reconstructed.get_level("L0_test")
 
     assert reconstructed.metadata == compiled.metadata
-    # The TokenSpec is the artifact's observation product since the unit-3 cut, and it
+    # The TokenSpec is the artifact's observation product, and it
     # must survive the msgpack round trip identically — hashes and slot bindings both.
     assert reconstructed_level.token_spec == compiled_level.token_spec
     assert reconstructed_level.token_type_schema_hash == compiled_level.token_type_schema_hash

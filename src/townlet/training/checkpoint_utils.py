@@ -62,9 +62,9 @@ if TYPE_CHECKING:
 _DIGEST_SUFFIX = ".sha256"
 _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 
-# WS-1 task 5: the single source of truth for the checkpoint payload format.
+# The single source of truth for the checkpoint payload format.
 # Previously hardcoded as a magic `3` at two sites in demo/runner.py.
-# 5: THE COMPACT TOKEN/REPLAY CUT (unit 3 M3 Task 4). Every nested population and
+# 5: THE COMPACT TOKEN/REPLAY CUT. Every nested population and
 # replay artifact now carries only the compact observation ABI and validates before
 # any runtime state is applied. The immediately previous version describes a different ABI.
 # 7: persistent-lifetime VFS registry state (`vfs_persistent_state`) is part of resume.
@@ -618,7 +618,7 @@ def assert_checkpoint_vfs_hash(checkpoint: Mapping[str, Any], universe: Compiled
 def assert_checkpoint_identity(checkpoint: Mapping[str, Any], universe: CompiledUniverse, level_name: str) -> bool:
     """The single identity gate every checkpoint consumer routes through.
 
-    WS-1 task 5 (hamlet-1029f99f4b): both DemoRunner (training resume) and
+    Both DemoRunner (training resume) and
     LiveInferenceServer (the serving path) call this, so a check added here is
     enforced on both paths at once. Do not hand-roll this chain at a call site.
 

@@ -1,6 +1,6 @@
-"""hamlet-d76684f549, agent scope: an agent effect must not survive ``env.reset()``.
+"""Agent scope: an agent effect must not survive ``env.reset()``.
 
-Recipe from ``review-2026-10-24/effects/repro_d766_agent.py``: spawn ``energy_regen`` on
+Recipe: spawn ``energy_regen`` on
 agent 1 of ``configs/test/effects_smoke``, step once, reset. Before ``EffectManager.reset()``
 existed the instance stayed in the agent store with ``elapsed_ticks=1`` and kept regenerating
 agent 1's energy in the next episode, so the two agents' energy deltas diverged.

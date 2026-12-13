@@ -129,8 +129,8 @@ class TestL1TokenEmission:
 
 class TestEffectCapacityFromDeclaredBudget:
     """`max_active_effects` is required in effects.yaml iff any effect is declared, and
-    the `effect` token capacity is Sigma(scope budget x scope denominator). The Task-7
-    advisory is a REFUSAL since the cut."""
+    the `effect` token capacity is Sigma(scope budget x scope denominator). A missing
+    budget is a REFUSAL, not an advisory."""
 
     def test_effects_smoke_capacity_comes_from_the_declared_budget(self, effects_universe):
         assert effects_universe.get_level(EFFECTS).token_spec.get_type("effect").capacity > 0

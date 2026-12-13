@@ -259,7 +259,7 @@ def _compile_fresh_and_cache_served(pack: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_cache_served_compile_spawns_the_same_items_as_fresh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """F1: a cache-served compile must run the same world as a fresh one, items included."""
+    """A cache-served compile must run the same world as a fresh one, items included."""
     pack = tmp_path / "items_smoke"
     shutil.copytree(ITEMS_SMOKE, pack, ignore=shutil.ignore_patterns(".compiled"))
 

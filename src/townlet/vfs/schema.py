@@ -48,7 +48,7 @@ def variable_element_shape(variable: VariableDef) -> tuple[int, ...]:
 class VariableScope(StrEnum):
     """Variable scope determines storage layout and access patterns.
 
-    The batch is N independent single-agent worlds (owner ruling S1, 2026-10-25), so
+    The batch is N independent single-agent worlds (S1), so
     there is no scope relating two agents: a pair or a message would have no partner
     or addressee. Privacy is not a scope either; it is ``readable_by``/``exposed_to``.
     """

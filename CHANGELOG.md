@@ -8,6 +8,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 Pre-release, version 0.2.0.
 
+- Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.
 - A universe compiler that turns a YAML config pack (variables, rules, affordances, effects,
   items, actions, arena, drive, terminals, brain and learner) into one frozen, hash-carrying
   `CompiledUniverse`.

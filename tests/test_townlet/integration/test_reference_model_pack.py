@@ -37,7 +37,7 @@ def test_reference_model_pack_compiles() -> None:
 
 
 def test_reference_model_pack_constructs_and_steps() -> None:
-    """The reference pack's whole claim: it compiles AND runs (hamlet-5a87550adb)."""
+    """The reference pack's whole claim: it compiles AND runs."""
     compiled = UniverseCompiler().compile(CONFIG_DIR, use_cache=False)
     env = create_world_environment(compiled, level=LEVEL_NAME, worlds=("reference-a", "reference-b"), device="cpu")
     obs, step = start_manual_episode(env)

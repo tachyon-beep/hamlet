@@ -26,7 +26,7 @@ _REFERENCE_KIND: dict[str, EntityKind] = {"agent_ref": "agent", "item_ref": "ite
 _POSITION_ENTITY: dict[str, str] = {ENTITY_SELF: ENTITY_SELF, ENTITY_TARGET: ENTITY_TARGET, "random": ENTITY_SELF}
 """The entity a ``spawn_item`` position places from: ``random`` steps from self (``CommandExecutor._execute_spawn_item``)."""
 
-_SELF_INDEXED_COLLECTIONS = frozenset({"inventory_items", "active_effects"})
+_SELF_INDEXED_COLLECTIONS = frozenset({"inventory_items"})
 """Collections resolved from ``self`` as an agent row (``effects/collections.py``)."""
 
 

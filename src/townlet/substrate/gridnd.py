@@ -206,7 +206,7 @@ class GridNDSubstrate(DiscreteGridSubstrate):
         """
         return self._encode_relative(positions, {})
 
-    # --- Token visibility / egocentric contract (token-obs unit 3, Task 8) -----
+    # --- Token visibility / egocentric contract -----
     #
     # GridND uses the same longest-axis visibility radius as Grid2D/Grid3D.
 

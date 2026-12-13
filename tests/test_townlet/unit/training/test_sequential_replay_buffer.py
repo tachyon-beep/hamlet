@@ -70,7 +70,7 @@ def make_episode(length: int, *, reward_value: float = 1.0) -> dict[str, torch.T
 
     Returns:
         Episode dict with observations, actions, rewards (DAC-composed), dones,
-        and next_observations (WS-1(c): required successor observations)
+        and next_observations (required successor observations)
     """
     obs = torch.arange(length * 2, dtype=torch.float32).view(length, 2)
     actions = torch.arange(length, dtype=torch.long)
@@ -469,13 +469,13 @@ class TestSequentialReplayBufferStatsAPI:
 
         # CRIT-07: Each episode has: observations [5,2], actions [5], rewards [5], dones [5]
         # (single rewards field instead of split extrinsic/intrinsic)
-        # WS-1(c): plus next_observations [5,2]
+        # plus next_observations [5,2]
         expected_bytes = (
             5 * 2 * 4  # observations (float32)
             + 5 * 8  # actions (int64)
             + 5 * 4  # rewards (float32) - CRIT-07: Single field
             + 5 * 1  # dones (bool)
-            + 5 * 2 * 4  # next_observations (float32) - WS-1(c)
+            + 5 * 2 * 4  # next_observations (float32)
         )
 
         assert stats["memory_bytes"] == expected_bytes

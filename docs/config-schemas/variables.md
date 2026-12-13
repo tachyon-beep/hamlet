@@ -151,12 +151,12 @@ identity. Exposed random initializers are refused because token identity needs a
 literal initial value and a random draw has none. Irrelevant, conflicting or malformed
 initialization parameters fail validation.
 
-**The batch is N independent single-agent worlds** (owner ruling S1, 2026-10-25). Each
+**The batch is N independent single-agent worlds** (S1). Each
 row of the environment batch is its own world with one agent in it; no two agents share a
 world. So there is no scope relating two agents: `pair` and `message` (and the
 `append_event` composition that filled a message buffer) are deleted, because in a
 one-agent world a pair has no partner and a message no addressee. `global` is world state,
-one value per world (VFS WP13). The world axis is engine-internal: an author declares
+one value per world. The world axis is engine-internal: an author declares
 `scope: global` and reads it as one scalar (or one declared payload) in their world, and the
 expression shape proof still treats it so: a global expression reads agent state only inside an
 [agent reduction](#agent-reductions), and
@@ -660,8 +660,8 @@ and traits on a level whose brain is `flat_mlp`.
 
 ## One spelling per reference
 
-Every consumer resolves a reference through one resolver (`townlet.vfs.namespace`, VFS
-round-2 S5), so a variable is written the same way in a variable expression, an action write,
+Every consumer resolves a reference through one resolver (`townlet.vfs.namespace`), so a
+variable is written the same way in a variable expression, an action write,
 a transition rule, an effect, an affordance or item interaction and an item spawn predicate:
 
 | reference | spelling | where |
@@ -693,7 +693,7 @@ Every variable enters the compiler's canonical symbol inventory, including varia
 accepted only as overlays. Item symbols are profile-qualified. Duplicate identities are
 refused with both source origins; unknown references name the consumer's source location.
 
-Static epistemic access (PRD-0004) requires explicit role lists on every declaration.
+Static epistemic access requires explicit role lists on every declaration.
 Readers are `engine` and optionally `agent`; engine read is required. Writers are
 `[engine]` or `[]`. Exposure is `[]` or `[agent]`, and agent exposure requires agent
 read permission. Unknown/duplicate roles and missing fields fail with source provenance.

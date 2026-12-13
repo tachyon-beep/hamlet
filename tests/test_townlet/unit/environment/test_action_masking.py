@@ -701,7 +701,7 @@ class TestActionMaskingIntegration:
 
 class TestActionMaskBuilderDelegation:
     """Golden tests that pin ``VectorizedHamletEnv.get_action_masks`` to the
-    extracted :class:`ActionMaskBuilder` (hamlet-278239308d).
+    extracted :class:`ActionMaskBuilder`.
 
     These tests guard against the env regressing back to inline mask logic:
     they assert that the builder exists, is wired into the env, and that

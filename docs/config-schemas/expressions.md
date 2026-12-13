@@ -7,7 +7,7 @@
 > `tests/test_townlet/unit/world/expression/test_function_registry_agreement.py` holds every
 > function's declared return type to its evaluated dtype and batch shape.
 >
-> One spelling per reference (2026-10-31, VFS round-2 S5). Every consumer (a variable
+> One spelling per reference (2026-10-31). Every consumer (a variable
 > expression, an action write, a transition rule, an effect or interaction pipeline, a spawn
 > predicate) resolves references through one resolver (`townlet.vfs.namespace`): a variable is
 > its bare id (a meter is a variable, so `energy`), and the bound item's state is `item.<name>`;
@@ -417,7 +417,8 @@ marks its row even where the result would be finite. In a live world a marked va
 at its site, naming the site and the world; in a drive term that is a
 `NonFiniteRewardError` naming the term; `where`, `if`, `and` and `or` can select it away. A
 float literal beyond the float32 range (`1e39`) is refused at compile. Integer arithmetic is
-exact within 64 bits and wraps silently beyond them. So every function is total on finite
+exact within 64 bits and never wraps: an integer `+ - * **` whose result leaves int64 marks its
+row, the same domain error. So every function is total on finite
 input (`sin`, `cos`, `floor`, `ceil`, `round`, `sign`, `lerp`, `step`, `xor` mark nothing
 else): an expression never hands it an unmarked infinity or NaN, and a marked argument stays
 marked through it.

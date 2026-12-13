@@ -198,7 +198,7 @@ def test_curriculum_affordance_selection_edit_is_caught(tmp_path: Path) -> None:
     leg. **That correction was wrong**, measured 2026-08-12: the edit deterministically removes
     DOCTOR from the deployed affordance set (14 → 13, stable across trials). The runtime leg is
     restored, so this test is not structurally blind to `enabled_affordances` becoming a dead
-    config key — the exact inert-surface class WS-1 keeps finding.
+    config key — the inert-surface defect class.
 
     The affordance SET is the right witness; the observation tensor and action mask are not.
     L1 uses randomized placement, so dropping a slot also changes the placement draw.

@@ -1,9 +1,8 @@
-"""VFS WP12 (spawn half), finding F6: one declaration owns what a spawn predicate reads.
+"""One declaration owns what a spawn predicate reads.
 
 `SpawnPredicateReads` derives the compile-time namespace and the runtime context from the
-same registry roster through the one resolver (VFS round-2 S5). Every reproduction in
-review-2026-10-24/vfs_round2/r13*.py either works end to end or is refused at compile
-time with the rule's `file:line`; none compiles and then raises at reset or step.
+same registry roster through the one resolver. Every spawn-predicate read either works
+end to end or is refused at compile time with the rule's `file:line`; none compiles and then raises at reset or step.
 """
 
 from __future__ import annotations
@@ -140,7 +139,7 @@ def test_served_reads_work_end_to_end(tmp_path, when, extra, expected):
 
 
 def test_spawn_predicate_reads_expression_value_evaluated_at_reset(tmp_path):
-    """r13's `season > 0.5` with season an expression: the declared literal (0.0)
+    """`season > 0.5` with season an expression: the declared literal (0.0)
     would gate the spawn shut; the evaluated value (tick + 1 = 1.0 at instant 0) opens it."""
     season = _global("season", initial=0.0, expression="tick + 1.0")
     assert _apples_after_reset(_pack(tmp_path, "season > 0.5", (season,))) == APPLES_AT_RESET

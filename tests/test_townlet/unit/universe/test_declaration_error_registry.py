@@ -1,4 +1,4 @@
-"""PRD-0002 criterion 5: every pinned-family code has a real located refusal."""
+"""Every pinned-family code has a real located refusal."""
 
 from __future__ import annotations
 

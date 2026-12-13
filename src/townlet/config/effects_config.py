@@ -80,7 +80,7 @@ class EffectScope(enum.StrEnum):
 # Each command kind is the exact set of YAML keys a node of that kind authors. The
 # first key names the kind; every key in `required` must be authored (no command field
 # has a behavioural default), and a key outside `required | optional` is refused, so a
-# node is one command kind and nothing else (compiler remediation C12). `do` is one YAML
+# node is one command kind and nothing else. `do` is one YAML
 # key shared by `for_each` and `delay`.
 _COMMAND_KINDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "modify": (frozenset({"modify", "value"}), frozenset()),
@@ -88,8 +88,7 @@ _COMMAND_KINDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "spawn_effect": (frozenset({"spawn_effect", "target", "intensity"}), frozenset()),
     "spawn_item": (frozenset({"spawn_item", "position", "quantity"}), frozenset()),
     "if": (frozenset({"if", "then", "else"}), frozenset()),
-    # `as` is accepted and not yet bound (effects remediation WP7 decides bind or delete).
-    "for_each": (frozenset({"for_each", "do"}), frozenset({"as"})),
+    "for_each": (frozenset({"for_each", "do"}), frozenset()),
     "switch": (frozenset({"switch", "cases", "default"}), frozenset()),
     "parallel": (frozenset({"parallel"}), frozenset()),
     "delay": (frozenset({"delay", "do"}), frozenset()),
@@ -107,7 +106,7 @@ class CommandConfig(BaseModel):
     - spawn_effect/target/intensity: Trigger another effect
     - spawn_item/position/quantity: Create items in the world
     - if/then/else: Conditional execution (per-agent mask)
-    - for_each/do (+ as): Iterate over collection
+    - for_each/do: Run the body once per collection element, bound to `target`
     - switch/cases/default: Multi-branch dispatch
     - parallel: Disjoint branch execution
     - delay/do: Schedule commands after N ticks
@@ -136,7 +135,7 @@ class CommandConfig(BaseModel):
     position: str | None = None  # "self", "target" or "random"
     quantity: int | None = Field(default=None, ge=1)  # Number of items placed by one execution
     # No authored `initial_state`: static write authorization cannot see an override map,
-    # so an authored one is refused here as an extra field (items remediation).
+    # so an authored one is refused here as an extra field.
 
     # if command: Conditional execution
     if_condition: str | None = Field(None, alias="if")  # Expression (must eval to bool)
@@ -145,7 +144,6 @@ class CommandConfig(BaseModel):
 
     # for_each command: Iterate over collection
     for_each: str | None = None  # Collection name or expression
-    as_: str | None = Field(None, alias="as")  # Iterator variable name (not yet bound; WP7)
     do: list[CommandConfig] = []
 
     # switch command: Multi-branch equality dispatch
@@ -320,8 +318,8 @@ class EffectsConfig(BaseModel):
     )
     # Named roles, each listing the effects that play it. Required: `{}` when the pack names none.
     traits: TraitRoles = Field(description="Trait roles, each listing the effects that play it")
-    # Per-scope budget of concurrently active effects (token-obs spec §2 capacity table;
-    # hamlet-88578e629e): the instances ONE scope entity (a world's agent, an item row, a
+    # Per-scope budget of concurrently active effects (token-obs spec §2 capacity table):
+    # the instances ONE scope entity (a world's agent, an item row, a
     # world's affordance, the world itself) may carry at once. REQUIRED (No-Defaults)
     # whenever any effect is declared — `effect` token capacity is Σ scope budget × scope
     # denominator — and forbidden when the catalog is empty (a declaration that reaches

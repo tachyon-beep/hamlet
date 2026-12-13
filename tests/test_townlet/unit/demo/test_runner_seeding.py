@@ -1,4 +1,4 @@
-"""DemoRunner seeds the run from authored run identity (hamlet-834108b55a).
+"""DemoRunner seeds the run from authored run identity.
 
 The seed is declared in run.yaml (required field), the runner pushes it
 through the single seeding door at admission — before anything random is

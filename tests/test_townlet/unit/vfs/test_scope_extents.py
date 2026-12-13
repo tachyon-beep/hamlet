@@ -1,10 +1,10 @@
-"""Config-in/behaviour-out tests for scope extents (hamlet-9e1ae3b7a2).
+"""Config-in/behaviour-out tests for scope extents.
 
 No scope takes an authored extent, so the variables declaration has no `extents`
-block at all (VFS WP15):
+block at all:
 - Affordance-scope rows have no authored extent: the level's affordance count is
-  the authority (VFS WP6, findings F4).
-- The zone and group scopes were deleted in VFS WP2, the message scope in VFS WP15.
+  the authority.
+- The zone, group and message scopes are deleted.
   An `extents` block, empty or not, is an unknown key that refuses at parse.
 """
 
@@ -73,7 +73,7 @@ def test_extents_block_refuses_at_parse_with_its_location(temp_config_pack: Path
 
 
 def test_affordance_scope_rows_come_from_the_level(temp_config_pack: Path) -> None:
-    """findings_vfs F4: an affordance-scope variable needs no authored extent; its
+    """An affordance-scope variable needs no authored extent; its
     registry rows are the level's affordance count, the one authority, in every world (S1)."""
     _add_variable(temp_config_pack, AFFORDANCE_VARIABLE)
 

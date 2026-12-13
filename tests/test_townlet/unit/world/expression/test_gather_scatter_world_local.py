@@ -1,8 +1,8 @@
-"""`gather` and `scatter` index one world's element axis, never the batch (owner ruling S1).
+"""`gather` and `scatter` index one world's element axis, never the batch (S1).
 
 They indexed dim 0 unconditionally, and dim 0 of every registry or bar read is the batch
-of independent worlds: `gather(energy, 2)` in world 0's effect read world 2's energy
-(verify_B2c L3). The type checker now proves the index has an element axis to address
+of independent worlds: `gather(energy, 2)` in world 0's effect read world 2's energy.
+The type checker now proves the index has an element axis to address
 (the first argument is a vector or a tensor1d) and the evaluator indexes that axis in every
 row, so the value one world computes never depends on another world's state. A `reduce`
 over a bare `bar.X` was already refused (a scalar is not a collection).

@@ -347,6 +347,12 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
             raise ValueError("Recording position lies outside its arena")
         if any(position in walls for position in positions):
             raise ValueError("Recording position lies on a blocked cell")
+    elif substrate["kind"] == "continuous":
+        # Positions are float32 storage, clamped to the float32 rounding of each declared bound.
+        bounds = [(float(np.float32(low)), float(np.float32(high))) for low, high in substrate["bounds"]]
+        positions = [step.position for step in steps] + list(layout.values())
+        if any(any(not low <= coordinate <= high for coordinate, (low, high) in zip(position, bounds)) for position in positions):
+            raise ValueError("Recording position lies outside its arena")
     terminal = metadata.terminal_id is not None
     if any(step.done for step in steps[:-1]) or steps[-1].done != terminal:
         raise ValueError("Recording terminal flags disagree with completion")

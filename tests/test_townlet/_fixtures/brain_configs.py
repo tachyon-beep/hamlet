@@ -1,4 +1,4 @@
-"""BrainConfig test fixtures for WP-C2 migration.
+"""BrainConfig test fixtures.
 
 Provides standardized brain.yaml fixtures for all test scenarios:
 - minimal_brain_config: QNetwork for unit tests

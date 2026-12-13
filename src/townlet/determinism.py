@@ -1,7 +1,7 @@
 """The single seeding door for every RNG stream the runtime touches.
 
-Seeding torch alone produces non-reproducible runs (verified by execution,
-hamlet-834108b55a): the sequential replay buffer samples off Python's global
+Seeding torch alone produces non-reproducible runs (verified by execution): the
+sequential replay buffer samples off Python's global
 `random`, and the prioritized replay buffer off numpy's global RNG. All three
 must be seeded together, through this one entry point. Nothing else in
 `src/townlet/` may seed a global RNG.

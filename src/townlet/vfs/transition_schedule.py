@@ -242,12 +242,12 @@ def lower_transition_schedule(
 ) -> VTCTransitionSchedule:
     """Compile all VTC rule families into one runtime transition schedule.
 
-    ``level`` supplies the level's effective declarations (its ``rules`` and affordances);
-    ``level_name`` keys the rules' checked expressions and source locations.
+     ``level`` supplies the level's effective declarations (its ``rules`` and affordances);
+     ``level_name`` keys the rules' checked expressions and source locations.
 
-    ``expression_profiles`` are the compiled global and agent profiles, in evaluation
-    order: writes and rules that read an expression variable inline its expression
-    (VFS round-2 S4), on the fresh-compile and the cache-load path alike.
+     ``expression_profiles`` are the compiled global and agent profiles, in evaluation
+     order: writes and rules that read an expression variable inline its expression
+    , on the fresh-compile and the cache-load path alike.
     """
     phase_graph = TransitionPhaseGraph.default()
     # The occupancy-aware compiler is a superset of the plain action-writes

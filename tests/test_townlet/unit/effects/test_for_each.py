@@ -39,7 +39,6 @@ def test_for_each_all_agents():
     command = CommandNode(
         type=CommandType.FOR_EACH,
         collection="all_agents",
-        iterator="agent",
         body=[
             CommandNode(
                 type=CommandType.MODIFY,
@@ -79,7 +78,6 @@ def test_for_each_unknown_collection_raises():
     command = CommandNode(
         type=CommandType.FOR_EACH,
         collection="not_a_collection",
-        iterator="x",
         body=[],
     )
     bars = {"energy": torch.tensor([0.2])}
@@ -105,7 +103,6 @@ def test_for_each_collection_expression_executes():
         collection=None,
         collection_expr="0",
         collection_ast=coll_ast,
-        iterator="idx",
         body=[
             CommandNode(
                 type=CommandType.MODIFY,
@@ -142,7 +139,6 @@ def test_for_each_empty_collection_noop():
     command = CommandNode(
         type=CommandType.FOR_EACH,
         collection="inventory_items",
-        iterator="item",
         body=[CommandNode(type=CommandType.MODIFY, path="health", value_expr="0.0")],
     )
     command = command_compiler({"health": "float"}).compile_command(command)
@@ -172,7 +168,6 @@ def test_for_each_iteration_cap_raises():
     command = CommandNode(
         type=CommandType.FOR_EACH,
         collection_ast=Constant(value=1),
-        iterator="agent",
         body=[],
     )
 
@@ -199,7 +194,6 @@ def test_for_each_inventory_items_skips_empty_and_uses_ints():
     command = CommandNode(
         type=CommandType.FOR_EACH,
         collection="inventory_items",
-        iterator="item",
         body=[
             CommandNode(
                 type=CommandType.MODIFY,

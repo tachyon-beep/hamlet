@@ -1,18 +1,16 @@
-"""Engine writes validate; hashes bind initialization; resets redraw (VFS WP7: V11, V12, V13).
+"""Engine writes validate; hashes bind initialization; resets redraw.
 
-Converted from review-2026-10-24/vfs probe2 D and H, probe4 C and probe1 G.
-
-V11 — ``set_engine_value`` used to ``.to(dtype=expected)`` where ``set`` refused, so a
+Engine writes — ``set_engine_value`` used to ``.to(dtype=expected)`` where ``set`` refused, so a
 float batch landed in a bool variable as ``[True, True]``; the VTC programs cast every
 expression to the target dtype the same way, so ``additive_delta "1.0"`` on a bool and
 ``overwrite 0.6`` on an ``agent_ref`` compiled green and mangled at step. Both now share
 ``set``'s check, and a write whose expression type-checks against a target of another
 type is a located compile error (``actions.yaml`` / ``rules.yaml`` ``file:line``).
 
-V12 — ``variable_schema_hash`` ignored ``shape``, ``initial_value_mode``,
+Hashes — ``variable_schema_hash`` ignored ``shape``, ``initial_value_mode``,
 ``initial_value_params`` and ``initial_value``.
 
-V13 — a random initializer drew once at construction and every reset restored that
+Resets — a random initializer drew once at construction and every reset restored that
 draw. A reset now re-runs the declared initializer: literals restore, random modes
 redraw from torch's global RNG (the ``seed_all`` stream), reproducible per seed.
 """
@@ -124,7 +122,7 @@ def _variable(**fields: Any) -> VariableDef:
     return VariableDef(computed=False, bounds=None, **{**base, **fields})
 
 
-# --- V11: the registry validates engine writes the way set() does (probe2 D) -------------
+# --- The registry validates engine writes the way set() does ------------------------------
 
 
 def _bool_registry() -> VariableRegistry:
@@ -152,25 +150,25 @@ def _registry_flag(registry: VariableRegistry) -> list[bool]:
     return registry.get("flag", reader="engine").tolist()
 
 
-# --- V11: a write that type-checks against the wrong declared type refuses at compile -----
+# --- A write that type-checks against the wrong declared type refuses at compile -----
 
 
 TYPE_MISMATCHES = {
-    # probe4 C: additive_delta "1.0" on a bool compiled green and stored [True, True].
+    # additive_delta "1.0" on a bool compiled green and stored [True, True].
     "float_delta_into_bool": (_declaration("flag", type="bool", initial_value=False), _write("flag", "1.0"), "declared bool"),
-    # probe4 C: overwrite "0.0" on a bool.
+    # overwrite "0.0" on a bool.
     "float_overwrite_into_bool": (
         _declaration("flag", type="bool", initial_value=False),
         _write("flag", "0.0", composition="overwrite"),
         "declared bool",
     ),
-    # probe4 C: a reference overwritten with 0.6 stored [0, 0].
+    # A reference overwritten with 0.6 stored [0, 0].
     "float_into_agent_ref": (
         _declaration("buddy", type="agent_ref", initial_value=None),
         _write("buddy", "0.6", composition="overwrite"),
         "declared agent_ref",
     ),
-    # probe2 D: a bool expression overwriting scalar storage.
+    # A bool expression overwriting scalar storage.
     "bool_into_scalar": (_declaration("num"), _write("num", "energy > 0.5", composition="overwrite"), "declared scalar"),
     # A condition is a bool, not a number.
     "numeric_condition": (_declaration("num"), _write("num", "1.0", condition="energy"), "condition 'energy' is float"),
@@ -227,7 +225,7 @@ def test_typed_writes_still_apply(tmp_path: Path) -> None:
     assert _read(env, "public_state").tolist() == [2.0, 2.0]
 
 
-# --- V12: variable_schema_hash binds shape and initialization (probe2 H) ------------------
+# --- variable_schema_hash binds shape and initialization -----------------------------------
 
 
 UNIFORM_0_1 = {"low": 0.0, "high": 1.0}
@@ -256,7 +254,7 @@ def test_variable_schema_hash_moves_with_shape_and_initialization(changed: Varia
     assert compute_variable_schema_hash([baseline], {}) != compute_variable_schema_hash([changed], {})
 
 
-# --- V13: a reset re-runs a random initializer from the world's identity (probe1 G) ----------
+# --- A reset re-runs a random initializer from the world's identity ---------------------------
 
 
 def _noise_registry() -> VariableRegistry:

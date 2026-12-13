@@ -1,4 +1,4 @@
-"""A constant spawn_effect target is refused at compile, at its own file:line (owner ruling S1).
+"""A constant spawn_effect target is refused at compile, at its own file:line (S1).
 
 An integer-literal target (`target: 3`) names one batch row: an agent row is its world, an
 item row belongs to one world. In every other world it is another world's entity, and it

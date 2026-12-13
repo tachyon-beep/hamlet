@@ -886,7 +886,7 @@ class TestPopulationCheckpointSchema:
 
 
 def test_brain_config_none_raises_valueerror(basic_env, static_curriculum, epsilon_greedy_exploration, cpu_device):
-    """VectorizedPopulation should reject brain_config=None per WP-C2."""
+    """VectorizedPopulation should reject brain_config=None."""
     import pytest
 
     from townlet.population.vectorized import VectorizedPopulation

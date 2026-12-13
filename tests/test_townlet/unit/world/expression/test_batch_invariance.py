@@ -1,4 +1,4 @@
-"""A row's expression result is a function of that row alone (owner ruling S1).
+"""A row's expression result is a function of that row alone (S1).
 
 The batch is N independent worlds, so one world's value may not change with how many
 worlds share its batch or which slot it sits in. A world-0 differential cannot see a

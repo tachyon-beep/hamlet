@@ -1,4 +1,4 @@
-"""Items are per world (owner ruling S1, 2026-10-25: the batch is N independent worlds).
+"""Items are per world (S1: the batch is N independent worlds).
 
 One `ItemManager` used to serve every world: a pickup in world 0 hid an exclusive item
 from every world, and spawn positions, capacity, respawn timers and item-scope state were

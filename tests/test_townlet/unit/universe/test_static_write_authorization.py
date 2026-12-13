@@ -44,7 +44,7 @@ def _raw():
         {"parallel": [{"modify": "secret", "value": "3"}]},
         {"delay": "3", "do": [{"modify": "secret", "value": "3"}]},
         {"switch": "0", "cases": [{"when": "1", "do": [{"modify": "secret", "value": "3"}]}], "default": []},
-        {"for_each": "all_agents", "as": "agent", "do": [{"modify": "secret", "value": "3"}]},
+        {"for_each": "all_agents", "do": [{"modify": "secret", "value": "3"}]},
         {"sample": "uniform", "params": {"min": "0", "max": "1"}, "store_in": "secret"},
     ],
 )
@@ -229,7 +229,7 @@ def test_unsupported_authored_initial_state_refuses_at_typed_boundary():
 @pytest.mark.parametrize(
     "effect_scope,collection,path,denied",
     [
-        # A bare name is the registry variable wherever it is written (S5); `item.<x>` in an
+        # A bare name is the registry variable wherever it is written; `item.<x>` in an
         # inventory loop names a dynamically selected item, authorized at runtime.
         ("agent", "inventory_items", "secret", True),
         ("item", "all_agents", "secret", True),
@@ -255,7 +255,7 @@ def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, co
                 duration=3,
                 reapply_policy="stack",
                 observable=False,
-                on_spawn=[{"for_each": collection, "as": "member", "do": [{"modify": path, "value": "3"}]}],
+                on_spawn=[{"for_each": collection, "do": [{"modify": path, "value": "3"}]}],
                 on_tick=[],
                 on_despawn=[],
                 on_interrupt=[],

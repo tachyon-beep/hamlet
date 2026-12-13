@@ -1,4 +1,4 @@
-"""WP16 (F13): `persistent` VFS state survives demo checkpoint resume.
+"""`persistent` VFS state survives demo checkpoint resume.
 
 The spec says `persistent` retains state across episode resets and promises exact
 checkpoint resume. A season, a reputation or a market price driven by a transition rule

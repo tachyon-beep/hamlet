@@ -1,4 +1,4 @@
-"""One resolver for every expression consumer (VFS round-2 S5).
+"""One resolver for every expression consumer.
 
 A ``Namespace`` is the compiler's symbol table as an expression reads it: every
 registry variable with its declared scope and type, and every item-state variable. A
@@ -14,7 +14,7 @@ projections of that enumeration; every runtime context resolves a path through t
 same grammar (``parse_reference``). ``refusal(path, context)`` names, for any other
 spelling, the one spelling to write instead, so no alias is ever served.
 
-The module also owns expression inlining (VFS round-2 S4 and its follow-up): a
+The module also owns expression inlining: a
 consumer that reads an expression variable reads the function, not a stored value,
 unless the expression needs evaluation-time context; and a ``tick``-lifetime one that
 cannot be inlined is refused, because tick state is reset before any consumer runs.
@@ -660,7 +660,7 @@ class CommandSymbols:
     time_enabled: bool
 
 
-# -- expression inlining (VFS round-2 S4 and the S5 follow-up) ---------------------------
+# -- expression inlining ---------------------------
 
 
 @dataclass(frozen=True)

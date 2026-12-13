@@ -15,7 +15,7 @@ Members:
 
 The vocabulary used to carry `bars`, `spatial`, `affordance` and `effects`, the group names of
 the deleted grouped observation vector. No pack declared them and nothing assigned them;
-they were deleted (VFS WP6). A declaration that still names one fails validation.
+they were deleted. A declaration that still names one fails validation.
 """
 
 from __future__ import annotations

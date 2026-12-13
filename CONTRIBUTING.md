@@ -52,8 +52,34 @@ expression function table in `docs/config-schemas/expressions.md` matches the co
 an expression function, regenerate the table with
 `uv run python scripts/gen_expression_functions_doc.py` (or check it with `--check`).
 
+Two more checks belong in the full local gate, although CI does not run them as separate steps:
+
+```bash
+uv run black --check scripts
+uv run python scripts/gen_expression_functions_doc.py --check
+```
+
 The full suite takes several minutes, so while iterating run the part you are changing, for
-example `uv run pytest tests/test_townlet/unit/universe/`.
+example `uv run pytest tests/test_townlet/unit/universe/`. Run the full suite once on the final
+tree of your change.
+
+### CUDA
+
+CI has no GPU. To run the suite as CI does on a machine that has one, hide the GPU:
+
+```bash
+CUDA_VISIBLE_DEVICES= uv run pytest tests -q --no-cov -p no:cacheprovider -n auto --dist worksteal
+```
+
+If your change touches device placement, curiosity, replay, checkpoints or resume, also run the
+CUDA paths on a CUDA machine. This covers every CUDA-gated test, the exploration suites and real
+training on CUDA:
+
+```bash
+uv run pytest -q --no-cov -p no:cacheprovider -n 2 tests/test_townlet/integration/test_cuda_training.py \
+  tests/test_townlet/unit/exploration $(grep -rl "cuda.is_available" tests --include='test_*.py') \
+  tests/test_townlet/regressions/bac/test_pw_*.py
+```
 
 ### Pytest markers
 
@@ -86,6 +112,38 @@ A pull request that breaks these will be asked to change.
   rather than keeping fallbacks, aliases or migration shims, and let old configs fail loudly with
   a clear error.
 - **Work in `src/townlet/`.** It is the only source tree.
+- **No domain knowledge in the engine.** The engine and compiler turn any well-formed pack into a
+  correct, reproducible, trainable problem; the pack says what the world is. A mechanic such as a
+  per-tick drain is a rule the pack declares, never engine code, and the needs of a shipped pack
+  never justify engine schema. The compiler refuses only what mechanically cannot work;
+  `python -m townlet.universe check` reports what merely looks wrong.
+- **Worlds are independent.** A training batch is N independent single-agent worlds. Global
+  variables, items, effects, affordance layout and state, and random streams are all per world,
+  and nothing one world does may reach another. The test is a world-0 differential: two runs
+  that differ only in world 0's actions must leave worlds 1 to N-1 bitwise identical.
+- **One spelling per reference.** In an expression, `x` is a registry variable, read in this world
+  by its declared scope, and `item.x` is the state of the bound item. Old storage roots (`bar.`,
+  `env.`, `temporal.`, `vfs.`) are refused at compile with the spelling to use, and so is every
+  other form. See [variables](docs/config-schemas/variables.md#one-spelling-per-reference).
+- **Correctness outranks parity.** Fix an engine defect even when the fix changes results. A
+  pinned value or regression trace detects a change; it never protects a defect. Interesting
+  failures that agents learn, such as reward hacking, are kept as teaching material; wrong engine
+  arithmetic is not.
+
+## Persisted formats and hashes
+
+- **A change to a persisted shape moves its version constant in the same commit**, for example
+  `COMPILED_SCHEMA_VERSION` (`universe/compiled.py`), `CHECKPOINT_FORMAT_VERSION`
+  (`training/checkpoint_utils.py`), `RECORDING_FORMAT_VERSION` (`recording/data_structures.py`),
+  `DEMO_SCHEMA_VERSION` (`demo/database.py`) or a replay buffer's format version. Tests refer to
+  versions through the constant, never a literal. Old versions are refused on load, not migrated.
+- **Content hashes may move.** When a change moves a family hash or a layout hash, name the moved
+  hashes in the commit message. Do not add a compatibility path for old artifacts or checkpoints.
+- **`token_type_schema_hash` is the transfer contract.** Every compilable shipped level shares
+  one value, and the tests check that they agree. Moving it is a design change: the commit
+  message records the old and new values and the reason, and updates the recorded value in
+  `tests/test_townlet/unit/universe/test_step4_token_parity.py` and the payload pinned by
+  `test_meters_payload_approved.py`.
 
 ## Where the docs live
 
@@ -103,7 +161,10 @@ under `configs/` so they still validate.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) for commit subjects and the PR
   title, for example `fix(vfs): reject writes to immutable variables`.
 - Fill in the pull request template.
-- CI (Lint, Tests and Config Validation) must be green before a pull request is merged.
+- CI (Lint, Tests and Config Validation) must be green at the pull request's latest commit
+  before it is merged. These jobs run on every pull request and on pushes to `main` and
+  `release-*`; a push to any other branch gets no CI until a pull request is open. The Full Test
+  Suite runs nightly against the default branch.
 
 ## Reporting bugs and security issues
 

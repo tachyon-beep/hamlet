@@ -6,10 +6,10 @@ ONE definition of the engine constants and payload schemas the token path dispat
 same discipline as `observation_feature.py`: a new token type is a new roster member plus a
 new publisher, never a name to match.
 
-What lives here (unit 3, Task 6): the frozen artifact dataclasses, the engine constants,
+What lives here: the frozen artifact dataclasses, the engine constants,
 the per-type payload schemas (feature names in order — widths fall out of enum sizes, not
-literals), the descriptor block, and the pure derivations the compiler consumes at emission
-(Task 7): capacities per §2's table, the exposure refusals (boundedness / width rules /
+literals), the descriptor block, and the pure derivations the compiler consumes at emission:
+capacities per §2's table, the exposure refusals (boundedness / width rules /
 `rank_scaled`), the compile-time indistinguishability check, the rank gate, and the
 `{type: mean}` census advisory. Nothing here reads a config file or a compiled universe;
 every input is a declaration-derived value the caller hands over.
@@ -370,7 +370,7 @@ class ExposedVariable:
     """A variable declaration as the token derivations see it (declaration-derived, name-free
     apart from `id`, which is used only to NAME declarations in error messages).
 
-    Task 7 builds these from `VariableDef` + the field's semantic type; nothing here reads a
+    The compiler builds these from `VariableDef` + the field's semantic type; nothing here reads a
     `VariableDef` directly so the derivations stay testable against synthetic declarations.
     """
 
@@ -938,12 +938,12 @@ _RANGE_KINDS: Final[frozenset[str]] = frozenset({"minmax", "log_scaled"})
 
 
 def require_exposure_normalization(subject: TokenSubject, spec: NormalizationSpec | None) -> NormalizationSpec:
-    """The exposure refusals, in one place (spec §1 width + boundedness rules; Task 5f ruling).
+    """The exposure refusals, in one place (spec §1 width + boundedness rules).
 
     - normalization is REQUIRED at exposure (spec §2 "normalization authority");
     - ``one_hot`` is refused on tokenized variables (width-changing; author a clipped minmax
       index instead — its declared range rides in the descriptor block);
-    - ``rank_scaled`` is refused at exposure (hamlet-6a6e104523: it ranks across dim 0 = the
+    - ``rank_scaled`` is refused at exposure (it ranks across dim 0 = the
       batch = causally independent worlds — non-Markov, constant-zero on globals);
     - ``none`` / ``zscore`` / bare ``masked_value`` / unclipped range kinds are unbounded.
     """
@@ -973,7 +973,7 @@ def require_exposure_normalization(subject: TokenSubject, spec: NormalizationSpe
             ErrorCode.TOKEN_EXPOSURE,
             subject,
             f"{subject.display} exposes with normalization kind 'rank_scaled'.\n"
-            "  Rule: rank_scaled is refused at profile-variable exposure (hamlet-6a6e104523): it ranks "
+            "  Rule: rank_scaled is refused at profile-variable exposure: it ranks "
             "across dim 0 = the batch = causally independent worlds, so the observation depends on "
             "other worlds' state and reads constant-zero on globals / single-agent batches.",
             related=None,
@@ -1457,7 +1457,7 @@ def variable_element_capacity(variables: Iterable[ExposedVariable]) -> int:
     """Σ element counts of explicitly exposed variables. Each variable is checked against the
     exposure rules so a refused kind never sizes a capacity. Privacy is declared roles, not a
     scope: `RegistryVariableElementPublisher` authorizes every binding against the declared
-    `readable_by`/`exposed_to` before slot binding (the hamlet-83a043a9b9 boundary by mechanism)."""
+    `readable_by`/`exposed_to` before slot binding, so the boundary holds by mechanism."""
     total = 0
     for var in variables:
         require_exposure_normalization(var.subject, var.normalization)

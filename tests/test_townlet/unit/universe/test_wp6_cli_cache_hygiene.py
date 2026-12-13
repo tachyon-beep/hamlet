@@ -1,9 +1,9 @@
-"""Compiler WP6 (C9, C10, C11): CLI diagnostics, inspect layout/freshness, cache identity.
+"""CLI diagnostics, inspect layout/freshness, cache identity.
 
-C10 — every CLI refusal returns 1 with a ``[CODE] file:line - message`` diagnostic;
+Diagnostics — every CLI refusal returns 1 with a ``[CODE] file:line - message`` diagnostic;
 ``main()`` never raises (that is the no-traceback contract).
-C9 — ``inspect --format json`` exposes the token row layout, slot bindings and filler refs.
-C11 — the cache fingerprint is path-aware and source-aware, independent of the cwd, and
+Layout — ``inspect --format json`` exposes the token row layout, slot bindings and filler refs.
+Cache identity — the cache fingerprint is path-aware and source-aware, independent of the cwd, and
 ``inspect`` says clearly when an artifact is stale against its source pack.
 """
 
@@ -56,7 +56,7 @@ def _count_lowerings(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
     return counter
 
 
-# --------------------------------------------------------------------------- C10
+# --------------------------------------------------------------------------- Diagnostics
 
 
 def test_unknown_level_is_a_coded_refusal(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -115,7 +115,7 @@ def test_inspect_unloadable_artifact(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert f"{artifact}:1 - " in err
 
 
-# --------------------------------------------------------------------------- C9
+# --------------------------------------------------------------------------- Layout
 
 
 def test_inspect_json_exposes_row_layout_bindings_and_filler_refs(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -147,7 +147,7 @@ def test_inspect_json_exposes_row_layout_bindings_and_filler_refs(tmp_path: Path
         assert types[t.type_name]["capacity"] == t.capacity
 
 
-# --------------------------------------------------------------------------- C11
+# --------------------------------------------------------------------------- Cache identity
 
 
 def test_inspect_reports_fresh_then_stale_after_pack_edit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

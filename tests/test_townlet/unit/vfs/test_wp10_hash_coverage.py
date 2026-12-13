@@ -1,7 +1,6 @@
-"""VFS WP10 (round-2 F5): every semantic edit to the `variables` declaration moves a compared hash.
+"""Every semantic edit to the `variables` declaration moves a compared hash.
 
-This is `review-2026-10-24/vfs_round2/r8_hash_coverage.py` as a test. Before WP10 the first
-two lines of r8 moved NOTHING a checkpoint compares — a hidden expression could go from
+Expression and semantic-type edits used to move NOTHING a checkpoint compares — a hidden expression could go from
 ``x * 1`` to ``x * 3`` and a resume accepted the checkpoint while the reward tripled — because
 expression text and ``semantic_type`` lived only on the compiled profiles, which no hash read,
 and the pack-scope ``variables`` declaration had no pack hash at all.
@@ -121,7 +120,7 @@ def _moved(base: CompiledUniverse, other: CompiledUniverse) -> set[str]:
     return {key for key in COMPARED if base_checkpoint[key] != other_checkpoint[key]}
 
 
-# --- r8: every line moves at least one compared hash --------------------------------------
+# --- Every edit moves at least one compared hash ------------------------------------------
 
 R8_LINES = {
     # scaled_public is a HIDDEN agent expression: public_state * immutable_scale
@@ -154,7 +153,7 @@ def test_r8_every_semantic_edit_moves_vfs_hash_and_variables_hash_and_refuses_re
 
 
 def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward(tmp_path: Path) -> None:
-    """The behavioural half of F5: the same checkpoint, a tripled reward, and (now) a refusal."""
+    """The behavioural half: the same checkpoint, a tripled reward, and (now) a refusal."""
     outcomes: dict[str, tuple[CompiledUniverse, list[float]]] = {}
     for label, expression in (("x1", "public_state * 1.0"), ("x3", "public_state * 3.0")):
         pack = _pack(tmp_path, label)

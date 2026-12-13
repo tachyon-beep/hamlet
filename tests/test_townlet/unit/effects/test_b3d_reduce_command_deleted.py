@@ -1,4 +1,4 @@
-"""The effects `reduce` command is deleted (phase B3d).
+"""The effects `reduce` command is deleted.
 
 It could never compile from a pack: it required a collection typed `list` or `tensor`, and
 no declared path has either type. A pipeline that still authors `reduce:` is refused at

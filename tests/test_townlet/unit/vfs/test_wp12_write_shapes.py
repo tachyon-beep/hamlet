@@ -1,12 +1,10 @@
-"""Write and rule expressions are shape-proved against the target scope (VFS WP12: F6, F7).
+"""Write and rule expressions are shape-proved against the target scope.
 
-Converted from review-2026-10-24/vfs_round2 r4_write_expression_shape.py and
-r6_rules_pair_global.py. Action-write and transition-rule expressions were type-checked
-but not shape-proved: a non-agent-row read into an agent-row action write compiled and
-raised at the first step, and an agent-shaped value into a ``global`` rule target
-compiled and raised at the first step. Each now refuses at compile with
-``[VTC-WRITE-TYPE]`` and the author's ``file:line``. (The ``pair`` and ``message``
-witnesses went with those scopes in VFS WP15: ``test_wp15_scope_surface.py``.)
+Action-write and transition-rule expressions were type-checked but not shape-proved: a
+non-agent-row read into an agent-row action write compiled and raised at the first step,
+and an agent-shaped value into a ``global`` rule target compiled and raised at the first
+step. Each now refuses at compile with ``[VTC-WRITE-TYPE]`` and the author's ``file:line``.
+(The ``pair`` and ``message`` witnesses went with those scopes: ``test_wp15_scope_surface.py``.)
 """
 
 from __future__ import annotations
@@ -125,11 +123,11 @@ def _refusal(pack: Path) -> str:
     return str(excinfo.value)
 
 
-# --- F6: action writes reading non-agent-row state --------------------------------
+# --- Action writes reading non-agent-row state --------------------------------
 
 
 def test_action_write_reading_a_non_agent_row_refuses_at_compile(tmp_path: Path) -> None:
-    """r4: compiled green, then a shape error at the first step."""
+    """Used to compile green, then raise a shape error at the first step."""
     pack = _pack(
         tmp_path,
         "affordance_read",
@@ -168,11 +166,11 @@ def test_action_write_reading_agent_rows_and_globals_still_compiles_and_runs(tmp
     assert env.vfs_registry.get("public_state", reader="engine").tolist() == [1.0, 1.0]
 
 
-# --- F6: agent-shaped value into a global rule target -----------------------------
+# --- Agent-shaped value into a global rule target -----------------------------
 
 
 def test_rule_writing_an_agent_value_into_a_global_target_refuses_at_compile(tmp_path: Path) -> None:
-    """r6: compiled green, then `produced shape (3,), expected broadcastable to ()` at step."""
+    """Used to compile green, then raise `produced shape (3,), expected broadcastable to ()` at step."""
     pack = _pack(
         tmp_path,
         "global_agent_value",
