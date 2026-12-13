@@ -1,5 +1,7 @@
 # Hamlet: one activity list (13 Dec 2026)
 
+> **Order superseded.** The activities, their rulings, issues and done-checks stand. The order of work is now `NEXT-STEPS.md`: urgent bugs first, and every pack-breaking change (A05, A07, A08, A10-A16, A18, A19) in one migration, with the learning check (A09) after it.
+
 Merges two plans into one ordered list for an implementation agent:
 - the reconcile of the 66 rulings against `main` at `00f971ec` (`RECONCILE.md` in this folder, tracks 0-12), with the owner's 13 Dec rulings applied;
 - The 13 Dec issue triage (branch `plan/issue-triage-2026-12-13`, commit `51a37ca65be`): issues #126-#178 filed, #95/#102/#108/#110 updated, 18 items dropped.
