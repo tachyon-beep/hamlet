@@ -882,6 +882,37 @@ class TestGetActionMasks:
         for disabled_id in disabled_ids:
             assert torch.all(~masks[:, disabled_id]), f"Action {disabled_id} should be masked for all agents"
 
+    def test_get_action_masks_curriculum_disabled_cardinal_stays_masked_when_geometrically_possible(self, custom_env_builder):
+        # The wrap-boundary pack keeps every spawn and placement cell in the spawn's two-way
+        # component over the enabled moves (DOWN cycles through the rows) even with UP disabled,
+        # so the compiler accepts the level although UP is not enabled.
+        env = custom_env_builder(
+            source_pack=Path("configs/test/substrate_variants/boundary_wrap"),
+            level_name="L1_full_observability",
+            overrides={"curriculum": {"enabled_actions": {"custom": ["DOWN", "LEFT", "RIGHT", "WAIT"]}}},
+        )
+        start_manual_episode(env)
+
+        up_id = env.action_ids["UP"]
+        down_id = env.action_ids["DOWN"]
+        disabled_ids = [action.id for action in env.action_space.get_disabled_actions()]
+        assert up_id in disabled_ids
+        assert down_id not in disabled_ids
+
+        # Interior cell of the arena: the UP and DOWN targets are both free cells, so geometry
+        # alone would allow either move; only the curriculum distinguishes them.
+        interior = torch.tensor([size // 2 for size in env.substrate.sizes], device=env.device, dtype=env.positions.dtype)
+        env.positions[0] = interior
+
+        free_cells = {tuple(cell) for cell in env.substrate.free_cells()}
+        for action_id in (up_id, down_id):
+            target = tuple((interior + env._movement_deltas[action_id]).tolist())
+            assert target in free_cells
+
+        masks = env.get_action_masks()
+        assert not masks[0, up_id]
+        assert masks[0, down_id]
+
 
 # =============================================================================
 # PLACEHOLDER: PHASE 15C, 15D tests will be added incrementally
