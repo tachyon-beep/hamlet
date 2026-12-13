@@ -18,6 +18,12 @@ authored roster IDs, not an index synthesized from the world count. The declared
 episode horizon controls PER beta annealing and the end-of-horizon learner
 verdict. An explicit `--episodes` changes the launch stop bound only.
 
+> **Ruling q58 (12 Dec 2026): to be replaced.** A training run may derive its roster
+> `w0..wN-1` from `worlds`, shown by `inspect` and kept in the run. The separate
+> `--world-roster` JSON file that `scripts/run_demo.py` requires today (`scripts/run_demo.py:57`)
+> landed against that ruling and is to be dropped; per-world seeds will then use the derived
+> IDs.
+
 `checkpoint_interval` counts completed batch episodes. `output_subdir` names
 the folder for a new server launch without explicit output locations.
 Recording must be null or explicit. To enable it, declare the sink and the

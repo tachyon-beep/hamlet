@@ -191,6 +191,9 @@ available_when: "time_in_window(day_phase, 9, 17, 24)"
 the clock you read: for a level with `curriculum.day_length: {period_of: day_phase}`, the
 period `day_phase` declares. Several windows join with `or`.
 
+*Ruling q32 (12 Dec 2026), not built yet:* the period is to come from the level's `day_length`,
+not an argument; the explicit `period` argument landed against that ruling and is to be removed.
+
 The agent sees the hours only through what it observes. To give it an affordance's open state,
 declare an expression variable over the same condition, `exposed_to: [agent]`, and it reaches
 the observation as a `variable_element` token.

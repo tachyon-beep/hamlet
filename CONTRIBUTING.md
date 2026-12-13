@@ -107,7 +107,10 @@ A pull request that breaks these will be asked to change.
   DTOs in `src/townlet/config/` use `extra="forbid"`, so unknown keys fail at parse time.
   `scripts/no_defaults_lint.py` enforces the rule. The few remaining whitelisted defaults are
   counted in `.defaults-ratchet`, and the check fails if the count rises **or falls**: when you
-  remove a default, lower the number in `.defaults-ratchet` in the same commit.
+  remove a default, lower the number in `.defaults-ratchet` in the same commit. Ruling q18
+  moves enforcement into the compiler, landed with starters (q17), so that an omitted field is
+  a compile error rather than a lint finding *(not built yet: the lint is the enforcement today,
+  and some item, action and rule DTO fields still have defaults)*.
 - **No backwards compatibility before 1.0.** Breaking changes are expected. Delete old code paths
   rather than keeping fallbacks, aliases or migration shims, and let old configs fail loudly with
   a clear error.
@@ -150,6 +153,11 @@ A pull request that breaks these will be asked to change.
 - [docs/README.md](docs/README.md): map of the documentation and how far each part can be
   trusted.
 - [docs/architecture/HLD.md](docs/architecture/HLD.md): high-level design.
+- [docs/architecture/OPEN_QUESTIONS.md](docs/architecture/OPEN_QUESTIONS.md) and
+  [docs/architecture/CHANGES.md](docs/architecture/CHANGES.md): the decisions log. Every design
+  ruling has a number (q1 to q66). Where merged code and a ruling disagree, the ruling stands
+  until it is changed: on 13 Dec 2026 four landings that went against rulings (q27, q30, q32,
+  q58) were ruled to be undone.
 - [docs/config-schemas/](docs/config-schemas/): reference for every config declaration.
 
 Update `docs/config-schemas/` when you change a declaration schema, and update the shipped packs

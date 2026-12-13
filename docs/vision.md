@@ -25,7 +25,7 @@ can declare this":
 | Universe compiler | Discovery, validation and compilation of a whole config pack |
 | VFS (variable and feature system) | Typed state, scopes, access policies and observation exposure |
 | VTC (transition compiler) | Action writes, transition rules (passive dynamics and how one variable drives another) and terminal conditions |
-| Drive | Reward as authored terms: extrinsic and shaping terms (`kind: step` or `terminal`, each a `when` gate and a `value` expression; shaping may also use `kind: potential`, which pays γ·Φ(s′) − Φ(s)) and a weighted intrinsic term |
+| Drive | Reward as authored terms: extrinsic and shaping terms (`kind: step` or `terminal`, each a `when` gate and a `value` expression; shaping may also use `kind: potential`, which pays γ·Φ(s′) − Φ(s)) and a weighted intrinsic term (ruled q59 to move to the learner; not built yet) |
 | Strata | The kind of space, from aspatial worlds to eight-dimensional grids, and each level's arena: extent, walls, zones, placement and spawn |
 | BAC (brain as code) | The brain's encoder, memory and value head, and the learner: algorithm, optimizer, loss, replay, update schedule and behaviour policy |
 
@@ -38,8 +38,9 @@ agent's mind is config too. Today a brain declares its encoder, memory and value
 separate learner declares how it trains. The design is a fixed pipeline (perceive, remember,
 evaluate, filter, act) whose overrides and vetoes are an ordered list of declared action filters,
 not a free-form execution graph; the filters are not built yet. Finally, world and mind pass
-through one compiler into one content-addressed artifact per pack. Today the compiler emits one
-hash-stamped artifact per level.
+through one compiler into one content-addressed artifact per pack. Since 13 Dec 2026 (#124) a
+pack compiles to one hash-stamped artifact that serves every level, each level carrying its own
+`brain_hash`.
 
 ## The demonstration world
 
@@ -144,9 +145,15 @@ the gate has not been re-run since its templates changed.
 - **A second, genuinely different world** authored entirely in config, to test the generality
   claim along the domain axis as well as the spatial one.
 - **The curriculum's lesson, measured.** L0_0 and L0_5 are now authored as the "Low Energy
-  Delirium" pair, but no training run has yet shown whether agents learn the predicted contrast.
-- **Success read from declared outcomes.** Intrinsic-reward annealing and the curriculum's
-  completion metric still judge an agent by how long it survives; they should read the author's
-  declared terminal outcomes.
+  Delirium" pair. The learning check of 13 Dec 2026 trained both, but its agents kept energy
+  above the crisis threshold for the whole evaluation, so the predicted contrast had no room to
+  appear: it is untested, not refuted (see the README's learning check).
+- **Success read from declared measures.** Intrinsic-reward annealing and the curriculum's
+  completion metric still judge an agent by how long it survives. Ruling q19: they read a
+  measure the experiment declares, and annealing that names no measure is refused at compile
+  *(not built yet: there is no measures family)*.
+- **Held-out evaluation.** Each experiment is to declare one held-out world set, disjoint from
+  training, that scores every run in it (q56) *(not built yet: evaluation reuses the training
+  roster)*.
 - **A measured authoring rate:** a fixed corpus of mechanic ideas, each attempted in config
   only, with `git diff --stat src/townlet/` checked afterwards.

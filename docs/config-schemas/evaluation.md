@@ -21,6 +21,17 @@ starts `fresh` or from a `source_snapshot`. The available update policies are
 The episode cap comes from `curriculum.episode.time_limit` unless explicitly
 overridden for evaluation.
 
+> **Not held out.** An evaluation runs on the checkpoint's own training roster
+> (`src/townlet/demo/policy_evaluation.py:109`), so it scores a policy on the worlds it trained
+> on. Ruling q56: each experiment declares one held-out world set, disjoint from training, that
+> scores every run in it. That set is ruled but not built; nothing in this declaration names
+> one. An episode record also says only `done` or `max_steps`
+> (`src/townlet/demo/policy_evaluation.py:91`), not which terminal fired (part of the step B
+> gate, q53).
+>
+> The `curriculum.episode.time_limit` above is the level's `curriculum` declaration, which
+> ruling q46 folds into one `level.yaml` per level (not built yet).
+
 The compiled `evaluation_hash` identifies the declaration and is not a learner
 resume gate. Evaluation reports include the authored evaluation hash and the
 identity of the actual settings used, including overrides. A report's `degraded` lists what the
