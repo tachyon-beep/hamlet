@@ -8,8 +8,10 @@ says where everything else is and how far to rely on it.
 > where a document disagrees with the root README, the README is right. Several reference pages
 > open with a dated banner listing what is known to be out of date; read it before the body.
 >
-> The six documents in [architecture/](architecture/) are the architecture of record, and the
-> code is being brought into line with them. Older design documents that had drifted have been
+> The documents in [architecture/](architecture/) are the decided design: John's rulings of
+> 11-13 Dec 2026, recorded by number in [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md) with the
+> decisions log in [CHANGES](architecture/CHANGES.md). The code is being brought into line with
+> them, and each marks what is not built yet. Older design documents that had drifted have been
 > removed from the published tree; they remain in git history.
 
 ## By task
@@ -20,14 +22,15 @@ says where everything else is and how far to rely on it.
 | Write or change a config pack | [config-schemas/](config-schemas/), starting with [declarations.md](config-schemas/declarations.md) and [variables.md](config-schemas/variables.md); the packs under `configs/` are working examples |
 | Understand how the system fits together | [architecture/HLD.md](architecture/HLD.md) |
 | Understand where the project is going | [vision.md](vision.md) |
+| Find a design decision and why it was made | [architecture/OPEN_QUESTIONS.md](architecture/OPEN_QUESTIONS.md) (every ruling, q1 to q66) and [architecture/CHANGES.md](architecture/CHANGES.md) |
 
 ## Directory guide
 
 | Directory | Contents | Reliability |
 | --- | --- | --- |
-| [architecture/](architecture/) | Six-document design set: [HLD](architecture/HLD.md), [compiler](architecture/COMPILER.md), [spatial substrates](architecture/STRATA.md), [universe as code](architecture/UAC.md), [brain as code](architecture/BAC.md), [variables](architecture/VFS.md) | Reviewed against source in August 2026. |
+| [architecture/](architecture/) | The decided design: [HLD](architecture/HLD.md), [compiler](architecture/COMPILER.md), [spatial substrates](architecture/STRATA.md), [universe as code](architecture/UAC.md), [brain as code](architecture/BAC.md), [variables](architecture/VFS.md), [agents](architecture/AGENTS.md), [runtime](architecture/RUNTIME.md), [curriculum as code](architecture/CAC.md), [experiments](architecture/EXPERIMENTS.md), [reference experiments](architecture/REFERENCE_EXPERIMENTS.md), [primitives and templates](architecture/PRIMITIVES.md), [model export](architecture/EXPORT.md); decisions log: [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md), [CHANGES](architecture/CHANGES.md) | Decided 11-13 Dec 2026 and updated for main 00f971ec (13 Dec 2026). Design that is not built is marked so; file:line evidence cites main 07b865072 unless it names 00f971ec. |
 | [config-schemas/](config-schemas/) | Reference for each declaration family | Current, except pages carrying a staleness banner. The DTOs in `src/townlet/config/` are authoritative. |
-| [design/](design/) | The token observation design spec | Accepted designs that the code cites. |
+| [design/](design/) | The token observation design spec and the [token identity v3](design/token-identity-v3.md) build spec | Accepted designs that the code cites. |
 | [manual/](manual/) | Operator guides: training and the live viewer, TensorBoard, replay, video export, POMDP support | Current. |
 
 ## Common traps
@@ -48,5 +51,7 @@ says where everything else is and how far to rely on it.
 - Date any status claim, and say what you checked it against.
 - Cite source paths rather than restating behaviour that will change.
 - Do not write a dimension, hash or coverage figure you have not just measured.
-- Do not cite numbered decision records or tracker ids. Some pages still cite `internal/`
-  paths; those records are not part of the published repository.
+- Cite a design decision by its ruling number in
+  [OPEN_QUESTIONS](architecture/OPEN_QUESTIONS.md) (for example q27), not by other decision
+  records or tracker ids. Do not cite `internal/` paths: those audits are not part of the
+  published repository (ruling q37).

@@ -23,10 +23,10 @@ The `rules` declaration (conventionally `<config_pack>/rules.yaml`, or `levels/<
 
 **Reading Strategy**:
 - **Quick Reference**: "Field Reference" below
-- **Examples**: `docs/architecture/VFS.md` §14.3, §16.4, §20.7 (every example, and the one below, is compiled and stepped in a scratch copy of `configs/default_curriculum` by `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py`, which checks that each write moves its target)
+- **Examples**: `docs/architecture/VFS.md` §6.5 (every `rules` example there, and the one below, is compiled and stepped in a scratch copy of `configs/default_curriculum` by `tests/test_townlet/unit/config/test_vfs_doc_transition_rule_examples.py`, which checks that each write moves its target)
 
 **Related Documents**:
-- `docs/architecture/VFS.md` §16.3 (semantics, effect vocabulary)
+- `docs/architecture/VFS.md` §6.3 (write semantics) and §6.5 (transition rules, the `effect` label)
 - `docs/config-schemas/variables.md` - VFS variable scopes (`global`, `agent`, `affordance`) and the phase order
 - `docs/config-schemas/expressions.md` - expression language used by `condition` / `expression`
 
@@ -100,8 +100,16 @@ immutable_scale` derives `("immutable_scale", "public_state")`, not `("scaled_pu
 | `composition` | yes | `WriteSpec`'s vocabulary minus the action-only occupancy claims: `overwrite`, `additive_delta`, `multiplicative_modifier`, `min`, `max`, `clamp`, `priority_write`, `last_write_wins`; `claim_if_free`/`capacity_claim` fail at parse. On a `bool` target `additive_delta` and `multiplicative_modifier` are refused at compile (`[VTC-WRITE-TYPE]`); `min` and `max` act as `and` and `or` |
 | `condition` | yes, nullable | ANDed with the rule condition |
 | `clamp` | yes, nullable | `[low, high]` post-write bounds; refused on a `bool` or reference target, which has no numeric value to bound, and on an `additive_delta` that shares its target and phase with another write |
-| `effect` | yes, nullable | vocabulary label (see VFS.md §16.3 table); used in the derived telemetry label |
+| `effect` | yes, nullable | vocabulary label (see VFS.md §6.5); used in the derived telemetry label |
 | `phase`, `priority`, `telemetry_label` | no (computed) | derived from the rule when omitted |
+
+> **Parsed but never run (ruling q25, 12 Dec 2026: to be cut).** Three things above parse and
+> change no behaviour. The `clamp` and `last_write_wins` compositions store the expression's
+> value exactly as `overwrite` does (`src/townlet/vfs/vtc.py:646`); the per-write `clamp:` field
+> is a different thing and does bound the write. The `effect` label feeds only the derived
+> telemetry label, which appears in error text. Ruling q25 refuses or cuts such surface; until
+> that lands, use `overwrite` and treat `effect` as a comment. The derived `phase`, `priority`
+> and `telemetry_label` are hidden defaults that ruling q18 removes (not built yet).
 
 ### Writes that share a target
 
@@ -129,9 +137,9 @@ declared `bounds`, once.
   tie, then in declaration order. Writes of two different actions never both fire, so they
   never conflict.
 
-The shipped packs write each meter's per-tick depletion and regeneration as `additive_delta`
-writes of one `tick` rule (`-depletion`, `+regeneration`), so an authored drain on that meter in
-`tick` composes with them.
+The demonstration pack (`configs/default_curriculum/rules.yaml`) writes each meter's per-tick
+drain and recovery as `additive_delta` writes of `tick` rules, one rule per drain or recovery,
+so an authored drain on that meter in `tick` composes with them.
 
 ### What a rule reads
 

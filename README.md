@@ -36,9 +36,33 @@ Every capability below carries one of four statuses:
 | **Unmeasured** | The mechanism exists, but the claim about its outcome has never been measured. |
 
 The short version: the world half is broadly shipped, the brain is declarable as a network and
-a learner, and resume and evaluation work. The live viewer draws 2-D grids and aspatial worlds
+a learner, and resume and evaluation work (evaluation is not held out yet; see
+[Intent and actual](#intent-and-actual)). The live viewer draws 2-D grids and aspatial worlds
 only, and video export 2-D grids only. Several agents sharing one world, action filters for the
 brain and model export are not built.
+
+### Intent and actual
+
+The design decisions are recorded in
+[OPEN_QUESTIONS](docs/architecture/OPEN_QUESTIONS.md) (each ruling by number, q1 to q66) and
+[CHANGES](docs/architecture/CHANGES.md). This README describes what Townlet is meant to do; where
+the code at main 00f971ec (13 Dec 2026) falls short of a ruling, the gap is listed here and
+marked *(not built yet: ...)* where the capability is described below.
+
+| Intent (ruling) | Actual at main 00f971ec |
+| --- | --- |
+| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | Not built yet: `scripts/evaluate_policy.py` reuses the checkpoint's training roster (`src/townlet/demo/policy_evaluation.py:109`), and an episode record says only `done` or `max_steps`, not which terminal fired. |
+| Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Not built yet: both read survival time; there is no measures family. |
+| A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
+| Walls publish one `structure` token per blocked region, up to a declared cap (q30) | One token per blocked cell, with no cap. Landed 12 Dec against the ruling; to be replaced. |
+| World aggregates of agent values are general filtered reductions, `*_over(group, var, where:, empty:)` (q27) | `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`, unfiltered. Landed 13 Dec against the ruling; to be replaced. |
+| `time_in_window` takes its period from the clock's `day_length` (q32) | It takes an explicit `period` argument. To be replaced. |
+| One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Not started: levels declare `curriculum.yaml` (80 files under `configs/`, no `level.yaml`). |
+| The compiler enforces no hidden defaults (q18) | A source lint (`scripts/no_defaults_lint.py`) with a whitelist; some item, action and rule fields still have defaults. |
+| Config that parses but never runs is refused or cut (q25) | Item `tags`, the `clamp` and `last_write_wins` write compositions (which store exactly as `overwrite` does) and a rule write's `effect` label still parse and change no behaviour. |
+| Curiosity is declared on the learner (q59) | Not built yet: curiosity is still the drive's `intrinsic` block. |
+| An item token carries its own slot beside its holder's slot, so a brain can join an item's state rows to its token (q53a) | Not built yet: the token's `owner_slot` is the holder's inventory slot (-1 on the ground), while the rows' `owner_slot` is the item's own slot. |
+| Several agents per world (step B, q1) | Not started: every world holds one agent. |
 
 **Learning check** (measured 2026-12-13 on CPU: three seeds per level, 500,000 world steps per
 run, each trained policy evaluated over 10 episodes × 8 worlds against a uniform-random and a
@@ -53,7 +77,10 @@ wait-only policy):
 On `L0_5_dual_resource` and `L1_full_observability` the trained policy chooses WAIT for 98–99% of
 its actions. Within this budget no agent learned to use the affordances to outlive a policy that
 only waits. Whether more training, a different reward or a different learner gets past that is
-unmeasured. The harness is in [`scripts/learning_check/`](scripts/learning_check/) and its protocol is in [`PROTOCOL.md`](scripts/learning_check/PROTOCOL.md).
+unmeasured. The "Low Energy Delirium" contrast between `L0_0_minimal` and `L0_5_dual_resource`
+is untested (see [Unmeasured](#unmeasured)). The check's evaluation reuses each run's training
+roster and scores extrinsic return, so it is neither held out (q56) nor read from a declared
+measure (q19). The harness is in [`scripts/learning_check/`](scripts/learning_check/) and its protocol is in [`PROTOCOL.md`](scripts/learning_check/PROTOCOL.md).
 
 The [concept index](docs/concepts-index.md) maps each mechanic that once had its own name to how it is written now.
 
@@ -122,6 +149,10 @@ uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_mini
     --world-roster world-roster.json --episodes 20 --inference-port 8766
 ```
 
+By ruling q58 a training run may derive its roster `w0..wN-1` from the world count, shown by
+`inspect` and kept in the run, so this file is only needed to name worlds yourself *(not built
+yet: `scripts/run_demo.py` requires `--world-roster` today; the file is to be dropped)*.
+
 `L0_0_minimal` is the smallest level: a 3×3 room with one bed, where only energy moves. Twenty
 episodes take about a minute on CPU and run several hundred optimizer updates. The run exits
 when it reaches the episode count. Without `--episodes`, a run uses the level's declared
@@ -178,6 +209,9 @@ uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0
     --episodes 2 --output eval.json
 ```
 
+This is meant to be a held-out measurement *(not built yet: the evaluator runs on the
+checkpoint's training roster; held-out world sets are ruled, q56, but not built)*.
+
 ## What you can declare
 
 A config pack is a directory of YAML declarations. The compiler identifies each one by its
@@ -199,6 +233,10 @@ configs/default_curriculum/
     ...               # any family this level replaces (arena, rules, drive, terminals, ...)
 ```
 
+Ruling q46 folds each level's `curriculum` declaration into one `level.yaml` per level, with
+vision and clock facts as defines (q62) *(not built yet: every level still declares
+`curriculum.yaml`)*.
+
 ### The compiler
 
 | Capability | Status | What it does |
@@ -213,9 +251,9 @@ configs/default_curriculum/
 | --- | --- | --- |
 | Substrates | Shipped | `grid` (2-D square, or 3-D with `topology: cubic`), `gridnd` (4 to 8 dimensions), `continuous` (1 to 3), `continuousnd` (4 to 8) and `aspatial`. Manhattan, Euclidean or Chebyshev distance. The pack's `stratum` fixes the kind of space and the movement vocabulary. |
 | Arenas | Shipped | Each spatial level declares its extent, `clamp`/`wrap`/`bounce`/`sticky` boundaries, blocked cells or a character map, zones, affordance placement (random or fixed, resampled per episode or not) and spawn. |
-| Walls in the observation | Shipped | Walls are enforced through action masks, and each blocked arena cell publishes one `structure` token, so an agent observes them. Partial vision filters them like any spatial token. |
-| Mixed discrete and continuous axes | Intended | Every axis of a substrate is the same kind. |
-| Authored position writes | Intended | No action or effect can move an agent to a declared position (a lift, a teleport). |
+| Walls in the observation | Shipped | Walls are enforced through action masks, and each blocked region (a wall run) publishes one `structure` token, up to a declared cap (q30), so an agent observes them. Partial vision filters them like any spatial token. *(not built yet: main publishes one token per blocked cell with no cap, landed 12 Dec against q30; to be replaced)* |
+| Mixed discrete and continuous axes | Intended | Every axis of a substrate is the same kind. Ruled q63: refused until a reference experiment needs one. |
+| Authored position writes | Intended | No action or effect can move an agent to a declared position (a lift, a teleport). *(ruled q31: location is substrate state keyed by instance and exposed as a read-only variable; rules can read it but cannot teleport around the stratum's movement costs, so a rule write to position is not the design)* |
 
 Changing the kind of space is a config edit: `configs/test/gridnd_4d_pack` runs meters and
 affordances on a four-dimensional grid, and its movement actions (`DIM0_NEG` to `DIM3_POS`)
@@ -227,9 +265,9 @@ follow from the declared dimensionality. See [Strata](docs/architecture/STRATA.m
 | --- | --- | --- |
 | Variables | Shipped | Typed state (`scalar`, `bool`, integer and float vectors, references) with a scope (`global`, `agent`, `item`, `affordance`), lifetime, initial value or defining expression, required `bounds` (`[low, high]` on a stored scalar of any scope, which the engine clamps it to, or `null`), normalization and an access policy: `readable_by`, `writable_by`, `exposed_to`. |
 | Expressions | Shipped | One checked language for every expression in a pack: math, statistics, masks, history (`lag`, `delta`, `ema`, edge detectors), reproducible random draws, spatial and affordance functions. |
-| Transition rules | Shipped | Per-tick writes to variables or meters at a declared phase. No shipped level uses one yet. |
+| Transition rules | Shipped | Per-tick writes to variables or meters at a declared phase. The demonstration pack's meter drains, recoveries, action costs and cascades are rules (`configs/default_curriculum/rules.yaml`). |
 | Several agents in one world | Intended | A batch is N independent single-agent worlds, so `global` means one value per world. Agents per world is not declarable, and nor is communication. `configs/L5_multi_agent` runs as independent worlds. |
-| Variables created at run time | Intended | Every variable is fixed at compile time. |
+| Variables created at run time | Intended | Every variable is fixed at compile time. *(ruled q6: instance capacity is a maximum fixed at compile, so a world cannot grow past its declaration; the ruling withdraws this promise)* |
 
 Each name has one spelling: a bare `x` is a registry variable (a meter is one) and `item.x` is
 the bound item's state. Any other spelling is refused at compile time, naming the accepted one.
@@ -335,9 +373,9 @@ formulas are recipes written as terms; [drive](docs/config-schemas/drive.md) lis
 | Brain slots | Shipped | `brain.yaml` declares an encoder (`flat_mlp`, or `token_set` with `mean` or `attention` pooling), memory (`none` or `lstm`) and a head (`q` or `dueling_q`). |
 | Action filters and a decision trace | Intended | The brain is to be a fixed pipeline (perceive, remember, evaluate, filter, act) whose overrides and vetoes are declared filters. None are built. |
 | Learner | Shipped | `learner.yaml` declares DQN or Double DQN, the optimizer and schedule, the loss, uniform, prioritized or sequential replay, the update cadence and epsilon-greedy behaviour. DQN is the only algorithm family. |
-| Curiosity | Shipped | `rnd`, `adaptive_rnd`, `icm`, `count_based` or `none`, with one predictor shared by every world or one per world. |
-| Judging success by declared outcomes | Partial | Curiosity annealing and the curriculum's completion clock still measure survival time, not the authored terminal outcome. |
-| Transfer between levels | Partial | Trained weights can be carried to another level, checked against the token type schema and the encoder. This is a Python API (`townlet.training.transfer`); no command or config drives it. |
+| Curiosity | Shipped | `rnd`, `adaptive_rnd`, `icm`, `count_based` or `none`, with one predictor shared by every world or one per world. Declared on the learner (q59) *(not built yet: it is declared in the drive's `intrinsic` block)*. |
+| Judging success by declared measures | Partial | Curiosity annealing and the curriculum's completion clock are to read a measure the experiment declares (q19) *(not built yet: both still measure survival time, and there is no measures family)*. |
+| Transfer between levels | Partial | Trained weights can be carried to another level, checked against the token type schema and the encoder. Learned slot identity carries by declaration key and traits by name (`src/townlet/training/transfer.py:348`). This is a Python API (`townlet.training.transfer`); no command or config drives it. |
 
 The token type schema is the transfer contract: every compilable shipped level, across 2-D and
 3-D grids, N-dimensional grids, continuous and aspatial worlds, has the same
@@ -352,7 +390,7 @@ The token type schema is the transfer contract: every compilable shipped level, 
 | --- | --- | --- |
 | Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
 | Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device. |
-| Evaluator | Shipped | `scripts/evaluate_policy.py` measures one checkpoint under the level's declared evaluation protocol and writes a JSON report. |
+| Evaluator | Shipped | `scripts/evaluate_policy.py` measures one checkpoint under the level's declared evaluation protocol, on a held-out world set disjoint from training (q56), and writes a JSON report. *(not built yet: it runs on the checkpoint's training roster, and its records do not name the terminal that ended an episode)* |
 | Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
 | Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
 | Live viewer | Partial | A Vue app that follows training or a saved run over WebSocket. It draws 2-D grids and aspatial worlds; for 3-D, N-dimensional and continuous worlds it shows no map. |
@@ -368,8 +406,8 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | Brain action filters and decision trace | No filter or trace exists; a brain is a network and a learner. |
 | Learner reward transform | Not built: clipping or running reward-scale normalisation, declared on the learner and applied where training targets are built, so the logged reward stays the authored one. The old drive `composition` block did a fixed form of this in the wrong place and is gone. |
 | Model export | No export path. |
-| Mixed discrete/continuous substrates, authored position writes, declared observation gates | Proposals without a design. |
-| Variables created at run time | Every variable is fixed at compile time. |
+| Mixed discrete/continuous substrates, authored position writes, declared observation gates | Proposals without a design. Mixed axes are refused until a reference experiment needs one (q63); rules read location but do not write it (q31). |
+| Variables created at run time | Every variable is fixed at compile time. Ruling q6 fixes instance capacity at compile, which withdraws this promise. |
 | A second demonstration world in a different domain | The only demonstration is the survival world. |
 | Entry paths for learners, gamers and researchers | A direction in the vision; nothing is designed. |
 
@@ -427,9 +465,19 @@ CI does not run yet. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow.
   [known gaps](docs/vision.md#known-gaps).
 - [Architecture overview](docs/architecture/HLD.md), with companion documents on
   [the compiler](docs/architecture/COMPILER.md), [universe as code](docs/architecture/UAC.md),
-  [spatial substrates](docs/architecture/STRATA.md), [variables](docs/architecture/VFS.md) and
-  [agent networks](docs/architecture/BAC.md). These describe intended design as well as the
-  code; where they disagree with this README, the README is right, and the code decides both.
+  [spatial substrates](docs/architecture/STRATA.md), [variables](docs/architecture/VFS.md),
+  [brain as code](docs/architecture/BAC.md), [agents](docs/architecture/AGENTS.md),
+  [the runtime](docs/architecture/RUNTIME.md), [curriculum as code](docs/architecture/CAC.md),
+  [experiments](docs/architecture/EXPERIMENTS.md),
+  [reference experiments](docs/architecture/REFERENCE_EXPERIMENTS.md),
+  [primitives and templates](docs/architecture/PRIMITIVES.md) and
+  [model export](docs/architecture/EXPORT.md). These are the decided design (John's rulings,
+  11-13 Dec 2026) and mark what is not built yet. The decisions log is
+  [OPEN_QUESTIONS](docs/architecture/OPEN_QUESTIONS.md) (every ruling by number) with
+  [CHANGES](docs/architecture/CHANGES.md). Where they and this README disagree about what the
+  code does today, the README is right, and the code decides both.
+- [Token identity v3](docs/design/token-identity-v3.md), the build spec for per-level slot
+  identity, run-record stamps, learned identity and traits.
 - [Config reference](docs/config-schemas/), one page per declaration family, starting with
   [declarations](docs/config-schemas/declarations.md) and [variables](docs/config-schemas/variables.md).
 - [Training and the live viewer](docs/manual/UNIFIED_SERVER_USAGE.md),

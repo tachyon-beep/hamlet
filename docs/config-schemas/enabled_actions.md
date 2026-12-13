@@ -2,7 +2,7 @@
 
 > ⚠️ **Restored to the live tree 2026-08-26 — correct on action composition, wrong about WHERE the vocabulary lives.**
 >
-> Cited by `CLAUDE.md` §"Action Space" and `docs/architecture/STRATA.md` §5 as the reference for
+> Cited by `CLAUDE.md` §"Action Space" and `docs/architecture/STRATA.md` §6 as the reference for
 > enabled actions and action labels.
 >
 > **Action vocabulary is pack-scoped.** `configs/default_curriculum/actions.yaml` is a
@@ -13,7 +13,7 @@
 > **Do not quote a per-substrate action count from this file.** The action space is *composed* —
 > substrate movement actions (a function of substrate type *and* declared parameters such as
 > `diagonals`), then `INTERACT`, then custom actions in authored order, then item actions
-> (`docs/architecture/STRATA.md` §5). `WAIT` exists only as a custom action; nothing sits at a fixed
+> (`docs/architecture/STRATA.md` §6). `WAIT` exists only as a custom action; nothing sits at a fixed
 > `[-2]`/`[-1]` (corrected 2026-11-01). Ask the compiled artifact.
 
 
@@ -22,6 +22,9 @@
 **Location**: The required level-scope `curriculum:` declaration → `curriculum.enabled_actions`.
 `curriculum.yaml` and pack-scope `actions.yaml` are conventions; keep their existing wrappers in
 arbitrarily named nested `.yaml`/`.yml` documents. See [declaration discovery](declarations.md).
+Ruling q46 (12 Dec 2026) folds the `curriculum` declaration into one `level.yaml` per level, with
+vision and clock facts as defines (q62); `enabled_actions` then lives there *(not built yet:
+every level still declares `curriculum`)*.
 
 **Pattern**: All curriculum levels share the same action vocabulary (same `action_dim`).
 Disabled actions are masked out at runtime but still occupy action IDs.
@@ -146,7 +149,13 @@ To use this action, include `CLAIM_BED` in the level’s `curriculum.enabled_act
 
 Compile-time guarantees: a claim write without `source_affordance` is rejected
 at parse; an unknown affordance name or unknown write target is rejected at
-compile. See `docs/architecture/VFS.md` §13.2 for the contention semantics.
+compile. See `docs/architecture/VFS.md` §6.4 for the contention semantics.
+
+Today a world has one agent, so a claim never contends: each world's claimant takes its own
+world's row (`src/townlet/vfs/vtc.py:1224-1279`). Ruling q38: when several agents in one world
+act on one thing in the same step, a declared tie-break decides, seeded and recorded, rather
+than an implicit "first valid claimant" or slot order *(not built yet: it comes with several
+agents per world, step B)*.
 
 ### Default curriculum (excerpts)
 

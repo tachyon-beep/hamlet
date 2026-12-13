@@ -1,0 +1,802 @@
+# Runtime: how one training run executes
+
+Document date: 2026-12-11, updated 2026-12-13 for main 00f971ec.
+Status: Decided design. Rulings are John's, 11-13 Dec 2026, numbered as in
+[OPEN_QUESTIONS](OPEN_QUESTIONS.md) (decisions log: [CHANGES](CHANGES.md)).
+
+File:line evidence cites main 07b865072 (11 Dec) unless it names 00f971ec. *Landed since*
+notes mark what PRs #121-#125 changed on 12-13 Dec; where a note and older text disagree,
+the note is current.
+
+This document describes the half of the code that turns a compiled artifact into a trained
+policy: the environment, the population, the training loop, exploration, custody and resume,
+telemetry, evaluation and serving, and the runtime side of effects and items. It is written for
+a reader who wants to know what happens, in what order, when a run executes. It is not a code
+tour, and it does not repeat what the pillar documents own:
+
+- [VFS.md](VFS.md): the variable store, transition phases, access control and tokens.
+- [UAC.md](UAC.md): what a pack can declare, including effects and items.
+- [BAC.md](BAC.md): brain slots, the DQN update in detail and the token bridge.
+- [STRATA.md](STRATA.md): spaces, movement and arenas.
+- [COMPILER.md](COMPILER.md): how a pack becomes the artifact.
+- `AGENTS.md`: the agent model (an instanced variable group, a bound brain and an action set),
+  brain binding and scoping, and the path from today's model to several agents per world.
+- `EXPERIMENTS.md`: measures and "done", group reductions, comparing experiments, settings
+  tiers and the evolution proposal.
+
+`README.md` is the authority for what ships; where this document and README disagree, README
+wins and this document has a bug. File and line references are to main `07b865072` unless they
+name `00f971ec`.
+
+---
+
+## 1. Status
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| The artifact is the only world input; no runtime module reads YAML | Built | `resolve_launch` compiles once (`config/resolved_launch.py:38`); grep finds no YAML reader under `environment/`, `population/`, `training/`, `exploration/`, `demo/`, `recording/`, `effects/`, `items/` |
+| N independent single-agent worlds (S1) | Built | `items/manager.py:225-227` ("world i = agent i"); README "Several agents in one world: Intended" |
+| One tick: legality, phases, effects, clamp, terminals, reward | Built | `environment/vectorized_env.py:1464-1604` |
+| Batch episode with per-lane outcomes and explicit end reasons | Built | `demo/runner.py:1670-1990`; `training/episode.py:16-21` |
+| One brain (online and target network, one optimizer, one replay) for every world | Built | `population/vectorized.py:399-470` |
+| DQN / Double DQN; uniform, prioritized, sequential replay | Built | `training/dqn_learner.py:77`; `population/vectorized.py:457-470` |
+| Explicit clock ledger for every cadence | Built | `training/clock_ledger.py:13-53` |
+| Curiosity: `rnd`, `adaptive_rnd`, `icm`, `count_based`, `none`; shared or per world | Built | `config/exploration_policy.py:32,100-109`; `exploration/provider_factory.py:29` |
+| Identity-keyed randomness (world draws, selection draws, effect and item streams) | Built | `vfs/random_draws.py:1-13`; `exploration/action_selection.py:17-24`; `effects/manager.py:333-344`; `items/manager.py:201-211` |
+| Exact resume from batch-episode checkpoints; checkpoint as authority; rewind | Built | `demo/runner.py:400-535,1009-1081`; README "Checkpoints and exact resume: Shipped" |
+| RNG custody, including the #120 restore-token fix | Built, and stays (q34 revised 13 Dec, §8.6) | `exploration/rng_custody.py:369-375,1216-1231`; at 00f971ec the checkpoint captures live Python, Torch and CUDA state (`training/native_rng.py:158-168`, `demo/runner.py:943`) |
+| Command streams (effects, actions, affordances) re-derived at each episode boundary | Built | 00f971ec: `effects/streams.py:28-56` (seeded from run seed, world ID and episode sequence; `reset` clears every stream) |
+| Per-batch-episode training telemetry (#120) | Built | `training/telemetry.py:1-12`; `population/vectorized.py:783-871` |
+| Evaluator, live viewer, recording and replay | Partly built | `demo/policy_evaluation.py:1-17`; `demo/inference_worker.py:1-8`; recording criterion `periodic` only (`config/run_config.py:29`); viewer and video 2-D only (README) |
+| Held-out evaluation worlds (q56) | Ruled, not built: evaluation takes the checkpoint's training roster | 00f971ec: `demo/policy_evaluation.py:108-115`; §10 |
+| Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; it reuses the training roster and scores extrinsic return, so it is not held out (q56) or measured (q19) |
+| Success read from declared terminal outcomes | Partly built | Outcome is recorded (`population/vectorized.py:1932-1943`) but the curriculum clock and curiosity annealing read survival time (`curriculum/completion.py:177`, `exploration/scoped_curiosity.py:996`) |
+| Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
+| Transfer between levels | Partly built | `training/transfer.py`; no command or config drives it (README) |
+| Several agents per world; several bound brains; brain scoping | Target (not built) | Section 13; `AGENTS.md` |
+| Pareto tracking and evolutionary operators | Target (not built) | Promised by `population/base.py:1-26`; nothing implements them |
+
+---
+
+## 2. Purpose and boundaries
+
+The runtime's job is narrow: execute one compiled level, train one policy on it, and publish
+what happened so that one run can be compared with another.
+
+**Inputs.** A run has four inputs and no others:
+
+1. the compiled artifact and the level the run trains on, produced by `resolve_launch`
+   (`config/resolved_launch.py:38`), which discovers the pack and runs the compiler once.
+   *Landed since (#124, 00f971ec):* the artifact holds every level of the pack, with no primary
+   level; `resolve_launch` compiles the whole pack and returns the selected `level_name` beside it
+   (`config/resolved_launch.py:38-100`), and a checkpoint stamps that level as `level_name`
+   (`training/checkpoint_utils.py:84,418`);
+2. a world roster, a small JSON file naming the run's logical worlds
+   (`config/world_roster.py:49-64`, passed as `--world-roster` in `scripts/run_demo.py:56-61`).
+   q58 rules that the training roster may instead be derived as `w0..wN-1` from the world count,
+   shown by `inspect` and kept in the run. *Not built yet: main 00f971ec still requires the
+   separate `--world-roster` JSON file (`scripts/run_demo.py:56-61`), against q58; the file is to be
+   dropped and the roster derived in the run.*
+3. command-line limits: `--episodes`, a step budget, `--rewind-to-sequence`
+   (`demo/runner.py:250-300`);
+4. the output directories (checkpoints, metrics database, event files, recordings).
+
+Everything about the world, the brain, the learner and the run envelope (seed, world count,
+episode count, checkpoint interval, recording) comes from the artifact. After compile, nothing
+in the runtime reads a pack file. This is what makes two runs comparable: two runs with the same
+artifact hashes, roster and seed are the same experiment.
+
+**What the runtime does not decide.** It never invents a default for an authored value. Where a
+declaration is missing the compiler refuses before the runtime starts. The runtime's own
+constants are limited to logging cadence (`HEARTBEAT_INTERVAL`, `SUMMARY_INTERVAL`,
+`demo/runner.py:247-248`) and one unused constant (section 12).
+
+> **Open question for John:** which settings tier does each runtime family belong to? A first
+> guess: `run.identity` (seed, worlds, episodes) and `learner.yaml` are user-level settings;
+> `run.envelope` (checkpoint interval, recording), the world roster, step budgets and rewind are
+> operator config; nothing in the runtime is a define. The world roster is the odd one: it is
+> required, lives outside the pack, and must match `run.identity.worlds`
+> (`demo/runner.py:295-296`), so the world count is stated twice.
+
+> **John's ruling (12 Dec 2026, RUNTIME.md §14 q1):** The world roster is kept in the run (`run.identity.worlds`), not in a separate file, so the world count is stated once.
+> *Not built yet: at 00f971ec the separate `--world-roster` file is still required (q58, above).*
+
+---
+
+## 3. The S1 model and what it means for every structure
+
+**The ruling.** On 2026-10-25 John ruled that a batch is N independent single-agent worlds
+("S1"; recorded in `docs/remediation/STATUS.md` §3, which #125 deleted; at 00f971ec the rule is
+`CONTRIBUTING.md:120-123`, "Worlds are independent"). `run.identity.worlds` sets N. Each world holds exactly
+one agent, and world *i*'s agent is row *i* of every agent-scoped tensor.
+
+**Why it was ruled that way.** Running N copies of one world in lockstep on one device is how the
+runtime gets throughput, and the ruling makes each copy an independent sample. It also makes
+isolation checkable: the S1 check is a **world-0 differential**. Two runs that differ only in
+world 0's actions must leave worlds 1 to N-1 bitwise identical. The remediation re-review ran it
+over every compilable level (`STATUS.md` §5, "world isolation ... RNG never diverged"). The probe
+scripts lived under `docs/remediation/rereview-2026-10-31/verify_R4/probes/`, deleted with the rest
+of `docs/remediation/` in #125; it is not a standing test in `tests/` *(inferred from grep; the
+integration tests check world isolation for items and effects, for example
+`test_item_spawn_effect_world_isolation.py`)*.
+
+**What S1 shapes.** Every structure below is sized and keyed by world:
+
+| Structure | Shape under S1 | Evidence |
+| --- | --- | --- |
+| Agent-scoped variables (meters included) | one row per world | `vfs_registry.agent_state()` indexed by lane, `population/vectorized.py:1941` |
+| `global` variables | one value per world, `[num_worlds]` | `environment/vectorized_env.py:826-833` |
+| Agent position and velocity | `[N, position_dim]`, substrate state, not a registry variable | `environment/vectorized_env.py:578-589` |
+| Affordance positions | `[N, slots, position_dim]` | `environment/vectorized_env.py:537-539` |
+| Item arena | flat, row = world × capacity + slot | `items/manager.py:229-231` |
+| Active effects | keyed by world, agent row or item row | `effects/manager.py:158-164` |
+| Action, legality mask, reward, done | `[N]` / `[N, A]` | `environment/vectorized_env.py:1351-1378` |
+| Q-network, optimizer, replay | one each, shared by every world | `population/vectorized.py:399-470` |
+| Epsilon | one global value | `config/exploration_policy.py:799-800` |
+| Curiosity predictor | one shared, or one per world (`intrinsic.scope`) | `config/exploration_policy.py:100-109` |
+
+**Identity, not position, keys randomness.** Each world has a string ID from the roster and an
+episode sequence number. Every random stream is a pure function of (training seed, world ID,
+episode sequence, site): VFS draws and spawn placement (`vfs/random_draws.py:1-13`,
+`environment/vectorized_env.py:1908-1932`), action-selection noise
+(`exploration/action_selection.py:17-24`), and the effect and item generators
+(`effects/manager.py:333-344`, `items/manager.py:201-211`). So no world's draws depend on lane
+order, batch size or another world's liveness, which is what the world-0 differential needs.
+(STATUS §7.4 said the effect and item generators and spawn positions draw from the global
+stream; on 07b865072 they were already identity-keyed. STATUS.md was deleted in #125. At 00f971ec
+the command streams live in `effects/streams.py:28-56`, keyed by run seed, episode sequence and
+world ID, and the item streams in `items/manager.py:206-214`.)
+
+The code names S1 at about 70 places (`grep -rn S1 src/townlet`; 77 lines at 00f971ec), mostly in
+`effects/` and the rules and variable configs. Section 13 lists what has to change to lift it.
+
+---
+
+## 4. Process map
+
+```
+DemoRunner (demo/runner.py)            owns the loop, sinks, checkpoints, the boundary authority
+  ├─ VectorizedHamletEnv (environment/) N worlds: registry, positions, affordances,
+  │    ├─ ActionExecutor, AffordanceEngine    action executor, effects, items, terminals,
+  │    ├─ EffectManager (effects/)            reward program, token encoder
+  │    ├─ ItemManager (items/)
+  │    └─ RewardCalculator, TerminalProgram (compiled)
+  ├─ VectorizedPopulation (population/) one brain: online/target net, optimizer, replay,
+  │                                     DQNLearner, ClockLedger, lane outcomes
+  ├─ ExplorationRuntime (config/exploration_policy.py) epsilon selector + CuriosityBank
+  │    └─ CuriosityBank (exploration/scoped_curiosity.py) shared or per-world providers
+  ├─ StaticCurriculum (curriculum/)     the completion clock
+  └─ sinks: metrics DB (demo/database.py), TensorBoard (training/tensorboard_logger.py),
+            event files, EpisodeRecorder (recording/)
+```
+
+The runner binds every owner to the environment's boundary authority at start
+(`demo/runner.py:1566-1580`). That binding is what lets a later restore check that every piece
+of state it installs belongs to the run it is restoring.
+
+---
+
+## 5. One tick, end to end
+
+A tick is one call of `VectorizedPopulation.step_population` (`population/vectorized.py:2080`),
+which calls `VectorizedHamletEnv.step` (`environment/vectorized_env.py:1351`). Every world steps
+in lockstep. A world whose agent is done is frozen: it still occupies its row, but nothing writes
+to it.
+
+**Selection (population).**
+
+1. Read `active_on_entry = ~dones` (`population/vectorized.py:2164`).
+2. Forward the online network for the live rows (`_rollout_q`, `population/vectorized.py:1823`).
+3. Read the legality masks: each action's `when` predicate and each affordance's
+   `available_when`, evaluated per world (`environment/vectorized_env.py:725-769`, mask built
+   by `action_mask_builder.py`).
+4. Select epsilon-greedily among legal actions with per-world selection draws
+   (`population/vectorized.py:1847-1876`, `exploration/action_selection.py:27-83`). A live world
+   with no legal action is an error (`NoLegalActionError`), not a silent no-op.
+
+**Physics (environment, `_advance_physics`, `environment/vectorized_env.py:1464-1604`).**
+
+5. Suppress illegal custom-action writes, snapshot affordance availability, and evaluate the
+   potential Φ(s) if the drive declares one (`:1470-1478`).
+6. Run the action phases in order, with the engine's two steps at their phases
+   (`_run_action_phases`, `:1730-1758`): `before_movement` rules and writes; **movement** and its
+   meter costs (`action_executor.py:54-110`); `after_movement`; **interaction** resolution,
+   instant and multi-tick, with costs and affordance effects
+   (`affordance_engine.py:123-191,214`); then the remaining action phases. Each run of phases
+   commits its writes through the registry's engine write check (`:1804-1814`).
+   *Landed since (#121, 00f971ec):* the engine charges no cost of its own. A movement or
+   INTERACT cost is an authored rule (`phase: after_movement` with `acted_movement()`, or a
+   condition on `acted("INTERACT")`, as in `configs/default_curriculum/rules.yaml`), and an
+   affordance's price is a `requires` conjunct plus a leading command in its list
+   (`config/affordances_v2_config.py:36-40`; `affordance_engine.py:124-161` runs only the
+   affordance's command lists). The phases run at `vectorized_env.py:1744-1774`.
+7. `tick` phase: passive depletion. `after_tick`: threshold cascades (`:1494-1498`).
+   *Landed since (#121, 00f971ec):* both phases hold only authored rules; depletion, recovery and
+   cascades are transition rules the pack writes, not engine steps (`vectorized_env.py:1479-1482,
+   1781-1788`; the deleted `bars` family is refused with that advice, `universe/declarations.py:23-28`).
+8. Effects tick: scheduled commands, then each active effect's `on_tick`, under the live mask
+   (`:1500-1513`, `effects/manager.py:608-660`).
+9. `after_effects`, then `clamp_and_validate`, where every bounded variable is clamped to its
+   declared bounds (`:1515-1521`; phases in `vfs/transition_graph.py:25-37`).
+10. The clock advances to k+1 and is published as the registry's `tick` (`:1523-1525`).
+11. Expression variables are evaluated over the committed state (`:1527-1531`).
+12. **Terminals.** The compiled terminal program picks at most one winner per world; lethal meter
+    bounds are lowered into it as failure terminals at compile
+    (`universe/compilers/terminals.py:41,123-128`). A world with a winner becomes done
+    (`:1533-1537`). *Landed since (#121, 00f971ec):* nothing is lowered; a lethal bound is an
+    authored failure terminal like any other (for example
+    `configs/simple/levels/L0_simple/terminals.yaml`), and the program runs at
+    `vectorized_env.py:1548-1552`.
+13. Step counts advance for live worlds; items age and respawn (`:1539-1548`).
+14. **Reward.** The compiled reward program is evaluated over the successor, after terminal
+    winners are known; the curiosity provider's novelty enters as the intrinsic term
+    (`:1550-1558`, `environment/reward_calculator.py:79-116`). Rewards of worlds that were not live are zero.
+15. Agent-scoped scheduled effects of newly done worlds are cancelled; the hour flips; the
+    observation is encoded; successor masks are built, and a live world with no legal successor
+    action is refused (`:1560-1580`).
+
+**Admission (population).**
+
+16. The population checks that the environment returned exactly the transition it was handed
+    (`population/vectorized.py:2220-2251`). This check is custody, section 8.
+17. Live rows go to replay: flat rows with their successor legality mask, or appended to each
+    world's open episode for recurrent brains (`:2286-2307`).
+18. Curiosity admits the transition and services its predictor
+    (`exploration.admit_and_service`, `:2309`).
+19. The clock ledger advances; if `total_steps % train_frequency == 0` the learner runs
+    (`:2335-2341`).
+20. Worlds that became terminal are finalised as `authored_terminal` lane completions
+    (`:2353-2358`).
+
+The episode step cap is **not** a terminal. A world that reaches the cap is cut by the runner
+(section 6), so its last transition bootstraps from its successor instead of being stored as a
+death (`vectorized_env.py:1550-1552`).
+
+---
+
+## 6. One batch episode and lane outcomes
+
+A **batch episode** is one reset of all N worlds followed by ticks until every world is done or
+the curriculum's `episode.time_limit` is reached (`demo/runner.py:1670-1990`).
+
+1. **Reserve.** The environment issues a reservation: the world IDs in lane order and each
+   world's next episode sequence (`demo/runner.py:1696`, `vectorized_env.py:2132`).
+2. **Begin and reset.** The population binds those identities, begins the batch with its
+   planned horizon, and resets every world; curiosity begins its episode; the environment
+   activates (`demo/runner.py:1696-1708`). The runner starts every declared lane; the API can
+   retire worlds (`retired_world_ids`) but the runner passes none.
+3. **Tick** until all worlds are done or the cap is reached (`demo/runner.py:1749-1910`). A world
+   that ends early stays frozen until the batch ends. Its row costs compute but writes nothing.
+4. **Cut the survivors.** Each world still live at the end is flushed with an explicit reason:
+   `cap`, or `budget` if a step budget ran out (`demo/runner.py:1929-1955`).
+5. **Commit.** The population publishes one `LaneOutcome` per world and commits the batch once:
+   the clock ledger's `completed_batch_episodes` advances, epsilon decays, and curiosity and the
+   curriculum record the outcomes (`population/vectorized.py:1648-1697`, `demo/runner.py:671-860`).
+6. **Judge the declared horizon.** When the run reaches `run.identity.episodes`, it fails if no
+   optimizer update ever ran, naming the declarations that prevented one
+   (`demo/runner.py:837-853`, `population/vectorized.py:873`).
+7. **Publish** to the sinks, then checkpoint if the interval is due (`demo/runner.py:2146-2150`).
+
+**Lane outcomes.** A `LaneOutcome` (`training/episode.py:72-110`) carries the batch index, world
+ID and episode sequence, planned horizon, reward totals by component, policy entropy and an
+`EpisodeCompletion`: the reason, the count of live transitions (named `survival_time`), the final
+observation and state, and, for `authored_terminal`, the terminal's ID and declared outcome
+(`success` or `failure`). The reasons are `authored_terminal`, `cap`, `budget`, `shutdown`,
+`checkpoint` and, for an unsuccessful run, `failure` (`training/episode.py:16-21`). `budget`,
+`shutdown` and `checkpoint` are external cuts and no learning statistic reads them.
+
+**A stop mid-episode discards the episode.** A shutdown or a failed tick abandons the open batch;
+nothing of it reaches the learner, curriculum or sinks, and resume replays it from the last
+checkpoint (`demo/runner.py:1912-1922`).
+
+The field name `survival_time` and the clock that reads it are the runtime's remaining built-in
+notion of survival (section 7).
+
+---
+
+## 7. Learner cadence and the completion clock
+
+**One clock per unit.** `ClockLedger` (`training/clock_ledger.py:13-53`) is an immutable reading
+replaced only by the population. Each schedule reads exactly one of its fields:
+
+| Ledger field | Advanced by | Read by |
+| --- | --- | --- |
+| `vector_ticks` | every tick | `learner.update.train_frequency` (`population/vectorized.py:2340`) |
+| `eligible_transitions` | live rows per tick | conservation checks; step budget (runner) |
+| `optimizer_updates` | each successful Q update | target sync (`dqn_learner.py:125-129`), LR scheduler, horizon verdict |
+| `completed_batch_episodes` | each committed batch | epsilon decay (`config/exploration_policy.py:799-800`), PER beta (`population/vectorized.py:741-749`), checkpoint interval |
+| `predictor_*` | curiosity receipts | curiosity service accounting |
+
+`validate_settled` checks the units against each other, for example that admitted predictor rows
+never exceed eligible transitions (`clock_ledger.py:33-42`).
+
+**The learner.** `DQNLearner` (`training/dqn_learner.py:77-280`) does vanilla or Double DQN with
+targets computed from the recorded successor legality mask, never the current environment's
+masks (`training/q_targets.py:17-80`). It is driven only by its replay batch and has no world or
+population clock of its own. Learning waits until replay is ready: enough retained transitions
+and enough sampleable units for the declared kind (`population/vectorized.py:763-781`). BAC.md
+§2.5 has the update in detail.
+
+**Replay kinds.** `uniform` and `prioritized` hold flat transitions; `sequential_uniform` and
+`sequential_prioritized` hold whole episodes for recurrent brains
+(`config/learner_config.py:135-183`, `population/vectorized.py:457-470`). Every world writes to
+the one buffer, so replay mixes worlds by design.
+
+**The completion clock.** The curriculum is a clock, not a stage machine. `StaticCurriculum`
+records each counted lane completion's live-transition count and keeps stage 0 forever
+(`curriculum/static.py:9-24`); the factory builds nothing else (`curriculum/factory.py:6-8`). It
+counts `survival_time / planned_horizon` as each lane's completed fraction
+(`curriculum/completion.py:171-177`). `transition_events` is only ever reset to `[]`
+(`curriculum/completion.py:48,80,294,405`), so the runner's curriculum-transition logging
+(`demo/runner.py:1992-2000`) can never fire.
+
+**Curiosity annealing.** `adaptive_rnd` lowers its intrinsic weight when the variance of recent
+survival times falls below a threshold and their mean exceeds a minimum
+(`exploration/adaptive_intrinsic.py:211-244`), fed from each lane's `survival_time`
+(`exploration/scoped_curiosity.py:996`).
+
+So the runtime still judges progress by how long a world lasted. The declared terminal outcome is
+carried on every lane outcome and stored in the metrics database and recordings, and TensorBoard
+plots it (`training/tensorboard_logger.py:327-330`), but no learning schedule reads it.
+
+> **Open question for John:** should the completion clock and curiosity annealing read a declared
+> measure instead of survival time? On "a 0-dimensional stratum with one single meter called
+> zyjkl" there is nothing to survive; a run is only "what are you measuring and what are you
+> calling done". Survival time is a sensible measure for the shipped survival world and a
+> meaningless one elsewhere.
+>
+> **Proposal (not decided):** the level declares which measure the completion clock and any
+> annealing read (from `EXPERIMENTS.md`'s measures, for example "fraction of lanes ending in a
+> `success` terminal" or a reduction over a variable), with no fallback. `survival_time` is
+> renamed `live_transitions` everywhere it is stored.
+
+> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q19):** The completion clock and curiosity annealing read a declared measure, not survival time.
+> *Not built yet: at 00f971ec there is no measures family, the clock still counts
+> `survival_time / planned_horizon` (`curriculum/completion.py:177`) and `adaptive_rnd` still
+> anneals on survival (`exploration/adaptive_intrinsic.py:211-225`).*
+
+**The learning check.** *Landed since (#125, 00f971ec):* `scripts/learning_check/` trains each
+of three levels on CPU (three seeds, 500,000 world steps per run) and evaluates the policy
+against a uniform-random and a wait-only policy, under a frozen protocol
+(`scripts/learning_check/PROTOCOL.md`). `L0_0_minimal` beats both; `L0_5_dual_resource` and
+`L1_full_observability` only tie the wait-only policy, choosing WAIT for 98-99% of actions; the
+Low Energy Delirium contrast is untested, not refuted (README.md:43-56 and :380 at 00f971ec). Its
+evaluation goes through the stock evaluator, so it is scored on the training roster and on
+extrinsic return: it is neither held out (q56, §10) nor read through a declared measure (q19).
+
+> **Open question for John:** is the curriculum meant to be static? Today "curriculum" means a
+> completion clock plus the level's `time_limit` and observability settings. If staged progression
+> is not coming back, the `stage` fields, `transition_events`, the runner's transition logging and
+> the recording CLI's `--stage` option are dead surface. If it is, its advance rule should read the
+> declared measure above, not survival.
+
+> **Answered (12 Dec 2026, CHANGES.md q19 and q45):** staged progression is intended, as Curriculum as Code (CAC.md, the sixth pillar), which supersedes today's static completion clock; its advance reads a declared measure, not survival time.
+
+---
+
+## 8. Custody and resume
+
+### 8.1 What is promised
+
+README promises that a run stopped by Ctrl+C or killed outright resumes to the same results as an
+uninterrupted run (tested on CPU for each brain family), and that the same seed on the same device
+gives a bit-identical observation and reward trace; CPU and CUDA are not claimed equal (README,
+"Checkpoints and exact resume" and "Determinism"). Exactness is what lets two runs be compared
+tick by tick, and it is what made the refactors since October checkable: #120 reports 69 levels
+tracing bitwise equal before and after.
+
+### 8.2 Checkpoints are taken only at batch-episode boundaries
+
+A checkpoint is one of two kinds, `INITIAL` or `COMPLETED` (`training/load_modes.py:56-80`). It is
+written after a batch commits, when `completed_batch_episodes` is a multiple of
+`run.envelope.checkpoint_interval`, and at the declared horizon (`demo/runner.py:143-145,2146-2150`).
+Because no checkpoint is ever taken mid-episode, mid-episode state (open effects, item timers,
+recurrent hidden state, curiosity's pending rows) never needs saving; resume restarts the next
+batch from a clean boundary. A checkpoint holds the network, optimizer and scheduler, replay,
+clock ledger, curiosity bank, curriculum state, `persistent`-lifetime variables
+(`config/variables_config.py:34`, `vfs/registry.py:795`), the world boundary (each world's next
+episode sequence) and the process RNG state (`training/native_rng.py`).
+
+### 8.3 The checkpoint is the authority
+
+The latest verified checkpoint decides where the run is. On start the runner selects it under the
+run's writer locks, checks it against the metrics database's recorded frontier, then truncates
+every sink (metrics rows, recordings, event files, staging) back to that checkpoint before writing
+anything new (`demo/runner.py:400-535`). The database can detect a missing publication but cannot
+override a newer verified file. `--rewind-to-sequence` selects an older verified checkpoint and
+removes everything newer (`demo/runner.py:416-421`, `training/checkpoint_utils.py:1183-1225`).
+
+### 8.4 Restore and its refusals
+
+Restore prepares every component before it installs any of them, and installs them under one
+restore attempt bound to the boundary authority (`demo/runner.py:171-241`). A checkpoint is
+refused, before any sink changes, when:
+
+- its SHA-256 sidecar does not match (`training/checkpoint_utils.py:912-950`);
+- the compiled identity or a resume-gating hash family differs (`assert_checkpoint_identity`,
+  `training/checkpoint_utils.py:598`);
+- the curiosity scope changed (`demo/runner.py:1034-1038`);
+- the world execution identity (resume hash, roster membership, seed) differs
+  (`config/world_roster.py:75-77`, `demo/runner.py:189-190`);
+- the device profile differs (`demo/runner.py:420,430`);
+- it holds more completed transitions than the run's step budget allows (`demo/runner.py:1053-1058`);
+- any nested value fails its exact schema check (`population/vectorized.py:2836-3110`).
+
+### 8.5 RNG custody
+
+Several owners draw from process-global RNG (torch CPU and CUDA, Python `random`, NumPy): curiosity
+providers' initialisation and training, replay sampling, CUDA admission. RNG custody
+(`exploration/rng_custody.py`) is one process-wide admission domain: each participant enrols, runs
+its draws inside an admitted operation, and can capture and restore its own generator state
+without disturbing anyone else's. A restore is prepared first, producing a token, and installed
+later. Curiosity banks hold per-world generator state when `scope: per_world`
+(`exploration/world_curiosity_state.py:550`); parent custody (`exploration/parent_custody.py`,
+`environment/parent_custody.py`) limits which owner may call which during a restore.
+
+**The #120 fix.** Before #120 a prepared restore token went stale whenever any participant in the
+process joined, left, was garbage-collected or enrolled a device, so an unrelated garbage
+collection between prepare and install could refuse a valid restore. Now the token records its own
+participant's membership and goes stale only when that membership or its device set changes
+(`exploration/rng_custody.py:369-375,1216-1231`). The deliberate refusals were kept, each with a
+test (commit `2002cf304`, "RNG custody").
+
+### 8.6 What custody costs
+
+Counting only modules whose job is custody, restore or checkpoint validation:
+
+- about 5,700 lines across `rng_custody.py`, `curiosity_checkpoint.py`, both `parent_custody.py`
+  files, `restore_attempt.py`, `native_rng.py`, `checkpoint_utils.py`, `load_modes.py`,
+  `sink_truncation.py` and `run_lock.py`;
+- about 1,200 lines of `population/vectorized.py` (checkpoint capture, validation and restore,
+  `:2428-3650`);
+- about 1,250 lines of `environment/vectorized_env.py` (world identity, receipts, participation and
+  episode custody, `:107-345,1940-2948`).
+
+That is roughly 8,000 of the package's 77,500 lines, before counting the custody share of
+`world_curiosity_state.py`, `scoped_curiosity.py`, `replay_contract.py` and
+`config/exploration_policy.py`, which mix it with real work. Most of the step-time validation in
+section 5 (step 16, the `_participation_*` checks) is custody too.
+
+> **Open question for John:** is bitwise-exact resume a fixed requirement? It buys the strongest
+> regression check the project has and exact run comparison. It costs about a tenth of the code,
+> and every new stateful component (several brains, an evolution step, a new replay kind) must
+> join it before it can ship. A cheaper contract would be "resume continues from the checkpoint's
+> learned state with fresh randomness", keeping exact same-seed determinism for uninterrupted
+> runs only.
+
+> **John's ruling (11 Dec 2026, after the Gemini review triage; revised 13 Dec, next block:
+> live custody stays):** re-seeding at episode boundaries is fine. Resume no longer restores live generator state: at each batch-episode
+> boundary every random stream is re-seeded deterministically from the run seed and that
+> boundary's counters (for world streams, the world id and its next episode sequence, as §3
+> already keys them). Same-seed determinism for an uninterrupted run stays. This retires the
+> capture-and-restore half of RNG custody (§8.5) and the prepared-token machinery, so new stateful
+> components (agents per world, several brains, evolution) need no custody work to join.
+> README's "Checkpoints and exact resume" will need rewording when this lands.
+
+> **John's ruling (13 Dec 2026, revising q34):** live mid-episode RNG custody **stays**, because
+> it works and is tested. The 11 Dec ruling above meant that re-seeding is a nice to have behind
+> other priorities, not a wish to remove working code. So capture-and-restore of live generator
+> state (§8.5) is kept alongside episode-boundary re-seeding of the per-world streams, README's
+> "exact resume" promise stands, and nothing is to be removed. What is built at 00f971ec matches
+> this: command streams re-derive from the run seed, world ID and episode sequence at every
+> episode boundary (`effects/streams.py:28-56`), item streams the same way
+> (`items/manager.py:206-214`), and each checkpoint still captures live Python, Torch and CUDA
+> state (`training/native_rng.py:158-168`, `demo/runner.py:943`). New stateful components (agents
+> per world, several brains, evolution) still have to join custody before they ship (§13.5).
+
+> **Proposal (not decided):** re-seed at every boundary in uninterrupted runs too, not only on
+> resume, and key learner-side streams (replay sampling, curiosity initialisation) by the run seed
+> and the completed batch-episode count. Then a resumed run still matches an uninterrupted one,
+> so the exact-resume promise in §8.1 can be kept at a fraction of today's cost. CUDA
+> nondeterminism is unaffected either way.
+
+---
+
+## 9. Telemetry, metrics and recording
+
+**Per-batch telemetry (#120).** Every operation training performs accumulates on the device during
+the batch, with no host syncs, RNG draws or mode changes, and is read once at publication
+(`training/telemetry.py:1-12`). The families are Learner, Brain, Replay, Drive (each authored
+term's sum and fire rate), Curiosity and policy entropy (`population/vectorized.py:783-871`,
+`demo/runner.py:1785-1792`). TensorBoard is the sink; the tag table is in
+`docs/manual/TENSORBOARD_INTEGRATION.md`.
+
+**Metrics database.** A SQLite database per run (`demo/database.py`) holds one row per lane
+outcome, including completion reason, terminal ID and outcome, and the checkpoint frontier used by
+resume.
+
+**Recording.** When `run.envelope.recording` is enabled, one declared lane is recorded on episodes
+selected by the `periodic` criterion, the only one the recorder executes (`config/run_config.py:17-46`,
+`recording/recorder.py:279-282`). Frames carry state, action, reward components, Q-values, masks
+and, for temporal levels, the hour (`demo/runner.py:1885-1905`). Recordings are written through a
+bounded background drain and indexed in the metrics database. `python -m townlet.recording` exports
+video, 2-D grids only (`recording/video_renderer.py`, README).
+
+---
+
+## 10. Evaluation and serving
+
+**Evaluator.** `scripts/evaluate_policy.py` loads one published checkpoint in `inference` mode
+(`demo/policy_evaluation.py:107`) and plays the level's declared evaluation protocol: policy mode
+`greedy_eval` or `mc_dropout`, curiosity initialisation `fresh` or `source_snapshot`, curiosity
+update policy (`config/evaluation_config.py:17-20`). Under S1 each world is an independent sample,
+so it reports per-world survival, end reason and reward by drive term, and summarises across worlds.
+It states that it makes no learning-quality claim (`demo/policy_evaluation.py:1-17,37`).
+
+**Two comparability gaps (triage of the Gemini review, 11 Dec 2026).** The evaluator takes its worlds from the checkpoint's saved
+roster (`demo/policy_evaluation.py:108`), so two runs that differ only in `run.identity.worlds`
+are evaluated on different numbers of samples and different identity-keyed worlds, even with the
+same `evaluation.yaml`. And each record carries `survival_steps` and an `end_reason` of
+`max_steps` or `done` (`policy_evaluation.py:89-90`), with no terminal id or outcome, so a win and
+a death at the same tick read the same. Training telemetry has a related gap: `Episode/Success`
+is written only when a terminal fires (`training/tensorboard_logger.py:324-331`), so episodes cut
+off by the cap are left out of the success curve rather than counted as 0.
+
+> **John's ruling (11 Dec 2026):** both evaluator fixes land before step B (AGENTS.md §5).
+> *Not built yet: at 00f971ec a record still carries only `survival_steps` and an `end_reason` of
+> `max_steps` or `done` (`demo/policy_evaluation.py:90-91`).*
+
+> **John's ruling (12 Dec 2026, accepting the proposal of 11 Dec):** evaluation uses a **held-out world set declared
+> once per experiment** (in `evaluation.yaml`, or the cohort declaration of a comparison,
+> EXPERIMENTS.md §4): its own world ids, disjoint from the training roster, and a fixed count.
+> Every run in a comparison is scored on that same set, so results no longer depend on how many
+> worlds a run trained on, and no run is scored on worlds it trained on. The training roster
+> stays a run input; whether it may default to `w0..wN-1` from `run.identity.worlds` is a separate,
+> smaller question (§14 Q1).
+> *Not built yet: evaluation is not held out today. At 00f971ec the evaluator rebuilds the
+> checkpoint's training roster and serves its worlds (`demo/policy_evaluation.py:108-115`), and
+> `config/evaluation_config.py` declares no world set. The learning check (§7) is scored the same
+> way.*
+
+> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q58):** The training roster may be derived from the world count (`w0..wN-1`), expanded at compile and shown by `inspect`; a value derived visibly from a declared one is not a hidden default.
+> *Not built yet: main 00f971ec requires a separate `--world-roster` JSON file
+> (`scripts/run_demo.py:56-61`), against q58; the roster is to be derived in the run and the file
+> dropped.*
+
+**Live viewer.** The unified server runs training in a thread and the viewer in a spawned child
+process, so building the viewer's policy and resetting its worlds never touch the trainer's RNG
+(`demo/inference_worker.py:1-8`, `demo/unified_server.py:1-12`). The child polls for new verified
+checkpoints and swaps the served policy (`demo/live_inference.py:450-475`), and serves a websocket to
+the Vue frontend. It also replays recordings selected by run, lane and episode (#120). The map is
+drawn for 2-D grids and aspatial worlds only (README). *Landed since (#121, 00f971ec):* the
+viewer's critical cue for a meter comes from the pack's optional, observer-only `presentation`
+declaration (`critical_below`/`critical_above`, `config/presentation_config.py:1-16`), which the
+server forwards to the frontend (`demo/live_inference.py:304-312`); it enters no hash and nothing
+the agent sees.
+
+---
+
+## 11. Effects and items at runtime
+
+UAC.md covers how effects and items are declared. At runtime:
+
+- **Effects** live in one world each, in stores keyed by world, agent row, item row or
+  (world, affordance) (`effects/manager.py:158-164`). They tick once per step after cascades and
+  before `after_effects` (section 5, step 8), under the live mask, so a done world's effects write
+  nothing. A spawn over the declared per-scope cap is refused and reported in the step's info
+  (`vectorized_env.py:1593-1597`). An admission cascade that is denied rolls back registry storage,
+  scheduling, items and RNG (`effects/admission.py:1-14`). Each world has its own effect generator,
+  keyed by seed, world and episode (`effects/manager.py:333-344`; at 00f971ec the per-world command
+  streams in `effects/streams.py:28-56`). *Landed since (#125, 00f971ec):* the declared cap,
+  `max_active_effects`, is itself capped at 64 per scope at compile (`CONFIG_LIMIT_EXCEEDED`,
+  `universe/validation/limits.py:27,74-79`), and `for_each: active_effects` is refused at compile (`effects/collections.py:31-34`).
+- **Effect writes and bounds.** STATUS §7.4 records that effect writes to meters were not clamped
+  at commit. Since #119 meters are bounded variables and `clamp_and_validate` runs after the effects
+  tick, so those writes now look clamped *(inferred from the phase order, not run)*.
+- **Items** live in a flat per-world arena (`items/manager.py:229-231`), with pick-up, use and drop
+  as engine actions (`items/action_handlers.py:130-316`), aging and scheduled respawn after the clock
+  advances (`vectorized_env.py:1542-1548`), and per-world generators (`items/manager.py:201-211`).
+- **Writes that bypass the access check.** Movement costs, affordance costs and multi-tick costs
+  write the agent-state tensor directly (`action_executor.py:90-92`, `affordance_engine.py:174-177,258`),
+  and effect admission swaps `registry._storage` (`effects/admission.py:101-109`). These are engine
+  writes, but they do not pass through `authorize_write`, so a variable's `writable_by` does not bind
+  them *(inferred)*. Costs can name only meters (`affordance_engine.py:176`, `_get_meter_idx` at `:361`).
+  *Landed since (#121, 00f971ec):* engine costs are gone, so the first three writes no longer
+  exist: a cost is an authored rule or command and goes through the same write path as any other
+  (§5, step 6), and a price may name any bounded variable (q26). Effect admission still swaps
+  `registry._storage` (`effects/admission.py:101,109` at 00f971ec).
+
+---
+
+## 12. Known gaps and orphaned code
+
+Rechecked on main `07b865072` by grep over `src/` and `scripts/`. "Tests only" means no caller
+outside `tests/`.
+
+**Gone since the read-up (deleted by #120):** the heat map and its database table,
+`agent/token_diagnostics.py` (its diagnostics moved into `QNetwork` and the telemetry).
+
+**No caller at all:**
+- `VectorizedHamletEnv._handle_instant_interactions` (`vectorized_env.py:1870`, `action_executor.py:306`)
+- `ActionBuilder.get_substrate_actions`, `get_custom_actions` (`action_builder.py:64-70`)
+- `EffectManager.get_observable_agent_effects` (`effects/manager.py:531`)
+- `VectorizedHamletEnv.EFFECT_OBS_SLOTS` (`vectorized_env.py:354`; `:347` at 00f971ec), a fixed constant nothing reads
+- `AgentRuntimeRegistry.get_owned_batch`, `get_curriculum_stage(_tensor)`, `get_survival_time(_tensor)`
+  (`population/runtime_registry.py:210-231`); no `src/` caller *(the read-up listed these as tests only)*
+
+**Host syncs in the step path (triage of the Gemini review, 11 Dec 2026):** `action_executor.py:249-251, 259-261, 274-276` call
+`torch.where(...)`, `.item()` and `torch.unique` per tick, and `token_publishers.py:1112-1113`
+calls `torch.nonzero(...)` and `.tolist()`. Each waits for the GPU. They already scale with the
+number of worlds; several agents per world multiplies them, so "no host sync in `step()`" is a
+reasonable acceptance test for the agent arena (§13.1).
+
+**Tests only:**
+- `env._execute_actions` (`vectorized_env.py:1760`) and `ActionExecutor.execute`
+- `AffordanceEngine.get_affordance_action_map`, `get_num_affordances` (`affordance_engine.py:327,340`)
+- the manual physical stepping path: `bind_manual_execution` and `ManualPhysicalSession`
+  (`vectorized_env.py:681-715`, `environment/manual_physical.py`, 288 lines; still without a `src/`
+  caller at 00f971ec, `vectorized_env.py:686`)
+- `VectorizedPopulation.select_greedy_actions`, `update_curriculum_tracker` (`population/vectorized.py:2012,2408`)
+- `DemoRunner.flush_all_agents` (`demo/runner.py:662-669`), so the `checkpoint` completion reason is
+  unreachable in production
+- replay adapters `ReplayBuffer.push`, `PrioritizedReplayBuffer.push` (`prioritized_replay_buffer.py:466`)
+- transfer: `training/transfer.py` and the population's two transfer entry points
+  (`population/vectorized.py:3462,3523`)
+
+**Accepted but inert:** `ExplorationStrategy.update(batch)` and `compute_intrinsic_rewards(obs)` are
+abstract on the base class (`exploration/base.py:52-77`); ICM raises on both (`icm.py:204-208`) and
+the production path uses `admit_and_service` instead.
+
+**Duplicated:** three `NullItemManager` classes (`effects/manager.py:34`, `effects/context.py:26`,
+`environment/null_managers.py`).
+
+**Contradicted:** `population/base.py` describes "Pareto frontier tracking" and "genetic reproduction"
+(lines 1-26); its only abstract method is `step_population`. BAC.md §2.5 says "the ordinary runner has
+not adopted" the bind/begin/commit protocol, but the runner now calls `bind_episode_worlds` and
+`begin_batch_episode` every batch (`demo/runner.py:1697-1698`).
+
+**Gaps that are not dead code:** no staged curriculum (section 7); success read from survival time
+(section 7); no learner reward transform, n-step or soft target (README); no model export; the
+pending token hash move has not landed (`MeterTokenPublisher` still exists,
+`token_publishers.py:486`, and the token spec still carries `lethal_min`/`lethal_max`,
+`universe/dto/token_spec.py:505-506`); multi-tick progress has no token lane *(inferred)*.
+*Landed since (#121, 00f971ec):* the token hash move landed. `MeterTokenPublisher` and the
+`lethal_*` fields are gone (a meter's rows are `variable_element` tokens), and each blocked arena
+cell publishes a `structure` token (`environment/token_publishers.py:528-569`). *Not built yet: that
+is one slot per blocked cell with no cap, landed 12 Dec against q30, which rules one token per
+blocked region with a declared cap; the per-cell form is to be replaced.*
+
+---
+
+## 13. Several agents per world and several brains (target, not built)
+
+`AGENTS.md` defines the agent model: an agent is an instanced variable group with a bound brain and
+an action set, and items and affordances are variable groups without a brain. A brain can be scoped
+to all, half, one or a random set of agents, and the user can nominate pairings explicitly. This
+section says what the runtime must change to run that. None of it is built, and S1 forbids it today.
+
+> **John's ruling (11 Dec 2026):** several agents per world comes first, under the one brain a
+> level already declares; several brains follow (AGENTS.md §5, step B then step A). So the first
+> runtime change is the agent arena and per-agent rows in section 13.1. John's ruling of the
+> same day is that the user picks, per brain, between a **shared** network (one owner: one
+> network, replay, learner and epsilon over every agent row) and a **separate** network per
+> agent; it is a required user-tier setting with no default (AGENTS.md §4.1). Shared is the
+> cheaper runtime path; separate must still be declarable, and it brings the per-owner split of
+> section 13.2 forward into step 1, with one owner per agent instance. (Narrowed by q54: step B
+> ships `per_agent: shared` only, keeps the setting required and refuses `separate` until the
+> next step, so the per-owner split follows step B.) Several brains after that
+> come in John's order: cooperating inside one agent, then competing inside one agent (AGENTS.md
+> §4.1).
+
+### 13.1 What changes, structure by structure (target, not built)
+
+| Structure | Today (S1) | Target |
+| --- | --- | --- |
+| Agent rows | one per world, row = world | an agent arena like the item arena: row = world × agents-per-world + slot, with a world index per row |
+| Position | substrate tensor `[N, d]` | per agent row; ideally a registry variable of the agent group (STRATA.md, VFS.md) |
+| Actions and masks | `[N]`, `[N, A]` | per agent row; each brain's action set may differ |
+| Selection | one network forward for all rows | one forward per brain over the rows bound to it, scattered back into a joint action |
+| Physics | one actor per world | all agents' actions resolved in the same tick; contention (two agents, one affordance, one item) needs a declared rule |
+| Terminals and done | per world | per agent (an agent can finish while its world runs) and per world (the episode ends) |
+| Reward | `[N]` | per agent row; a group term (a filtered reduction such as `sum_over(group, var, where:, empty:)`, q27) evaluated per world and broadcast or credited. *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27, `world/expression/functions.py:1602-1638`); they are to be replaced by filtered `*_over` reductions.* |
+| Replay | one buffer | one per brain, holding only its agents' rows |
+| Learner, optimizer, target net, epsilon | one | one set per brain |
+| Lane outcome | one per world | one per agent per episode, plus one per world for group measures |
+| Isolation check | world-0 differential | world-0 differential still holds between worlds; inside a world agents interact by design, so the check needs a second form (for example, an agent-0 differential with a brain that ignores everyone else) |
+
+### 13.2 Per-brain selection and replay ownership (target, not built)
+
+> **Proposal (not decided):** a **brain binding table** is built once per run (or per episode, see
+> below) from the user's declaration: for each agent row, which brain acts for it. The population
+> becomes a set of brain owners, each with its own network, optimizer, replay, learner, epsilon
+> schedule and clock ledger. A tick gathers each brain's rows, runs its forward and selection,
+> scatters into the joint action, steps the world once, then admits each row's transition to its
+> owner's replay only. Selection draws stay keyed by world ID and episode, plus agent slot, so one
+> brain's liveness cannot move another's draws.
+
+> **Open question for John:** is a random brain set drawn once per run or per episode? Either way it
+> must be seeded from the run seed and recorded in the checkpoint and in every lane outcome, so a
+> resumed or compared run sees the same binding.
+
+> **John's ruling (12 Dec 2026, CHANGES.md q2):** A random brain set is drawn by a required setting with no default, `per_run` or `per_episode`, and both are built. The draw is seeded and recorded either way. Per run is the easier one to compare.
+
+> **Open question for John:** does each brain optimise only its own agents' reward? If two brains
+> compete in one world, the natural answer is yes, which makes the run a multi-agent game rather than
+> one shared objective.
+
+> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q3):** Each agent's reward is computed from its own row; team terms only where declared.
+
+### 13.3 Per-agent and group signals (target, not built)
+
+Today one reward per world trains the one brain, and per-world outcomes are the unit of comparison.
+With several agents there are two different signals:
+
+- the **training signal**: each agent's reward, declared in the drive and evaluated per agent row;
+- the **selection signal**: a group measure, such as John's example "average health of every living
+  agent in the box", which needs a reduction across agents with an authored filter ("living" is a
+  predicate the pack declares, not an engine concept). q27 rules general filtered `*_over`
+  reductions for this. *Not built yet: the unfiltered `sum_agents` family at 00f971ec has no
+  `where:` or `empty:` and is to be replaced.*
+
+> **Proposal (not decided):** keep the two separate. The runtime computes declared group measures at
+> each batch commit from the lane outcomes and the final world state, and publishes them beside the
+> per-agent outcomes. Reward never silently includes a group measure; a pack that wants that writes
+> it into the drive.
+
+### 13.4 The runtime side of evolutionary primitives (target, not built)
+
+`population/base.py` promises Pareto tracking and genetic reproduction. Users never write Python, so
+any evolution must be a declared, built-in step.
+
+> **Proposal (not decided):** the batch commit is the generation boundary, because it is already the
+> only point where all state is settled and checkpointable. After `commit_episode_outcomes`, an
+> optional declared **selection step** reads each brain's fitness (a declared measure from
+> `EXPERIMENTS.md`), ranks brains (tournament or truncation; Pareto ranking when several measures are
+> declared), keeps a declared number of elites, and replaces the rest with copies of survivors whose
+> weights get seeded noise. Replaced brains get fresh optimizers and replay. The step's draws come
+> from their own identity-keyed domain, and its result (ranks, parents, mutation seeds) is written to
+> the checkpoint and the metrics database so a run can be replayed and compared. `EXPERIMENTS.md`
+> holds the authoring side and the candidate minimal operator set.
+
+### 13.5 What it costs (target, not built)
+
+Every per-brain component multiplies the custody surface in section 8: N brains means N networks,
+optimizers, replays, RNG participants and ledger readings to capture, validate and restore. The
+binding table and any selection step add new checkpointed state. This is the practical reason the
+exact-resume question in 8.6 matters now.
+
+Decided 11 Dec 2026: lifting S1 for one brain driving several agents per world (shared parameters,
+one replay) comes first; several brains follow. Step B still grows the custody surface: every
+replay entry, lane outcome and terminal record gains an agent slot, and per-instance presence
+becomes checkpointed state. That is why the exact-resume question in 8.6 now sits on the first
+step, not a later one. Decided 11 Dec 2026: resume re-seeds at episode boundaries (§8.6); revised
+13 Dec 2026: live mid-episode custody stays beside that re-seeding, so step B's new state joins
+custody. Also decided 11 Dec: three things land before step B (q53): the token schema change
+with the agent join key, the evaluator fixes and the learning check (#8). Step B's first cut is
+the shared network only, with separate networks per agent next (AGENTS.md §5).
+
+*Landed since (00f971ec):* the token hash move landed in #121 and the learning check in #125
+(§7). Not built yet: the evaluator fixes (§10; `demo/policy_evaluation.py:91` names no terminal,
+`:109` reads the training roster), and the item join key has a defect in its premise: the `item`
+token's `owner_slot` is the holder's inventory slot (-1 on the ground) while the item's
+`variable_element` rows carry the item's own slot. Ruled 13 Dec (q53a, option a): the item token
+gets its own slot field beside the holder's slot. *(target, not built)*
+
+---
+
+## 14. Open questions for John (collected)
+
+1. **Decided 12 Dec 2026: tier is per field (CHANGES.md q15), and the world roster is kept in the run, not in a separate file (q58; not built yet: 00f971ec still requires `--world-roster`).** Was: Settings tiers for the runtime families (section 2), and whether the world roster file should
+   stay separate from `run.identity.worlds`.
+2. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the completion clock and curiosity annealing read a declared measure, not survival time.** (CHANGES.md q19) Was: Should the completion clock and curiosity annealing read a declared measure instead of survival
+   time (section 7)?
+3. **Answered 12 Dec 2026: no; CAC supersedes it (CHANGES.md q19, q45).** Was: Is the curriculum static by design (section 7)?
+4. **Decided 11 Dec 2026: re-seed at episode boundaries (CHANGES.md q34, section 8.6). Revised 13 Dec 2026: live mid-episode RNG custody stays, alongside episode-boundary re-seeding of the per-world streams; nothing is removed.** Was: Is bitwise-exact resume and RNG custody a fixed requirement, given about 8,000 lines and the cost
+   it puts on every new stateful component (section 8.6)?
+5. **Decided 12 Dec 2026 (John accepted the lean): a random brain set is drawn by a required setting with no default, `per_run` or `per_episode`, and both are built. The draw is seeded and recorded either way. Per run is the easier one to compare.** (CHANGES.md q2) Was: Random brain sets: drawn per run or per episode (section 13.2)?
+6. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): each agent's reward is computed from its own row; team terms only where declared.** (CHANGES.md q3) Was: Does each brain optimise only its own agents' reward (section 13.2)?
+7. ~~Which multi-agent step comes first?~~ Decided 11 Dec 2026: several agents per world, under
+   one brain, then several brains (section 13, AGENTS.md §5).
+
+---
+
+## 15. References
+
+- `src/townlet/demo/runner.py`: the training loop, resume, checkpoint publication.
+- `src/townlet/population/vectorized.py`: rollout, admission, learner cadence, lane outcomes, restore.
+- `src/townlet/environment/vectorized_env.py`: the tick, world identity and episode custody.
+- `src/townlet/training/`: learner, replay, clock ledger, checkpoints, telemetry.
+- `src/townlet/exploration/` and `src/townlet/config/exploration_policy.py`: selection, curiosity, RNG custody.
+- `docs/remediation/STATUS.md` §3 (S1 ruling) and §7.4 (training-loop items), as of 07b865072; deleted in #125. At 00f971ec the S1 rule is `CONTRIBUTING.md:120-123`.
+- `scripts/learning_check/` and its `PROTOCOL.md` (#125): the learning check (section 7).
+- Commit `2002cf304` (#120): telemetry, dead-code removal, the RNG custody fix.
