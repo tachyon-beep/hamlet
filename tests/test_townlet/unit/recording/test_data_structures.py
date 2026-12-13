@@ -425,3 +425,24 @@ def test_recorded_state_bounds_are_one_finite_ordered_pair_or_null_per_lane(boun
         deserialize_metadata(payload)
     payload["state_bounds"] = (None,) + TEST_METER_BOUNDS[1:]
     assert deserialize_metadata(payload).state_bounds[0] is None
+
+
+def test_recording_rejects_grid_float_affordance_position_matching_metadata():
+    from tests.test_townlet.utils.builders import make_test_recording_payload
+    from townlet.recording.data_structures import validate_recording_episode
+
+    payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")
+    validate_recording_episode(payload, expected_episode_id=7)
+    payload["affordances"] = {"Bed": [2.0, 3.0]}
+    with pytest.raises(ValueError, match="grid coordinates must be int values"):
+        validate_recording_episode(payload, expected_episode_id=7)
+
+
+def test_recording_rejects_continuous_int_affordance_position_matching_metadata():
+    from townlet.recording.data_structures import validate_recording_episode
+
+    payload = _continuous_payload(step=[0.0, 0.0], bed=[0.0, 1.0])
+    validate_recording_episode(payload, expected_episode_id=7)
+    payload["affordances"] = {"Bed": [0, 1]}
+    with pytest.raises(ValueError, match="continuous coordinates must be float values"):
+        validate_recording_episode(payload, expected_episode_id=7)
