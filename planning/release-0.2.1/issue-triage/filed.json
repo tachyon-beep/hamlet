@@ -1,0 +1,457 @@
+{
+ "0": {
+  "action": "create",
+  "issue": 126,
+  "title": "Require explicit behavior fields in item declarations",
+  "src": [
+   "OI-01",
+   "OI-13"
+  ]
+ },
+ "1": {
+  "action": "create",
+  "issue": 127,
+  "title": "Document the supported ranks for each substrate",
+  "src": [
+   "OI-02"
+  ]
+ },
+ "2": {
+  "action": "update",
+  "issue": 95,
+  "src": [
+   "OI-03"
+  ]
+ },
+ "4": {
+  "action": "create",
+  "issue": 128,
+  "title": "Declare clipping and running reward scaling on the learner",
+  "src": [
+   "OI-05"
+  ]
+ },
+ "5": {
+  "action": "update",
+  "issue": 102,
+  "src": [
+   "OI-06",
+   "OI-44"
+  ]
+ },
+ "6": {
+  "action": "update",
+  "issue": 110,
+  "src": [
+   "OI-07"
+  ]
+ },
+ "7": {
+  "action": "update",
+  "issue": 108,
+  "src": [
+   "OI-08"
+  ]
+ },
+ "8": {
+  "action": "create",
+  "issue": 129,
+  "title": "Support shared spatial expressions in levels with different affordances",
+  "src": [
+   "OI-09"
+  ]
+ },
+ "11": {
+  "action": "create",
+  "issue": 130,
+  "title": "Add effect capacity to the configuration field reference",
+  "src": [
+   "OI-12"
+  ]
+ },
+ "13": {
+  "action": "create",
+  "issue": 131,
+  "title": "Replace blanket linter exceptions in effects code with specific entries",
+  "src": [
+   "OI-13"
+  ]
+ },
+ "14": {
+  "action": "create",
+  "issue": 132,
+  "title": "Replace blanket linter exceptions in compiler code with specific entries",
+  "src": [
+   "OI-13"
+  ]
+ },
+ "15": {
+  "action": "create",
+  "issue": 133,
+  "title": "Remove stale entries and comments from the no-defaults whitelist",
+  "src": [
+   "OI-13"
+  ]
+ },
+ "16": {
+  "action": "create",
+  "issue": 134,
+  "title": "Require explicit adaptive curiosity settings at construction",
+  "src": [
+   "OI-13",
+   "OI-64"
+  ]
+ },
+ "17": {
+  "action": "create",
+  "issue": 135,
+  "title": "Expose authored item identity in item observations",
+  "src": [
+   "OI-14"
+  ]
+ },
+ "18": {
+  "action": "create",
+  "issue": 136,
+  "title": "Make multi-tick interaction progress available to authored expressions",
+  "src": [
+   "OI-15"
+  ]
+ },
+ "19": {
+  "action": "create",
+  "issue": 137,
+  "title": "Define overlap behavior for random item placement",
+  "src": [
+   "OI-16"
+  ]
+ },
+ "20": {
+  "action": "create",
+  "issue": 138,
+  "title": "Remove unused legacy action-label lookup helpers",
+  "src": [
+   "OI-17"
+  ]
+ },
+ "21": {
+  "action": "create",
+  "issue": 139,
+  "title": "Give the gradient-noise expression one public name",
+  "src": [
+   "OI-18"
+  ]
+ },
+ "22": {
+  "action": "create",
+  "issue": 140,
+  "title": "Remove the silent skip for unknown compiled item types",
+  "src": [
+   "OI-19"
+  ]
+ },
+ "23": {
+  "action": "create",
+  "issue": 141,
+  "title": "Require an explicit generator for prioritized replay sampling",
+  "src": [
+   "OI-20"
+  ]
+ },
+ "25": {
+  "action": "create",
+  "issue": 142,
+  "title": "Infer vector widths through expression calls",
+  "src": [
+   "OI-21"
+  ]
+ },
+ "26": {
+  "action": "create",
+  "issue": 143,
+  "title": "Track format-relevant dependency versions in compiler cache provenance",
+  "src": [
+   "OI-22"
+  ]
+ },
+ "27": {
+  "action": "create",
+  "issue": 144,
+  "title": "Allow authored predicates to test whether a reference is null",
+  "src": [
+   "OI-23"
+  ]
+ },
+ "28": {
+  "action": "create",
+  "issue": 145,
+  "title": "Provide a typed self reference in agent variable expressions",
+  "src": [
+   "OI-23"
+  ]
+ },
+ "29": {
+  "action": "create",
+  "issue": 146,
+  "title": "Freeze expression variables after their world finishes",
+  "src": [
+   "OI-24"
+  ]
+ },
+ "33": {
+  "action": "create",
+  "issue": 147,
+  "title": "Make semantic type meaningful on hidden variables",
+  "src": [
+   "OI-28"
+  ]
+ },
+ "34": {
+  "action": "create",
+  "issue": 148,
+  "title": "Reuse entity visibility masks across token publishers",
+  "src": [
+   "OI-29"
+  ]
+ },
+ "35": {
+  "action": "create",
+  "issue": 149,
+  "title": "Name the write target in undeclared-variable diagnostics",
+  "src": [
+   "OI-30"
+  ]
+ },
+ "36": {
+  "action": "create",
+  "issue": 150,
+  "title": "Use one spelling for enabling no custom actions",
+  "src": [
+   "OI-31"
+  ]
+ },
+ "38": {
+  "action": "create",
+  "issue": 151,
+  "title": "Use consistent field names for item state profiles",
+  "src": [
+   "OI-33"
+  ]
+ },
+ "39": {
+  "action": "create",
+  "issue": 152,
+  "title": "Use telemetry_label for transition-write labels",
+  "src": [
+   "OI-34"
+  ]
+ },
+ "41": {
+  "action": "create",
+  "issue": 153,
+  "title": "Generate ordinary declarations from reusable authoring recipes",
+  "src": [
+   "OI-35"
+  ]
+ },
+ "43": {
+  "action": "create",
+  "issue": 154,
+  "title": "Reuse parsed YAML for the compiler cache fingerprint",
+  "src": [
+   "OI-36"
+  ]
+ },
+ "44": {
+  "action": "create",
+  "issue": 155,
+  "title": "Attach severity and help metadata to compiler diagnostics",
+  "src": [
+   "OI-37"
+  ]
+ },
+ "46": {
+  "action": "create",
+  "issue": 156,
+  "title": "Expose a structured compile result for authoring tools",
+  "src": [
+   "OI-38"
+  ]
+ },
+ "47": {
+  "action": "create",
+  "issue": 157,
+  "title": "Expose authored schema lookup by declaration family",
+  "src": [
+   "OI-38"
+  ]
+ },
+ "48": {
+  "action": "create",
+  "issue": 158,
+  "title": "Expose legal expression symbols for a pack and authoring context",
+  "src": [
+   "OI-38"
+  ]
+ },
+ "49": {
+  "action": "create",
+  "issue": 159,
+  "title": "Add a check for required declaration fields with no behavioral consumer",
+  "src": [
+   "OI-39"
+  ]
+ },
+ "50": {
+  "action": "create",
+  "issue": 160,
+  "title": "Remove obsolete version names from compiler configuration types",
+  "src": [
+   "OI-40"
+  ]
+ },
+ "53": {
+  "action": "create",
+  "issue": 161,
+  "title": "Remove the unused checkpoint episode completion path",
+  "src": [
+   "OI-42"
+  ]
+ },
+ "54": {
+  "action": "create",
+  "issue": 162,
+  "title": "Use typed accessors for remaining compiler family lookups",
+  "src": [
+   "OI-43"
+  ]
+ },
+ "55": {
+  "action": "create",
+  "issue": 163,
+  "title": "Support integer scalar variables as expression indices",
+  "src": [
+   "OI-45"
+  ]
+ },
+ "57": {
+  "action": "create",
+  "issue": 164,
+  "title": "Exercise curiosity reward failures after a committed checkpoint",
+  "src": [
+   "OI-47"
+  ]
+ },
+ "58": {
+  "action": "create",
+  "issue": 165,
+  "title": "Expose policy transfer through the training command line",
+  "src": [
+   "OI-48"
+  ]
+ },
+ "59": {
+  "action": "create",
+  "issue": 166,
+  "title": "Anchor recording cleanup to verified directories",
+  "src": [
+   "OI-49"
+  ]
+ },
+ "60": {
+  "action": "create",
+  "issue": 167,
+  "title": "Make recording-root admission durable before capture begins",
+  "src": [
+   "OI-50"
+  ]
+ },
+ "61": {
+  "action": "create",
+  "issue": 168,
+  "title": "Verify cached declarations against the current pack on cache hits",
+  "src": [
+   "OI-51"
+  ]
+ },
+ "62": {
+  "action": "create",
+  "issue": 169,
+  "title": "Check position tensor dtype before capturing recording frames",
+  "src": [
+   "OI-52"
+  ]
+ },
+ "63": {
+  "action": "create",
+  "issue": 170,
+  "title": "Validate the coordinate type of recorded affordance positions",
+  "src": [
+   "OI-53"
+  ]
+ },
+ "65": {
+  "action": "create",
+  "issue": 171,
+  "title": "Require integer zero for aspatial recording rank",
+  "src": [
+   "OI-55"
+  ]
+ },
+ "66": {
+  "action": "create",
+  "issue": 172,
+  "title": "Ignore zero-count random and grid item rules in reachability checks",
+  "src": [
+   "OI-56"
+  ]
+ },
+ "67": {
+  "action": "create",
+  "issue": 173,
+  "title": "Hide live checkpoint progress while the viewer plays a replay",
+  "src": [
+   "OI-57"
+  ]
+ },
+ "68": {
+  "action": "create",
+  "issue": 174,
+  "title": "Test that curriculum-disabled movement stays masked",
+  "src": [
+   "OI-58"
+  ]
+ },
+ "69": {
+  "action": "create",
+  "issue": 175,
+  "title": "Make adaptive curiosity annealing aware of declared success",
+  "src": [
+   "OI-59"
+  ]
+ },
+ "70": {
+  "action": "create",
+  "issue": 176,
+  "title": "Report declared terminal outcomes in curriculum completion metrics",
+  "src": [
+   "OI-59"
+  ]
+ },
+ "73": {
+  "action": "create",
+  "issue": 177,
+  "title": "Define and measure novelty scaling across ICM and RND",
+  "src": [
+   "OI-62"
+  ]
+ },
+ "74": {
+  "action": "create",
+  "issue": 178,
+  "title": "Reject unsupported versions in actions, environment and experiment declarations",
+  "src": [
+   "OI-63"
+  ]
+ }
+}

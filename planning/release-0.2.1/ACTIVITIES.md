@@ -1,5 +1,7 @@
 # Hamlet: one activity list (13 Dec 2026)
 
+> **Order superseded.** The activities, their rulings, issues and done-checks stand. The order of work is now `NEXT-STEPS.md`: urgent bugs first, and every pack-breaking change (A05, A07, A08, A10-A16, A18, A19) in one migration, with the learning check (A09) after it.
+
 Merges two plans into one ordered list for an implementation agent:
 - the reconcile of the 66 rulings against `main` at `00f971ec` (`RECONCILE.md` in this folder, tracks 0-12), with the owner's 13 Dec rulings applied;
 - The 13 Dec issue triage (branch `plan/issue-triage-2026-12-13`, commit `51a37ca65be`): issues #126-#178 filed, #95/#102/#108/#110 updated, 18 items dropped.
@@ -25,7 +27,7 @@ It also covers the 16 older open issues (#87-#117) and the 7 open PRs (#179-#185
 - Done when: all six merged into `release-0.2.1` or sent back with a reason.
 
 **A03. Repo housekeeping after review.**
-- Do: delete branch `plan/issue-triage-2026-12-13` once the owner has reviewed it (it was for review only). Replace the blanket `*.json` rule in `.gitignore` (line 98) with the specific JSON patterns it was meant to catch, so JSON under `planning/` and `docs/` is not silently skipped. Leave the untracked `openspec/` folder in the local checkout alone (it predates this work); the owner decides.
+- Do: delete branch `plan/issue-triage-2026-12-13` (its content is now in `issue-triage/` in this folder, so nothing is lost). Replace the blanket `*.json` rule in `.gitignore` (line 98) with the specific JSON patterns it was meant to catch, so JSON under `planning/` and `docs/` is not silently skipped. Leave the untracked `openspec/` folder in the local checkout alone (it predates this work); the owner decides.
 - Done when: branch gone; `git check-ignore` passes for a test JSON under `planning/`; CI green.
 
 **A04. Rewrite #117 to match q27.**
