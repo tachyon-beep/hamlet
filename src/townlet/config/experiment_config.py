@@ -6,6 +6,8 @@ human-readable metadata. Curriculum levels are discovered from ``levels/``; the 
 declaration does not list them.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -21,7 +23,7 @@ class ExperimentMetadata(BaseModel):
 class ExperimentConfigRoot(BaseModel):
     """Root structure for experiment.yaml file."""
 
-    version: str = Field(..., description="Config schema version")
+    version: Literal["1.0"] = Field(..., description="Config schema version")
     experiment_name: str = Field(
         ...,
         min_length=1,

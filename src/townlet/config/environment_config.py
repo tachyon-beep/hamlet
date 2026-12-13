@@ -6,7 +6,7 @@ A meter is a variable: it is declared in the pack's ``variables`` with ``bounds`
 """
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -27,7 +27,7 @@ class AffordanceDefinition(BaseModel):
 class EnvironmentConfigRoot(BaseModel):
     """Root structure for environment.yaml file."""
 
-    version: str = Field(..., description="Config schema version")
+    version: Literal["1.0"] = Field(..., description="Config schema version")
     affordances: list[AffordanceDefinition] = Field(..., description="Affordance definitions")
 
     model_config = ConfigDict(extra="forbid")
