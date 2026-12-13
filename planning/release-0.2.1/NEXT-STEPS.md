@@ -12,7 +12,7 @@ Implementation of every package goes to Codex on the sol model; the integration 
 
 | # | Package | Kind | Waits on | Waits on the owner? |
 |---|---|---|---|---|
-| 1 | P0 Land the docs (#185) and the six small PRs | review only | nothing | no |
+| 1 | P0 Land the six small PRs (the docs, #185, have landed) | review only | nothing | no |
 | 2 | U1 Freeze finished worlds' expression variables (#146) | urgent bug | nothing | no |
 | 3 | U2 Refuse silent misconfiguration (#92, #95) | urgent bug | nothing | no |
 | 4 | U3 Run custody: config snapshot (#99) | urgent bug | nothing | no |
@@ -34,7 +34,8 @@ Rows 2-6 and 11 run side by side with each other and with P0. Row 8 is the criti
 Ranking rule: first what silently changes recorded results or the evidence experiments rest on; then what loses the record of a run; then what weakens reproducibility; then defence in depth.
 
 ### P0. Land what is open (A01, A02). Review only, no Codex.
-- **Scope:** retarget PR #185 and #179-#184 from `main` to `release-0.2.1`; review; merge under the gates. #185 needs the A01 edits first (mark 12-13 Dec landings as built; q27, q30, q32, q58 as "built against the ruling, being undone"; README intent-vs-actual table with gap markers for held-out evaluation, authored position writes and run-time variables).
+- **Status, 13 Dec:** #185 is done. It merged into `main` with the A01 edits, PR #187 put the same commit on `release-0.2.1`, and the owner ruled to leave `main` as it is. What remains of A01 is the DECISIONS.md fold below.
+- **Scope:** retarget #179-#184 from `main` to `release-0.2.1`; review; merge under the gates. (#185 needed the A01 edits first (mark 12-13 Dec landings as built; q27, q30, q32, q58 as "built against the ruling, being undone"; README intent-vs-actual table with gap markers for held-out evaluation, authored position writes and run-time variables); they are in.)
 - **Why first:** every later package cites a ruling, and until #185 lands the rulings aren't in the repo. The README today calls evaluation "held-out" and "Shipped" (README.md:355); that is the one claim an outside reader would act on wrongly, and A01 fixes it with a gap marker.
 - **Also in A01:** fold the later 13 Dec rulings in `DECISIONS.md` into OPEN_QUESTIONS.md's 13 Dec section, then cut that section of DECISIONS.md to a pointer.
 - **Note:** the six small PRs show no check runs on their heads; retargeting should start CI. If CI doesn't run, report it rather than touching workflows.
