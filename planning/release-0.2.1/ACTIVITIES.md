@@ -17,6 +17,7 @@ It also covers the 16 older open issues (#87-#117) and the 7 open PRs (#179-#185
 ## Phase 0. Land what is already open (4 activities)
 
 **A01. Land the decided docs (PR #185).** *Track 0.*
+- Status, 13 Dec: done apart from the DECISIONS.md fold in NEXT-STEPS.md P0. PR #185 merged into `main` with the edits below, and PR #187 landed the same commit on `release-0.2.1`. The owner ruled to leave `main` as it is; nothing to retarget.
 - Do: retarget PR #185 (draft, CI green) to `release-0.2.1` and review it. Before merge, mark as built what landed 12-13 Dec (meters as variables, `structure` token, v3 stamps, learning check, pack-scope level families), and mark q27, q30, q32, q58 as "built against the ruling, being undone". Keep the two VFS.md blocks that `test_vfs_doc_transition_rule_examples.py` and `test_verify_r12_repairs.py` read byte-for-byte. Fix the repo doc lines listed in reconcile §3.
 - Depends on: nothing.
 - Done when: the 13 docs, CHANGES and OPEN_QUESTIONS are in `docs/architecture/`; the README has the intent-vs-actual table; both byte-for-byte tests pass; CI green; merged.

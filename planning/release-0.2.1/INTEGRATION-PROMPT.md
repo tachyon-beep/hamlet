@@ -9,7 +9,7 @@ You are taking over as the integration agent for Hamlet (Townlet) release 0.2.1,
 3. `planning/release-0.2.1/NEXT-STEPS.md`. This is the order of work and the work packages (P0, U1-U6, E1, the migration train T with tracks T1-T9, L, R). Where it differs from ACTIVITIES.md's phase order, it wins.
 4. `planning/release-0.2.1/ACTIVITIES.md`. This is the catalogue: 49 activities (A01-A49) with rulings, issues, dependencies and done-checks. A01-A43 are this release. Phases 11-13 are out of scope until the owner says otherwise.
 5. `planning/release-0.2.1/RECONCILE.md`. This is the evidence for each ruling (`qNN`), with `file:line` references at `main` `00f971ec`. Re-check any reference before relying on it, because `main` has moved since.
-6. `docs/architecture/`, once PR #185 has landed (activity A01). Those docs and their `OPEN_QUESTIONS.md` and `CHANGES.md` hold the rulings. Where the docs and this plan disagree, the docs win, and you should tell the owner.
+6. `docs/architecture/`. PR #185 brought these docs in, and PR #187 landed the same commit on `release-0.2.1` on 13 Dec, so A01's docs are already on this branch. Those docs and their `OPEN_QUESTIONS.md` and `CHANGES.md` hold the rulings. Where the docs and this plan disagree, the docs win, and you should tell the owner.
 
 ## Your first deliverable, before any implementation starts
 
@@ -25,7 +25,7 @@ Then post a short summary to the owner and start Phase 0 without waiting, unless
 ## How the work runs
 
 - **Implementation goes to Codex on the sol model**, not the most expensive model. You spend your tokens on orchestration and high-end review. Each PR gets your review before it lands; for the schema break, review the combined migration as a whole.
-- **Branches.** Everything lands on `release-0.2.1`, with no direct landings on `main`. That covers small standalone fixes (Phase 7) and the open PRs #179-#185, which you retarget from `main` to `release-0.2.1` before review. Push the branch often, and it merges to `main` at the release. GitHub closes issues only on merges to `main`, so either close each issue by hand when its PR lands on `release-0.2.1`, or let the release merge close them; say which in WORKPLAN.md.
+- **Branches.** Everything lands on `release-0.2.1`, with no direct landings on `main`. That covers small standalone fixes (Phase 7) and the open PRs #179-#184, which you retarget from `main` to `release-0.2.1` before review. PR #185 needs no retarget: it merged into `main` on 13 Dec, PR #187 put the same commit on `release-0.2.1`, and the owner ruled to leave `main` as it is. Push the branch often, and it merges to `main` at the release. GitHub closes issues only on merges to `main`, so either close each issue by hand when its PR lands on `release-0.2.1`, or let the release merge close them; say which in WORKPLAN.md.
 - **Landing.** Merging into `release-0.2.1` is at your discretion under the landing gates: CI green, review done, no open review findings. The test, lint and config-validation workflows run on any pull request, so PRs into `release-0.2.1` get CI.
 - **CI config is not yours to change.** A separate integration agent is upgrading the integration pipelines. Don't edit `.github/workflows/` or other CI config for the release branch without checking with the owner first. If CI blocks a package, report it rather than working around it.
 - **Rules that don't bend:**
