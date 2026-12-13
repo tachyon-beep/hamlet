@@ -425,3 +425,32 @@ def test_recorded_state_bounds_are_one_finite_ordered_pair_or_null_per_lane(boun
         deserialize_metadata(payload)
     payload["state_bounds"] = (None,) + TEST_METER_BOUNDS[1:]
     assert deserialize_metadata(payload).state_bounds[0] is None
+
+
+def _aspatial_payload(*, rank: object = 0) -> dict:
+    from tests.test_townlet.utils.builders import make_test_recording_payload
+
+    payload = make_test_recording_payload(episode_id=7, completion_reason="authored_terminal")
+    payload["metadata"]["substrate"] = {"kind": "aspatial", "rank": rank}
+    for row in payload["steps"]:
+        row["position"] = []
+    payload["affordances"] = {"Bed": []}
+    payload["metadata"]["affordance_layout"] = {"Bed": []}
+    return payload
+
+
+def test_aspatial_recording_rejects_boolean_rank():
+    from townlet.recording.data_structures import validate_recording_episode
+
+    with pytest.raises(ValueError, match="Aspatial rank must be integer 0"):
+        validate_recording_episode(_aspatial_payload(rank=False), expected_episode_id=7)
+
+
+def test_aspatial_recording_round_trips_integer_zero_rank():
+    from townlet.recording.data_structures import validate_recording_episode
+
+    payload = _aspatial_payload(rank=0)
+    validate_recording_episode(payload, expected_episode_id=7)
+    metadata = deserialize_metadata(payload["metadata"])
+    assert metadata.substrate == {"kind": "aspatial", "rank": 0}
+    assert type(metadata.substrate["rank"]) is int
