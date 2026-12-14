@@ -269,13 +269,11 @@ than the author's declared outcomes, which `docs/vision.md` names as a gap.
   `source_snapshot`, and a curiosity update policy). `scripts/evaluate_policy.py` loads a
   checkpoint in `inference` mode (`demo/policy_evaluation.py:107`), runs the declared protocol
   and writes a JSON report with per-term reward breakdown. `evaluation_hash` is stamped on
-  reports and does not gate resume. At 00f971ec the report schema is `policy-evaluation-v7`
-  (`demo/policy_evaluation.py:37`).
-- **Not held out yet.** Evaluation runs on the checkpoint's own training roster
-  (`demo/policy_evaluation.py:109-114`, 00f971ec), and a record names no terminal, only `done` or
-  `max_steps` (`demo/policy_evaluation.py:91`). John ruled (q56) that each experiment declares one
-  held-out world set, disjoint from training, and (11 Dec, the step B gate) that each report names
-  the terminal that fired and its outcome. Neither is built.
+  reports and does not gate resume. In 0.2.1, `policy-evaluation-v8`
+  names the winning terminal and outcome for each world. Capped episodes count as zero
+  on the success curve ([episode results](../config-schemas/evaluation.md#episode-results)).
+- **Not held out yet.** Evaluation runs on the checkpoint's own training roster.
+  Ruling q56 calls for each experiment to declare a held-out world set disjoint from training.
 - **The learning check.** *Landed since (#125):* `scripts/learning_check/` trains each level on
   three seeds and evaluates it against a uniform-random and a wait-only policy (README "Learning
   check"). `L0_0_minimal` beats both; `L0_5_dual_resource` and `L1_full_observability` tie the

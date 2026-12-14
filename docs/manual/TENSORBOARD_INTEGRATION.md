@@ -31,6 +31,8 @@ Point `--logdir` at a parent directory, for example `runs/`, to compare several 
 | Tag | Meaning |
 |---|---|
 | `<agent>/Episode/Survival_Time` | Steps survived in the episode |
+| `<agent>/Episode/Terminal` | Winning terminal id and declared outcome, only when a terminal fires |
+| `<agent>/Episode/Success` | 1 for success, 0 for failure or a time cap. Budget, checkpoint and shutdown cuts leave a gap. See [episode results](../config-schemas/evaluation.md#episode-results). |
 | `<agent>/Episode/Total_Reward` | Delivered reward for the episode |
 | `<agent>/Episode/Extrinsic_Reward`, `Intrinsic_Reward`, `Shaping_Reward`, `Composition_Reward` | The published reward components (see the [drive reference](../config-schemas/drive.md)) |
 | `<agent>/Episode/Intrinsic_Ratio` | Share of the reward that came from the intrinsic term |

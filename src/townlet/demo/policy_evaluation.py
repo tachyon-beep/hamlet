@@ -6,7 +6,7 @@ evaluation declaration plus named overrides, through the same serving owner
 the live viewer uses. Each episode is one population reset (recurrent memory fresh once per
 episode), then one decision per tick until every world's episode has ended or the declared
 cap is reached. Under S1 every world is an independent sample, so survival, reward
-components and end reason are reported per world and summarized over all of them. Each
+components and terminal outcomes are reported per world and summarized over all of them. Each
 world's reward is also broken down by drive term id (``reward_terms``): every extrinsic and
 shaping term (potential terms included) from the same per-step term contributions the
 reward program delivered, plus the weighted intrinsic term.
@@ -26,15 +26,17 @@ from typing import Any
 import torch
 
 from townlet.config.resolved_launch import resolve_launch
+from townlet.config.terminals_config import TerminalOutcome
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.determinism import seed_all
 from townlet.environment.reward_ledger import accumulate, derive_composition
 from townlet.training.checkpoint_utils import load_checkpoint_publication
+from townlet.training.episode import completion_success
 from townlet.universe.dto.token_spec import degraded_lines
 
-# v6: per-world ``reward_terms`` (reward by drive term id) beside ``reward_components``.
-EVALUATION_SCHEMA = "policy-evaluation-v7"
+# v8 records the first terminal per world and includes capped samples in the outcome rates.
+EVALUATION_SCHEMA = "policy-evaluation-v8"
 QUALIFICATION = "measurement of one checkpoint under one declared view; not a learning-quality claim"
 
 
@@ -48,6 +50,7 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
     worlds = env.num_agents
     alive = torch.ones(worlds, dtype=torch.bool)
     survival = torch.zeros(worlds, dtype=torch.long)
+    terminals: list[tuple[str | None, TerminalOutcome | None]] = [(None, None)] * worlds
     reward_rows: list[list[float]] = [[] for _ in range(worlds)]
     component_rows: list[dict[str, list[float]]] = [{} for _ in range(worlds)]
     term_rows: list[list[list[float]]] = [[[] for _ in program.terms] for _ in range(worlds)]
@@ -69,12 +72,18 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
             for term, row in enumerate(info["reward_terms"]["terms"].tolist()):
                 for lane in entries:
                     term_rows[lane][term].append(row[lane])
-            alive &= ~dones.detach().cpu().bool()
+            # The winner is a step reading. A later step for another world clears it.
+            done = dones.detach().cpu().bool()
+            for lane in (alive & done).nonzero().flatten().tolist():
+                terminals[lane] = env.terminal_for_lane(lane)
+            alive &= ~done
     finally:
         server._abandon_served_episode()
     metric = server.evaluation_view.reward_metric
     records = []
     for index, world_id in enumerate(env.world_ids):
+        terminal_id, outcome = terminals[index]
+        success = completion_success("cap" if alive[index] else "authored_terminal", terminal_id, outcome)
         total = accumulate(reward_rows[index])
         components = {name: accumulate(values) for name, values in component_rows[index].items()}
         components["composition"] = derive_composition(total, components["extrinsic"], components["intrinsic"], components["shaping"])
@@ -89,6 +98,9 @@ def _run_episode(server: LiveInferenceServer) -> list[dict[str, Any]]:
                 "world_episode_seq": start["world_episode_seqs"][index],
                 "survival_steps": int(survival[index]),
                 "end_reason": "max_steps" if alive[index] else "done",
+                "terminal_id": terminal_id,
+                "terminal_outcome": outcome,
+                "success": success,
                 "total_reward": total,
                 "reward_components": components,
                 "reward_terms": terms,
@@ -163,6 +175,8 @@ def evaluate_policy(*, config: Path, level: str, checkpoint: Path, episodes: int
         "worlds": results,
         "summary": {
             "samples": len(results),
+            "success_rate": sum(record["success"] for record in results) / len(results),
+            "failure_rate": sum(record["terminal_outcome"] == "failure" for record in results) / len(results),
             "mean_survival_steps": sum(survival) / len(survival),
             "mean_metric_reward": accumulate(record["metric_reward"] for record in results) / len(results),
             "mean_total_reward": accumulate(record["total_reward"] for record in results) / len(results),

@@ -105,8 +105,9 @@ What still leans on survival in code, so this is not yet fully true:
   *Landed since (#121):* the `bars` family is deleted; a lethal bound is an authored failure
   terminal (`configs/default_curriculum/terminals.yaml`), so the engine sees only terminals.
 
-The authored terminal outcome is carried on the episode event but is read only by TensorBoard.
-Fixing the first two belongs to `EXPERIMENTS.md` and `BAC.md`.
+In 0.2.1 the curriculum, evaluator and TensorBoard report
+[authored outcomes](../config-schemas/evaluation.md#episode-results). Changing what drives
+the completion clock and curiosity annealing belongs to `EXPERIMENTS.md` and `BAC.md`.
 
 ### 1.4 Agents, affordances and items as variable groups
 

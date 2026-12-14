@@ -159,6 +159,7 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
     for info in stage_info:
         assert info["completion_reason"] == "cap"
         assert info["survival_rate"] == 1.0
+        assert info["success"] == 0.0
 
 
 def test_a_budget_spent_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

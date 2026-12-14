@@ -51,7 +51,7 @@ marked *(not built yet: ...)* where the capability is described below.
 
 | Intent (ruling) | Actual at main 00f971ec |
 | --- | --- |
-| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | Not built yet: `scripts/evaluate_policy.py` reuses the checkpoint's training roster (`src/townlet/demo/policy_evaluation.py:109`), and an episode record says only `done` or `max_steps`, not which terminal fired. |
+| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The evaluator uses the checkpoint's training roster. Held-out evaluation remains open in 0.2.1. |
 | Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Not built yet: both read survival time; there is no measures family. |
 | A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
 | Walls publish one `structure` token per blocked region, up to a declared cap (q30) | One token per blocked cell, with no cap. Landed 12 Dec against the ruling; to be replaced. |
@@ -200,8 +200,8 @@ uv run python -m townlet.demo.live_inference \
 ```
 
 To measure one checkpoint under the level's declared evaluation protocol (in
-`default_curriculum`, a greedy policy on its own seeds) and write per-world survival and reward
-components as JSON:
+`default_curriculum`, a greedy policy on its own seeds), run the evaluator. It writes
+each world's duration, terminal outcome and reward components to JSON.
 
 ```bash
 uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0_0_minimal \
@@ -209,8 +209,8 @@ uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0
     --episodes 2 --output eval.json
 ```
 
-This is meant to be a held-out measurement *(not built yet: the evaluator runs on the
-checkpoint's training roster; held-out world sets are ruled, q56, but not built)*.
+The [evaluation report](docs/config-schemas/evaluation.md#episode-results) counts each time
+cap as zero in the success rate. The evaluator still uses the checkpoint's training roster.
 
 ## What you can declare
 
@@ -390,7 +390,7 @@ The token type schema is the transfer contract: every compilable shipped level, 
 | --- | --- | --- |
 | Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
 | Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device. |
-| Evaluator | Shipped | `scripts/evaluate_policy.py` measures one checkpoint under the level's declared evaluation protocol, on a held-out world set disjoint from training (q56), and writes a JSON report. *(not built yet: it runs on the checkpoint's training roster, and its records do not name the terminal that ended an episode)* |
+| Evaluator | Shipped | `scripts/evaluate_policy.py` reports each world's winning terminal, declared outcome and duration. It uses the training roster until held-out evaluation ships (q56). |
 | Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
 | Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
 | Live viewer | Partial | A Vue app that follows training or a saved run over WebSocket. It draws 2-D grids and aspatial worlds; for 3-D, N-dimensional and continuous worlds it shows no map. |

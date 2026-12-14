@@ -25,7 +25,7 @@ from torch.utils.tensorboard.summary import hparams as hparams_summaries
 
 from townlet.environment.reward_ledger import require_composition
 from townlet.population.runtime_registry import OwnedSinkBatch, TrainingStatus
-from townlet.training.episode import CompletionReason
+from townlet.training.episode import CompletionReason, completion_success
 from townlet.training.telemetry import EpisodeScalars
 from townlet.training.tensorboard_segments import event_segment_suffix
 
@@ -326,9 +326,9 @@ class TensorBoardLogger:
                     self.writer.add_text(
                         f"{lane.agent_id}/Episode/Terminal", f"{lane.terminal_id} ({lane.terminal_outcome})", batch.batch_episode
                     )
-                    self.writer.add_scalar(
-                        f"{lane.agent_id}/Episode/Success", float(lane.terminal_outcome == "success"), batch.batch_episode
-                    )
+                score = completion_success(lane.completion_reason, lane.terminal_id, lane.terminal_outcome)
+                if score is not None:
+                    self.writer.add_scalar(f"{lane.agent_id}/Episode/Success", score, batch.batch_episode)
             self._write_exact_scalars(
                 batch.batch_episode,
                 {"Batch/Vector_Ticks": batch.clocks.vector_ticks, "Batch/Live_Agent_Transitions": batch.clocks.eligible_transitions},

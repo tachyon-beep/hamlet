@@ -224,8 +224,10 @@ learning check in #125 (`scripts/learning_check/`; results in README "Learning c
 `L0_0_minimal` beats a uniform-random and a wait-only policy, `L0_5_dual_resource` and
 `L1_full_observability` tie the wait-only policy, and the Low Energy Delirium contrast is
 untested. Its evaluation reuses the training roster and scores extrinsic return, so it is neither
-held out (q56) nor scored on a declared measure (q19). Still pending before step B: the
-evaluator fixes, and the item join fix (q53a, below).
+held out (q56) nor scored on a declared measure (q19). In 0.2.1 the
+[evaluator](../config-schemas/evaluation.md#episode-results) reports each world's winning
+terminal and outcome. Held-out evaluation and the item join fix (q53a, below) remain pending
+before step B.
 
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** three things land **before**
 > step B: the token type schema change (UAC.md §9) carrying a join key that ties each agent's and

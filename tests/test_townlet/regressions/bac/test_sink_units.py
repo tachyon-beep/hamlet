@@ -74,6 +74,29 @@ def _registry_survival(registry, count):
     return {snapshot.agent_id: snapshot.survival_time for snapshot in snapshots}
 
 
+def test_success_curve_counts_caps_and_omits_external_cuts(tmp_path):
+    batch = _owned_batch(
+        0,
+        [
+            ("won", 3, True, "authored_terminal"),
+            ("lost", 3, True, "authored_terminal"),
+            ("limit", 3, True, "cap"),
+            ("cut", 3, True, "budget"),
+        ],
+        ClockLedger(vector_ticks=3, eligible_transitions=12, optimizer_updates=0, completed_batch_episodes=1),
+    )
+    batch = replace(batch, lanes=(replace(batch.lanes[0], terminal_outcome="success"), *batch.lanes[1:]))
+    displays = tuple(
+        OwnedEpisodeDisplay(agent_id=lane.agent_id, curriculum_stage=0, epsilon=0.125, intrinsic_weight=0.25) for lane in batch.lanes
+    )
+    with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:
+        logger.log_owned_batch(batch, episode_metrics=displays)
+    events = EventAccumulator(str(tmp_path)).Reload()
+    assert [events.Scalars(f"agent_{index}/Episode/Success")[0].value for index in range(3)] == [1.0, 0.0, 0.0]
+    assert "agent_3/Episode/Success" not in events.Tags()["scalars"]
+    assert "agent_2/Episode/Terminal/text_summary" not in events.Tags()["tensors"]
+
+
 def test_owned_sink_reconciliation(tmp_path):
     worlds = ["world-Z", "world-A"]
     registry = runtime_registry.AgentRuntimeRegistry(["agent_0", "agent_1"], torch.device("cpu"))

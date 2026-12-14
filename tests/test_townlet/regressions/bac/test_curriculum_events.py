@@ -55,6 +55,37 @@ def lane_values(manager, key):
     return [manager.get_stage_info(index)[key] for index in range(manager.num_agents)]
 
 
+def test_success_score_distinguishes_equal_durations_and_survives_restore():
+    manager = curriculum(lanes=2)
+    lost = outcome(lane=1, steps=4, reason="authored_terminal")
+    won = outcome(lane=0, steps=4, reason="authored_terminal")
+    won = replace(won, outcome=replace(won.outcome, terminal="goal", terminal_outcome="success"))
+    commit(manager, won, lost)
+    assert lane_values(manager, "survival_time") == [4, 4]
+    assert lane_values(manager, "survival_rate") == [0.4, 0.4]
+    assert lane_values(manager, "terminal_id") == ["goal", "test_terminal"]
+    assert lane_values(manager, "terminal_outcome") == ["success", "failure"]
+    assert lane_values(manager, "success") == [1.0, 0.0]
+    restored = curriculum(lanes=2)
+    restored.load_state(manager.checkpoint_state())
+    assert [restored.get_stage_info(i) for i in range(2)] == [manager.get_stage_info(i) for i in range(2)]
+
+
+@pytest.mark.parametrize("cut", ["budget", "shutdown", "checkpoint"])
+def test_success_includes_caps_and_excludes_external_cuts(cut):
+    manager = curriculum()
+    assert manager.get_stage_info(0)["success"] is None
+    commit(manager, outcome())
+    capped = manager.get_stage_info(0)
+    assert capped["success"] == 0.0 and capped["terminal_id"] is capped["terminal_outcome"] is None
+    commit(manager, outcome(batch=2, steps=3, reason=cut))
+    info = manager.get_stage_info(0)
+    assert info["completion_reason"] == cut and info["survival_time"] == 3
+    assert info["terminal_id"] is info["terminal_outcome"] is info["success"] is None
+    assert info["survival_rate"] == capped["survival_rate"] == 1.0
+    assert info["steps_at_stage"] == capped["steps_at_stage"]
+
+
 def test_full_survival_survives_reset():
     manager = curriculum()
     commit(manager, outcome())

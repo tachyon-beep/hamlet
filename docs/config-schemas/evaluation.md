@@ -22,12 +22,10 @@ The episode cap comes from `curriculum.episode.time_limit` unless explicitly
 overridden for evaluation.
 
 > **Not held out.** An evaluation runs on the checkpoint's own training roster
-> (`src/townlet/demo/policy_evaluation.py:109`), so it scores a policy on the worlds it trained
+> (`src/townlet/demo/policy_evaluation.py`), so it scores a policy on the worlds it trained
 > on. Ruling q56: each experiment declares one held-out world set, disjoint from training, that
 > scores every run in it. That set is ruled but not built; nothing in this declaration names
-> one. An episode record also says only `done` or `max_steps`
-> (`src/townlet/demo/policy_evaluation.py:91`), not which terminal fired (part of the step B
-> gate, q53).
+> one.
 >
 > The `curriculum.episode.time_limit` above is the level's `curriculum` declaration, which
 > ruling q46 folds into one `level.yaml` per level (not built yet).
@@ -37,3 +35,32 @@ resume gate. Evaluation reports include the authored evaluation hash and the
 identity of the actual settings used, including overrides. A report's `degraded` lists what the
 evaluated level's brain cannot bind (the `degraded:` lines `compile` prints; `[]` when nothing),
 and `scripts/evaluate_policy.py` repeats each line on stderr.
+
+## Episode results
+
+In `policy-evaluation-v8`, each entry in `worlds` covers one episode for one
+world. `survival_steps` counts the steps it took, including the final step.
+The first terminal to win in that world determines its result, even if other
+worlds keep running or the terminal fires on the last permitted step.
+
+| Ending | `end_reason` | `terminal_id` | `terminal_outcome` | `success` |
+| --- | --- | --- | --- | --- |
+| Authored success | `done` | Winning id | `success` | 1 |
+| Authored failure | `done` | Winning id | `failure` | 0 |
+| Time cap | `max_steps` | `null` | `null` | 0 |
+
+`summary.success_rate` and `summary.failure_rate` each divide the number of
+matching terminal outcomes by **all** world episodes. With one success, one
+failure and two caps, both rates are 0.25. A cap counts in the denominator
+without inventing a failure terminal.
+
+During training, `get_stage_info` reports the latest committed episode's
+`completion_reason`, `survival_time` in steps, `terminal_id`, `terminal_outcome`
+and `success`. A recorded budget, checkpoint or shutdown cut has a duration
+and a null score. On a clean mid-episode shutdown the runner discards the
+open episode for replay, so the previous committed result stays in place.
+
+TensorBoard's `Episode/Success` includes a zero for a cap and skips external
+cuts. The duration fields `survival_rate`, `survival_baseline` and
+`learning_progress` still describe counted episodes. Use `success` to
+distinguish a win from a loss at the same step.

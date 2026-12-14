@@ -286,6 +286,10 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         level_name=LEVEL,
     ) as runner:
         runner.run()
+        info = runner.curriculum.get_stage_info(0)
+        assert info["survival_time"] == steps
+        assert (info["terminal_id"], info["terminal_outcome"]) == (expected_id, outcome)
+        assert info["success"] == float(outcome == "success")
         replay_state = runner.population.replay_buffer.serialize()
     with closing(sqlite3.connect(runner.db_path)) as connection:
         assert connection.execute("SELECT completion_reason,terminal_id,terminal_outcome FROM episodes").fetchall() == [

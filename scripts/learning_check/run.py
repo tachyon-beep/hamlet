@@ -31,6 +31,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 HERE = Path(__file__).resolve().parent
+LEARNING_CHECK_SCHEMA = "learning-check-v2"
 
 # arm name -> (level, drive source level or None). AB_TREATMENT is L0_0's world with L0_5's drive.
 ARMS = {
@@ -186,11 +187,11 @@ def mean_sd(xs: list[float | None]) -> dict:
 
 def seed_metrics(report: dict) -> dict:
     b = report["behaviour"]
-    worlds = report["worlds"]
     return {
         "return": report["summary"]["mean_metric_reward"],
         "survival": report["summary"]["mean_survival_steps"],
-        "died_fraction": sum(w["end_reason"] == "done" for w in worlds) / len(worlds),
+        "success_rate": report["summary"]["success_rate"],
+        "failure_rate": report["summary"]["failure_rate"],
         "low_exposure": b["low_exposure"],
         "low_use_rate": b["low_use_rate"],
         "low_steps": b["totals"]["low_steps"],
@@ -297,7 +298,7 @@ def main() -> int:
         },
     )
     results: dict = {
-        "schema": "learning-check-v1",
+        "schema": LEARNING_CHECK_SCHEMA,
         "repo": str(args.repo),
         "repo_head": head,
         "repo_src_or_configs_dirty": dirty,
@@ -455,7 +456,7 @@ def main() -> int:
         control, treatment = (results["arms"][arm] for arm in AB)
         results["ab"] = {
             m: ab_contrast(control, treatment, m)
-            for m in ("low_exposure", "low_use_rate", "meter_at_use_mean", "survival", "died_fraction")
+            for m in ("low_exposure", "low_use_rate", "meter_at_use_mean", "survival", "success_rate", "failure_rate")
         }
     (args.out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     (args.out / "results.md").write_text(render(results))
@@ -475,13 +476,15 @@ def render(r: dict) -> str:
         "",
         f"Concurrency: {r.get('jobs', 1)} pipelines at once on {devices}. {r.get('concurrency_note', '')}",
         "",
-        "| arm | policy | return (declared metric) | survival steps | died | low-energy exposure | SLEEP rate when low | energy at SLEEP |",
-        "|---|---|---|---|---|---|---|---|",
+        "| arm | policy | return (declared metric) | survival steps | success | failure | low-energy exposure | "
+        "SLEEP rate when low | energy at SLEEP |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for arm, pols in r["arms"].items():
         for pol, m in pols.items():
             lines.append(
-                f"| {arm} | {pol} | {fmt(m['return'])} | {fmt(m['survival'])} | {fmt(m['died_fraction'], 2)} | "
+                f"| {arm} | {pol} | {fmt(m['return'])} | {fmt(m['survival'])} | "
+                f"{fmt(m['success_rate'], 2)} | {fmt(m['failure_rate'], 2)} | "
                 f"{fmt(m['low_exposure'], 3)} | {fmt(m['low_use_rate'], 3)} | {fmt(m['meter_at_use_mean'], 2)} |"
             )
     lines += [
