@@ -1,8 +1,8 @@
 """JSON-native descriptions of substrate geometry, independent of runtime classes."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import ConfigDict, with_config
+from pydantic import BeforeValidator, ConfigDict, with_config
 from typing_extensions import TypedDict
 
 from townlet.config.arena_config import Boundary
@@ -43,10 +43,16 @@ class ContinuousDescription(TypedDict):
     action_discretization: ActionDiscretizationDescription | None
 
 
+def _require_int_zero(value: object) -> Literal[0]:
+    if type(value) is not int or value != 0:
+        raise ValueError("Aspatial rank must be integer 0")
+    return 0
+
+
 @with_config(_DESCRIPTION_CONFIG)
 class AspatialDescription(TypedDict):
     kind: Literal["aspatial"]
-    rank: Literal[0]
+    rank: Annotated[Literal[0], BeforeValidator(_require_int_zero)]
 
 
 SubstrateDescription = GridDescription | ContinuousDescription | AspatialDescription
