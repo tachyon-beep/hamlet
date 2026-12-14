@@ -128,12 +128,12 @@ def test_lifetime_and_derived_state_do_not_depend_on_transport(tmp_path: Path, c
     reset_tick = env.vfs_registry.reset_tick_scoped
     inputs = []
 
-    def write_before_tick_reset(draws):
+    def write_before_tick_reset(draws, *, live):
         for identifier in ("per_tick", "per_episode", "persistent"):
             original = env.vfs_registry.get(identifier, reader="engine")
             env.vfs_registry.set_engine_value(identifier, torch.full_like(original, 9.0))
         inputs.append(env.global_tick)
-        reset_tick(draws)
+        reset_tick(draws, live=live)
 
     def wait():
         with controlled_action_schedule(parent.runtime, env, [("WAIT", "WAIT")]):
