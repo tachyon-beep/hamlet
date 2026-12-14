@@ -25,7 +25,9 @@ from townlet.demo.database import (
     RECORDING_BINDING_KEY,
     RECORDING_BINDING_TAG,
     RECORDING_INDEX_VERSION,
+    RUN_SINK_ENVELOPE_KEY,
     CheckpointFrontier,
+    DemoDatabase,
     inspect_training_database,
     read_checkpoint_frontier,
     read_metrics_identity,
@@ -55,6 +57,64 @@ def _change_envelope(pack, **changes):
 def _recordings(root):
     assert not list(root.rglob(".recording-*"))
     return sorted(int(path.name.split(".")[0].removeprefix("episode_")) for path in root.rglob("episode_*.msgpack*"))
+
+
+def test_recording_binding_commits_at_full_sync_before_capture(tmp_path, monkeypatch):
+    from townlet.recording.recorder import EpisodeRecorder
+
+    pack = _pack(tmp_path, "feedforward", recording=True)
+    events = []
+    write = DemoDatabase._write_system_state
+    initialize = EpisodeRecorder.__init__
+
+    def observe_write(connection, key, value):
+        if key == RUN_SINK_ENVELOPE_KEY:
+            events.append(("binding", connection.execute("PRAGMA synchronous").fetchone()[0]))
+        write(connection, key, value)
+
+    def observe_capture(self, *args, **kwargs):
+        with closing(sqlite3.connect(tmp_path / "run/demo.db")) as reader:
+            row = reader.execute("SELECT value FROM system_state WHERE key=?", (RUN_SINK_ENVELOPE_KEY,)).fetchone()
+        assert row is not None and "recordings" in row[0]
+        events.append(("capture", None))
+        initialize(self, *args, **kwargs)
+
+    monkeypatch.setattr(DemoDatabase, "_write_system_state", staticmethod(observe_write))
+    monkeypatch.setattr(EpisodeRecorder, "__init__", observe_capture)
+    _run(pack, tmp_path / "run", 1)
+    assert events == [("binding", 2), ("capture", None)]
+
+
+def test_interrupted_first_checkpoint_in_new_root_is_cleaned_on_resume(tmp_path):
+    pack = _pack(tmp_path, "feedforward", recording=False, interval=5)
+    root = tmp_path / "run"
+    _run(pack, root, 2)
+    _change_envelope(pack, recording={**_RECORDING, "output_dir": "relocated"})
+    _kill(pack, root, episode=3, limit=6)
+    assert _recordings(root) == [2]
+    _change_envelope(pack, recording=None)
+    resumed = _run(pack, root, 6)
+    assert resumed._loaded_model.checkpoint.next_episode == 2
+    assert _recordings(root) == []
+
+
+@pytest.mark.parametrize("swap", ["root", "lane", "file"])
+def test_recording_cleanup_refuses_replacement_after_planning(tmp_path, swap):
+    root = tmp_path / "recordings"
+    lane = root / "lane-0"
+    lane.mkdir(parents=True)
+    path = lane / "episode_000003.msgpack"
+    path.write_bytes(b"original")
+    plan = sink_truncation.plan_recording_cleanup(tmp_path, saved_roots={Path("recordings")}, next_episode=3)
+    target = {"root": root, "lane": lane, "file": path}[swap]
+    saved = tmp_path / "saved"
+    target.rename(saved)
+    lane.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"replacement")
+    with pytest.raises(ValueError, match="changed"):
+        sink_truncation.truncate_recording_files(plan)
+    assert path.read_bytes() == b"replacement"
+    assert (saved / path.relative_to(target)).read_bytes() == b"original"
 
 
 def _assert_envelope(runner, *, recording, output_subdir):
