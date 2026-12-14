@@ -489,7 +489,7 @@ class Namespace:
         entry = self.entries(context).get(path)
         if entry is not None:
             return entry
-        raise SpellingError(self._refusal(path, context))
+        raise SpellingError(self._refusal(path, context, write=False))
 
     def resolve_write(self, path: str, context: ReadContext) -> Symbol:
         """What a write target ``path`` names; raises ``SpellingError`` for a spelling ``context`` refuses or a
@@ -510,9 +510,9 @@ class Namespace:
         """Why ``context`` refuses ``path``, naming the one spelling to use; None when it reads it."""
         if path in self.entries(context):
             return None
-        return self._refusal(path, context)
+        return self._refusal(path, context, write=False)
 
-    def _refusal(self, path: str, context: ReadContext, *, write: bool = False) -> str:
+    def _refusal(self, path: str, context: ReadContext, *, write: bool) -> str:
         entries = self.entries(context)
         intended = self._intended(path, context)
         if intended is not None and intended.spelling != path:
