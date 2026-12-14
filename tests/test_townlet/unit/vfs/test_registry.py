@@ -126,9 +126,9 @@ class TestRegistryInitialization:
         registry.set("episode_score", torch.tensor([7.0, 8.0]), writer="engine")
         registry.set("persistent_counter", torch.tensor([9.0, 4.0]), writer="engine")
 
-        registry.reset_tick_scoped(registry_draws(registry))
+        registry.reset_tick_scoped(registry_draws(registry), live=torch.tensor([True, False]))
 
-        assert registry.get("tick_flag", reader="engine").tolist() == [False, False]
+        assert registry.get("tick_flag", reader="engine").tolist() == [False, True]
         assert torch.equal(registry.get("episode_score", reader="engine"), torch.tensor([7.0, 8.0]))
         assert registry.get("persistent_counter", reader="engine").tolist() == [9.0, 4.0]
 

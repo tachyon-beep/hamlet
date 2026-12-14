@@ -446,8 +446,8 @@ def test_a_done_worlds_history_freezes_in_the_environment(tmp_path: Path) -> Non
     assert _reg(env, "prev_tick") == [2.0, 2.0]
     for _ in range(2):
         step(_all(env, "WAIT"))
-    # World 0's last committed tick is 3 (the step it was last live); world 1 reads tick 4.
-    assert _reg(env, "prev_tick") == [3.0, 4.0]
+    # World 0 keeps the lag it published on tick 3. Only world 1 reads tick 4.
+    assert _reg(env, "prev_tick") == [2.0, 4.0]
 
 
 # --- history in the hash ------------------------------------------------------------------------

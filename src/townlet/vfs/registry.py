@@ -729,15 +729,15 @@ class VariableRegistry:
             if var_def.initial_value_mode in ("random_normal", "random_uniform"):
                 self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
 
-    def reset_tick_scoped(self, draws: DrawInstant) -> None:
-        """Re-initialize tick-lifetime variables."""
-        self._reset_lifetimes({"tick"}, draws)
+    def reset_tick_scoped(self, draws: DrawInstant, *, live: torch.Tensor) -> None:
+        """Re-initialize tick state only in worlds taking this step."""
+        self._reset_lifetimes({"tick"}, draws, live)
 
     def reset_episode_scoped(self, draws: DrawInstant) -> None:
         """Re-initialize tick- and episode-lifetime variables; persistent state is kept."""
-        self._reset_lifetimes({"tick", "episode"}, draws)
+        self._reset_lifetimes({"tick", "episode"}, draws, None)
 
-    def _reset_lifetimes(self, lifetimes: AbstractSet[str], draws: DrawInstant) -> None:
+    def _reset_lifetimes(self, lifetimes: AbstractSet[str], draws: DrawInstant, live: torch.Tensor | None) -> None:
         """A reset IS re-initialization: the declared initializer runs again.
 
         A literal or deterministic mode (zeros/ones/eye) therefore restores the same
@@ -748,7 +748,10 @@ class VariableRegistry:
         """
         for var_id, var_def in self._definitions.items():
             if str(var_def.lifetime) in lifetimes:
-                self._write_storage(var_id, self._build_storage_tensor(var_def, draws))
+                value = self._build_storage_tensor(var_def, draws)
+                if live is not None:
+                    value = torch.where(world_cells(live, value), value, self._storage[var_id])
+                self._write_storage(var_id, value)
 
     def _persistent_ids(self) -> tuple[str, ...]:
         return tuple(var_id for var_id, var_def in self._definitions.items() if str(var_def.lifetime) == "persistent")
