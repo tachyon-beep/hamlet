@@ -91,6 +91,7 @@ def test_snapshot_copy_error_stops_preflight_without_a_partial_snapshot(unified_
     with pytest.raises(OSError, match="snapshot copy failed"):
         unified_server._preflight_training_outputs()
     assert not list(root.glob("*snapshot*"))
+    assert not (root / "training.log").exists()
     assert not unified_server.metrics_db.exists()
 
 

@@ -304,19 +304,20 @@ class UnifiedServer:
 
     def _preflight_training_outputs(self) -> None:
         assert self.metrics_db is not None
-        # A failed copy must stop the run before a rewind can truncate its sinks.
-        self._snapshot_dir = self._persist_config_snapshot(self.metrics_db.parent)
         log = self.metrics_db.parent / "training.log"
         try:
             mode = log.lstat().st_mode
         except FileNotFoundError:
-            # A first launch names a fresh timestamped run directory; nothing exists to protect yet.
-            log.parent.mkdir(parents=True, exist_ok=True)
+            # A fresh snapshot creates the run directory. Do not create a log on a failed copy.
+            self._snapshot_dir = self._persist_config_snapshot(log.parent)
             self._open_training_log(log)
             return
         if not stat.S_ISREG(mode):
             raise ValueError(f"Expected a regular training log: {log}")
+        # Refuse an unwritable log before publishing a new snapshot on resume.
+        # Both checks must finish before a rewind can truncate its sinks.
         self._open_training_log(log)
+        self._snapshot_dir = self._persist_config_snapshot(log.parent)
 
     def _open_training_log(self, log: Path) -> None:
         # Hold the append handle before admission changes any sink: an unwritable log must
