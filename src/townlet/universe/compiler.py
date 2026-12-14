@@ -72,7 +72,7 @@ from .validation.limits import (
     validate_v21_limits,
 )
 from .validation.references import build_symbol_table, resolve_references
-from .validation.semantics import validate_arena_reachability, validate_v21_semantics
+from .validation.semantics import validate_level_actions, validate_v21_semantics
 
 logger = logging.getLogger(__name__)
 
@@ -179,10 +179,9 @@ class UniverseCompiler:
         substrates = self._build_substrates(raw)
         validate_v21_semantics(raw, experiment_dir, source_map)
         arena_errors = CompilationErrorCollector(stage=CompilationStage.SEMANTICS.label)
-        custom_names = {custom.name for custom in raw.actions.actions.custom_actions}
         for name, level in raw.levels.items():
             location = locate(source_map, f"levels/{name}/arena", f"{experiment_dir}/levels/{name}/arena.yaml:1")
-            validate_arena_reachability(level, substrates[name], custom_names, location, arena_errors)
+            validate_level_actions(level, substrates[name], raw, location, arena_errors)
         arena_errors.check_and_raise()
 
         self._log_stage(CompilationStage.SYMBOLS)

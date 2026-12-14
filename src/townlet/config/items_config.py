@@ -225,6 +225,20 @@ class ItemsCatalogConfig(BaseModel):
     def has_arena(self) -> bool:
         return self.max_items_in_world > 0 or self.max_items_per_agent > 0
 
+    def reserved_action_names(self) -> tuple[str, ...]:
+        """All item verbs in action ID order, even when the level cannot use them."""
+        names = ["GET"]
+        for slot in range(self.max_items_per_agent):
+            names.extend((f"USE_SLOT_{slot}", f"DROP_SLOT_{slot}"))
+        for item in self.item_types:
+            names.extend(build_item_command_action_name(item.id, cmd.name, "local") for cmd in item.interactions.local_commands)
+            names.extend(build_item_command_action_name(item.id, cmd.name, "inventory") for cmd in item.interactions.inventory_commands)
+        return tuple(names)
+
+    def action_names(self) -> tuple[str, ...]:
+        """The item actions present in the composed vocabulary."""
+        return self.reserved_action_names() if self.max_items_per_agent and self.max_items_in_world else ()
+
     @field_validator("item_types")
     @classmethod
     def validate_unique_ids(cls, v: list[ItemTypeConfig]) -> list[ItemTypeConfig]:

@@ -111,8 +111,11 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
     registry = {v.id: v for v in raw.variables.declarations if v.scope != VariableScope.ITEM}
     items = {(v.profile, v.id): v for v in raw.variables.declarations if v.scope == VariableScope.ITEM}
     effect_scopes: dict[str, EffectScope] = {}
+    zero_capacity: set[str] = set()
     if raw.effects is not None:
         effect_scopes = {effect.id: effect.scope for effect in raw.effects.effect_definitions}
+        if raw.effects.max_active_effects is not None:
+            zero_capacity = {scope for scope, budget in raw.effects.max_active_effects.items() if budget == 0}
 
     def identity(variable: VariableDeclaration) -> str:
         return f"{variable.profile}:{variable.id}" if variable.profile is not None else variable.id
@@ -224,6 +227,13 @@ def validate_static_write_targets(raw: RawConfigsV21, source_map: SourceMap | No
                         f"Declared effect ids: {sorted(effect_scopes)}.",
                         code=ErrorCode.EFFECT_SPAWN_UNKNOWN,
                         location=locate(source_map, f"{command_origin}.spawn_effect"),
+                    )
+                elif (scope := effect_scopes[node.spawn_effect].value) in zero_capacity:
+                    errors.add(
+                        f"max_active_effects.{scope} is zero, so spawn_effect {node.spawn_effect!r} at "
+                        f"{locate(source_map, f'{command_origin}.spawn_effect')} can never succeed.",
+                        code=ErrorCode.EFFECT_SPAWN_CAPACITY,
+                        location=locate(source_map, f"effects:max_active_effects.{scope}"),
                     )
                 check_spawn_target(node, command_origin, bindings)
             check_spawn_position(node, command_origin, bindings)

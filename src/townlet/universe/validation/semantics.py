@@ -280,24 +280,38 @@ def validate_arena_placement(level: CurriculumLevel, location: str, errors: Comp
             )
 
 
-def validate_arena_reachability(
+def validate_level_actions(
     level: CurriculumLevel,
     substrate: SpatialSubstrate,
-    custom_action_names: set[str],
+    raw: RawConfigsV21,
     location: str,
     errors: CompilationErrorCollector,
 ) -> None:
-    """Check the spawn's two-way component over the level's enabled moves."""
+    """Resolve names before interpreting a complete set or checking grid reachability."""
+    actions = substrate.get_default_actions()
+    enabled_actions = level.curriculum.curriculum.enabled_actions
+    enabled = None
+    if enabled_actions is not None:
+        custom_names = {action.name for action in raw.actions.actions.custom_actions}
+        vocabulary = custom_names | {action.name for action in actions}
+        if raw.items is not None:
+            vocabulary.update(raw.items.action_names())
+        unknown = [(i, name) for i, name in enumerate(enabled_actions.custom) if name not in vocabulary]
+        for index, name in unknown:
+            errors.add(
+                f"Unknown action {name!r} in curriculum.enabled_actions.custom. Available actions: {sorted(vocabulary)}.",
+                code=ErrorCode.ENABLED_ACTIONS_INVALID,
+                location=locate(raw.source_map, f"levels/{level.name}/curriculum:enabled_actions.custom[{index}]"),
+            )
+        if unknown:
+            return
+        enabled = enabled_actions.complete_set(custom_names)
+
     if level.arena is None or not isinstance(level.arena.arena, GridArena):
         return
     arena = level.arena.arena
     assert isinstance(substrate, DiscreteGridSubstrate)
-
-    enabled_actions = level.curriculum.curriculum.enabled_actions
-    enabled = None
-    if enabled_actions is not None:
-        enabled = enabled_actions.complete_set(custom_action_names)
-    full_movement = [action for action in substrate.get_default_actions() if action.type == "movement"]
+    full_movement = [action for action in actions if action.type == "movement"]
     moves = [action.delta for action in full_movement if enabled is None or action.name in enabled]
     if not arena.blocked and len(moves) == len(full_movement):
         return
