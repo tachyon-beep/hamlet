@@ -326,7 +326,10 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
     if not isinstance(data["steps"], list) or len(data["steps"]) != metadata.survival_steps:
         raise ValueError("Recording frame count must equal eligible survival")
     steps = [deserialize_step(row) for row in data["steps"]]
+    substrate = metadata.substrate
     layout = validate_affordance_layout(data["affordances"])
+    for position in layout.values():
+        _validate_position_kind(position, substrate)
     if layout != metadata.affordance_layout:
         raise ValueError("Recording affordance layouts disagree")
     rank = len(steps[0].position)
@@ -336,7 +339,6 @@ def validate_recording_episode(data: object, *, expected_episode_id: int) -> Non
         raise ValueError("Recording frame and affordance position dimensions disagree")
     if any(len(step.state) != len(metadata.state_names) for step in steps):
         raise ValueError("Recording frame state width differs from its state names")
-    substrate = metadata.substrate
     for step in steps:
         _validate_position_kind(step.position, substrate)
     if substrate["kind"] == "grid":
