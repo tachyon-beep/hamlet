@@ -136,12 +136,11 @@ def test_an_old_artifact_at_the_current_address_is_not_served(tmp_path: Path) ->
 
 def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
-    compiler = UniverseCompiler()
-    original_hash = compiler._compute_config_hash(DeclarationStore.discover(config_dir))
+    original_hash = DeclarationStore.discover(config_dir).config_hash()
 
     (config_dir / "levels" / "L0_test").rename(config_dir / "levels" / "L1_test")
 
-    assert compiler._compute_config_hash(DeclarationStore.discover(config_dir)) != original_hash
+    assert DeclarationStore.discover(config_dir).config_hash() != original_hash
 
 
 def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -26,6 +26,13 @@ In a second terminal, run `npm run dev` from `frontend/` and open the URL printe
 
 ## Resume and branch
 
+Before training, the server copies the pack's YAML declarations into `config_snapshot/`
+and verifies their content against the compiled pack. It excludes the compiler cache.
+If a permitted edit changes the configuration on resume, the server keeps the original
+and writes `config_snapshot-<config_hash>/` beside it. A repeated configuration reuses its
+verified copy. The training log names the active snapshot. A failed copy or verification
+stops launch before a rewind can remove earlier output.
+
 Repeat the launch command with the same metrics database, checkpoint root, roster and configuration to continue from the latest publication. The run declaration beside the database supplies the persistent run ID. Keep the declaration, database, checkpoint files and their SHA-256 sidecars together when moving a run, along with the recording index beside the database when recording is enabled; replay needs it.
 
 The checkpoint filename contains a positive publication sequence. The payload records the next training episode and the save reason. A periodic save and a final save can share an episode boundary while having distinct sequences. The runner selects the greatest numeric sequence inside the selected run, checks its digest and validates its source and boundary before restoring the learner for a fresh episode. To go back to an earlier publication instead, add `--rewind-to-sequence N`: the runner resumes from sequence N and discards every later checkpoint, metrics row, recording and TensorBoard event. `training.log` keeps every launch.
