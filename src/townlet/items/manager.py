@@ -764,10 +764,6 @@ class ItemManager:
         live = torch.ones(self.num_worlds, dtype=torch.bool, device=self.device)
         predicate: dict[int, list[bool]] = {}
         for index, rule in enumerate(appearance_config.items):
-            # Validate item type exists in catalog
-            if not any(t.id == rule.item_type for t in self.catalog.item_types):
-                # Skip unknown item types (e.g., energy_drink in test config)
-                continue
             if isinstance(rule.placement, ScriptedItemPlacement):
                 for world in range(self.num_worlds):
                     self._fire_script(world, rule, current_tick, predicate=predicate, live=live)
@@ -811,6 +807,10 @@ class ItemManager:
         types = [rule.item_type for rule in appearance_config.items]
         if len(types) != len(set(types)):
             raise ValueError(f"Appearance rules must name distinct item types (one rule per type); got {types}")
+        catalog_ids = {item.id for item in self.compiled_item_types}
+        for item_type in types:
+            if item_type not in catalog_ids:
+                raise ValueError(f"Appearance rule names item type {item_type!r} absent from the compiled catalog")
         self.appearance_config = appearance_config
         self._rule_keys = {id(rule): f"rule_{idx}_{rule.item_type}" for idx, rule in enumerate(appearance_config.items)}
         self._scripts = {
