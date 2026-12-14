@@ -250,7 +250,9 @@ def test_native_per_rejects_valid_historical_transport(per_compiled: Any, versio
 
 
 def test_raw_installation_identity_and_transport() -> None:
-    replay = PrioritizedReplayBuffer(8, 0.6, 0.4, True, torch.device("cpu"))
+    replay = PrioritizedReplayBuffer(
+        8, 0.6, 0.4, True, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+    )
     before = replay.installation_identity
     assert type(before) is object
     assert _publication_owner("per").installation_identity is not before

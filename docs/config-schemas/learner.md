@@ -60,6 +60,12 @@ or `anchor_transition`. In sequential prioritized replay, declare the
 objective as a mapping with `type`. Only `window_mean` also takes
 `priority_reduction` (`max_abs` or `mean_abs`).
 
+Flat prioritized replay uses the run seed for its own NumPy generator. Direct
+Python callers of `PrioritizedReplayBuffer` supply both `sampling_mode` and
+`rng` (a `numpy.random.Generator`). The buffer copies the generator state.
+Both `sample` and `sample_batch` advance that copy, which the checkpoint
+stores so the next draw is reproducible on resume.
+
 Extra fields, including fields from other branches, are refused. Flat capacity
 must retain one vector tick's worlds. Compile checks the declared horizon,
 episode time limit, update cadence and replay geometry for a possible learner

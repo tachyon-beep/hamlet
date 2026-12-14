@@ -160,7 +160,15 @@ class TestUniformReplayConfigValidation:
     @pytest.mark.parametrize("sampling_mode", ["independent_with_replacement", "successive_without_replacement"])
     def test_backend_readiness_distinguishes_warmup_from_batch_availability(self, sampling_mode: str):
         config = UniformReplayConfig(type="uniform", capacity=3, batch_size=3, min_size=1)
-        buffer = PrioritizedReplayBuffer(capacity=config.capacity, alpha=0.6, beta=0.4, beta_annealing=False, device=torch.device("cpu"))
+        buffer = PrioritizedReplayBuffer(
+            capacity=config.capacity,
+            alpha=0.6,
+            beta=0.4,
+            beta_annealing=False,
+            device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
+        )
         buffer.configure_sampling(sampling_mode=sampling_mode, rng=np.random.default_rng(412), origin="authored")
         request = FlatReplayRequest(
             batch_size=config.batch_size,

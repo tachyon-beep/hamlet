@@ -16,7 +16,9 @@ from townlet.training.replay_contract import (
 
 
 def buffer():
-    return PrioritizedReplayBuffer(3, 0.6, 0.4, True, torch.device("cpu"))
+    return PrioritizedReplayBuffer(
+        3, 0.6, 0.4, True, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+    )
 
 
 def request(batch, minimum):
@@ -103,7 +105,7 @@ def assert_batch(batch, expected):
     equal(batch.weights.cpu().numpy(), batch.sampling.weights)
 
 
-def test_per_old_strict_validator_beta_and_legacy_sample_positive(monkeypatch):
+def test_per_old_strict_validator_beta_and_dictionary_sample_positive():
     owner = buffer()
     before = owner.serialize()
     rng = torch.get_rng_state().clone()
@@ -115,7 +117,6 @@ def test_per_old_strict_validator_beta_and_legacy_sample_positive(monkeypatch):
     assert owner.beta_initial == 0.4 and source["beta"] == 1.0
     args = rows([0, 1, 2])
     owner.push(*args[:5])
-    monkeypatch.setattr(np.random, "choice", lambda *args, **kwargs: np.array([2, 0], dtype=np.int64))
     sample = owner.sample(2, lineage=None)
     assert {"observations", "actions", "rewards", "next_observations", "dones", "indices", "weights"} <= set(sample)
     assert sample["indices"].tolist() == [2, 0]
@@ -125,7 +126,7 @@ def test_per_old_strict_validator_beta_and_legacy_sample_positive(monkeypatch):
     assert owner.beta == 1.0 and owner.beta_initial == 0.4
 
 
-def test_per_mask_priority_alignment_and_restore(monkeypatch):
+def test_per_mask_priority_alignment_and_restore():
     owner = buffer()
     with pytest.raises(ValueError, match="format_version"):
         owner.validate_serialized(old_state(), expected_obs_dim=2)
@@ -138,14 +139,15 @@ def test_per_mask_priority_alignment_and_restore(monkeypatch):
     restored = buffer()
     restored.load_from_serialized(state, lineage=None)
     equal(restored.serialize(), state)
-    monkeypatch.setattr(np.random, "choice", lambda *args, **kwargs: np.array([2, 0, 1], dtype=np.int64))
     for current in (owner, restored):
         batch = api(current, "sample_batch")(request(3, 3), lineage=None)
         assert batch.sampling.indices.tolist() == [2, 0, 1]
         assert batch.unit_ids.tolist() == [2, 3, 4]
         assert_batch(batch, [2, 3, 4])
+    after = owner.serialize()
+    assert after["sampling_rng"] != state["sampling_rng"]
     batch.next_action_masks.fill_(True)
-    equal(restored.serialize(), state)
+    equal(restored.serialize(), after)
     state["observations"].fill_(-10)
     assert restored.serialize()["observations"][:, 0].tolist() == [3.0, 4.0, 2.0]
 

@@ -12,13 +12,14 @@ import itertools
 import math
 from collections import Counter
 from collections.abc import Mapping
+from dataclasses import replace
 
 import numpy as np
 import pytest
 import torch
 import torch.nn.functional as functional
 
-from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy
+from townlet.training.replay_contract import FlatReplayRequest, PrioritizedReplayPolicy, SamplingReceipt
 
 SUCCESSIVE = "successive_without_replacement"
 INDEPENDENT = "independent_with_replacement"
@@ -86,7 +87,46 @@ def _same(actual, expected):
 
 
 def _buffer(capacity=4, *, alpha=0.6, beta=0.4, annealing=True):
-    return _pb().PrioritizedReplayBuffer(capacity, alpha, beta, annealing, torch.device("cpu"))
+    return _pb().PrioritizedReplayBuffer(
+        capacity, alpha, beta, annealing, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+    )
+
+
+@pytest.mark.parametrize("mode", [SUCCESSIVE, INDEPENDENT])
+def test_constructor_owns_one_repeatable_stream_across_both_apis_and_resume(mode):
+    supplied = np.random.default_rng(843)
+    original = copy.deepcopy(supplied.bit_generator.state)
+    ambient = np.random.get_state()
+    first, second = [
+        _pb().PrioritizedReplayBuffer(4, 0.6, 1.0, False, torch.device("cpu"), sampling_mode=mode, rng=supplied) for _ in range(2)
+    ]
+    for buffer in (first, second):
+        _push(buffer, [0, 1, 2, 3])
+    direct = first.sample(2, lineage=None)
+    state = first.serialize()
+    assert state["sampling_rng"]["state"] != original
+    np.testing.assert_array_equal(second.sample(2, lineage=None)["indices"], direct["indices"])
+    restored = _buffer(beta=1.0, annealing=False)
+    restored.load_from_serialized(state, lineage=None)
+    expected = first.sample_batch(_request(3, mode), lineage=None)
+    for buffer in (second, restored):
+        actual = buffer.sample_batch(_request(3, mode), lineage=None)
+        np.testing.assert_array_equal(actual.sampling.indices, expected.sampling.indices)
+        _same(buffer.serialize(), first.serialize())
+    _same(supplied.bit_generator.state, original)
+    _same(np.random.get_state(), ambient)
+
+
+def test_direct_per_refuses_missing_generator_and_global_checkpoint():
+    with pytest.raises(ValueError, match="explicit numpy.random.Generator"):
+        _pb().PrioritizedReplayBuffer(4, 0.6, 1.0, False, torch.device("cpu"), sampling_mode=SUCCESSIVE, rng=None)
+    owner = _buffer()
+    before = owner.serialize()
+    invalid = copy.deepcopy(before)
+    invalid["sampling_rng"] = {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
+    with pytest.raises(ValueError, match="sampling_rng ownership"):
+        owner.load_from_serialized(invalid, lineage=None)
+    _same(owner.serialize(), before)
 
 
 def _push(buffer, rows, *, recorded=True):
@@ -182,7 +222,7 @@ def _forced_receipt(priorities, order, *, alpha=0.6, beta=1.0, mode=SUCCESSIVE):
 
 
 def _check_receipt(receipt, population, mode):
-    assert isinstance(receipt, _pb().SamplingReceipt)
+    assert isinstance(receipt, SamplingReceipt)
     assert receipt.indices.dtype == np.int64 and receipt.indices.ndim == 1
     assert receipt.weights.dtype == np.float64 and receipt.weights.shape == receipt.indices.shape
     assert receipt.conditional_draw_probabilities.dtype == np.float64
@@ -404,35 +444,25 @@ def test_receipts_and_priority_input_do_not_alias():
 
 
 @pytest.mark.parametrize("mode", [SUCCESSIVE, INDEPENDENT])
-def test_actual_global_adapter_retains_seed_control_and_correct_weights(mode):
-    """Configured sample_batch must never commandeer legacy sample/global state."""
-    saved_global = np.random.get_state()
-    try:
-        buffer = _buffer(4, beta=1.0, annealing=False)
-        _push(buffer, [0, 1, 2, 3])
-        buffer.update_priorities(np.arange(4), torch.tensor([1.0, 2.0, 5.0, 11.0]))
-        _configure(buffer, mode)
-        np.random.seed(843)
-        scores = buffer.priorities.astype(np.float64) ** 0.6
-        wanted_indices = np.random.choice(4, 2, p=scores / scores.sum(), replace=False)
-        wanted_global = np.random.get_state()
-        np.random.seed(843)
-        expected = _ps().sample_legacy_units(buffer.priorities.astype(np.float64), alpha=0.6, beta=1.0, batch_size=2)
-        np.testing.assert_array_equal(expected.indices, wanted_indices)
-        _same(np.random.get_state(), wanted_global)
-        expected_global = np.random.get_state()
-        np.random.seed(843)
-        actual = buffer.sample(2, lineage=None)
-        np.testing.assert_array_equal(actual["indices"], expected.indices)
-        torch.testing.assert_close(actual["weights"], torch.tensor(expected.weights, dtype=torch.float32), rtol=0, atol=0)
-        _same(np.random.get_state(), expected_global)
+def test_dictionary_draw_matches_configured_law_and_correct_weights(mode):
+    buffer = _buffer(4, beta=1.0, annealing=False)
+    _push(buffer, [0, 1, 2, 3])
+    buffer.update_priorities(np.arange(4), torch.tensor([1.0, 2.0, 5.0, 11.0]))
+    _configure(buffer, mode, seed=843)
+    before = np.random.get_state()
+    expected = _ps().sample_units(
+        buffer.priorities.astype(np.float64), alpha=0.6, beta=1.0, batch_size=2, mode=mode, rng=np.random.default_rng(843)
+    )
+    actual = buffer.sample(2, lineage=None)
+    _same(np.random.get_state(), before)
+    np.testing.assert_array_equal(actual["indices"], expected.indices)
+    torch.testing.assert_close(actual["weights"], torch.tensor(expected.weights, dtype=torch.float32), rtol=0, atol=0)
+    if mode == SUCCESSIVE:
         assert len(set(actual["indices"])) == 2
-        _check_receipt(expected, 4, SUCCESSIVE)
-        q, weights, _ = _oracle(buffer.priorities, expected.indices, 0.6, 1.0, SUCCESSIVE)
-        np.testing.assert_allclose(expected.conditional_draw_probabilities, q, rtol=1e-12, atol=0)
-        np.testing.assert_allclose(expected.weights, weights, rtol=1e-12, atol=0)
-    finally:
-        np.random.set_state(saved_global)
+    _check_receipt(expected, 4, mode)
+    q, weights, _ = _oracle(buffer.priorities, expected.indices, 0.6, 1.0, mode)
+    np.testing.assert_allclose(expected.conditional_draw_probabilities, q, rtol=1e-12, atol=0)
+    np.testing.assert_allclose(expected.weights, weights, rtol=1e-12, atol=0)
 
 
 @pytest.mark.parametrize(
@@ -491,8 +521,8 @@ def test_qualified_replacement_readiness_mode_and_stable_mapping():
     _check_receipt(batch.sampling, 2, INDEPENDENT)
     assert len(batch.unit_ids) == 5 and len(set(batch.unit_ids.tolist())) <= 2
     np.testing.assert_array_equal(batch.unit_ids.numpy(), before["unit_ids"][batch.sampling.indices])
-    torch.testing.assert_close(batch.observations, buffer.observations[batch.sampling.indices])
-    torch.testing.assert_close(batch.weights, torch.from_numpy(batch.sampling.weights), rtol=0, atol=0)
+    torch.testing.assert_close(batch.observations, buffer.observations[batch.sampling.indices.copy()])
+    torch.testing.assert_close(batch.weights, torch.from_numpy(batch.sampling.weights.copy()), rtol=0, atol=0)
     assert batch.weights.dtype == torch.float64 and not batch.weights.requires_grad
     with pytest.raises(ValueError):
         buffer.sample_batch(_request(1, SUCCESSIVE), lineage=None)
@@ -649,7 +679,7 @@ def test_invalid_reconfiguration_does_not_mutate_storage_or_rng(change):
     _same(supplied.bit_generator.state, rng_before)
 
 
-def test_legacy_persistence_labels_external_global_ownership_without_restoring_it():
+def test_direct_persistence_captures_generator_without_touching_global_state():
     buffer = _buffer(3)
     _push(buffer, [0, 1])
     state = buffer.serialize()
@@ -657,9 +687,13 @@ def test_legacy_persistence_labels_external_global_ownership_without_restoring_i
     assert state["unit_ids"].dtype == np.int64 and state["unit_ids"].shape == (3,)
     np.testing.assert_array_equal(state["unit_ids"], [0, 1, -1])
     assert state["next_unit_id"] == 2
-    assert state["sampling_mode"] == SUCCESSIVE and state["sampling_origin"] == "legacy-constructor"
+    assert state["sampling_mode"] == SUCCESSIVE and state["sampling_origin"] == "authored"
     assert state["sampling_objective_unit"] == "transition" and state["sampling_weight_rule"] == RULES[SUCCESSIVE]
-    assert state["sampling_rng"] == {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
+    assert state["sampling_rng"] == {
+        "ownership": "owned_numpy_generator",
+        "bit_generator": "PCG64",
+        "state": np.random.default_rng(10).bit_generator.state,
+    }
     target = _buffer(3)
     before = np.random.get_state()
     target.load_from_serialized(state, lineage=None)
@@ -813,7 +847,7 @@ def test_wrap_owned_inputs_and_per_roundtrip():
     assert restored.serialize()["next_unit_id"] == 6
 
 
-def test_legacy_float32_weight_refuses_before_global_choice_or_rng_consumption(monkeypatch):
+def test_float32_weight_refuses_before_rng_consumption():
     """Positive-support float64 correction must be checked at the legacy dtype boundary."""
     buffer = _buffer(2, alpha=1.0, beta=1.0, annealing=False)
     _push(buffer, [0, 1])
@@ -821,29 +855,9 @@ def test_legacy_float32_weight_refuses_before_global_choice_or_rng_consumption(m
     buffer.update_priorities(indices, errors)
     before, supplied_indices, supplied_errors = buffer.serialize(), indices.copy(), errors.clone()
     global_before, torch_before = np.random.get_state(), torch.get_rng_state().clone()
-    real_choice, calls = np.random.choice, []
-
-    def force_low(a, size=None, replace=True, p=None):
-        calls.append((a, size, replace))
-        assert a == 2 and size == 1 and replace is False
-        expected = buffer.priorities.astype(np.float64)
-        expected /= expected.sum()
-        np.testing.assert_allclose(p, expected, rtol=1e-13, atol=0)
-        # Preserve real global-RNG consumption, then force the rare positive
-        # support branch. The required preflight must never enter this choice.
-        real_choice(a, size=size, replace=replace, p=p)
-        return np.array([0], dtype=np.int64)
-
-    try:
-        with monkeypatch.context() as patch:
-            patch.setattr(np.random, "choice", force_low)
-            with pytest.raises(ValueError, match=r"(?i)(?=.*(?:index|unit).*0)(?=.*(?:represent|float32))"):
-                buffer.sample(1, lineage=None)
-        global_after = np.random.get_state()
-    finally:
-        np.random.set_state(global_before)
-    assert not calls, "legacy float32 representability was checked after calling global choice"
-    _same(global_after, global_before)
+    with pytest.raises(ValueError, match=r"(?i)(?=.*(?:index|unit).*0)(?=.*(?:represent|float32))"):
+        buffer.sample(1, lineage=None)
+    _same(np.random.get_state(), global_before)
     _same(buffer.serialize(), before)
     _same(indices, supplied_indices)
     torch.testing.assert_close(errors, supplied_errors, rtol=0, atol=0)
@@ -855,14 +869,11 @@ def test_legacy_float32_representable_beta_and_full_population_positives(monkeyp
     buffer = _buffer(2, alpha=1.0, beta=beta, annealing=False)
     _push(buffer, [0, 1])
     buffer.update_priorities(np.array([0, 1]), torch.tensor([0.0, 3e38]))
-    before, order = buffer.serialize(), tuple(range(batch_size))
+    order = tuple(range(batch_size))
 
-    def force_order(a, size=None, replace=True, p=None):
-        assert a == 2 and size == batch_size and replace is False
-        assert p is not None and p[0] > 0 and p[1] > 0
-        return np.array(order, dtype=np.int64)
-
-    monkeypatch.setattr(np.random, "choice", force_order)
+    forced = _ForcedRng(buffer.priorities, order, 1.0, SUCCESSIVE)
+    monkeypatch.setattr(buffer, "_sampler", replace(buffer._sampler, rng=forced))
+    before = buffer.serialize()
     batch = buffer.sample(batch_size, lineage=None)
     _, expected, _ = _oracle(buffer.priorities, order, 1.0, beta, SUCCESSIVE)
     assert batch["weights"].dtype == torch.float32 and bool(torch.isfinite(batch["weights"]).all())
@@ -874,14 +885,9 @@ def test_qualified_float64_retains_positive_support_above_legacy_weight_range(mo
     buffer = _buffer(2, alpha=1.0, beta=1.0, annealing=False)
     _push(buffer, [0, 1])
     buffer.update_priorities(np.array([0, 1]), torch.tensor([0.0, 3e38]))
+    forced = _ForcedRng(buffer.priorities, (0,), 1.0, SUCCESSIVE)
+    monkeypatch.setattr(buffer, "_sampler", replace(buffer._sampler, rng=forced))
     before = buffer.serialize()
-
-    def force_low(a, size=None, replace=True, p=None):
-        assert a == 2 and size == 1 and replace is False
-        assert p is not None and p[0] > 0
-        return np.array([0], dtype=np.int64)
-
-    monkeypatch.setattr(np.random, "choice", force_low)
     batch = buffer.sample_batch(_request(1), lineage=None)
     _, expected, _ = _oracle(buffer.priorities, (0,), 1.0, 1.0, SUCCESSIVE)
     assert batch.weights.dtype == torch.float64 and bool(torch.isfinite(batch.weights).all())
@@ -916,7 +922,6 @@ def test_new7_unrepresentable_insertion_max_refuses_purely_before_install(operat
 def test_legacy_dictionary_indices_are_owned_writable_int64():
     buffer = _buffer(2, alpha=1.0, beta=1.0, annealing=False)
     _push(buffer, [0, 1])
-    before = buffer.serialize()
     qualified = buffer.sample_batch(_request(2), lineage=None)
     assert not qualified.sampling.indices.flags.writeable
     with pytest.raises(ValueError):
@@ -924,7 +929,8 @@ def test_legacy_dictionary_indices_are_owned_writable_int64():
     legacy = buffer.sample(2, lineage=None)
     indices = legacy["indices"]
     assert isinstance(indices, np.ndarray) and indices.dtype == np.int64 and indices.flags.owndata
-    assert indices.flags.writeable, "legacy indices must retain the writable np.random.choice result contract"
+    assert indices.flags.writeable, "dictionary indices must remain writable"
+    before = buffer.serialize()
     indices[:] = 0
     assert np.all(indices == 0)
     _same(buffer.serialize(), before)

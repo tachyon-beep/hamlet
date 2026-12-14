@@ -60,6 +60,8 @@ def test_prioritized_replay_buffer_push():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Push batch of 1 transition
@@ -82,6 +84,8 @@ def test_prioritized_replay_buffer_sample():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Add 50 transitions (batch of 50)
@@ -112,6 +116,8 @@ def test_prioritized_replay_buffer_update_priorities():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Add transitions (batch of 20)
@@ -141,6 +147,8 @@ def test_prioritized_replay_buffer_beta_annealing():
         beta=0.4,
         beta_annealing=True,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     initial_beta = buffer.beta
@@ -162,6 +170,8 @@ def test_prioritized_replay_buffer_anneal_beta_zero_total_steps():
         beta=0.5,
         beta_annealing=True,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     initial_beta = buffer.beta
@@ -182,6 +192,8 @@ def test_prioritized_replay_buffer_anneal_beta_respects_initial_value():
         beta=0.6,  # Custom initial beta (not the default 0.4)
         beta_annealing=True,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     assert buffer.beta_initial == 0.6
@@ -208,6 +220,8 @@ def test_prioritized_replay_buffer_anneal_beta_disabled():
         beta=0.5,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     initial_beta = buffer.beta
@@ -226,6 +240,8 @@ def test_prioritized_replay_buffer_len():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     assert len(buffer) == 0
@@ -249,6 +265,8 @@ def test_prioritized_replay_buffer_serialize():
         beta=0.5,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Add transitions
@@ -274,6 +292,8 @@ def test_prioritized_replay_buffer_serialize():
         beta=0.5,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
     new_buffer.load_from_serialized(state, lineage=None)
 
@@ -291,8 +311,24 @@ def test_prioritized_replay_buffer_serialize():
 @pytest.mark.parametrize("pushes", [4, 10, 13], ids=["partial", "aligned", "rotated"])
 def test_restore_preserves_future_samples_and_pushes(pushes):
     cpu = torch.device("cpu")
-    live = PrioritizedReplayBuffer(capacity=5, alpha=0.6, beta=0.4, beta_annealing=False, device=cpu)
-    reopened = PrioritizedReplayBuffer(capacity=5, alpha=0.6, beta=0.4, beta_annealing=False, device=cpu)
+    live = PrioritizedReplayBuffer(
+        capacity=5,
+        alpha=0.6,
+        beta=0.4,
+        beta_annealing=False,
+        device=cpu,
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
+    )
+    reopened = PrioritizedReplayBuffer(
+        capacity=5,
+        alpha=0.6,
+        beta=0.4,
+        beta_annealing=False,
+        device=cpu,
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
+    )
     mode = "successive_without_replacement"
     live.configure_sampling(sampling_mode=mode, rng=np.random.default_rng(7), origin="authored")
     request = FlatReplayRequest(3, 0, PrioritizedReplayPolicy(type="prioritized", sampling_mode=mode))
@@ -326,6 +362,8 @@ def test_prioritized_replay_buffer_device_placement():
         beta=0.4,
         beta_annealing=False,
         device=device,
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Push transitions
@@ -374,6 +412,8 @@ def test_prioritized_replay_buffer_wraparound_indexing():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Push exactly capacity transitions (fills buffer to position=10, size=10)
@@ -409,6 +449,8 @@ def test_prioritized_replay_buffer_sample_size_guard():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     # Add only 5 transitions
@@ -436,6 +478,8 @@ def test_prioritized_replay_buffer_unsupported_format3_rejected():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     previous_state = {
@@ -467,6 +511,8 @@ def test_prioritized_replay_buffer_future_format_rejected():
         beta=0.4,
         beta_annealing=False,
         device=torch.device("cpu"),
+        sampling_mode="successive_without_replacement",
+        rng=np.random.default_rng(10),
     )
 
     with pytest.raises(
@@ -484,6 +530,8 @@ class TestCompactPrioritizedReplayCheckpointABI:
             beta=0.4,
             beta_annealing=True,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
     def test_l1_observation_pair_uses_exact_float32_shape_and_bytes(self):
@@ -561,13 +609,17 @@ class TestCompactPrioritizedReplayCheckpointABI:
         }
         for name, expected in (
             ("sampling_mode", "successive_without_replacement"),
-            ("sampling_origin", "legacy-constructor"),
+            ("sampling_origin", "authored"),
             ("sampling_objective_unit", "transition"),
             ("sampling_weight_rule", "successive_conditional_residual_v1"),
         ):
             assert type(state[name]) is str and state[name] == expected
         assert type(state["sampling_rng"]) is dict
-        assert state["sampling_rng"] == {"ownership": "numpy_global_legacy", "bit_generator": None, "state": None}
+        assert state["sampling_rng"] == {
+            "ownership": "owned_numpy_generator",
+            "bit_generator": "PCG64",
+            "state": np.random.default_rng(10).bit_generator.state,
+        }
         unit_ids = state["unit_ids"]
         assert isinstance(unit_ids, np.ndarray)
         assert unit_ids.dtype == np.int64 and unit_ids.shape == (10,)
@@ -754,6 +806,8 @@ class TestPrioritizedReplayBufferClearAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Add transitions
@@ -781,6 +835,8 @@ class TestPrioritizedReplayBufferClearAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Initialize storage
@@ -810,6 +866,8 @@ class TestPrioritizedReplayBufferClearAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Add transitions and update priorities
@@ -841,6 +899,8 @@ class TestPrioritizedReplayBufferClearAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Clear empty buffer
@@ -869,6 +929,8 @@ class TestPrioritizedReplayBufferClearAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Fill buffer
@@ -905,6 +967,8 @@ class TestPrioritizedReplayBufferStatsAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         stats = buffer.stats()
@@ -923,6 +987,8 @@ class TestPrioritizedReplayBufferStatsAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Add 10 transitions with obs_dim=5
@@ -949,6 +1015,8 @@ class TestPrioritizedReplayBufferStatsAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Fill to capacity
@@ -973,6 +1041,8 @@ class TestPrioritizedReplayBufferStatsAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Empty buffer should report 0 bytes (tensors not allocated)
@@ -1013,6 +1083,8 @@ class TestPrioritizedReplayBufferStatsAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cuda"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         obs = torch.randn(5, 3)
@@ -1034,6 +1106,8 @@ class TestPrioritizedReplayBufferStatsAPI:
             beta=0.4,
             beta_annealing=False,
             device=torch.device("cpu"),
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
         )
 
         # Fill buffer

@@ -218,10 +218,9 @@ class _ReplaySetup:
     rng: np.random.Generator
     horizon: int
     tick: int
-    preserve_global: bool
 
     @classmethod
-    def create(cls, replay: ReplayBufferConfig, run: RunConfig, tick: int, *, preserve_global: bool) -> _ReplaySetup:
+    def create(cls, replay: ReplayBufferConfig, run: RunConfig, tick: int) -> _ReplaySetup:
         if type(tick) is not int or tick < 0:
             raise ValueError("current_vector_tick must be an exact integer >= 0")
         policy: ReplayPolicy
@@ -249,7 +248,7 @@ class _ReplaySetup:
             policy = PrioritizedReplayPolicy(type=replay.type, sampling_mode=replay.sampling_mode)
         else:
             policy = UniformReplayPolicy(type=replay.type)
-        return cls(policy, np.random.Generator(np.random.PCG64(run.identity.seed)), run.identity.episodes, tick, preserve_global)
+        return cls(policy, np.random.Generator(np.random.PCG64(run.identity.seed)), run.identity.episodes, tick)
 
 
 class VectorizedPopulation(PopulationManager):
@@ -304,7 +303,7 @@ class VectorizedPopulation(PopulationManager):
         current_vector_tick: int,
     ) -> VectorizedPopulation:
         """Construct the selected learner with explicit owned replay policy and clock."""
-        setup = _ReplaySetup.create(learner_config.replay, run_config, current_vector_tick, preserve_global=False)
+        setup = _ReplaySetup.create(learner_config.replay, run_config, current_vector_tick)
         population = cls.__new__(cls)
         population._initialize(
             env,
@@ -458,13 +457,7 @@ class VectorizedPopulation(PopulationManager):
             # Construction/inspection has no learner-only seed/horizon requirement.
             self.replay_buffer = SequentialReplayBuffer(capacity=replay_capacity, device=device)
         elif replay.type == "prioritized":
-            self.replay_buffer = PrioritizedReplayBuffer(
-                capacity=replay_capacity,
-                alpha=replay.priority_alpha,
-                beta=replay.priority_beta,
-                beta_annealing=replay.priority_beta_annealing,
-                device=device,
-            )
+            self.replay_buffer = self._new_replay(_ReplaySetup.create(replay, run_config, 0), completed_episodes=0)
         else:
             self.replay_buffer = ReplayBuffer(capacity=replay_capacity, device=device)
 
@@ -580,20 +573,16 @@ class VectorizedPopulation(PopulationManager):
                 replay.capacity, self.device, options=policy, action_dim=self.action_dim, legality_mode="captured"
             )
         if replay.type == "prioritized":
-            buffer = PrioritizedReplayBuffer(
-                replay.capacity, replay.priority_alpha, replay.priority_beta, replay.priority_beta_annealing, self.device
+            return PrioritizedReplayBuffer(
+                replay.capacity,
+                replay.priority_alpha,
+                replay.priority_beta,
+                replay.priority_beta_annealing,
+                self.device,
+                sampling_mode=replay.sampling_mode,
+                rng=setup.rng,
             )
-            if not setup.preserve_global:
-                buffer.configure_sampling(sampling_mode=replay.sampling_mode, rng=setup.rng, origin="authored")
-            return buffer
         return ReplayBuffer(replay.capacity, self.device)
-
-    def _compiled_replay_setup(self, tick: int) -> _ReplaySetup:
-        replay = self.learner_config.replay
-        # Keep the direct constructor's NumPy-global successive sampler. The
-        # runner selects its seed-owned Generator explicitly at construction.
-        preserve_global = replay.type == "prioritized" and replay.sampling_mode == "successive_without_replacement"
-        return _ReplaySetup.create(replay, self.run_config, tick, preserve_global=preserve_global)
 
     @classmethod
     def _same_replay_state(cls, left: object, right: object) -> bool:
@@ -687,7 +676,7 @@ class VectorizedPopulation(PopulationManager):
 
     def _restored_replay_setup(self, state: Mapping[str, Any], tick: int) -> _ReplaySetup:
         if self._replay_setup is None:
-            setup = self._compiled_replay_setup(tick)
+            setup = _ReplaySetup.create(self.learner_config.replay, self.run_config, tick)
         else:
             setup = replace(self._replay_setup, tick=tick)
         replay = self.learner_config.replay
@@ -704,11 +693,11 @@ class VectorizedPopulation(PopulationManager):
         if self._replay_setup is not None:
             setup = replace(self._replay_setup, tick=self.total_steps)
         else:
-            setup = self._compiled_replay_setup(self.total_steps)
+            setup = _ReplaySetup.create(self.learner_config.replay, self.run_config, self.total_steps)
         buffer = self.replay_buffer
         state = buffer.serialize()
         pristine = self._pristine_constructor_replay(state)
-        if pristine and (self.is_recurrent or self.use_per and not setup.preserve_global):
+        if pristine and self.is_recurrent:
             candidate = self._new_replay(setup, completed_episodes=self._clock_ledger.completed_batch_episodes)
             buffer, state = candidate, candidate.serialize()
         elif self.is_recurrent and isinstance(buffer, SequentialReplayBuffer):
