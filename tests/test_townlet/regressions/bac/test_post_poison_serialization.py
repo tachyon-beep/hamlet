@@ -21,7 +21,13 @@ def _exercise(family: str) -> None:
     device = torch.device("cuda:0")
 
     def owner() -> ReplayBuffer | PrioritizedReplayBuffer:
-        return ReplayBuffer(2, device) if family == "flat" else PrioritizedReplayBuffer(2, 1.0, 0.0, False, device)
+        return (
+            ReplayBuffer(2, device)
+            if family == "flat"
+            else PrioritizedReplayBuffer(
+                2, 1.0, 0.0, False, device, sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+            )
+        )
 
     origin, healthy = owner(), owner()
     values = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
@@ -78,7 +84,9 @@ def _exercise(family: str) -> None:
 
 @pytest.mark.parametrize("key", ("priorities", "unit_ids"))
 def test_per_metadata_requires_unannotated_dtype(key: str) -> None:
-    owner = PrioritizedReplayBuffer(2, 1.0, 0.0, False, torch.device("cpu"))
+    owner = PrioritizedReplayBuffer(
+        2, 1.0, 0.0, False, torch.device("cpu"), sampling_mode="successive_without_replacement", rng=np.random.default_rng(10)
+    )
     assert _ordinary_serializer_cpu_only(owner) is True
     array = getattr(owner, key)
     setattr(owner, key, array.view(np.dtype(array.dtype, metadata={"diagnostic": []})))

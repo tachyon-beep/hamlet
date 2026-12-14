@@ -467,11 +467,27 @@ def test_replay_matrix(replay_kind: ReplayKind, l1_runtime: tuple[TokenSpec, int
         current_version = REPLAY_BUFFER_FORMAT_VERSION
         restored: Any = ReplayBuffer(capacity=16, device=CPU)
     elif replay_kind == "prioritized":
-        replay = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
+        replay = PrioritizedReplayBuffer(
+            capacity=16,
+            alpha=0.6,
+            beta=0.4,
+            beta_annealing=True,
+            device=CPU,
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
+        )
         replay.push(observations, actions, rewards, next_observations, dones)
         sample = replay.sample(batch_size=4, lineage=None)
         current_version = PRIORITIZED_REPLAY_BUFFER_FORMAT_VERSION
-        restored = PrioritizedReplayBuffer(capacity=16, alpha=0.6, beta=0.4, beta_annealing=True, device=CPU)
+        restored = PrioritizedReplayBuffer(
+            capacity=16,
+            alpha=0.6,
+            beta=0.4,
+            beta_annealing=True,
+            device=CPU,
+            sampling_mode="successive_without_replacement",
+            rng=np.random.default_rng(10),
+        )
     elif replay_kind == "sequential":
         episode = {
             "observations": observations,
