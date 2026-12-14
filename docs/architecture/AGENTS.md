@@ -287,6 +287,9 @@ rows carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). John ru
 four bans are respected. Whether the learning check counts as passed while two of three levels
 only tie a wait-only policy is an open question for John.
 
+*Landed since (#176).* The [0.2.1 evaluator](../config-schemas/evaluation.md#episode-results)
+identifies the terminal that fired and its outcome. The held-out roster remains open (#88).
+
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** step B's first cut ships the
 > **shared network only**. `per_agent` stays a required setting with no default, and
 > `per_agent: separate` is refused with a diagnostic saying it is not built yet. **The long-term

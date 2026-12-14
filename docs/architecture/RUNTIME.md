@@ -523,18 +523,17 @@ update policy (`config/evaluation_config.py:17-20`). Under S1 each world is an i
 so it reports per-world survival, end reason and reward by drive term, and summarises across worlds.
 It states that it makes no learning-quality claim (`demo/policy_evaluation.py:1-17,37`).
 
-**Two comparability gaps (triage of the Gemini review, 11 Dec 2026).** The evaluator takes its worlds from the checkpoint's saved
-roster (`demo/policy_evaluation.py:108`), so two runs that differ only in `run.identity.worlds`
-are evaluated on different numbers of samples and different identity-keyed worlds, even with the
-same `evaluation.yaml`. And each record carries `survival_steps` and an `end_reason` of
-`max_steps` or `done` (`policy_evaluation.py:89-90`), with no terminal id or outcome, so a win and
-a death at the same tick read the same. Training telemetry has a related gap: `Episode/Success`
-is written only when a terminal fires (`training/tensorboard_logger.py:324-331`), so episodes cut
-off by the cap are left out of the success curve rather than counted as 0.
+**Terminal outcomes (q53, #176).** In 0.2.1 the [episode results](../config-schemas/evaluation.md#episode-results)
+name each world's winning terminal and outcome. Curriculum stage info reports the same success
+score alongside the duration history. An episode that reaches the time cap without a terminal
+scores zero in the evaluation and on the TensorBoard success curve. External cuts leave the
+training score unset.
+
+**Remaining comparability gap.** The evaluator takes its worlds from the checkpoint's saved
+roster. Two runs differing only in `run.identity.worlds` can therefore have different sample
+counts and identity-keyed worlds, even with the same `evaluation.yaml`.
 
 > **John's ruling (11 Dec 2026):** both evaluator fixes land before step B (AGENTS.md §5).
-> *Not built yet: at 00f971ec a record still carries only `survival_steps` and an `end_reason` of
-> `max_steps` or `done` (`demo/policy_evaluation.py:90-91`).*
 
 > **John's ruling (12 Dec 2026, accepting the proposal of 11 Dec):** evaluation uses a **held-out world set declared
 > once per experiment** (in `evaluation.yaml`, or the cohort declaration of a comparison,
@@ -766,8 +765,8 @@ with the agent join key, the evaluator fixes and the learning check (#8). Step B
 the shared network only, with separate networks per agent next (AGENTS.md §5).
 
 *Landed since (00f971ec):* the token hash move landed in #121 and the learning check in #125
-(§7). Not built yet: the evaluator fixes (§10; `demo/policy_evaluation.py:91` names no terminal,
-`:109` reads the training roster), and the item join key has a defect in its premise: the `item`
+(§7). In 0.2.1 the evaluator reports the winning terminal and its outcome, but still uses the
+training roster (§10). The item join key has a defect in its premise. The `item`
 token's `owner_slot` is the holder's inventory slot (-1 on the ground) while the item's
 `variable_element` rows carry the item's own slot. Ruled 13 Dec (q53a, option a): the item token
 gets its own slot field beside the holder's slot. *(target, not built)*

@@ -431,7 +431,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 | Aspatial town with a job and a bed as places | Blocked as places (first eligible affordance wins) | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` |
 | Train with no Python | Yes, from the command line (`scripts/run_demo.py`) | README, "Quick start" |
 | Without understanding DQN | No: 44 required machinery values | tables above |
-| Report the success rate | Partly: TensorBoard logs `Episode/Success` only for episodes a terminal ended, so a time-limit cut logs no zero; `evaluate_policy` reports survival steps and `done`/`max_steps`, not which terminal fired | `training/tensorboard_logger.py:324-331`; `demo/policy_evaluation.py:89-90, 161-165` |
+| Report the success rate | Yes in 0.2.1. Evaluation and TensorBoard count a cap as zero. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
 **Overall: expressible today, with friction.** The world fits in about 40 values; the pack
 takes about 200. The gap is not missing physics. It is required machinery with no starter tier,
@@ -571,11 +571,10 @@ The pack never mentions survival. Four places in today's code still read it:
 | Curriculum completion clock | `survival_time / planned_horizon` per counted episode; a time-limit cut counts (only `budget`, `shutdown` and `checkpoint` cuts are skipped) | A perfect agent (done in 10 of 50 ticks) scores 0.2; an agent that never gets there scores 1.0. The clock reads success backwards. The static curriculum never changes the world, so this is a fault in the clock's state today, not in training. | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `training/episode.py:21` |
 | Curriculum stage info and transition log | `survival_rate`, `survival_baseline`, `learning_progress` derived from that fraction | Latent: the only readers are the transition log and its TensorBoard scalars, and the static curriculum never emits a transition (`transition_events` is only ever reset to `[]`), so nothing plots it today. A curriculum that advanced on it would advance as the agent got worse at zyjkl. | `curriculum/completion.py:48, 80, 294, 410-431`; `demo/runner.py:1992-1998`; `training/tensorboard_logger.py:374-380` |
 | Adaptive RND curiosity annealing | anneals when the variance of recent survival times is low and their mean is above `min_survival_fraction` of the horizon | An agent that finishes fast never anneals its curiosity; one that dawdles to the cap does. Avoided here only by choosing `strategy: none`. | `exploration/adaptive_intrinsic.py:211-244`; `exploration/scoped_curiosity.py:994-996`; the knobs are named `min_survival_fraction` and `survival_window` (`config/drive_config.py:96-97`) |
-| Evaluation (not held out: it scores the training roster; q56 ruled, not built) | `survival_steps` per world and `mean_survival_steps`; `end_reason` is only `done` or `max_steps` | The report cannot say whether `reached_ten` fired; for zyjkl, "survival steps" is ticks-to-done under the wrong name. | `demo/policy_evaluation.py:49-57, 89-90, 161-165` |
+| Evaluation on the training roster (q56 still open) | Duration, winning terminal and outcome per world | In 0.2.1 the report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
-The authored terminal outcome is carried on every episode event
-(`training/episode.py:45, 66`) but only TensorBoard reads it, and only for episodes a terminal
-ended (`training/tensorboard_logger.py:324-331`).
+The curriculum also exposes the latest episode's success score. Duration still drives its
+clock and the `learning_progress` field. A declared measure remains separate work.
 
 ### Verdict
 
@@ -588,7 +587,7 @@ ended (`training/tensorboard_logger.py:324-331`).
 | One action that changes zyjkl | Yes | `config/actions_config.py:42-45`; `vfs/schema.py:284-365` |
 | A declared "done" with no survival | Yes | `config/terminals_config.py`; `configs/test/terminal_goal` |
 | A declared measure | No: the only declarable outputs are reward terms and terminals | no measure family in `universe/families.py:317-452` |
-| Success rate in the evaluation report | No | `demo/policy_evaluation.py:161-165` |
+| Success rate in the evaluation report | Yes in 0.2.1 | `summary.success_rate` |
 | Curriculum and curiosity free of survival | No | table above |
 | Watch it | Yes: the live viewer draws aspatial worlds | README, "Live viewer" row |
 
@@ -767,7 +766,7 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Gap | Experiments touched | Kind | Evidence | Owning document |
 | --- | --- | --- | --- | --- |
 | No starter tier for brain, learner, evaluation and run: 44 required values no student understands | 3 (all) | Friction | Schoolyard count above | `EXPERIMENTS.md` (settings tiers), `BAC.md` |
-| No declared measure; evaluation reports survival steps and reward, not the declared terminal outcome | 3 (all) | Blocks the "what are you measuring" half | `demo/policy_evaluation.py:89-90, 161-165`; `training/tensorboard_logger.py:324-331` | `EXPERIMENTS.md` |
+| No declared measure beyond the fixed evaluation metrics | 3 (all) | Limits what a pack can ask the evaluator to measure | `demo/policy_evaluation.py` | `EXPERIMENTS.md` |
 | No way to compare two experiments of similar design | 3 (all; each is naturally run as A against B) | Blocks the kit's stated purpose | `demo/policy_evaluation.py:15-16` | `EXPERIMENTS.md` |
 | Curriculum clock and curiosity annealing read survival time | 3 (any pack with a success terminal) | Latent for the clock (static curriculum, no transitions); live for `adaptive_rnd` curiosity; would block a real curriculum | `curriculum/completion.py:177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` | `EXPERIMENTS.md` (done), `RUNTIME.md` (clock and curiosity runtime) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |

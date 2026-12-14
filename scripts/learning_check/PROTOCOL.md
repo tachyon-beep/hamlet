@@ -31,11 +31,14 @@
 **Metrics** (one value per world-episode, averaged to one number per seed):
 - *Return*: the declared extrinsic metric.
 - *Survival*: steps.
-- *Died fraction*.
+- *Terminal outcomes*. In `learning-check-v2`, success and failure rates each
+  use all world episodes as the denominator. Caps contribute to neither
+  numerator. The original check counted every terminal as a death. The
+  original survival levels declared only failure terminals.
 - *A/B primary*: **low-energy exposure**, the fraction of live steps with pre-action energy below 0.2, the treatment drive's own crisis threshold.
   - Delirium predicts that the control explores instead of sleeping as energy falls, so it spends more time below 0.2.
   - Exposure is defined for every policy.
-  - Secondaries: SLEEP rate when low (undefined if never low), energy at SLEEP, survival, died fraction.
+  - Secondary metrics include SLEEP rate when low (undefined if never low), energy at SLEEP, survival and the two outcome rates.
   - Training-time world survival, from `metrics.db` (first vs last 10% of episodes), is printed beside them, because the drive acts through training while evaluation is greedy.
 
 **Noise and pass conditions** (computed by `run.py`). The unit is the training seed, n = 3; world-episodes within one checkpoint are not independent.

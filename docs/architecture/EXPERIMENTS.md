@@ -33,7 +33,7 @@ gaps").
 | Evaluation of one checkpoint under a declared protocol, per drive term | Built, but not held out: it scores the checkpoint's training roster | `demo/policy_evaluation.py:1-16`; `scripts/evaluate_policy.py`; 00f971ec: `demo/policy_evaluation.py:108-115` |
 | A held-out world set per experiment (q56) | Ruled, not built | no world set in `config/evaluation_config.py` at 00f971ec; RUNTIME.md §10 |
 | Learning check (#8): trained policy against random and wait-only | Built (#125) | 00f971ec: `scripts/learning_check/`, README.md:43-56; scored on the training roster and extrinsic return, so not held out (q56) and not a declared measure (q19) |
-| Evaluation reports which terminal fired | Not built: reports survival steps and done/max_steps | `demo/policy_evaluation.py:89-90, 161-165` |
+| Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
 | Curriculum clock and curiosity annealing read a declared measure (q19) | Ruled, not built: they read survival time | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` |
 | Declared measures (read outside the simulation; user tier, q16) | Target, not built | none in `src/` |
 | Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` "makes no learning-quality claim; that needs a declared cohort" (`:15-16`) |
@@ -83,15 +83,11 @@ successor (RUNTIME.md §6).
 
 Survival still leaks in where the runtime judges how well an agent is doing:
 
-- **the curriculum completion clock** reads survival time (`curriculum/completion.py:172-177`,
-  `curriculum/static.py:20`), so a pack whose success terminal ends episodes early reads as
-  failing. Latent today because the curriculum is static;
-- **adaptive RND curiosity annealing** reads survival time (`exploration/adaptive_intrinsic.py:211-244`).
-  Live today for any pack using `adaptive_rnd`;
-- **evaluation reports** give survival steps and done/max_steps, never which terminal fired
-  (`demo/policy_evaluation.py:89-90, 161-165`). The authored outcome is carried on every lane
-  outcome, stored in the metrics database and plotted in TensorBoard, but no learning schedule
-  or evaluation report reads it (RUNTIME.md §7).
+- The curriculum completion clock counts duration. The static curriculum has no stage transitions.
+- Adaptive RND curiosity annealing still reads survival time (`exploration/adaptive_intrinsic.py:211-244`).
+
+*Landed since (#176).* Curriculum stage info and evaluation now report the winning terminal
+and its outcome separately from duration. See [episode results](../config-schemas/evaluation.md#episode-results).
 
 > **Proposal (accepted for the clock and annealing in q19, below):** every reader that judges progress reads a **declared measure**
 > (§3), and the default report for an episode is "which terminal fired, after how many ticks".
@@ -99,9 +95,7 @@ Survival still leaks in where the runtime judges how well an agent is doing:
 
 > **John's ruling (12 Dec 2026, CHANGES.md q19):** the completion clock and curiosity annealing
 > read a declared measure, not survival time. Each evaluation record names the terminal that
-> fired (the evaluator fix ruled 11 Dec to land before step B, q53). *Not built yet: at 00f971ec
-> both readers still read survival time, and an evaluation record carries only `survival_steps`
-> and `end_reason` `done`/`max_steps` (`demo/policy_evaluation.py:90-91`).*
+> fired (the evaluator fix ruled 11 Dec to land before step B, q53).
 
 With several agents per world (AGENTS.md §5, step B, which John ruled on 11 Dec 2026 comes
 first), "done" splits in two: an instance can

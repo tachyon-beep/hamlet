@@ -32,6 +32,18 @@ def require_terminal_ending(reason: object, terminal_id: object, terminal_outcom
         raise ValueError("Nonterminal completion cannot carry a terminal id or outcome")
 
 
+def completion_success(reason: CompletionReason, terminal_id: str | None, terminal_outcome: TerminalOutcome | None) -> float | None:
+    """Score an authored ending or a time cap. External cuts and aborted runs have no score."""
+    require_terminal_ending(reason, terminal_id, terminal_outcome)
+    if reason == "authored_terminal":
+        return float(terminal_outcome == "success")
+    if reason == "cap":
+        return 0.0
+    if reason in EXTERNAL_TRUNCATION_REASONS or reason == "failure":
+        return None
+    raise ValueError(f"Unknown completion reason {reason!r}")
+
+
 @dataclass(frozen=True)
 class EpisodeCompletion:
     """An owned CPU snapshot of one nonempty lane at its completion boundary."""

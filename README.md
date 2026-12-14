@@ -51,7 +51,7 @@ marked *(not built yet: ...)* where the capability is described below.
 
 | Intent (ruling) | Actual at main 00f971ec |
 | --- | --- |
-| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | Not built yet: `scripts/evaluate_policy.py` reuses the checkpoint's training roster (`src/townlet/demo/policy_evaluation.py:109`), and an episode record says only `done` or `max_steps`, not which terminal fired. |
+| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | Still uses the checkpoint's training roster. Since then, the [0.2.1 evaluation report](docs/config-schemas/evaluation.md#episode-results) has added each world's terminal and outcome and includes capped episodes in the success rate. |
 | Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Not built yet: both read survival time; there is no measures family. |
 | A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
 | Walls publish one `structure` token per blocked region, up to a declared cap (q30) | One token per blocked cell, with no cap. Landed 12 Dec against the ruling; to be replaced. |

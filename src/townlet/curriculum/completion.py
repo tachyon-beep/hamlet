@@ -15,6 +15,7 @@ from townlet.training.episode import (
     EXTERNAL_TRUNCATION_REASONS,
     FrozenLaneOutcome,
     LaneOutcome,
+    completion_success,
     freeze_lane_outcome,
     lane_outcome_from_state,
     lane_outcome_state,
@@ -418,11 +419,24 @@ class CompletionCurriculum(CurriculumManager):
             "survival_baseline": 0.0,
             "learning_progress": 0.0,
             "completion_reason": None,
+            "survival_time": None,
+            "terminal_id": None,
+            "terminal_outcome": None,
+            "success": None,
             "likely_transition_soon": False,
         }
         if metric is not None:
             event = lane_outcome_from_state(metric["event"])
-            info.update(completion_reason=event.outcome.reason)
+            ending = event.outcome
+            # Report the actual latest episode separately from the duration history.
+            # A cut has a duration but leaves the last counted fraction untouched.
+            info.update(
+                completion_reason=ending.reason,
+                survival_time=ending.survival_time,
+                terminal_id=ending.terminal,
+                terminal_outcome=ending.terminal_outcome,
+                success=completion_success(ending.reason, ending.terminal, ending.terminal_outcome),
+            )
             fraction = metric["counted_fraction"]
             if fraction is not None:
                 info.update(

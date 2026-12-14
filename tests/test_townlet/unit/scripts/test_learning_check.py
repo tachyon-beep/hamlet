@@ -93,8 +93,8 @@ def experiment(learning_check, tmp_path, monkeypatch):
             payload = {
                 "seeds": {"training": 42},
                 "policy": {"checkpoint": {"next_episode": 1, "training_epsilon": 1.0}},
-                "summary": {"mean_metric_reward": 1.0, "mean_survival_steps": 10},
-                "worlds": [{"end_reason": "done"}],
+                "summary": {"mean_metric_reward": 1.0, "mean_survival_steps": 10, "success_rate": 0.5, "failure_rate": 0.25},
+                "worlds": [{"end_reason": "done"}] * 3 + [{"end_reason": "max_steps"}],
                 "behaviour": {
                     "low_exposure": 0.0,
                     "low_use_rate": None,
@@ -128,6 +128,13 @@ def completed_experiment(experiment):
     assert experiment.worker.call_count == 4
     experiment.worker.reset_mock()
     return experiment
+
+
+def test_results_separate_success_and_failure_from_time_caps(completed_experiment):
+    results = json.loads((completed_experiment.out / "results.json").read_text())
+    metrics = results["arms"]["L0_0_minimal"]["trained"]
+    assert metrics["success_rate"]["mean"] == 0.5
+    assert metrics["failure_rate"]["mean"] == 0.25
 
 
 def test_same_experiment_resumes(completed_experiment):
