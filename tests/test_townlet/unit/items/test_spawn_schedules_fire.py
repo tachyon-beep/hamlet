@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 import torch
 
 from tests.test_townlet._fixtures.declaration_docs import yaml_document
@@ -66,6 +67,20 @@ def _run(manager, appearance: ItemsAppearanceConfig, horizon: int, *, before_tic
         manager.process_respawns(tick, live=live)
         history.append([_spawned(manager, world) for world in range(manager.num_worlds)])
     return history
+
+
+def test_unknown_item_refuses_before_installing_rules_or_spawning() -> None:
+    manager = _manager(_catalog())
+    appearance = _appearance(
+        *(
+            {"item_type": name, "spawn_count": 1, "placement": {"mode": "random"}, "schedule": {"type": "periodic", "period": 4}}
+            for name in ("apple", "missing_item")
+        )
+    )
+    with pytest.raises(ValueError, match="missing_item.*catalog"):
+        manager.spawn_initial_items(appearance, current_tick=0)
+    assert manager.appearance_config is None
+    assert not manager.live_items
 
 
 # ----------------------------------------------------------------------------- scripted
