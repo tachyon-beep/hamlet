@@ -1010,8 +1010,14 @@ class DemoDatabase:
         self._ensure_open()
         binding = {"envelope": dict(envelope), "recording_roots": sorted(root.as_posix() for root in recording_roots)}
         encoded = json.dumps(binding, sort_keys=True, separators=(",", ":"))
-        with self.conn:
-            self._write_system_state(self.conn, RUN_SINK_ENVELOPE_KEY, encoded)
+        # In WAL mode, NORMAL can lose a committed root on power loss even when
+        # its recording files survive. Sync this admission before starting capture.
+        self.conn.execute("PRAGMA synchronous=FULL")
+        try:
+            with self.conn:
+                self._write_system_state(self.conn, RUN_SINK_ENVELOPE_KEY, encoded)
+        finally:
+            self.conn.execute("PRAGMA synchronous=NORMAL")
 
     @staticmethod
     def _write_system_state(connection: sqlite3.Connection, key: str, value: str) -> None:
