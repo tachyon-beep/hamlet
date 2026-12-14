@@ -94,6 +94,49 @@ def test_terminal_world_zero_differential():
     assert a.rewards[0].view(torch.int32) == 0
 
 
+@pytest.mark.parametrize("lifetime", ["episode", "tick"])
+def test_finished_world_keeps_its_last_expression_values_and_observation(tmp_path, lifetime):
+    pack = shutil.copytree(PACK, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    mutate(pack, "run", lambda run: run["identity"].update(worlds=2))
+    path = pack / "variables.yaml"
+    document = yaml.safe_load(path.read_text())
+    variables = document["variables"]["declarations"]
+    template = next(v for v in variables if v["id"] == "progress")
+    for name, scope, expression, upper in (
+        ("clock_probe", "global", "tick * 2", 10.0),
+        ("sample_probe", "agent", "uniform(0.0, 1.0)", 1.0),
+    ):
+        variables.append(
+            dict(
+                template,
+                id=name,
+                scope=scope,
+                lifetime=lifetime,
+                expression=expression,
+                normalization={"kind": "minmax", "min": 0.0, "max": upper, "clip": True},
+            )
+        )
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    universe = compile_goal(pack)
+    env, advance = start_vector_action_episode(universe, level=LEVEL, worlds=("zero", "one"))
+    control, wait = start_vector_action_episode(universe, level=LEVEL, worlds=env.world_ids)
+    for tick in range(1, 5):
+        result = advance(torch.tensor([env.action_ids["ADVANCE"], env.action_ids["WAIT"]]))
+        reference = wait(torch.full((2,), control.action_ids["WAIT"]))
+        assert torch.equal(result.observations[1].view(torch.uint8), reference.observations[1].view(torch.uint8))
+        clock = env.vfs_registry.get("clock_probe", reader="engine")
+        sample = env.vfs_registry.get("sample_probe", reader="engine")
+        assert clock.tolist() == [2 * min(tick, 3), 2 * tick]
+        assert sample[1] == control.vfs_registry.get("sample_probe", reader="engine")[1]
+        if tick == 3:
+            assert result.dones.tolist() == [True, False]
+            final_sample = sample.clone()
+            final_observation = result.observations[0].clone()
+    assert sample[0] == final_sample[0]
+    assert sample[1] != final_sample[1]
+    assert torch.equal(result.observations[0].view(torch.uint8), final_observation.view(torch.uint8))
+
+
 @pytest.mark.parametrize("lethal_first", [False, True])
 def test_terminal_precedence(tmp_path, lethal_first):
     pack = shutil.copytree(PACK, tmp_path / "pack")

@@ -1461,7 +1461,7 @@ class VectorizedHamletEnv:
         # committed entry state when the drive has potential terms.
         self._reward_calculator.begin_step(active_on_entry)
         self._world_revision += 1
-        self.vfs_registry.reset_tick_scoped(self._vfs_draws())
+        self.vfs_registry.reset_tick_scoped(self._vfs_draws(), live=active_on_entry)
         refusals_before = 0
         if self.effect_manager is not None:
             refusals_before = len(self.effect_manager.spawn_refusals)
