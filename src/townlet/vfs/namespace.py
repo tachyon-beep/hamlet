@@ -535,7 +535,7 @@ class Namespace:
         if reference is None or reference.kind != ReferenceKind.NAME:
             return f"'{path}' is not a reference {context.label} can read. {SPELLING_RULE}"
         if write:
-            return f"'{path}' is an undeclared write target; {context.label} cannot write it. {SPELLING_RULE}"
+            return f"'{path}' names no variable. Check the spelling of this undeclared write target in {context.label}. {SPELLING_RULE}"
         return f"'{path}' names no variable or item state {context.label} can read. {SPELLING_RULE}"
 
     def _declaring_profiles(self, name: str) -> list[str]:
