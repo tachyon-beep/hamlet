@@ -17,7 +17,7 @@ from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.validation.limits import validate_v21_limits
-from townlet.universe.validation.semantics import validate_arena_placement, validate_arena_reachability, validate_item_placements
+from townlet.universe.validation.semantics import validate_arena_placement, validate_item_placements, validate_level_actions
 from townlet.vfs.profiles import CircularDependencyError
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.checked import Expr
@@ -46,12 +46,11 @@ def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSub
                 raise ValueError(f"Compiled universe cache field '{field_name}' cannot carry a predicate AST inside the declaration")
     try:
         arena_errors.check_and_raise()
-        custom_names = {custom.name for custom in raw.actions.actions.custom_actions}
         for name, level in raw.levels.items():
             location = f"all_levels.{name}.arena"
             if level.arena is not None and isinstance(arena := level.arena.arena, GridArena) and arena != arena.lower_zones():
                 raise ValueError(f"Compiled universe cache field '{location}' must carry canonical free-cell zones")
-            validate_arena_reachability(level, substrates[name], custom_names, location, arena_errors)
+            validate_level_actions(level, substrates[name], raw, location, arena_errors)
         arena_errors.check_and_raise()
         checked = resolve_expressions(raw, None)
     except CompilationError as exc:

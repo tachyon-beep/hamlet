@@ -71,6 +71,25 @@ def _refusal(pack: Path) -> str:
     return str(refusal.value)
 
 
+def test_zero_capacity_refuses_a_declared_spawn_at_the_budget_line(tmp_path: Path) -> None:
+    pack = _pack(tmp_path, sleep_target="target")
+    path = pack / "effects.yaml"
+    _edit(path, lambda data: data["effects"]["max_active_effects"].update(agent=0))
+    line = next(n for n, text in enumerate(path.read_text().splitlines(), 1) if "agent: 0" in text)
+    with pytest.raises(CompilationError) as caught:
+        UniverseCompiler().compile(pack, use_cache=False)
+    (issue,) = caught.value.issues
+    assert issue.code == "EFFECT-SPAWN-CAPACITY"
+    assert "max_active_effects.agent" in issue.message and "buzz" in issue.message
+    assert issue.location == f"{path}:{line}"
+
+
+def test_zero_capacity_is_legal_without_a_spawn(tmp_path: Path) -> None:
+    pack = _pack(tmp_path)
+    _edit(pack / "effects.yaml", lambda data: data["effects"]["max_active_effects"].update(agent=0))
+    UniverseCompiler().compile(pack, use_cache=False)
+
+
 @pytest.mark.parametrize("target", ["0", "3", "-1", "1 + 1"])
 def test_a_constant_affordance_spawn_target_is_refused_at_its_line(tmp_path: Path, target: str) -> None:
     message = _refusal(_pack(tmp_path, sleep_target=target))

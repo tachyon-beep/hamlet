@@ -36,7 +36,7 @@ omitting it is a parse error). What it does (`ActionCompiler.build_action_space_
 - `enabled_actions: {custom: [...]}` naming only custom actions enables exactly those custom
   actions and leaves substrate and item actions unfiltered. `custom` is required inside the
   block. `custom: []` behaves the same as `null`.
-- a list naming any action outside the custom vocabulary (`UP`, `INTERACT`, `GET`, ...) — the
+- a list naming a substrate or item action (`UP`, `INTERACT`, `GET`, ...) — the
   list is then the **complete** enabled set for the level over every action source; everything
   it does not name is disabled.
 
@@ -170,12 +170,11 @@ Action IDs and counts come from compiled metadata. Matching counts alone do
 not permit resume or transfer. Resume checks the curriculum and other identity
 hashes, and token transfer applies its own compatibility rules.
 
-## Implementation
+## Validation
 
-**Phase 1 (Current)**: No formal DTO validation. Configs manually specify enabled_actions.
-
-**Phase 2 (TASK-004A)**: TrainingConfig Pydantic DTO validates `enabled_actions` (duplicates, empty entries) and the
-compiler validates names against the global vocabulary.
+Duplicate names fail when the curriculum is parsed. The compiler checks each entry against
+the level's substrate, custom actions and available item actions before checking grid
+reachability. An unknown name produces `ENABLED_ACTIONS_INVALID` at the entry's source line.
 
 ## Best Practices
 
@@ -184,13 +183,6 @@ compiler validates names against the global vocabulary.
 3. **Enable progressively** across curriculum (L0 → L1 → L2 adds more actions)
 4. **Test action_dim** matches across all configs (use integration tests)
 5. **Document disabled actions** in comments (explain why not enabled yet)
-
-## Validation (Future - TASK-004A)
-
-TrainingConfig + Stage 1 validation enforce:
-- Entries are non-empty, deduplicated strings (trimmed automatically)
-- All listed names must exist in the combined substrate + pack-scope action vocabulary
-- Compiler raises `[UAC-ACT-001]` with file/line context when a name is invalid
 
 ## Migration Checklist
 

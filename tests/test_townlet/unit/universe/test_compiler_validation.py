@@ -16,7 +16,7 @@ from townlet.universe.errors import CompilationError
 def _copy_experiment(tmp_path: Path) -> Path:
     source = Path("configs/test/model_config")
     dest = tmp_path / source.name
-    shutil.copytree(source, dest)
+    shutil.copytree(source, dest, ignore=shutil.ignore_patterns(".compiled"))
     return dest
 
 

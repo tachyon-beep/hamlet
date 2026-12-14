@@ -9,7 +9,9 @@
 > admitted in that world and is recorded in the step's `info["effect_spawn_refusals"]`. Other
 > worlds are untouched; the publisher never sees an overflow. Each value is at most 64, a
 > compile-time limit (`CONFIG_LIMIT_EXCEEDED`): every scope entity reserves that many effect
-> tokens in every observation.
+> tokens in every observation. A scope with no authored spawn can have zero capacity.
+> If a command spawns an effect into that scope, the compiler reports
+> `EFFECT-SPAWN-CAPACITY` at the zero budget and names the effect and spawn site.
 >
 > **⚠️ `delay` and `sample` have no command section.** The `for_each` collections
 > (`all_agents`, `inventory_items`, an expression) are in the `for_each` command section below;
