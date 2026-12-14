@@ -278,9 +278,8 @@ Competing brains across agents (the selectors above) stay on the list too.
 
 *Status of this gate at main 00f971ec:* the token type schema change landed in #121 and the
 learning check in #125 (results in README "Learning check": `L0_0_minimal` beats random and
-wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). *Not built yet:* the
-evaluator fixes (`demo/policy_evaluation.py:91` names no terminal; `:109-114` uses the training
-roster), and the item join. v3's premise did not hold in code: the item token's `owner_slot` is
+wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). The item join remains
+open. v3's premise did not hold in code: the item token's `owner_slot` is
 the holder's inventory slot, -1 on the ground (`environment/token_publishers.py:322`), while the
 rows carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). John ruled on 13 Dec
 2026 (q53a, option a) that the item token gets its own slot field beside the holder's slot. The

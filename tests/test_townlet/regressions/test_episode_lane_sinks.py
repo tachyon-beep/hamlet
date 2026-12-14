@@ -249,6 +249,9 @@ def test_budget_six_retains_terminal_and_once_only_survivor_truncation(tmp_path:
     assert runner.population is not None
     outcomes = tuple(runner.population.episode_completions)
     assert [(item.survival_time, item.reason) for item in outcomes] == [(2, "authored_terminal"), (4, "budget")]
+    cut = runner.curriculum.get_stage_info(1)
+    assert cut["survival_time"] == 4 and cut["success"] is None
+    assert runner.curriculum.get_stage_info(0)["success"] == float(outcomes[0].terminal_outcome == "success")
     replay = runner.population.replay_buffer
     assert len(replay) == 6
     assert replay.dones[:6].sum() == 1

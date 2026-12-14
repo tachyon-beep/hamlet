@@ -196,7 +196,7 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
     ref = select_latest_checkpoint(tmp_path / "models", run_id=read_training_run(tmp_path / "run.db").run_id)
     assert ref is not None
     report = evaluate_policy(config=pack, level=LEVEL, checkpoint=ref.path, episodes=1, overrides=OVERRIDES)
-    assert report["schema"] == EVALUATION_SCHEMA == "policy-evaluation-v8"
+    assert report["schema"] == EVALUATION_SCHEMA
     program = UniverseCompiler().compile(pack).get_level(LEVEL).reward_program
     for world in report["worlds"]:
         terms, components = world["reward_terms"], world["reward_components"]

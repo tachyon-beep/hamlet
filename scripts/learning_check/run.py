@@ -31,6 +31,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 HERE = Path(__file__).resolve().parent
+LEARNING_CHECK_SCHEMA = "learning-check-v2"
 
 # arm name -> (level, drive source level or None). AB_TREATMENT is L0_0's world with L0_5's drive.
 ARMS = {
@@ -297,7 +298,7 @@ def main() -> int:
         },
     )
     results: dict = {
-        "schema": "learning-check-v2",
+        "schema": LEARNING_CHECK_SCHEMA,
         "repo": str(args.repo),
         "repo_head": head,
         "repo_src_or_configs_dirty": dirty,

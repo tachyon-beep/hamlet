@@ -130,8 +130,9 @@ def completed_experiment(experiment):
     return experiment
 
 
-def test_results_separate_success_and_failure_from_time_caps(completed_experiment):
+def test_results_separate_success_and_failure_from_time_caps(learning_check, completed_experiment):
     results = json.loads((completed_experiment.out / "results.json").read_text())
+    assert results["schema"] == learning_check.LEARNING_CHECK_SCHEMA
     metrics = results["arms"]["L0_0_minimal"]["trained"]
     assert metrics["success_rate"]["mean"] == 0.5
     assert metrics["failure_rate"]["mean"] == 0.25

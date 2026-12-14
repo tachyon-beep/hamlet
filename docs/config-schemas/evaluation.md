@@ -54,9 +54,12 @@ matching terminal outcomes by **all** world episodes. With one success, one
 failure and two caps, both rates are 0.25. A cap counts in the denominator
 without inventing a failure terminal.
 
-During training, `get_stage_info` reports the latest `completion_reason`,
-`survival_time` in steps, `terminal_id`, `terminal_outcome` and `success`.
-Budget, checkpoint and shutdown cuts have a duration and a null score.
+During training, `get_stage_info` reports the latest committed episode's
+`completion_reason`, `survival_time` in steps, `terminal_id`, `terminal_outcome`
+and `success`. A recorded budget, checkpoint or shutdown cut has a duration
+and a null score. On a clean mid-episode shutdown the runner discards the
+open episode for replay, so the previous committed result stays in place.
+
 TensorBoard's `Episode/Success` includes a zero for a cap and skips external
 cuts. The duration fields `survival_rate`, `survival_baseline` and
 `learning_progress` still describe counted episodes. Use `success` to
