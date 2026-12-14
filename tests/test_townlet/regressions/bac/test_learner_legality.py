@@ -1102,7 +1102,7 @@ def test_flat_population_refuses_ordinary_beta_clock_rewind(tmp_path):
     _same(replay, pop.replay_buffer.serialize())
 
 
-def test_constructor_inspection_preserves_nullable_limits_and_global_per_role(tmp_path):
+def test_constructor_inspection_preserves_nullable_limits_and_owns_per_stream(tmp_path):
     pop = _make(tmp_path, per=True, limits=(None, None))
     assert pop.select_greedy_actions(pop.env).shape == (pop.num_agents,)
     # Explicit unconstrained inspection adapter, never presented as constrained capture.
@@ -1110,7 +1110,9 @@ def test_constructor_inspection_preserves_nullable_limits_and_global_per_role(tm
     pop.replay_buffer.push(pop.current_obs, torch.full((2,), _id(pop, "WAIT")), rewards, pop.current_obs, torch.zeros(2, dtype=torch.bool))
     pop.replay_buffer.declare_unconstrained_action_dim(action_dim=pop.action_dim)
     before = copy.deepcopy(np.random.get_state())
+    seeded = np.random.PCG64(pop.run_config.identity.seed).state
+    assert pop.replay_buffer.serialize()["sampling_rng"]["state"] == seeded
     batch = pop.replay_buffer.sample_batch(replace(_request(pop), batch_size=1), lineage=None)
-    after = np.random.get_state()
-    assert before[2] != after[2] or not np.array_equal(before[1], after[1]), "constructor inspection keeps the external-global sampler"
+    _same(before, np.random.get_state())
+    assert pop.replay_buffer.serialize()["sampling_rng"]["state"] != seeded
     assert batch.observations.shape[0] == 1 and pop.training_step_counter == pop.total_steps == 0

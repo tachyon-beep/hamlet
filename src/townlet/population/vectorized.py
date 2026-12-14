@@ -457,7 +457,7 @@ class VectorizedPopulation(PopulationManager):
             # Construction/inspection has no learner-only seed/horizon requirement.
             self.replay_buffer = SequentialReplayBuffer(capacity=replay_capacity, device=device)
         elif replay.type == "prioritized":
-            self.replay_buffer = self._new_replay(_ReplaySetup.create(replay, run_config, 0), completed_episodes=0)
+            self.replay_buffer = self._new_replay(self._compiled_replay_setup(0), completed_episodes=0)
         else:
             self.replay_buffer = ReplayBuffer(capacity=replay_capacity, device=device)
 
@@ -584,6 +584,9 @@ class VectorizedPopulation(PopulationManager):
             )
         return ReplayBuffer(replay.capacity, self.device)
 
+    def _compiled_replay_setup(self, tick: int) -> _ReplaySetup:
+        return _ReplaySetup.create(self.learner_config.replay, self.run_config, tick)
+
     @classmethod
     def _same_replay_state(cls, left: object, right: object) -> bool:
         if isinstance(left, torch.Tensor):
@@ -676,7 +679,7 @@ class VectorizedPopulation(PopulationManager):
 
     def _restored_replay_setup(self, state: Mapping[str, Any], tick: int) -> _ReplaySetup:
         if self._replay_setup is None:
-            setup = _ReplaySetup.create(self.learner_config.replay, self.run_config, tick)
+            setup = self._compiled_replay_setup(tick)
         else:
             setup = replace(self._replay_setup, tick=tick)
         replay = self.learner_config.replay
@@ -693,7 +696,7 @@ class VectorizedPopulation(PopulationManager):
         if self._replay_setup is not None:
             setup = replace(self._replay_setup, tick=self.total_steps)
         else:
-            setup = _ReplaySetup.create(self.learner_config.replay, self.run_config, self.total_steps)
+            setup = self._compiled_replay_setup(self.total_steps)
         buffer = self.replay_buffer
         state = buffer.serialize()
         pristine = self._pristine_constructor_replay(state)
