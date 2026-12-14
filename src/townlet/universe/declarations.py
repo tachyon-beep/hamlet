@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -169,6 +170,15 @@ class DeclarationStore:
         else:
             self.level_names = ()
         self.errors = CompilationErrorCollector(stage=CompilationStage.PARSE.label)
+
+    def config_hash(self) -> str:
+        """Hash the normalized documents actually consumed by this compilation."""
+        digest = hashlib.sha256()
+        for path, source in self.document_text.items():
+            normalized = yaml.safe_dump_all(yaml.safe_load_all(source), sort_keys=True)
+            digest.update(str(path.relative_to(self.experiment_dir)).encode("utf-8"))
+            digest.update(normalized.encode("utf-8"))
+        return digest.hexdigest()
 
     @classmethod
     def discover(cls, experiment_dir: Path) -> DeclarationStore:

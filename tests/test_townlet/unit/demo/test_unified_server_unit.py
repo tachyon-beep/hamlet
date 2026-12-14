@@ -47,9 +47,13 @@ def test_determine_run_directory_uses_sanitised_output_subdir(unified_server: Un
 def test_persist_config_snapshot_is_idempotent(unified_server: UnifiedServer, tmp_path: Path):
     run_root = tmp_path / "run"
     run_root.mkdir()
+    cache = unified_server.config_dir / ".compiled"
+    cache.mkdir(exist_ok=True)
+    (cache / "old.msgpack").write_bytes(b"cached")
 
     unified_server._persist_config_snapshot(run_root)
     snapshot_dir = run_root / "config_snapshot"
+    assert not (snapshot_dir / ".compiled").exists()
     snapshot_training = snapshot_dir / "levels" / "L1_full_observability" / "run.yaml"
     assert snapshot_training.exists()
 
@@ -57,6 +61,50 @@ def test_persist_config_snapshot_is_idempotent(unified_server: UnifiedServer, tm
     snapshot_mtime = snapshot_training.stat().st_mtime
     unified_server._persist_config_snapshot(run_root)
     assert snapshot_training.stat().st_mtime == snapshot_mtime
+
+
+def test_resume_with_changed_envelope_preserves_both_configurations(unified_server: UnifiedServer, tmp_path: Path):
+    root = tmp_path / "run"
+    root.mkdir()
+    unified_server._persist_config_snapshot(root)
+    path = unified_server.run_config_path
+    relative = path.relative_to(unified_server.config_dir)
+    original = path.read_text()
+    data = yaml.safe_load(original)
+    data["run"]["envelope"]["checkpoint_interval"] = 17
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    resumed = UnifiedServer(str(unified_server.config_dir), 20, str(root / "checkpoints"), world_roster=unified_server.world_roster)
+    resumed._persist_config_snapshot(root)
+    assert (root / "config_snapshot" / relative).read_text() == original
+    digest = resumed.resolved_launch.compiled.metadata.config_hash
+    assert (root / f"config_snapshot-{digest}" / relative).read_text() == path.read_text()
+
+
+def test_snapshot_copy_error_stops_preflight_without_a_partial_snapshot(unified_server: UnifiedServer, tmp_path: Path, monkeypatch):
+    root = tmp_path / "run"
+    unified_server.metrics_db = root / "metrics.db"
+
+    def fail_copy(*args, **kwargs):
+        raise OSError("snapshot copy failed")
+
+    monkeypatch.setattr(shutil, "copy2", fail_copy)
+    with pytest.raises(OSError, match="snapshot copy failed"):
+        unified_server._preflight_training_outputs()
+    assert not list(root.glob("*snapshot*"))
+    assert not (root / "training.log").exists()
+    assert not unified_server.metrics_db.exists()
+
+
+def test_snapshot_refuses_a_pack_changed_after_launch_resolution(unified_server: UnifiedServer, tmp_path: Path):
+    root = tmp_path / "run"
+    root.mkdir()
+    path = unified_server.run_config_path
+    data = yaml.safe_load(path.read_text())
+    data["run"]["identity"]["seed"] += 1
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    with pytest.raises(ValueError, match="snapshot"):
+        unified_server._persist_config_snapshot(root)
+    assert not (root / "config_snapshot").exists()
 
 
 def test_setup_file_logging_opens_the_log_when_preflight_was_skipped(

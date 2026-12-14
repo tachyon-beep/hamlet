@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from multiprocessing.process import BaseProcess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import MappingProxyType
 
 from townlet.config.resolved_launch import ResolvedLaunch, resolve_launch
@@ -34,6 +35,7 @@ from townlet.demo.inference_worker import InferenceSession
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
 from townlet.demo.viewer_access import LOOPBACK_HOST
+from townlet.universe.declarations import DeclarationStore, config_documents
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
 from townlet.universe.stages import CompilationStage
@@ -120,6 +122,7 @@ class UnifiedServer:
         self.training_completed_normally = False  # Track normal vs error completion
         self._training_error: Exception | None = None
         self._training_admission = threading.Event()
+        self._snapshot_dir: Path | None = None
         self._file_handler: logging.FileHandler | None = None
         self._shutdown_lock = threading.Lock()
         self._cleanup_started = False
@@ -142,23 +145,31 @@ class UnifiedServer:
         self.run_config_origin = origin
         self.resolved_launch = resolved
 
-    def _persist_config_snapshot(self, run_root: Path) -> None:
-        """
-        Copy the active config pack into the run directory for provenance.
+    def _persist_config_snapshot(self, run_root: Path) -> Path:
+        """Publish the launch declarations atomically, preserving earlier configurations."""
+        expected = self.resolved_launch.compiled.metadata.config_hash
+        snapshot = run_root / "config_snapshot"
+        if snapshot.exists():
+            if DeclarationStore.discover(snapshot).config_hash() == expected:
+                return snapshot
+            # Resume permits changes to the envelope and evaluation protocol.
+            snapshot = run_root / f"config_snapshot-{expected}"
+            if snapshot.exists():
+                if DeclarationStore.discover(snapshot).config_hash() != expected:
+                    raise ValueError(f"Stored config snapshot disagrees with its hash: {snapshot}")
+                return snapshot
 
-        Args:
-            run_root: Base directory for the current run (parent of checkpoints)
-        """
-        snapshot_dir = run_root / "config_snapshot"
-        try:
-            if snapshot_dir.exists():
-                logger.debug("Config snapshot already exists at %s", snapshot_dir)
-                return
-
-            logger.info("Saving config snapshot to %s", snapshot_dir)
-            shutil.copytree(self.config_dir, snapshot_dir)
-        except Exception as exc:
-            logger.warning("Failed to persist config snapshot: %s", exc, exc_info=logger.isEnabledFor(logging.DEBUG))
+        run_root.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=run_root, prefix=".snapshot-") as staging:
+            candidate = Path(staging) / "pack"
+            for source in config_documents(self.config_dir):
+                target = candidate / source.relative_to(self.config_dir)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+            if DeclarationStore.discover(candidate).config_hash() != expected:
+                raise ValueError("Config snapshot differs from the compiled launch. The pack changed during startup.")
+            candidate.rename(snapshot)
+        return snapshot
 
     def start(self) -> None:
         """
@@ -284,8 +295,11 @@ class UnifiedServer:
 
     def _prepare_training_outputs(self) -> None:
         assert self.metrics_db is not None
-        self._persist_config_snapshot(self.metrics_db.parent)
+        if self._snapshot_dir is None:
+            # Repair of a judged run can reopen outputs without ordinary preflight.
+            self._snapshot_dir = self._persist_config_snapshot(self.metrics_db.parent)
         self._setup_file_logging(self.metrics_db.parent)
+        logger.info("Launch configuration saved in %s", self._snapshot_dir.name)
         self._training_admission.set()
 
     def _preflight_training_outputs(self) -> None:
@@ -294,13 +308,16 @@ class UnifiedServer:
         try:
             mode = log.lstat().st_mode
         except FileNotFoundError:
-            # A first launch names a fresh timestamped run directory; nothing exists to protect yet.
-            log.parent.mkdir(parents=True, exist_ok=True)
+            # A fresh snapshot creates the run directory. Do not create a log on a failed copy.
+            self._snapshot_dir = self._persist_config_snapshot(log.parent)
             self._open_training_log(log)
             return
         if not stat.S_ISREG(mode):
             raise ValueError(f"Expected a regular training log: {log}")
+        # Refuse an unwritable log before publishing a new snapshot on resume.
+        # Both checks must finish before a rewind can truncate its sinks.
         self._open_training_log(log)
+        self._snapshot_dir = self._persist_config_snapshot(log.parent)
 
     def _open_training_log(self, log: Path) -> None:
         # Hold the append handle before admission changes any sink: an unwritable log must
@@ -380,6 +397,8 @@ class UnifiedServer:
                 world_roster=self.world_roster,
                 rewind_to_sequence=self.rewind_to_sequence,
             ) as runner:
+                if runner.compiled.metadata.config_hash != self.resolved_launch.compiled.metadata.config_hash:
+                    raise ValueError("Config changed between server and training launch")
                 self.runner = runner
                 runner.on_outputs_preflight = self._preflight_training_outputs
                 runner.on_outputs_admitted = self._prepare_training_outputs

@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import torch
-import yaml
 
 from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.config.rules_config import effective_rule_sources
@@ -725,7 +724,7 @@ class UniverseCompiler:
         bytes of the townlet source tree (an uncommitted compiler edit moves it; a commit
         that touches no source does not), and the interpreter/dependency versions.
         """
-        config_hash = self._compute_config_hash(declarations)
+        config_hash = declarations.config_hash()
         config_dir = declarations.experiment_dir
         python_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
         from pydantic import __version__ as pydantic_version  # lazy import to avoid startup penalty
@@ -822,15 +821,6 @@ class UniverseCompiler:
 
         if not os.access(cache_dir, os.W_OK):
             raise RuntimeError(f"Cache directory {cache_dir} is not writable")
-
-    def _compute_config_hash(self, declarations: DeclarationStore) -> str:
-        """Hash the normalized documents actually consumed by this compilation."""
-        digest = hashlib.sha256()
-        for path, source in declarations.document_text.items():
-            normalized = yaml.safe_dump_all(yaml.safe_load_all(source), sort_keys=True)
-            digest.update(str(path.relative_to(declarations.experiment_dir)).encode("utf-8"))
-            digest.update(normalized.encode("utf-8"))
-        return digest.hexdigest()
 
     def _compute_provenance_id(
         self,
