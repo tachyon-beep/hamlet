@@ -76,7 +76,7 @@ class ActionLabelsConfig(StrictBaseModel):
 class ActionsConfigRoot(StrictBaseModel):
     """Root structure for actions.yaml file."""
 
-    version: str = Field(..., description="Config schema version")
+    version: Literal["1.0"] = Field(..., description="Config schema version")
     custom_actions: list[CustomActionConfig] = Field(
         ..., description="Custom action definitions", json_schema_extra={"identity_named_members": "name"}
     )

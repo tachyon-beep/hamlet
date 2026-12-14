@@ -122,6 +122,22 @@ The pack's `stratum` fixes the substrate family, rank, metric and movement. Each
 spatial level declares its geometry, affordance placement and spawn together.
 Aspatial levels do not declare an arena.
 
+The supported ranks are:
+
+| `substrate.type` | Rank | Field that carries the rank |
+| --- | --- | --- |
+| `aspatial` | 0 | None; rank is fixed at 0 and the `aspatial` block is an empty marker |
+| `grid` with `grid.topology: square` | 2 | `grid.topology` |
+| `grid` with `grid.topology: cubic` | 3 | `grid.topology` |
+| `gridnd` | 4 to 8 | `gridnd.rank` |
+| `continuous` | 1 to 3 | `continuous.dimensions` |
+| `continuousnd` | 4 to 8 | `continuous.dimensions` |
+
+For `grid`, the rank is derived from `topology` rather than stated as a number.
+For continuous space, both types use the `continuous` block and differ only in
+the range `continuous.dimensions` may take under that type; a rank outside the
+row's range is refused. No substrate may exceed rank 8.
+
 ```yaml
 arena:
   axes: [{size: 5, boundary: clamp}, {size: 3, boundary: clamp}]

@@ -494,7 +494,9 @@ class Namespace:
     def resolve_write(self, path: str, context: ReadContext) -> Symbol:
         """What a write target ``path`` names; raises ``SpellingError`` for a spelling ``context`` refuses or a
         name that is no state (an engine name such as ``tick`` or ``agent_id``, a pipeline local)."""
-        symbol = self.resolve(path, context)
+        symbol = self.entries(context).get(path)
+        if symbol is None:
+            raise SpellingError(self._refusal(path, context, write=True))
         if symbol.kind not in _WRITABLE_KINDS:
             raise SpellingError(f"'{path}', the {symbol.kind}, which is no state a write can change.")
         if symbol.own_row:
@@ -510,7 +512,7 @@ class Namespace:
             return None
         return self._refusal(path, context)
 
-    def _refusal(self, path: str, context: ReadContext) -> str:
+    def _refusal(self, path: str, context: ReadContext, *, write: bool = False) -> str:
         entries = self.entries(context)
         intended = self._intended(path, context)
         if intended is not None and intended.spelling != path:
@@ -532,6 +534,8 @@ class Namespace:
         reference = parse_reference(path)
         if reference is None or reference.kind != ReferenceKind.NAME:
             return f"'{path}' is not a reference {context.label} can read. {SPELLING_RULE}"
+        if write:
+            return f"'{path}' is an undeclared write target; {context.label} cannot write it. {SPELLING_RULE}"
         return f"'{path}' names no variable or item state {context.label} can read. {SPELLING_RULE}"
 
     def _declaring_profiles(self, name: str) -> list[str]:
