@@ -15,7 +15,7 @@ from tensorboard.compat.proto.event_pb2 import Event  # type: ignore[import-unty
 from tensorboard.compat.proto.types_pb2 import DT_INT64  # type: ignore[import-untyped]
 from tensorboard.plugins.scalar.metadata import PLUGIN_NAME as SCALAR_PLUGIN_NAME  # type: ignore[import-untyped]
 
-from townlet.demo.database import read_existing_demo_snapshot, require_episode_completion_reason
+from townlet.demo.database import read_existing_demo_snapshot, require_episode_completion_reason, require_owned_completion_reasons
 from townlet.demo.run_identity import TrainingRun, read_training_run, training_event_directory
 from townlet.training.checkpoint_utils import load_checkpoint_for_mode
 from townlet.training.load_modes import publications, run_directory
@@ -110,6 +110,7 @@ def _read_episode_rows(connection: sqlite3.Connection, event_dir: Path) -> list[
             raise ValueError("Episode exploration context must be finite")
         seen.add(episode)
         rows.append(EpisodeAccounting(episode, survival, batch, live, float(epsilon), float(weight)))
+    require_owned_completion_reasons(connection, next_episode=None)
     lane_values = _read_lane_survival(event_dir, seen)
     for row in rows:
         survival_values = [readings[row.episode_id] for readings in lane_values.values()]

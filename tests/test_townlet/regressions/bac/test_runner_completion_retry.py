@@ -1,6 +1,8 @@
 """Genuine DemoRunner boundary interruptions on two authored worlds."""
 
 import json
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,8 +10,28 @@ import pytest
 import yaml
 
 from tests.test_townlet.regressions.bac.test_exploration_routing import _pack, _run
+from townlet.demo.database import OWNED_BATCH_PREFIX
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
+
+
+def test_resume_rejects_retired_completion_on_a_nonzero_lane(tmp_path):
+    pack = pack_for(tmp_path, episodes=2)
+    output = tmp_path / "receiver"
+    _run(pack, output, budget=None, episodes=1)
+    db = output / "run.db"
+    key = f"{OWNED_BATCH_PREFIX}0"
+    with closing(sqlite3.connect(db)) as connection:
+        contents = connection.execute("SELECT value FROM system_state WHERE key=?", (key,)).fetchone()[0]
+        batch = json.loads(contents)
+        assert len(batch["lanes"]) == 2
+        batch["lanes"][1]["completion_reason"] = "checkpoint"
+        connection.execute("UPDATE system_state SET value=? WHERE key=?", (json.dumps(batch), key))
+        connection.commit()
+    before = db.read_bytes()
+    with pytest.raises(ValueError, match="completion reason.*checkpoint"):
+        _run(pack, output, budget=None, episodes=2)
+    assert db.read_bytes() == before
 
 
 class BoundaryInterruptionError(RuntimeError):
