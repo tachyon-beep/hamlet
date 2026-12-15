@@ -60,9 +60,9 @@ from townlet.world.expression.type_checker import TypeCheckError
 
 from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
-from .compilers.artifact import pack_registry_variables, require_product
+from .compilers.artifact import pack_registry_variables, require_declaration, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
-from .compilers.expressions import CheckedExpressions, resolve_expressions
+from .compilers.expressions import CheckedExpressions, expression_origin, resolve_expressions
 from .compilers.legality import lower_legality
 from .compilers.metadata import SCHEMA_VERSION, MetadataCompiler
 from .compilers.observation import ObservationCompiler, declared_traits
@@ -794,16 +794,28 @@ class UniverseCompiler:
     @staticmethod
     def _check_cached_declarations(compiled: CompiledUniverse, declarations: DeclarationStore) -> None:
         """Compare the declarations themselves, including fields outside the runtime hashes."""
+
+        def check_origins(expressions: dict[str, Expr]) -> None:
+            # A standalone artifact can verify the expression proof, but only the pack has the source marks.
+            for site, expr in expressions.items():
+                stored = expr.origin
+                expected = expression_origin(declarations.source_map, declarations.experiment_dir, site)
+                require_product(
+                    (stored.path, stored.line, stored.column, stored.pointer),
+                    (expected.path, expected.line, expected.column, expected.pointer),
+                    field_name=f"{site}.origin",
+                )
+
         if compiled.all_levels.keys() != set(declarations.level_names):
             raise ValueError("Compiled universe cache levels disagree with the pack")
         parsed, _ = declarations.load()
         pack = scope_values(parsed, None)
-        require_product(
+        require_declaration(
             encode_declarations(compiled.family_values, frozenset(), level=False),
             encode_declarations(pack, frozenset(), level=False),
             field_name="pack",
-            ordered_maps=True,
         )
+        check_origins(compiled.effect_expressions)
         for name, cached in compiled.all_levels.items():
             level = scope_values(parsed, name)
             arena = level["arena"]
@@ -815,12 +827,12 @@ class UniverseCompiler:
                     if isinstance(zone, BoxZone) and (error := grid_zone_error(grid, zone.box)):
                         raise ValueError(f"Grid zone for {name!r} {error}")
             values, replacements = effective_values(pack, level)
-            require_product(
+            require_declaration(
                 encode_declarations(cached.family_values, cached.replacements, level=True),
                 encode_declarations(values, replacements, level=True),
                 field_name=f"all_levels.{name}",
-                ordered_maps=True,
             )
+            check_origins(cached.level_expressions)
 
     def _cache_directory_for(self, config_dir: Path) -> Path:
         """Return the cache directory path for a config pack."""

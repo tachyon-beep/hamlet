@@ -223,6 +223,58 @@ def test_an_old_artifact_at_the_current_address_is_not_served(tmp_path: Path, co
     assert served.get_level("L0_test").run.identity.episodes == 10001
 
 
+@pytest.mark.parametrize(
+    ("source", "site"),
+    [
+        ("effects.yaml", "effects:effect_definitions[0].on_tick[0].value"),
+        ("levels/L0_effects/rules.yaml", "levels/L0_effects/rules:rules[0].condition"),
+        ("actions.yaml", "actions:WAIT:when"),
+    ],
+)
+def test_cache_rebuilds_when_only_the_expression_origin_is_stale(tmp_path: Path, source: str, site: str) -> None:
+    pack = _copy_experiment(tmp_path, Path("configs/test/effects_smoke"))
+    compiler = UniverseCompiler()
+    original = compiler.compile(pack)
+    path = pack / source
+    if source == "effects.yaml":
+        path.rename(pack / "moved-effects.yml")
+    elif source == "actions.yaml":
+        path.write_text("  " + path.read_text().replace("\n", "\n  "))
+    else:
+        path.write_text("# Shift the rule down one line\n" + path.read_text())
+    current = compiler.compile(pack, use_cache=False)
+
+    # Relabel the old artifact with the current metadata. Its declarations and proofs still agree.
+    payload = original.to_dict()
+    payload["metadata"] = current.to_dict()["metadata"]
+    artifact = compiler.cache_artifact_path(pack, current.metadata.provenance_id)
+    artifact.write_bytes(msgpack.packb(payload, use_bin_type=True))
+    stale = CompiledUniverse.load_from_cache(artifact)
+    expected = DeclarationStore.discover(pack).source_map.lookup_origin(site)
+    assert expected is not None
+    assert any(site in reason for reason in compiler.cache_staleness(stale, pack))
+
+    for restored in (compiler.compile(pack), CompiledUniverse.load_from_cache(artifact)):
+        expressions = restored.effect_expressions if source == "effects.yaml" else restored.get_level("L0_effects").level_expressions
+        assert expressions[site].origin == expected
+        assert compiler.cache_staleness(restored, pack) == []
+
+
+def test_cache_rejects_a_float_line_number_equal_to_the_authored_integer(tmp_path: Path) -> None:
+    pack = _copy_experiment(tmp_path)
+    compiler = UniverseCompiler()
+    original = compiler.compile(pack)
+    artifact = compiler.cache_artifact_path(pack, original.metadata.provenance_id)
+    site = "levels/L0_test/rules:rules[0].condition"
+    payload = original.to_dict()
+    origin = payload["all_levels"]["L0_test"]["level_expressions"][site][-1]
+    origin[1] = float(origin[1])
+    artifact.write_bytes(msgpack.packb(payload, use_bin_type=True))
+
+    served = compiler.compile(pack).get_level("L0_test").level_expressions[site]
+    assert served.origin.location == original.get_level("L0_test").level_expressions[site].origin.location
+
+
 def test_config_hash_includes_relative_yaml_paths(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
     original_hash = DeclarationStore.discover(config_dir).config_hash()

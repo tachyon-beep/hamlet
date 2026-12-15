@@ -10,7 +10,7 @@ from townlet.config.effects_config import EffectScope
 from townlet.universe import families
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
-from townlet.universe.compilers.expressions import level_namespace
+from townlet.universe.compilers.expressions import expression_origin, level_namespace
 from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage, compilation_advisories
@@ -43,7 +43,7 @@ from townlet.vfs.namespace import (
 )
 from townlet.vfs.profiles import CircularDependencyError, VariableExpressionError
 from townlet.world.expression.ast_nodes import Variable
-from townlet.world.expression.checked import ExpressionCheckError, Origin, check_expr
+from townlet.world.expression.checked import ExpressionCheckError, check_expr
 
 __all__ = ["EXPRESSION_CONTEXTS", "CompileResult", "Diagnostic", "compile_result", "expression_symbols", "family_schema"]
 
@@ -129,9 +129,7 @@ def _filter_inline_reads(raw: RawConfigsV21, namespace: Namespace, reads: ReadCo
         if declaration.expression is None:
             continue
         key = f"variables:declarations[{index}].expression"
-        origin = raw.source_map.lookup_origin(key)
-        if origin is None:
-            origin = Origin(raw.experiment_dir, 1, 1, key)
+        origin = expression_origin(raw.source_map, raw.experiment_dir, key)
         try:
             checked[key] = check_expr(declaration.expression, origin, profile_read_context(declaration.scope), namespace)
         except ExpressionCheckError as error:
