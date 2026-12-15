@@ -75,8 +75,6 @@ drive:
   - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: '1.0 + 0.25 * fuel'}
   - {id: out_of_fuel_reward, kind: terminal, terminal: out_of_fuel, when: 'true', value: '-1.0'}
   shaping: []
-  intrinsic:
-    strategy: none
 ```
 
 Every authored terminal needs at least one such term; author `value: '0.0'` to pay

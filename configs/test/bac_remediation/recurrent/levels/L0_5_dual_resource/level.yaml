@@ -4,6 +4,7 @@ level:
   # 7×7 grid, 2 bars (energy, health), 4 affordances
   # Focus: Learn cascade effects (energy depletion → health drain)
 
+  progress_measure: episode_length
   active_vision: global
   vision_range: null
   active_temporal: false

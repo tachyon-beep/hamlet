@@ -36,6 +36,7 @@ POPULATION_CHECKPOINT_KEYS = {
     "training_step_counter",
     "optimizer_parameter_updates",
     "optimizer_update_origin",
+    "reward_transform",
     "clock_ledger",
     "vector_step_progress",
     "replay_buffer",

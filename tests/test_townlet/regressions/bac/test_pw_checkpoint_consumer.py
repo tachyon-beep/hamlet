@@ -9,7 +9,6 @@ from unittest.mock import Mock
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
@@ -53,11 +52,8 @@ def test_staged_consumer_preserves_current_shared_native_roundtrip(tmp_path: Pat
     document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
+    document["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
 
     def run(directory: Path) -> None:
         with DemoRunner(
@@ -137,7 +133,8 @@ def test_staged_consumer_refuses_malformed_last_world_atomically(compiled: Any, 
         drive,
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.settings.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     rig = make_parent(temporal_compiled, "icm", "per_world", selected_policy=paced, level_name="L0_demo")
     rig.enter()

@@ -38,7 +38,8 @@ def effective_training_hparams(level: CompiledUniverse.LevelMetadata, policy: Re
         "exploration_strategy": policy.strategy,
         "checkpoint_periodic_interval_completed_batch_episodes": level.run.envelope.checkpoint_interval,
         "initial_intrinsic_weight": policy.initial_intrinsic_weight,
-        "drive_intrinsic_base_weight": policy.drive_base_weight,
+        "learner_intrinsic_base_weight": policy.intrinsic_base_weight,
+        "reward_transform": learner.reward_transform.type,
         "max_steps_per_episode": settings.episode.time_limit,
     }
     if level.arena is not None and isinstance(spawn := level.arena.arena.spawn, RandomSpawn):

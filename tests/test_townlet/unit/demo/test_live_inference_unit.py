@@ -14,7 +14,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet.helpers.config_builder import terminal_pay_terms
+from tests.test_townlet.helpers.config_builder import mutate_level_documents, terminal_pay_terms
 from tests.test_townlet.utils.recording_index import index_fixture
 from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo import live_inference
@@ -571,7 +571,6 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
             {"id": "alive", "kind": "step", "when": "true", "value": f"({float(base)!r}) * ({float(multiplier)!r})"},
             *terminal_pay_terms(pack / "levels/L0_test"),
         ],
-        "intrinsic": {"strategy": "none"},
         "shaping": [
             {
                 "id": "approach",
@@ -582,6 +581,7 @@ async def test_live_episode_separates_delivered_reward_from_selected_metric(
         ],
     }
     path.write_text(yaml.safe_dump(document))
+    mutate_level_documents(path.parent, lambda data: data["learner"].update(intrinsic={"strategy": "none"}))
     server = LiveInferenceServer(
         source_run_id="rounded-viewer",
         checkpoint_dir=tmp_path,

@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import episode_publication
@@ -43,8 +42,6 @@ def _pack(tmp_path: Path, architecture: str, family: str, weight: float, base: f
     pack = tmp_path / "pack"
     shutil.copytree(Path("configs/test/bac_remediation") / architecture, pack, ignore=shutil.ignore_patterns(".compiled"))
     level = pack / "levels/L0_0_minimal"
-    drive_path = level / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
     level_dir = level
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 2
@@ -54,19 +51,18 @@ def _pack(tmp_path: Path, architecture: str, family: str, weight: float, base: f
     document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
-    drive["drive"]["intrinsic"] = declare_intrinsic(
+    document["learner"]["intrinsic"] = declare_intrinsic(
         family,
         scope="shared",
         initial_weight=weight,
         base_weight=base,
         predictor_batch_size=batch,
         min_weight=0.0,
-        min_survival_fraction=0.1,
-        survival_window=10,
+        target=0.0,
+        measure_window=10,
         threshold=100.0,
         decay_rate=0.5,
     ).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     write_level_documents(level_dir, document)
     return pack
 
@@ -313,7 +309,7 @@ def test_epsilon_and_adaptive_completion_once(tmp_path: Path, monkeypatch: pytes
         survival = [1.0, 3.0] * i
         if budget == 7 and i == 2:
             survival.pop()  # the budget-cut lane (2 of 3 steps) is no survival reading
-        assert native["survival_history"] == survival[-10:]
+        assert native["measure_history"] == survival[-10:]
     weights = [native["current_intrinsic_weight"] for native in natives]
     if budget == 7:
         assert weights == [0.8, 0.8]

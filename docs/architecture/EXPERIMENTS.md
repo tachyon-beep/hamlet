@@ -29,12 +29,12 @@ gaps").
 | --- | --- | --- |
 | "Done" as authored success and failure terminals | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
 | Step cap, budget and shutdown as explicit cut reasons, not terminals | Built | RUNTIME.md §6; `max_steps_per_episode` bootstraps from the stored successor |
-| Reward as declared drive terms (extrinsic, shaping, potential, intrinsic) | Built | `universe/compilers/rewards.py`; `docs/config-schemas/drive.md` |
+| Reward from drive terms and learner curiosity | Built | [Drive](../config-schemas/drive.md), [learner](../config-schemas/learner.md#curiosity) |
 | Evaluation of one checkpoint under a declared protocol, per drive term | Built, but not held out: it scores the checkpoint's training roster | `demo/policy_evaluation.py:1-16`; `scripts/evaluate_policy.py`; 00f971ec: `demo/policy_evaluation.py:108-115` |
 | A held-out world set per experiment (q56) | Ruled, not built | no world set in `config/evaluation_config.py` at 00f971ec; RUNTIME.md §10 |
 | Learning check (#8): trained policy against random and wait-only | Built (#125) | 00f971ec: `scripts/learning_check/`, README.md:43-56; scored on the training roster and extrinsic return, so not held out (q56) and not a declared measure (q19) |
 | Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
-| Curriculum clock and curiosity annealing read a declared measure (q19) | Ruled, not built: they read survival time | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` |
+| Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
 | Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
 | Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` "makes no learning-quality claim; that needs a declared cohort" (`:15-16`) |
 | Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
@@ -81,17 +81,12 @@ success and which mean failure; the engine has no notion of survival, death or w
 the step cap is a **cut**, not a terminal: the capped transition bootstraps from its stored
 successor (RUNTIME.md §6).
 
-Survival still leaks in where the runtime judges how well an agent is doing:
-
-- The curriculum completion clock counts duration. The static curriculum has no stage transitions.
-- Adaptive RND curiosity annealing still reads survival time (`exploration/adaptive_intrinsic.py:211-244`).
-
-*Landed since (#176).* Curriculum stage info and evaluation now report the winning terminal
-and its outcome separately from duration. See [episode results](../config-schemas/evaluation.md#episode-results).
-
-> **Proposal (accepted for the clock and annealing in q19, below):** every reader that judges progress reads a **declared measure**
-> (§3), and the default report for an episode is "which terminal fired, after how many ticks".
-> Survival time becomes one measure a survival pack may declare, not the engine's yardstick.
+The [curriculum clock](../config-schemas/measures.md#measure-progress) reads
+a measure chosen by the experiment. An early successful terminal and a failure
+of the same duration therefore give different samples under a success-rate measure.
+The static curriculum stays at stage 0. Adaptive RND uses the same sample and
+the declared direction of improvement. Duration remains available as an explicit
+choice. See [episode results](../config-schemas/evaluation.md#episode-results).
 
 > **John's ruling (12 Dec 2026, CHANGES.md q19):** the completion clock and curiosity annealing
 > read a declared measure, not survival time. Each evaluation record names the terminal that
@@ -110,9 +105,9 @@ terminal or a cut.
 
 ## 3. Measures
 
-A **measure** records what the experimenter wants to assess. The simulation does not
-read the score, so measurement never changes an observation or the agent's reward.
-Only the drive defines rewards. The learner's progress clock still tracks survival time.
+A **measure** records what the experimenter wants to assess. The score is never
+an observation or a reward term. A selected progress measure can affect subsequent
+curiosity weights. Only that selection and its definition gate training resume.
 
 VFS.md §10.1 draws the line this rests on:
 

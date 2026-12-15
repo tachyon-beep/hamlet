@@ -30,6 +30,7 @@ LEVEL_FILES = [
     "level.yaml",
     "drive.yaml",
     "learner.yaml",
+    "measures.yaml",
     "run.yaml",
     "evaluation.yaml",
     "rules.yaml",
@@ -66,10 +67,10 @@ def _copy_level_support_files(level_dir: Path) -> None:
             raise FileNotFoundError(f"Required level file '{filename}' missing in {LEVEL_TEMPLATE_SRC}")
         shutil.copy(src, level_dir / filename)
     # Built packs run the curiosity scope every shipped level declares; the skeleton level declares `shared`.
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = TEMPLATE_CURIOSITY_SCOPE
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner = yaml.safe_load(learner_path.read_text())
+    learner["learner"]["intrinsic"]["scope"] = TEMPLATE_CURIOSITY_SCOPE
+    learner_path.write_text(yaml.safe_dump(learner, sort_keys=False))
 
 
 def read_level_documents(level_dir: Path) -> dict:
@@ -179,13 +180,13 @@ def use_fixed_survival_arena(level_dir: Path) -> None:
     mutate_arena_yaml(level_dir, set_fixed)
 
 
-def mutate_drive_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
-    """Load the test level's drive.yaml, apply mutator, and write back."""
+def mutate_learner_yaml(config_dir: Path, mutator: Callable[[dict], None]) -> None:
+    """Load the test level's learner.yaml, apply mutator, and write back."""
     level_dir = _get_level_dir(config_dir)
-    drive_yaml = level_dir / "drive.yaml"
-    data = yaml.safe_load(drive_yaml.read_text())
+    learner_yaml = level_dir / "learner.yaml"
+    data = yaml.safe_load(learner_yaml.read_text())
     mutator(data)
-    with open(drive_yaml, "w") as handle:
+    with open(learner_yaml, "w") as handle:
         yaml.safe_dump(data, handle, sort_keys=False)
 
 

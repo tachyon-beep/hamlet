@@ -281,7 +281,7 @@ def test_episode_time_limit_edit_is_caught(tmp_path: Path) -> None:
     original = base.exploration_policy_for_level(L1)
     updated = edited.exploration_policy_for_level(L1)
     assert original.strategy == updated.strategy == "adaptive_rnd"
-    assert updated.max_episode_length == original.max_episode_length + 100
+    assert updated.policy_identity == original.policy_identity  # The declared target is independent of the cap.
 
 
 def test_optimizer_learning_rate_edit_is_caught(tmp_path: Path) -> None:

@@ -1,4 +1,22 @@
 learner:
+  intrinsic:
+    strategy: adaptive_rnd
+    base_weight: 0.1
+    weight: where(energy >= 0.2, 1.0, 0.0)
+    scope: shared
+    initial_weight: 1.0
+    rnd_config:
+      feature_dim: 128
+      learning_rate: 0.0001
+      predictor_batch_size: 256
+    adaptive_config:
+      threshold: 100.0
+      decay_rate: 0.995
+      min_weight: 0.01
+      target: 400
+      measure_window: 100
+  reward_transform:
+    type: none
   algorithm:
     type: dqn
     gamma: 0.99

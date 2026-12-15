@@ -529,6 +529,7 @@ def test_run_publishes_owned_multi_lane_batch(tmp_path, config_pack_factory, mon
 
     outcomes = sorted(runner.population.completed_outcomes, key=lambda event: event.outcome.agent_idx)
     assert [event.outcome.survival_time for event in outcomes] == [2, 5]
+    assert [(event.progress_measure, event.progress_value) for event in outcomes] == [("episode_length", 2.0), ("episode_length", 5.0)]
     ledger = runner.population.clock_ledger
     assert (ledger.vector_ticks, ledger.eligible_transitions, ledger.completed_batch_episodes) == (5, 7, 1)
     assert 0 < ledger.optimizer_updates < ledger.vector_ticks
@@ -550,6 +551,7 @@ def test_run_publishes_owned_multi_lane_batch(tmp_path, config_pack_factory, mon
             "world_id": event.world_id,
             "world_episode_seq": event.world_episode_seq,
             "survival_time": event.outcome.survival_time,
+            "measures": {"episode_length": event.progress_value},
             "native_completion": True,
             "completion_reason": event.outcome.reason,
             "terminal_id": event.outcome.terminal,

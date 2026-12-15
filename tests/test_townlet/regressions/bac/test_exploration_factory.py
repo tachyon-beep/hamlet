@@ -280,7 +280,7 @@ def test_runtime_fixture_prerequisite(compiled, family, scope):
     rig.close()
     state = rig.bank.checkpoint_state()
     assert state["bank_phase"] == "completed_boundary"
-    assert state["policy"]["authored_parameters"]["drive_intrinsic"]["strategy"] == family
+    assert state["policy"]["authored_parameters"]["learner_intrinsic"]["strategy"] == family
     witness = fx.live(rig.bank)
     if family in TRAINABLE:
         counters, pending = fx.native_ledger(witness["native"], family)
@@ -636,7 +636,7 @@ def test_wrong_current_envelope_refuses_without_mutation_then_retries(compiled, 
         other = _make(compiled, monkeypatch, "count_based", scope, "paced_fifo")
         corrupted = other.runtime.checkpoint_state()
     elif damage == "policy":
-        corrupted["policy"]["authored_parameters"]["drive_intrinsic"]["unknown_parameter"] = 3
+        corrupted["policy"]["authored_parameters"]["learner_intrinsic"]["unknown_parameter"] = 3
     elif damage == "epsilon":
         corrupted["selector"]["epsilon"] = float("nan")
     elif damage == "decay":
@@ -655,7 +655,7 @@ def test_wrong_current_envelope_refuses_without_mutation_then_retries(compiled, 
         key = next(iter(native["fixed_network"]))
         native["fixed_network"][key] = native["fixed_network"][key].to(torch.float64)
     else:
-        corrupted["policy"]["authored_parameters"]["drive_intrinsic"].pop("scope")
+        corrupted["policy"]["authored_parameters"]["learner_intrinsic"].pop("scope")
     before = target.runtime.checkpoint_state()
     live = fx.live(target.rig.bank)
     rng = torch.get_rng_state().clone()
@@ -862,9 +862,9 @@ def test_parent_cadence_callbacks_cannot_approve_by_truthiness_or_rewrite(compil
 def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypatch, scope):
     case = _make(compiled, monkeypatch, "adaptive_rnd", scope, "paced_fifo")
     original_epsilon = case.runtime.epsilon
-    assert case.selected.provider_parameters["survival_window"] == 10
+    assert case.selected.provider_parameters["measure_window"] == 10
     assert case.selected.provider_parameters["threshold"] == 100.0
-    assert int(case.selected.provider_parameters["min_survival_fraction"] * case.selected.max_episode_length) == 0
+    assert case.selected.provider_parameters["target"] == 0.0
     assert case.selected.provider_parameters["decay_rate"] == 0.9 and case.selected.min_intrinsic_weight == 0.01
     real_survivals = []
     if scope == "per_world":
@@ -878,7 +878,7 @@ def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypat
         real_survivals.append(float(actual_survival))
         before = fx.live(case.rig.bank)
         if episode == 9:
-            assert len(before["native"]["survival_history"]) == 9
+            assert len(before["native"]["measure_history"]) == 9
             assert before["native"]["current_intrinsic_weight"] == 0.4
             evidence = torch.tensor(real_survivals, dtype=torch.float32)
             assert torch.var(evidence).item() < case.selected.provider_parameters["threshold"]
@@ -889,7 +889,7 @@ def test_adaptive_completion_changes_only_owned_history_once(compiled, monkeypat
         fx.equal(after["gradients"], before["gradients"])
         fx.equal(after["refs"], before["refs"])
         assert after["provider_id"] == before["provider_id"]
-        assert after["native"]["survival_history"] == real_survivals
+        assert after["native"]["measure_history"] == real_survivals
         if episode < 9:
             assert after["native"]["current_intrinsic_weight"] == 0.4
     weight = fx.on_backend(case.rig.bank, lambda provider: provider.get_intrinsic_weight())

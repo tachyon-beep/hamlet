@@ -29,10 +29,10 @@ def pack(tmp_path):
     config["learner"]["replay"].update(capacity=128, min_size=4, batch_size=4)
     config["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, config)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 4
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 4
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     return target
 
 
@@ -493,10 +493,10 @@ def test_native_reopen_rejects_corrupt_component_before_mutation(pack, tmp_path,
     + [(family, scope) for family in ("count_based", "rnd", "adaptive_rnd", "icm") for scope in ("shared", "per_world")],
 )
 def test_actual_service_ledger_matches_selected_provider(pack, tmp_path, family, scope):
-    drive_path = pack / "levels/L0_0_minimal/drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"] = declare_intrinsic(family, scope=scope).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = pack / "levels/L0_0_minimal/learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"] = declare_intrinsic(family, scope=scope).model_dump()
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     root = tmp_path / "run"
     with runner(pack, root, 2) as source:
         source.run()
@@ -506,7 +506,7 @@ def test_actual_service_ledger_matches_selected_provider(pack, tmp_path, family,
         population = target.population
         state = population.capture_native_checkpoint_data(mode="completed_boundary")
         assert_equal(state, expected)
-        assert state["exploration_state"]["bank"]["policy"]["authored_parameters"]["drive_intrinsic"]["strategy"] == family
+        assert state["exploration_state"]["bank"]["policy"]["authored_parameters"]["learner_intrinsic"]["strategy"] == family
         ledger = state["clock_ledger"]
         if family in ("none", "count_based"):
             assert ledger["predictor_admitted_rows"] == ledger["predictor_consumed_minibatches"] == 0

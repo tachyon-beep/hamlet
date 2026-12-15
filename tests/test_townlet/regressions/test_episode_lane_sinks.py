@@ -52,18 +52,15 @@ def run_lane_runner(
         "criteria": {"periodic": {"interval": 1}},
         "lane": recorded_lane,
     }
-    write_level_documents(level_dir, training)
     if real_dac:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
         drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"]["weight"] = "where(energy >= 0.2, 0.5, 0.0)"
+        training["learner"]["intrinsic"]["weight"] = "where(energy >= 0.2, 0.5, 0.0)"
         drive["drive"]["shaping"][0]["value"] = 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 100.0), 0.0, 0.01)'
         drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     else:
-        drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"] = {"strategy": "none"}
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        training["learner"]["intrinsic"] = {"strategy": "none"}
+    write_level_documents(level_dir, training)
     ticks: list[dict] = []
     curricula: list[tuple[torch.Tensor, torch.Tensor]] = []
     original_reset = VectorizedPopulation.reset

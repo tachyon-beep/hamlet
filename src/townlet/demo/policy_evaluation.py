@@ -80,7 +80,7 @@ def _run_episode(server: LiveInferenceServer) -> tuple[list[dict[str, Any]], Epi
                 terminals[lane] = env.terminal_for_lane(lane)
             alive &= ~done
         endings = tuple(
-            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index])
+            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index], int(survival[index]))
             for index, world_id in enumerate(env.world_ids)
         )
         measurements = measure_episode(level, env, endings)

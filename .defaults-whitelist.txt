@@ -33,10 +33,6 @@ src/townlet/recording/**:*
 # Legacy agent networks - will be replaced by BRAIN_AS_CODE (TASK-005)
 src/townlet/agent/networks.py:*
 
-# Curriculum - will be config-driven in TASK-004A
-src/townlet/curriculum/completion.py:*
-src/townlet/curriculum/static.py:*
-
 # TensorBoard logger - telemetry system, many dict.get calls
 src/townlet/training/tensorboard_logger.py:*
 
@@ -65,8 +61,18 @@ src/townlet/environment/action_config.py:ActionConfig:*:source_affordance:CALL00
 src/townlet/environment/action_config.py:ActionConfig:*:writes:CALL003
 src/townlet/environment/action_builder.py:ActionSpaceBuilder:__init__:enabled_action_names:DEF001
 
-# Exploration - will be config-driven in BRAIN_AS_CODE (TASK-005)
-src/townlet/exploration/**:*
+# Exploration calls may omit the mask for an unrestricted action space.
+src/townlet/exploration/action_selection.py::::epsilon_greedy_action_selection:DEF001
+src/townlet/exploration/base.py::ExplorationStrategy::select_actions:DEF001
+src/townlet/exploration/epsilon_greedy.py::EpsilonGreedyExploration::select_actions:DEF001
+src/townlet/exploration/rnd.py::RNDExploration::select_actions:DEF001
+src/townlet/exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration::select_actions:DEF001
+
+# Reward probes are read-only unless the caller explicitly requests a statistics update.
+src/townlet/exploration/base.py::ExplorationStrategy::compute_intrinsic_rewards:DEF001
+src/townlet/exploration/epsilon_greedy.py::EpsilonGreedyExploration::compute_intrinsic_rewards:DEF001
+src/townlet/exploration/rnd.py::RNDExploration::compute_intrinsic_rewards:DEF001
+src/townlet/exploration/adaptive_intrinsic.py::AdaptiveIntrinsicExploration::compute_intrinsic_rewards:DEF001
 
 # Population - will use config DTOs in TASK-003
 src/townlet/population/**:*
@@ -169,13 +175,12 @@ src/townlet/world/expression/type_checker.py:*
 #   1. Config loading uses dict.get() instead of Pydantic DTOs (TASK-003)
 #   2. Affordance system has hardcoded defaults (TASK-004A)
 #   3. Runner is temporary entry point (will move to townlet/training/)
-#   4. Exploration/curriculum not yet config-driven (TASK-005)
 #
 # NEXT STEPS:
 # 1. TASK-003: Replace dict.get() with Pydantic DTOs (no-defaults principle)
 # 2. TASK-004A: Universe compiler validates all config
 # 3. Move runner to townlet/training/, use DTOs
-# 4. TASK-005: Make networks/exploration config-driven (BRAIN_AS_CODE)
+# 4. TASK-005: Make networks config-driven (BRAIN_AS_CODE)
 # 5. Remove most entries from this whitelist
 #
 # Track progress: python scripts/no_defaults_lint.py src/townlet/ --whitelist .defaults-whitelist.txt

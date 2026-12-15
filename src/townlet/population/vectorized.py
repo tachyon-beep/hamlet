@@ -37,6 +37,7 @@ from townlet.environment.action_mask_builder import NoLegalActionError
 from townlet.environment.reward_ledger import RewardRow, accumulate_rows, derive_composition
 from townlet.exploration.action_selection import epsilon_greedy_action_selection_eligible, world_selection_draws
 from townlet.exploration.rng_custody import process_rng_domain
+from townlet.measures import WorldEnding, lane_progress
 from townlet.population.base import PopulationManager
 from townlet.population.runtime_registry import AgentRuntimeRegistry
 from townlet.training.checkpoint_utils import TokenRosterReport, load_token_network_state_by_type
@@ -48,6 +49,7 @@ from townlet.training.prioritized_replay_buffer import (
     PRIORITIZED_REPLAY_BUFFER_KIND,
     PrioritizedReplayBuffer,
 )
+from townlet.training.q_targets import RewardScale
 from townlet.training.replay_buffer import REPLAY_BUFFER_FORMAT_VERSION, REPLAY_BUFFER_KIND, ReplayBuffer
 from townlet.training.replay_contract import (
     AnchorTransitionPriority,
@@ -85,7 +87,7 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-POPULATION_CHECKPOINT_FORMAT_VERSION = 20  # 20: universe_metadata carries no bars version (bars is deleted).
+POPULATION_CHECKPOINT_FORMAT_VERSION = 21  # 21: learner reward policy and cumulative target scale.
 # 1.1.0: reward telemetry carries the composition component.
 TELEMETRY_SCHEMA_VERSION = "1.4.0"
 POPULATION_CHECKPOINT_KEYS = frozenset(
@@ -95,6 +97,7 @@ POPULATION_CHECKPOINT_KEYS = frozenset(
         "optimizer",
         "optimizer_parameter_updates",
         "optimizer_update_origin",
+        "reward_transform",
         "scheduler",
         "total_steps",
         "exploration_state",
@@ -375,6 +378,12 @@ class VectorizedPopulation(PopulationManager):
         self.device = device
         self.brain_config = brain_config
 
+        # Component callers can supply their own replay geometry. The reward units
+        # of a trained head always come from its selected compiled level.
+        expected_transform = env.universe.get_level(env.level_name).learner.reward_transform
+        if learner_config.reward_transform != expected_transform or env.level.learner.reward_transform != expected_transform:
+            raise ValueError("Population reward_transform differs from the selected compiled learner")
+        self._compiled_reward_transform = expected_transform
         self.learner_config = learner_config
         self.run_config = run_config
         replay = learner_config.replay
@@ -431,6 +440,7 @@ class VectorizedPopulation(PopulationManager):
 
         self._learner = DQNLearner(
             algorithm=learner_config.algorithm,
+            reward_transform=self._compiled_reward_transform,
             loss=learner_config.loss,
             max_grad_norm=learner_config.update.max_grad_norm,
             recurrent=self.is_recurrent,
@@ -1556,6 +1566,9 @@ class VectorizedPopulation(PopulationManager):
             event.reward_shaping,
             event.reward_composition,
             event.policy_entropy,
+            event.progress_measure,
+            event.progress_better,
+            event.progress_value,
             completion.agent_idx,
             completion.reason,
             completion.survival_time,
@@ -1939,6 +1952,8 @@ class VectorizedPopulation(PopulationManager):
                 raise RuntimeError("A nonempty owned episode has no eligible policy entropy snapshot")
             batch, horizon, worlds, sequences = self._owned_episode
             total, extrinsic, intrinsic, shaping = self._accumulate_episode_rewards(agent_idx, survival_time)
+            ending = WorldEnding(worlds[agent_idx], reason, terminal, terminal_outcome, survival_time)
+            name, direction, score = lane_progress(self.env.level, self.env, agent_idx, ending)
             envelope = LaneOutcome(
                 outcome=completion,
                 batch_episode=batch,
@@ -1949,6 +1964,9 @@ class VectorizedPopulation(PopulationManager):
                 reward_shaping=shaping,
                 reward_composition=derive_composition(total, extrinsic, intrinsic, shaping),
                 policy_entropy=float(self._episode_entropies[agent_idx].item()),
+                progress_measure=name,
+                progress_better=direction,
+                progress_value=score,
                 world_id=worlds[agent_idx],
                 world_episode_seq=sequences[agent_idx],
             )
@@ -2425,6 +2443,7 @@ class VectorizedPopulation(PopulationManager):
         - Q-network weights
         - Target network weights
         - Optimizer state
+        - Target reward policy and any running scale
         - Scheduler state or explicit null when no scheduler is configured
         - Training counters
         - Replay buffer contents
@@ -2451,6 +2470,10 @@ class VectorizedPopulation(PopulationManager):
             "optimizer": self.optimizer.state_dict(),
             "optimizer_parameter_updates": list(self._optimizer_parameter_updates),
             "optimizer_update_origin": copy.copy(self._optimizer_update_origin),
+            "reward_transform": {
+                "policy": self._learner.reward_transform.model_dump(),
+                "scale": asdict(self._learner.reward_scale) if self._learner.reward_scale is not None else None,
+            },
             "scheduler": self.scheduler.state_dict() if self.scheduler is not None else None,
             "total_steps": self.total_steps,
             "exploration_state": self._checkpoint_exploration_state(failed_diagnostic=failed_diagnostic),
@@ -2822,7 +2845,45 @@ class VectorizedPopulation(PopulationManager):
             if checkpoint["scheduler"]["last_epoch"] != scheduler_initial_epoch + updates:
                 raise ValueError("Scheduler epoch disagrees with the learner update ledger")
 
-    def _validate_checkpoint_state(self, checkpoint: Mapping[str, object]) -> None:
+    def _require_compiled_reward_transform(self) -> None:
+        """A live head, its population and its compiled identity must still agree."""
+        expected = self._compiled_reward_transform
+        if (
+            self._learner.reward_transform != expected
+            or self.learner_config.reward_transform != expected
+            or self.env.level.learner.reward_transform != expected
+            or self.env.universe.get_level(self.env.level_name).learner.reward_transform != expected
+        ):
+            raise ValueError("Live reward_transform differs from the selected compiled learner")
+
+    @classmethod
+    def _validate_reward_transform(cls, state: object, *, learner: LearnerConfig, updates: int) -> RewardScale | None:
+        """Validate the receiving learner's target units and the sample count since its last optimizer reset."""
+        fields = cls._require_exact_mapping("reward_transform", state, frozenset({"policy", "scale"}))
+        cls._validate_exact_checkpoint_value("reward_transform.policy", fields["policy"], learner.reward_transform.model_dump())
+        if learner.reward_transform.type != "running_scale":
+            if fields["scale"] is not None:
+                raise ValueError("reward_transform.scale must be null without running scaling")
+            return None
+        scale = cls._require_exact_mapping("reward_transform.scale", fields["scale"], frozenset({"count", "sum_squares"}))
+        count = cls._require_nonnegative_int("reward_transform.scale.count", scale["count"])
+        replay = learner.replay
+        minimum = maximum = updates * replay.batch_size
+        if replay.type in ("sequential_uniform", "sequential_prioritized"):
+            length = learner.update.sequence_length
+            assert length is not None
+            maximum *= length
+            if replay.sequence_mode == "fixed_full":
+                minimum = maximum
+        if not minimum <= count <= maximum:
+            raise ValueError("reward_transform.scale.count is inconsistent with the learner updates and replay geometry")
+        squares = scale["sum_squares"]
+        # Each finite float32 reward has magnitude below 2**128. An empty history must sum to zero.
+        if type(squares) is not float or not math.isfinite(squares) or not 0 <= squares <= count * 2**256:
+            raise ValueError("reward_transform.scale.sum_squares must be a finite float consistent with the sample count")
+        return RewardScale(count, squares)
+
+    def _validate_checkpoint_state(self, checkpoint: Mapping[str, object]) -> RewardScale | None:
         """
         Validate a complete population checkpoint without mutating runtime state.
 
@@ -2855,6 +2916,7 @@ class VectorizedPopulation(PopulationManager):
                 "This checkpoint payload is no longer supported; retrain from scratch."
             )
 
+        self._require_compiled_reward_transform()
         current_obs_dim = self.env.observation_dim
         token_obs_dim = self.token_spec.total_dims
         if current_obs_dim != token_obs_dim:
@@ -2955,7 +3017,7 @@ class VectorizedPopulation(PopulationManager):
         replay_state = cast(Mapping[str, Any], checkpoint["replay_buffer"])
         self._require_current_replay_format(replay_state)
         self._require_nonnegative_int("total_steps", checkpoint["total_steps"])
-        self._require_nonnegative_int("training_step_counter", checkpoint["training_step_counter"])
+        updates = self._require_nonnegative_int("training_step_counter", checkpoint["training_step_counter"])
         self._validate_network_checkpoint_state("q_network", checkpoint["q_network"], self.q_network.state_dict())
         self._validate_network_checkpoint_state("target_network", checkpoint["target_network"], self.target_network.state_dict())
         optimizer_learning_rates = self._validate_optimizer_checkpoint_state(
@@ -2967,6 +3029,7 @@ class VectorizedPopulation(PopulationManager):
         if self.scheduler is not None:
             self._validate_scheduler_checkpoint_state("scheduler", scheduler_state, self.scheduler, optimizer_learning_rates)
         self._validate_optimizer_update_history(checkpoint, optimizer=self.optimizer, scheduler_initial_epoch=self._scheduler_initial_epoch)
+        return self._validate_reward_transform(checkpoint["reward_transform"], learner=self.learner_config, updates=updates)
 
     def _validate_checkpoint_replay(self, checkpoint: Mapping[str, Any], *, current_obs_dim: int) -> Any:
         """Let the real replay owner validate under its own idle/device admission."""
@@ -3061,10 +3124,12 @@ class VectorizedPopulation(PopulationManager):
                 self._validate_native_population_fields(checkpoint, mode=mode, world_ids=world_ids)
             self._validate_checkpoint_replay(checkpoint, current_obs_dim=self.env.observation_dim)
 
-    def _validate_native_population_fields(self, checkpoint: Mapping[str, Any], *, mode: str, world_ids: tuple[str, ...]) -> None:
+    def _validate_native_population_fields(
+        self, checkpoint: Mapping[str, Any], *, mode: str, world_ids: tuple[str, ...]
+    ) -> RewardScale | None:
         if mode not in {"initial", "completed_boundary"}:
             raise ValueError("Unsupported native population boundary mode")
-        self._validate_checkpoint_state(checkpoint)
+        reward_scale = self._validate_checkpoint_state(checkpoint)
         ledger, progress = self._checkpoint_clocks(checkpoint, world_ids=world_ids)
         if (mode == "initial") != (progress is None):
             raise ValueError("Native boundary kind disagrees with population progress")
@@ -3087,6 +3152,7 @@ class VectorizedPopulation(PopulationManager):
             batch = self._require_nonnegative_int("last committed batch", last["batch_episode"])
             if ledger.completed_batch_episodes < 1 or batch != progress["accepted_identity"]["batch_episode"]:
                 raise ValueError("Completed native cadence disagrees with population progress")
+        return reward_scale
 
     def capture_native_checkpoint_data(self, *, mode: str) -> dict[str, Any]:
         """Own a snapshot independent of subsequent live tensor/optimizer updates."""
@@ -3101,6 +3167,7 @@ class VectorizedPopulation(PopulationManager):
     def _native_owner_identities(self) -> tuple[object, ...]:
         return (
             self,
+            self._learner,
             self.env,
             self.exploration,
             self.curriculum,
@@ -3128,6 +3195,7 @@ class VectorizedPopulation(PopulationManager):
             raise ValueError("Native data does not belong to this child owner")
         if record["revision"] != self._checkpoint_revision:
             raise ValueError("Stale native population data")
+        self._require_compiled_reward_transform()
         if (
             self._failed_step
             or self._owned_reset_pending
@@ -3215,7 +3283,7 @@ class VectorizedPopulation(PopulationManager):
             raise ValueError("Native data preparation requires the genuine fresh-bound receiver")
         revision, owners = self._checkpoint_revision, self._native_owner_identities()
         owned = copy.deepcopy(checkpoint)
-        self._validate_native_population_fields(owned, mode=mode, world_ids=world_ids)
+        reward_scale = self._validate_native_population_fields(owned, mode=mode, world_ids=world_ids)
         ledger, progress = self._checkpoint_clocks(owned, world_ids=world_ids)
         q, target, optimizer, scheduler = copy.deepcopy((self.q_network, self.target_network, self.optimizer, self.scheduler))
         q.load_state_dict(owned["q_network"])
@@ -3256,6 +3324,7 @@ class VectorizedPopulation(PopulationManager):
             "optimizer_state": optimizer_state,
             "optimizer_groups": optimizer_groups,
             "parameter_updates": tuple(owned["optimizer_parameter_updates"]),
+            "reward_scale": reward_scale,
             "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
             "copies": tuple(zip(self.q_network.state_dict(keep_vars=True).values(), q.state_dict().values(), strict=True))
             + tuple(zip(self.target_network.state_dict(keep_vars=True).values(), target.state_dict().values(), strict=True)),
@@ -3336,7 +3405,7 @@ class VectorizedPopulation(PopulationManager):
         """Correlate the parent's lifetime receipt totals with the authenticated BANK history."""
         from townlet.exploration.curiosity_checkpoint import native_ledger
 
-        strategy = bank["policy"]["authored_parameters"]["drive_intrinsic"]["strategy"]
+        strategy = bank["policy"]["authored_parameters"]["learner_intrinsic"]["strategy"]
         keys = ("admitted_rows", "optimizer_updates", "dropped_rows")
         totals = dict.fromkeys(keys, 0)
 
@@ -3404,6 +3473,7 @@ class VectorizedPopulation(PopulationManager):
                             receiving.copy_(incoming)
                     self.optimizer.state, self.optimizer.param_groups = record["optimizer_state"], record["optimizer_groups"]
                     self._optimizer_parameter_updates = record["parameter_updates"]
+                    self._learner.reward_scale = record["reward_scale"]
                     if self.scheduler is not None:
                         self.scheduler.load_state_dict(record["scheduler_state"])
                     self.current_epsilons = record["epsilons"]
@@ -3448,6 +3518,7 @@ class VectorizedPopulation(PopulationManager):
     def _transfer_at_boundary(self, boundary: TokenTransferBoundary, source_state: dict[str, torch.Tensor]) -> TokenRosterReport:
         boundary.validate(role="population", owner=self)
         self._require_operation_idle()
+        self._require_compiled_reward_transform()
         if self._failed_step or self._owned_reset_pending or self._pending_batch_commit is not None or self._vector_steps:
             raise ValueError("Unfinished or failed population work cannot transfer")
         self._step_active = True
@@ -3476,6 +3547,7 @@ class VectorizedPopulation(PopulationManager):
                     scheduler_state = scheduler.state_dict()
                 counts = tuple(0 for group in groups for _ in group["params"])
                 origin = dict(lifetime_updates=self.clock_ledger.optimizer_updates, curiosity_epoch=0)
+            self._require_compiled_reward_transform()
             epoch = self.exploration.reset_learning_for_transfer(boundary=boundary)
             origin["curiosity_epoch"] = epoch
             boundary.validate(role="population", owner=self)
@@ -3494,6 +3566,7 @@ class VectorizedPopulation(PopulationManager):
                     self.scheduler.load_state_dict(scheduler_state)
                 self.target_network.eval()
                 self.training_step_counter = 0
+                self._learner.reward_scale = RewardScale.initial(self._learner.reward_transform)
                 self._optimizer_update_origin, self._optimizer_parameter_updates = origin, counts
                 self._checkpoint_revision += 1
             return report
@@ -3520,6 +3593,7 @@ class VectorizedPopulation(PopulationManager):
         universe = self.env.universe
         if self.brain_config != universe.get_level(self.env.level_name).brain:
             raise ValueError("Receiving brain differs from the compiled transfer identity")
+        self._require_compiled_reward_transform()
         bank = self.exploration.checkpoint_state()["bank"]
         policy = universe.exploration_policy_for_level(self.env.level_name)
         if bank["policy"] != policy.to_dict():
@@ -3564,6 +3638,7 @@ class VectorizedPopulation(PopulationManager):
                         hidden = None
                         episodes = []
 
+            self._require_compiled_reward_transform()
             if fresh:
                 epoch, retired = self.exploration.fresh_learning_for_transfer(boundary=boundary)
             else:
@@ -3582,6 +3657,7 @@ class VectorizedPopulation(PopulationManager):
                         assert scheduler_state is not None
                         self.scheduler.load_state_dict(scheduler_state)
                     self._optimizer_parameter_updates = counts
+                    self._learner.reward_scale = RewardScale.initial(self._learner.reward_transform)
                     self._optimizer_update_origin = {"lifetime_updates": self.clock_ledger.optimizer_updates, "curiosity_epoch": epoch}
                     self.training_step_counter = self.last_training_step = 0
                     self.last_td_error = 0.0
@@ -3609,6 +3685,7 @@ class VectorizedPopulation(PopulationManager):
             for owner, detail in (
                 ("replay_and_readiness", "Replay contents and learner readiness"),
                 ("optimizer_and_scheduler", "Optimizer moments and scheduler progress"),
+                ("reward_scale", "Running target reward statistics"),
                 ("local_learner_clock", "Learner updates since the optimizer origin"),
                 ("rollout_and_hidden", "Recurrent fragments and per-lane rollout memory"),
                 ("provider_learning_and_annealing", f"{scope} {kind} learning and intrinsic scale"),

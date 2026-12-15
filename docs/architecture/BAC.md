@@ -39,11 +39,11 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | `NonFiniteRewardError` on a non-finite reward or novelty | Built | `environment/reward_ledger.py:9`, `universe/compilers/rewards.py:250, 417` |
 | Batch-episode training telemetry (learner, brain, replay, drive, curiosity) | Built (#120) | `training/telemetry.py`, `QNetwork.telemetry_groups` (`networks.py:365`) |
 | Evaluation and serving | Built; evaluation is not held out (q56: *not built yet*) | `scripts/evaluate_policy.py`, `demo/policy_evaluation.py:107`, `demo/live_inference.py`. At 00f971ec evaluation takes the checkpoint's training roster (`demo/policy_evaluation.py:109-114`) |
-| Curriculum | Partly built: static only, completion clock reads survival time | `curriculum/factory.py:6-8`, `curriculum/static.py:20-21` |
+| Curriculum | Static stage with per-world progress based on a named measure | [Progress](../config-schemas/measures.md#measure-progress) |
 | Transfer between levels | Partly built: Python API reachable only from tests | `training/transfer.py:349`; no caller in `src/townlet/demo/` or `scripts/`. *Landed since (#121, #124):* learned identity transfers by declaration key and traits by name (`training/transfer.py:64-67`, 00f971ec); the receiving brain must be the level's own |
 | Token identity stamps (`history_only`, `sums_only`) and binding findings in run records | Built (#121) | `universe/compilers/observation.py:240-292`; checkpoints record `binding_degradations` (`training/checkpoint_utils.py:390-396`, 00f971ec) |
 | Learning check against uniform-random and wait-only policies | Built (#125) | `scripts/learning_check/`; results in README "Learning check" (§2.9) |
-| Learner reward transform (clip, running scale) | Target (not built) | README "Intended, not built" |
+| Learner reward transform | Built | [DQN target transforms](../config-schemas/learner.md#reward-transforms) |
 | n-step returns, soft/polyak target, other algorithm families | Target (not built) | `learner_config.py:206-212` admits only `dqn` |
 | Model export | Target (not built) | README |
 | Fixed brain pipeline with declared action filters and a decision trace | Target (not built) | README "Action filters and a decision trace: Intended"; `docs/vision.md` |
@@ -82,13 +82,13 @@ only; see [declarations](../config-schemas/declarations.md)):
 | Family | Declares | Reference |
 | --- | --- | --- |
 | `brain` | the network: encoder, memory, head | [brain](../config-schemas/brain.md) |
-| `learner` | algorithm, optimizer and schedule, loss, replay, update cadence, behaviour (epsilon) | [learner](../config-schemas/learner.md) |
+| `learner` | algorithm, optimizer and schedule, loss, replay, update cadence, behaviour (epsilon), curiosity, target reward transform | [learner](../config-schemas/learner.md) |
 | `run` | seed, number of worlds, declared episode horizon, output envelope | [run](../config-schemas/run.md) |
 | `evaluation` | measurement: seed, epsilon, policy mode, reward metric, curiosity handling. Ruled held out (q56): *not built yet*, it scores the training roster | [evaluation](../config-schemas/evaluation.md) |
 
-Two other families feed the brain but belong to UAC: the level `drive` declares the reward terms
-*and* the intrinsic (curiosity) strategy, and the `level` declaration supplies the time limit,
-enabled affordances and actions, vision and clock. The compiler registry
+The level `drive` declares extrinsic and shaping terms. The `level` declaration
+supplies the time limit, enabled affordances and actions, vision, clock and
+progress measure. The compiler registry
 (`universe/families.py`) holds each family's schema, scope and identity rules; discovery is by
 wrapper key, not file name. A level declaration replaces the pack brain whole.
 
@@ -177,18 +177,19 @@ TensorBoard, checkpoints, evaluation reports, regression benchmark) and recomput
   function of the run seed, world `w`'s ID, its episode sequence and its decision index
   (`exploration/action_selection.py:17-24`), so no other world's liveness or actions can move it,
   and resume re-derives it.
-- **Not built:** a learner reward transform (clipping or running reward scale, declared on the
-  learner and applied where targets are built, so the logged reward stays the authored one).
+- `learner.reward_transform` selects the immediate reward for DQN targets.
+  Clipping and running scaling leave measured returns and replay entries intact.
+  Exact resume includes the accumulated sample count and sum of squares.
 
 The recurrent unroll, sequence windows, prioritised-replay unit IDs, warmup accounting and
 target-prefix mechanics are runtime detail and live in `RUNTIME.md`.
 
 ### 2.5 Exploration and curiosity
 
-Curiosity is declared in the level's `drive.intrinsic` block: `rnd`, `adaptive_rnd`, `icm`,
-`count_based` or `none`, with `scope: shared` (one predictor for every world) or `per_world`
-(`config/drive_config.py:115-152`). The intrinsic reward is a weighted drive term; its weight is
-an authored expression. Private providers keep world-local state, seeds and service clocks.
+The [learner](../config-schemas/learner.md#curiosity) selects `none`, `rnd`,
+`adaptive_rnd`, `icm` or `count_based` in `learner.intrinsic`. An active provider
+is shared or private per world. Its runtime weight, fixed coefficient and checked
+expression scale the bonus. Private providers keep world-local state, seeds and service clocks.
 
 All randomness (selection draws, replay sampling, curiosity predictors, CUDA admission) is under
 **RNG custody**: each participant's generator state is owned, checkpointed and restored, so a
@@ -197,8 +198,9 @@ John's 13 Dec revision of q34 keeps this live mid-episode custody, alongside epi
 re-seeding of effect streams.
 The custody mechanics are in `RUNTIME.md`.
 
-Two known gaps: `adaptive_rnd` anneals on the variance of survival time
-(`exploration/adaptive_intrinsic.py:211-244`), not on declared terminal outcomes; and the legacy
+Adaptive RND takes the selected progress measure's individual samples in accepted
+lane order. The [annealing gate](../config-schemas/learner.md#annealing) uses the
+measure's direction, a strict target and a strict sample variance bound. The legacy
 `ExplorationStrategy` interface still requires `update(batch)` and
 `compute_intrinsic_rewards(obs)`, which ICM refuses and production does not call.
 
@@ -245,12 +247,11 @@ refusal that guards them are in `RUNTIME.md`.
 
 ### 2.8 Curriculum
 
-Only `StaticCurriculum` exists (`curriculum/factory.py:6-8`): the stage is 0 forever, and the
-curriculum is a completion clock that accumulates survival time per lane
-(`curriculum/static.py:20-21`; `completion.py:177` normalises it by the planned horizon). Its
-`transition_events` list is only ever reset to empty (`completion.py:48`), so the runner's
-stage-transition logging cannot fire. Like curiosity annealing, it reads survival time rather
-than the author's declared outcomes, which `docs/vision.md` names as a gap.
+`StaticCurriculum` stays at stage 0. Each eligible world completion updates the
+selected [progress measure](../config-schemas/measures.md#measure-progress).
+Without a selection only outcome diagnostics advance. The clock keeps the previous
+value, signed improvement, running total and sample count per world. Static stages
+never emit a transition.
 
 > **Open question for John:** is staged progression still intended, or is the static completion
 > clock the design and "curriculum" just its name?
@@ -288,8 +289,8 @@ than the author's declared outcomes, which `docs/vision.md` names as a gap.
 through `VectorizedPopulation.apply_artifact_transfer` (`population/vectorized.py:3523`). It is
 stricter than "same token schema and encoder": it refuses a `flat_mlp` encoder outright
 (`transfer.py:71-72`), and refuses unless source and target agree on the token type schema, the
-whole `brain_hash`, and every action head's meaning, which includes the drive hash and the
-adaptive-curiosity horizon (`transfer.py:75-87, 328-334`). *Landed since (#121, #124,
+whole `brain_hash`, and every action head's meaning, which includes the drive hash,
+the intrinsic policy, its selected annealing measure and the target reward transform. *Landed since (#121, #124,
 00f971ec):* each level carries its own `brain_hash`, read per named level (`training/transfer.py:69-107`);
 learned slot identity carries by declaration key and traits by name, and anything the source
 lacks keeps the target's value. These checks run before
@@ -549,7 +550,7 @@ Two consequences for BAC:
 
 - **Schemas**: [brain](../config-schemas/brain.md), [learner](../config-schemas/learner.md),
   [run](../config-schemas/run.md), [evaluation](../config-schemas/evaluation.md),
-  [drive](../config-schemas/drive.md) (intrinsic), [declarations](../config-schemas/declarations.md).
+  [learner](../config-schemas/learner.md#curiosity) (intrinsic), [declarations](../config-schemas/declarations.md).
 - **Source**: `config/brain_config.py`, `config/learner_config.py`, `agent/networks.py`,
   `agent/network_factory.py`, `training/dqn_learner.py`, `training/q_targets.py`,
   `population/vectorized.py` (`_select_eligible` at :1847), `exploration/action_selection.py`,

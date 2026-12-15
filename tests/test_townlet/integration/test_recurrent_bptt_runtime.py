@@ -128,7 +128,7 @@ def test_training_keeps_the_configured_sequence_graph_connected(
     full_horizon_rows = []
     original_predictions = DQNLearner._recurrent_predictions
 
-    def predictions(self, batch):
+    def predictions(self, batch, rewards):
         assert batch.observations.shape[1] <= sequence_length
         assert bool((batch.lengths <= sequence_length).all())
         sampled_lengths.append(batch.lengths.detach().clone())
@@ -151,10 +151,11 @@ def test_training_keeps_the_configured_sequence_graph_connected(
         hook = self.online.register_forward_hook(forward_hook)
         try:
             with patch.object(self.online, "initial_hidden", new=initial_hidden):
-                result = original_predictions(self, batch)
+                result = original_predictions(self, batch, rewards)
         finally:
             hook.remove()
-        values, _, _ = result
+        values, targets = result
+        assert values.requires_grad and not targets.requires_grad
         full_rows = torch.nonzero(batch.lengths == sequence_length, as_tuple=False).flatten()
         if len(full_rows):
             first_observations = batch.observations[full_rows, :1]

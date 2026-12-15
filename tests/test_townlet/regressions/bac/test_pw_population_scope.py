@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 import torch
-import yaml
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
@@ -34,21 +33,18 @@ def _pack(directory: Path, episodes: int) -> Path:
     document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1 if episodes == 3 else episodes
-    write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"] = declare_intrinsic(
+    document["learner"]["intrinsic"] = declare_intrinsic(
         "adaptive_rnd",
         scope="per_world",
         initial_weight=0.8,
         predictor_batch_size=4,
-        survival_window=10,
-        min_survival_fraction=0.8,
+        measure_window=10,
+        target=2.0,
         decay_rate=0.5,
         threshold=100.0,
         min_weight=0.01,
     ).model_dump()
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    write_level_documents(level_dir, document)
     return pack
 
 
@@ -122,7 +118,7 @@ def test_real_population_uses_stable_world_ids(tmp_path: Path, monkeypatch: pyte
         for wid, steps in zip(IDS, (1, 3), strict=True):
             world = worlds[wid]
             assert world["cursor"]["cumulative_service_position"] == episodes * steps
-            assert world["backend"]["backend"]["survival_history"] == [steps] * 10
+            assert world["backend"]["backend"]["measure_history"] == [steps] * 10
         assert len(weights[ids]) == episodes
         assert weights[ids][0][IDS[0]] == weights[ids][0][IDS[1]]
         assert weights[ids][-1][IDS[0]] > weights[ids][-1][IDS[1]] > 0

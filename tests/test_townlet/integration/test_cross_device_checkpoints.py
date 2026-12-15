@@ -221,10 +221,10 @@ def _pack(root: Path, variant: str) -> Path:
     variables["variables"]["declarations"].append(CARRY)
     variables_path.write_text(yaml.safe_dump(variables, sort_keys=False))
     if variant == "per_world-icm":
-        drive_path = pack / "levels" / LEVEL / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"] = declare_intrinsic("icm", scope="per_world").model_dump()
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner_path = pack / "levels" / LEVEL / "learner.yaml"
+        learner_doc = yaml.safe_load(learner_path.read_text())
+        learner_doc["learner"]["intrinsic"] = declare_intrinsic("icm", scope="per_world").model_dump()
+        learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     return pack
 
 

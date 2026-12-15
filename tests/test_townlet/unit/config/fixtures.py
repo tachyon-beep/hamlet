@@ -37,6 +37,7 @@ VALID_ENVIRONMENT_PARAMS = {
 }
 
 VALID_LEVEL_PARAMS = {
+    "progress_measure": None,
     "episode": {"time_limit": 1000},
     "enabled_affordances": [],
     "enabled_actions": {"custom": []},

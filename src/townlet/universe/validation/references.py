@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from townlet.config.measures_config import FinalVariable, TerminalRate
+from townlet.config.measures_config import EpisodeLength, FinalVariable, TerminalRate
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector, CompilationMessage
 from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -52,6 +52,19 @@ def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, e
         variable.id for variable in raw.variables.declarations if variable.scope in ("agent", "global") and variable.type == "scalar"
     }
     for level in raw.levels.values():
+        selected = level.settings.progress_measure
+        if selected is None and level.learner.intrinsic.strategy == "adaptive_rnd":
+            errors.add(
+                f"Level '{level.name}': adaptive_rnd requires a named level.progress_measure.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/level:progress_measure"),
+            )
+        if selected is not None and (level.measures is None or selected not in level.measures.measures):
+            errors.add(
+                f"Level '{level.name}': progress_measure '{selected}' must name a declared measure on this level.",
+                code=ErrorCode.UAC_RES_MEASURE,
+                location=locate(source_map, f"levels/{level.name}/level:progress_measure"),
+            )
         if level.measures is None:
             continue
         terminals = {}
@@ -59,6 +72,8 @@ def validate_measure_sources(raw: RawConfigsV21, source_map: SourceMap | None, e
             terminals = {condition.id: condition.outcome for condition in level.terminals.terminals.conditions}
         for name, measure in level.measures.measures.items():
             source = measure.source
+            if isinstance(source, EpisodeLength):
+                continue
             if isinstance(source, FinalVariable):
                 if source.variable in scalars:
                     continue

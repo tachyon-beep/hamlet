@@ -148,11 +148,6 @@ the gate has not been re-run since its templates changed.
   Delirium" pair. The learning check of 13 Dec 2026 trained both, but its agents kept energy
   above the crisis threshold for the whole evaluation, so the predicted contrast had no room to
   appear: it is untested, not refuted (see the README's learning check).
-- **Success read from declared measures.** Intrinsic-reward annealing and the curriculum's
-  completion metric still judge an agent by how long it survives. Ruling q19: they read a
-  measure the experiment declares, and annealing that names no measure is refused at compile
-  *(pending for the learner, with [episode measures](config-schemas/measures.md) already
-  recorded during training and evaluation)*.
 - **Held-out evaluation.** Each experiment is to declare one held-out world set, disjoint from
   training, that scores every run in it (q56) *(not built yet: evaluation reuses the training
   roster)*.

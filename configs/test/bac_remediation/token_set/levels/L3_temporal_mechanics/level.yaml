@@ -5,6 +5,7 @@ level:
   # 24-tick day/night cycle affects affordance behavior
   # Adds temporal features to observation (time_of_day, day_progress, is_night)
 
+  progress_measure: episode_length
   active_vision: global
   vision_range: null
   active_temporal: true       # Temporal features active

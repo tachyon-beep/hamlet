@@ -263,6 +263,7 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
                 "active_temporal": False,
                 "day_length": None,
                 "episode": {"time_limit": 200},
+                "progress_measure": None,
                 "enabled_affordances": ["station", "kiosk"],
                 "enabled_actions": {"custom": list(ACTIONS)},
             }
@@ -278,7 +279,6 @@ def build(dest: Path, *, worlds: int = N, reductions: bool = True) -> Path:
                     {"id": "ended_pay", "kind": "terminal", "terminal": "ended_lane", "when": "true", "value": "0.0"},
                 ],
                 "shaping": [],
-                "intrinsic": {"strategy": "none"},
             }
         },
     )

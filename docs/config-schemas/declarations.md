@@ -95,9 +95,9 @@ declarations, not required filenames.
 | [`rules`](rules.md) | Level or pack | No | Catalog at level, singleton at pack | Resume |
 | `drive` | Level or pack | Yes | Singleton | Resume |
 | [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |
-| `learner` | Level or pack | Yes | Singleton | Resume |
+| [`learner`](learner.md) | Level or pack | Yes | Singleton | Resume |
 | `run` | Level | Yes | Singleton | Resume (identity only) |
-| [`measures`](measures.md) | Level or pack | No | Singleton | Recorded in training and evaluation, independent of resume |
+| [`measures`](measures.md) | Level or pack | No | Singleton | Recorded in training and evaluation. The selected progress measure gates resume. |
 | `evaluation` | Level or pack | Yes | Singleton | Recorded for evaluation, not resume |
 | `items_appearance` | Level or pack | No | Singleton | Resume |
 
@@ -309,6 +309,7 @@ A complete level declaration can look like this.
 
 ```yaml
 level:
+  progress_measure: null
   episode: {time_limit: 1000}
   enabled_affordances: [SLEEP]
   enabled_actions: {custom: [WAIT]}
@@ -318,16 +319,18 @@ level:
   day_length: {period_of: day_phase}
 ```
 
-All seven fields are required. `episode.time_limit` is a positive number of ticks.
+All eight fields are required. Set `progress_measure` to the name of a
+[declared measure](measures.md#measure-progress) for the training clock, or to
+`null` to leave the clock inactive. Adaptive RND requires a name. `episode.time_limit` is a positive number of ticks.
 `enabled_affordances` lists deployed names and may be empty. See
 [enabled actions](enabled_actions.md) for how the action list filters the pack vocabulary.
 
 The four vision and clock fields are defines (q62). They describe the world the agent
-experiences. The compiler hashes the authored declaration as `level_hash`, which gates resume.
+experiences. The compiler hashes the level and its selected progress declaration as `level_hash`, which gates resume.
 The compiled level exposes the resolved values as `level.settings`.
 
 The [0.2.1 migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
-applies the level, Q head and grid changes together on a copy of the pack.
+applies the integration changes together on a copy of the pack.
 For a manual conversion, move each `curriculum:` mapping to `level:` in that level's
 `level.yaml`. Copy a pack default into each level that inherited it, keeping any complete local
 replacement. Remove the old declaration. Change `enabled_actions: null` to

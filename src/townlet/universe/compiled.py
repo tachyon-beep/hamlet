@@ -24,7 +24,7 @@ from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig, LevelConfig
-from townlet.config.measures_config import MeasuresConfig
+from townlet.config.measures_config import MeasureConfig, MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -79,6 +79,7 @@ from townlet.universe.families import (
     Role,
     Scope,
     artifact_family_fields,
+    bind_progress_measure,
     checkpoint_fields,
     decode_families,
     encode_families,
@@ -422,6 +423,16 @@ class CompiledUniverse:
         run = RequiredConfig("run", RunConfig)
         evaluation = RequiredConfig("evaluation", EvaluationConfig)
         measures = OptionalConfig("measures", MeasuresConfig)
+
+        @property
+        def progress_declaration(self) -> MeasureConfig | None:
+            name = self.settings.progress_measure
+            if name is None:
+                return None
+            if self.measures is None or name not in self.measures.measures:
+                raise ValueError(f"Missing declared progress measure {name!r}")
+            return self.measures.measures[name]
+
         items_appearance = OptionalConfig("items_appearance", ItemsAppearanceConfig)
 
         @property
@@ -494,16 +505,22 @@ class CompiledUniverse:
                     pack_field = family.hash_field(False)
                     if family.key not in level.replacements and digest != pack_stamps[pack_field]:
                         raise ValueError(f"Compiled universe level {name!r} inherited {family.key} disagrees with {pack_field}")
+            authored = level.family_values["level"]
+            if not isinstance(authored, AuthoredLevelConfig) or level.settings.progress_measure != authored.progress_measure:
+                raise ValueError(f"Compiled universe level {name!r} progress_measure disagrees with its declaration")
+            bind_progress_measure(level.family_values, expected, name)
             _require_hashes(level.family_hashes, expected, prefix=f"all_levels.{name}.")
         _require_hashes(self.family_hashes, pack_stamps, prefix="")
 
     def exploration_policy_for_level(self, level_name: str) -> ResolvedExplorationPolicy:
         level = self.get_level(level_name)
+        progress = level.progress_declaration
         return resolve_exploration_policy(
-            level.drive.intrinsic,
+            level.learner.intrinsic,
             behaviour=level.learner.behaviour,
             worlds=level.run.identity.worlds,
-            max_episode_length=level.settings.episode.time_limit,
+            progress_measure=level.settings.progress_measure,
+            progress_better=progress.better if progress is not None else None,
         )
 
     @property

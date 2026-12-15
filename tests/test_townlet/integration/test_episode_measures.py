@@ -313,3 +313,66 @@ def test_declared_worlds_report_their_own_final_filtered_value(pack, capsys):
     assert report["run"]["world_ids"] == roster["world_ids"]
     assert [(row["world_id"], row["measures"]["dawn_fuel"]) for row in report["worlds"]] == expected
     assert report["episode_measures"][0]["measures"] == batch["measures"]
+
+
+@pytest.mark.parametrize(
+    ("name", "values"), [("goal_rate", [1.0, 0.0]), ("failures", [0.0, 1.0]), ("fastest", [6.0, 8.0]), ("length", [3.0, 4.0])]
+)
+def test_clock_reads_each_world_at_its_final_transition(pack, name, values):
+    settings = pack / "levels" / LEVEL / "level.yaml"
+    config = yaml.safe_load(settings.read_text())
+    config["level"]["progress_measure"] = name
+    settings.write_text(yaml.safe_dump(config))
+    with (pack / "measures.yaml").open("a") as target:
+        target.write("""  length:
+    source: {episode: live_transitions, stat: final}
+    aggregate: {over: worlds, by: mean}
+    empty: null
+    better: lower
+""")
+    runner = train(pack)
+    (batch,) = receipts(runner)
+    assert [lane["measures"][name] for lane in batch["lanes"]] == values
+    assert batch["measures"]["length"] == {"value": 3.5, "samples": 2}
+    stages = [runner.curriculum.get_stage_info(i) for i in range(2)]
+    assert [stage["measure_value"] for stage in stages] == values
+    assert all(stage["measure_name"] == name and stage["episodes_at_stage"] == 1 for stage in stages)
+
+
+def test_clock_stays_still_without_a_selected_measure(pack):
+    runner = train(pack)
+    info = runner.curriculum.get_stage_info(0)
+    assert info["success"] == 1.0
+    assert info["measure_name"] is None and info["measure_value"] is None
+    assert info["episodes_at_stage"] == 0
+
+
+@pytest.mark.parametrize("tamper", ["score", "selection"])
+def test_progress_cannot_diverge_from_the_committed_measure(pack, monkeypatch, tamper):
+    """A different final score or a disappearing selection must stop before scoring."""
+    import townlet.demo.runner as runner_module
+
+    settings = pack / "levels" / LEVEL / "level.yaml"
+    config = yaml.safe_load(settings.read_text())
+    config["level"]["progress_measure"] = "fuel_left"
+    settings.write_text(yaml.safe_dump(config))
+    read = runner_module.measure_episode
+
+    def changed(level, env, endings):
+        if tamper == "score":
+            fuel = env.vfs_registry.get("fuel", reader="engine")
+            fuel[0] = 9.0
+            env.vfs_registry.set("fuel", fuel, writer="engine")
+        else:
+            level.settings.progress_measure = None
+        return read(level, env, endings)
+
+    monkeypatch.setattr(runner_module, "measure_episode", changed)
+    with DemoRunner(pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, max_episodes=1) as runner:
+        with pytest.raises(ValueError, match="progress"):
+            runner.run()
+    (batch,) = receipts(runner)
+    assert batch["clocks"]["completed_batch_episodes"] == 0
+    assert "measures" not in batch and all("measures" not in lane for lane in batch["lanes"])
+    assert runner.curriculum.get_stage_info(0)["episodes_at_stage"] == 0
+    assert select_latest_checkpoint(runner.checkpoint_dir, run_id=runner.training_run.run_id) is None

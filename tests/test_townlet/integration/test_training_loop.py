@@ -65,18 +65,25 @@ class TestMaskedLossIntegration:
         parent = _learner(tmp_path, recurrent=True)
         pop = parent.population
         assert pop.is_recurrent
-        masks = []
-        original = pop._learner._recurrent_predictions
+        assert pop.learner_config.loss.type == "smooth_l1"
+        observed_prefixes = []
+        original = pop._learner.update
 
-        def predictions(batch):
-            masks.append(batch.loss_mask.clone())
-            return original(batch)
+        def update(batch, *, parameter_updates):
+            result = original(batch, parameter_updates=parameter_updates)
+            steps = torch.arange(1, batch.loss_mask.shape[1] + 1, device=batch.lengths.device)
+            assert torch.equal(batch.loss_mask, steps == batch.lengths[:, None])
+            observed_prefixes.append(bool((result.errors[steps < batch.lengths[:, None]] != 0).any()))
+            errors = result.errors[batch.loss_mask]
+            losses = torch.nn.functional.smooth_l1_loss(errors, torch.zeros_like(errors), reduction="none")
+            assert float(result.loss) == pytest.approx(float((losses * batch.weights).mean()), rel=1e-6)
+            return result
 
-        with patch.object(pop._learner, "_recurrent_predictions", predictions):
+        with patch.object(pop._learner, "update", update):
             for batch in range(5):
                 _episode(parent, batch, ticks=3)
-        assert pop.training_step_counter > 0
-        assert any(mask.any() and not mask.all() for mask in masks)
+        assert len(observed_prefixes) == pop.training_step_counter > 0
+        assert any(observed_prefixes), "the learner must exclude real prefixes with nonzero TD errors from the loss"
         assert torch.isfinite(torch.tensor([_last_update_loss(pop), pop.last_td_error])).all()
 
     def test_action_masking_enforced_in_q_values(self, tmp_path):

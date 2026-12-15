@@ -47,7 +47,11 @@ REFUSAL = (ValueError, TypeError, RuntimeError, KeyError)
 def policy_for(compiled_universe, family, scope):
     level = compiled_universe.get_level("L0_test")
     return resolve_exploration_policy(
-        declare_intrinsic(family, scope=scope), behaviour=level.learner.behaviour, worlds=level.run.identity.worlds, max_episode_length=20
+        declare_intrinsic(family, scope=scope),
+        behaviour=level.learner.behaviour,
+        worlds=level.run.identity.worlds,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 
@@ -311,6 +315,9 @@ class Rig:
                 reward_shaping=0.0,
                 reward_composition=0.0,
                 policy_entropy=0.5,
+                progress_measure="episode_length",
+                progress_better="higher",
+                progress_value=None,
                 world_id=world,
                 world_episode_seq=self.accepted.world_episode_seqs[index],
             )

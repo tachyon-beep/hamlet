@@ -167,9 +167,9 @@ def run_ten_step_curriculum(tmp_path, monkeypatch, episodes):
         assert [row["identity"] for row in state["completion"]["last_commit"]] == [(runner.current_episode, 0), (runner.current_episode, 1)]
         stages = [runner.curriculum.get_stage_info(i)["current_stage"] for i in range(2)]
         metrics = state["completion"]["metrics"]
-        assert all(m["event"]["outcome"]["survival_time"] / m["event"]["planned_horizon"] == 1.0 for m in metrics)
-        assert [m["previous_fraction"] for m in metrics] == [float(runner.current_episode)] * 2
-        batches.append((stages, [lane["dwell"] for lane in state["completion"]["lanes"]]))
+        assert all(m["measure_value"] == 10.0 for m in metrics)
+        assert [m["previous_value"] for m in metrics] == [10.0 if runner.current_episode else None] * 2
+        batches.append((stages, [lane["measure_total"] for lane in state["completion"]["lanes"]]))
         native(runner)
         assert stored_state(runner.curriculum.checkpoint_state()) == stored_state(state)
 

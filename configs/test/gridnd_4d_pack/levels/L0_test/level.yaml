@@ -1,4 +1,5 @@
 level:
+  progress_measure: episode_length
   active_vision: global
   vision_range: null
   active_temporal: false

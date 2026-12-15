@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from tests.test_townlet.helpers.reporting_run import REPORTING_ROSTER, publish_reporting_boundary
 from tests.test_townlet.helpers.run_declaration import declare_training_run
@@ -486,7 +487,6 @@ class TestInvocationTiming:
 
 
 def test_train_stamps_the_compiled_roster_and_detects_a_changed_count_before_resume(regression, tmp_path, monkeypatch):
-    import yaml
 
     from townlet.demo.run_identity import read_training_run
 
@@ -848,7 +848,6 @@ class TestSummaryTransitionArtifact:
 
 def _cell(template: Path) -> tuple[str, str]:
     """The cell a committed template declares: its memory picks the architecture."""
-    import yaml
 
     brain = yaml.safe_load(template.read_text())["brain"]
     architecture = "token_recurrent" if brain["memory"]["type"] == "lstm" else "token_feedforward"
@@ -896,6 +895,9 @@ class TestCommittedTemplates:
         level = UniverseCompiler().compile(pack, use_cache=False, write_cache=False).get_level(regression.LEVEL)
         assert level.brain.encoder.slot_identity == "learned"
         assert level.binding_degradations == ()
+        base = yaml.safe_load((regression.PACK / "learner.yaml").read_text())["learner"]
+        for key in ("intrinsic", "reward_transform"):
+            assert level.learner.model_dump(mode="json")[key] == base[key]
 
     @pytest.mark.parametrize("architecture", ["token_feedforward", "token_recurrent"])
     def test_the_harness_installs_the_learner_template_for_recurrent_cells_only(self, regression, tmp_path, architecture):

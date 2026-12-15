@@ -32,10 +32,10 @@ PUBLISHED = ("native_boundary", "population_state", "curriculum_state", "vfs_per
 def private_pack(pack, root):
     target_pack = root / "private-pack"
     shutil.copytree(pack, target_pack, ignore=shutil.ignore_patterns(".compiled"))
-    path = target_pack / "levels/L0_0_minimal/drive.yaml"
-    drive = yaml.safe_load(path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = "per_world"
-    path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    path = target_pack / "levels/L0_0_minimal/learner.yaml"
+    document = yaml.safe_load(path.read_text())
+    document["learner"]["intrinsic"]["scope"] = "per_world"
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
     return target_pack
 
 
@@ -51,11 +51,8 @@ def _private(directory: Path, items: bool) -> Path:
     path = level / "learner.yaml"
     document = yaml.safe_load(path.read_text())
     document["learner"]["replay"].update(batch_size=3, min_size=3)
+    document["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 3
     path.write_text(yaml.safe_dump(document, sort_keys=False))
-    drive_path = path.with_name("drive.yaml")
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 3
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     return pack
 
 

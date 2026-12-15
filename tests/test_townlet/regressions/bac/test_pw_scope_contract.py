@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
+from tests.test_townlet._fixtures.declaration_docs import learner_dto
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 
 STREAMS = ("model_init", "target", "predictor", "service")
@@ -18,7 +18,8 @@ def _policy(scope, strategy, population, batch):
         declare_intrinsic(strategy, scope=scope, predictor_batch_size=batch),
         behaviour=learner_dto(level).behaviour,
         worlds=population,
-        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 

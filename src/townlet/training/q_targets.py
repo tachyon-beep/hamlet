@@ -1,11 +1,62 @@
 """Detached DQN targets using only recorded successor legality."""
 
 import math
+from dataclasses import dataclass
 
 import torch
 from torch import Tensor
 
+from townlet.config.reward_transform_config import RewardTransformConfig
 from townlet.training.replay_contract import validate_successor_masks
+
+
+@dataclass(frozen=True, slots=True)
+class RewardScale:
+    """Cumulative second moment of real rewards sampled by this learner."""
+
+    count: int
+    sum_squares: float
+
+    @classmethod
+    def initial(cls, policy: RewardTransformConfig) -> RewardScale | None:
+        return cls(0, 0.0) if policy.type == "running_scale" else None
+
+
+@torch.no_grad()
+def target_rewards(
+    rewards: Tensor, real: Tensor, *, policy: RewardTransformConfig, scale: RewardScale | None
+) -> tuple[Tensor, RewardScale | None]:
+    """Prepare one batch and stage new statistics until the optimizer succeeds.
+
+    Repeat draws and real recurrent prefixes each contribute one sample.
+    All targets in this batch share the same uncentred RMS, including the
+    current samples. Neither importance weights nor padding affect that RMS.
+    """
+    if policy.type == "none":
+        return rewards, None
+    if rewards.ndim == 1:
+        sampled = rewards
+    else:
+        sampled = rewards[real]
+    if policy.type == "clip":
+        if not torch.isfinite(sampled).all():
+            raise ValueError("rewards must be finite before clipping")
+        transformed = sampled.clamp(policy.min, policy.max)
+    else:
+        assert scale is not None
+        values = sampled.double()
+        scale = RewardScale(scale.count + values.numel(), scale.sum_squares + values.square().sum().item())
+        if not math.isfinite(scale.sum_squares):
+            raise ValueError("running reward sum of squares must be finite")
+        divisor = max(policy.min_scale, math.sqrt(scale.sum_squares / scale.count))
+        transformed = (values / divisor).to(rewards.dtype)
+        if not torch.isfinite(transformed).all():
+            raise ValueError("scaled rewards must be finite")
+    if rewards.ndim == 1:
+        return transformed, scale
+    padded = torch.zeros_like(rewards)
+    padded[real] = transformed
+    return padded, scale
 
 
 def _q_tensor(name: str, value: Tensor, reference: Tensor) -> None:
@@ -59,7 +110,7 @@ def legal_bootstrap(q_online: Tensor | None, q_target: Tensor, legal: Tensor, bo
 def legal_td_target(
     rewards: Tensor, dones: Tensor, q_online: Tensor | None, q_target: Tensor, legal: Tensor, *, gamma: float, double_dqn: bool
 ) -> Tensor:
-    """Canonical reward plus discounted legal value; gamma=0 never reads Q.
+    """Prepared reward plus discounted legal value; gamma=0 never reads Q.
 
     This operates on real transitions. Recurrent callers exclude padding using
     lengths, independently of their loss-mask/anchor selection.

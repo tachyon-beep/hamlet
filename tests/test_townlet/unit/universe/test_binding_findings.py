@@ -144,9 +144,11 @@ def _copy(tmp_path: Path, fixture: str, brain: dict[str, Any], *, memory: str) -
     (pack / "brain.yaml").write_text(yaml.safe_dump(brain, sort_keys=False))
     if memory == "lstm":
         learner = _level_dir(pack) / "learner.yaml"
-        shutil.copy(RECURRENT_LEARNER, learner)
+        recurrent = yaml.safe_load(RECURRENT_LEARNER.read_text())["learner"]
 
         def small_replay(payload: dict[str, Any]) -> None:
+            # Keep this level's curiosity policy when adopting sequential replay.
+            payload["learner"].update(replay=recurrent["replay"], update=recurrent["update"])
             payload["learner"]["replay"].update(capacity=1000, batch_size=8, min_size=16)
 
         _edit(learner, small_replay)

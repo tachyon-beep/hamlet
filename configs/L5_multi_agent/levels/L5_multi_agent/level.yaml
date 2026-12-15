@@ -3,6 +3,7 @@ level:
   # L5: N independent single-agent worlds (see variables.yaml); not multi-agent
   # 8x8 grid, 4 bars, 4 affordances, one agent-scope expression variable
 
+  progress_measure: episode_length
   active_vision: global # Full grid observable
   vision_range: null
   active_temporal: false # No time-based dynamics

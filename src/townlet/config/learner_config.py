@@ -4,6 +4,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
+from townlet.config.intrinsic_config import IntrinsicStrategyConfig
+from townlet.config.reward_transform_config import RewardTransformConfig
+
 
 class _LearnerModel(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -204,6 +207,8 @@ class EpsilonGreedyConfig(_LearnerModel):
 
 
 class LearnerConfig(_LearnerModel):
+    intrinsic: IntrinsicStrategyConfig
+    reward_transform: RewardTransformConfig
     algorithm: Annotated[DQNConfig, Field(discriminator="type")]
     optimizer: OptimizerConfig
     loss: LossConfig

@@ -65,7 +65,7 @@ def test_retire_destination_tail_at_settled_release(universe, family, scope, mon
             for key in ("service_clock_unit", "service_position", "ordinary_updates_at_position"):
                 assert clock[key] == new_clock[key]
             if family == "adaptive_rnd":
-                assert old["survival_history"] and not new["survival_history"]
+                assert old["measure_history"] and not new["measure_history"]
                 assert new["current_intrinsic_weight"] == new["initial_intrinsic_weight"]
             old_model = old["rnd_state"] if family == "adaptive_rnd" else old
             fresh_model = new["rnd_state"] if family == "adaptive_rnd" else new

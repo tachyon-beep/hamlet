@@ -686,11 +686,11 @@ def test_recurrent_double_dqn_selection_uses_an_eval_prefix(tmp_path, monkeypatc
         try:
             with torch.random.fork_rng(devices=[]), patch.object(dqn_learner, "legal_td_target", new=observe_target):
                 torch.manual_seed(11)
-                prediction_a, target_a, _ = self._learner._recurrent_predictions(batch)
+                prediction_a, target_a = self._learner._recurrent_predictions(batch, batch.rewards)
                 selected_a = selections.copy()
                 selections.clear()
                 torch.manual_seed(37)
-                prediction_b, target_b, _ = self._learner._recurrent_predictions(batch)
+                prediction_b, target_b = self._learner._recurrent_predictions(batch, batch.rewards)
         finally:
             hook.remove()
 

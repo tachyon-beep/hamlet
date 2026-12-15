@@ -50,7 +50,7 @@ name `00f971ec`.
 | Evaluator, live viewer, recording and replay | Partly built | `demo/policy_evaluation.py:1-17`; `demo/inference_worker.py:1-8`; recording criterion `periodic` only (`config/run_config.py:29`); viewer and video 2-D only (README) |
 | Held-out evaluation worlds (q56) | Ruled, not built: evaluation takes the checkpoint's training roster | 00f971ec: `demo/policy_evaluation.py:108-115`; §10 |
 | Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; it reuses the training roster and scores extrinsic return, so it is not held out (q56) or measured (q19) |
-| Success read from declared terminal outcomes | Partly built | Outcome is recorded (`population/vectorized.py:1932-1943`) but the curriculum clock and curiosity annealing read survival time (`curriculum/completion.py:177`, `exploration/scoped_curiosity.py:996`) |
+| Progress from declared measures | Built | Per-world outcomes, time caps and final values feed the [selected progress measure](../config-schemas/measures.md#measure-progress). |
 | Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
 | Transfer between levels | Partly built | `training/transfer.py`; no command or config drives it (README) |
 | Several agents per world; several bound brains; brain scoping | Target (not built) | Section 13; `AGENTS.md` |
@@ -284,8 +284,8 @@ observation and state, and, for `authored_terminal`, the terminal's ID and decla
 nothing of it reaches the learner, curriculum or sinks, and resume replays it from the last
 checkpoint (`demo/runner.py:1912-1922`).
 
-The field name `survival_time` and the clock that reads it are the runtime's remaining built-in
-notion of survival (section 7).
+`survival_time` counts live transitions for diagnostics. To use that duration
+for progress, select an episode length measure (section 7).
 
 ---
 
@@ -317,38 +317,20 @@ and enough sampleable units for the declared kind (`population/vectorized.py:763
 (`config/learner_config.py:135-183`, `population/vectorized.py:457-470`). Every world writes to
 the one buffer, so replay mixes worlds by design.
 
-**The completion clock.** The curriculum is a clock, not a stage machine. `StaticCurriculum`
-records each counted lane completion's live-transition count and keeps stage 0 forever
-(`curriculum/static.py:9-24`); the factory builds nothing else (`curriculum/factory.py:6-8`). It
-counts `survival_time / planned_horizon` as each lane's completed fraction
-(`curriculum/completion.py:171-177`). `transition_events` is only ever reset to `[]`
-(`curriculum/completion.py:48,80,294,405`), so the runner's curriculum-transition logging
-(`demo/runner.py:1992-2000`) can never fire.
+**The completion clock (q19).** `level.progress_measure` selects one declared
+[measure](../config-schemas/measures.md#measure-progress) or `null`. The population
+records the sample alongside each lane's outcome. Before accepting the batch the
+runner checks those samples against the episode readings. A retry uses the same
+completion. The static curriculum remains at stage 0 and records one value per
+eligible world completion. Its progress field reports signed improvement from the
+previous sample. Cuts contribute no value. There is no implied score for duration.
 
-**Curiosity annealing.** `adaptive_rnd` lowers its intrinsic weight when the variance of recent
-survival times falls below a threshold and their mean exceeds a minimum
-(`exploration/adaptive_intrinsic.py:211-244`), fed from each lane's `survival_time`
-(`exploration/scoped_curiosity.py:996`).
-
-So the runtime still judges progress by how long a world lasted. The declared terminal outcome is
-carried on every lane outcome and stored in the metrics database and recordings, and TensorBoard
-plots it (`training/tensorboard_logger.py:327-330`), but no learning schedule reads it.
-
-> **Open question for John:** should the completion clock and curiosity annealing read a declared
-> measure instead of survival time? On "a 0-dimensional stratum with one single meter called
-> zyjkl" there is nothing to survive; a run is only "what are you measuring and what are you
-> calling done". Survival time is a sensible measure for the shipped survival world and a
-> meaningless one elsewhere.
->
-> **Proposal (not decided):** the level declares which measure the completion clock and any
-> annealing read (from `EXPERIMENTS.md`'s measures, for example "fraction of lanes ending in a
-> `success` terminal" or a reduction over a variable), with no fallback. `survival_time` is
-> renamed `live_transitions` everywhere it is stored.
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q19):** The completion clock and curiosity annealing read a declared measure, not survival time.
-> In 0.2.1 [episode measures](../config-schemas/measures.md) are recorded, but the clock still counts
-> `survival_time / planned_horizon` (`curriculum/completion.py:177`) and `adaptive_rnd` still
-> anneals on survival (`exploration/adaptive_intrinsic.py:211-225`).
+**Curiosity annealing.** `learner.intrinsic.strategy: adaptive_rnd` requires the
+named measure. Each provider accumulates eligible individual values, in accepted
+lane order for shared providers. The [annealing rule](../config-schemas/learner.md#annealing)
+compares the full window's mean and sample variance to the declared target and
+threshold. The checkpoint includes history and current weight. Reporting a batch
+mean does not turn that mean into a training sample.
 
 **The learning check.** *Landed since (#125, 00f971ec):* `scripts/learning_check/` trains each
 of three levels on CPU (three seeds, 500,000 world steps per run) and evaluates the policy
@@ -638,8 +620,7 @@ the production path uses `admit_and_service` instead.
 not adopted" the bind/begin/commit protocol, but the runner now calls `bind_episode_worlds` and
 `begin_batch_episode` every batch (`demo/runner.py:1697-1698`).
 
-**Gaps that are not dead code:** no staged curriculum (section 7); success read from survival time
-(section 7); no learner reward transform, n-step or soft target (README); no model export; the
+**Gaps that are not dead code:** no staged curriculum (section 7), n-step or soft target (README), no model export; the
 pending token hash move has not landed (`MeterTokenPublisher` still exists,
 `token_publishers.py:486`, and the token spec still carries `lethal_min`/`lethal_max`,
 `universe/dto/token_spec.py:505-506`); multi-tick progress has no token lane *(inferred)*.

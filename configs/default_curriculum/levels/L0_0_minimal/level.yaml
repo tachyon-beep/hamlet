@@ -4,6 +4,7 @@ level:
   # (this level's rules.yaml drains nothing else); SLEEP is the only deployed affordance.
   # The drive is the "Low Energy Delirium" bug side; L0_5 is the fix.
 
+  progress_measure: episode_length
   active_vision: global
   vision_range: null
   active_temporal: false

@@ -183,7 +183,7 @@ def test_measurement_refuses_a_damaged_final_scalar(pack, monkeypatch, corrupt):
     step("WAIT")
     monkeypatch.setitem(env.vfs_registry._storage, "fuel", corrupt)
     with pytest.raises(ValueError, match="fuel_left"):
-        measure_episode(compiled.get_level(LEVEL), env, (WorldEnding("test", "cap", None, None),))
+        measure_episode(compiled.get_level(LEVEL), env, (WorldEnding("test", "cap", None, None, 1),))
 
 
 def test_measurement_refuses_a_different_declaration_under_the_same_stamp(pack):
@@ -194,7 +194,7 @@ def test_measurement_refuses_a_different_declaration_under_the_same_stamp(pack):
     level = compiled.get_level(LEVEL)
     del level.measures.measures["goal_rate"]
     with pytest.raises(ValueError, match="measures_hash"):
-        measure_episode(level, env, (WorldEnding("test", "cap", None, None),))
+        measure_episode(level, env, (WorldEnding("test", "cap", None, None, 1),))
 
 
 @pytest.mark.parametrize("worlds", [("b", "a"), ("a",)])
@@ -203,7 +203,7 @@ def test_scores_require_the_original_world_order_and_membership(pack, worlds):
     compiled = compile_pack(pack)
     env, step = start_named_action_episode(compiled, level=LEVEL, worlds=("a", "b"))
     step("WAIT")
-    endings = tuple(WorldEnding(name, "cap", None, None) for name in worlds)
+    endings = tuple(WorldEnding(name, "cap", None, None, 1) for name in worlds)
     with pytest.raises(ValueError, match="world order"):
         measure_episode(compiled.get_level(LEVEL), env, endings)
 
