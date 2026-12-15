@@ -372,8 +372,8 @@ class ItemManager:
         if item_def is None:
             raise KeyError(f"Unknown item type: {item_type}")
         overrides: dict[str, float] = {}
-        if self.vfs_registry is not None and item_def.vfs_profile:
-            profile_name = item_def.vfs_profile
+        if self.vfs_registry is not None and item_def.item_profile:
+            profile_name = item_def.item_profile
             if profile_name not in self.vfs_registry.item_profile_map:
                 raise ValueError(f"VFS profile '{profile_name}' not found in registry")
             if self.vfs_registry.item_vfs is None:
@@ -432,8 +432,8 @@ class ItemManager:
         state.free_rows.remove(vfs_index)
 
         # Initialize item VFS state from profile defaults + initial_state overrides
-        if self.vfs_registry is not None and item_def.vfs_profile:
-            profile_name = item_def.vfs_profile
+        if self.vfs_registry is not None and item_def.item_profile:
+            profile_name = item_def.item_profile
 
             self.vfs_registry._initialize_item_row(profile_name, vfs_index)
             self.vfs_registry.register_item_instance(vfs_index, profile_name)
@@ -447,7 +447,7 @@ class ItemManager:
             instance_id=self.next_instance_id,
             position=self._position_key(position),
             vfs_index=vfs_index,
-            vfs_profile=item_def.vfs_profile,  # Assign VFS profile from item type
+            item_profile=item_def.item_profile,  # Assign VFS profile from item type
             name=item_def.name,
             icon=item_def.icon,
             spawn_tick=current_tick,

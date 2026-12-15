@@ -10,7 +10,7 @@ import yaml
 
 from townlet.universe.declarations import YAML_SUFFIXES, DeclarationLoader, config_documents, is_hidden
 
-from . import evaluation, explicit_fields, expressions, learner, levels, q_head, regions
+from . import evaluation, explicit_fields, expressions, learner, levels, profiles, q_head, recording, regions
 
 
 def _check_documents(root: Path) -> None:
@@ -65,6 +65,8 @@ def migrate(source: Path, destination: Path) -> None:
             levels.migrate(stage)
             q_head.migrate(stage)
             regions.migrate(stage)
+            profiles.migrate(stage)
+            recording.migrate(stage)
             explicit_fields.migrate(stage)
             evaluation.migrate(stage)
             learner.migrate(stage)

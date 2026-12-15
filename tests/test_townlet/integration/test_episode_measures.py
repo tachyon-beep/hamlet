@@ -41,7 +41,6 @@ def pack(tmp_path, monkeypatch):
             type="scalar",
             scope="global",
             lifetime="episode",
-            semantic_type="custom",
             initial_value=0.0,
             expression="tick * 2.0",
             readable_by=["engine"],

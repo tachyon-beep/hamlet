@@ -374,6 +374,11 @@ clock ledger, curiosity bank, curriculum state, `persistent`-lifetime variables
 (`config/variables_config.py:34`, `vfs/registry.py:795`), the world boundary (each world's next
 episode sequence) and the process RNG state (`training/native_rng.py`).
 
+The filename in 0.2.1 encodes both the publication sequence and the
+next batch episode. Save 1 after 14 completed episodes is
+`checkpoint_save00001_next00014.pt`. The matching digest appends `.sha256`.
+Publication and cleanup check both numbers under the same store lock.
+
 ### 8.3 The checkpoint is the authority
 
 The latest verified checkpoint decides where the run is. On start the runner selects it under the
@@ -482,7 +487,8 @@ term's sum and fire rate), Curiosity and policy entropy (`population/vectorized.
 outcome, including completion reason, terminal ID and outcome, and the checkpoint frontier used by
 resume.
 
-**Recording.** When `run.envelope.recording` is enabled, one declared lane is recorded on episodes
+**Recording.** Set `run.envelope.recording` to null to turn recording off.
+A [recording block](../config-schemas/run.md#checkpoints-and-recordings) records one lane on episodes
 selected by the `periodic` criterion, the only one the recorder executes (`config/run_config.py:17-46`,
 `recording/recorder.py:279-282`). Frames carry state, action, reward components, Q-values, masks
 and, for temporal levels, the hour (`demo/runner.py:1885-1905`). Recordings are written through a

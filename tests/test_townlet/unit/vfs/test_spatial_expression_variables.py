@@ -37,7 +37,6 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", **extra: 
         "type": type_,
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -134,7 +133,7 @@ def _variable_rows(env, observation: torch.Tensor) -> tuple[torch.Tensor, int, l
 @pytest.fixture(scope="module")
 def spatial_universe(tmp_path_factory: pytest.TempPathFactory):
     declarations = [
-        _decl("food_dist", expression='distance_to_affordance("SLEEP")', exposed_to=["agent"], normalization=DIST),
+        _decl("food_dist", expression='distance_to_affordance("SLEEP")', semantic_type="custom", exposed_to=["agent"], normalization=DIST),
         _decl("near_food", type_="bool", expression='in_range("SLEEP", 2.0)'),
         _decl("nearest_care", expression='min(distance_to_affordance("SLEEP"), distance_to_affordance("DOCTOR"))'),
     ]

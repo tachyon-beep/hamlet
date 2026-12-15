@@ -71,7 +71,7 @@ def _registry_roster(raw: RawConfigsV21) -> list[tuple[str, VariableScope, str, 
 def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
     widths = {}
     for v in raw.variables.declarations:
-        if v.profile is not None:
+        if v.item_profile is not None:
             continue
         if v.dims is not None:
             widths[v.id] = v.dims
@@ -88,7 +88,7 @@ def _function_facts(raw: RawConfigsV21) -> FunctionFacts:
         affordances=frozenset(a.name for level in raw.levels.values() for a in level.affordances.affordances),
         deployed={name: frozenset(level.settings.enabled_affordances) for name, level in raw.levels.items()},
         widths=widths,
-        bounds={v.id: v.bounds for v in raw.variables.declarations if v.profile is None and v.bounds is not None},
+        bounds={v.id: v.bounds for v in raw.variables.declarations if v.item_profile is None and v.bounds is not None},
         item_bounds={
             profile: {v.id: v.bounds for v in raw.variables.for_item_profile(profile) if v.bounds is not None}
             for profile in raw.variables.item_profiles

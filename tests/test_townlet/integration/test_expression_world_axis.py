@@ -63,7 +63,6 @@ def variable(name, scope, **fields):
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
         **fields,

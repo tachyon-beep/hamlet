@@ -205,7 +205,6 @@ CARRY = {
     "scope": "agent",
     "type": "scalar",
     "lifetime": "persistent",
-    "semantic_type": "custom",
     "exposed_to": [],
     "bounds": None,
     "initial_value": 0.25,

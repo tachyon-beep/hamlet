@@ -159,7 +159,6 @@ def test_only_per_world_scalar_variables_are_admitted(pack, scope, kind, initial
             scope=scope,
             lifetime="episode",
             expression=None,
-            semantic_type="custom",
             initial_value=initial,
             readable_by=["engine"],
             writable_by=["engine"],
@@ -221,9 +220,9 @@ def test_check_keeps_the_final_float32_reading_below_one(pack, capsys):
     variables = pack / "variables.yaml"
     doc = yaml.safe_load(variables.read_text())
     near_one = torch.nextafter(torch.tensor(1.0), torch.tensor(0.0)).item()
-    doc["variables"]["declarations"].append(
-        dict(doc["variables"]["declarations"][0], id="threshold", initial_value=near_one, exposed_to=[], normalization=None)
-    )
+    threshold = dict(doc["variables"]["declarations"][0], id="threshold", initial_value=near_one, exposed_to=[])
+    del threshold["normalization"], threshold["semantic_type"]
+    doc["variables"]["declarations"].append(threshold)
     variables.write_text(yaml.safe_dump(doc))
     (pack / "scores.yaml").write_text(EXAMPLE.read_text().replace("variable: fuel", "variable: threshold"))
     assert main(["check", str(pack), "--level", LEVEL, "--seed", "7", "--ticks", "5"]) == 0

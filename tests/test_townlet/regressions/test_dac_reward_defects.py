@@ -109,7 +109,6 @@ def _engine_scalar(variable_id: str, initial_value: float) -> dict[str, Any]:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial_value,
@@ -326,7 +325,6 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
     document["run"]["identity"]["worlds"] = 1
     document["level"]["episode"]["time_limit"] = steps
     document["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
@@ -528,7 +526,6 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
     document["run"]["identity"]["worlds"] = 1
     document["level"]["episode"]["time_limit"] = 1
     document["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
@@ -612,7 +609,6 @@ def recorded_vfs_runner(tmp_path: Path):
         config["level"]["episode"]["time_limit"] = len(values)
         config["run"]["envelope"]["checkpoint_interval"] = 1
         config["run"]["envelope"]["recording"] = {
-            "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 100,
             "lane": 0,

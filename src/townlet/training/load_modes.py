@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -125,33 +127,67 @@ def recording_root_locator(value: object, *, context: str) -> Path:
     if type(value) is not str or "\0" in value:
         raise ValueError(f"Invalid recording root locator in {context}: {value!r}")
     path = Path(value)
-    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value:
+    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value or is_reserved_checkpoint_name(path.parts[0]):
         raise ValueError(f"Invalid recording root locator in {context}: {value!r}")
     return path
 
 
-def checkpoint_path(directory: Path, *, run_id: str, sequence: int) -> Path:
-    if _number(sequence, "sequence") == 0:
-        raise ValueError("checkpoint publication sequence must be positive")
-    return run_directory(directory, run_id) / f"checkpoint_ep{sequence:05d}.pt"
+# Discovery, recording sinks and evaluation reports share this reserved namespace.
+# The old spelling is discovered only to refuse it, including in mixed stores.
+CHECKPOINT_GLOBS = ("checkpoint_save*.pt", "checkpoint_ep*.pt")
+CHECKPOINT_WRITER_LOCK = "writer.lock"
+CHECKPOINT_STAGING_PREFIX = ".checkpoint-"
 
 
-def filename_sequence(path: Path) -> int:
-    prefix = "checkpoint_ep"
+def is_checkpoint_member(name: str) -> bool:
+    """Reserve every name matched by discovery, including malformed checkpoints and digests."""
+    return any(fnmatchcase(name, pattern) or fnmatchcase(name, pattern + ".sha256") for pattern in CHECKPOINT_GLOBS)
+
+
+def is_reserved_checkpoint_name(name: str) -> bool:
+    """Top-level members the checkpoint writer creates, replaces or removes."""
+    return name == CHECKPOINT_WRITER_LOCK or name.startswith(CHECKPOINT_STAGING_PREFIX) or is_checkpoint_member(name)
+
+
+def check_checkpoint_sequence(sequence: object) -> None:
+    if type(sequence) is not int or sequence <= 0:
+        raise ValueError("Expected a positive checkpoint sequence")
+
+
+def _checkpoint_name(sequence: int, next_episode: int) -> str:
+    return f"checkpoint_save{sequence:05d}_next{next_episode:05d}.pt"
+
+
+def checkpoint_path(directory: Path, *, run_id: str, sequence: int, next_episode: int) -> Path:
+    check_checkpoint_sequence(sequence)
+    _number(next_episode, "next episode")
+    return run_directory(directory, run_id) / _checkpoint_name(sequence, next_episode)
+
+
+def filename_boundary(path: Path) -> tuple[int, int]:
+    """Read a canonical save sequence and the next batch episode from a publication name."""
     name = path.name
-    value = name[len(prefix) : -3]
-    if not name.startswith(prefix) or not name.endswith(".pt") or not value.isascii() or not value.isdecimal() or int(value) < 1:
-        raise ValueError(f"invalid checkpoint filename: {name!r}")
-    return int(value)
+    if name.startswith("checkpoint_ep"):
+        raise ValueError(
+            f"Unsupported checkpoint filename {name!r}. Old filenames lack the next episode. "
+            "Please retrain from scratch in a new output directory."
+        )
+    match = re.fullmatch(r"checkpoint_save([0-9]+)_next([0-9]+)\.pt", name)
+    if match:
+        sequence, next_episode = map(int, match.groups())
+        if sequence > 0 and name == _checkpoint_name(sequence, next_episode):
+            return sequence, next_episode
+    raise ValueError(f"invalid checkpoint filename: {name!r}")
 
 
 def publications(folder: Path) -> dict[int, Path]:
     found: dict[int, Path] = {}
-    for path in folder.glob("checkpoint_ep*.pt"):
-        sequence = filename_sequence(path)
-        if sequence in found:
-            raise ValueError(f"ambiguous checkpoint sequence {sequence}")
-        found[sequence] = path
+    for pattern in CHECKPOINT_GLOBS:
+        for path in folder.glob(pattern):
+            sequence, _ = filename_boundary(path)
+            if sequence in found:
+                raise ValueError(f"ambiguous checkpoint sequence {sequence}")
+            found[sequence] = path
     return found
 
 
@@ -159,22 +195,40 @@ def _publication_namespace(directory: Path, run_id: str) -> Path | None:
     folder = run_directory(directory, run_id)
     if folder.exists():
         return folder
-    if next(directory.glob("checkpoint_ep*.pt"), None) is not None:
+    if publications(directory):
         raise ValueError("unscoped checkpoint files require offline inspection")
     return None
+
+
+def select_rewind_checkpoint(directory: Path, *, run_id: str, sequence: int) -> CheckpointRef:
+    """Resolve the episode of an explicit save under the same lock as its verification."""
+    import fcntl
+
+    from townlet.training.checkpoint_utils import _demo_checkpoint_lock, _load_publication
+
+    check_checkpoint_sequence(sequence)
+    folder = _publication_namespace(directory, run_id)
+    if folder is not None:
+        with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_SH):
+            target = publications(folder).get(sequence)
+            if target is not None:
+                # A damaged tail must not prevent an explicit rewind to an intact save.
+                ref, _ = _load_publication(target, source_run_id=run_id)
+                return ref
+    raise ValueError(f"Missing checkpoint for rewind to save sequence {sequence} in {run_directory(directory, run_id)}")
 
 
 def select_latest_checkpoint(directory: Path, *, run_id: str) -> CheckpointRef | None:
     """Return the highest publication, validated under the shared directory lock."""
     import fcntl
 
-    from townlet.training.checkpoint_utils import _demo_checkpoint_lock, _latest_in_directory
+    from townlet.training.checkpoint_utils import _demo_checkpoint_lock, _latest_publication
 
     folder = _publication_namespace(directory, run_id)
     if folder is None:
         return None
     with _demo_checkpoint_lock(folder, operation=fcntl.LOCK_SH):
-        return _latest_in_directory(folder, run_id)
+        return _latest_publication(publications(folder), run_id)
 
 
 def load_changed_checkpoint(

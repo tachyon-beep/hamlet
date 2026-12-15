@@ -57,7 +57,7 @@ def test_spawn_item_initializes_vfs_state():
 
     assert item is not None
     assert item.vfs_index == 0  # First VFS slot
-    assert item.vfs_profile == "food"  # Profile from config
+    assert item.item_profile == "food"  # Profile from config
 
     # Verify VFS profile mapping was created during initialization
     assert "food" in vfs_registry.item_profile_map

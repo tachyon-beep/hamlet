@@ -55,7 +55,7 @@ def configure(pack, *, interval=1, steps=5, private=False):
 def published(target):
     run_id = target.training_run.run_id
     result = []
-    for path in sorted(run_directory(target.checkpoint_dir, run_id).glob("checkpoint_ep*.pt")):
+    for path in sorted(run_directory(target.checkpoint_dir, run_id).glob("checkpoint_save*.pt")):
         assert path.with_suffix(".pt.sha256").read_text().strip() == hashlib.sha256(path.read_bytes()).hexdigest()
         payload = load_checkpoint_for_mode(path, source_run_id=run_id, requested_mode="learned_fresh_episode")
         result.append((CheckpointBoundary.validate(payload), path, payload))
@@ -408,7 +408,7 @@ def test_numeric_selected_run_load_and_failed_publication_retry(pack, tmp_path, 
                 checkpoint_sequence=99999,
                 save_reason="final",
             )
-            path = checkpoint_path(published_root, run_id=run_id, sequence=99999)
+            path = checkpoint_path(published_root, run_id=run_id, sequence=99999, next_episode=0)
             torch.save(payload, path)
             persist_checkpoint_digest(path)
         elif save_reason == "periodic":
@@ -420,7 +420,7 @@ def test_numeric_selected_run_load_and_failed_publication_retry(pack, tmp_path, 
             before = target.population.capture_native_checkpoint_data(mode="completed_boundary")
             with pytest.raises(ValueError, match="digest|integrity|SHA256"):
                 target.save_checkpoint()
-            assert not checkpoint_path(published_root, run_id=run_id, sequence=100001).exists()
+            assert not checkpoint_path(published_root, run_id=run_id, sequence=100001, next_episode=1).exists()
             assert_equal(target.population.capture_native_checkpoint_data(mode="completed_boundary"), before)
             sidecar.write_bytes(original)
             assert target.save_checkpoint() is None
@@ -437,7 +437,9 @@ def test_numeric_selected_run_load_and_failed_publication_retry(pack, tmp_path, 
             ref = select_latest_checkpoint(published_root, run_id=run_id)
             assert ref.sequence == 100002 and ref.next_episode == 1
             before = load_checkpoint_for_mode(
-                checkpoint_path(published_root, run_id=run_id, sequence=99999), source_run_id=run_id, requested_mode="learned_fresh_episode"
+                checkpoint_path(published_root, run_id=run_id, sequence=99999, next_episode=0),
+                source_run_id=run_id,
+                requested_mode="learned_fresh_episode",
             )
             learned = load_checkpoint_for_mode(ref.path, source_run_id=run_id, requested_mode="learned_fresh_episode")
             assert any(

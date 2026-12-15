@@ -340,7 +340,6 @@ def test_compiled_universe_deserializes_vfs_evaluation_marks(tmp_path, scope):
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

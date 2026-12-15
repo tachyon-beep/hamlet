@@ -154,6 +154,12 @@ Outputs go under `runs/<output_subdir>/<timestamp>/`: `checkpoints/` (each check
 SHA-256 sidecar), `metrics.db`, its roster record `metrics.db.run.json`, `tensorboard/`, `training.log` and
 a `config_snapshot/` of the pack. Ctrl+C stops gracefully and writes a checkpoint.
 
+Each [checkpoint name](docs/config-schemas/run.md#checkpoints-and-recordings)
+shows both its save sequence and the next zero-based batch episode.
+For example, `checkpoint_save00002_next00040.pt` is save 2 after 40
+episodes. Use the save number for `--rewind-to-sequence`. Keep its
+matching `.pt.sha256` file beside it.
+
 ### Resume
 
 `--episodes` is the **total** episode count for the run, not the number to add. To continue,
@@ -192,11 +198,12 @@ uv run python -m townlet.demo.live_inference \
 ```
 
 To measure one checkpoint on the experiment's held-out worlds, run the evaluator.
+Use the run directory and filename from your own checkpoint store.
 It writes each world's actions, duration, terminal outcome and reward components to JSON.
 
 ```bash
 uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0_0_minimal \
-    --checkpoint runs/L0_0_minimal/<timestamp>/checkpoints/run-<id>/checkpoint_ep00002.pt \
+    --checkpoint runs/L0_0_minimal/<timestamp>/checkpoints/run-<id>/checkpoint_save00002_next00040.pt \
     --episodes 2 --output eval.json
 ```
 

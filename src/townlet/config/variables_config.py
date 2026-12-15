@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeGuard
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, ValidationError, ValidationInfo, field_validator, model_validator
 
 from townlet.config.trait_roles import TraitRoles
 from townlet.vfs.access_policy import validate_static_access
@@ -54,6 +54,19 @@ _FIXED_VECTOR_WIDTHS = {"vec2i": 2, "vec3i": 3, "vec2f": 2, "vec3f": 3}
 _INTEGER_VECTOR_TYPES = frozenset({"vec2i", "vec3i", "vecNi"})
 
 
+def is_item_profile_name(value: object) -> TypeGuard[str]:
+    """Discovery and validation must agree on which names can qualify an item variable."""
+    return isinstance(value, str) and bool(value) and not any(char in value for char in ".[]")
+
+
+def _item_profile_error(model: BaseModel, path: tuple[str | int, ...], value: str | None, message: str) -> ValidationError:
+    """Locate a cross-field or catalog error at the authored binding, including in a merged fragment."""
+    return ValidationError.from_exception_data(
+        type(model).__name__,
+        [{"type": "value_error", "loc": (*path, "item_profile"), "input": value, "ctx": {"error": ValueError(message)}}],
+    )
+
+
 class VariableDeclaration(BaseModel):
     """Authored state semantics, independent of file and compiler subsystem."""
 
@@ -63,11 +76,12 @@ class VariableDeclaration(BaseModel):
     scope: VariableScope
     type: VariableType
     lifetime: VariableLifetime
-    semantic_type: SemanticType
     readable_by: list[Literal["engine", "agent"]] = Field(json_schema_extra={"identity_unordered": True})
     writable_by: list[Literal["engine"]] = Field(json_schema_extra={"identity_unordered": True})
     exposed_to: list[Literal["agent"]] = Field(json_schema_extra={"identity_unordered": True})
-    profile: str | None = None
+    # None represents an inapplicable field. Authored nulls are rejected below.
+    semantic_type: Annotated[SemanticType | None, Field(exclude_if=lambda value: value is None)] = None
+    item_profile: Annotated[str | None, Field(validate_default=True, exclude_if=lambda value: value is None)] = None
     dims: StrictInt | None = None
     shape: list[StrictInt] | None = None
     initial_value: Any = None
@@ -82,6 +96,23 @@ class VariableDeclaration(BaseModel):
         )
     )
     description: Annotated[str | None, Field(json_schema_extra={"identity": False})] = None
+
+    @field_validator("item_profile")
+    @classmethod
+    def validate_item_profile(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.data.get("scope") == VariableScope.ITEM and not is_item_profile_name(value):
+            raise ValueError("Item variables require a simple item_profile identifier from variables.item_profiles")
+        return value
+
+    @field_validator("semantic_type")
+    @classmethod
+    def validate_semantic_type(cls, value: SemanticType | None, info: ValidationInfo) -> SemanticType:
+        # The validator runs only on authored keys, including explicit null.
+        if info.data.get("exposed_to") == []:
+            raise ValueError("Omit semantic_type on hidden variables. Only exposed variables publish a semantic type.")
+        if value is None:
+            raise ValueError("An exposed variable must declare semantic_type")
+        return value
 
     @model_validator(mode="after")
     def validate_contract(self) -> VariableDeclaration:
@@ -112,14 +143,12 @@ class VariableDeclaration(BaseModel):
             if has_mode:
                 raise ValueError(f"Variable '{self.id}' expression requires literal initial_value, not initial_value_mode")
         if self.scope == VariableScope.ITEM:
-            if not self.profile or "." in self.profile or "[" in self.profile or "]" in self.profile:
-                raise ValueError(f"Item variable '{self.id}' requires a simple declared profile identifier")
             if self.type not in {"scalar", "bool", *_REFERENCE_TYPES}:
                 raise ValueError(f"Item variable '{self.id}' type has no supported scalar item-arena storage")
             if self.lifetime != "episode":
                 raise ValueError(f"Item variable '{self.id}' lifetime must be episode")
-        elif self.profile is not None:
-            raise ValueError(f"Variable '{self.id}' profile is only meaningful for item scope")
+        elif "item_profile" in self.model_fields_set:
+            raise _item_profile_error(self, (), self.item_profile, f"Variable '{self.id}' item_profile is only meaningful for item scope")
         if self.lifetime == "persistent" and self.type in _EPISODE_ROW_REFERENCES:
             raise ValueError(
                 f"Variable '{self.id}' is an {self.type} with lifetime persistent, but {_EPISODE_ROW_REFERENCES[self.type]}, "
@@ -128,6 +157,8 @@ class VariableDeclaration(BaseModel):
         self._validate_bounds()
         if bool(self.exposed_to) != (self.normalization is not None):
             raise ValueError(f"Variable '{self.id}' normalization is required exactly when exposed_to is nonempty")
+        if self.exposed_to and self.semantic_type is None:
+            raise ValueError(f"Exposed variable '{self.id}' must declare semantic_type")
         if self.exposed_to and self.scope == VariableScope.AFFORDANCE and self.type != "scalar":
             raise ValueError(
                 f"Variable '{self.id}' is an exposed affordance-scope {self.type}; an affordance-scope variable publishes "
@@ -321,20 +352,28 @@ class VariablesConfig(BaseModel):
     def validate_roster(self) -> VariablesConfig:
         if len(set(self.item_profiles)) != len(self.item_profiles):
             raise ValueError("Duplicate item profile identifiers")
-        if any(not name or "." in name or "[" in name or "]" in name for name in self.item_profiles):
+        if any(not is_item_profile_name(name) for name in self.item_profiles):
             raise ValueError("Item profile identifiers must be nonempty and contain no element separators")
         seen: set[tuple[str | None, str]] = set()
-        for variable in self.declarations:
-            identity = (variable.profile if variable.scope == VariableScope.ITEM else None, variable.id)
+        for index, variable in enumerate(self.declarations):
+            identity = (variable.item_profile if variable.scope == VariableScope.ITEM else None, variable.id)
             if identity in seen:
                 raise ValueError(f"Duplicate variable identifier {identity}")
             seen.add(identity)
-            if variable.scope == VariableScope.ITEM and variable.profile not in self.item_profiles:
-                raise ValueError(f"Variable '{variable.id}' uses unknown item profile '{variable.profile}'")
+            if variable.scope == VariableScope.ITEM and variable.item_profile not in self.item_profiles:
+                raise _item_profile_error(
+                    self,
+                    ("declarations", index),
+                    variable.item_profile,
+                    f"Variable '{variable.id}' uses unknown item profile '{variable.item_profile}'. "
+                    f"Choose a name from variables.item_profiles: {sorted(self.item_profiles)}",
+                )
         return self
 
     def for_scope(self, scope: VariableScope) -> tuple[VariableDeclaration, ...]:
         return tuple(variable for variable in self.declarations if variable.scope == scope)
 
     def for_item_profile(self, profile: str) -> tuple[VariableDeclaration, ...]:
-        return tuple(variable for variable in self.declarations if variable.scope == VariableScope.ITEM and variable.profile == profile)
+        return tuple(
+            variable for variable in self.declarations if variable.scope == VariableScope.ITEM and variable.item_profile == profile
+        )

@@ -185,7 +185,7 @@ def test_non_clock_normalization_can_exceed_the_integer_tick_range(tmp_path: Pat
     pack = _clocks(tmp_path)
     period = 2**64 + 1
     angle = ar.var("angle", "global", "scalar", 0.0)
-    angle.update(exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
+    angle.update(semantic_type="custom", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": period})
     ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(angle))
     fresh = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
     artifact = tmp_path / "angle.msgpack"

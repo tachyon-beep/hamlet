@@ -44,7 +44,7 @@ def _pack(tmp_path, family, mode, items):
         item_source = PACKS.parent / "items_smoke"
         item_config = yaml.safe_load((item_source / "items.yaml").read_text())
         apple = item_config["items"]["item_types"][0]
-        apple["vfs_profile"] = "default_item"
+        apple["item_profile"] = "default_item"
         item_config["items"]["item_types"] = [apple]
         (pack / "items.yaml").write_text(yaml.safe_dump(item_config))
         appearance = yaml.safe_load((item_source / "levels/L0_smoke/items.yaml").read_text())["items_appearance"]
@@ -199,7 +199,7 @@ def _publish(directory, capture, sequence):
         checkpoint_sequence=sequence,
         save_reason="manual",
     )
-    path = checkpoint_path(directory, run_id=run_id, sequence=sequence)
+    path = checkpoint_path(directory, run_id=run_id, sequence=sequence, next_episode=capture["episode"])
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(capture, path)
     persist_checkpoint_digest(path)
@@ -213,7 +213,7 @@ def test_live_numeric_latest_and_single_reset(tmp_path, monkeypatch, overrides):
     _, _, directory, run_id, original = training
     capture = load_checkpoint_for_mode(original, source_run_id=run_id, requested_mode="inference")
     initial = load_checkpoint_for_mode(
-        checkpoint_path(directory, run_id=run_id, sequence=1), source_run_id=run_id, requested_mode="inference"
+        checkpoint_path(directory, run_id=run_id, sequence=1, next_episode=0), source_run_id=run_id, requested_mode="inference"
     )
     server = _server(training, viewer_overrides=overrides)
     _refresh(server)

@@ -514,8 +514,13 @@ class DeclarationStore:
                 if issue["type"] == "missing" and len(segments) == 1 and family.merge is not None and segments[0] in family.merge.keyed:
                     continue  # Refused per fragment at discovery, naming the fragment.
                 pointer = validation_pointer(payload, segments)
+                message = issue["msg"]
+                if issue["type"] == "extra_forbidden":
+                    match (family.key, *segments):
+                        case ("variables", "declarations", int(), "profile") | ("items", "item_types", int(), "vfs_profile"):
+                            message += f". Replace {segments[-1]} with item_profile from variables.item_profiles"
                 self.errors.add(
-                    f"Invalid {family.key} declaration ({pointer or family.key}): {issue['msg']}",
+                    f"Invalid {family.key} declaration ({pointer or family.key}): {message}",
                     code=code,
                     location=declaration.at(pointer).location,
                 )

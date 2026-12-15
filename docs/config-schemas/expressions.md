@@ -250,7 +250,6 @@ variables:
     scope: agent
     type: bool
     lifetime: episode
-    semantic_type: custom
     readable_by: [engine, agent]
     writable_by: [engine]
     initial_value: false
@@ -828,7 +827,6 @@ expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
   scope: global
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: false
@@ -841,7 +839,6 @@ expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
   scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: false
@@ -854,7 +851,6 @@ expression: "if is_night and energy < 0.3 then 3.0 else 1.0"
   scope: global
   type: scalar
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   initial_value: 1.0
@@ -887,7 +883,6 @@ it by name:
   scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine]
   writable_by: [engine]
   exposed_to: []
@@ -1144,7 +1139,6 @@ VFS computed variables should have descriptive names:
   scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   exposed_to: []
@@ -1157,7 +1151,6 @@ VFS computed variables should have descriptive names:
   scope: agent
   type: bool
   lifetime: episode
-  semantic_type: custom
   readable_by: [engine, agent]
   writable_by: [engine]
   exposed_to: []

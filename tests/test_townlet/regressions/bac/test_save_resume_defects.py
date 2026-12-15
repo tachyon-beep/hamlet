@@ -64,7 +64,7 @@ def _resumed_in_place(root: Path, *, episodes: int) -> None:
 def test_zero_episode_invocation_leaves_the_directory_startable(tmp_path: Path) -> None:
     pack, root = _pack(tmp_path), tmp_path / "run"
     _run(root, pack, 0)
-    [checkpoint] = root.rglob("checkpoint_ep*.pt")
+    [checkpoint] = root.rglob("checkpoint_save*.pt")
     ref, payload = load_checkpoint_publication(checkpoint, source_run_id=None, requested_mode="inference")
     assert ref.next_episode == 0 and payload["checkpoint_boundary"]["save_reason"] == "final"
     assert payload["native_boundary"]["kind"] == "INITIAL"
@@ -93,7 +93,9 @@ def test_missing_checkpoint_refuses_naming_the_expected_file(tmp_path: Path, fau
     with pytest.raises(ValueError, match="new output directory") as refusal:
         _run(root, pack, 6, checkpoints=checkpoints)
 
-    assert str(checkpoint_path(root / checkpoints, run_id=latest.run_id, sequence=latest.sequence)) in str(refusal.value)
+    assert str(
+        checkpoint_path(root / checkpoints, run_id=latest.run_id, sequence=latest.sequence, next_episode=latest.next_episode)
+    ) in str(refusal.value)
     assert _tree(root) == before
 
 
@@ -139,7 +141,7 @@ def _check_cli_refusal(tmp_path: Path, *, log_fault: str) -> None:
     before = _tree(tmp_path)
     mistyped = root / "mistyped" / "nested"
     frontier = read_checkpoint_frontier(runner.db_path)
-    expected = checkpoint_path(mistyped, run_id=runner.training_run.run_id, sequence=frontier.sequence)
+    expected = checkpoint_path(mistyped, run_id=runner.training_run.run_id, sequence=frontier.sequence, next_episode=frontier.next_episode)
     result = subprocess.run(
         [
             sys.executable,

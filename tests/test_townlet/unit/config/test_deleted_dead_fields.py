@@ -81,11 +81,10 @@ def _append_recording_typo(pack: Path) -> range:
     anchor = lines.index("    recording: null")
     patch = [
         "    recording:",
-        "      enabled: false",
         "      output_dir: recordings",
         "      max_queue_size: 1000",
         "      compression: lz4",
-        "      criteria: null",
+        "      criteria: {periodic: {interval: 1}}",
         "      lane: 0",
         "      typo_key_that_should_refuse: 1",
     ]

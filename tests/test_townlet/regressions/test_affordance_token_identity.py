@@ -290,7 +290,6 @@ def test_expression_inlined_by_lowering_round_trips(tmp_path: Path) -> None:
             "scope": "global",
             "type": "scalar",
             "lifetime": "episode",
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

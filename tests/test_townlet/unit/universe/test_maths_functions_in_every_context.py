@@ -48,7 +48,6 @@ def _variable(var_id: str, scope: str, expression: str | None) -> dict:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],

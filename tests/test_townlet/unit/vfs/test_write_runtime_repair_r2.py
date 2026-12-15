@@ -59,7 +59,6 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "type": type,
         "lifetime": lifetime,
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -223,7 +222,7 @@ def test_a_variable_rule_at_clamp_and_validate_updates_the_same_tick(tmp_path: P
 
 
 def _item_decl(var_id: str, type: str, initial_value: Any) -> dict[str, Any]:
-    return _decl(var_id, scope="item", type=type, profile="food", initial_value=initial_value)
+    return _decl(var_id, scope="item", type=type, item_profile="food", initial_value=initial_value)
 
 
 def _items_pack(tmp_path: Path, on_use: list[dict[str, Any]]) -> Path:

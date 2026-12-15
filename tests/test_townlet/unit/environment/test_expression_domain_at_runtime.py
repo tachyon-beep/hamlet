@@ -55,7 +55,6 @@ def _variable(variable_id: str, scope: str, *, initial: float = 0.0, expression:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -126,7 +125,10 @@ def test_a_done_worlds_marked_agent_expression_does_not_stop_the_batch(tmp_path:
     finite."""
     inv_rate = _variable("inv_rate", "agent", expression="where(tick == 0, 1.0, 1.0 / delta(energy))")
     inv_rate.update(
-        readable_by=["engine", "agent"], exposed_to=["agent"], normalization={"kind": "minmax", "min": -100.0, "max": 100.0, "clip": True}
+        readable_by=["engine", "agent"],
+        semantic_type="custom",
+        exposed_to=["agent"],
+        normalization={"kind": "minmax", "min": -100.0, "max": 100.0, "clip": True},
     )
     pack = _pack(tmp_path, inv_rate)
     include_end_lane_action(pack, LEVEL)

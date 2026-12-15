@@ -37,7 +37,6 @@ def _variable(var_id: str, *, scope: str, lifetime: str, initial_value: float) -
         "type": "scalar",
         "lifetime": lifetime,
         "expression": None,
-        "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial_value,

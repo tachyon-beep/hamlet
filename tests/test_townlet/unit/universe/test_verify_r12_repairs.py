@@ -92,7 +92,7 @@ def _located_line(pack: Path, error: CompilationError, code: ErrorCode) -> str:
 
 def _agent_variable(identifier: str, kind: str, initial: object, expression: str | None = None) -> str:
     text = (
-        f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
+        f"  - id: {identifier}\n    scope: agent\n    type: {kind}\n    lifetime: episode\n"
         f"    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     )
     if expression is not None:
@@ -324,7 +324,6 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -464,7 +463,7 @@ def test_p3a_gridnd_at_max_position_rank_compiles(tmp_path: Path) -> None:
 
 ASPATIAL = ("test/action_space/aspatial", "L0")
 _ASPATIAL_VARIABLE = (
-    "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n    semantic_type: custom\n"
+    "  - id: near_bed\n    scope: agent\n    type: {kind}\n    lifetime: episode\n"
     "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n    initial_value: {initial}\n    bounds: null\n"
     "    expression: '{expression}'\n"
 )
@@ -599,7 +598,7 @@ def test_p3c_int_and_float_literals_hash_as_every_sibling_canonical_ast_hash_doe
 
 def _ref_variable(identifier: str, kind: str, scope: str, lifetime: str) -> str:
     return (
-        f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n    semantic_type: custom\n"
+        f"  - id: {identifier}\n    scope: {scope}\n    type: {kind}\n    lifetime: {lifetime}\n"
         "    readable_by: [engine]\n    writable_by: [engine]\n    exposed_to: []\n"
         "    initial_value: null\n    expression: null\n    bounds: null\n"
     )

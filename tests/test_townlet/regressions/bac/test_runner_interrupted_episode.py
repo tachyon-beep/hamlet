@@ -39,7 +39,6 @@ def _make_runner(tmp_path, config_pack_factory, *, lanes, horizon=3, learner=Fal
             data["learner"]["replay"]["min_size"] = 1
         data["run"]["envelope"]["checkpoint_interval"] = 1
         data["run"]["envelope"]["recording"] = {
-            "enabled": True,
             "output_dir": "recordings",
             "max_queue_size": 10,
             "compression": "none",

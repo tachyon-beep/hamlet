@@ -120,7 +120,6 @@ def _add_unpublished(pack: Path, *, unexposed: bool) -> None:
                 "type": "scalar",
                 "lifetime": "episode",
                 "expression": None,
-                "semantic_type": "custom",
                 "exposed_to": [],
                 "initial_value": 0.0,
                 "normalization": None,

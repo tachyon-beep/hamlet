@@ -126,7 +126,7 @@ def _services(
                 id=name,
                 name=name,
                 icon="x",
-                vfs_profile=name,
+                item_profile=name,
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),

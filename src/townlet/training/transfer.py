@@ -30,7 +30,7 @@ from townlet.training.checkpoint_utils import (
     attach_universe_metadata,
     load_token_network_state_by_type_with_policy,
 )
-from townlet.training.load_modes import checkpoint_path, digest_identity, filename_sequence
+from townlet.training.load_modes import checkpoint_path, digest_identity, filename_boundary
 from townlet.training.reward_identity import learner_reward_parameters
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.dto.token_spec import IdentityKey, identity_table_keys, published_trait_names
@@ -218,8 +218,8 @@ class TransferArtifact:
         if run.run_id != source_run_id:
             raise ValueError("transfer history belongs to another source run")
         path = path.resolve(strict=True)
-        expected_sequence = filename_sequence(path)
-        if path != checkpoint_path(path.parent.parent, run_id=run.run_id, sequence=expected_sequence):
+        expected_sequence, expected_episode = filename_boundary(path)
+        if path != checkpoint_path(path.parent.parent, run_id=run.run_id, sequence=expected_sequence, next_episode=expected_episode):
             raise ValueError("transfer source is not a canonical publication of this run")
         with _demo_checkpoint_lock(path.parent, operation=fcntl.LOCK_SH):
             publication_digest = digest_identity(_digest_path(path).read_text(encoding="utf-8").strip(), "publication digest")
@@ -233,8 +233,8 @@ class TransferArtifact:
         if process.returncode:
             raise ValueError(f"restricted checkpoint decoding failed: {process.stderr.decode(errors='replace').strip()}")
         checkpoint, state, sequence, next_episode = torch.load(io.BytesIO(process.stdout), weights_only=True, map_location="cpu")
-        if sequence != expected_sequence:
-            raise ValueError("transfer checkpoint boundary disagrees with filename sequence")
+        if (sequence, next_episode) != (expected_sequence, expected_episode):
+            raise ValueError("transfer checkpoint boundary disagrees with filename sequence or next episode")
         identity, source_universe = TransferIdentity._validated(source_universe, source_level)
         expected: dict[str, Any] = {}
         attach_universe_metadata(expected, source_universe, source_level)

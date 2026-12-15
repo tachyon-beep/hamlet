@@ -48,7 +48,6 @@ def _variable(identifier: str, *, scope: str = "global", lifetime: str = "episod
         "type": "scalar",
         "lifetime": lifetime,
         "expression": None,
-        "semantic_type": "custom",
         "bounds": None,
         "initial_value": initial,
         "exposed_to": [],

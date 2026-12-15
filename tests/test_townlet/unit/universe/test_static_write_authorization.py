@@ -20,7 +20,6 @@ def _raw():
             type="scalar",
             lifetime="episode",
             expression=None,
-            semantic_type="custom",
             bounds=None,
             initial_value=3.0,
             exposed_to=[],
@@ -149,7 +148,7 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
         validate_static_write_targets(raw, raw.source_map, {})
     level.affordances.affordances[0].interactions["on_start"] = []
     raw.variables.item_profiles.append("locked")
-    item_variable = raw.variables.declarations[0].model_copy(update={"scope": "item", "profile": "locked"})
+    item_variable = raw.variables.declarations[0].model_copy(update={"scope": "item", "item_profile": "locked"})
     raw.variables.declarations.append(item_variable)
     items = ItemsCatalogConfig(
         version="1.0",
@@ -161,7 +160,7 @@ def test_affordance_and_qualified_item_hook_write_targets_refuse():
                 name="Locked",
                 icon="x",
                 exclusive=True,
-                vfs_profile="locked",
+                item_profile="locked",
                 duration=None,
                 cooldown=None,
                 interactions={
@@ -194,7 +193,6 @@ def test_compiler_hook_refuses_known_action_with_source_origin(tmp_path):
         lifetime="episode",
         type="scalar",
         expression=None,
-        semantic_type="custom",
         bounds=None,
         initial_value=0.0,
         readable_by=["engine"],
@@ -263,7 +261,7 @@ def test_for_each_preserves_self_and_retargets_target_namespace(effect_scope, co
     # Same name is read-only in ordinary state and writable in an item profile.
     raw.variables.item_profiles.append("inventory")
     raw.variables.declarations.append(
-        raw.variables.declarations[0].model_copy(update={"scope": "item", "profile": "inventory", "writable_by": ["engine"]})
+        raw.variables.declarations[0].model_copy(update={"scope": "item", "item_profile": "inventory", "writable_by": ["engine"]})
     )
     effects = EffectsConfig(
         version="1.0",

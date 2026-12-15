@@ -32,7 +32,6 @@ def _variable(identifier: str, scope: str = "global", **fields) -> dict:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "exposed_to": [],
         "bounds": None,
         "initial_value": 0.0,

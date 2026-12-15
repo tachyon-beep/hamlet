@@ -129,3 +129,43 @@ def remove_field(text: str, row: yaml.MappingNode, key: yaml.ScalarNode, value: 
     if not text[line:start].strip() and not text[end : newline.start() if newline else None].strip():
         return text[:line] + (text[newline.end() :] if newline else "")
     return text[:start].rstrip(" \t") + text[end:] if text[line:start].strip() else text[:start] + text[end:]
+
+
+def render_flow_value(value: object) -> str:
+    """Quote for a flow position and escape YAML line separators without losing Unicode."""
+    # Rendering inside [] also quotes commas and brackets for an enclosing flow mapping.
+    sequence = yaml.safe_dump(
+        [value], default_flow_style=True, default_style='"' if isinstance(value, str) else None, sort_keys=False, width=2**31 - 1
+    )
+    return sequence.rstrip("\n")[1:-1]
+
+
+class _AliasLoader(yaml.SafeLoader):
+    """Keep the source extent of each alias, which composition normally discards."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.aliases: list[tuple[int, int, int, object]] = []
+
+    def compose_node(self, parent, index):
+        event = self.peek_event()
+        node = super().compose_node(parent, index)
+        if isinstance(event, yaml.AliasEvent):
+            self.aliases.append(
+                (event.start_mark.index, event.end_mark.index, node.start_mark.index, self.construct_object(node, deep=True))
+            )
+        return node
+
+
+def expand_aliases(text: str, changed: list[tuple[int, int]]) -> str:
+    """Detach aliases that refer to or occur within edited spans, leaving surrounding YAML in place."""
+    loader = _AliasLoader(text)
+    try:
+        while loader.check_data():
+            loader.get_data()
+        for start, end, anchor, value in reversed(loader.aliases):
+            if any(a <= start < b or a <= anchor < b for a, b in changed):
+                text = text[:start] + render_flow_value(value) + text[end:]
+    finally:
+        loader.dispose()
+    return text
