@@ -60,7 +60,7 @@ from townlet.world.expression.type_checker import TypeCheckError
 
 from .compiled import CompiledVFSProfiles
 from .compilers.actions import ActionCompiler
-from .compilers.artifact import pack_registry_variables, require_product
+from .compilers.artifact import pack_registry_variables, require_declaration, require_product
 from .compilers.effects import EffectCompileError, EffectsCompiler, level_command_prefixes
 from .compilers.expressions import CheckedExpressions, expression_origin, resolve_expressions
 from .compilers.legality import lower_legality
@@ -806,11 +806,10 @@ class UniverseCompiler:
             raise ValueError("Compiled universe cache levels disagree with the pack")
         parsed, _ = declarations.load()
         pack = scope_values(parsed, None)
-        require_product(
+        require_declaration(
             encode_declarations(compiled.family_values, frozenset(), level=False),
             encode_declarations(pack, frozenset(), level=False),
             field_name="pack",
-            ordered_maps=True,
         )
         check_origins(compiled.effect_expressions)
         for name, cached in compiled.all_levels.items():
@@ -824,11 +823,10 @@ class UniverseCompiler:
                     if isinstance(zone, BoxZone) and (error := grid_zone_error(grid, zone.box)):
                         raise ValueError(f"Grid zone for {name!r} {error}")
             values, replacements = effective_values(pack, level)
-            require_product(
+            require_declaration(
                 encode_declarations(cached.family_values, cached.replacements, level=True),
                 encode_declarations(values, replacements, level=True),
                 field_name=f"all_levels.{name}",
-                ordered_maps=True,
             )
             check_origins(cached.level_expressions)
 
