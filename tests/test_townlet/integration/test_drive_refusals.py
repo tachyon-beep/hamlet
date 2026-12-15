@@ -69,7 +69,12 @@ _KEY = f"levels/{MODEL_LEVEL}/drive:"
         (_shaping(1, value="bar.energy"), "DRIVE-TERM", "shaping[1].value", "write 'energy'"),
         (_shaping(1, value="global.deficit_energy"), "DRIVE-TERM", "shaping[1].value", "write 'deficit_energy'"),
         # 3. history, item state and affordance state are not readable from a term
-        (_shaping(1, value="delta(energy)"), "DRIVE-TERM", "shaping[1].value", "Declare the quantity as a global or agent"),
+        (
+            _shaping(1, value="delta(energy)"),
+            "DRIVE-TERM",
+            "shaping[1].value",
+            "Declare the result as an agent expression variable with lifetime: episode",
+        ),
         (_shaping(1, value="item.freshness"), "DRIVE-TERM", "shaping[1].value", "'item.freshness' is not a reference"),
         # 8. a gate that folds to false can never pay
         (_shaping(1, when="1 > 2"), "DRIVE-TERM", "shaping[1].when", "always false, so it can never pay"),
@@ -218,18 +223,18 @@ def test_potential_with_a_when_is_refused_at_its_term(tmp_path):
     term = {**_POTENTIAL, "when": "true"}
     path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d["shaping"].append(term))
     issue = _one(issues, "LEVEL_LOAD_ERROR", "a potential term has no `when`")
-    assert "(shaping[2].potential)" in issue.message
+    assert "(shaping[2])" in issue.message
     assert _located_line(path, issue) == "- id: toward_eat"
 
 
-def test_potential_in_extrinsic_is_refused_at_its_term(tmp_path):
+def test_potential_in_extrinsic_is_refused_at_its_kind(tmp_path):
     """The extrinsic union has no potential member: a potential is shaping."""
     path, issues = _refusals(tmp_path, MODEL, _MODEL_DRIVE, lambda d: d["extrinsic"].insert(1, dict(_POTENTIAL)))
     issue = _one(
         issues, "LEVEL_LOAD_ERROR", "Input tag 'potential' found using 'kind' does not match any of the expected tags: 'step', 'terminal'"
     )
-    assert "(extrinsic[1])" in issue.message
-    assert _located_line(path, issue) == "- id: toward_eat"
+    assert "(extrinsic[1].kind)" in issue.message
+    assert _located_line(path, issue) == "kind: potential"
 
 
 def test_old_shape_drive_is_refused_at_its_origin(tmp_path):
