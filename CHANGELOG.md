@@ -6,7 +6,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-### 0.2.1 integration
+### 0.2.1
 
 Use the [migration tool](scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
 to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
@@ -104,6 +104,62 @@ Validate each converted pack, recompile it and start a new training run.
 - `python -m townlet.universe check` warns when a sampled scalar change leaves a value
   close to a literal terminal threshold. The advisory leaves float32 comparisons, episode
   timing and the command's exit status unchanged.
+
+#### Comparisons and examples
+
+- [Compare two checkpoints](docs/config-schemas/comparison.md) on the same declared
+  measure, evaluation seed and held-out worlds. The report includes paired scores,
+  terminal outcomes and the configuration families that differ.
+- Try the [reference packs](configs/reference/README.md) for a one-meter experiment,
+  two dispatch rewards, a solitaire economy and eight mechanics written in YAML.
+
+#### Compiler and recording fixes
+
+- [Query the compiler](docs/config-schemas/authoring.md) for structured diagnostics,
+  authored schemas and the legal names in an expression. Diagnostics identify the
+  reporting stage and the YAML field. Some include suggested edits.
+- A cache hit checks the stored declarations against the current pack, including
+  order and level overrides. The fingerprint uses the same source snapshot as
+  parsing and tracks the versions of libraries that affect compiled values.
+- Zero-count grid and random item rules no longer cause unreachable-cell errors.
+  [Random placement](docs/config-schemas/items.md) permits overlap with existing
+  items and other items from the same batch.
+- Frame capture rejects incorrect coordinate types before queueing. The viewer
+  shows recording progress during replay and restores checkpoint progress on return
+  to live inference.
+
+#### Expression capabilities
+
+- Test references with `is_null`, use [integer indices](docs/config-schemas/variables.md#integer-indices)
+  for `gather` and `scatter`, and catch known vector width mismatches during compilation.
+  Integer storage is exact. Use a separate scalar expression for observations.
+- Supply a fallback for a declared affordance's position in levels without that
+  deployment. Read [unfinished interactions](docs/config-schemas/variables.md#observe-an-unfinished-interaction)
+  with `interaction_progress`.
+- [Effect duration](docs/config-schemas/effects.md#duration) accepts an expression
+  evaluated at spawn and renewal. The result must be a positive integer tick count.
+  The [reference](docs/config-schemas/effects.md) covers capacity for all four scopes.
+
+#### Learning study
+
+- The [held-out study](docs/experiments/learning-0.2.1.md) compares checkpoint,
+  uniform legal and WAIT policies across three training seeds. It also changes
+  the reward settings in a fixed L0_0 world to test low-energy behavior.
+- The harness verifies training clocks, final checkpoints and per-world samples
+  before combining results. [The protocol](scripts/learning_check/PROTOCOL.md)
+  explains the training budgets, paired decision rules and recovery checks.
+
+#### Transfer, checking and observations
+
+- [Transfer a published policy](README.md#transfer-a-policy) into a new training run.
+  The command checks the source checkpoint, action meanings and transfer policies
+  before opening the receiver's training outputs. Keep the `.transfer.json` report
+  alongside the receiving metrics database.
+- `check` explores alternatives from a snapshot and checks its chosen steps against
+  independent replay. Observation publishers reuse visibility masks for each entity
+  and its state within one publication.
+- Remove the unused checkpoint ending. Recovery validates each committed world's
+  recorded ending and can still discard an incomplete suffix.
 
 ### 0.2.0 pre-release
 

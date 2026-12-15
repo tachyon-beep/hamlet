@@ -49,7 +49,7 @@ name `00f971ec`.
 | Per-batch-episode training telemetry (#120) | Built | `training/telemetry.py:1-12`; `population/vectorized.py:783-871` |
 | Evaluator, live viewer, recording and replay | Partly built | `demo/policy_evaluation.py:1-17`; `demo/inference_worker.py:1-8`; recording criterion `periodic` only (`config/run_config.py:29`); viewer and video 2-D only (README) |
 | Held-out evaluation worlds (q56) | Built in 0.2.1 for checkpoints and named baselines | [Evaluation declarations](../config-schemas/evaluation.md), §10 |
-| Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; the published results used training worlds and extrinsic return |
+| Learning check (#8) | Built on the declared evaluation roster | [Results by level and policy](../experiments/learning-0.2.1.md) |
 | Progress from declared measures | Built | Per-world outcomes, time caps and final values feed the [selected progress measure](../config-schemas/measures.md#measure-progress). |
 | Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
 | Transfer between levels | Built | [Training command](../../README.md#transfer-a-policy) through `demo/policy_transfer.py` and `training/transfer.py`, before the receiver's first episode. |
@@ -338,14 +338,13 @@ compares the full window's mean and sample variance to the declared target and
 threshold. The checkpoint includes history and current weight. Reporting a batch
 mean does not turn that mean into a training sample.
 
-**The learning check.** *Landed since (#125, 00f971ec):* `scripts/learning_check/` trains each
-of three levels on CPU (three seeds, 500,000 world steps per run) and evaluates the policy
-against a uniform-random and a wait-only policy, under a frozen protocol
-(`scripts/learning_check/PROTOCOL.md`). `L0_0_minimal` beats both; `L0_5_dual_resource` and
-`L1_full_observability` only tie the wait-only policy, choosing WAIT for 98-99% of actions; the
-Low Energy Delirium contrast is untested, not refuted (README.md:43-56 and :380 at 00f971ec). Those
-results used extrinsic return on the training roster. They predate held-out evaluation
-(q56, §10) and declared measures (q19).
+**The learning check.** The [protocol](../../scripts/learning_check/PROTOCOL.md)
+trains three seeds per level and evaluates the final checkpoint against the declared
+uniform and constant policies. In the [0.2.1 study](../experiments/learning-0.2.1.md)
+the primary measure is episode length on two held-out worlds (q19, q56). L0_0
+reached the cap, L0_5 gained 1.18 steps over WAIT and L1 lost 2.15. In a separate check
+with exploration turned off, L0_5 and L1 always chose WAIT. The earlier
+study in #125 used extrinsic return on the training roster.
 
 > **Open question for John:** is the curriculum meant to be static? Today "curriculum" means a
 > completion clock plus the level's `time_limit` and observability settings. If staged progression

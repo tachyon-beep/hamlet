@@ -1,62 +1,171 @@
-# Lean learning check: protocol (fixed before the real run)
+# Held-out learning check for 0.2.1
 
-**Questions.**
-- **Q1:** does a trained agent beat a constant policy and a uniform-random legal policy by more than seed-to-seed noise?
-- **Q2:** does L0_0's world with its own drive behave measurably differently from the same world with L0_5's `drive.yaml`? An absent contrast is a finding.
+This protocol fixes the questions, budgets and comparisons before the release run.
+It reports the evidence for the step B decision. The release owner makes that decision.
 
-**System under test.**
-- The tree at `--repo` with the shipped `configs/default_curriculum`; its HEAD is stamped into `results.json`.
-- Each arm runs on a copy at `<out>/<arm>/seed<N>/pack`. The only edit is `run.identity.seed`.
-- The A/B treatment copy also has L0_5's `drive.yaml` copied over L0_0's.
-- Training uses `DemoRunner`, the object `run_demo.py` builds.
-- Evaluation uses `evaluate_policy`, the core of `scripts/evaluate_policy.py`. The harness wrappers reproduce its summary bitwise: this was checked against the stock script.
+## Questions
 
-**Arms.**
-- Q1 arms: `L0_0_minimal`, `L0_5_dual_resource`, `L1_full_observability`.
-- A/B: the control is the `L0_0_minimal` arm itself; the treatment is `L0_0_drive_L0_5`.
-- **Seeds** 42, 43, 44 (42 is shipped), so 12 training runs. The evaluation seed is the declared 1042.
+1. Does a trained policy beat both declared baselines on the level's **episode length**?
+   Report the historical extrinsic return comparison separately.
+2. In the same L0_0 world, does the Delirium treatment change **low-energy exposure**?
+   The prediction is more exposure under the original reward settings.
 
-**Training budget per run.**
-- A run stops at whichever comes first: **1000 batch episodes** (the shipped ε reaches 0.01 at about 920) or **500,000 world steps** (`max_environment_steps`).
-- Either cap may bind. Once agents survive, an episode costs up to 8,000 world steps. The step cap then binds after about 60–100 episodes, with training ε still high (L0_0 reached greedy survival of about 880 after 14 episodes at ε 0.93).
-- The step cap therefore equalises *experience*, not episodes or ε, across arms. `results.md` prints episodes done and final ε for every run.
+The December 2026 check used ten episodes on eight **training** worlds per checkpoint.
+This repeat uses the two **held-out** worlds in the shipped
+[evaluation declaration](../../configs/default_curriculum/evaluation.yaml).
+The roster, selection of a declared measure and schema changed together. A difference
+between studies cannot isolate a cause.
 
-**Evaluation.**
-- Each final checkpoint gets 10 episodes × 8 worlds, capped at `time_limit` (1000).
-- *trained*: the declared view (greedy_eval, ε 0.01, extrinsic metric).
-- *random*: the evaluator's `epsilon` override at 1.0, which is uniform over the legality mask.
-- *wait*: ε 0, with every selected action replaced by WAIT.
-- Baselines use each seed's own pack and checkpoint. The illegal-action count must be 0.
+## Training
 
-**Metrics** (one value per world-episode, averaged to one number per seed):
-- *Return*: the declared extrinsic metric.
-- *Survival*: steps.
-- *Terminal outcomes*. In `learning-check-v2`, success and failure rates each
-  use all world episodes as the denominator. Caps contribute to neither
-  numerator. The original check counted every terminal as a death. The
-  original survival levels declared only failure terminals.
-- *A/B primary*: **low-energy exposure**, the fraction of live steps with pre-action energy below 0.2, the treatment drive's own crisis threshold.
-  - Delirium predicts that the control explores instead of sleeping as energy falls, so it spends more time below 0.2.
-  - Exposure is defined for every policy.
-  - Secondary metrics include SLEEP rate when low (undefined if never low), energy at SLEEP, survival and the two outcome rates.
-  - Training-time world survival, from `metrics.db` (first vs last 10% of episodes), is printed beside them, because the drive acts through training while evaluation is greedy.
+Start from a clean checkout of the frozen release. Use the same Python environment
+for the orchestrator and workers. The orchestrator uses PyYAML and each worker imports
+Townlet from the checkout's `src` directory.
 
-**Noise and pass conditions** (computed by `run.py`). The unit is the training seed, n = 3; world-episodes within one checkpoint are not independent.
-- **Q1, per level, on return** (survival reported under the same rule):
-  - Take the best baseline: whichever of random and wait has the higher seed-mean.
-  - Compute d_s = trained_s − best_s.
-  - **PASS** when every seed's trained mean exceeds the best baseline's per-seed maximum and mean(d) > 2·SD(d). This is stricter than a one-sided paired t-test at 5%, which needs 1.69·SD.
-  - Each level gets its own verdict.
-- **Q2, per metric:** Δ = mean(control) − mean(treatment).
-  - A contrast is **present** when the per-seed ranges do not overlap and |Δ| > 2 × pooled seed SD.
-  - Direction and size are reported either way.
-
-**Run.**
 ```sh
-OMP_NUM_THREADS=1 python scripts/learning_check/run.py --repo . --out path/to/results --gpus "" --jobs 12
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_VISIBLE_DEVICES='' \
+  python scripts/learning_check/run.py --repo . --out .cache/a09-frozen --gpus '' --jobs 12
 ```
-- Run from the repository root with a Python environment that can import Townlet and its dependencies. The orchestrator uses the standard library. Workers use the orchestrator's interpreter by default, or the interpreter given to `--python`.
-- The measurement defaults follow this protocol. Each job trains one arm and seed before evaluating its three policies. `--jobs` defaults to one. The 2026-12-13 results were produced on CPU with 12 concurrent jobs.
-- Each output directory is bound to one experiment, and a re-run with different settings is refused.
-- Re-running with the same `--out` resumes. A run without a `train_summary.json` is restarted from scratch, never trusted. That includes runs killed by the 8 h per-run timeout.
-- Outputs: `results.json` (all values, per seed, timings) and `results.md`.
+
+Each arm trains one fresh `DemoRunner` per seed **42, 43, 44**. Each of the twelve
+jobs copies `configs/default_curriculum`, excluding compiled artifacts, and sets
+`run.identity.seed`. The three reference levels keep all their other declarations.
+
+| Arm | Physical level | Reward settings |
+| --- | --- | --- |
+| `L0_0_minimal` | L0_0 | Original, also the A/B control |
+| `L0_5_dual_resource` | L0_5 | Original |
+| `L1_full_observability` | L1 | Original |
+| `L0_0_delirium_L0_5` | L0_0 | Three changes from L0_5 |
+
+For the treatment, L0_5 supplies its level drive and its pack-level learner.
+The harness checks that the donor differs only in the three settings below.
+The world rules, affordances, observation model, architecture, optimizer and
+training budget stay fixed. This tests the joint treatment. It cannot separate
+the effects of individual settings.
+
+| Setting | Control | Treatment |
+| --- | --- | --- |
+| Drive step term `alive` | `1.0 * energy * health` | `0.01 + 0.5 * energy + 0.5 * health` |
+| `learner.intrinsic.weight` | `1.0` | `where(energy >= 0.2, 1.0, 0.0)` |
+| `learner.intrinsic.base_weight` | 0.5 | 0.1 |
+
+Stop at **1,000 batch episodes or 500,000 live world transitions**, whichever
+binds first. Training uses eight worlds (`w0` through `w7`). The runner stops
+before a vector step that would exceed the budget. Up to seven transitions can
+remain unused. A budget cut commits its nonempty batch. The final checkpoint
+must agree with both the committed database frontier and the live-transition
+total. Use that checkpoint only, with at least one successful optimizer update
+in every full study run. No selection by score, further tuning or early looks
+at held-out outcomes decide the horizon.
+
+Report the actual batch count, transitions, optimizer updates and final training
+epsilon. The training trend is live transitions per world in the first and last
+10% of committed batches, rounded down to whole batches with a minimum of one.
+That descriptive trend includes any final budget cut. Epsilon can differ across
+arms because one long batch consumes more transitions.
+
+## Evaluation and matching
+
+Use [the stock evaluator](../../docs/config-schemas/evaluation.md) with no overrides.
+Every policy starts at episode sequence 1, with evaluation seed **1042**, ten
+episodes in each of `eval0` and `eval1`, and a 1,000-step cap. Each checkpoint
+therefore contributes 20 world episodes per policy. Evaluation curiosity starts
+fresh and updates reward statistics only.
+
+| Policy | Selection |
+| --- | --- |
+| Trained | Declared `greedy_eval` view, epsilon 0.01 |
+| `random` | Declared `uniform_legal` baseline |
+| `wait` | Declared `constant` baseline taking `WAIT` |
+
+The baselines bypass network decisions. Each policy report must identify the
+same source run, checkpoint digest, save sequence and next episode for its arm
+and seed. Match evaluation worlds in order, episode sequences, physical identity
+within each level, seed, protocol, cap and measure declarations. Check training
+and evaluation worlds are disjoint. The A/B pair shares physical identity and
+has different reward identities. Matching preserves the initial conditions and
+world-keyed random draws. Different actions can lead to different future states.
+For each fixed baseline on the same physical level, require identical per-world
+episode lengths and action counts across seeds, including both Delirium arms.
+Rewards may differ when settings differ. Action counts cannot establish order.
+
+## Measurements
+
+- **Episode length** uses the authored `episode_length` aggregate, with higher
+  values preferred. Each episode averages final live transitions over the two
+  worlds. Check both samples and their aggregate, then average the ten episode
+  scores per training seed. A time cap contributes a full sample.
+- **Extrinsic return** uses the evaluator's mean declared metric reward.
+  Success, failure and cap rates each divide by all world episodes. A cap
+  contributes to neither terminal numerator. The WAIT share divides the number
+  of WAIT actions by live decisions.
+- **Low-energy exposure** divides live decisions with pre-action energy
+  below 0.2 by all live decisions within one checkpoint. A read-only observer
+  records energy, action legality and successful SLEEP interactions per world
+  and episode, including the final live decision. Reject any illegal action.
+  Report SLEEP successes per low-energy step and mean energy at successful SLEEP.
+  A zero denominator makes the corresponding diagnostic undefined.
+  This diagnostic measures opportunities to act at low energy. Even with zero
+  pre-action exposure in evaluation, an action can push energy below 0.2 before
+  the curiosity calculation, or training can visit low-energy states.
+
+## Comparison and uncertainty
+
+The independent unit is the training seed. Average within each seed first and
+report the three values, their mean and sample SD. Repeated episodes and the
+same fixed baseline evaluated against different checkpoints add no independent
+training seeds. The results condition on a single evaluation seed and two worlds.
+
+For each reference level, evaluate episode length and return separately.
+Select the baseline with the higher mean over seeds, choosing random on an exact
+tie. Compute trained minus that baseline for each matched seed. The historical
+rule passes only if the lowest trained value exceeds the highest value for that
+baseline and the mean paired difference exceeds twice its sample SD.
+
+For Delirium, subtract treatment from control for each matched seed. Keep only
+complete pairs for an undefined secondary diagnostic and report their count.
+With fewer than two pairs leave that contrast undefined. The historical rule
+detects a contrast when the two ranges are disjoint and the absolute mean
+difference exceeds twice the square root of the mean of the two sample variances.
+Report its sign either way. If neither trained arm goes below 0.2, record the
+mechanism as **untested** even though observed exposure is zero in both arms.
+
+For exactly three pairs, give the descriptive 95% paired t interval as mean
+difference ± 4.30265 × sample SD of the differences / √3. Its normality
+assumption is hard to assess with three seeds. The decision rules are heuristics.
+The intervals make no adjustment for baseline selection or multiple comparisons.
+They quantify seed variation conditional on this fixed cohort.
+
+## Outputs and recovery
+
+- `experiment.json` binds the output directory to the source revision, any source
+  or config edits, harness and protocol digests, arms, seeds, budgets, device
+  list and thread settings. Workers share the output lock. If the orchestrator
+  exits, a restart waits for the last worker to exit by refusing concurrent use.
+- Each `<arm>/seed<N>/` contains the pack copy, training logs, `train/metrics.db`,
+  checkpoint and digest, `train/train_summary.json` and three `eval_*.json`
+  reports. The reports retain the native evaluation fields plus `behaviour`.
+- `results.json` uses `learning-check-v3` and includes per-seed values, matched
+  differences, versions, identities, checkpoint digests and timings. Each timing
+  identifies its original worker's device, visible GPUs, versions and job limit.
+  The current invocation's job limit is reported separately. `results.md`
+  presents the comparisons and training costs. Keep raw run files local because
+  the evaluator and logs include local paths.
+
+Run the same command again to resume. Completed training and evaluations are
+reused after matching their evidence. Before filling a missing policy, verify the
+checkpoint and digest against the receipt and reread the committed database.
+Reconcile the batch clocks, world counts, outcomes, rewards and diagnostics
+against the detailed rows before publishing. An interrupted worker preserves its
+last verified checkpoint and writes `interrupted.json` on graceful shutdown.
+A hard kill can leave fewer files. Without the completion receipt the next run
+archives the unfinished training and any evaluations under `incomplete-*`,
+then retrains that seed from scratch. A failed worker prevents publication of a
+new aggregate. Training and evaluation timeouts are eight and four hours per
+worker. Adjust `--jobs` to available memory and cores. On Linux,
+`--min-avail-gib 10` delays new workers when available memory is below 10 GiB.
+
+For a short wiring check, use a separate output directory and append
+`--seeds 84 --eval-episodes 1 --max-world-steps L0_0_minimal=1200,L0_5_dual_resource=1200,L1_full_observability=1200`.
+The report marks the reduced design as diagnostic.

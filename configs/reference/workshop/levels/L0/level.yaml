@@ -1,0 +1,13 @@
+level:
+  progress_measure: unlocked
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 12}
+  enabled_affordances: []
+  enabled_actions: {custom: [WAIT, HARVEST, BUY_BLANK, CRAFT_KEY, OPEN_DOOR]}
+
+run:
+  identity: {seed: 42, worlds: 1, episodes: 2}
+  envelope: {checkpoint_interval: 2, recording: null, output_subdir: L0}
