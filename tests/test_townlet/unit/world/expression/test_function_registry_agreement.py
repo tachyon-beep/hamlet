@@ -126,6 +126,7 @@ CASES: dict[str, str] = {
     "direction_to_affordance": 'direction_to_affordance("WORK")',
     "completed": 'completed("WORK")',
     "interacted": 'interacted("WORK")',
+    "interaction_progress": 'interaction_progress("WORK")',
     "acted": 'acted("WORK")',
     "acted_movement": "acted_movement()",
     "fraction": "fraction(f)",
@@ -208,6 +209,8 @@ def make_context() -> ExecutionContext:
             torch.tensor([0, 0, -1]),
             {"WORK": 0},
             ActionsTaken(torch.tensor([1, -1, 0]), {"WAIT": 0, "WORK": 1}, torch.tensor([False, False, False])),
+            ticks=torch.tensor([0, 2, 0]),
+            durations={"WORK": 3},
         ),
     )
 

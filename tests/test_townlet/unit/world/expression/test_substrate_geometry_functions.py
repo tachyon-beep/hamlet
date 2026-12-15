@@ -264,6 +264,7 @@ def test_a_predicate_affordance_function_accepts_an_undeployed_affordance(source
         'in_range("Z", 1.0)',
         'completed("Z")',
         'interacted("Z")',
+        'interaction_progress("Z")',
         'distance_to_affordance("Z")',
         'distance_to_affordance("Z", -1)',
         'direction_to_affordance("Z", one_hot(1, 2))',
@@ -286,6 +287,7 @@ def test_interaction_functions_accept_an_undeployed_affordance_on_an_aspatial_su
     )
     assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "bool"
     check_expr('completed("A")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial))
+    assert check_expr('interaction_progress("B")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "float"
 
 
 @pytest.mark.parametrize("context", [GLOBAL_EXPRESSION, TERMINAL_PREDICATE])

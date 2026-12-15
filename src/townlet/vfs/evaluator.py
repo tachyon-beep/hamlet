@@ -110,7 +110,7 @@ class VFSEvaluator:
                 the three raises naming the function
             day_length: resolved period in ticks, or None without an active level clock
             variable_bounds: each bounded variable's declared bounds, for ``fraction``
-            interactions: this step's interaction slots, for ``completed`` / ``interacted``
+            interactions: this step's interaction slots for completion, participation and progress
                 (None for a profile whose context does not carry them)
             live: ``[worlds]`` bool, the worlds whose agent is not done. A value outside its
                 domain raises only in a live world. Finished rows keep their final live

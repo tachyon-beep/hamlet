@@ -342,6 +342,7 @@ class EffectSlotBatch:
     active: torch.Tensor  # [N, K] bool — is this slot occupied in this world
     owner_slot: torch.Tensor  # [K] long; -1 = not applicable
     source: str = "effect_manager"
+    encoded_duration: torch.Tensor | None = None  # [N, K] required for catalogs with a duration expression
 
 
 @dataclass(frozen=True)
@@ -798,6 +799,13 @@ class EffectTokenPublisher:
         payload = torch.zeros((num_worlds, n_slots, rows.shape[2]), dtype=rows.dtype, device=rows.device)
         payload[:, :, self._context_index] = indices.to(device=rows.device, dtype=rows.dtype)
         payload[:, :, self._remaining] = remaining.to(device=rows.device).clamp(0.0, 1.0).to(dtype=rows.dtype)
+        if "duration" in self._layout.dynamic_features:
+            duration = batch.encoded_duration
+            if duration is None or duration.shape != active.shape or not duration.is_floating_point():
+                raise ValueError(f"EffectTokenPublisher: encoded_duration must be a floating tensor of shape [{num_worlds}, {n_slots}]")
+            if not ((duration > 0) & (duration <= 1) | ~active.bool()).all():
+                raise ValueError("EffectTokenPublisher: every live encoded duration must be in (0, 1]")
+            payload[:, :, _lane(self._layout, "duration")] = duration.to(device=rows.device, dtype=rows.dtype)
         intensity = intensity.to(device=rows.device, dtype=rows.dtype)
         payload[:, :, self._intensity] = intensity / (1.0 + intensity.abs())
         applicable = batch.owner_slot >= 0

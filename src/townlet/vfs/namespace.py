@@ -64,6 +64,7 @@ __all__ = [
     "AGENT_EXPRESSION",
     "ANY_ITEM",
     "EFFECT_LOCALS",
+    "EFFECT_DURATION",
     "ENGINE_AGENT_ID",
     "RESERVED_NAMES",
     "EFFECT_PIPELINE",
@@ -332,6 +333,8 @@ EFFECT_PIPELINE = ReadContext(
     affordance_row=False,
 )
 """An effect of any scope; an item-scoped effect is ``with_item(ANY_ITEM)``."""
+EFFECT_DURATION = replace(EFFECT_PIPELINE, label="an effect duration", locals={"intensity": "float"})
+"""The incoming intensity is available before an instance has timers or any hook has run."""
 
 _WRITABLE_KINDS = frozenset({SymbolKind.VARIABLE, SymbolKind.ITEM_STATE})
 """What a write may target: state. An engine name or a pipeline local is read-only."""

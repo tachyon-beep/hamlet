@@ -455,13 +455,16 @@ def test_acted_choosing_the_acting_agent_or_null_into_a_reference_runs(tmp_path:
 
 @pytest.mark.parametrize("phase", ["before_movement", "after_movement"])
 @pytest.mark.parametrize("where", ["expression", "condition"])
-@pytest.mark.parametrize("function", ["interacted", "completed"])
+@pytest.mark.parametrize("function", ["interacted", "completed", "interaction_progress"])
 def test_an_interaction_read_before_interactions_resolve_refuses(tmp_path: Path, phase: str, where: str, function: str) -> None:
     pack = _copy(tmp_path, COLOCATED, "early")
     _declare(pack, _variable("count", "agent"))
-    rule = _rule("early", phase, "count", f'count + where({function}("BASIC"), 1.0, 0.0)')
+    predicate = f'{function}("BASIC")'
+    if function == "interaction_progress":
+        predicate += " > 0.0"
+    rule = _rule("early", phase, "count", f"count + where({predicate}, 1.0, 0.0)")
     if where == "condition":
-        rule = {**_rule("early", phase, "count", "count + 1.0"), "condition": f'{function}("BASIC")'}
+        rule = {**_rule("early", phase, "count", "count + 1.0"), "condition": predicate}
     _rules(pack, rule)
     message = _compile_refusal(pack)
     assert "rules.yaml:" in message

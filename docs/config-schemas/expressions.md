@@ -30,7 +30,7 @@ function (the **Needs** column of the [Function Reference](#function-reference))
 there; a call a consumer cannot serve refuses at compile, naming the consumer and the
 expression-variable route:
 
-| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`) | declared variable bounds (`fraction`) |
+| consumer | temporal history (`lag`, `delta`, ...) | positions and substrate (`distance_to_affordance`, `in_range`, `direction_to_affordance`) | random stream (`uniform`, `normal_dist`) | this step's interactions (`completed`, `interacted`, `interaction_progress`) | declared variable bounds (`fraction`) |
 |---|---|---|---|---|---|
 | global / agent variable expression | yes | yes (agent expressions and reductions in global expressions) | yes, counter-based, one draw per element | agent variable expression only | yes |
 | action write | no | no | yes, counter-based, one draw per element of the target's rows | no | no |
@@ -45,7 +45,7 @@ expression variable and read it by name (a random or position expression variabl
 stored, so a write reads the value the observation showed, never a fresh draw).
 - **Drive terms**: a drive term's `when` and `value`, and the intrinsic `weight`, are
   expressions read over the transition's successor. They may read global and agent variables
-  (raw meters included), `fraction` of a bounded variable, the affordance position functions, `completed`, `interacted` and draws.
+  (raw meters included), `fraction` of a bounded variable, the affordance position functions, `completed`, `interacted`, `interaction_progress` and draws.
   History operators, `item.x` and affordance-scope variables are refused there: declare the
   quantity as a global or agent expression variable and read it by name. See
   `docs/config-schemas/drive.md`.
@@ -491,7 +491,7 @@ dtype, and a scalar-typed result keeps the `[batch]` axis of its per-agent input
 ## Function Reference
 
 <!-- BEGIN GENERATED: expression-functions (scripts/gen_expression_functions_doc.py) -->
-71 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
+72 functions are registered. A scalar-typed result (`int`, `float`, `bool`) keeps the batch axis of its
 per-agent inputs; a vector-typed result (`vec2f`, `vec3f`, `vecNf`) keeps it in front of the vector axis. No function
 collapses the batch axis. A literal has no batch axis, so a result built only from literals is unbatched:
 `one_hot(2, 3)` is `[3]`, `one_hot(slot, 3)` is `[batch, 3]` — except a random draw, which is one per row of
@@ -624,7 +624,7 @@ Use these functions in agent variables, agent reductions in global variables, dr
 
 Without a fallback, the compiler reports every level missing the position at the authored expression. It checks shared variables, effects, item commands and custom action commands against every level, even if a level cannot run the command. It checks a level's own expressions against that level. An outer `if` or `where` cannot supply a missing position. The fallback is checked and evaluated even when the target exists, so draws still run. Only a selected fallback propagates its domain errors. An unknown name or an aspatial substrate always fails a geometry read at compile time.
 
-`completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. They are served in an agent variable expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they would read false, so the rule refuses at compile, naming the first phase where they can be true. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. Affordance names must be declared string literals. `completed` and `interacted` also work on aspatial substrates and read false where the affordance is absent.
+`completed` and `interacted` read this step's interactions, one deployed-affordance slot per world that the action executor writes each step and clears at reset, so both read false at instant 0. `interaction_progress` reads the [unfinished fraction](variables.md#observe-an-unfinished-interaction) for the selected slot. All three work in an agent expression, a transition rule and a drive term (not a potential). An agent variable expression is evaluated after the step's interactions, so a self-`lag` counts consecutive interaction ticks: `streak: where(interacted("SLEEP"), lag(streak, 1) + 1, 0)`. A transition rule reads them at `resolve_affordance_access_and_occupancy` or a later phase, once this step's interactions have resolved; at an earlier phase they are unavailable, so the rule refuses at compile, naming the first phase where they can be read. `acted` reads this step's actions and is served only in a transition rule, at any phase; an action the level lacks refuses at compile, and one it declares but does not enable is never legal, so the call reads false there. Use a literal name declared by the pack. When a level omits the affordance, both interaction predicates read false and progress reads zero. The three interaction functions also work on an aspatial substrate.
 
 | Function | Returns | What it computes | Needs |
 |---|---|---|---|
@@ -635,6 +635,7 @@ Without a fallback, the compiler reports every level missing the position at the
 | `distance_to_affordance("NAME"[, fallback])` | float | Each agent's distance to the named affordance, measured with the substrate's declared distance metric and boundary (the shortest path around a `wrap` axis; world units on a continuous substrate). An undeployed affordance requires a numeric scalar fallback. | agent and affordance positions on the context |
 | `in_range("NAME", radius)` | bool | True for each agent whose `distance_to_affordance(NAME)` is at most `radius`; false in a level that does not deploy the affordance. | agent and affordance positions on the context |
 | `interacted("NAME")` | bool | True in a world that interacted successfully with the named affordance this step: an instant success or any tick of a multi-tick interaction. False at reset, and in a level that does not deploy the affordance. | this step's interactions on the context |
+| `interaction_progress("NAME")` | float | Fraction of an unfinished interaction with this affordance after the current step. A three-tick interaction reads 1/3, 2/3, then zero on completion. Also zero at reset, after interruption, on instant actions and when undeployed. Use completed() for the final tick. | this step's interactions on the context |
 <!-- END GENERATED: expression-functions -->
 
 ## Type System

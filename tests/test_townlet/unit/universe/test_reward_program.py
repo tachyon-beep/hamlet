@@ -435,7 +435,10 @@ class TestMasksAndWeights:
 class TestPotentialAdmission:
     """A potential is read at the entry state, where no interaction or draw of the step exists yet."""
 
-    @pytest.mark.parametrize("text", ['where(completed("Bed"), 1.0, 0.0)', 'where(interacted("Bed"), 1.0, 0.0)', "uniform(0.0, 1.0)"])
+    @pytest.mark.parametrize(
+        "text",
+        ['where(completed("Bed"), 1.0, 0.0)', 'where(interacted("Bed"), 1.0, 0.0)', 'interaction_progress("Bed")', "uniform(0.0, 1.0)"],
+    )
     def test_potential_refuses_interactions_and_draws(self, text):
         facts = FunctionFacts(
             item_bounds={},

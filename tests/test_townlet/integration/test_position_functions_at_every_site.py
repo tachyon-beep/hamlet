@@ -416,6 +416,7 @@ SERVED = {
         "test_available_when",
         "test_requires",
     ),
+    "an effect duration": ("test_shared_position_fallbacks_follow_the_executing_level_after_cache_load",),
     "an effect pipeline": (
         "test_effect_spawned_by_an_affordance_command",
         "test_effect_on_tick_reads_the_position_after_this_steps_movement",
@@ -477,7 +478,9 @@ def test_shared_position_fallbacks_follow_the_executing_level_after_cache_load(t
     pack = _two_levels(tmp_path)
 
     def effects(d: dict) -> None:
-        d["effects"]["effect_definitions"].append(_effect("look", [_write("via_effect", f"gather({STATION_HEADING}, 1)")], []))
+        look = _effect("look", [_write("via_effect", f"gather({STATION_HEADING}, 1)")], [])
+        look["duration"] = f"abs({STATION_DISTANCE}) + 1"
+        d["effects"]["effect_definitions"].append(look)
         d["effects"]["max_active_effects"]["agent"] = 1
 
     _edit(pack / "effects.yaml", effects)
@@ -503,6 +506,10 @@ def test_shared_position_fallbacks_follow_the_executing_level_after_cache_load(t
             step("WAIT")
             assert read("via_action") == [distance] * 3
             assert read("via_effect") == [dy] * 3
+            assert env.effect_manager is not None
+            for world in range(3):
+                (look,) = env.effect_manager.effects_in_world(world)
+                assert look.duration_total == abs(distance) + 1
             step("GET")
             assert read("via_item") == [distance] * 3
 
