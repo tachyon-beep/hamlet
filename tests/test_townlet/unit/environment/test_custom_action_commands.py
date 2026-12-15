@@ -334,3 +334,40 @@ def test_a_conditional_cycle_that_reaches_the_depth_limit_fails_naming_its_cycle
     assert "world 1" in message
     assert "depth 10 (limit 10)" in message
     assert "The cycle `loop` -> `loop`" in message
+
+
+def test_check_restores_a_delayed_command_bound_to_the_live_effect(tmp_path: Path) -> None:
+    from townlet.config.world_roster import WorldRosterDeclaration
+    from townlet.environment.viewer_world import ViewerWorld
+    from townlet.universe.behavior_check import _apply, _restore_branch, _world_state, check
+
+    timer = _effect("timer", "renew", [{"delay": "2", "do": [{"modify": "apples", "value": "elapsed_ticks"}]}])
+    universe = _compile(_pack(tmp_path, [{**_spawn("timer"), "target": "target"}], effects=(timer,), temporal=True))
+
+    def viewer():
+        world = ViewerWorld.from_universe(
+            universe,
+            level_name=LEVEL,
+            num_agents=1,
+            device="cpu",
+            world_roster=WorldRosterDeclaration(("check",)),
+            training_seed=7,
+            lane_world_ids=("check",),
+        )
+        world.begin_viewer_episode()
+        return world
+
+    source, branch = viewer(), viewer()
+    _apply(source, source.action_ids["EAT"], 100)
+    _restore_branch(source, branch)
+    pending = next(iter(branch.delayed_commands.scheduler.pending.values()))[0]
+    live = branch.effect_manager.agent_effects[0][0]
+    assert pending.context_overrides["effect"] is live
+    assert live is not source.effect_manager.agent_effects[0][0]
+    for _ in range(2):
+        _apply(branch, branch.action_ids["WAIT"], 100)
+        assert live.elapsed_ticks == source.effect_manager.agent_effects[0][0].elapsed_ticks + 1
+        _apply(source, source.action_ids["WAIT"], 100)
+        assert _world_state(source) == _world_state(branch)
+    assert not branch.delayed_commands.scheduler.pending
+    assert check(universe, level_name=LEVEL, ticks=4, seed=7).sampled_ticks == 4

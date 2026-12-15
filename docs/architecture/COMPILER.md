@@ -251,6 +251,19 @@ at each sampled tick, comparing world state, physical reward, termination and tr
 bitwise; no learner runs (`behavior_check.py`; `__main__.py:331-361`). Its required arguments are
 `--level`, `--ticks` (positive) and `--seed` (nonnegative).
 
+An independent viewer follows the same chosen actions and episode resets once. Its
+pre-action state supplies a snapshot for the other legal actions. Each alternative
+restores into a separate scratch viewer. This includes the RNG streams, history,
+inventory, live effects and delayed work. The checker compares restored states and
+checks the chosen trajectory against the independent viewer, including rewards,
+fired terminals and episode boundaries. A disagreement stops the check.
+
+For T sampled ticks with A legal actions per tick, this uses at most T × (A + 1)
+physical steps. Restoring and comparing each branch still costs time proportional
+to its current state. The checker also compares each pair of legal actions.
+These snapshots belong to the CPU checker only. They grant no training resume
+authority and create no new checkpoint format.
+
 ---
 
 ## 8. Artifact, cache and provenance (built)
