@@ -225,13 +225,13 @@ Pydantic field defaults, and it blanket-waives the config DTO files authors writ
 defaults an author can reach today include affordance `costs` and `costs_per_tick` (empty), a
 custom action's `source_affordance` and `writes`, and a rule write's `phase`, `priority` and
 `telemetry_label` (REFERENCE_EXPERIMENTS.md, "Hidden defaults met along the way";
-COMPILER.md §11.1). BAC.md §2.2 flags the fixed q-head (LayerNorm + ReLU, no declarable knob) as
-a hidden default in the brain. *Landed since (#121, 00f971ec):* affordance `costs`,
+COMPILER.md §11.1). The 0.2.1 schema also addresses the fixed Q head identified in BAC.md §2.2.
+*Landed since (#121, 00f971ec):* affordance `costs`,
 `costs_per_tick` and `opening_hours` are deleted and refused with the authored spelling that
 replaces each (`config/affordances_v2_config.py:36-40`), so those defaults are gone. Still
 reachable at 00f971ec: a custom action's `source_affordance=None` and `writes=[]`
-(`config/actions_config.py:37,44`), item and rule defaults, and the q head's fixed activation,
-layer norm and dropout (q57, not built).
+(`config/actions_config.py:37,44`), item and rule defaults, and the Q head's fixed activation,
+layer norm and dropout. [Q heads now declare all three](../config-schemas/brain.md) (q57).
 
 > **John's ruling (12 Dec 2026, CHANGES.md q18):** the compiler, not a lint, enforces no hidden
 > defaults. *Not built yet: at 00f971ec it is still the source lint

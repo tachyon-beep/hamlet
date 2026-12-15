@@ -74,7 +74,7 @@ def make_lane_population(
                     "slot_identity": "learned",
                 },
                 "memory": {"type": "lstm", "hidden_size": 16, "num_layers": 1, "dropout": 0.0},
-                "head": {"type": "q", "hidden": [16]},
+                "head": {"type": "q", "hidden": [16], "activation": "relu", "layer_norm": True, "dropout": 0.0},
             }
         )
     else:

@@ -1,4 +1,4 @@
-"""Stage A structure constrains physics and authored placements without changing tokens."""
+"""Grid walls constrain physics and placement and publish region tokens."""
 
 import asyncio
 import shutil
@@ -27,7 +27,10 @@ WORLDS = ("a", "b", "c", "d")
 @pytest.fixture
 def effects(tmp_path):
     pack = shutil.copytree("configs/test/effects_smoke", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
-    return pack, pack / "levels" / EFFECTS_LEVEL / "arena.yaml"
+    path = pack / "levels" / EFFECTS_LEVEL / "arena.yaml"
+    with edit(path) as doc:
+        doc["arena"]["max_structure_regions"] = 3  # the grids below add up to three disjoint walls
+    return pack, path
 
 
 def _grid(pack, rank, diagonals):
@@ -139,7 +142,7 @@ def test_map_lowers_like_explicit_axes_walls_and_box_zones(effects):
         doc["arena"]["blocked"] = []
     open_grid = _compile(pack).get_level(EFFECTS_LEVEL)
     assert open_grid.arena_hash != explicit.arena_hash
-    # Each wall cell is a structure token, so the walls are part of the layout; the type system is not.
+    # The two disconnected regions affect layout. The transfer contract is shared.
     assert explicit.token_spec.census["structure"] == 2 and open_grid.token_spec.census["structure"] == 0
     assert open_grid.layout_hash != explicit.layout_hash
     assert open_grid.token_type_schema_hash == explicit.token_type_schema_hash
@@ -214,12 +217,12 @@ def test_wall_and_map_refusals_are_located(effects, case, code, message):
     _refuses_at(pack, EFFECTS_LEVEL, path, message, code)
 
 
-@pytest.mark.parametrize("field", ["blocked", "map"])
+@pytest.mark.parametrize("field", ["blocked", "map", "max_structure_regions"])
 def test_continuous_arena_refuses_grid_structure(tmp_path, field):
     pack = shutil.copytree("configs/test/action_space/continuous1d", tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
     path = pack / "levels/L0/arena.yaml"
     with edit(path) as doc:
-        doc["arena"][field] = [] if field == "blocked" else {"rows": ["#"], "legend": {"#": "blocked"}}
+        doc["arena"][field] = {"blocked": [], "map": {"rows": ["#"], "legend": {"#": "blocked"}}, "max_structure_regions": 0}[field]
     _refuses_at(pack, "L0", path, field, ErrorCode.LEVEL_LOAD_ERROR)
 
 

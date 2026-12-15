@@ -411,7 +411,9 @@ class QNetwork(nn.Module):
         self.advantage_stream: nn.Sequential | None = None
         self._q_layers: tuple[nn.Module, ...] = ()
         if head.type == "q":
-            layers, out_width = _hidden_layers(width, head.hidden, activation="relu", layer_norm=True, dropout=0.0)
+            layers, out_width = _hidden_layers(
+                width, head.hidden, activation=head.activation, layer_norm=head.layer_norm, dropout=head.dropout
+            )
             layers.append(nn.Linear(out_width, action_dim))
             if encoder.type == "flat_mlp":
                 self._q_layers = self._register_numbered_layers(layers, start=flat_layer_count)

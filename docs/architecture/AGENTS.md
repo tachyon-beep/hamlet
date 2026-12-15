@@ -278,12 +278,10 @@ Competing brains across agents (the selectors above) stay on the list too.
 
 *Status of this gate at main 00f971ec:* the token type schema change landed in #121 and the
 learning check in #125 (results in README "Learning check": `L0_0_minimal` beats random and
-wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). The item join remains
-open. v3's premise did not hold in code: the item token's `owner_slot` is
-the holder's inventory slot, -1 on the ground (`environment/token_publishers.py:322`), while the
-rows carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). John ruled on 13 Dec
-2026 (q53a, option a) that the item token gets its own slot field beside the holder's slot. The
-four bans are respected. Whether the learning check counts as passed while two of three levels
+wait-only; `L0_5_dual_resource` and `L1_full_observability` tie wait-only). In 0.2.1 the
+item token's `item_slot` matches `owner_slot` on its exposed state rows in that world
+(q53a, [VFS §9.2](VFS.md)). The holder's inventory slot remains separate. The four
+constraints in v3 still hold. Whether the learning check counts as passed while two of three levels
 only tie a wait-only policy is an open question for John.
 
 *Landed since (#176).* The [0.2.1 evaluator](../config-schemas/evaluation.md#episode-results)

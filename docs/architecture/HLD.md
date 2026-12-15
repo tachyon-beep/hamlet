@@ -228,8 +228,11 @@ learning check in #125 (`scripts/learning_check/`; results in README "Learning c
 untested. Its evaluation reuses the training roster and scores extrinsic return, so it is neither
 held out (q56) nor scored on a declared measure (q19). In 0.2.1 the
 [evaluator](../config-schemas/evaluation.md#episode-results) reports each world's winning
-terminal and outcome. Held-out evaluation and the item join fix (q53a, below) remain pending
-before step B.
+terminal and outcome. Held-out evaluation remains pending before step B. In 0.2.1
+each blocked region publishes one `structure` token under the declared grid cap
+(q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)). The item token's
+`item_slot` joins to `owner_slot` on its exposed state rows, separately from the
+holder's inventory slot (q53a, [VFS §9.2](VFS.md)).
 
 > **John's ruling (11 Dec 2026, after the Gemini review triage):** three things land **before**
 > step B: the token type schema change (UAC.md §9) carrying a join key that ties each agent's and
@@ -245,16 +248,10 @@ before step B.
 - q27: general filtered reductions `*_over(group, var, where:, empty:)`. Main has unfiltered
   `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`
   (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123), to be replaced.
-- q30: one `structure` token per blocked region, with a declared cap. Main publishes one slot per
-  blocked cell with no cap (`environment/token_publishers.py:528-545`, #121).
 - q32: `time_in_window` takes its period from `day_length`. Main takes it as a fourth argument,
   `time_in_window(time, start, end, period)` (`world/expression/functions.py:2408-2420`).
 - q58: the training roster may be derived as `w0..wN-1`, shown by `inspect` and kept in the run.
   Main requires a separate `--world-roster` JSON file (`scripts/run_demo.py:56-61`).
-- q53a (ruled 13 Dec, option a): the item token gets its own slot field beside the holder's
-  slot, so an item's `variable_element` rows join to its token. Main's item token carries only the
-  holder's inventory slot (-1 on the ground, `environment/token_publishers.py:322`), while the rows
-  carry the item's own slot (`universe/dto/token_spec.py:1185-1190`). Not built.
 
 **Target, not built.** Several agents per world; several brains with scoping and pairings;
 filtered cross-agent reductions (`*_over`, q27); held-out evaluation world sets (q56; evaluation

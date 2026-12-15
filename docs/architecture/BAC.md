@@ -28,7 +28,7 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | Brain slots: encoder (`flat_mlp`, `token_set`) × memory (`none`, `lstm`) × head (`q`, `dueling_q`) | Built | `config/brain_config.py:133-139`, `agent/networks.py` |
-| `q` head layer norm and activation | Built, fixed in code (LayerNorm+ReLU, no dropout); not declarable. q57 rules them declarable: *not built yet* | `agent/networks.py:348-349`; still fixed at 00f971ec (`agent/networks.py:414`) |
+| `q` head activation, layer norm and dropout (q57) | Required in 0.2.1 | `config/brain_config.py` (`QHeadConfig`), `agent/networks.py` (`QNetwork`) |
 | Learner: DQN and Double DQN | Built (only algorithm family) | `config/learner_config.py:12-16, 206-212`, `training/dqn_learner.py` |
 | Replay: uniform, prioritized, sequential uniform, sequential prioritized | Built | `learner_config.py:135-184`; constructed by the population, `population/vectorized.py:455-470, 555-590` |
 | Epsilon-greedy behaviour with per-world counter-based draws | Built | `exploration/action_selection.py:17-24`, `population/vectorized.py:1847-1870` |
@@ -117,20 +117,15 @@ All eight combinations are valid. The memory slot selects the replay contract: o
 accepts sequential replay and a `sequence_length`, and the compiler refuses a mismatch
 (`universe/validation/semantics.py:566-576`).
 
-Two fixed choices are not declarable. The `q` head's hidden layers always use LayerNorm and ReLU
-with no dropout (`networks.py:348-349`); the dueling streams take a declared activation and
-`layer_norm` but no dropout (`networks.py:357-362`). By the no-hidden-defaults rule these are
-hidden defaults.
+In 0.2.1 the [`q` head](../config-schemas/brain.md#head) declares `activation`, `layer_norm`
+and `dropout` independently of the encoder (q57). The same hidden-layer builder applies these
+settings after either encoder and after the LSTM when present. The output projection is linear.
+The `dueling_q` streams keep their own activations, a shared `layer_norm` setting and no dropout.
 
-> **Open question for John:** should the `q` head declare `activation`, `layer_norm` and
-> `dropout` like the encoder does (a hash move for `brain_hash`), or is the fixed head deliberate?
-
-> **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q57):** The `q` head declares `activation`, `layer_norm` and `dropout` like the encoder (moves `brain_hash`).
-
-*Not built yet:* at 00f971ec the `q` head still builds with `activation="relu", layer_norm=True,
-dropout=0.0` (`agent/networks.py:414`). q57 was meant to share the token hash move so checkpoints
-break once; #121 landed without it. It goes in the next schema move (ruled 13 Dec 2026, with q30
-and the item join fix).
+The three required fields enter `brain_hash` even when `hidden: []`. Changing one prevents
+resume and weight transfer, including when the tensors still have the same shape. The shipped
+Q heads declare the former behaviour explicitly with `activation: relu`, `layer_norm: true`
+and `dropout: 0.0`.
 
 ### 2.3 Network inputs and parameter identity
 

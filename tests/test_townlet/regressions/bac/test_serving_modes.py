@@ -31,6 +31,8 @@ def _pack(tmp_path, family, mode, items):
         brain_data["encoder"]["dropout"] = 0.6
     if brain_data["memory"]["type"] == "lstm":
         brain_data["memory"].update(num_layers=2, dropout=0.6)
+    if family == "token_set":
+        brain_data["head"]["dropout"] = 0.6
     brain.write_text(yaml.safe_dump({"brain": brain_data}))
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
@@ -162,10 +164,9 @@ def test_greedy_dropout_is_deterministic(tmp_path, monkeypatch, family):
         updates = [call.args[0] for call in server._broadcast_to_clients.await_args_list if call.args[0]["type"] == "state_update"]
         assert len(forwards) == len(updates) == server.current_step
         assert selected == [message["q_values"] for message in updates]
-    if family != "token_set":
-        network.train()
-        varied, _ = _draws(server, 8)
-        assert any(not torch.equal(varied[0][0], q) for q, _ in varied[1:])
+    network.train()
+    varied, _ = _draws(server, 8)
+    assert any(not torch.equal(varied[0][0], q) for q, _ in varied[1:])
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -181,8 +182,7 @@ def test_mc_dropout_is_explicit(tmp_path, monkeypatch, family):
         assert not network.training, "MC dropout must keep ordinary modules in eval"
         dropouts = [module for module in network.modules() if isinstance(module, torch.nn.Dropout)]
         # Every dropout, the recurrent family's inter-layer LSTM dropout included, is an nn.Dropout.
-        assert all(module.training for module in dropouts)
-        assert dropouts or family == "token_set"
+        assert dropouts and all(module.training for module in dropouts)
         torch.rand(31 + 7 * i)
         sequence, reference = _draws(session, 8, reference)
         sequences.append(sequence)
@@ -190,8 +190,7 @@ def test_mc_dropout_is_explicit(tmp_path, monkeypatch, family):
         assert session.evaluation_view.seed == 137
     for (qa, aa), (qb, ab) in zip(*sequences, strict=True):
         assert torch.equal(qa, qb) and torch.equal(aa, ab)
-    if family != "token_set":
-        assert any(not torch.equal(sequences[0][0][0], q) for q, _ in sequences[0][1:])
+    assert any(not torch.equal(sequences[0][0][0], q) for q, _ in sequences[0][1:])
 
 
 def _publish(directory, capture, sequence):

@@ -36,7 +36,7 @@ def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSub
     # Item cells are checked against the stored arena too, so a stored item never lands on a wall.
     validate_item_placements(raw, raw.experiment_dir, None, arena_errors)
     for name, level in raw.levels.items():
-        validate_arena_placement(level, f"all_levels.{name}.arena", arena_errors)
+        validate_arena_placement(level, f"all_levels.{name}.arena", arena_errors, source_map=None)
         appearance = level.items_appearance
         if appearance is None:
             continue

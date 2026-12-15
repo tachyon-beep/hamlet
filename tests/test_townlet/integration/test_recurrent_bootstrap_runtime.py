@@ -53,6 +53,9 @@ brain:
     dropout: 0.0
   head:
     type: q
+    activation: relu
+    layer_norm: true
+    dropout: 0.0
     hidden:
     - 64
 """

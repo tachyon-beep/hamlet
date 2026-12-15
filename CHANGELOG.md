@@ -24,7 +24,17 @@ Pre-release, version 0.2.0.
   opening hours are an `available_when` conjunct. Meters publish as `variable_element` tokens, and a
   token-set brain declares `encoder.slot_identity`. The viewer's meter labels, formats, colours and
   critical thresholds are declared in the observer-only `presentation` family.
-- Each blocked arena cell publishes a `structure` token.
+- **Breaking in 0.2.1.** A `q` head must declare `activation`, `layer_norm` and `dropout`,
+  even when its hidden layer list is empty. The migration uses `relu`, `true` and `0.0`
+  to retain the former behavior. The brain identity changes. The `dueling_q` fields stay the same.
+- **Breaking in 0.2.1.** Every grid arena, including a character map, requires
+  `max_structure_regions`. Use `0` on an open grid. The compiler refuses a count above the cap.
+  Each orthogonally connected blocked region publishes one `structure` token. Partial vision
+  reports the position, extent and count of visible cells only.
+- **Breaking in 0.2.1.** The `item` token gains `item_slot` for joining the item's exposed
+  `variable_element` rows, including on the ground. The holder's inventory slot stays in
+  `owner_slot`. The new encoding `token-2.1` moves `token_type_schema_hash` from
+  `1bfd0b775e0034eb…` to `5381c6505095d490…`. Recompile packs and start fresh checkpoints.
 - A pack compiles to one artifact that serves every level; there is no primary level. The cache is
   `.compiled/universe-<provenance>.msgpack`, one per pack. `compile`, `validate` and `inspect` print
   one row per level, `inspect --level` shows one level, and every consumer (environment, checkpoint,

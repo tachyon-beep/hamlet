@@ -119,6 +119,8 @@ def _dropout(family: str):
     def edit(brain):
         if family == "recurrent":
             brain["memory"].update(num_layers=2, dropout=0.5)
+        elif family == "token_set":
+            brain["head"]["dropout"] = 0.5
         else:
             brain["encoder"]["dropout"] = 0.5
 
@@ -153,7 +155,7 @@ def _beta(population: VectorizedPopulation) -> float:
     return state["priority_state"]["beta"] if population.is_recurrent else state["beta"]
 
 
-@pytest.mark.parametrize("family", ["feedforward", "dueling", "recurrent"])
+@pytest.mark.parametrize("family", ["feedforward", "dueling", "recurrent", "token_set"])
 def test_rollout_selects_actions_in_eval_mode(tmp_path, monkeypatch, family):
     """Dropout belongs to the learning update: the same observation must give the same rollout Q."""
     rows = []
@@ -176,7 +178,7 @@ def test_rollout_selects_actions_in_eval_mode(tmp_path, monkeypatch, family):
     assert rows and all(row == (False, False, True) for row in rows)
 
 
-@pytest.mark.parametrize("family", ["feedforward", "recurrent"])
+@pytest.mark.parametrize("family", ["feedforward", "recurrent", "token_set"])
 def test_resume_with_dropout_is_bit_exact(tmp_path, family):
     pack = _pack(tmp_path / "pack", family, brain=_dropout(family), training=_double_dqn, worlds=2, episodes=6)
     whole = _run(pack, tmp_path / "whole", worlds=2)
@@ -604,25 +606,28 @@ def test_nonfinite_gradient_stops_the_update(tmp_path, monkeypatch):
         _run(pack, tmp_path / "work", max_episodes=4)
 
 
-@pytest.mark.parametrize("family", ["feedforward", "recurrent"])
+@pytest.mark.parametrize("family", ["feedforward", "recurrent", "token_set"])
 def test_double_dqn_selects_successor_actions_without_dropout(tmp_path, monkeypatch, family):
     """Only the gradient-carrying prediction forward sees a dropout mask; action selection does not."""
-    modes = []
+    online_modes, target_modes = set(), set()
     pack = _pack(tmp_path / "pack", family, brain=_dropout(family), training=_double_dqn)
     runner = _runner(pack, tmp_path / "work", max_episodes=4)
     load = DemoRunner.load_checkpoint
 
     def observe(target):
         result = load(target)
-        target.population.q_network.register_forward_hook(lambda module, *_: modes.append((module.training, torch.is_grad_enabled())))
+        for network, modes in ((target.population.q_network, online_modes), (target.population.target_network, target_modes)):
+            for layer in network.modules():
+                if isinstance(layer, torch.nn.Dropout):
+                    layer.register_forward_hook(lambda module, *_, seen=modes: seen.add((module.training, torch.is_grad_enabled())))
         return result
 
     monkeypatch.setattr(DemoRunner, "load_checkpoint", observe)
     with runner:
         runner.run()
     assert runner.population.training_step_counter > 0
-    assert (True, True) in modes and (False, False) in modes
-    assert (True, False) not in modes, "a no-grad online forward ran with dropout active"
+    assert online_modes == {(True, True), (False, False)}
+    assert target_modes == {(False, False)}
 
 
 def test_flat_double_dqn_restores_training_mode_when_successor_forward_raises(tmp_path, monkeypatch):

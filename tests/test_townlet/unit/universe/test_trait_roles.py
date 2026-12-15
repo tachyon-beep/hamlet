@@ -430,6 +430,7 @@ def _spatial_ship(tmp_path: Path) -> TokenSpec:
     shutil.copy(SUMS_ONLY / "stratum.yaml", pack / "stratum.yaml")
     arena = {
         "arena": {
+            "max_structure_regions": 0,
             "blocked": [],
             "axes": [{"size": 5, "boundary": "clamp"}, {"size": 5, "boundary": "clamp"}],
             "zones": {},
@@ -506,7 +507,7 @@ def test_a_flat_brain_reports_the_traits_it_never_reads(tmp_path, capsys):
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     )
     (pack / "brain.yaml").write_text(yaml.safe_dump({"brain": flat.model_dump(mode="json")}, sort_keys=False))

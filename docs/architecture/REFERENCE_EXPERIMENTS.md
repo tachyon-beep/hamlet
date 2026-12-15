@@ -304,7 +304,7 @@ brain:
   description: Small Q-network
   encoder: {type: flat_mlp, hidden: [64], activation: relu, dropout: 0.0, layer_norm: false}
   memory: {type: none}
-  head: {type: q, hidden: []}
+  head: {type: q, hidden: [], activation: relu, layer_norm: true, dropout: 0.0}
 
 # learner.yaml
 learner:

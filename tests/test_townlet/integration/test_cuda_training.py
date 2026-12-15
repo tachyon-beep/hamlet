@@ -41,7 +41,7 @@ RECURRENT_SLOTS = {
         "slot_identity": "learned",
     },
     "memory": {"type": "lstm", "hidden_size": 64, "num_layers": 1, "dropout": 0.0},
-    "head": {"type": "q", "hidden": [64]},
+    "head": {"type": "q", "hidden": [64], "activation": "relu", "layer_norm": True, "dropout": 0.0},
 }
 
 

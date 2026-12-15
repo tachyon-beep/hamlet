@@ -68,7 +68,7 @@ def _publishers(capacity: int = 2):
     state slot i exposes `food.nutrition` of the item in owner slot i."""
     registry = _item_profile_registry()
     item_schema = _dynamic_type("item", capacity)
-    item_publisher = ItemTokenPublisher(item_schema, _layout(item_schema), _substrate(), owner_slot_capacity=2)
+    item_publisher = ItemTokenPublisher(item_schema, _layout(item_schema), _substrate(), owner_slot_capacity=2, device=DEVICE)
     bindings = [
         SlotBinding(slot_index=i, filler_kind="static", filler_ref=f"food.nutrition[{i}]", scope=VariableScope.ITEM)
         for i in range(capacity)

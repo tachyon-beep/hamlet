@@ -1,9 +1,9 @@
 {
- "token_type_schema_hash": "1bfd0b775e0034eb1d8ba2b1442118f7fff52d6b53fe5d4e05b33440eb967709",
- "before_hash": "de093a6e9f59924ee54c01c150a9c4e7781a06d57f4c603380dcf3ab2062b022",
+ "token_type_schema_hash": "5381c6505095d4909b9342baccfc2b6a1d3dae8bf13da056f154884e3e7daa68",
+ "before_hash": "1bfd0b775e0034eb1d8ba2b1442118f7fff52d6b53fe5d4e05b33440eb967709",
  "hash_method": "townlet.universe.token_hashes._hash_payload(payload)",
  "payload": {
-  "encoding_version": "token-2.0",
+  "encoding_version": "token-2.1",
   "types": [
    {
     "type_name": "self",
@@ -100,6 +100,7 @@
      "egocentric_6",
      "egocentric_7",
      "carried",
+     "item_slot",
      "owner_slot",
      "owner_slot_applicable"
     ]
@@ -195,7 +196,24 @@
      "egocentric_4",
      "egocentric_5",
      "egocentric_6",
-     "egocentric_7"
+     "egocentric_7",
+     "extent_min_0",
+     "extent_min_1",
+     "extent_min_2",
+     "extent_min_3",
+     "extent_min_4",
+     "extent_min_5",
+     "extent_min_6",
+     "extent_min_7",
+     "extent_max_0",
+     "extent_max_1",
+     "extent_max_2",
+     "extent_max_3",
+     "extent_max_4",
+     "extent_max_5",
+     "extent_max_6",
+     "extent_max_7",
+     "log_visible_cells"
     ]
    }
   ]

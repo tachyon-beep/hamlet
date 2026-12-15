@@ -50,7 +50,7 @@ def grid(boundary="clamp", width=5):
             "diagonals": False,
             "distance_metric": "manhattan",
         },
-        "arena": {"blocked": [], "axes": [{"size": size, "boundary": boundary} for size in (width, 5)]},
+        "arena": {"max_structure_regions": 0, "blocked": [], "axes": [{"size": size, "boundary": boundary} for size in (width, 5)]},
     }
 
 
@@ -66,7 +66,7 @@ def pack_at(tmp_path, spec, dim=2, preset="gaming"):
         doc["stratum"]["substrate"] = {k: v for k, v in spec.items() if k != "arena"}
     with edit(pack / f"levels/{LEVEL}/arena.yaml") as doc:
         arena = doc["arena"]
-        del arena["axes"], arena["blocked"]
+        del arena["axes"], arena["blocked"], arena["max_structure_regions"]
         arena.update(spec["arena"])
         arena["placement"]["affordances"]["energy_station"]["at"] = [0] * dim
     with edit(pack / "actions.yaml") as doc:
@@ -287,7 +287,7 @@ def grid_nd(sizes, mode="clamp"):
     return {
         "type": "gridnd",
         "gridnd": {"rank": len(sizes), "distance_metric": "manhattan", "topology": "hypercube"},
-        "arena": {"blocked": [], "axes": [{"size": size, "boundary": mode} for size in sizes]},
+        "arena": {"max_structure_regions": 0, "blocked": [], "axes": [{"size": size, "boundary": mode} for size in sizes]},
     }
 
 

@@ -21,12 +21,9 @@
 > ✅ **The catalog-vs-appearance split documented here is REAL** (`raw_configs_v21.py:274-280`) —
 > do not treat that part as suspect.
 >
-> **Rulings, 12-13 Dec 2026 (not built yet).** Item `tags` are required and parse, but nothing
-> reads them: they are carried into the item instance and the effect program and never used.
-> Ruling q25 cuts such surface, so `tags` is to be removed. Ruling q53a (option a, 13 Dec): the
-> `item` token gets its own slot field beside the holder's inventory slot, so a set brain can
-> join an item's `variable_element` rows to its token; see [Actions](#actions) below for the
-> two different `owner_slot` numbers today.
+> **Rulings, 12–13 Dec 2026.** Item `tags` remain required but unused. Ruling q25 calls for
+> their removal. In 0.2.1 the `item` token carries its own `item_slot` beside its holder's
+> inventory slot (q53a). See [Actions](#actions) for the join to item state.
 
 
 ---
@@ -805,11 +802,14 @@ max_items_per_agent: 3    # Each agent can hold 3 items
   (`WorldItemState.held`); a shared item stays on the ground with the agent recorded as a holder
 - A carried item is still observed: its `item` token (`carried = 1`, the holder's inventory slot
   in `owner_slot`) and its item-state rows publish at the holder's position, in the holder's world
-- The token's `owner_slot` is the holder's inventory slot, -1 on the ground
-  (`src/townlet/environment/token_publishers.py:322`), while the item-state rows'
-  `owner_slot` is the item's own slot in the item arena (`src/townlet/universe/dto/token_spec.py:1657-1658`), so the two
-  do not join. Ruling q53a gives the token a separate field for the item's own slot *(not built
-  yet)*
+- A visible item in arena slot `s` carries `item_slot = s / item_capacity`, whether on the
+  ground or held. To find its state in the same world, match that number to `owner_slot`
+  on present item-scope `variable_element` rows. A capacity of four gives slot 3 the
+  coordinate `0.75` on both sides. Hidden items and their state rows publish all zeros.
+- The item's separate `owner_slot` is the holder's inventory slot divided by
+  `max_items_per_agent` while held. On the ground, `owner_slot` and
+  `owner_slot_applicable` are both zero. A held item in inventory slot 0 has
+  `owner_slot_applicable = 1`.
 
 **USE_SLOT_N**: Use item in slot N
 - N = 0, 1, 2, ... (zero-indexed)

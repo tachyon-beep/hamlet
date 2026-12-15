@@ -65,7 +65,7 @@ def _brain(encoder: str, memory: str, slot_identity: str) -> dict[str, Any]:
             "description": "rule table row",
             "encoder": {"type": "token_set", "token_embed_dim": 8, "slot_identity": slot_identity, **ENCODERS[encoder]},
             "memory": memory_block,
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
 
@@ -270,7 +270,7 @@ def test_a_recurrent_flat_brain_compiles_twins_unchecked(tmp_path):
             "description": "flat recurrent",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "lstm", "hidden_size": 8, "num_layers": 1, "dropout": 0.0},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
     pack, level = _copy(tmp_path, "twins", flat, memory="lstm")
@@ -294,7 +294,7 @@ def _fixture_spec(fixture: str) -> TokenSpec:
             "description": "flat",
             "encoder": {"type": "flat_mlp", "hidden": [8], "activation": "relu", "dropout": 0.0, "layer_norm": False},
             "memory": {"type": "none"},
-            "head": {"type": "q", "hidden": [8]},
+            "head": {"type": "q", "hidden": [8], "activation": "relu", "layer_norm": True, "dropout": 0.0},
         }
     }
     pack, level = _copy(root, fixture, brain, memory="none")

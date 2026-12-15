@@ -75,6 +75,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             level / "arena.yaml",
             {
                 "arena": {
+                    "max_structure_regions": 0,
                     "blocked": [],
                     "axes": [{"size": 8, "boundary": "clamp"}] * 2,
                     "zones": {},

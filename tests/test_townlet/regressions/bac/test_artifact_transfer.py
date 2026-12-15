@@ -675,3 +675,22 @@ def test_traits_and_the_effect_table_carry_through_prepare_transfer(tmp_path, mo
             assert torch.equal(table[row], source_parameters["encoder.slot_embeddings.variable_element"][source_row])
         else:
             assert torch.count_nonzero(table[row]) == 0, key.label
+
+
+def test_q_head_settings_gate_checkpoint_resume_and_partial_transfer(donor, tmp_path):
+    from townlet.training.checkpoint_utils import assert_checkpoint_identity, load_checkpoint_for_mode
+
+    runner, path, run_id = donor
+    checkpoint = load_checkpoint_for_mode(path, source_run_id=run_id, requested_mode="learned_fresh_episode")
+    assert assert_checkpoint_identity(checkpoint, runner.compiled, LEVEL)
+    artifact = _artifact(donor)
+    for field, value in (("activation", "tanh"), ("layer_norm", False), ("dropout", 0.25)):
+        work = tmp_path / field
+        pack = copytree(PACK, work / "pack", ignore=ignore_patterns(".compiled"))
+        _change_yaml(pack / "brain.yaml", lambda d: d["brain"]["head"].update({field: value}))
+        receiver = _run(pack, work)
+        assert receiver.compiled.get_level(LEVEL).brain_hash != checkpoint["brain_hash"]
+        with pytest.raises(ValueError, match="brain_hash mismatch"):
+            assert_checkpoint_identity(checkpoint, receiver.compiled, LEVEL)
+        with pytest.raises(TransferCompatibilityError, match="brain encoder, memory or head"):
+            prepare_transfer(artifact, receiver.compiled, LEVEL, receiver.population.q_network, parameter_policy="partial")

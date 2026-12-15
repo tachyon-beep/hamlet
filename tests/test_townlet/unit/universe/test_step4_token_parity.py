@@ -16,10 +16,11 @@ from townlet.universe.compiler import UniverseCompiler
 # leave the affordance payload, former meters publish as variable_element rows and a structure
 # token joins the roster, so every layout, the type schema and every affordance payload move.
 # Token-transfer pack A gains one blocked cell (a structure row B and C lack): its layout moves.
-EXPECTED_TOKEN_DIGEST = "2155bc24a945f2d3923b5f791daf0a1930753ed6bc15985f8397a3403dc5df0f"
+# The 0.2.1 encoding (token-2.1) adds the item's own slot and visible geometry for each connected wall region.
+EXPECTED_TOKEN_DIGEST = "82e01e32f3ca56dda9a6b1f4da1965cbb95553b6358b489c73595f32171f92fc"
 
 # The one recorded transfer-contract value: update with the commit note when the schema moves.
-RECORDED_TOKEN_TYPE_SCHEMA_HASH = "1bfd0b775e0034eb1d8ba2b1442118f7fff52d6b53fe5d4e05b33440eb967709"
+RECORDED_TOKEN_TYPE_SCHEMA_HASH = "5381c6505095d4909b9342baccfc2b6a1d3dae8bf13da056f154884e3e7daa68"
 
 
 def _identities(universe):
@@ -46,6 +47,8 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
         identities = _identities(cold)
         assert _identities(warm) == identities
         results.update({f"{pack.relative_to(CONFIGS_ROOT)}::{name}": payload for name, payload in identities.items()})
+    # One transfer contract across every level of every pack, whatever its rank or content.
+    assert {payload[1] for payload in results.values()} == {RECORDED_TOKEN_TYPE_SCHEMA_HASH}
     # Worked examples added since Step 4 round-trip but are outside its frozen corpus.
     for example in (
         "test/two_zones::L1_two_zones",
@@ -71,6 +74,4 @@ def test_shipped_affordance_token_identity_matches_expected_digest():
     for example in [example for example in results if example.startswith("test/meters_fixtures/")]:
         del results[example]
     assert len(results) == 54
-    # One transfer contract across every level of every pack, whatever its rank or content.
-    assert {payload[1] for payload in results.values()} == {RECORDED_TOKEN_TYPE_SCHEMA_HASH}
     assert hashlib.sha256(json.dumps(results, sort_keys=True).encode()).hexdigest() == EXPECTED_TOKEN_DIGEST

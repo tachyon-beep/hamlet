@@ -31,7 +31,7 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | 0-D (`aspatial`) stratum | Built | `substrate/aspatial.py`; runnable pack `configs/aspatial_test` |
 | Time support flag (`temporal_support`) | Built | `stratum_config.py:181`, `environment/vectorized_env.py:418-431` |
 | Opening hours on a day of any length | Built (#121), not as ruled: `opening_hours` is removed; hours are an `available_when` conjunct, and `time_in_window` takes an explicit period. q32 rules the period comes from `day_length` (not built yet) | At 00f971ec: `config/affordances_v2_config.py:35-39`; `world/expression/functions.py:2408-2420`; §9 |
-| Walls in the observation (`structure` token) | Built (#121, 12 Dec) against q30: one token per blocked cell, no cap. Ruled: one per blocked region, capped (not built yet) | At 00f971ec: `universe/dto/token_spec.py:122`; `environment/token_publishers.py:528-545`; §7.4 |
+| Walls in the observation (`structure` token) | Built in 0.2.1 (q30) | One slot per connected blocked region, subject to `arena.max_structure_regions` (§7.4) |
 | Mixed discrete/continuous axes | Target (not built) | README "Mixed discrete and continuous axes: Intended" |
 | Authored position writes (lift, teleport) | Not a target: q31 rules that only the stratum's movement rules change location | No rule, write or effect sets a position; §8 |
 | Position as a read-only agent variable, keyed by instance (q31) | Target (not built) | Position is environment state (`environment/vectorized_env.py:586` at 00f971ec), see §8 |
@@ -95,6 +95,7 @@ stratum:
   temporal_support: disabled
 ---
 arena:
+  max_structure_regions: 0
   axes: [{size: 8, boundary: wrap}, {size: 6, boundary: clamp}]
   blocked: []
   zones: {}
@@ -107,7 +108,8 @@ arena:
 - **Grid arenas** declare one positive cell count and boundary mode per axis, the `blocked`
   cells (walls) and named `zones` (a `box` or a list of `cells`). A 2-D grid may instead declare
   a character `map` with a `legend` (`blocked`, `free`, or `{zone: name}`) and a pair of boundary
-  modes; the map is lowered to axes, walls and zones at parse (`arena_config.py:78-105, 158-180`).
+  modes. Both spellings require `max_structure_regions` (§7.4). The parser lowers maps to
+  axes, walls and zones before counting regions.
 - **Continuous arenas** declare `bounds` (one `[low, high]` pair per axis, in coordinate order),
   a single `boundary` mode and box `zones`. They have no walls.
 - **Placement** puts each deployed affordance at a `fixed` position or `random` in a zone, and
@@ -115,8 +117,8 @@ arena:
   in a zone, optionally avoiding affordance cells.
 - **Walls** are enforced by movement and the action mask: a move into a blocked cell leaves the
   agent where it was (`grid_geometry.py:89-93`) and is masked (`grid_geometry.py:117-127`, called
-  from `environment/action_mask_builder.py:137`). Walls are not observed (§7.4). *Landed since
-  (#121):* each blocked cell now publishes a `structure` token (§7.4).
+  from `environment/action_mask_builder.py:137`). Each blocked region publishes one
+  `structure` token (§7.4).
 - **Zones** are placement and spawn regions only. No expression reads "this agent is in zone
   Z"; a rule that depends on a region has to be written another way today.
 
@@ -349,36 +351,36 @@ and `clamp`, `bounce` and `sticky` use ordinary in-bounds deltas. A global level
 `vision_range: null`; a partial level declares a normalised `vision_range`; other combinations
 are refused at load.
 
-### 7.4 Walls and the `structure` token (built against ruling q30)
+### 7.4 Walls and the `structure` token
 
-Today an agent learns where walls are only by being masked: no token carries a blocked cell. The
-roster is closed: `TokenType` is `self`, `meter`, `affordance`, `agent`, `item`, `effect`,
-`variable_element` (`token_spec.py:136`), with `relation`, `message` and `group` reserved
-(`token_spec.py:143`). README lists the wall token as intended.
+In 0.2.1 every grid declares `arena.max_structure_regions` (q30). This nonnegative integer
+limits the number of blocked regions in the level. The compiler and artifact loader refuse
+an excess. Each region occupies one static slot. A cap of ten on a grid with two regions
+still gives two slots. An open grid may declare zero. Continuous arenas have no walls.
 
-The pending token-schema change ("the hash move") adds a `structure` token for walls, alongside
-folding the `meter` token into `variable_element`, deleting the meter token's lethal lanes,
-folding opening hours into `available_when` and cutting the affordance token's command summary.
-None of this landed in #120 (the token roster above is current main). It moves
-`token_type_schema_hash` once, so every saved transfer source is invalidated once.
+A region is a maximal set of blocked cells joined by face adjacency along any axis, including
+across a `wrap` seam. Diagonals never join regions. The compiler sorts each region's coordinates
+lexicographically, then orders regions by their first cell. The slot binding records this first
+cell and a SHA-256 digest of all member coordinates. A learned identity transfers only when
+the same set of cells is blocked together. These references are metadata. The network's fixed
+context holds only the normalised position rank.
 
-> **Open question for John:** what does a `structure` token carry: one token per blocked cell
-> (capacity grows with the map), one per wall run, or a fixed local window around the agent? The
-> first is simplest and fits the existing visibility filter; the last reintroduces a raster,
-> which §7 rules out. Should continuous arenas get walls (segments or boxes) in the same move, or
-> stay wall-free?
+For each observer, `StructureTokenPublisher` filters member cells through the substrate's
+`visible` rule (§7.3) before computing the following features. If no cell is visible, the
+whole row is zero. Otherwise presence is one.
 
-> **John's ruling (12 Dec 2026, CHANGES.md q30):** The `structure` token carries one token per blocked region (a wall run), up to a declared cap; walls for continuous arenas come later.
+| Feature | Meaning |
+| --- | --- |
+| `position_*` | Normalised coordinates of the lexicographically first visible cell, the anchor. |
+| `egocentric_*` | Normalised displacement from the observer to the anchor. |
+| `extent_min_*`, `extent_max_*` | Per-axis minimum and maximum normalised offsets of visible cells from the anchor. |
+| `log_visible_cells` | For `n` visible cells, `x / (1 + x)` where `x = log(1 + n)`. |
 
-*Landed since (#121, 12 Dec; 00f971ec), against q30:* the hash move landed. `TokenType` is `self`,
-`affordance`, `agent`, `item`, `effect`, `variable_element`, `structure`
-(`universe/dto/token_spec.py:122`); the `meter` token is gone (a meter is a `variable_element`),
-the affordance token's `open_hour_*` lanes are gone, and `relation`, `message` and `group` stay
-reserved (`token_spec.py:131`). `structure` publishes **one static slot per blocked cell, with
-no cap**: presence and the egocentric delta, filtered by vision like any spatial token
-(`environment/token_publishers.py:528-545`, `universe/compilers/observation.py:816-830`), so
-capacity grows with the map. *Not built yet:* the ruled design, one token per blocked region up
-to a declared cap. The per-cell token is to be replaced in the second schema move (lane 2).
+Offsets use the shortest signed path on wrap axes. A single visible cell has zero extents.
+The extrema describe the visible cells' bounds. Concave walls can leave free cells inside
+those bounds. The action mask still checks the exact blocked cells, and walls do not
+occlude other entities. Global vision reuses a precomputed summary, updating the observer
+offset each tick. Partial vision reduces each world's visible cells on the observation device.
 
 ---
 
