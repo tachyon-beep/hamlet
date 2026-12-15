@@ -23,8 +23,8 @@ built. It is written through the same door as any other pack.
 
 ## Project status
 
-Townlet is **pre-release alpha**. The package version is still 0.2.0. This branch is
-integrating the 0.2.1 configuration changes. The compiler and checkpoint loader reject
+Townlet is **pre-release alpha**. The package version is still 0.2.0. This branch uses
+the 0.2.1 configuration schema. The compiler and checkpoint loader reject
 old formats. Use the [migration tool](scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
 to convert a copy of an older pack. Validate and recompile it, then start a fresh training run.
 

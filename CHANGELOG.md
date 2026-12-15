@@ -6,7 +6,7 @@ compatibility promises between versions; see the [README](README.md#project-stat
 
 ## [Unreleased]
 
-### 0.2.1 integration
+### 0.2.1
 
 Use the [migration tool](scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
 to copy 0.2.0 configurations to a new directory. The loader does not upgrade old files.
