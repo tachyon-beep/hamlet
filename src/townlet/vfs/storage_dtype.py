@@ -59,7 +59,7 @@ def admitted_write_result_types(var_type: str) -> frozenset[str]:
     batch-row reference also admits a read of its own type (``aref <- aref2``,
     ``where(c, aref2, -1)``). A cross-typed reference (``item_ref <- agent_ref``) is
     refused; whether an int is the null or ``agent_id`` is the write's world-locality
-    proof (``vfs.vtc._world_local_reference``).
+    proof (``world.expression.proofs.world_local_reference``).
     """
     if var_type in BATCH_ROW_REFERENCE_TYPES:
         return frozenset({"int", var_type})

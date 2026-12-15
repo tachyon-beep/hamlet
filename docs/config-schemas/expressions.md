@@ -149,6 +149,13 @@ Both return a boolean. A cleared reference holds `-1`, and an assigned reference
 Use `not is_null(owner)` to test for an assignment. The compiler rejects `owner == -1` and
 `is_null(-1)` because integers and references have different types.
 
+An `if` or `where` may select an `agent_ref` or `item_ref` alongside its null,
+as in `where(done, -1, owner)`. The compiler checks both branches, including
+nested choices. It accepts a constant integer expression equal to −1. For an
+`agent_ref` in action writes and transition rules it also accepts `agent_id`.
+An arbitrary integer variable cannot supply a row, even when it currently
+holds −1. The two reference operands of `masked_set` must have the same type.
+
 ### Operators
 
 Expression Language supports arithmetic, comparison, and logical operators with C-style precedence.
@@ -401,6 +408,17 @@ Each expression runs inside one world, or independently in a batch of worlds.
 A vector or tensor's element axes are separate from the world axis. Bracket
 indexing is not part of the language. Read a vector element with `gather(x, i)`.
 
+For tensor values, `if`, `where` and `masked_set` broadcast a singleton element
+axis to its matching axis in the other branch. Selecting between two `tensor2d`
+values with shapes `[2, 1]` and `[2, 2]` gives shape `[2, 2]`. Vector choices
+and pairwise geometry require equal widths.
+
+The compiler checks literal indices in each authored expression. Reading a
+declared `int` as an index keeps the runtime range check, even when the compiler
+inlines a formula that currently produces a constant. A guard such as
+`where(cursor < 2, gather(pair, cursor), -1)` skips the out-of-range result
+when `cursor` is 2.
+
 Evaluation is eager. Both branches of `if` and `where` compute, but an invalid
 index, integer remainder by zero, an integer result beyond int64, an integer power with a
 negative exponent, non-positive phase period, negative `in_range` radius, `log` of a number that is not positive, `sqrt` of a negative
@@ -556,7 +574,7 @@ Use `is_null(owner)` to test whether a reference is empty and `not is_null(owner
 | `masked_set(value, replacement, mask)` | the type of `value` (numeric pairs promote) | `replacement` where `mask` holds, `value` elsewhere. | — |
 | `one_hot(index, classes)` | vecNf of width `classes` | One-hot vector of width `classes` (an integer literal >= 2) with a 1.0 at `index`. | — |
 | `scatter(base, index, update)` | the type of `base` | A copy of the vector (or tensor1d) `base` with element `index` set to `update`, inside each world's value. | — |
-| `where(condition, if_true, if_false)` | the branch type (numeric branches promote; a reference and an int give the reference) | Select `if_true` where `condition` holds, else `if_false`; the branches must share a type. | — |
+| `where(condition, if_true, if_false)` | the common branch type, promoted numeric type or world-local reference | Select `if_true` where `condition` holds and `if_false` elsewhere. | — |
 
 ### Sampling
 

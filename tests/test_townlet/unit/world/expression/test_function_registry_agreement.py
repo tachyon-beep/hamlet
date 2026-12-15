@@ -291,6 +291,42 @@ def _assert_agreement(expression: str) -> None:
         assert tuple(value.shape) == (BATCH,), f"{expression}: declared {declared}, shape {tuple(value.shape)}"
 
 
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "where(true, i, owner)",
+        "if true then owner else i",
+        "where(b, where(b, i, -1), owner)",
+        "if b then owner else (if b then -1 else i)",
+        "where(b, owner, 0)",
+        "where(b, owner, agent_id * 0)",
+        "where(b, item.held, agent_id)",
+        "masked_set(owner, i, b)",
+        "masked_set(owner, where(b, i, owner), b)",
+    ],
+)
+def test_reference_choice_cannot_turn_an_arbitrary_int_into_a_reference(choice: str) -> None:
+    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    with pytest.raises(TypeCheckError, match="agent_ref|item_ref"):
+        TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})"))
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        "where(b, owner, -1)",
+        "if b then owner else (0 - 1)",
+        "if b then (if b then -1 else agent_id) else owner",
+        "where(b, item.held, -1)",
+        "where(b, agent_id, owner)",
+        "masked_set(owner, where(b, -1, owner), b)",
+    ],
+)
+def test_reference_choice_accepts_only_proven_world_local_values(choice: str) -> None:
+    schema = {**SCHEMA, "agent_id": "int", "item.held": "item_ref"}
+    assert TypeChecker(schema).check(ExpressionParser().parse(f"is_null({choice})")) == "bool"
+
+
 @pytest.mark.parametrize("kind", ["agent_ref", "item_ref", "affordance_ref", "effect_ref"])
 def test_is_null_distinguishes_the_null_reference_from_row_zero_and_assigned_rows(kind: str) -> None:
     frame = Frame(3, ())

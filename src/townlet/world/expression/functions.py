@@ -158,6 +158,8 @@ class FunctionSpec:
     literal_rules: tuple[LiteralRule, ...]
     #: After argument validation, prove the call's element width independently of its row shape.
     width_rule: WidthRule | None = None
+    #: The two value operands of a conditional selection, used by reference and width proofs.
+    selection: tuple[int, int] | None = None
 
 
 def number_literal(node: ASTNode) -> int | float | None:
@@ -2160,8 +2162,8 @@ _register(
     FunctionSpec(
         name="where",
         signature="where(condition, if_true, if_false)",
-        summary="Select `if_true` where `condition` holds, else `if_false`; the branches must share a type.",
-        returns="the branch type (numeric branches promote; a reference and an int give the reference)",
+        summary="Select `if_true` where `condition` holds and `if_false` elsewhere.",
+        returns="the common branch type, promoted numeric type or world-local reference",
         family=FAMILY_LOGIC,
         requires=(),
         shape=SHAPE_POINTWISE,
@@ -2175,7 +2177,7 @@ _register(
         ),
         eval_fn=_eval_where,
         literal_rules=(),
-        width_rule=lambda name, args, widths, facts: common_width(name, widths[1], widths[2]),
+        selection=(1, 2),
     )
 )
 _register(
@@ -2218,7 +2220,7 @@ _register(
         ),
         eval_fn=_eval_masked_set,
         literal_rules=(),
-        width_rule=lambda name, args, widths, facts: common_width(name, widths[0], widths[1]),
+        selection=(0, 1),
     )
 )
 _register(

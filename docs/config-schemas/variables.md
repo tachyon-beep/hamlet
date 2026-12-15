@@ -325,6 +325,8 @@ out-of-range index raises an [expression domain error](expressions.md#world-axis
 - Declare `bounds: null`. Variable bounds use float32. A write can still use an
   inclusive `clamp`, such as `[0, 2]`. Both endpoints must be whole numbers between
   −(2⁵³ − 1) and 2⁵³ − 1 so that the write schema can represent them exactly.
+  Prefer integer literals. Validation checks the numbers decoded from YAML.
+  A decimal literal may have rounded during decoding before validation runs.
   Use `clamp: null` for the full signed 64-bit range.
 - Set `exposed_to: []` on the integer itself. Direct observations use float32.
   The separate `visible_cursor` expression above publishes 0, 0.5 or 1.
@@ -437,7 +439,11 @@ Two further write rules hold for action writes and transition rules alike, refus
   state — a variable, a meter, a global, `agent_id` — would be spread over the elements
   implicitly, so it is refused; declare a scalar variable for a per-row quantity. (An
   occupancy claim's payload lands in a slot, not across elements, and is exempt.)
-- **`clamp` bounds a number.** A `clamp` on a `bool` target (a truth value) or on an
+- **`clamp` bounds a number.** Supply two finite numbers in ascending order. Equal
+  endpoints are allowed. An integer vector write truncates fractional endpoints
+  toward zero and preserves in-range elements exactly. A clamp entirely outside
+  the signed 64-bit range is invalid for those vectors. [Integer scalars](#integer-indices)
+  require whole-number endpoints. A `clamp` on a `bool` target (a truth value) or on an
   `agent_ref`, `item_ref`, `affordance_ref` or `effect_ref` target (a row index, which a clamp
   would rewrite into another row) is refused; write `clamp: null`. A `capacity_claim`'s clamp
   declares its slot count and is exempt.

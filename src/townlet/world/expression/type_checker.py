@@ -36,6 +36,8 @@ from townlet.world.expression.ast_nodes import (
     Variable,
 )
 from townlet.world.expression.functions import FUNCTION_SPECS, FunctionFacts
+from townlet.world.expression.proofs import world_local_reference
+from townlet.world.expression.references import BATCH_ROW_REFERENCE_TYPES
 from townlet.world.expression.types import TypeCheckError as TypeCheckError
 from townlet.world.expression.types import (
     binary_type,
@@ -244,6 +246,29 @@ class TypeChecker(ASTVisitor):
     def visit_unary_op(self, node: UnaryOp) -> str:
         return unary_type(node.op, self._child_type(node.operand))
 
+    def _check_selection(self, name: str, result: str, left: tuple[ASTNode, str], right: tuple[ASTNode, str]) -> int | None:
+        """Prove both alternatives before the selection reaches any consumer."""
+        if result in BATCH_ROW_REFERENCE_TYPES:
+            for value, kind in (left, right):
+                if kind != "int":
+                    continue
+                periods: set[int | None] = {None}
+                if self._facts is not None and self._facts.day_lengths:
+                    periods = set(self._facts.day_lengths.values())
+                if not all(world_local_reference(value, result, self.schema, period) for period in periods):
+                    own = ""
+                    if result == "agent_ref":
+                        own = " or agent_id for the acting agent"
+                    raise TypeCheckError(
+                        f"The int branch of '{name}' is not provably an entity of this world or null for {result}. "
+                        f"Use -1 (null){own}, or read a reference of type {result}."
+                    )
+        a, b = self._width(left[0]), self._width(right[0])
+        if result.startswith("tensor") and a is not None and b is not None and 1 in (a, b):
+            # Tensor selection broadcasts singleton element axes within each row.
+            return max(a, b)
+        return common_width(name, a, b)
+
     def visit_function_call(self, node: FunctionCall) -> str:
         """Type check function call using shared function registry."""
         func = node.function_name
@@ -257,10 +282,16 @@ class TypeChecker(ASTVisitor):
         except ValueError as exc:
             raise TypeCheckError(str(exc)) from exc
 
-        if spec.width_rule is not None:
+        result = spec.return_type(arg_types)
+        if spec.selection is not None:
+            left, right = spec.selection
+            self._widths[id(node)] = self._check_selection(
+                func, result, (node.arguments[left], arg_types[left]), (node.arguments[right], arg_types[right])
+            )
+        elif spec.width_rule is not None:
             widths = [self._width(arg) for arg in node.arguments]
             self._widths[id(node)] = spec.width_rule(func, node.arguments, widths, self._facts)
-        return spec.return_type(arg_types)
+        return result
 
     def visit_if_then_else(self, node: IfThenElse) -> str:
         """Type check conditional expression.
@@ -279,6 +310,8 @@ class TypeChecker(ASTVisitor):
             - True and false branches must have same type
             - Result type is branch type
         """
-        result = if_type(self._child_type(node.condition), self._child_type(node.true_branch), self._child_type(node.false_branch))
-        self._widths[id(node)] = common_width("if", self._width(node.true_branch), self._width(node.false_branch))
+        condition = self._child_type(node.condition)
+        left, right = self._child_type(node.true_branch), self._child_type(node.false_branch)
+        result = if_type(condition, left, right)
+        self._widths[id(node)] = self._check_selection("if", result, (node.true_branch, left), (node.false_branch, right))
         return result

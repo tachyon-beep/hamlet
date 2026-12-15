@@ -22,7 +22,7 @@ from townlet.vfs.namespace import (
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
-from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.type_checker import TypeCheckError
 
 __all__ = ["CommandCompileError", "CommandCompiler"]
 
@@ -120,14 +120,17 @@ class CommandCompiler:
         return expr
 
     def _lower(self, expr: Expr) -> tuple[ASTNode, str]:
-        """Lower checked reads and prove the emitted operand's type if a read was substituted."""
+        """Inline checked profiles without reinterpreting substituted values as authored literals.
+
+        The profile compiler proves each source's type in its own context, and
+        expression_sources preserves any scalar storage conversion. The original
+        expression's type, clock proofs and literal-index checks therefore stand.
+        """
         try:
             ast = inline_expression_reads(expr.ast, self.expressions, consumer="a command pipeline", enclosing_depth=0)
-            if ast is expr.ast:
-                return ast, expr.type
-            return ast, TypeChecker(self.namespace.schema(expr.context)).check(ast)
-        except (SpellingError, TypeCheckError) as exc:
+        except SpellingError as exc:
             raise TypeCheckError(f"Expression {expr.origin.pointer} {exc}") from exc
+        return ast, expr.type
 
     def compile_command(self, node: CommandNode) -> CommandNode:
         """Compile and validate command.

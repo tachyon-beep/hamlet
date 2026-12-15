@@ -36,26 +36,27 @@ from townlet.vfs.storage_dtype import (
     ELEMENT_PAYLOAD_TYPES,
     NON_NUMERIC_TYPES,
     admitted_write_result_types,
+    storage_dtype,
     to_storage_dtype,
 )
 from townlet.vfs.transition_graph import INTERACTION_PHASE, TransitionPhaseGraph
-from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAccess, Variable, read_paths
+from townlet.world.expression import ASTNode, FunctionCall, Variable, read_paths
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
 from townlet.world.expression.checked import Expr, Origin, check_expr, reduction_calls
 from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
-from townlet.world.expression.domain import ExpressionDomainError, require_written_in_domain
+from townlet.world.expression.domain import require_written_in_domain
 from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     EVERY_REQUIREMENT,
     FUNCTION_SPECS,
     REQUIRES_ACTIONS,
-    REQUIRES_DAY_LENGTH,
     REQUIRES_INTERACTIONS,
     REQUIRES_RANDOM,
     checked_int_arithmetic,
     unserved_requirement,
 )
+from townlet.world.expression.proofs import calls_requiring, constant_value, is_constant, runtime_state_calls, world_local_reference
 from townlet.world.expression.type_checker import TypeCheckError
 
 
@@ -548,7 +549,7 @@ def _step_state_calls(ast: ASTNode | None) -> tuple[tuple[str, str], ...]:
     if ast is None:
         return ()
     found = []
-    for name in _runtime_state_calls(ast):
+    for name in runtime_state_calls(ast):
         for requirement, what in _STEP_STATE.items():
             if requirement in FUNCTION_SPECS[name].requires:
                 found.append((name, what))
@@ -616,7 +617,7 @@ def _element_payload_refusal(
     """
     if target_type not in ELEMENT_PAYLOAD_TYPES or composition in AFFORDANCE_OCCUPANCY_COMPOSITIONS:
         return None
-    if _is_constant(expression_ast):
+    if is_constant(expression_ast):
         return None
     reads = sorted(read_paths(expression_ast))
     if reads:
@@ -624,7 +625,7 @@ def _element_payload_refusal(
     elif expression_uses_draws(expression_ast):
         what = "it draws a random value per row"
     else:
-        what = f"it calls {', '.join(f'{name}()' for name in _runtime_state_calls(expression_ast))}, which differs per row"
+        what = f"it calls {', '.join(f'{name}()' for name in runtime_state_calls(expression_ast))}, which differs per row"
     return (
         f"{prefix} writes '{expression}' ({what}) into {target_type} '{target_id}'. A write "
         f"expression is one number per row, and a {target_type} row has elements, so the value would be spread over "
@@ -698,6 +699,10 @@ def _write_type_refusal(
             f"{prefix} clamps int '{target_id}' to {list(clamp)}. Each clamp endpoint must be an exact integer "
             "between -(2^53 - 1) and 2^53 - 1. For the full int64 range write 'clamp: null'."
         )
+    if clamp is not None and target_type in ELEMENT_PAYLOAD_TYPES and storage_dtype(target_type) == torch.int64:
+        limits = torch.iinfo(torch.int64)
+        if clamp[0] > limits.max or clamp[1] < limits.min:
+            return f"{prefix} clamps {target_type} '{target_id}' to {list(clamp)}, entirely outside int64."
     # A capacity claim's clamp declares the slot count, not a bound on the value.
     if clamp is not None and target_type in NON_NUMERIC_TYPES and composition != "capacity_claim":
         if target_type == "bool":
@@ -718,15 +723,15 @@ def _write_type_refusal(
             f"{prefix} composes '{composition}' into bool '{target_id}'. A truth value has no sum or product; "
             "write it with overwrite, or compose it with min (and) or max (or)."
         )
-    if target_type in BATCH_ROW_REFERENCE_TYPES and _is_constant(expression_ast):
-        constant = _constant_value(expression_ast, day_length)
+    if target_type in BATCH_ROW_REFERENCE_TYPES and is_constant(expression_ast):
+        constant = constant_value(expression_ast, day_length)
         if constant is not None and constant != -1:
             return (
                 f"{prefix} assigns the constant {constant} to {target_type} '{target_id}'. A constant is the same "
                 "batch row in every world, and the batch is independent worlds (S1), so in every other world it names "
                 "another world's entity. Write -1 (null), or a reference this world holds (agent_id for its agent)."
             )
-    if target_type in BATCH_ROW_REFERENCE_TYPES and not _world_local_reference(expression_ast, target_type, schema, day_length):
+    if target_type in BATCH_ROW_REFERENCE_TYPES and not world_local_reference(expression_ast, target_type, schema, day_length):
         own = ""
         if target_type == "agent_ref":
             own = "agent_id (the acting agent), "
@@ -748,7 +753,7 @@ def expression_uses_draws(ast: ASTNode) -> bool:
 
 def _draw_count(ast: ASTNode) -> int:
     """How many sampling calls ``ast`` makes, each a draw site of its owner."""
-    return _calls_requiring(ast, REQUIRES_RANDOM)
+    return calls_requiring(ast, REQUIRES_RANDOM)
 
 
 def acted_action_names(ast: ASTNode) -> tuple[str, ...]:
@@ -808,7 +813,7 @@ def _interaction_read_before_interactions_refusal(
             name
             for ast in asts
             if ast is not None
-            for name in _runtime_state_calls(ast)
+            for name in runtime_state_calls(ast)
             if REQUIRES_INTERACTIONS in FUNCTION_SPECS[name].requires
         )
     )
@@ -821,119 +826,11 @@ def _interaction_read_before_interactions_refusal(
     )
 
 
-def _calls_requiring(ast: ASTNode, requirement: str) -> int:
-    """How many calls in ``ast`` are to a function that declares ``requirement``."""
-    count = 0
-
-    def visit(value: Any) -> None:
-        nonlocal count
-        if isinstance(value, FunctionCall):
-            spec = FUNCTION_SPECS.get(value.function_name)
-            if spec is not None and requirement in spec.requires:
-                count += 1
-        if isinstance(value, ASTNode):
-            for ast_field in fields(value):
-                visit(getattr(value, ast_field.name))
-        elif isinstance(value, list | tuple):
-            for item in value:
-                visit(item)
-
-    visit(ast)
-    return count
-
-
 def _draw_site(site: str, expression_ast: ASTNode, condition_ast: ASTNode | None) -> str | None:
     """``site`` when the write's expression or condition draws, else None (it needs no draws)."""
     if expression_uses_draws(expression_ast) or (condition_ast is not None and expression_uses_draws(condition_ast)):
         return site
     return None
-
-
-def _runtime_state_calls(ast: ASTNode) -> tuple[str, ...]:
-    """Calls needing runtime state, excluding facts fixed for the whole level."""
-    names: list[str] = []
-
-    def visit(value: Any) -> None:
-        if isinstance(value, FunctionCall):
-            spec = FUNCTION_SPECS.get(value.function_name)
-            if spec is not None and any(req != REQUIRES_DAY_LENGTH for req in spec.requires):
-                names.append(value.function_name)
-        if isinstance(value, ASTNode):
-            for ast_field in fields(value):
-                visit(getattr(value, ast_field.name))
-        elif isinstance(value, list | tuple):
-            for item in value:
-                visit(item)
-
-    visit(ast)
-    return tuple(dict.fromkeys(names))
-
-
-def _is_constant(ast: ASTNode) -> bool:
-    """A constant reads no state and calls nothing that needs runtime state: the same value in
-    every world, every tick.
-
-    "Reads nothing" alone is not constancy: ``uniform()`` draws, and ``acted()``,
-    ``interacted()`` and ``completed()`` read this step's actions and interactions, without
-    naming a variable. The level clock's period is shared by every row and tick.
-    A window that reads the current tick still has that variable in its read paths.
-    """
-    return not read_paths(ast) and not _runtime_state_calls(ast)
-
-
-def _constant_value(ast: ASTNode, day_length: int | None) -> int | None:
-    """A constant integer, or no proof if a standalone caller has no clock or the value is undefined."""
-    assert _is_constant(ast), "only a constant folds at compile time"
-    if day_length is None and _calls_requiring(ast, REQUIRES_DAY_LENGTH):
-        return None
-    frame = Frame(1, ())
-    context = ExecutionContext(
-        frame,
-        {},
-        torch.device("cpu"),
-        None,
-        None,
-        None,
-        None,
-        None,
-        substrate=None,
-        variable_bounds=None,
-        interactions=None,
-        day_length=day_length,
-    )
-    try:
-        return int(Evaluator(frame, context).settled_live(ast, site="constant fold", live=None)[0])
-    except ExpressionDomainError:
-        return None  # An undefined value cannot prove the reference is null.
-
-
-def _world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, str], day_length: int | None) -> bool:
-    """Whether ``ast`` provably names an entity of the writing world, or null, for a ``target_type`` reference.
-
-    A syntactic rule, since the type system cannot prove row membership: null (a
-    read-free expression equal to -1), ``agent_id`` for an ``agent_ref`` (the acting
-    agent's own row, its world under S1), a read of a ``target_type`` reference (the
-    registry refuses any stored reference outside its row's world), or ``where`` /
-    if-then-else whose two value branches are themselves such. Anything else, such as
-    ``agent_id * 0``, can name another world's row and is refused.
-    """
-    if _is_constant(ast):
-        return _constant_value(ast, day_length) == -1
-    if not read_paths(ast):
-        return False  # a draw reads nothing and is no world's entity
-    if isinstance(ast, Variable | PathAccess):
-        if isinstance(ast, Variable):
-            path = ast.name
-        else:
-            path = ".".join(ast.segments)
-        return (target_type == "agent_ref" and path == ENGINE_AGENT_ID) or schema.get(path) == target_type
-    if isinstance(ast, IfThenElse):
-        branches = [ast.true_branch, ast.false_branch]
-    elif isinstance(ast, FunctionCall) and ast.function_name == "where" and len(ast.arguments) == 3:
-        branches = list(ast.arguments[1:])
-    else:
-        return False
-    return all(_world_local_reference(branch, target_type, schema, day_length) for branch in branches)
 
 
 class VTCWriteRefusalError(ValueError):
@@ -986,9 +883,12 @@ def _clamp_in_dtype(value: torch.Tensor, clamp: tuple[float, float] | None) -> t
     if clamp is None:
         return value
     low, high = clamp
-    if value.dtype == torch.int64 and _exact_integer_clamp(clamp):
-        # Passing float endpoints promotes even in-range integers to float32 and loses their low bits.
-        return torch.clamp(value, min=int(low), max=int(high))
+    if value.dtype == torch.int64:
+        # Truncation toward zero is monotone and fixes every integer. Applying it to the
+        # endpoints preserves the vector write's clipping semantics without routing
+        # unchanged values through float32. Scalar int endpoints are already integral.
+        limits = torch.iinfo(value.dtype)
+        return torch.clamp(value, min=max(limits.min, int(low)), max=min(limits.max, int(high)))
     return torch.clamp(value, min=low, max=high).to(dtype=value.dtype)
 
 
@@ -1437,7 +1337,7 @@ class VTCActionWriteProgram:
         value = to_storage_dtype(value, target.dtype, f"Expression for VTC action write '{write.telemetry_label}'").to(device=target.device)
         if VTCActionWriteProgram._targets_affordance_occupancy(write):
             return VTCActionWriteProgram._coerce_affordance_payload_tensor(value, target, actions, write)
-        if _is_constant(write.expression_ast) and target.ndim > 1:
+        if is_constant(write.expression_ast) and target.ndim > 1:
             return value.reshape(*value.shape, *(1,) * (target.ndim - 1)).expand_as(target)
         if value.shape != target.shape:
             raise ValueError(
@@ -1467,7 +1367,7 @@ class VTCActionWriteProgram:
 
         if value.shape == payload_shape:
             return value
-        if value.shape == actions.shape and _is_constant(write.expression_ast):
+        if value.shape == actions.shape and is_constant(write.expression_ast):
             return value.reshape(*value.shape, *(1,) * (len(payload_shape) - 1)).expand(payload_shape)
 
         raise ValueError(
@@ -1665,7 +1565,7 @@ class VTCTransitionRuleProgram:
     def reads_actions(self) -> bool:
         """Whether any rule reads this step's actions (``acted()``)."""
         return any(
-            _calls_requiring(ast, REQUIRES_ACTIONS) > 0
+            calls_requiring(ast, REQUIRES_ACTIONS) > 0
             for rule in self.rules
             for ast in (rule.expression_ast, rule.condition_ast)
             if ast is not None
@@ -2010,7 +1910,7 @@ class VTCTransitionRuleProgram:
             return value_on_device.reshape(*rows, *(1,) * (target.ndim - len(rows))).expand_as(target)
         if value_on_device.shape == target.shape:
             return value_on_device
-        if value_on_device.shape == rows and _is_constant(rule.expression_ast):
+        if value_on_device.shape == rows and is_constant(rule.expression_ast):
             return value_on_device.reshape(*rows, *(1,) * (target.ndim - len(rows))).expand_as(target)
 
         raise ValueError(

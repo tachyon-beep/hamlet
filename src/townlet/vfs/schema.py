@@ -14,7 +14,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Protocol
 
 import numpy as np
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 __all__ = [
     "NormalizationSpec",
@@ -26,6 +26,7 @@ __all__ = [
     "VariableScope",
     "VariableType",
     "Bounds",
+    "WriteClamp",
     "agent_state_roster",
     "check_bounds",
     "variable_element_shape",
@@ -120,6 +121,19 @@ def _numeric_bound_pair(value: Any) -> Any:
 
 Bounds = Annotated[tuple[float, float], BeforeValidator(_numeric_bound_pair)]
 """An inclusive ``[low, high]`` pair of numbers; ``check_bounds`` holds the rest of the contract."""
+
+
+def _ordered_write_clamp(clamp: tuple[float, float]) -> tuple[float, float]:
+    """Validate write metadata before it enters an action or rule identity."""
+    low, high = clamp
+    if not (math.isfinite(low) and math.isfinite(high)):
+        raise ValueError("clamp endpoints must be finite numbers")
+    if low > high:
+        raise ValueError("clamp lower bound must be <= upper bound")
+    return clamp
+
+
+WriteClamp = Annotated[Bounds, AfterValidator(_ordered_write_clamp)]
 
 
 def check_bounds(var_id: str, bounds: tuple[float, float]) -> None:
@@ -410,7 +424,7 @@ class WriteSpec(BaseModel):
 
     priority: WritePriority = Field(description="Non-negative ordering key within the transition phase")
 
-    clamp: Bounds | None = Field(
+    clamp: WriteClamp | None = Field(
         description="Optional inclusive post-write bounds. Pass None when no clamp applies.",
     )
 
@@ -429,10 +443,6 @@ class WriteSpec(BaseModel):
             raise ValueError("phase must be a non-empty transition phase")
         if not self.telemetry_label.strip():
             raise ValueError("telemetry_label must be non-empty")
-        if self.clamp is not None:
-            low, high = self.clamp
-            if low > high:
-                raise ValueError("clamp lower bound must be <= upper bound")
         return self
 
 

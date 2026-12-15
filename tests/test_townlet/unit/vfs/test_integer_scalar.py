@@ -133,6 +133,79 @@ def test_only_a_live_out_of_range_integer_index_fails(tmp_path: Path, expression
         assert caught.value.worlds == (0,)
 
 
+@pytest.mark.parametrize("kind", ["vec2i", "vecNi"])
+@pytest.mark.parametrize("value", ["gather(cells, cursor)", "gather(scatter(cells, cursor, 7), 0)"])
+@pytest.mark.parametrize("guarded", [True, False])
+def test_command_index_remains_a_read_after_substitution(tmp_path: Path, kind: str, value: str, guarded: bool) -> None:
+    dims = {"dims": 2} if kind == "vecNi" else {}
+    declarations = [
+        _declaration("cursor", "global", type="int", initial_value=0, expression="2"),
+        _declaration("cells", "agent", type=kind, initial_value=[10, 20], **dims),
+        _integer("chosen"),
+    ]
+    pack = _pack(tmp_path, "inline", declarations=declarations)
+    if guarded:
+        value = f"where(cursor < 2, {value}, -1)"
+    _commands(pack, [{"modify": "chosen", "value": value}])
+    fresh = _compile(pack)
+    for universe in (fresh, CompiledUniverse.from_dict(fresh.to_dict())):
+        env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("left", "right"))
+        actions = torch.tensor([env.action_ids["ADVANCE"], env.action_ids["WAIT"]])
+        if guarded:
+            step(actions)
+            assert env.vfs_registry.get("chosen", reader="engine").tolist() == [-1, 0]
+        else:
+            with pytest.raises(ExpressionDomainError) as caught:
+                step(actions)
+            assert caught.value.worlds == (0,)
+
+
+@pytest.mark.parametrize(
+    ("source", "needle"),
+    [
+        ("is_null(where(true, cursor, owner))", "not provably an entity"),
+        ("is_null(where(true, agent_id, owner))", "agent_id"),
+        ("is_null(item.owner)", "item.owner"),
+        ("is_null(owner", "does not parse"),
+        ("cursor + 1", "declared as bool"),
+        ("gather(cells, 2) == 0", "index 2 into width 2"),
+    ],
+)
+def test_command_sources_are_checked_in_their_own_context_on_compile_and_load(tmp_path: Path, source: str, needle: str) -> None:
+    declarations = [
+        _integer("cursor"),
+        _declaration("owner", "agent", type="agent_ref", initial_value=None),
+        _declaration("cells", "agent", type="vec2i", initial_value=[10, 20]),
+        _declaration("gate", "agent", type="bool", initial_value=False, expression="is_null(owner)"),
+    ]
+    pack = _pack(tmp_path, "sources", declarations=declarations)
+    _commands(pack, [{"modify": "owner", "value": "where(gate, -1, owner)"}])
+    payload = _compile(pack).to_dict()
+
+    def replace_gate(document):
+        gate = next(d for d in document["variables"]["declarations"] if d["id"] == "gate")
+        gate["expression"] = source
+
+    _edit_yaml(pack / "variables.yaml", replace_gate)
+    refusal = _refusal(pack)
+    assert "variables.yaml:" in refusal and needle in refusal, refusal
+    replace_gate(payload)
+    with pytest.raises(ValueError) as caught:
+        CompiledUniverse.from_dict(payload)
+    assert needle in str(caught.value)
+
+
+def test_cached_command_source_must_match_the_rechecked_profile(tmp_path: Path) -> None:
+    declarations = [_integer("chosen"), _declaration("cursor", "global", type="int", expression="2", initial_value=0)]
+    pack = _pack(tmp_path, "stale", declarations=declarations)
+    _commands(pack, [{"modify": "chosen", "value": "cursor"}])
+    payload = _compile(pack).to_dict()
+    variables = payload["compiled_vfs_profiles"]["global_profile"]["variables"]
+    next(v for v in variables if v["name"] == "cursor")["result_type"] = "float"
+    with pytest.raises(ValueError, match="compiled_vfs_profiles"):
+        CompiledUniverse.from_dict(payload)
+
+
 def _write_pack(tmp_path, path, expression, *, clamp=None, initial=BIG):
     declarations = [_integer("counter", initial_value=initial)]
     if path == "action":
@@ -163,6 +236,45 @@ def test_integral_write_clamp_keeps_low_bits(tmp_path: Path, path: str) -> None:
         assert env.vfs_registry.get("counter", reader="engine").tolist() == [expected]
 
 
+def _vector_write_pack(tmp_path, path, clamp, initial):
+    declarations = [
+        _declaration("cells", "agent", type="vec2i", initial_value=initial),
+        _integer("chosen", expression="gather(cells, 0)"),
+    ]
+    if path == "action":
+        write = {**_action_write("cells", "0"), "clamp": clamp}
+        return _pack(tmp_path, path, declarations=declarations, action_write=write)
+    rule = _rule("clip", "cells", "0")
+    rule["writes"][0]["clamp"] = clamp
+    return _pack(tmp_path, path, declarations=declarations, rules=[rule])
+
+
+@pytest.mark.parametrize("path", ["action", "rule"])
+@pytest.mark.parametrize("clamp", [[1e22, 1e23], [-1e23, -1e22]])
+def test_vector_write_clamps_must_admit_an_int64_result(tmp_path, path, clamp):
+    refusal = _refusal(_vector_write_pack(tmp_path, path, clamp, [1, -1]))
+    assert f"{path}s.yaml:" in refusal and "clamp" in refusal and "int64" in refusal, refusal
+
+
+@pytest.mark.parametrize("path", ["action", "rule"])
+@pytest.mark.parametrize(
+    ("clamp", "initial", "expected"),
+    [
+        ([0.5, 1 << 51], [(1 << 50) + 1, -2], [(1 << 50) + 1, 0]),
+        ([-(1 << 62), -3.75], [-BIG, 1], [-BIG, -3]),
+        ([3.75, 5.5], [-BIG, BIG], [3, 5]),
+        ([-1e22, 1e22], [BIG, -BIG], [BIG, -BIG]),
+    ],
+)
+def test_vector_write_clamps_preserve_integer_elements_and_truncate_clipped_bounds(tmp_path, path, clamp, initial, expected):
+    pack = _vector_write_pack(tmp_path, path, clamp, initial)
+    universe = CompiledUniverse.from_dict(_compile(pack).to_dict())
+    env, step = start_named_action_episode(universe, level=LEVEL, worlds=("left", "right"))
+    step("ADVANCE")
+    assert env.vfs_registry.get("cells", reader="engine").tolist() == [expected, expected]
+    assert env.vfs_registry.get("chosen", reader="engine").tolist() == [expected[0], expected[0]]
+
+
 @pytest.mark.parametrize("path", ["action", "rule"])
 @pytest.mark.parametrize("expression", ["1.5", "1.0", "false", "counter / 1"])
 def test_integer_writes_refuse_non_integer_expressions(tmp_path: Path, path: str, expression: str) -> None:
@@ -176,6 +288,14 @@ def test_integer_writes_refuse_non_integer_expressions(tmp_path: Path, path: str
 def test_integer_writes_reject_lossy_clamps(tmp_path: Path, path: str, clamp: list) -> None:
     message = _refusal(_write_pack(tmp_path, path, "1", clamp=clamp))
     assert "clamp" in message and f"{path}s.yaml:" in message, message
+
+
+@pytest.mark.parametrize("path", ["action", "rule"])
+@pytest.mark.parametrize("clamp", [[0, float("nan")], [0, float("inf")], [float("-inf"), 0]])
+def test_nonfinite_write_clamps_fail_at_the_authored_field(tmp_path: Path, path: str, clamp: list) -> None:
+    message = _refusal(_write_pack(tmp_path, path, "1", clamp=clamp))
+    assert "clamp" in message and "finite" in message and f"{path}s.yaml:" in message, message
+    assert "JSON" not in message
 
 
 @pytest.mark.parametrize("path", ["command", "profile"])

@@ -205,13 +205,13 @@ def test_v2_compiling_a_draw_into_a_reference_write_consumes_no_global_randomnes
 
 
 def test_v2_the_constant_folder_refuses_a_draw() -> None:
-    from townlet.vfs.vtc import _is_constant
     from townlet.world.expression import ExpressionParser
+    from townlet.world.expression.proofs import is_constant
 
     parser = ExpressionParser()
-    assert _is_constant(parser.parse("max(-1, 0) - 1"))
-    assert not _is_constant(parser.parse("where(uniform() < 0.5, -1, 0)"))
-    assert not _is_constant(parser.parse("normal_dist()"))
+    assert is_constant(parser.parse("max(-1, 0) - 1"))
+    assert not is_constant(parser.parse("where(uniform() < 0.5, -1, 0)"))
+    assert not is_constant(parser.parse("normal_dist()"))
 
 
 def test_v2_a_draw_into_a_vector_target_is_not_a_constant(tmp_path: Path) -> None:

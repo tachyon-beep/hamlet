@@ -42,7 +42,7 @@ def static_vector_width(kind: str) -> int | None:
 
 
 def common_width(name: str, left: int | None, right: int | None) -> int | None:
-    """Only equal, known widths prove a selection's result width."""
+    """Vector branches and pairwise geometry require equal known widths."""
     if left is None or right is None:
         return None
     if left != right:
@@ -51,9 +51,9 @@ def common_width(name: str, left: int | None, right: int | None) -> int | None:
 
 
 def branch_type(left: str, right: str) -> str | None:
-    """Unify matching types, numeric pairs, or a batch-row reference with its integer null.
+    """Unify matching types, numeric pairs, or a batch-row reference with a legal integer branch.
 
-    The write's world-locality proof checks whether the integer is a legal reference.
+    The type checker proves the integer's world locality from the branch expression.
     """
     if left == right:
         return left

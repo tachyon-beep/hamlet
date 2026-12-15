@@ -174,6 +174,40 @@ def test_read_free_window_reference_must_be_null_on_each_using_level(tmp_path: P
     assert env.vfs_registry.get("clock_result", reader="engine").tolist() == [-1, -1]
 
 
+def test_mixed_reference_choice_proves_its_integer_branch_on_each_level(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    expr = "where(true, clock_result, where(time_in_window(4, 0, 1), -1, 0))"
+    _add_clock_write(pack, "agent_ref", None, expr, action=True)
+    with pytest.raises(CompilationError, match="not provably an entity"):
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    ar.edit(pack / "levels" / LONG / "level.yaml", lambda d: d["level"].update(day_length=4))
+    compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    env, step = start_named_action_episode(CompiledUniverse.from_dict(compiled.to_dict()), level=LONG, worlds=("a", "b"))
+    step("WAIT")
+    assert env.vfs_registry.get("clock_result", reader="engine").tolist() == [-1, -1]
+
+
+def test_command_preserves_a_clock_proven_null_when_its_gate_is_inlined(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    owner = ar.var("owner", "agent", "agent_ref", None)
+    gate = ar.var("gate", "global", "bool", False, expression="tick > 4")
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].extend([owner, gate]))
+
+    def commands(document: dict) -> None:
+        wait = next(action for action in document["actions"]["custom_actions"] if action["name"] == "WAIT")
+        wait["commands"] = [{"modify": "owner", "value": "where(gate, owner, where(time_in_window(4, 0, 1), -1, 0))"}]
+
+    ar.edit(pack / "actions.yaml", commands)
+    with pytest.raises(CompilationError, match="not provably an entity"):
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    ar.edit(pack / "levels" / LONG / "level.yaml", lambda d: d["level"].update(day_length=4))
+    fresh = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    for universe in (fresh, CompiledUniverse.from_dict(fresh.to_dict())):
+        env, step = start_named_action_episode(universe, level=SHORT, worlds=("left", "right"))
+        step("WAIT")
+        assert env.vfs_registry.get("owner", reader="engine").tolist() == [-1, -1]
+
+
 def test_current_tick_is_still_a_runtime_read_in_a_window(tmp_path: Path) -> None:
     pack = _clocks(tmp_path)
     _add_clock_write(pack, "vec2f", [0.0, 0.0], "where(time_in_window(tick, 0, 1), 1.0, 2.0)", action=False)

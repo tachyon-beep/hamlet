@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from townlet.vfs.schema import MAX_WRITE_PRIORITY, Bounds, WritePriority
+from townlet.vfs.schema import MAX_WRITE_PRIORITY, WriteClamp, WritePriority
 
 __all__ = [
     "TransitionRuleConfig",
@@ -70,7 +70,7 @@ class TransitionRuleWriteConfig(BaseModel):
         description="Optional predicate gating this write, combined with the rule-level condition. Pass null for unconditional writes.",
     )
 
-    clamp: Bounds | None = Field(
+    clamp: WriteClamp | None = Field(
         description="Optional inclusive post-write bounds. Pass null when no clamp applies.",
     )
 
@@ -93,10 +93,6 @@ class TransitionRuleWriteConfig(BaseModel):
     def validate_write(self) -> TransitionRuleWriteConfig:
         if self.condition is not None and not self.condition.strip():
             raise ValueError("condition must be null or a non-empty expression")
-        if self.clamp is not None:
-            low, high = self.clamp
-            if low > high:
-                raise ValueError("clamp lower bound must be <= upper bound")
         return self
 
 
