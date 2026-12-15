@@ -12,7 +12,7 @@ from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
@@ -62,6 +62,7 @@ class RawConfigsV21:
     experiment_dir: Path
     source_map: SourceMap
     experiment = RequiredConfig("experiment", ExperimentConfig)
+    evaluation_worlds = RequiredConfig("evaluation_worlds", EvaluationWorlds)
     stratum = RequiredConfig("stratum", StratumConfig)
     environment = RequiredConfig("environment", EnvironmentConfig)
     actions = RequiredConfig("actions", ActionsConfig)

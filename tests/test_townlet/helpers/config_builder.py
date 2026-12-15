@@ -14,6 +14,7 @@ from tests.test_townlet.unit.config.fixtures import CONFIGS_DIR
 # Experiment/root-level files for the v2.1 test pack skeleton.
 TOP_LEVEL_FILES = [
     "experiment.yaml",
+    "evaluation.yaml",
     "stratum.yaml",
     "environment.yaml",
     "actions.yaml",

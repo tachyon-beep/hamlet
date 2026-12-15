@@ -73,5 +73,5 @@ update. Completed recurrent lanes enter replay **after** learning on the
 ending tick, so that tick cannot train on their rows.
 
 The full declaration contributes to `learner_hash`, a resume gate. See [run](run.md)
-for runtime bounds and [evaluation](evaluation.md) for measurement (meant to be held out,
-q56; not built yet: evaluation reuses the training roster).
+for runtime bounds and [evaluation](evaluation.md) for measuring a policy on
+the experiment's held-out worlds.

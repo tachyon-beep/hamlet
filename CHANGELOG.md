@@ -44,8 +44,13 @@ Validate each converted pack, recompile it and start a new training run.
 - The declaration schema is now `4.0.0`, the compiled schema is `1.94` and the checkpoint
   format is `36`. Effective telemetry v6 records `settings.level_name` and the resolved
   `settings.level`. TensorBoard HParams v6 uses `level_hash`.
-- Policy evaluation writes `policy-evaluation-v9`. Each world still reports its winning
-  terminal, outcome and success score. A cap counts as zero on the success curve.
+- Each pack now requires [`evaluation_worlds.world_ids`](docs/config-schemas/evaluation.md)
+  disjoint from every training roster. Each evaluation protocol requires `baselines`.
+  Use `--baseline NAME` to score a declared uniform legal or constant action policy
+  against the same held-out worlds as a checkpoint.
+- Policy evaluation writes `policy-evaluation-v9`. Reports include both rosters, the
+  chosen policy, action counts, the winning terminal, outcome and success score.
+  A cap counts as zero on the success curve.
 
 #### Episode measures
 

@@ -261,7 +261,7 @@ def _served(results: dict[str, Any], *, reader: str) -> None:
     assert len(digests) == 1 and all(digests), results
     for policy in POLICIES:
         survival = results[f"evaluate-{policy}"]["survival"]
-        assert len(survival) == len(ROSTER.world_ids) and min(survival) >= 1, (policy, survival)
+        assert len(survival) == 2 and min(survival) >= 1, (policy, survival)
         served = results[f"serve-{policy}"]
         assert re.fullmatch(reader, served["device"]), (policy, served["device"])
         assert served["off_device"] == [], (policy, served["off_device"])

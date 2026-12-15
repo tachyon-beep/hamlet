@@ -48,8 +48,8 @@ name `00f971ec`.
 | Command streams (effects, actions, affordances) re-derived at each episode boundary | Built | 00f971ec: `effects/streams.py:28-56` (seeded from run seed, world ID and episode sequence; `reset` clears every stream) |
 | Per-batch-episode training telemetry (#120) | Built | `training/telemetry.py:1-12`; `population/vectorized.py:783-871` |
 | Evaluator, live viewer, recording and replay | Partly built | `demo/policy_evaluation.py:1-17`; `demo/inference_worker.py:1-8`; recording criterion `periodic` only (`config/run_config.py:29`); viewer and video 2-D only (README) |
-| Held-out evaluation worlds (q56) | Ruled, not built: evaluation takes the checkpoint's training roster | 00f971ec: `demo/policy_evaluation.py:108-115`; §10 |
-| Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; it reuses the training roster and scores extrinsic return, so it is not held out (q56) or measured (q19) |
+| Held-out evaluation worlds (q56) | Built in 0.2.1 for checkpoints and named baselines | [Evaluation declarations](../config-schemas/evaluation.md), §10 |
+| Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; the published results used training worlds and extrinsic return |
 | Success read from declared terminal outcomes | Partly built | Outcome is recorded (`population/vectorized.py:1932-1943`) but the curriculum clock and curiosity annealing read survival time (`curriculum/completion.py:177`, `exploration/scoped_curiosity.py:996`) |
 | Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
 | Transfer between levels | Partly built | `training/transfer.py`; no command or config drives it (README) |
@@ -355,9 +355,9 @@ of three levels on CPU (three seeds, 500,000 world steps per run) and evaluates 
 against a uniform-random and a wait-only policy, under a frozen protocol
 (`scripts/learning_check/PROTOCOL.md`). `L0_0_minimal` beats both; `L0_5_dual_resource` and
 `L1_full_observability` only tie the wait-only policy, choosing WAIT for 98-99% of actions; the
-Low Energy Delirium contrast is untested, not refuted (README.md:43-56 and :380 at 00f971ec). Its
-evaluation goes through the stock evaluator, so it is scored on the training roster and on
-extrinsic return: it is neither held out (q56, §10) nor read through a declared measure (q19).
+Low Energy Delirium contrast is untested, not refuted (README.md:43-56 and :380 at 00f971ec). Those
+results used extrinsic return on the training roster. They predate held-out evaluation
+(q56, §10) and declared measures (q19).
 
 > **Open question for John:** is the curriculum meant to be static? Today "curriculum" means a
 > completion clock plus the level's `time_limit` and observability settings. If staged progression
@@ -511,12 +511,12 @@ video, 2-D grids only (`recording/video_renderer.py`, README).
 
 ## 10. Evaluation and serving
 
-**Evaluator.** `scripts/evaluate_policy.py` loads one published checkpoint in `inference` mode
-(`demo/policy_evaluation.py:107`) and plays the level's declared evaluation protocol: policy mode
-`greedy_eval` or `mc_dropout`, curiosity initialisation `fresh` or `source_snapshot`, curiosity
-update policy (`config/evaluation_config.py:17-20`). Under S1 each world is an independent sample,
-so it reports per-world survival, end reason and reward by drive term, and summarises across worlds.
-It states that it makes no learning-quality claim (`demo/policy_evaluation.py:1-17,37`).
+**Evaluator.** `scripts/evaluate_policy.py` verifies a published checkpoint in `inference`
+mode. It scores the network (`greedy_eval` or `mc_dropout`) or a declared baseline
+(`uniform_legal` or `constant`). All choices use the same physical action masks and
+[declared protocol](../config-schemas/evaluation.md). Each world contributes its own
+actions, duration, end reason, reward by drive term and any declared measures. A report
+describes one policy. A learning claim requires a comparison.
 
 **Terminal outcomes (q53, #176).** In 0.2.1 the [episode results](../config-schemas/evaluation.md#episode-results)
 name each world's winning terminal and outcome. Curriculum stage info reports the same success
@@ -524,9 +524,14 @@ score alongside the duration history. An episode that reaches the time cap witho
 scores zero in the evaluation and on the TensorBoard success curve. External cuts leave the
 training score unset.
 
-**Remaining comparability gap.** The evaluator takes its worlds from the checkpoint's saved
-roster. Two runs differing only in `run.identity.worlds` can therefore have different sample
-counts and identity-keyed worlds, even with the same `evaluation.yaml`.
+**Held-out worlds (q56, #88).** A single pack-level `evaluation_worlds.world_ids`
+declaration fixes the ordered roster. The compiler checks it against every training level.
+The evaluator verifies the original source geometry before constructing fresh worlds,
+persistent state and episode cursors. Physical draws use the evaluation seed, world ID
+and world episode sequence, starting at 1. Changing a run's training width or training
+history leaves these inputs intact. For a per-world curiosity snapshot the caller names
+one training source per held-out ID. Each evaluation world receives its own copy. The
+live viewer still projects the checkpoint's actual training worlds.
 
 > **John's ruling (11 Dec 2026):** both evaluator fixes land before step B (AGENTS.md §5).
 
@@ -537,14 +542,9 @@ counts and identity-keyed worlds, even with the same `evaluation.yaml`.
 > worlds a run trained on, and no run is scored on worlds it trained on. The training roster
 > stays a run input; whether it may default to `w0..wN-1` from `run.identity.worlds` is a separate,
 > smaller question (§14 Q1).
-> *Not built yet: evaluation is not held out today. At 00f971ec the evaluator rebuilds the
-> checkpoint's training roster and serves its worlds (`demo/policy_evaluation.py:108-115`), and
-> `config/evaluation_config.py` declares no world set. The learning check (§7) is scored the same
-> way.*
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q58):** The training roster may be derived from the world count (`w0..wN-1`), expanded at compile and shown by `inspect`; a value derived visibly from a declared one is not a hidden default.
-> The training roster is derived in 0.2.1 (§2). The evaluator still reuses the training
-> worlds until the separate q56 change.
+> The training roster is derived in 0.2.1 (§2).
 
 **Live viewer.** The unified server runs training in a thread and the viewer in a spawned child
 process, so building the viewer's policy and resetting its worlds never touch the trainer's RNG
@@ -758,8 +758,8 @@ with the agent join key, the evaluator fixes and the learning check (#8). Step B
 the shared network only, with separate networks per agent next (AGENTS.md §5).
 
 *Landed since (00f971ec):* the token hash move landed in #121 and the learning check in #125
-(§7). In 0.2.1 the evaluator reports the winning terminal and its outcome, but still uses the
-training roster (§10). The `item` token's `item_slot` joins to `owner_slot` on its
+(§7). In 0.2.1 the evaluator reports the winning terminal and outcome for every
+held-out world (§10). The `item` token's `item_slot` joins to `owner_slot` on its
 `variable_element` rows, including on the ground. The holder's inventory slot stays
 in the item's `owner_slot` (q53a, [item reference](../config-schemas/items.md#actions)).
 

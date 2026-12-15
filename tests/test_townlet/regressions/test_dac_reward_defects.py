@@ -748,7 +748,7 @@ async def test_served_reward_cancellation_keeps_the_small_contribution(tmp_path:
             assert [step["cumulative_total_reward"] for step in (first, second, update)] == [values[0], values[0], 1.0]
             assert end["total_reward"] == end["extrinsic_reward"] == end["reward_metric_total"] == 1.0
         else:
-            (record,), measurements = _run_episode(server)
+            (record,), measurements = _run_episode(server, None)
             assert measurements is None
             assert record["total_reward"] == record["reward_components"]["extrinsic"] == record["metric_reward"] == 1.0
     finally:

@@ -68,6 +68,7 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, meaning):
     if meaning == "action":
         _change_yaml(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(name="PAUSE"))
         _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["enabled_actions"].update(custom=["PAUSE"]))
+        _change_yaml(pack / "levels" / LEVEL / "evaluation.yaml", lambda d: d["evaluation"]["baselines"]["wait"].update(action="PAUSE"))
     else:
         _change_yaml(pack / "levels" / LEVEL / "drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(value="0.02"))
     target = _occupied_target(tmp_path / "occupied", pack_source=pack)
