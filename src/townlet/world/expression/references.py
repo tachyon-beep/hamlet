@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 __all__ = [
+    "BATCH_ROW_REFERENCE_TYPES",
     "EFFECT_LOCALS",
     "ENGINE_AGENT_ID",
     "ENGINE_TICK",
@@ -37,12 +38,19 @@ __all__ = [
     "IDENTIFIER_START_CHARS",
     "ITEM_ROOT",
     "LEGACY_ROOTS",
+    "REFERENCE_TYPES",
     "RESERVED_NAMES",
     "Reference",
     "ReferenceKind",
     "is_identifier",
     "parse_reference",
 ]
+
+BATCH_ROW_REFERENCE_TYPES = frozenset({"agent_ref", "item_ref"})
+"""References into the batch. A stored row belongs to the writing world or is null."""
+
+REFERENCE_TYPES = BATCH_ROW_REFERENCE_TYPES | {"affordance_ref", "effect_ref"}
+"""All nullable reference types. Each stores -1 for null and an integer row when assigned."""
 
 IDENTIFIER_START_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
 IDENTIFIER_BODY_CHARS = IDENTIFIER_START_CHARS + "0123456789"

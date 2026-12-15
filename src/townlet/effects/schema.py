@@ -76,7 +76,7 @@ class CommandNode:
     else_commands: Sequence[CommandNode] = ()
 
     # for_each command fields
-    collection: str | None = None  # Simple collection type ("nearby_agents", "all_agents")
+    collection: str | None = None  # Simple collection type ("inventory_items", "all_agents")
     collection_expr: str | None = None  # Expression string (for complex expressions)
     collection_ast: Any | None = None  # ✅ Pre-compiled AST
     body: Sequence[CommandNode] = ()  # Body commands

@@ -85,7 +85,18 @@ def test_payload_schemas_never_add_a_second_wrapper_or_offer_compiler_products()
         ("rule", None, {"agent_id": "int"}, {"intensity", "item.freshness"}),
         ("item_hook", "apple", {"item.freshness": "float", "item.condition": "float"}, {"item.durability", "intensity"}),
         ("item_hook", "medkit", {"item.durability": "float"}, {"item.freshness", "intensity"}),
-        ("effect_hook", "wear_and_tear", {"item.condition": "float", "intensity": "float"}, {"item.freshness", "item.durability"}),
+        (
+            "effect_hook",
+            "wear_and_tear",
+            {"item.condition": "float", "intensity": "float", "elapsed_ticks": "float", "duration_remaining": "float"},
+            {"item.freshness", "item.durability"},
+        ),
+        (
+            "effect_duration",
+            "wear_and_tear",
+            {"item.condition": "float", "intensity": "float"},
+            {"item.freshness", "item.durability", "elapsed_ticks", "duration_remaining"},
+        ),
     ],
 )
 def test_expression_symbols_are_reads_for_the_chosen_site(context, owner, expected, excluded):
@@ -100,6 +111,7 @@ def test_expression_symbols_are_reads_for_the_chosen_site(context, owner, expect
         ("global_expression", None, "variables.yaml", "tick", "energy"),
         ("terminal", None, "levels/L0_smoke/terminals.yaml", "energy", "agent_id"),
         ("item_hook", "apple", "items.yaml", "item.freshness", "item.durability"),
+        ("effect_duration", "wear_and_tear", "effects.yaml", "intensity", "duration_remaining"),
     ],
 )
 def test_symbol_completion_matches_actual_expression_acceptance(tmp_path, context, owner, target, valid, invalid):
@@ -123,6 +135,9 @@ def test_symbol_completion_matches_actual_expression_acceptance(tmp_path, contex
                     "expression": symbol,
                 }
             )
+        elif context == "effect_duration":
+            effect = next(effect for effect in document["effects"]["effect_definitions"] if effect["id"] == owner)
+            effect["duration"] = symbol
         elif context == "terminal":
             document["terminals"]["conditions"][0]["when"] = f"{symbol} <= 0.0"
         else:
@@ -149,6 +164,8 @@ def test_symbol_completion_matches_actual_expression_acceptance(tmp_path, contex
         ("item_hook", "absent"),
         ("effect_hook", None),
         ("effect_hook", "absent"),
+        ("effect_duration", None),
+        ("effect_duration", "absent"),
         ("terminal", "apple"),
     ],
 )
@@ -200,6 +217,7 @@ def test_symbol_query_respects_consumer_timing_and_transitive_reads(tmp_path):
     for context, owner in [
         ("item_hook", "apple"),
         ("effect_hook", "wear_and_tear"),
+        ("effect_duration", "wear_and_tear"),
         ("action_write", None),
         ("rule", None),
         ("action_command", None),

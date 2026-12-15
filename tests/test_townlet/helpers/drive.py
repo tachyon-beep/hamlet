@@ -107,11 +107,10 @@ def synthetic_program(
     variables, under a learner discounting by ``gamma``."""
     facts = FunctionFacts(
         item_bounds={},
-        aspatial=False,
+        position_rank=2,
         affordances=frozenset(affordances),
         deployed={level: frozenset(affordances)},
         day_lengths={level: None},
-        widths={},
         bounds=dict(bounds or {}),
     )
     declared_variables = [(name, scope, declared, ()) for name, scope, declared in variables]
@@ -168,5 +167,5 @@ def synthetic_context(
         substrate=substrate,
         day_length=None,
         variable_bounds=bounds,
-        interactions=InteractionSlots(hits, hits.clone(), slots, None),
+        interactions=InteractionSlots(hits, hits.clone(), slots, None, ticks=torch.zeros_like(hits), durations={}),
     )

@@ -52,7 +52,7 @@ name `00f971ec`.
 | Learning check (#8) | Built (#125): L0_0_minimal beats random and wait-only; L0_5_dual_resource and L1_full_observability tie wait-only; the Low Energy Delirium contrast is untested | 00f971ec: `scripts/learning_check/`, README.md:43-56; the published results used training worlds and extrinsic return |
 | Progress from declared measures | Built | Per-world outcomes, time caps and final values feed the [selected progress measure](../config-schemas/measures.md#measure-progress). |
 | Staged curriculum | Target (not built) | `curriculum/factory.py:6-8` builds `StaticCurriculum` only; its stage is always 0 (`curriculum/static.py:12-16`) |
-| Transfer between levels | Partly built | `training/transfer.py`; no command or config drives it (README) |
+| Transfer between levels | Built | [Training command](../../README.md#transfer-a-policy) through `demo/policy_transfer.py` and `training/transfer.py`, before the receiver's first episode. |
 | Several agents per world; several bound brains; brain scoping | Target (not built) | Section 13; `AGENTS.md` |
 | Pareto tracking and evolutionary operators | Target (not built) | Promised by `population/base.py:1-26`; nothing implements them |
 
@@ -272,17 +272,23 @@ A **batch episode** is one reset of all N worlds followed by ticks until every w
    (`demo/runner.py:837-853`, `population/vectorized.py:873`).
 7. **Publish** to the sinks, then checkpoint if the interval is due (`demo/runner.py:2146-2150`).
 
-**Lane outcomes.** A `LaneOutcome` (`training/episode.py:72-110`) carries the batch index, world
-ID and episode sequence, planned horizon, reward totals by component, policy entropy and an
-`EpisodeCompletion`: the reason, the count of live transitions (named `survival_time`), the final
-observation and state, and, for `authored_terminal`, the terminal's ID and declared outcome
-(`success` or `failure`). The reasons are `authored_terminal`, `cap`, `budget`, `shutdown`,
-`checkpoint` and, for an unsuccessful run, `failure` (`training/episode.py:16-21`). `budget`,
-`shutdown` and `checkpoint` are external cuts and no learning statistic reads them.
+**Lane outcomes.** A `LaneOutcome` carries the batch index, world ID, episode sequence,
+planned horizon, reward totals by component, policy entropy and an `EpisodeCompletion`.
+The completion records the reason, live transition count (`survival_time`), final observation
+and state. An `authored_terminal` also carries the terminal ID and declared outcome (`success`
+or `failure`). Reaching the time limit produces `cap`. A `budget` cut or `shutdown` contributes
+no progress sample.
 
-**A stop mid-episode discards the episode.** A shutdown or a failed tick abandons the open batch;
-nothing of it reaches the learner, curriculum or sinks, and resume replays it from the last
-checkpoint (`demo/runner.py:1912-1922`).
+**Interrupted episodes.** A clean stop during a batch or a nonfinite reward discards its
+open episode. On other exceptions, `DemoRunner._report_failed_episode` can publish the
+confirmed prefix. Already completed lanes keep their original ending. For an unfinished
+lane with confirmed steps, the reported `LaneEnding` gives `shutdown` after a keyboard
+interrupt and `failure` after other errors. This report does not advance the completed
+batch count.
+
+**Checkpoints.** Saving a checkpoint preserves the episode boundary. Recording readers,
+curve export and resume checks on committed episodes reject a synthetic `checkpoint`
+ending. Resume can discard an incomplete suffix after the last committed boundary.
 
 `survival_time` counts live transitions for diagnostics. To use that duration
 for progress, select an episode length measure (section 7).
@@ -483,9 +489,10 @@ term's sum and fire rate), Curiosity and policy entropy (`population/vectorized.
 `demo/runner.py:1785-1792`). TensorBoard is the sink; the tag table is in
 `docs/manual/TENSORBOARD_INTEGRATION.md`.
 
-**Metrics database.** A SQLite database per run (`demo/database.py`) holds one row per lane
-outcome, including completion reason, terminal ID and outcome, and the checkpoint frontier used by
-resume.
+**Metrics database.** In the run's SQLite database (`demo/database.py`), the `episodes` table
+records slot zero's completion reason, terminal ID and outcome alongside the batch totals.
+The owned batch in `system_state` records each lane. The database also holds the checkpoint
+frontier used by resume.
 
 **Recording.** Set `run.envelope.recording` to null to turn recording off.
 A [recording block](../config-schemas/run.md#checkpoints-and-recordings) records one lane on episodes
@@ -608,11 +615,7 @@ reasonable acceptance test for the agent arena (§13.1).
   (`vectorized_env.py:681-715`, `environment/manual_physical.py`, 288 lines; still without a `src/`
   caller at 00f971ec, `vectorized_env.py:686`)
 - `VectorizedPopulation.select_greedy_actions`, `update_curriculum_tracker` (`population/vectorized.py:2012,2408`)
-- `DemoRunner.flush_all_agents` (`demo/runner.py:662-669`), so the `checkpoint` completion reason is
-  unreachable in production
 - replay adapters `ReplayBuffer.push`, `PrioritizedReplayBuffer.push` (`prioritized_replay_buffer.py:466`)
-- transfer: `training/transfer.py` and the population's two transfer entry points
-  (`population/vectorized.py:3462,3523`)
 
 **Accepted but inert:** `ExplorationStrategy.update(batch)` and `compute_intrinsic_rewards(obs)` are
 abstract on the base class (`exploration/base.py:52-77`); ICM raises on both (`icm.py:204-208`) and

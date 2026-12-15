@@ -284,7 +284,7 @@ def test_replay_matches_independent_eligible_ledger_and_completes_once(tmp_path:
 
 
 @pytest.mark.parametrize("mode", ["standard", "per", "recurrent"])
-@pytest.mark.parametrize("reason", ["cap", "budget", "checkpoint"])
+@pytest.mark.parametrize("reason", ["cap", "budget"])
 def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_path: Path, mode: str, reason: str) -> None:
     rig = make_lane_population(
         tmp_path / "pack",
@@ -315,6 +315,10 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
             name: value.clone() for name, value in vars(population.runtime_registry).items() if isinstance(value, torch.Tensor)
         },
     }
+    revision = population._checkpoint_revision
+    with pytest.raises(ValueError, match="completion reason"):
+        population.flush_episode(0, reason="checkpoint")
+    assert population._checkpoint_revision == revision
     with pytest.raises(RuntimeError, match="explicit stop reason"):
         population.reset(reservation=rig.reservation, retired_world_ids=())
     current = {
@@ -338,7 +342,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
         assert completion.survival_time == 1
         observation = completion.final_observation.clone()
         meters = completion.final_state.clone()
-        assert population.flush_episode(index, reason="checkpoint") is None
+        assert population.flush_episode(index, reason=reason) is None
         # Mutating a published reading cannot change the physical predecessor or canonical event.
         completion.final_observation.zero_()
         completion.final_state.zero_()
@@ -358,7 +362,7 @@ def test_pending_reset_refuses_before_mutation_and_explicit_cut_closes_once(tmp_
     assert population.episode_step_counts.tolist() == [0, 0]
     assert population.episode_completions == [None, None]
     assert measure_history(rig) == ([1, 1] if reason == "cap" else [])
-    assert population.flush_episode(0, reason="checkpoint") is None
+    assert population.flush_episode(0, reason="budget") is None
 
 
 def test_authored_death_and_the_step_cap_have_distinct_owned_reasons(tmp_path: Path) -> None:

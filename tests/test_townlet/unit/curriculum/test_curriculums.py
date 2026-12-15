@@ -36,7 +36,7 @@ def completion(lane, batch, steps, horizon, entropy, reward, reason="cap"):
         ),
         progress_measure="episode_length",
         progress_better="higher",
-        progress_value=None if reason in ("budget", "shutdown", "checkpoint") else float(steps),
+        progress_value=None if reason in ("budget", "shutdown") else float(steps),
         batch_episode=batch,
         planned_horizon=horizon,
         reward_total=reward,
@@ -246,7 +246,7 @@ class TestBoundedCompletionState:
 
 
 class TestExternallyTruncatedOutcomes:
-    @pytest.mark.parametrize("reason", ["shutdown", "budget", "checkpoint"])
+    @pytest.mark.parametrize("reason", ["shutdown", "budget"])
     def test_truncated_outcome_moves_only_the_cursor(self, reason):
         curriculum = fixed(1)
         curriculum.commit_episode_outcomes([completion(0, 1, 375, 500, 0.1, 1.0)])

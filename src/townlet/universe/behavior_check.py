@@ -1,7 +1,9 @@
 """Branch one seeded physical world to compare legal actions, not their observations."""
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, fields, is_dataclass
+from enum import Enum
 from itertools import combinations
 from random import Random
 from struct import pack
@@ -43,6 +45,8 @@ def _bitwise(value: Any) -> Any:
         return (value.dtype, tuple(value.shape), raw.numpy().tobytes())
     if isinstance(value, torch.Generator):
         return _bitwise(value.get_state())
+    if isinstance(value, Enum):
+        return (type(value), value.name)
     if isinstance(value, float):
         return pack("!d", value)
     if isinstance(value, Mapping):
@@ -67,6 +71,7 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
         vfs_random=env.vfs_random_state(),
         revision=env._world_revision,
         item_vfs=env.vfs_registry.item_vfs,
+        item_profiles=env.vfs_registry.item_vfs_index_to_profile,
         terminal=env._terminal_winner,
         reward_components=env._last_reward_components,
         interactions=env._action_executor.completed_slot,
@@ -75,7 +80,14 @@ def _world_state(env: ViewerWorld) -> dict[str, Any]:
         state["history"] = (history._buffers, history._cursor, history._ema, history._commits)
     items = env.item_manager
     if items is not None:
-        state["items"] = (items.worlds, items.live_items, items.inventory.slots, items.next_instance_id, items.world_rngs)
+        state["items"] = (
+            items.worlds,
+            items.live_items,
+            items.inventory.slots,
+            items.inventory.items,
+            items.next_instance_id,
+            items.world_rngs,
+        )
     state["command_streams"] = (env.command_streams.episode_seqs, env.command_streams.world_rngs)
     scheduler = env.delayed_commands.scheduler
     state["delayed_commands"] = (scheduler.current_tick, scheduler.pending)
@@ -277,18 +289,86 @@ def _apply(env: ViewerWorld, action: int, cap: int) -> tuple[torch.Tensor, bool,
     return reward, terminated, truncated, info["terminals_fired"][0]
 
 
-def _replay(make_world: Callable[[], ViewerWorld], prefix: list[tuple[int, bool, bool]], cap: int) -> ViewerWorld:
-    env = make_world()
-    for action, terminated, truncated in prefix:
-        # Replay the same mask read and the same episode boundaries as the trajectory.
-        env.get_action_masks()
-        _, replay_terminated, replay_truncated, _ = _apply(env, action, cap)
-        if (replay_terminated, replay_truncated) != (terminated, truncated):
-            raise ValueError(f"Replay changed the episode boundary at tick {env.global_tick}")
-        if terminated or truncated:
-            env.end_viewer_episode()
-            env.begin_viewer_episode()
-    return env
+def _restore_branch(source: ViewerWorld, target: ViewerWorld) -> None:
+    """Restore one check-only scratch viewer from the stationary replay at this instant.
+
+    Each viewer owns its own locks, callbacks, compiled bindings and storage views.
+    Copy only the evolving physical state. These viewers never serve curiosity or
+    issue training boundaries. Action scratch, potential inputs and computed caches
+    are rebuilt on entry to the next step.
+    """
+    source._require_phase("viewer-active")
+    target._require_phase("viewer-active")
+    target._world_cursors = source._world_cursors.copy()
+    target.vfs_randomness = source.vfs_randomness  # frozen, counter-based
+    target._world_revision = source._world_revision
+    target.global_tick = source.global_tick
+    target.time_of_day = source.time_of_day
+    target.positions.copy_(source.positions)
+    target._velocity.copy_(source._velocity)
+    target.dones.copy_(source.dones)
+    target.step_counts.copy_(source.step_counts)
+    target.intrinsic_weights.copy_(source.intrinsic_weights)
+    target.affordance_positions.copy_(source.affordance_positions)
+    target.affordance_deployed.copy_(source.affordance_deployed)
+    target.interaction_progress.copy_(source.interaction_progress)
+    target.last_interaction_position.copy_(source.last_interaction_position)
+    target.last_interaction_affordance = source.last_interaction_affordance.copy()
+    target._terminal_winner.copy_(source._terminal_winner)
+    target._action_executor.completed_slot.copy_(source._action_executor.completed_slot)
+    target._last_reward_components = {name: value.clone() for name, value in source._last_reward_components.items()}
+    target._last_reward_terms = {name: value.clone() for name, value in source._last_reward_terms.items()}
+
+    # A physical copy includes read-only values. Preserve the arena aliases and
+    # invalidate cached item clamp rows through the versioned profile map.
+    registry = target.vfs_registry
+    for name, tensor in source.vfs_registry._storage.items():
+        registry._storage[name].copy_(tensor)
+    if source.vfs_registry.item_vfs is not None:
+        assert registry.item_vfs is not None
+        registry.item_vfs.copy_(source.vfs_registry.item_vfs)
+    registry.item_vfs_index_to_profile.clear()
+    registry.item_vfs_index_to_profile.update(source.vfs_registry.item_vfs_index_to_profile)
+    if source.vfs_evaluator is not None:
+        assert target.vfs_evaluator is not None
+        target.vfs_evaluator._history = deepcopy(source.vfs_evaluator._history)
+
+    streams = target.command_streams
+    streams.episode_seqs = source.command_streams.episode_seqs
+    streams.world_rngs = {world: rng.clone_state() for world, rng in source.command_streams.world_rngs.items()}
+    scheduler = target.delayed_commands.scheduler
+    scheduler.current_tick = source.delayed_commands.scheduler.current_tick
+    # Delayed commands can hold a live ActiveEffect. Keep the alias across owners
+    # so a scheduled read sees that instance's current elapsed time and intensity.
+    memo: dict[int, Any] = {}
+    scheduler.pending = deepcopy(source.delayed_commands.scheduler.pending, memo)
+    items = source.item_manager
+    if items is not None:
+        replica = target.item_manager
+        assert replica is not None
+        # One copy, so the live index, inventory and held/ground rows still name
+        # the same item instances inside the branch.
+        replica.worlds, replica.live_items, replica.inventory.items = deepcopy((items.worlds, items.live_items, items.inventory.items))
+        replica.inventory.slots.copy_(items.inventory.slots)
+        replica.next_instance_id = items.next_instance_id
+        replica.world_rngs = [rng.clone_state() for rng in items.world_rngs]
+    effects = source.effect_manager
+    if effects is not None:
+        copied = target.effect_manager
+        assert copied is not None
+        copied.global_effects = deepcopy(effects.global_effects, memo)
+        copied.agent_effects = deepcopy(effects.agent_effects, memo)
+        copied.item_effects = deepcopy(effects.item_effects, memo)
+        copied.affordance_effects = deepcopy(effects.affordance_effects, memo)
+        copied.spawn_refusals = effects.spawn_refusals.copy()
+        copied.next_instance_ids = effects.next_instance_ids.copy()
+        copied.current_step = effects.current_step
+
+
+def _verify_replay(expected: dict[str, Any], actual: dict[str, Any], sampled_tick: int) -> None:
+    differences = sorted(key for key in expected.keys() | actual.keys() if expected.get(key) != actual.get(key))
+    if differences:
+        raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: {', '.join(differences)}")
 
 
 @torch.no_grad()
@@ -359,7 +439,10 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
             at_high[name] = at_high[name] and bool((value == bounds[1]).all())
 
     rng = Random(seed)
-    prefix: list[tuple[int, bool, bool]] = []
+    # The independent replay follows the selected actions once. Until it advances
+    # it is the read-only pre-action snapshot for every alternative at this tick.
+    replay = make_world()
+    scratch: ViewerWorld | None = None
     ever_legal: set[int] = set()
     fired = torch.zeros(len(entries), dtype=torch.bool)
     same: set[tuple[int, int]] = set()
@@ -373,6 +456,9 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         last_measures = tuple((name, None) for name in declarations)
     for sampled_tick in range(ticks):
         legal = env.get_action_masks()[0].nonzero().flatten().tolist()
+        replay_legal = replay.get_action_masks()[0].nonzero().flatten().tolist()
+        if replay_legal != legal:
+            raise ValueError(f"Replay changed the legal actions at sampled tick {sampled_tick}")
         if not legal:
             dead_ends.append(CheckDeadEnd(sampled_tick, env.global_tick, None))
             break
@@ -380,30 +466,35 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         ever_legal.update(legal)
         selected = rng.choice(legal)
         predecessor = _world_state(env)
+        _verify_replay(predecessor, _world_state(replay), sampled_tick)
         before = _variable_values(env, sampled)
         observe_values(before)
         successors = {}
+        selected_fired = None
         selected_uncertainty = uncertainty.copy()
         for action in legal:
             if action == selected:
                 branch = env
             else:
-                branch = _replay(make_world, prefix, cap)
-                branch.get_action_masks()
-                replayed = _world_state(branch)
-                differences = sorted(key for key in predecessor.keys() | replayed.keys() if predecessor.get(key) != replayed.get(key))
-                if differences:
-                    raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: {', '.join(differences)}")
+                if scratch is None:
+                    scratch = make_world()
+                branch = scratch
+                _restore_branch(replay, branch)
+                _verify_replay(predecessor, _world_state(branch), sampled_tick)
             preceding_tick = branch.global_tick
             try:
                 reward, terminated, truncated, terminals = _apply(branch, action, cap)
             except NoLegalActionError:
+                if branch is scratch:
+                    scratch = None  # A quarantined viewer cannot be reused.
                 dead_ends.append(CheckDeadEnd(sampled_tick, branch.global_tick, names[action]))
                 # An empty successor mask is detected after terminal evaluation.
                 # Read the committed meters, but never step this branch again.
                 if branch.global_tick == preceding_tick:
                     continue
             else:
+                if action == selected:
+                    selected_fired = _bitwise(terminals)
                 fired |= terminals
                 successors[action] = (_world_state(branch), _bitwise(reward), terminated, truncated)
             after = _variable_values(branch, sampled)
@@ -436,8 +527,15 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
                 different.add(pair)
         if selected not in successors:
             break
-        _, _, terminated, truncated = successors[selected]
-        prefix.append((selected, terminated, truncated))
+        state, reward_bits, terminated, truncated = successors[selected]
+        replay_reward, replay_terminated, replay_truncated, replay_fired = _apply(replay, selected, cap)
+        if (replay_terminated, replay_truncated) != (terminated, truncated):
+            raise ValueError(f"Replay changed the episode boundary at sampled tick {sampled_tick}")
+        _verify_replay(state, _world_state(replay), sampled_tick)
+        if _bitwise(replay_fired) != selected_fired:
+            raise ValueError(f"Replay disagrees bitwise at sampled tick {sampled_tick}: terminals_fired")
+        if _bitwise(replay_reward) != reward_bits:
+            raise ValueError(f"Replay changed the reward at sampled tick {sampled_tick}")
         uncertainty = selected_uncertainty
         if terminated or truncated:
             if selection is not None:
@@ -448,6 +546,8 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
                 last_measures = tuple((row.name, row.value) for row in measures.readings)
             env.end_viewer_episode()
             env.begin_viewer_episode()
+            replay.end_viewer_episode()
+            replay.begin_viewer_episode()
             for name in thresholds:
                 if variables[name].lifetime != "persistent":
                     uncertainty[name] = 0.0
@@ -480,7 +580,9 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         near_twins=identity.near_twins,
         anonymous_affordances=identity.anonymous_affordances,
         history_only_twins=tuple(
-            HistoryOnlyReport(degradation.members) for degradation in level.binding_degradations if degradation.kind == "history_only"
+            HistoryOnlyReport(degradation.members, has_duration_expression=degradation.has_duration_expression)
+            for degradation in level.binding_degradations
+            if degradation.kind == "history_only"
         ),
         traits=identity.trait_lines,
         degraded=degraded_lines(level.binding_degradations),

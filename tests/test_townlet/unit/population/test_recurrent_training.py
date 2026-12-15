@@ -88,7 +88,7 @@ class TestEpisodeBuffering:
         assert completion.reason == "cap" and completion.survival_time == 3
         assert len(pop.replay_buffer) == 1 and not pop.current_episodes[0]["observations"]
         assert pop.episode_step_counts[0] == 3
-        assert pop.flush_episode(0, reason="checkpoint") is None
+        assert pop.flush_episode(0, reason="cap") is None
 
 
 class TestRecurrentTraining:
@@ -126,7 +126,7 @@ class TestAdaptiveIntrinsicExplorationIntegration:
         completion = population.flush_episode(0, reason="cap")
         assert completion.survival_time == 2
         assert population.runtime_registry.get_survival_time(0) == 2
-        assert population.flush_episode(0, reason="checkpoint") is None
+        assert population.flush_episode(0, reason="cap") is None
         assert measure_history(parent) == []
         outcomes = parent.complete()
         assert measure_history(parent) == [2]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import os
 import signal
 import threading
 import time
@@ -33,13 +34,23 @@ from townlet.demo.database import (
     read_metrics_identity,
 )
 from townlet.demo.effective_telemetry import HPARAMS_SCHEMA_VERSION, effective_training_hparams, encode_effective_telemetry
-from townlet.demo.run_identity import TrainingRun, publish_training_run, stage_training_run, training_event_directory
+from townlet.demo.policy_transfer import PolicyTransfer
+from townlet.demo.run_identity import (
+    TrainingRun,
+    publish_training_run,
+    publish_transfer_report,
+    require_transfer_checkpoint,
+    run_identity_path,
+    stage_training_run,
+    training_event_directory,
+    transfer_report_path,
+)
 from townlet.demo.run_lock import run_writer_lock
 from townlet.determinism import seed_all
 from townlet.device import process_device
 from townlet.environment.reward_ledger import NonFiniteRewardError, derive_composition
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
-from townlet.exploration.curiosity_checkpoint import require_device_profile
+from townlet.exploration.curiosity_checkpoint import initial_receipt_state, require_device_profile
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
 from townlet.measures import WorldEnding, measure_episode, validate_progress
 from townlet.population.runtime_registry import OwnedSinkBatch, OwnedSinkLane, TrainingStatus
@@ -272,6 +283,7 @@ class DemoRunner:
         *,
         level_name: str | None = None,
         rewind_to_sequence: int | None = None,
+        transfer: PolicyTransfer | None = None,
         max_environment_steps: int | None = None,
     ):
         """Initialize demo runner.
@@ -283,10 +295,13 @@ class DemoRunner:
             checkpoint_dir: Directory for checkpoint files
             max_episodes: Explicit runtime limit; omission uses the selected run's declared episode count.
             rewind_to_sequence: Explicit retained checkpoint to resume from, discarding newer ones.
+            transfer: Install a donor policy before the initial boundary of a new run.
             max_environment_steps: Optional summed-live-agent transition budget.
                 A vector step is taken only when every currently live lane fits.
         """
         # Resolve and validate before allocating runtime files/logger resources.
+        if max_episodes is not None and (type(max_episodes) is not int or max_episodes < 0):
+            raise ValueError("max_episodes must be a non-negative integer or None")
         self.resolved_launch = resolve_launch(Path(config_dir), level_name=level_name)
         self.config_dir = self.resolved_launch.root
         self.level_name = self.resolved_launch.level_name
@@ -304,6 +319,8 @@ class DemoRunner:
         if rewind_to_sequence is not None:
             check_checkpoint_sequence(rewind_to_sequence)
         self.rewind_to_sequence = rewind_to_sequence
+        self.transfer = transfer
+        self._require_fresh_transfer_run()
         if max_environment_steps is not None and (
             not isinstance(max_environment_steps, int) or isinstance(max_environment_steps, bool) or max_environment_steps <= 0
         ):
@@ -393,8 +410,19 @@ class DemoRunner:
         self._recording_output = root
         self._recording_locator = scoped.relative_to(owner)
 
+    def _require_fresh_transfer_run(self) -> None:
+        if self.transfer is not None and (
+            self.rewind_to_sequence is not None
+            or self.db_path.exists()
+            or run_identity_path(self.db_path).exists()
+            or os.path.lexists(transfer_report_path(self.db_path))
+        ):
+            raise ValueError("Policy transfer requires a new training run. Use an unused metrics database and omit --rewind-to-sequence.")
+
     def _stage_checkpoint_namespace(self) -> Path:
         """Select the namespace under the metrics lock without publishing the run."""
+        # Another writer may have created a run between launch and lock acquisition.
+        self._require_fresh_transfer_run()
         self.training_run = stage_training_run(self.db_path, world_roster=self.world_roster)
         namespace = self._checkpoint_namespace
         sink_truncation.require_checkpoint_namespace(self.checkpoint_dir, namespace)
@@ -465,7 +493,7 @@ class DemoRunner:
             "use rewind_to_sequence (or --rewind-to-sequence) to rewind a complete store. To start over, use a new output directory."
         )
 
-    def _truncate_training_outputs(self, *, terminal_status: TrainingStatus | None) -> None:
+    def _truncate_training_outputs(self, *, terminal_status: TrainingStatus | None, transfer_report: str | None) -> None:
         """Reopening a judged boundary changes nothing on a consistent tree.
 
         It still completes an interrupted publication: a linked checkpoint ahead
@@ -511,6 +539,8 @@ class DemoRunner:
         elif self.on_outputs_preflight is not None:
             self.on_outputs_preflight()
 
+        if transfer_report is not None:
+            publish_transfer_report(self.db_path, self.training_run, transfer_report)
         publish_training_run(self.db_path, self.training_run)
         namespace.mkdir(parents=True, exist_ok=True)
         db = DemoDatabase.open_for_training(self.db_path, inspection=inspection)
@@ -665,15 +695,6 @@ class DemoRunner:
         elif not self._closed:
             self._cleanup_after_error(exc_val)
         return False
-
-    def flush_all_agents(self):
-        """Flush unfinished, participating lanes without repeating completed effects."""
-        if not self.population:
-            return
-
-        for agent_idx in range(self.population.num_agents):
-            if int(self.population.episode_step_counts[agent_idx]) > 0 and not bool(self.population.episode_completed[agent_idx]):
-                self.population.flush_episode(agent_idx, reason="checkpoint")
 
     def _complete_training_episode(self) -> None:
         """Commit actual learner effects before granting the next ENV boundary."""
@@ -929,7 +950,9 @@ class DemoRunner:
         components = self._capture_native_component_data(kind=kind)
         initial = None
         if kind == "INITIAL":
-            state = components["population_state"]
+            native = components["population_state"]
+            exploration = native["exploration_state"]
+            state = dict(native, exploration_state=dict(exploration, bank=initial_receipt_state(exploration["bank"])))
             common = dict(
                 semantic_execution_identity=env.semantic_execution_identity,
                 bootstrap_first_batch=self.boundary_release.next_batch_episode,
@@ -1040,9 +1063,12 @@ class DemoRunner:
             latest = self._resume_checkpoint
         else:
             latest = select_latest_checkpoint(self.checkpoint_dir.absolute(), run_id=self.training_run.run_id)
+        require_transfer_checkpoint(self.db_path, run_id=self.training_run.run_id, has_checkpoint=latest is not None)
         if latest is None:
-            logger.info("No checkpoints found, starting from scratch")
+            logger.info("No checkpoints found, starting a new training run")
             return None
+        if self.transfer is not None:
+            raise ValueError("Policy transfer requires a new training run and cannot resume a checkpoint.")
 
         logger.info("Loading checkpoint sequence %s from %s", latest.sequence, latest.path)
         observed, checkpoint = load_checkpoint_publication(latest.path, source_run_id=latest.run_id, requested_mode="learned_fresh_episode")
@@ -1628,18 +1654,21 @@ class DemoRunner:
         elif loaded_episode is not None and (loaded_episode >= self.max_episodes or self._restored_budget_exhausted()):
             terminal_status = "completed"
         if terminal_status is not None:
-            self._truncate_training_outputs(terminal_status=terminal_status)
+            self._truncate_training_outputs(terminal_status=terminal_status, transfer_report=None)
             self._terminal_status = terminal_status
             self._last_owned_batch_episode = max(0, self.current_episode - 1)
             return
         recording_cfg = run.envelope.recording
         if recording_cfg is not None:
             self._prepare_recording_binding(recording_cfg)
+        transfer_report = None
         if loaded_episode is None:
             # Receiving checkpoint controllers must remain fresh-bound during
             # restore. Bootstrap only after establishing this is a fresh run.
             self.boundary_release = self.boundary_authority.bootstrap()
             self.env.install_boundary_release(self.boundary_release)
+            if self.transfer is not None:
+                transfer_report = self.transfer.install(self.population)
             self.population.sync_exploration_metrics()
             self._capture_native_boundary()
 
@@ -1658,8 +1687,15 @@ class DemoRunner:
             "observation_schema_hash": level.observation_schema_hash,
         }
         effective_telemetry = encode_effective_telemetry(level, policy, level_name=self.level_name, hparams=self.hparams)
-        self._truncate_training_outputs(terminal_status=None)
+        self._truncate_training_outputs(terminal_status=None, transfer_report=transfer_report)
         self._open_training_outputs()
+        if transfer_report is not None:
+            # An interrupted first episode must resume the installed policy.
+            if self.max_episodes == 0:
+                self._publish_checkpoint(save_reason="final")
+            else:
+                self.save_checkpoint()
+            logger.info("Transfer report: %s", transfer_report)
 
         # Initialize episode recorder if enabled.
         if self._recording_output is not None:
@@ -2259,7 +2295,7 @@ class DemoRunner:
         stopped_at_initial = self.env.world_phase == "bootstrap-ready" and (
             self.should_shutdown or self.environment_step_budget_reached or self.max_episodes == 0
         )
-        retained_initial_is_published = self.current_episode == 0 and self._resume_checkpoint is not None
+        retained_initial_is_published = self.current_episode == 0 and self._committed_checkpoint_sequence is not None
         if (
             self._final_checkpoint_episode != self.current_episode
             and not retained_initial_is_published

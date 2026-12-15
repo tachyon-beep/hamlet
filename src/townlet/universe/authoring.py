@@ -24,6 +24,7 @@ from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     AGENT_EXPRESSION,
     ANY_ITEM,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
     INTERACTION_PIPELINE,
@@ -94,7 +95,7 @@ _CONTEXTS = {
     "reward_term": REWARD_TERM,
     "reward_potential": REWARD_POTENTIAL,
 }
-EXPRESSION_CONTEXTS = (*_CONTEXTS, "item_hook", "effect_hook")
+EXPRESSION_CONTEXTS = (*_CONTEXTS, "item_hook", "effect_hook", "effect_duration")
 
 
 def _read_context(raw: RawConfigsV21, context: str, owner: str | None) -> ReadContext:
@@ -106,12 +107,17 @@ def _read_context(raw: RawConfigsV21, context: str, owner: str | None) -> ReadCo
                         raise CompilationError(CompilationStage.RESOLVE.label, [problem])
                     return INTERACTION_PIPELINE.with_item(ItemBinding.of_profile(item.item_profile))
         raise ValueError(f"An item hook needs the ID of a declared item type, got {owner!r}")
-    if context == "effect_hook":
+    if context in {"effect_hook", "effect_duration"}:
         if raw.effects is not None:
             for effect in raw.effects.effect_definitions:
                 if effect.id == owner:
-                    return EFFECT_PIPELINE.with_item(ANY_ITEM if effect.scope == EffectScope.ITEM else None)
-        raise ValueError(f"An effect hook needs a declared effect ID, got {owner!r}")
+                    binding = None
+                    if effect.scope == EffectScope.ITEM:
+                        binding = ANY_ITEM
+                    if context == "effect_duration":
+                        return EFFECT_DURATION.with_item(binding)
+                    return EFFECT_PIPELINE.with_item(binding)
+        raise ValueError(f"Context {context!r} needs a declared effect ID, got {owner!r}")
     if context not in _CONTEXTS:
         raise ValueError(f"Unknown expression context {context!r}. Choose one of {', '.join(EXPRESSION_CONTEXTS)}.")
     if owner is not None:
@@ -119,7 +125,16 @@ def _read_context(raw: RawConfigsV21, context: str, owner: str | None) -> ReadCo
     return _CONTEXTS[context]
 
 
-_INLINE_CONTEXTS = {"rule", "action_write", "action_command", "affordance_command", "spawn_predicate", "item_hook", "effect_hook"}
+_INLINE_CONTEXTS = {
+    "rule",
+    "action_write",
+    "action_command",
+    "affordance_command",
+    "spawn_predicate",
+    "item_hook",
+    "effect_hook",
+    "effect_duration",
+}
 
 
 def _filter_inline_reads(raw: RawConfigsV21, namespace: Namespace, reads: ReadContext, symbols: dict[str, str]) -> None:
@@ -157,7 +172,7 @@ def _filter_inline_reads(raw: RawConfigsV21, namespace: Namespace, reads: ReadCo
 def expression_symbols(experiment_dir: Path, *, level: str, context: str, owner: str | None) -> dict[str, str]:
     """Map direct read spellings to expression types at the entry of an expression site.
 
-    Use the item type ID for an item hook or the effect ID for an effect hook.
+    Use the item type ID for an item hook or the effect ID for an effect hook or duration.
     The expression being edited need not compile. Early consumers require valid variable profiles.
     Nested locals and reduction arguments have their own lexical contexts.
     """

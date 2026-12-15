@@ -14,10 +14,10 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from townlet.config.errors import DuplicateIdentifierError
-from townlet.vfs.schema import MAX_WRITE_PRIORITY, WritePriority
+from townlet.vfs.schema import MAX_WRITE_PRIORITY, WriteClamp, WritePriority
 
 __all__ = [
     "TransitionRuleConfig",
@@ -80,7 +80,7 @@ class TransitionRuleWriteConfig(BaseModel):
         description="Optional predicate gating this write, combined with the rule-level condition. Pass null for unconditional writes.",
     )
 
-    clamp: tuple[float, float] | None = Field(
+    clamp: WriteClamp | None = Field(
         description="Optional inclusive post-write bounds. Pass null when no clamp applies.",
     )
 
@@ -98,13 +98,6 @@ class TransitionRuleWriteConfig(BaseModel):
         min_length=1,
         description="Diagnostic label, or null to derive rule_id:variable_id.",
     )
-
-    @field_validator("clamp")
-    @classmethod
-    def validate_clamp(cls, value: tuple[float, float] | None) -> tuple[float, float] | None:
-        if value is not None and value[0] > value[1]:
-            raise ValueError("clamp lower bound must be <= upper bound")
-        return value
 
 
 class TransitionRuleConfig(BaseModel):

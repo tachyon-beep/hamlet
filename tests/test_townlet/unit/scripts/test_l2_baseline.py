@@ -9,6 +9,7 @@ import csv
 import importlib.util
 import sqlite3
 from argparse import Namespace
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -182,6 +183,30 @@ class TestEpisodeAccountingCurves:
         assert [row["survival_steps_agent0"] for row in rows] == [str(survival)] * 2
         assert [row["batch_episode_steps"] for row in rows] == [str(batch)] * 2
         assert [row["live_agent_transitions"] for row in rows] == [str(survival + batch)] * 2
+
+    def test_retired_ending_is_refused_on_export_and_committed_resume(self, baseline, tmp_path):
+        from townlet.demo.database import inspect_training_database, read_metrics_identity
+        from townlet.demo.run_identity import read_training_run
+
+        run_dir = tmp_path / "run"
+        _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
+        db = run_dir / "demo.db"
+        with closing(sqlite3.connect(db)) as connection:
+            connection.execute(
+                "UPDATE episodes SET completion_reason=?, terminal_id=NULL, terminal_outcome=NULL WHERE episode_id=1", ("checkpoint",)
+            )
+            connection.commit()
+        original = db.read_bytes()
+        with pytest.raises(ValueError, match="completion reason"):
+            baseline.cmd_curves(Namespace(run_dir=str(run_dir)))
+        assert not (run_dir / "curves.csv").exists()
+        run_id = read_training_run(db).run_id
+        identity = read_metrics_identity(db)
+        with pytest.raises(ValueError, match="completion reason"):
+            inspect_training_database(db, metrics_identity=identity, run_id=run_id, next_episode=2)
+        # Recovery discards the uncommitted suffix, even when it is malformed.
+        assert inspect_training_database(db, metrics_identity=identity, run_id=run_id, next_episode=1).has_tail
+        assert db.read_bytes() == original
 
     @pytest.mark.parametrize("control", ["duplicate", "wrong_survival", "old_columns", "missing_events"])
     def test_incompatible_or_inconsistent_accounting_refuses_without_input_changes(self, baseline, tmp_path, control):

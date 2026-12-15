@@ -68,6 +68,7 @@ def _columns() -> dict[str, torch.Tensor]:
         "n": uniform(-2.0, 2.0, 5),
         "sites": uniform(0.0, 8.0, 3, 2),
         "started": integers(0, 30),
+        "owner": integers(-1, 3),
         "affordance": uniform(0.0, 8.0, 1, 2),
         "completed": integers(-1, 1),
         "interacted": integers(-1, 1),
@@ -96,7 +97,7 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
     def evaluate(columns: dict[str, torch.Tensor]) -> torch.Tensor:
         worlds = columns["f"].shape[0]
         bars = {name: columns[name] for name in ("f", "g", "i", "j", "b")}
-        vfs = {name: columns[name] for name in ("pos", "ipos", "goal", "home", "v3", "n", "sites", "started")}
+        vfs = {name: columns[name] for name in ("pos", "ipos", "goal", "home", "v3", "n", "sites", "started", "owner")}
         history = TemporalHistory({"vfs.f": HISTORY_DEPTH, "vfs.b": HISTORY_DEPTH, "vfs.i": HISTORY_DEPTH}, device)
         oldest = HISTORY_DEPTH - 1
         history.seed({key: columns[f"{key}_{oldest}"] for key in ("f", "i", "b")})
@@ -123,6 +124,8 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
                 columns["interacted"],
                 {"WORK": 0},
                 ActionsTaken(columns["acted"], {"WAIT": 0, "WORK": 1}, columns["acted"] == 0),
+                ticks=columns["i"],
+                durations={"WORK": 4},
             ),
         )
         result = Evaluator(context.frame, context).evaluate(ast)
@@ -176,6 +179,10 @@ FLOAT_CASES = {
     "normalize": "normalize(goal)",
     "distance_to_affordance": 'distance_to_affordance("WORK")',
     "direction_to_affordance": 'direction_to_affordance("WORK")',
+    "distance_draw": 'distance_to_affordance("REST", uniform(-3.0, -1.0))',
+    "distance_unused": 'distance_to_affordance("WORK", sqrt(f))',
+    "direction_fallback": 'direction_to_affordance("REST", ipos)',
+    "direction_unused": 'direction_to_affordance("WORK", one_hot(i, 2))',
 }
 
 OPERATOR_CASES = [

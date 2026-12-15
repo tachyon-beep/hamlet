@@ -7,11 +7,13 @@ from dataclasses import replace
 from typing import Any
 
 from townlet.config.effects_config import EffectScope
+from townlet.effects.catalog import DurationProgram
 from townlet.effects.command_context import LET_TYPES, delay_body_context, let_names, loop_body_context, with_let
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.effects.sites import CommandSite, admits
 from townlet.vfs.namespace import (
     ANY_ITEM,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     ExpressionSource,
     Namespace,
@@ -22,7 +24,7 @@ from townlet.vfs.namespace import (
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.checked import Expr, Origin, check_expr
 from townlet.world.expression.references import ENTITY_NAMES, RESERVED_NAMES
-from townlet.world.expression.type_checker import TypeChecker, TypeCheckError
+from townlet.world.expression.type_checker import TypeCheckError
 
 __all__ = ["CommandCompileError", "CommandCompiler"]
 
@@ -106,25 +108,37 @@ class CommandCompiler:
         return self
 
     def _checked(self, text: str, context: ReadContext, key: str) -> Expr:
+        return self._checked_value(text, context, key, self.namespace)
+
+    def _checked_value(self, text: str, context: ReadContext, key: str, namespace: Namespace) -> Expr:
         if self.checked is not None:
             expr = self.checked[key]
             if expr.context != context:
                 raise AssertionError(f"Expression {key!r} was checked in the wrong context")
             return expr
-        expr = check_expr(text, Origin.synthetic("<command>", key), context, self.namespace)
+        expr = check_expr(text, Origin.synthetic("<command>", key), context, namespace)
         if expr.rows not in {"scalar", "agent"}:
             raise TypeCheckError(f"{context.label} does not admit {expr.rows}-shaped values")
         return expr
 
     def _lower(self, expr: Expr) -> tuple[ASTNode, str]:
-        """Lower checked reads and prove the emitted operand's type if a read was substituted."""
+        """Inline checked profiles without reinterpreting substituted values as authored literals.
+
+        The profile compiler proves each source's type in its own context, and
+        expression_sources preserves any scalar storage conversion. The original
+        expression's type, clock proofs and literal-index checks therefore stand.
+        """
         try:
             ast = inline_expression_reads(expr.ast, self.expressions, consumer="a command pipeline", enclosing_depth=0)
-            if ast is expr.ast:
-                return ast, expr.type
-            return ast, TypeChecker(self.namespace.schema(expr.context)).check(ast)
-        except (SpellingError, TypeCheckError) as exc:
+        except SpellingError as exc:
             raise TypeCheckError(f"Expression {expr.origin.pointer} {exc}") from exc
+        return ast, expr.type
+
+    def compile_duration(self, text: str, origin: str, effect_id: str) -> DurationProgram:
+        """Apply the same variable inlining as the effect's command operands."""
+        expr = self._checked(text, EFFECT_DURATION.with_item(self.context.item), origin)
+        ast, _ = self._lower(expr)
+        return DurationProgram(ast, f"{expr.origin.location} effect {effect_id!r} duration (positive integer ticks)")
 
     def compile_command(self, node: CommandNode) -> CommandNode:
         """Compile and validate command.
@@ -193,7 +207,7 @@ class CommandCompiler:
                 raise TypeCheckError(f"Path '{path}' not found in schema. Available: {list(schema.keys())}")
 
             # Parse and type-check value expression
-            checked_expr = self._checked(node.value_expr, binding, f"{origin}.value")
+            checked_expr = self._checked_value(node.value_expr, binding, f"{origin}.value", self.namespace.for_write(path))
             value_ast, value_type = self._lower(checked_expr)
 
             # Verify type matches target path
@@ -541,7 +555,7 @@ class CommandListChecker:
 
     A ``let`` binds its name for the commands after it in its own list and in the lists nested in
     them (a delayed block excepted: it runs after its list has ended). ``check(key, text,
-    binding)`` proves one operand and returns its type, or None when it is refused (and reported),
+    binding, namespace)`` proves one operand against its registry target, if any, and returns its type or None when refused,
     with the read paths ``binding`` refused; ``refuse(key, message)`` reports a refused ``let``, and
     explains a refused read of a ``let`` name where it is not bound.
     """
@@ -550,7 +564,7 @@ class CommandListChecker:
         self,
         namespace: Namespace,
         *,
-        check: Callable[[str, str, ReadContext], tuple[str | None, frozenset[str]]],
+        check: Callable[[str, str, ReadContext, Namespace], tuple[str | None, frozenset[str]]],
         refuse: Callable[[str, str], None],
         locate: Callable[[str], str],
         site: CommandSite,
@@ -578,8 +592,11 @@ class CommandListChecker:
         """Check ``node`` and its nested lists; the binding of the command after it."""
         if not admits(self.site, node.type):
             self.refuse(origin, f"{self.site.value} does not admit `{node.type.value}` commands")
+        namespace = self.namespace
+        if node.type == CommandType.MODIFY and node.path is not None:
+            namespace = namespace.for_write(node.path)
         for key, text in self._operands(node, origin):
-            self._operand(key, text, binding, lets)
+            self._operand(key, text, binding, lets, namespace)
         if node.type == CommandType.LET:
             binding = self._let(node, origin, binding, lets, bound)
         for suffix, body, delayed in _nested(node):
@@ -601,9 +618,9 @@ class CommandListChecker:
             self._node(branch, branch_origin, binding, lets, dict(bound))
         return binding
 
-    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str]) -> str | None:
+    def _operand(self, key: str, text: str, binding: ReadContext, lets: Mapping[str, str], namespace: Namespace) -> str | None:
         """Check one operand; its type, or None when it is refused."""
-        value_type, refused = self.check(key, text, binding)
+        value_type, refused = self.check(key, text, binding, namespace)
         for name in sorted((refused & lets.keys()) - let_names(binding)):
             self.refuse(
                 key,
@@ -615,7 +632,7 @@ class CommandListChecker:
     def _let(self, node: CommandNode, origin: str, binding: ReadContext, lets: Mapping[str, str], bound: dict[str, str]) -> ReadContext:
         assert node.path is not None and node.value_expr is not None
         name, key = node.path, f"{origin}.let"
-        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets)
+        value_type = self._operand(f"{origin}.value", node.value_expr, binding, lets, self.namespace)
         if name in bound:
             self.refuse(
                 key,

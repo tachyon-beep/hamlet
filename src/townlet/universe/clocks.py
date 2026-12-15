@@ -62,12 +62,7 @@ def collect_clock_periods(
     errors: CompilationErrorCollector,
 ) -> ClockPeriods:
     """Identify ambient tick sources with the same checks for YAML and artifact loading."""
-    namespace = Namespace(
-        variables=[
-            (var.id, var.scope, var.type, tuple(var.shape or ())) for var in variables.declarations if var.scope != VariableScope.ITEM
-        ],
-        item_profiles={},
-    )
+    namespace = Namespace.of_registry((var for var in variables.declarations if var.scope != VariableScope.ITEM), item_profiles={})
     periods: dict[str, int | None] = {}
     global_locations: dict[str, str] = {}
     invalid_expressions: set[str] = set()

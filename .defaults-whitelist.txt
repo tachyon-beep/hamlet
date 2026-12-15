@@ -40,7 +40,7 @@ src/townlet/effects/executor.py::CommandExecutor::_execute_sample::sample_count:
 src/townlet/effects/executor.py::CommandExecutor::_execute_sample::result:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_run_branch::branch_context:ASG002
 src/townlet/effects/executor.py::CommandExecutor::_execute_delay::scope:ASG002
-src/townlet/effects/executor.py::CommandExecutor::_make_eval_context::device:ASG002
+src/townlet/effects/executor.py::CommandExecutor::_bind_eval_context::device:ASG002
 
 # Optional engine services, root cascade depth, lifecycle context and live
 # mask. Count instances and select the instance and intensity from the
@@ -54,7 +54,6 @@ src/townlet/effects/manager.py::EffectManager::_lifecycle_context:DEF001
 src/townlet/effects/manager.py::EffectManager::tick:DEF001
 src/townlet/effects/manager.py::EffectManager::tick::item_manager:ASG001
 src/townlet/effects/manager.py::EffectManager::_despawn_effect:DEF001
-src/townlet/effects/manager.py::EffectManager::cancel_effect:DEF001
 
 # Empty scheduler queues and context, optional owner and effect identifiers,
 # and the current tick for relative scheduling. Delay itself is required.
@@ -149,8 +148,6 @@ src/townlet/exploration/rnd.py::RNDExploration::compute_intrinsic_rewards:DEF001
 # Custom actions must declare their own writes.
 src/townlet/environment/action_config.py::ActionConfig::::writes:CALL003
 src/townlet/environment/action_executor.py::ActionExecutor::_resolve_interactions:CALL001
-src/townlet/environment/action_labels.py::::get_labels:DEF001
-src/townlet/environment/action_labels.py::::_filter_labels_for_substrate:CALL001
 
 # Optional subsystem handles, device conversion, grouping and lookup of
 # active publishers, level resources, scheduled work and observation slots.

@@ -160,7 +160,7 @@ def run_ten_step_curriculum(tmp_path, monkeypatch, episodes):
     def complete(runner):
         events = runner.population.completed_outcomes
         assert len(events) == 2 and all(e.outcome.survival_time == e.planned_horizon == 10 for e in events)
-        runner.flush_all_agents()
+        assert all(e.outcome.reason == "cap" for e in events)
         native(runner)
         state = runner.curriculum.checkpoint_state()
         # The retained receipts are this batch's alone, however many episodes ran.
