@@ -266,10 +266,16 @@ def lower_transition_schedule(
         affordance_ids,
         phase_graph,
         checked,
+        day_length=level.settings.day_length,
     )
     interaction_progress = compile_vtc_interaction_progress_with_phase_graph(level.affordances.affordances, phase_graph)
     rule_program = lower_vtc_transition_rules(
-        effective_rule_sources(level.rules), targets, phase_graph, checked, scope_key=f"levels/{level_name}/rules"
+        effective_rule_sources(level.rules),
+        targets,
+        phase_graph,
+        checked,
+        scope_key=f"levels/{level_name}/rules",
+        day_length=level.settings.day_length,
     )
     refuse_unknown_acted_actions(
         rule_program, tuple(action.name for action in runtime_action_space.actions), scope_key=f"levels/{level_name}/rules"

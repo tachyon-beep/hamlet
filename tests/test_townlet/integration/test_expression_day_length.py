@@ -134,6 +134,66 @@ def test_read_free_drive_gate_folds_against_its_own_level_clock(tmp_path: Path) 
     assert LONG in str(exc.value)
 
 
+def _add_clock_write(pack: Path, kind: str, initial: object, expr: str, *, action: bool) -> None:
+    variable = ar.var("clock_result", "agent" if action else "global", kind, initial)
+    ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(variable))
+    if action:
+
+        def write(d: dict) -> None:
+            named = {a["name"]: a for a in d["actions"]["custom_actions"]}
+            template = named["SET_FLAG"]["writes"][0]
+            named["WAIT"]["writes"] = [{**template, "variable_id": "clock_result", "expression": expr, "telemetry_label": "clock_write"}]
+
+        ar.edit(pack / "actions.yaml", write)
+    else:
+        ar.edit(pack / "rules.yaml", lambda d: d["rules"]["rules"].append(ar.rule("clock_write", "clock_result", expr)))
+
+
+@pytest.mark.parametrize("action", [True, False])
+def test_read_free_window_is_constant_within_a_level_but_can_vary_between_levels(tmp_path: Path, action: bool) -> None:
+    pack = _clocks(tmp_path)
+    _add_clock_write(pack, "vec2f", [0.0, 0.0], "where(time_in_window(4, 0, 1), 1.0, 2.0)", action=action)
+    compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    for universe in (compiled, CompiledUniverse.from_dict(compiled.to_dict())):
+        for level, value in ((SHORT, 1.0), (LONG, 2.0)):
+            env, step = start_named_action_episode(universe, level=level, worlds=("a", "b", "c"))
+            step("WAIT")
+            assert env.vfs_registry.get("clock_result", reader="engine").tolist() == [[value, value]] * 3
+
+
+@pytest.mark.parametrize("action", [True, False])
+def test_read_free_window_reference_must_be_null_on_each_using_level(tmp_path: Path, action: bool) -> None:
+    pack = _clocks(tmp_path)
+    _add_clock_write(pack, "agent_ref", None, "where(time_in_window(4, 0, 1), -1, 0)", action=action)
+    with pytest.raises(CompilationError, match="assigns the constant 0 to agent_ref"):
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    ar.edit(pack / "levels" / LONG / "level.yaml", lambda d: d["level"].update(day_length=4))
+    compiled = UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+    env, step = start_named_action_episode(CompiledUniverse.from_dict(compiled.to_dict()), level=LONG, worlds=("a", "b"))
+    step("WAIT")
+    assert env.vfs_registry.get("clock_result", reader="engine").tolist() == [-1, -1]
+
+
+def test_current_tick_is_still_a_runtime_read_in_a_window(tmp_path: Path) -> None:
+    pack = _clocks(tmp_path)
+    _add_clock_write(pack, "vec2f", [0.0, 0.0], "where(time_in_window(tick, 0, 1), 1.0, 2.0)", action=False)
+    with pytest.raises(CompilationError, match="reads tick"):
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_clock_period_must_fit_the_tick_dtype(tmp_path: Path, linked: bool) -> None:
+    pack = _clocks(tmp_path)
+    if linked:
+        clock = ar.var("phase", "global", "scalar", 0.0, expression="tick")
+        clock.update(semantic_type="temporal", exposed_to=["agent"], normalization={"kind": "cyclical_sin_cos", "period": 2**63})
+        ar.edit(pack / "variables.yaml", lambda d: d["variables"]["declarations"].append(clock))
+    for level in (SHORT, LONG):
+        ar.edit(pack / "levels" / level / "level.yaml", lambda d: d["level"].update(day_length={"period_of": "phase"} if linked else 2**63))
+    with pytest.raises(CompilationError, match="9223372036854775807|int64"):
+        UniverseCompiler().compile(pack, use_cache=False, write_cache=False)
+
+
 def test_tick_lifetime_window_can_still_expand_into_a_rule(tmp_path: Path) -> None:
     pack = _clocks(tmp_path)
     gate = {**ar.var("moment", "global", "bool", False, expression=OPEN), "lifetime": "tick"}

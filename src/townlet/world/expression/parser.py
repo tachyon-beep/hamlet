@@ -5,6 +5,7 @@ from threading import Lock
 from typing import cast
 
 from pyparsing import (
+    Empty,
     Forward,
     Group,
     Keyword,
@@ -126,7 +127,13 @@ class ExpressionParser:
             # children so dependency discovery, inlining and the artifact codec see each one.
             return FunctionCall(function_name=name, arguments=tuple(arg[-1] for arg in args))
 
-        argument = Group(Optional(identifier + Suppress(":")) + expression_ref)
+        def missing_value(source, location, _tokens):
+            # A colon commits to a named argument. Don't backtrack to the outer
+            # call's opening parenthesis when its value is missing.
+            raise ParseFatalException(source, location, "Expected an expression after ':'")
+
+        named_value = expression_ref | Empty().set_parse_action(missing_value, call_during_try=True)
+        argument = Group((identifier + Suppress(":") + named_value) | expression_ref)
         function_call = (identifier + lparen + Optional(argument + (comma + argument)[...]) + rparen).set_parse_action(make_function_call)
 
         # Path access or variable
@@ -171,7 +178,12 @@ class ExpressionParser:
                 op_type = op_map.get(op_str)
                 if op_type is None:
                     raise ValueError(f"Unknown unary operator: {op_str}")
-                result = UnaryOp(op=op_type, operand=result)
+                # The int64 minimum fits, but its positive magnitude cannot be
+                # materialized as a tensor before applying the unary minus.
+                if op_type is OperatorType.SUB and isinstance(result, Constant) and type(result.value) is int and result.value == 1 << 63:
+                    result = Constant(value=-(1 << 63))
+                else:
+                    result = UnaryOp(op=op_type, operand=result)
             return result
 
         # Binary operator helpers (LEFT-associative)
