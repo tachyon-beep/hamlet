@@ -18,7 +18,12 @@ from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.validation.limits import validate_v21_limits
 from townlet.universe.validation.references import validate_measure_sources
-from townlet.universe.validation.semantics import validate_arena_placement, validate_item_placements, validate_level_actions
+from townlet.universe.validation.semantics import (
+    validate_arena_placement,
+    validate_evaluation_inputs,
+    validate_item_placements,
+    validate_level_actions,
+)
 from townlet.vfs.profiles import CircularDependencyError
 from townlet.vfs.schema import VariableScope
 from townlet.world.expression.checked import Expr
@@ -54,6 +59,7 @@ def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSub
             validate_level_actions(level, substrates[name], raw, location, arena_errors)
         arena_errors.check_and_raise()
         reference_errors = CompilationErrorCollector(stage="Compiled universe references")
+        validate_evaluation_inputs(raw, None, reference_errors)
         validate_measure_sources(raw, None, reference_errors)
         reference_errors.check_and_raise()
         checked = resolve_expressions(raw, None)

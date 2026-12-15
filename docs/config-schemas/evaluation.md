@@ -1,10 +1,18 @@
-# Evaluation declaration
+# Held-out policy evaluation
 
-Every level requires a wrapped `evaluation:` declaration. The compiler refuses
-an evaluation seed equal to `run.identity.seed` and names both declarations.
+The experiment declares one ordered list of evaluation worlds at pack scope.
+Every level also needs an `evaluation` protocol, either shared by the pack or
+replaced in full at the level. The two declarations can share one file as in
+[default_curriculum](../../configs/default_curriculum/evaluation.yaml).
 
 ```yaml
+evaluation_worlds:
+  world_ids: [eval0, eval1]
+
 evaluation:
+  baselines:
+    random: {kind: uniform_legal}
+    wait: {kind: constant, action: WAIT}
   seed: 1042
   epsilon: 0.01
   policy_mode: greedy_eval
@@ -13,25 +21,99 @@ evaluation:
   curiosity_update_policy: reward_statistics_only
 ```
 
-Every field is required. `epsilon` is in [0, 1]. Policy mode is `greedy_eval`
-(inference mode) or `mc_dropout` (dropout active for evaluation). Choose a
-reward metric from `extrinsic`, `intrinsic`, `shaping` or `total`. Curiosity
-starts `fresh` or from a `source_snapshot`. The available update policies are
-`reward_statistics_only`, `read_only` and `local_learning`.
-The episode cap comes from `level.episode.time_limit` unless explicitly
-overridden for evaluation.
+Every field is required. Use `baselines: {}` to offer only the checkpoint.
+Baseline names begin with an ASCII letter or underscore and may also contain digits.
+Each world ID must be a distinct nonempty string without leading or trailing
+whitespace. The compiler refuses an empty list, overlap with **any** level's
+[training roster](run.md) and an evaluation seed equal to that level's
+`run.identity.seed`. Evaluation seeds, including overrides, must be integers
+from 0 through `2**64 - 1`. Check both rosters and the effective baselines with
+`python -m townlet.universe inspect PACK --level LEVEL --format json`.
 
-> **Not held out.** An evaluation runs on the checkpoint's own training roster
-> (`src/townlet/demo/policy_evaluation.py`), so it scores a policy on the worlds it trained
-> on. Ruling q56: each experiment declares one held-out world set, disjoint from training, that
-> scores every run in it. That set is ruled but not built; nothing in this declaration names
-> one.
+## Running a policy
 
-The compiled `evaluation_hash` identifies the declaration and is not a learner
-resume gate. Evaluation reports include the authored evaluation hash and the
-identity of the actual settings used, including overrides. A report's `degraded` lists what the
-evaluated level's brain cannot bind (the `degraded:` lines `compile` prints; `[]` when nothing),
-and `scripts/evaluate_policy.py` repeats each line on stderr.
+Use the same published checkpoint as the reference for each policy. For example,
+set `CHECKPOINT` to a checkpoint file from `L0_0_minimal`, then run these commands
+from the repository root.
+
+```bash
+evaluate=(uv run scripts/evaluate_policy.py --config configs/default_curriculum
+          --level L0_0_minimal --checkpoint "$CHECKPOINT" --episodes 2)
+"${evaluate[@]}" --output trained.json
+"${evaluate[@]}" --baseline random --output random.json
+"${evaluate[@]}" --baseline wait --output wait.json
+```
+
+The CLI can replace an existing report. It refuses checkpoint or digest paths
+and aliases of any publication in the source checkpoint directory.
+
+- Without `--baseline` the evaluator uses the checkpoint network in
+  `greedy_eval` (inference mode) or `mc_dropout` (dropout active), with
+  `epsilon` between 0 and 1. A report's `degraded` lists any bindings the brain
+  cannot supply. The CLI also writes those lines to stderr.
+- `uniform_legal` samples uniformly from the current legal actions in each
+  active world. The draw belongs to that world's ID, episode and decision.
+- `constant` takes one enabled action by canonical name. The compiler checks
+  that name on every level using the protocol. If a dynamic mask blocks it,
+  evaluation stops with the affected worlds and tick. No fallback is chosen.
+
+A baseline bypasses network decisions. It refuses `--epsilon` and
+`--policy-mode`. The checkpoint reference still supplies the verified source
+identity and any requested curiosity snapshot. Every policy uses the same
+observations, masks, reward program, terminal rules and declared measures.
+Choose `extrinsic`, `intrinsic`, `shaping` or `total` for `reward_metric`.
+The CLI accepts `--reward-metric`, `--seed` and `--episode-cap` overrides.
+The cap otherwise comes from `level.episode.time_limit`.
+
+## Pairing and isolation
+
+The evaluator validates the publication against its original training roster,
+then starts fresh worlds at episode sequence 1. Persistent variables start at
+their declared initial values and carry across episodes within this invocation.
+The evaluation seed controls world draws, independently of training seed, width
+and episode history. Match world ID and episode sequence across policies with
+the same evaluation seed, physical declarations and episode cap. A live viewer
+continues to project the checkpoint's actual training worlds.
+
+Curiosity starts `fresh` or from a `source_snapshot`. A snapshot requires the
+training device.
+A shared snapshot copies the shared provider. For a per-world snapshot pass
+one training ID per evaluation world in declaration order, for example
+`--curiosity-source-world-ids w1 w0`. Repeated IDs produce independent copies.
+The update policy is `read_only`, `reward_statistics_only` or `local_learning`.
+Updates stay in the evaluation session. A fresh provider starts at
+`initial_weight`. A snapshot copies the provider's current weight and learned
+state. Evaluation never advances the adaptive annealing window. The report
+records the effective behavior and the selected sources. The Python entry point
+`townlet.demo.policy_evaluation.evaluate_policy` accepts `baseline="random"`
+and the `curiosity_source_world_ids` override. Run concurrent training and
+evaluation in separate processes.
+
+## Report identity
+
+`evaluation_worlds_hash` identifies the ordered experiment roster.
+`evaluation_hash` identifies the authored protocol. Editing these declarations
+leaves checkpoint resume compatibility intact. The report records the
+effective `evaluation_identity`, the overrides, both seeds and the source
+checkpoint digest. `run.world_ids` are the measured worlds and
+`run.training_world_ids` identify the source roster. `run.world_identity`
+binds the evaluation seed and roster to the physical level independently of
+the reward terms. `reward_identity`
+records the drive and the learner settings that affect payout, including
+curiosity and any discount used by potential shaping. It contributes to
+`evaluation_identity`. Changing only the training target transform preserves
+these evaluation identities. The training clock selects progress separately
+from the physical world.
+
+Both `reward_identity` and `evaluation_identity` identify configuration.
+Different learned snapshots can have identical configuration hashes and pay
+different bonuses. To compare bonuses or total rewards under `source_snapshot`,
+also match `policy.checkpoint.sha256` and the source-world mapping.
+
+`policy.baseline`
+names the selected declaration or is null for a checkpoint policy. Baselines
+report null network fields and epsilon. Per-world `action_counts` count only
+live decisions, including the final transition.
 
 ## Episode results
 
@@ -58,16 +140,18 @@ and a null score. On a clean mid-episode shutdown the runner discards the
 open episode for replay, so the previous committed result stays in place.
 
 TensorBoard's `Episode/Success` includes a zero for a cap and skips external
-cuts. The duration fields `survival_rate`, `survival_baseline` and
-`learning_progress` still describe counted episodes. Use `success` to
-distinguish a win from a loss at the same step.
+cuts. In stage information, `measure_name`, `measure_better` and `measure_value`
+describe the selected progress score. `learning_progress` tracks the signed
+change from the previous eligible sample. The measure can distinguish a win
+from a loss at the same step even when the two durations agree.
 
 ## Declared measures
 
 When the selected level has a [measures declaration](measures.md), evaluation
 records its `measures_hash` and `measure_declarations` alongside the evaluation
-settings. Changing a measure moves its own hash independently of the evaluation
-protocol and the policy's checkpoint identity.
+settings. Changing a reporting-only measure changes its hash independently
+of the evaluation protocol and checkpoint identity. A measure selected by
+`level.progress_measure` also affects training and gates resume.
 
 Each `worlds[]` entry includes `measures` keyed by name. The matching
 `episode_measures[]` entry has the same `episode` number and a `measures` mapping

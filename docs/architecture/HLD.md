@@ -150,8 +150,8 @@ than refuses, and a clean result is not a proof (COMPILER.md §7).
 
 Family hashes come from the declaration registry (`universe/families.py`), over resolved values,
 not text. Training resume and serving gate on the registered resume families, the VFS identity,
-the encoder's token contract, the action count and the world roster. `experiment` and
-`evaluation` are recorded, not gates; `config_hash` and `provenance_id` are cache fingerprints
+the encoder's token contract, the action count and the world roster. `experiment`,
+`evaluation_worlds` and `evaluation` are recorded separately. `config_hash` and `provenance_id` are cache fingerprints
 only. Do not count hash fields in a document: read them from `families.py` (COMPILER.md §9).
 
 ### 3.3 Why the contract matters
@@ -224,10 +224,9 @@ command summary cut, token identity v3; UAC.md §9), one artifact per pack in #1
 learning check in #125 (`scripts/learning_check/`; results in README "Learning check"):
 `L0_0_minimal` beats a uniform-random and a wait-only policy, `L0_5_dual_resource` and
 `L1_full_observability` tie the wait-only policy, and the Low Energy Delirium contrast is
-untested. Its evaluation reuses the training roster and scores extrinsic return, so it is neither
-held out (q56) nor scored on a declared measure (q19). In 0.2.1 the
-[evaluator](../config-schemas/evaluation.md#episode-results) reports each world's winning
-terminal and outcome. Held-out evaluation remains pending before step B. In 0.2.1
+untested. These results measured extrinsic return on training worlds. The 0.2.1
+[evaluator](../config-schemas/evaluation.md) reports each held-out world's winning
+terminal and outcome for a checkpoint or named baseline. In 0.2.1
 each blocked region publishes one `structure` token under the declared grid cap
 (q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)). The item token's
 `item_slot` joins to `owner_slot` on its exposed state rows, separately from the
@@ -248,10 +247,10 @@ holder's inventory slot (q53a, [VFS §9.2](VFS.md)).
 - `time_in_window(time, start, end)` reads the active level's `day_length` (q32).
 - The [training roster](../config-schemas/run.md) comes from the declared world count, appears
   in `inspect` and is recorded in the run (q58).
+- One [held-out roster](../config-schemas/evaluation.md) serves every level in an experiment (q56).
 
 **Target, not built.** Several agents per world; several brains with scoping and pairings;
-named groups for cross-agent reductions (q27); held-out evaluation world sets (q56; evaluation
-today takes the checkpoint's training roster, `demo/policy_evaluation.py:109-114`, 00f971ec);
+named groups for cross-agent reductions (q27);
 experiment comparison on [declared measures](../config-schemas/measures.md); settings tiers and starters; templates; CAC; the
 brain's filter pipeline (perceive, remember, evaluate, filter, act); model export; evolutionary primitives (an evolution set after per-brain learners, q21; outside
 CAC, q50).

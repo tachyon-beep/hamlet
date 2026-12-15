@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 import numpy as np
 import pytest
 import torch
+import yaml
 
 from tests.test_townlet.helpers.config_builder import drop_lethal_terminals, read_level_documents, write_level_documents
 from tests.test_townlet.regressions.bac.test_pw_backend_factory import ACTION_DIM, OBS_DIM, _policy
@@ -366,3 +367,38 @@ def test_serving_policies_cover_every_family_and_scope(family, scope):
         assert codec.same(source, payload)
     # Neither construction nor scoring advances the process-global streams.
     assert _same_streams(_process_streams(), streams)
+
+
+def test_held_out_snapshot_sources_are_explicit_and_do_not_rebind_the_live_viewer(donor, tmp_path):
+    from townlet.demo.policy_evaluation import evaluate_policy
+
+    _, source, _, _, checkpoint, _ = donor
+    pack = shutil.copytree(source, tmp_path / "pack", ignore=shutil.ignore_patterns(".compiled"))
+    ids = ["river", "wood", "field"]
+    (pack / "evaluation.yaml").write_text(yaml.safe_dump({"evaluation_worlds": {"world_ids": ids}}))
+    settings = {"curiosity_initialization": "source_snapshot", "episode_cap": 2}
+    run = dict(config=pack, level=LEVEL, checkpoint=checkpoint, episodes=1)
+    with pytest.raises(ValueError, match="--curiosity-source-world-ids"):
+        evaluate_policy(**run, overrides=settings)
+    for wrong in (["w0", "w1"], ["w0", "w1", "field"]):
+        with pytest.raises(ValueError, match="source world ID"):
+            evaluate_policy(**run, overrides=dict(settings, curiosity_source_world_ids=wrong))
+    live = _server(donor)
+    serving = _load(live)
+    start = live._begin_served_episode()
+    try:
+        assert start["world_ids"] == list(WORLDS)
+        assert start["world_episode_seqs"] == [2, 2]
+        snapshots = {name: serving.snapshot(name) for name in WORLDS}
+        observations = live.population.current_obs.clone()
+        sources = ["w1", "w0", "w1"]
+        for choice in (None, "random"):
+            report = evaluate_policy(**run, overrides=dict(settings, curiosity_source_world_ids=sources), baseline=choice)
+            assert report["curiosity"]["curiosity_source_world_ids"] == sources
+            assert [(row["world_id"], row["world_episode_seq"]) for row in report["worlds"]] == [(name, 1) for name in ids]
+        assert tuple(live.env.world_ids) == WORLDS and live.env.vfs_random_state()["world_episode_seqs"] == [2, 2]
+        assert torch.equal(live.population.current_obs, observations)
+        assert all(codec.same(serving.snapshot(name), snapshots[name]) for name in WORLDS)
+        live._served_decision()
+    finally:
+        live._abandon_served_episode()

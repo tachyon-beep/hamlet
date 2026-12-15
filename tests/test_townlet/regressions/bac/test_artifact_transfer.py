@@ -73,6 +73,7 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, changed_field, mean
     if changed_field == "action":
         _change_yaml(pack / "actions.yaml", lambda d: d["actions"]["custom_actions"][0].update(name="PAUSE"))
         _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["enabled_actions"].update(custom=["PAUSE"]))
+        _change_yaml(pack / "levels" / LEVEL / "evaluation.yaml", lambda d: d["evaluation"]["baselines"]["wait"].update(action="PAUSE"))
     elif changed_field == "transform":
         _change_yaml(
             pack / "levels" / LEVEL / "learner.yaml", lambda d: d["learner"].update(reward_transform=dict(type="clip", min=-1, max=1))

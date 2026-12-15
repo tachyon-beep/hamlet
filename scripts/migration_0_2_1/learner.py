@@ -55,6 +55,8 @@ def _policy(drive: _Block, level: _Block) -> dict[str, Any]:
     if policy["strategy"] == "adaptive_rnd":
         try:
             adaptive = policy["adaptive_config"]
+            if not isinstance(adaptive, dict):
+                raise ValueError("expected a mapping")
             if "target" in adaptive or "measure_window" in adaptive:
                 raise ValueError("mixed adaptive settings")
             fraction = adaptive.pop("min_survival_fraction")

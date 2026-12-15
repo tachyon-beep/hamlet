@@ -310,7 +310,9 @@ def test_declared_worlds_report_their_own_final_filtered_value(pack, capsys):
     assert [(row["world_id"], row["measures"]["dawn_fuel"]) for row in batch["lanes"]] == expected
     assert batch["measures"]["dawn_fuel"] == {"value": -2.5, "samples": 2}
     report = evaluate_policy(config=pack, level=LEVEL, checkpoint=publication(runner).path, episodes=1, overrides={})
-    assert report["run"]["world_ids"] == roster["world_ids"]
+    assert report["run"]["training_world_ids"] == roster["world_ids"]
+    assert report["run"]["world_ids"] == ["eval0", "eval1"]
+    expected = [("eval0", -5.0), ("eval1", 0.0)]
     assert [(row["world_id"], row["measures"]["dawn_fuel"]) for row in report["worlds"]] == expected
     assert report["episode_measures"][0]["measures"] == batch["measures"]
 

@@ -17,7 +17,7 @@ from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
@@ -489,6 +489,16 @@ FAMILIES: tuple[Family[Any], ...] = (
         SINGLETON,
         Role.GATES_RESUME,
         project_identity=lambda value, _: value.identity,
+        verify_on_export=True,
+    ),
+    Family(
+        "evaluation_worlds",
+        EvaluationWorlds,
+        Scope.PACK,
+        True,
+        SINGLETON,
+        Role.RECORDED,
+        stamp_checkpoint=False,
         verify_on_export=True,
     ),
     Family(

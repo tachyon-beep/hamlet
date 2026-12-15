@@ -189,11 +189,15 @@ def test_shadowed_learner_can_take_only_an_unambiguous_policy(tmp_path, ambiguou
         assert learner["loss"] == {"type": "mse"}
 
 
-def test_missing_legacy_strategy_refuses_with_its_source_path(tmp_path):
+@pytest.mark.parametrize(
+    ("intrinsic", "field"),
+    [({}, "intrinsic.strategy"), ({"strategy": "adaptive_rnd", "adaptive_config": "missing"}, "adaptive_config")],
+)
+def test_incomplete_legacy_policy_refuses_with_its_source_path(tmp_path, intrinsic, field):
     src = _legacy(tmp_path)
     path = src / "levels/C/drive.yaml"
-    path.write_text("drive: {extrinsic: [], shaping: [], intrinsic: {}}\n")
+    path.write_text(yaml.safe_dump({"drive": {"extrinsic": [], "shaping": [], "intrinsic": intrinsic}}))
     dest = tmp_path / "out"
-    with pytest.raises(ValueError, match="drive.yaml.*intrinsic.strategy"):
+    with pytest.raises(ValueError, match=f"drive.yaml.*{field}"):
         migrate(src, dest)
     assert not dest.exists()

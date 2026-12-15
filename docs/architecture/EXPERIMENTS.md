@@ -30,13 +30,13 @@ gaps").
 | "Done" as authored success and failure terminals | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
 | Step cap, budget and shutdown as explicit cut reasons, not terminals | Built | RUNTIME.md §6; `max_steps_per_episode` bootstraps from the stored successor |
 | Reward from drive terms and learner curiosity | Built | [Drive](../config-schemas/drive.md), [learner](../config-schemas/learner.md#curiosity) |
-| Evaluation of one checkpoint under a declared protocol, per drive term | Built, but not held out: it scores the checkpoint's training roster | `demo/policy_evaluation.py:1-16`; `scripts/evaluate_policy.py`; 00f971ec: `demo/policy_evaluation.py:108-115` |
-| A held-out world set per experiment (q56) | Ruled, not built | no world set in `config/evaluation_config.py` at 00f971ec; RUNTIME.md §10 |
+| Evaluation of one checkpoint or named baseline under a declared protocol, per drive term | Built | `demo/policy_evaluation.py`, `scripts/evaluate_policy.py` |
+| A held-out world set per experiment (q56) | Built in 0.2.1 | [Evaluation declarations](../config-schemas/evaluation.md), RUNTIME.md §10 |
 | Learning check (#8): trained policy against random and wait-only | Built (#125) | 00f971ec: `scripts/learning_check/`, README.md:43-56; scored on the training roster and extrinsic return, so not held out (q56) and not a declared measure (q19) |
 | Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
 | Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
 | Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
-| Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` "makes no learning-quality claim; that needs a declared cohort" (`:15-16`) |
+| Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` measures one policy per invocation |
 | Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
 | Starter tier for brain, learner, evaluation and run | Target, not built | REFERENCE_EXPERIMENTS.md §1 ("The honest count") |
 | Changing the experiment during a run (CAC, a sixth pillar, q45) | Target, not built | none in `src/`; `StaticCurriculum` never leaves stage 0 (RUNTIME.md §7); CAC.md |
@@ -158,8 +158,10 @@ runs are possible extensions. None are part of this declaration.
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q16):** Drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.
 
 In 0.2.1 the declaration is an optional user setting with its own recorded identity.
-A level can replace the pack mapping, including with `measures: {}`. An edit does
-not gate checkpoint resume. Compare hashes before combining measurements.
+A level can replace the pack mapping, including with `measures: {}`. Reporting-only
+edits leave checkpoint resume compatible. The measure selected by
+`level.progress_measure` also contributes to `level_hash`. Changing the selection
+or its declaration requires a new run. Compare hashes before combining results.
 
 ## 4. Comparing experiments (target, not built)
 
@@ -171,10 +173,9 @@ not gate checkpoint resume. Compare hashes before combining measurements.
    differ: "same world, different drive" or "same world and drive, different brain".
 2. **A cohort.** Each side is run over a declared set of seeds and worlds, so the comparison is
    between distributions, not between two lucky runs. John's ruling (12 Dec 2026): the evaluation worlds are a held-out set declared once per experiment and shared
-   by every compared run, not inherited from each run's training roster (RUNTIME.md §10). `policy_evaluation.py` already names this
-   as the missing piece ("that needs a declared cohort", `:15-16`). *Not built yet: at 00f971ec
-   evaluation scores the checkpoint's training roster (`demo/policy_evaluation.py:108-115`), so it
-   is not held out; the learning check (#125) is scored the same way.*
+   by every compared run, not inherited from each run's training roster (RUNTIME.md §10).
+   In 0.2.1 `evaluation_worlds.world_ids` fixes that roster. Match the evaluation seed and
+   episode cap as well. The original learning check (#125) used training worlds.
 3. **A report on declared measures.** Each measure per side, with spread and the seeds used, and
    a plain verdict only where the spread allows one.
 
@@ -211,7 +212,9 @@ can see and name.
 
 ### 5.2 Where it stands
 
-Measures use a recorded family with no effect on resume (§3). The broader settings tier mechanism is pending. Every setting is a pack declaration, layered only as pack
+Training and evaluation record all declared measures. Only the one selected for
+progress gates resume (§3). The broader settings tier mechanism is pending.
+Every setting is a pack declaration, layered only as pack
 default versus level replacement. Enforcement is partial (COMPILER.md §11.1): unknown keys are
 refused, required fields have no default, and a source lint counts defaults across the whole
 package (`.defaults-ratchet`, 353 at 07b865072; 324 at 00f971ec). The lint cannot see annotated

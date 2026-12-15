@@ -552,7 +552,7 @@ For UAC this means, as design direction rather than built fact:
 
 These are places where the code assumes a creature in a place with a day, not a variable group.
 Each is a gap against "build any DRL experiment out of primitives". Rows struck through were
-removed by #121 (12 Dec); the note in each says what replaced it.
+removed in #121 or the 0.2.1 integration. Each row records its replacement.
 
 | Assumption | Where | Effect |
 | --- | --- | --- |
@@ -567,7 +567,7 @@ removed by #121 (12 Dec); the note in each says what replaced it.
 | Access actors are only `engine` and `agent` | `vfs/registry.py:1080-1083` | No role-based visibility |
 | ~~Hidden defaults on affordances~~ | `costs` and `costs_per_tick` use `default_factory=dict` (`config/affordances_v2_config.py:96-103`); `opening_hours.schedule` uses `default_factory=list` (line 58); the file is blanket-waived in `.defaults-whitelist.txt:134` | Omitting a cost silently means "no cost", against the no-defaults rule. *Landed since (#121):* the fields are gone. The file is still blanket-waived (`.defaults-whitelist.txt:133`, 00f971ec) |
 | Other hidden defaults behind blanket waivers | `config/actions_config.py` (`writes`, line 43), `config/effects_config.py`, `config/items_config.py` (whitelist lines 133-141) | Same class of problem; counted by `.defaults-ratchet` (`COMPILER.md` §11). Still true at 00f971ec (`.defaults-whitelist.txt:132, 139, 140`; ratchet 324): item, action and rule defaults remain (q18; not built) |
-| Success measured as survival | `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py` | §1.3 |
+| ~~Success measured as survival~~ | [Progress measures](../config-schemas/measures.md#measure-progress) | The clock and adaptive curiosity use the selected measure in 0.2.1 (§1.3). |
 
 > **Open question for John:** Should the affordance and item defaults above be removed before
 > the hash move, so every authored cost and schedule is explicit, or with it?

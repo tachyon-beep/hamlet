@@ -38,9 +38,8 @@ Every capability below carries one of four statuses:
 | **Unmeasured** | The mechanism exists, but the claim about its outcome has never been measured. |
 
 The short version: the world half is broadly shipped, the brain is declarable as a network and
-a learner, and resume and evaluation work (evaluation is not held out yet; see
-[Intent and actual](#intent-and-actual)). The live viewer draws 2-D grids and aspatial worlds
-only, and video export 2-D grids only. Several agents sharing one world, action filters for the
+a learner, and checkpoints support resume and held-out evaluation. The live viewer draws
+2-D grids and aspatial worlds only, and video export 2-D grids only. Several agents sharing one world, action filters for the
 brain and model export are not built.
 
 ### Intent and actual
@@ -52,7 +51,9 @@ on this branch. The capability descriptions below also flag gaps.
 
 | Intent (ruling) | Current behavior |
 | --- | --- |
-| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The evaluator uses the checkpoint's training roster. Held-out evaluation remains open in 0.2.1. |
+| Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The compiler checks [evaluation worlds](docs/config-schemas/evaluation.md) against every level's training roster. The evaluator uses the same IDs for checkpoints and named baselines. |
+| Curiosity annealing and curriculum progress use an authored score (q19) | A [level selects a measure](docs/config-schemas/measures.md#measure-progress) or explicit `null`. Adaptive RND requires a selection. |
+| Curiosity belongs to the learner (q59) | [`learner.intrinsic`](docs/config-schemas/learner.md#curiosity) declares the provider, scope, weights and any adaptive settings. |
 | A training run derives its roster from its world count (q58) | [Run identity](docs/config-schemas/run.md) assigns `w0` through `wN-1` in order. Inspect the compiled roster and check the saved run record. |
 | World aggregates filter the agents in each world (q27) | [Filtered reductions](docs/config-schemas/expressions.md) require `where:` and `empty:`. Today each world has one agent. Named groups come with multiple agents per world. |
 | `time_in_window` uses the level's `day_length` (q32) | The three-argument call requires an active clock. |
@@ -75,9 +76,9 @@ On `L0_5_dual_resource` and `L1_full_observability` the trained policy chooses W
 its actions. Within this budget no agent learned to use the affordances to outlive a policy that
 only waits. Whether more training, a different reward or a different learner gets past that is
 unmeasured. The "Low Energy Delirium" contrast between `L0_0_minimal` and `L0_5_dual_resource`
-is untested (see [Unmeasured](#unmeasured)). The check's evaluation reuses each run's training
-roster and scores extrinsic return, so it is neither held out (q56) nor read from a declared
-measure (q19). The harness is in [`scripts/learning_check/`](scripts/learning_check/) and its protocol is in [`PROTOCOL.md`](scripts/learning_check/PROTOCOL.md).
+is untested (see [Unmeasured](#unmeasured)). These results predate held-out evaluation and
+declared measures. The check measured extrinsic return on each run's training roster.
+See the [harness](scripts/learning_check/) and its [protocol](scripts/learning_check/PROTOCOL.md).
 
 The [concept index](docs/concepts-index.md) maps each mechanic that once had its own name to how it is written now.
 
@@ -190,9 +191,8 @@ uv run python -m townlet.demo.live_inference \
     --config configs/default_curriculum --level L0_0_minimal
 ```
 
-To measure one checkpoint under the level's declared evaluation protocol (in
-`default_curriculum`, a greedy policy on its own seeds), run the evaluator. It writes
-each world's duration, terminal outcome and reward components to JSON.
+To measure one checkpoint on the experiment's held-out worlds, run the evaluator.
+It writes each world's actions, duration, terminal outcome and reward components to JSON.
 
 ```bash
 uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0_0_minimal \
@@ -200,8 +200,11 @@ uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0
     --episodes 2 --output eval.json
 ```
 
-The [evaluation report](docs/config-schemas/evaluation.md#episode-results) counts each time
-cap as zero in the success rate. The evaluator still uses the checkpoint's training roster.
+Replace `--output eval.json` with `--baseline random --output random.json` for uniformly
+sampled legal actions or `--baseline wait --output wait.json` for WAIT. All three
+policies start at episode sequence 1 in `eval0` and `eval1`. The
+[evaluation report](docs/config-schemas/evaluation.md) records both rosters and
+counts each cap as zero in the success rate.
 
 To track a goal separately from reward, add a [`measures` declaration](docs/config-schemas/measures.md).
 For example, the [terminal goal pack](configs/test/terminal_goal) can report the fraction
@@ -226,7 +229,8 @@ configs/default_curriculum/
   affordances.yaml  drive.yaml     learner.yaml       evaluation.yaml terminals.yaml
   presentation.yaml
   levels/<level>/
-    level.yaml        # time limit, enabled actions and affordances, vision, clock
+    level.yaml        # time limit, actions, affordances, vision, clock, progress measure
+    measures.yaml     # declared scores, including episode length in this pack
     run.yaml          # seed, world count, episode horizon, checkpoints, recording
     ...               # any family this level replaces (arena, rules, drive, terminals, ...)
 ```
@@ -382,7 +386,7 @@ The token type schema is the transfer contract: every compilable shipped level, 
 | --- | --- | --- |
 | Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
 | Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device. |
-| Evaluator | Shipped | `scripts/evaluate_policy.py` reports each world's winning terminal, declared outcome and duration. It uses the training roster until held-out evaluation ships (q56). |
+| Evaluator | Shipped | `scripts/evaluate_policy.py` measures a checkpoint or named baseline on the same held-out worlds. Each record includes actions, winning terminal, declared outcome and duration. |
 | Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
 | Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
 | Live viewer | Partial | A Vue app that follows training or a saved run over WebSocket. It draws 2-D grids and aspatial worlds; for 3-D, N-dimensional and continuous worlds it shows no map. |
@@ -422,7 +426,7 @@ resume or a checkpoint server compares the checkpoint format, the selected level
 identity, the drive, the effective brain and learner, the variable layout, the
 observation contract and the hash of every pack and level declaration that defines the world.
 It refuses on any mismatch: changing an arena's `boundary: clamp` to `wrap` stops a run from
-resuming. The evaluation protocol and the run envelope (checkpoint interval, recording, output
+resuming. The held-out roster, evaluation protocol and run envelope (checkpoint interval, recording, output
 folder) do not gate resume.
 
 The same seed gives a bit-identical observation and reward trace on the same device

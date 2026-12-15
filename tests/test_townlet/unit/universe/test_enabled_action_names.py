@@ -66,6 +66,10 @@ def test_empty_custom_list_keeps_substrate_and_item_actions_enabled(tmp_path: Pa
     data = yaml.safe_load(path.read_text())
     data["level"]["enabled_actions"] = {"custom": []}
     path.write_text(yaml.safe_dump(data, sort_keys=False))
+    protocol = path.with_name("evaluation.yaml")
+    view = yaml.safe_load(protocol.read_text())
+    del view["evaluation"]["baselines"]["wait"]
+    protocol.write_text(yaml.safe_dump(view, sort_keys=False))
     actions = UniverseCompiler().compile(pack, use_cache=False).get_level("L0_smoke").runtime_action_space.actions
     assert {a.name for a in actions if not a.enabled} == {"WAIT"}
     assert {"UP", "DOWN", "LEFT", "RIGHT", "INTERACT", "GET", "USE_SLOT_2", "DROP_SLOT_2"} <= {a.name for a in actions if a.enabled}

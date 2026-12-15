@@ -18,7 +18,7 @@ from townlet.config.arena_config import ArenaConfig
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.environment_config import EnvironmentConfig
-from townlet.config.evaluation_config import EvaluationConfig
+from townlet.config.evaluation_config import EvaluationConfig, EvaluationWorlds
 from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
@@ -339,6 +339,7 @@ class CompiledUniverse:
     effect_commands: dict[str, tuple[CommandNode, ...]]
 
     experiment = RequiredConfig("experiment", ExperimentConfig)
+    evaluation_worlds = RequiredConfig("evaluation_worlds", EvaluationWorlds)
     stratum = RequiredConfig("stratum", StratumConfig)
     environment = RequiredConfig("environment", EnvironmentConfig)
     actions = RequiredConfig("actions", ActionsConfig)
@@ -372,6 +373,7 @@ class CompiledUniverse:
     experiment_dir: Path | None = None
     pack_brain_hash = FamilyHash("pack_brain_hash")
     experiment_hash = FamilyHash("experiment_hash")
+    evaluation_worlds_hash = FamilyHash("evaluation_worlds_hash")
     stratum_hash = FamilyHash("stratum_hash")
     environment_hash = FamilyHash("environment_hash")
     actions_hash = FamilyHash("actions_hash")

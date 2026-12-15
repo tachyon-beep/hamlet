@@ -61,6 +61,10 @@ Each level inherits a whole pack learner or supplies a complete replacement.
 | `icm` | `icm_config: {feature_dim, hidden_dim, learning_rate, inverse_weight, forward_weight, predictor_batch_size}` |
 | `count_based` | `count_config: {quantization_width, max_entries}` |
 
+All three fixed weight fields (`base_weight`, `initial_weight` and any
+`min_weight`) must be finite in float32. Explicit zero is allowed. Tiny
+positive settings that would become zero are refused.
+
 The [reward program](drive.md#2-semantics) checks the weight expression
 against each level. It multiplies provider novelty by the three weights on
 step transitions. A winning terminal gets no curiosity bonus.
@@ -103,7 +107,9 @@ Each qualifying sample multiplies the runtime weight by `decay_rate` (strictly
 between 0 and 1), with a floor of `min_weight` in [0, 1] no greater than
 `initial_weight`. The target is in the units of the individual samples.
 The episode cap does not rescale it. A checkpoint carries each provider's
-window and current weight.
+window and current weight. On resume the loader replays the latest completion
+in accepted world order from the saved pre-completion window and weight.
+It verifies the resulting window and weight before training continues.
 
 ### Provider scaling
 
@@ -153,6 +159,12 @@ Exact resume restores them. Only `retain_compatible` keeps the receiver’s
 scale across transfer. `fresh_target` and direct token-weight transfers
 start a new scale. The donor’s statistics stay with the donor.
 
+Head transfer checks the target transform and the reward inputs used by
+the level. These include the discount for potential shaping, the day length
+for clock-dependent expressions and the progress measure for adaptive RND.
+The donor checkpoint must agree with its compiled transform. A change to a
+reporting-only measure leaves the transfer comparison unchanged.
+
 For example, a first batch containing only `−7` gives target rewards of `−7`,
 `−2` and `−1` under the three policies above. Nonlinear clipping can change the
 incentives of a potential-shaped task. Use `none` to preserve the original
@@ -192,5 +204,5 @@ update. Completed recurrent lanes enter replay **after** learning on the
 ending tick, so that tick cannot train on their rows.
 
 The full declaration contributes to `learner_hash`, a resume gate. See [run](run.md)
-for runtime bounds and [evaluation](evaluation.md) for measurement (meant to be held out,
-q56; not built yet: evaluation reuses the training roster).
+for runtime bounds and [evaluation](evaluation.md) for measuring a policy on
+the experiment's held-out worlds.

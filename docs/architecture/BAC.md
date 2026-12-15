@@ -38,7 +38,7 @@ README wins; where either disagrees with `src/townlet/`, the source wins.
 | End-of-horizon zero-update failure verdict | Built | `demo/runner.py:837-853`, `population/vectorized.py:873` |
 | `NonFiniteRewardError` on a non-finite reward or novelty | Built | `environment/reward_ledger.py:9`, `universe/compilers/rewards.py:250, 417` |
 | Batch-episode training telemetry (learner, brain, replay, drive, curiosity) | Built (#120) | `training/telemetry.py`, `QNetwork.telemetry_groups` (`networks.py:365`) |
-| Evaluation and serving | Built; evaluation is not held out (q56: *not built yet*) | `scripts/evaluate_policy.py`, `demo/policy_evaluation.py:107`, `demo/live_inference.py`. At 00f971ec evaluation takes the checkpoint's training roster (`demo/policy_evaluation.py:109-114`) |
+| Evaluation and serving | Built with separate held-out evaluation worlds (q56) | `scripts/evaluate_policy.py`, `demo/policy_evaluation.py`, `demo/live_inference.py` |
 | Curriculum | Static stage with per-world progress based on a named measure | [Progress](../config-schemas/measures.md#measure-progress) |
 | Transfer between levels | Partly built: Python API reachable only from tests | `training/transfer.py:349`; no caller in `src/townlet/demo/` or `scripts/`. *Landed since (#121, #124):* learned identity transfers by declaration key and traits by name (`training/transfer.py:64-67`, 00f971ec); the receiving brain must be the level's own |
 | Token identity stamps (`history_only`, `sums_only`) and binding findings in run records | Built (#121) | `universe/compilers/observation.py:240-292`; checkpoints record `binding_degradations` (`training/checkpoint_utils.py:390-396`, 00f971ec) |
@@ -84,7 +84,7 @@ only; see [declarations](../config-schemas/declarations.md)):
 | `brain` | the network: encoder, memory, head | [brain](../config-schemas/brain.md) |
 | `learner` | algorithm, optimizer and schedule, loss, replay, update cadence, behaviour (epsilon), curiosity, target reward transform | [learner](../config-schemas/learner.md) |
 | `run` | seed, number of worlds, declared episode horizon, output envelope | [run](../config-schemas/run.md) |
-| `evaluation` | measurement: seed, epsilon, policy mode, reward metric, curiosity handling. Ruled held out (q56): *not built yet*, it scores the training roster | [evaluation](../config-schemas/evaluation.md) |
+| `evaluation`, `evaluation_worlds` | Protocol, named baselines and one held-out roster per experiment (q56) | [evaluation](../config-schemas/evaluation.md) |
 
 The level `drive` declares extrinsic and shaping terms. The `level` declaration
 supplies the time limit, enabled affordances and actions, vision, clock and
@@ -263,20 +263,21 @@ never emit a transition.
 - **Evaluation.** Every level declares `evaluation` (seed distinct from the run seed, epsilon,
   `policy_mode: greedy_eval | mc_dropout`, a reward metric, curiosity `fresh` or
   `source_snapshot`, and a curiosity update policy). `scripts/evaluate_policy.py` loads a
-  checkpoint in `inference` mode (`demo/policy_evaluation.py:107`), runs the declared protocol
+  checkpoint in `inference` mode, runs the network or a named baseline under the declared protocol
   and writes a JSON report with per-term reward breakdown. `evaluation_hash` is stamped on
   reports and does not gate resume. In 0.2.1, `policy-evaluation-v9`
   names the winning terminal and outcome for each world, with optional
   [declared measures](../config-schemas/measures.md) per world and batch episode. Capped episodes count as zero
   on the success curve ([episode results](../config-schemas/evaluation.md#episode-results)).
-- **Not held out yet.** Evaluation runs on the checkpoint's own training roster.
-  Ruling q56 calls for each experiment to declare a held-out world set disjoint from training.
+- **Held-out evaluation (q56).** Every level shares the pack's `evaluation_worlds`.
+  Each checkpoint or named baseline in `evaluation.baselines` starts fresh at episode
+  sequence 1. Source checkpoint validation still uses the training roster.
 - **The learning check.** *Landed since (#125):* `scripts/learning_check/` trains each level on
   three seeds and evaluates it against a uniform-random and a wait-only policy (README "Learning
   check"). `L0_0_minimal` beats both; `L0_5_dual_resource` and `L1_full_observability` tie the
   wait-only policy, choosing WAIT for 98-99% of actions; the Low Energy Delirium contrast is
-  untested. It uses this evaluation path, so it scores the training roster on extrinsic return,
-  not held-out worlds (q56) or a declared measure (q19).
+  untested. Those results used extrinsic return on training worlds and predate the
+  held-out evaluation and measure declarations.
 - **Serving.** The live inference server (`demo/live_inference.py`) serves the latest verified
   checkpoint to the viewer under the level's evaluation view, and replays recordings.
 - **Load modes** are explicit: `learned_fresh_episode`, `inference`, `cross_universe_transfer`

@@ -184,4 +184,19 @@ def lower_legality(
                 )
             ],
         )
+    for name, baseline in level.evaluation.baselines.items():
+        if baseline.kind != "constant":
+            continue
+        if not any(action.enabled and action.name == baseline.action for action in runtime_actions.actions):
+            key = f"evaluation:baselines.{name}.action"
+            raise CompilationError(
+                CompilationStage.LEVELS.label,
+                [
+                    CompilationMessage(
+                        code=ErrorCode.EVALUATION_BASELINE_ACTION,
+                        message=f"Baseline {name!r} requires an enabled canonical action on {level.name!r}, got {baseline.action!r}.",
+                        location=locate(source_map, f"levels/{level.name}/{key}", locate(source_map, key)),
+                    )
+                ],
+            )
     return CompiledLegality(tuple(actions.items()), tuple(affordances.items()), tuple(requirements.items()))

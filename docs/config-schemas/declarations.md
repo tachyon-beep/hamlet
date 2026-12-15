@@ -98,7 +98,8 @@ declarations, not required filenames.
 | [`learner`](learner.md) | Level or pack | Yes | Singleton | Resume |
 | `run` | Level | Yes | Singleton | Resume (identity only) |
 | [`measures`](measures.md) | Level or pack | No | Singleton | Recorded in training and evaluation. The selected progress measure gates resume. |
-| `evaluation` | Level or pack | Yes | Singleton | Recorded for evaluation, not resume |
+| [`evaluation_worlds`](evaluation.md) | Pack | Yes | Singleton | Ordered held-out IDs recorded for evaluation |
+| [`evaluation`](evaluation.md) | Level or pack | Yes | Singleton | Evaluation protocol and named baselines |
 | `items_appearance` | Level or pack | No | Singleton | Resume |
 
 Each level supplies its own `level` settings and `run` identity and output destination.

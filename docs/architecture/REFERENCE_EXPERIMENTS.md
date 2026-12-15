@@ -97,7 +97,7 @@ for what ships.
 | Several agents per world | Target (not built): S1 ruling | `docs/remediation/STATUS.md` §3 (deleted in #125; the rule is `CONTRIBUTING.md:120-123` at 00f971ec); `vfs/schema.py:51-53` |
 | Filtered reductions (`*_over`, q27) | Built in 0.2.1 for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
 | Brain scoping and agent/brain pairings | Target (not built) | `universe/families.py:340-349`; `population/vectorized.py:404` |
-| Comparing two experiments | Target (not built; minimal run-against-run ruled in q20) | `demo/policy_evaluation.py:15-16` ("makes no learning-quality claim; that needs a declared cohort") |
+| Comparing two experiments | Target (not built; minimal run-against-run ruled in q20) | `demo/policy_evaluation.py` measures one policy per invocation |
 | A starter tier for brain, learner, evaluation and run | Target (not built) | every field of all four is required with no default |
 
 ---
@@ -325,7 +325,9 @@ learner:
   behaviour: {type: epsilon_greedy, start: 1.0, end: 0.05, decay: 0.995}
 
 # evaluation.yaml
+evaluation_worlds: {world_ids: [eval0, eval1]}
 evaluation:
+  baselines: {random: {kind: uniform_legal}}
   seed: 1042
   epsilon: 0.05
   policy_mode: greedy_eval
@@ -388,7 +390,8 @@ DQN is trained.
 | --- | --- | --- |
 | `brain` | `description`, `encoder.type`, `encoder.hidden`, `encoder.activation`, `encoder.dropout`, `encoder.layer_norm`, `memory.type`, `head.type`, `head.hidden` | `config/brain_config.py:15-20, 116-139` |
 | `learner` | `intrinsic.strategy`, `reward_transform.type`, `algorithm.gamma`, `algorithm.double`, `algorithm.target_sync_updates`; `optimizer.type`, `learning_rate`, `weight_decay`, `schedule`, `adam_beta1`, `adam_beta2`, `adam_eps`; `loss.type`; `replay.type`, `capacity`, `batch_size`, `min_size`; `update.train_frequency`, `max_grad_norm`, `sequence_length`; `behaviour.start`, `end`, `decay` | `config/learner_config.py:12-212` |
-| `evaluation` | `seed`, `epsilon`, `policy_mode`, `reward_metric`, `curiosity_initialization`, `curiosity_update_policy` | `config/evaluation_config.py:10-20` |
+| `evaluation_worlds` | `world_ids` | [Held-out evaluation](../config-schemas/evaluation.md) |
+| `evaluation` | `baselines`, `seed`, `epsilon`, `policy_mode`, `reward_metric`, `curiosity_initialization`, `curiosity_update_policy` | `config/evaluation_config.py` |
 | `run` | `identity.seed`, `identity.worlds`, `envelope.checkpoint_interval`, `envelope.recording`, `envelope.output_subdir` | `config/run_config.py:9-14, 73-78` |
 | `variables` | `lifetime`, `semantic_type`, `readable_by`, `writable_by`, `exposed_to`, `normalization` (four sub-fields), `item_profiles` | `config/variables_config.py:54-81, 282-289` |
 | `bars` | `depletion.move`, `depletion.interact`, `bounds.lethal_min`, `bounds.lethal_max`, `cascades` | `config/bars_v2_config.py:46-101, 160-169`. *Landed since (#121, 00f971ec):* family deleted; none of these exist |
@@ -582,7 +585,7 @@ The sketch selects the `reached` measure. Duration remains a diagnostic.
 | --- | --- | --- | --- |
 | Curriculum clock | `level.progress_measure` | Reaching ten gives 1, a cap gives 0 and a cut has no score. | [Progress](../config-schemas/measures.md#measure-progress) |
 | Adaptive RND if enabled | The same per-world samples | Sustained success can lower curiosity even if each run ends after ten steps. | [Annealing](../config-schemas/learner.md#annealing) |
-| Evaluation on the training roster (q56 still open) | Duration, winning terminal and outcome per world | In 0.2.1 the report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
+| Evaluation on the experiment's held-out worlds (q56) | Duration, winning terminal and outcome per world | In 0.2.1 the report shows whether `reached_ten` fired and how long it took. | [Episode results](../config-schemas/evaluation.md#episode-results) |
 
 ### Verdict
 

@@ -133,6 +133,7 @@ def _print_level_detail(compiled: CompiledUniverse, level_name: str) -> None:
             ("Observation Dim", summary.observation_dim),
             ("Grid Cells", "N/A" if summary.grid_cells is None else summary.grid_cells),
             ("World Roster", ", ".join(level.run.identity.world_roster.world_ids)),
+            ("Baselines", ", ".join(level.evaluation.baselines)),
             ("Agent State", ", ".join(agent_state_roster(level.vfs_variables))),
             ("VFS Hash", level.vfs_hash[:16]),
             ("Action Schema Hash", level.action_schema_hash[:16]),
@@ -278,6 +279,7 @@ def _level_payload(compiled: CompiledUniverse, level_name: str) -> dict:
     return {
         "summary": _metadata_to_dict(compiled.level_summary(level_name)),
         "world_roster": level.run.identity.world_roster.to_dict(),
+        "baselines": level.evaluation.model_dump(mode="json")["baselines"],
         "vfs_hash": level.vfs_hash,
         "action_schema_hash": level.action_schema_hash,
         "observation_schema_hash": level.observation_schema_hash,
@@ -353,6 +355,8 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         payload: dict = {
             "artifact": str(artifact_path),
             "freshness": freshness,
+            "evaluation_worlds": compiled.evaluation_worlds.model_dump(mode="json"),
+            "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
             "metadata": _metadata_to_dict(compiled.metadata),
         }
         if args.level is None:
@@ -364,6 +368,7 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         _print_summary(compiled.metadata)
+        print("Evaluation worlds: " + ", ".join(compiled.evaluation_worlds.world_ids))
         if args.level is None:
             _print_level_table(compiled)
         else:

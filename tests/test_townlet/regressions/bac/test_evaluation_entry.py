@@ -76,12 +76,13 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
     assert (policy["encoder"], policy["memory"], policy["head"]) == (brain.encoder.type, brain.memory.type, brain.head.type)
     assert policy["checkpoint"]["sequence"] == ref.sequence and policy["checkpoint"]["next_episode"] == ref.next_episode
     assert len(policy["checkpoint"]["sha256"]) == 64
-    assert report["run"]["source_run_id"] == ref.run_id and report["run"]["world_ids"] == list(ROSTER.world_ids)
+    assert report["run"]["source_run_id"] == ref.run_id and report["run"]["training_world_ids"] == list(ROSTER.world_ids)
+    assert report["run"]["world_ids"] == ["eval0", "eval1"]
     assert report["seeds"] == {"evaluation": 99, "training": selected.run.identity.seed}
     assert report["episode_cap"] == CAP and report["epsilon"] == 0.0 and report["overrides"] == OVERRIDES
 
     worlds = report["worlds"]
-    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "w0"), (1, "w1"), (2, "w0"), (2, "w1")]
+    assert [(w["episode"], w["world_id"]) for w in worlds] == [(1, "eval0"), (1, "eval1"), (2, "eval0"), (2, "eval1")]
     assert report["summary"]["samples"] == 4
     assert report["summary"]["mean_survival_steps"] == sum(w["survival_steps"] for w in worlds) / 4
     for world in worlds:
@@ -99,7 +100,7 @@ def test_current_evaluator_all_families(tmp_path, monkeypatch, family):
         assert world["metric_reward"] == pytest.approx(world["reward_components"]["extrinsic"])
     # One reset per episode advances each world's own episode cursor once.
     first, second = [w["world_episode_seq"] for w in worlds[:2]], [w["world_episode_seq"] for w in worlds[2:]]
-    assert second == [seq + 1 for seq in first]
+    assert first == [1, 1] and second == [2, 2]
 
     if family == "feedforward":
         # A done bit without an authored winner must never be scored as a failure or a cap.
@@ -213,3 +214,21 @@ def test_report_breaks_reward_down_by_drive_term(tmp_path, monkeypatch):
         assert terms["intrinsic"] == components["intrinsic"]
         parts = sum(terms["extrinsic"].values()) + sum(terms["shaping"].values()) + terms["intrinsic"] + components["composition"]
         assert parts == pytest.approx(world["total_reward"], abs=tolerance)
+
+
+@pytest.mark.parametrize("initialization", ["fresh", "source_snapshot"])
+def test_held_out_width_can_exceed_shared_source_width(tmp_path, monkeypatch, initialization):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    pack, ref = _trained(tmp_path, "feedforward")
+    ids = ["river", "field", "hill", "wood", "oak"]
+    (pack / "evaluation.yaml").write_text(yaml.safe_dump({"evaluation_worlds": {"world_ids": ids}}))
+    overrides = {"episode_cap": 3, "curiosity_initialization": initialization, "curiosity_update_policy": "local_learning"}
+    run = dict(config=pack, level=LEVEL, checkpoint=ref.path, episodes=3, overrides=overrides)
+    report = evaluate_policy(**run, baseline="random")
+    assert report["run"]["world_ids"] == ids
+    assert report["curiosity"]["curiosity_scope"] == "shared"
+    assert report["curiosity"]["curiosity_initialization"] == initialization
+    assert report["curiosity"]["curiosity_effective_update"] == "local_learning"
+    assert report["worlds"] == evaluate_policy(**run, baseline="random")["worlds"]

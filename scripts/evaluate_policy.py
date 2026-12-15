@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Evaluate one published checkpoint under a declared evaluation view (every brain family).
+"""Evaluate a published checkpoint or a named baseline on the experiment's held-out worlds.
 
     evaluate_policy.py --config PATH --level NAME --checkpoint PATH --episodes N
-                       [--episode-cap N] [--seed N] [--epsilon X] [--policy-mode MODE]
-                       [--reward-metric METRIC] [--output PATH]
+                       [--baseline NAME] [--episode-cap N] [--seed N] [--epsilon X] [--policy-mode MODE]
+                       [--reward-metric METRIC] [--curiosity-source-world-ids ID ...] [--output PATH]
 
 Unspecified view fields come from the selected level's declared evaluation protocol;
 named overrides are validated there and recorded in the report. Survival, reward components
-and end reason are reported per world. A measurement, not a learning-quality claim. The
+and end reason are reported per world. Learning quality requires comparison. The
 importable core is ``townlet.demo.policy_evaluation.evaluate_policy``.
 """
 
@@ -17,13 +17,39 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from townlet.demo.policy_evaluation import evaluate_policy  # noqa: E402
+from townlet.universe.errors import CompilationError  # noqa: E402
 
-OVERRIDES = ("episode_cap", "seed", "epsilon", "policy_mode", "reward_metric")
+OVERRIDES = ("episode_cap", "seed", "epsilon", "policy_mode", "reward_metric", "curiosity_source_world_ids")
+
+
+def _publication_member(path: Path) -> bool:
+    return path.match("checkpoint_ep*.pt") or path.match("checkpoint_ep*.pt.sha256")
+
+
+def _write_report(output: Path, checkpoint: Path, text: str) -> None:
+    """Keep checkpoint publications intact, including aliases of other generations."""
+    target = output.resolve()
+    source_dir = checkpoint.resolve().parent
+    if _publication_member(target) or (
+        target.exists() and any(target.samefile(member) for member in source_dir.iterdir() if _publication_member(member))
+    ):
+        raise ValueError(f"--output {output} would overwrite a checkpoint or its digest. Choose a separate report path.")
+    if target.exists() and not target.is_file():
+        raise ValueError(f"--output {output} must be a regular report file")
+
+    # Replacing a directory entry avoids writing through a link swapped in after validation.
+    with TemporaryDirectory(dir=target.parent, prefix=".evaluation-") as directory:
+        staged = Path(directory) / "report.json"
+        staged.write_text(text + "\n", encoding="utf-8")
+        if target.exists():
+            staged.chmod(target.stat().st_mode & 0o777)
+        staged.replace(target)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--level", required=True)
     parser.add_argument("--checkpoint", type=Path, required=True, help="a published checkpoint file")
     parser.add_argument("--episodes", type=int, required=True)
+    parser.add_argument("--baseline", help="name in evaluation.baselines, using the checkpoint as the validated reference")
+    parser.add_argument("--curiosity-source-world-ids", nargs="+", help="one explicit per-world snapshot source per held-out world")
     parser.add_argument("--episode-cap", type=int)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--epsilon", type=float)
@@ -40,14 +68,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, help="write the JSON report here instead of stdout")
     args = parser.parse_args(argv)
     overrides = {name: getattr(args, name) for name in OVERRIDES if getattr(args, name) is not None}
-    report = evaluate_policy(config=args.config, level=args.level, checkpoint=args.checkpoint, episodes=args.episodes, overrides=overrides)
+    try:
+        report = evaluate_policy(
+            config=args.config,
+            level=args.level,
+            checkpoint=args.checkpoint,
+            episodes=args.episodes,
+            overrides=overrides,
+            baseline=args.baseline,
+        )
+    except (CompilationError, ValueError, OSError) as exc:
+        parser.error(str(exc))
     for line in report["degraded"]:
         print(line, file=sys.stderr)
     text = json.dumps(report, indent=2, sort_keys=True)
     if args.output is None:
         print(text)
     else:
-        args.output.write_text(text + "\n")
+        try:
+            _write_report(args.output, args.checkpoint, text)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
     return 0
 
 

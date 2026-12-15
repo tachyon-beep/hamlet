@@ -612,6 +612,6 @@ def test_family_roles_are_pinned():
         "terminals",
         "variables",
     ]
-    assert by_role[Role.RECORDED] == ["evaluation", "experiment", "measures"]
+    assert by_role[Role.RECORDED] == ["evaluation", "evaluation_worlds", "experiment", "measures"]
     assert by_role[Role.GATES_TRANSFER] == []
     assert by_role[Role.NONE] == ["action_labels", "presentation"]
