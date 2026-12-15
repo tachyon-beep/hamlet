@@ -3,10 +3,9 @@
 Each publisher writes only its type's dynamic compact lanes into the per-tick token
 observation allocated by :class:`TokenObservationEncoder`. Immutable slot and catalog
 context stays in the compiled schema and is attached one type at a time at the network
-boundary. The live ``variable_element`` path currently publishes registry-backed
-slots from ``VariableRegistry.scope_arenas``. The item-arena publisher is available,
-but the live encoder does not wire it until the compiler emits item-profile slots and
-a pack declares them.
+boundary. The live ``variable_element`` path reads registry, affordance and item
+state. Each spatial entity and its state rows share one visibility mask per
+observation.
 
 Implementation constraints carried verbatim (spec §6):
 
@@ -29,7 +28,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field, replace
 from typing import Protocol
 
 import torch
@@ -345,6 +344,14 @@ class EffectSlotBatch:
     encoded_duration: torch.Tensor | None = None  # [N, K] required for catalogs with a duration expression
 
 
+@dataclass(slots=True)
+class _PublicationMasks:
+    """Read-only tensor results shared by publishers on the same substrate."""
+
+    items: dict[int, torch.Tensor]
+    affordances: dict[tuple[int, int, int], torch.Tensor]
+
+
 @dataclass(frozen=True)
 class TokenPublishContext:
     """Per-tick inputs the publishers read. Every field is optional so each publisher
@@ -353,7 +360,7 @@ class TokenPublishContext:
 
     positions: torch.Tensor | None = None  # [N, D] observer positions (substrate dtype)
     velocities: torch.Tensor | None = None  # [N, D] velocity features (bounded, caller's contract)
-    # `[C, D]` in COMPILED SLOT ORDER, precomputed by the caller whenever the affordance
+    # `[N, C, D]` in COMPILED SLOT ORDER, precomputed by the caller whenever the affordance
     # layout changes — never per tick (affordance layouts are
     # static between resets, and the per-tick Python loop + `torch.stack` this replaced
     # was the measured cost). `D == 0` is legal and is the aspatial case (review Minor-8):
@@ -368,6 +375,35 @@ class TokenPublishContext:
     agent_slots: AgentSlotBatch | None = None
     item_slots: ItemSlotBatch | None = None
     effect_slots: EffectSlotBatch | None = None
+
+    # An InitVar keeps dataclasses.replace from carrying masks into a context
+    # with different inputs. Standalone publishers have no shared storage.
+    _publication: InitVar[_PublicationMasks | None] = None
+    _masks: _PublicationMasks | None = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self, _publication: _PublicationMasks | None) -> None:
+        object.__setattr__(self, "_masks", _publication)
+
+    def for_publication(self) -> TokenPublishContext:
+        """Borrow the input tensors for one encode, even when callers reuse this context."""
+        return replace(self, _publication=_PublicationMasks(items={}, affordances={}))
+
+    def item_visibility(self, substrate: SpatialSubstrate) -> torch.Tensor:
+        assert self.item_slots is not None
+        if self._masks is None:
+            return item_slot_visibility(substrate, self, self.item_slots)
+        key = id(substrate)
+        if key not in self._masks.items:
+            self._masks.items[key] = item_slot_visibility(substrate, self, self.item_slots)
+        return self._masks.items[key]
+
+    def affordance_visibility(self, substrate: SpatialSubstrate, *, num_worlds: int, capacity: int) -> torch.Tensor:
+        if self._masks is None:
+            return affordance_slot_visibility(substrate, self, num_worlds=num_worlds, capacity=capacity)
+        key = (id(substrate), num_worlds, capacity)
+        if key not in self._masks.affordances:
+            self._masks.affordances[key] = affordance_slot_visibility(substrate, self, num_worlds=num_worlds, capacity=capacity)
+        return self._masks.affordances[key]
 
 
 class TokenTypePublisher(Protocol):
@@ -511,7 +547,7 @@ class AffordanceTokenPublisher:
         if self._schema.capacity == 0:
             return
         dim = self._substrate.position_dim
-        visible = affordance_slot_visibility(self._substrate, ctx, num_worlds=rows.shape[0], capacity=self._schema.capacity)
+        visible = ctx.affordance_visibility(self._substrate, num_worlds=rows.shape[0], capacity=self._schema.capacity)
         visible = visible.to(device=rows.device)
         if dim > 0:
             assert self._pos0 is not None and self._ego0 is not None
@@ -715,7 +751,7 @@ class ItemTokenPublisher:
         dim = self._substrate.position_dim
         carried = batch.carried.to(dtype=torch.bool)
         # The one per-slot mask shared with the item-state companion rows.
-        visible = item_slot_visibility(self._substrate, ctx, batch)
+        visible = ctx.item_visibility(self._substrate)
         payload = torch.zeros((rows.shape[0], slots.shape[0], rows.shape[2]), dtype=rows.dtype, device=rows.device)
         if dim > 0:
             assert self._pos0 is not None and self._ego0 is not None
@@ -1004,10 +1040,8 @@ class ItemArenaVariableElementPublisher:
     variable's live reading. A dead owner slot, or one occupied by the wrong profile,
     publishes presence 0 with zeroed payload.
 
-    Presence is further gated, PER OBSERVER WORLD, by the same `item_slot_visibility`
-    mask the `item` token publishes under: a state row is present exactly when its
-    owner item token is present. Value and presence are both
-    per world: each world reads its own arena rows (`ItemSlotBatch.vfs_rows`).
+    A matching row uses the same per-world `item_slot_visibility` mask as the
+    `item` token. Each world reads its own arena rows (`ItemSlotBatch.vfs_rows`).
     """
 
     type_name = "variable_element"
@@ -1121,10 +1155,8 @@ class ItemArenaVariableElementPublisher:
             raise ValueError("ItemArenaVariableElementPublisher declared slots but the registry has no item_vfs arena")
         num_worlds = rows.shape[0]
         capacity = self._owner_capacity
-        # Per observer world, scattered from live-batch column order onto compiled owner
-        # slots: which slots hold this world's item, the arena row behind each, and which
-        # slots this world can see (the item token's own mask).
-        live = torch.zeros((num_worlds, capacity), dtype=torch.bool, device=rows.device)
+        # Scatter sparse batch columns onto compiled owner slots. The item token's
+        # mask already excludes inactive items, even under global vision.
         vfs_rows = torch.zeros((num_worlds, capacity), dtype=torch.long, device=rows.device)
         visible = torch.zeros((num_worlds, capacity), dtype=torch.bool, device=rows.device)
         # -1 = no item at this owner slot in this world (never overwritten below, so it
@@ -1138,9 +1170,8 @@ class ItemArenaVariableElementPublisher:
         batch = ctx.item_slots
         if batch is not None and batch.slot_indices.shape[0]:
             owner_slots = batch.slot_indices.to(device=rows.device, dtype=torch.long)
-            live[:, owner_slots] = batch.active.to(device=rows.device, dtype=torch.bool)
             vfs_rows[:, owner_slots] = batch.vfs_rows.to(device=rows.device, dtype=torch.long)
-            visible[:, owner_slots] = item_slot_visibility(self._substrate, ctx, batch).to(device=rows.device)
+            visible[:, owner_slots] = ctx.item_visibility(self._substrate).to(device=rows.device)
             # `item_vfs` is profile-agnostic storage shared by every item profile
             # (docstring above) — the occupying item's OWN registered profile, not
             # mere slot liveness, decides whether this declaration's column holds a
@@ -1155,12 +1186,8 @@ class ItemArenaVariableElementPublisher:
                 occupant_profile_ids[worlds.to(rows.device), owner_slots[columns.to(rows.device)]] = torch.tensor(
                     profile_ids, dtype=torch.long, device=rows.device
                 )
-        mine_live = live.index_select(1, self._owner_slots) & (
-            occupant_profile_ids.index_select(1, self._owner_slots) == self._declared_profile_ids.unsqueeze(0)
-        )  # [N, n] bool
-        # Present for a world iff live there, right profile AND that world sees the owner
-        # item token — the state row and the item row share one mask by construction.
-        present = mine_live & visible.index_select(1, self._owner_slots)  # [N, n] bool
+        profile_matches = occupant_profile_ids.index_select(1, self._owner_slots) == self._declared_profile_ids.unsqueeze(0)
+        present = profile_matches & visible.index_select(1, self._owner_slots)  # [N, n] bool
         source_rows = vfs_rows.index_select(1, self._owner_slots)  # [N, n]
         # Gather COPIES: no view of item_vfs survives this call (spec §6).
         values = item_vfs[source_rows, self._columns.unsqueeze(0)].to(dtype=torch.float32)  # [N, n]
@@ -1267,7 +1294,7 @@ class AffordanceVariableElementPublisher:
         ).to(
             device=rows.device, dtype=torch.float32
         )  # [N, n]
-        visible = affordance_slot_visibility(self._substrate, ctx, num_worlds=num_worlds, capacity=self._affordance_capacity)
+        visible = ctx.affordance_visibility(self._substrate, num_worlds=num_worlds, capacity=self._affordance_capacity)
         present = visible.to(device=rows.device).index_select(1, self._owners.to(rows.device))  # [N, n] bool
         lanes = self._normalizer.apply(values.masked_fill(~present, 0.0))  # [N, n, VALUE_BLOCK_WIDTH]
         slots = self._slots

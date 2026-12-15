@@ -13,12 +13,12 @@ import torch
 from townlet.config.terminals_config import TERMINAL_ID_PATTERN, TerminalOutcome
 from townlet.environment.reward_ledger import require_composition
 
-NativeCompletionReason = Literal["authored_terminal", "cap", "budget", "shutdown", "checkpoint"]
+NativeCompletionReason = Literal["authored_terminal", "cap", "budget", "shutdown"]
 CompletionReason = Literal[NativeCompletionReason, "failure"]
-RunnerCompletionReason = Literal["cap", "budget", "checkpoint"]
+RunnerCompletionReason = Literal["cap", "budget"]
 # Cuts made from outside the episode. They end a lane without saying anything about
 # survival, so no learning statistic (curriculum stage/dwell, annealing history) reads them.
-EXTERNAL_TRUNCATION_REASONS: frozenset[str] = frozenset({"budget", "shutdown", "checkpoint"})
+EXTERNAL_TRUNCATION_REASONS: frozenset[str] = frozenset({"budget", "shutdown"})
 
 
 def require_terminal_ending(reason: object, terminal_id: object, terminal_outcome: object) -> None:

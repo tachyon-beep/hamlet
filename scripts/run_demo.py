@@ -11,13 +11,16 @@ import logging
 import signal
 import sys
 from pathlib import Path
+from typing import get_args
 
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from townlet.config.resolved_launch import resolve_launch
+from townlet.demo.policy_transfer import PolicyTransfer
 from townlet.demo.unified_server import UnifiedServer
 from townlet.demo.viewer_access import FRONTEND_DEV_ORIGINS, LOOPBACK_HOST
+from townlet.training.transfer import ParameterPolicy, StatePolicy
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
@@ -108,7 +111,25 @@ Note:
     )
     parser.add_argument("--debug", action="store_true", help="Enable debug-level logging for troubleshooting")
 
-    return parser.parse_args()
+    transfer = parser.add_argument_group("Policy transfer", "Supply all six options to start a new run with a trusted local policy.")
+    inputs = (
+        transfer.add_argument("--transfer-checkpoint", type=Path, help="Published source checkpoint (.pt) with its SHA-256 sidecar"),
+        transfer.add_argument("--source-db", type=Path, help="Source metrics database with its run declaration"),
+        transfer.add_argument("--source-config", type=Path, help="Source pack or config_snapshot directory"),
+        transfer.add_argument("--source-level", help="Level that produced the checkpoint"),
+        transfer.add_argument("--parameter-policy", choices=get_args(ParameterPolicy), help="Require a full match or allow partial loads"),
+        transfer.add_argument("--state-policy", choices=get_args(StatePolicy), help="Reset or retain compatible receiving learner state"),
+    )
+    args = parser.parse_args()
+    if args.episodes is not None and args.episodes < 0:
+        parser.error("--episodes must be non-negative")
+    missing = [option.option_strings[0] for option in inputs if getattr(args, option.dest) is None]
+    if len(missing) < len(inputs):
+        if missing:
+            parser.error(f"policy transfer also requires {', '.join(missing)}")
+        if args.rewind_to_sequence is not None:
+            parser.error("policy transfer starts a new training run and cannot use --rewind-to-sequence")
+    return args
 
 
 def main():
@@ -160,6 +181,16 @@ def main():
 
     # Create unified server
     try:
+        transfer = None
+        if args.transfer_checkpoint is not None:
+            transfer = PolicyTransfer(
+                checkpoint=args.transfer_checkpoint,
+                source_db=args.source_db,
+                source_config=args.source_config,
+                source_level=args.source_level,
+                parameter_policy=args.parameter_policy,
+                state_policy=args.state_policy,
+            )
         server = UnifiedServer(
             config_dir=str(config_dir),
             total_episodes=total_episodes,
@@ -168,6 +199,7 @@ def main():
             level_name=level_name,
             metrics_db=args.metrics_db,
             rewind_to_sequence=args.rewind_to_sequence,
+            transfer=transfer,
             inference_host=args.inference_host,
             inference_extra_origins=tuple(args.inference_allow_origins),
         )

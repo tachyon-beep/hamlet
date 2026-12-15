@@ -14,7 +14,7 @@ import math
 import signal
 import threading
 from contextlib import closing
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, get_args
 from unittest.mock import patch
@@ -39,7 +39,6 @@ from townlet.recording.receipts import RecordingDrainError
 from townlet.recording.recorder import EpisodeRecorder, RecordingWriter
 from townlet.recording.replay import ReplayManager
 from townlet.training.episode import NativeCompletionReason
-from townlet.training.tensorboard_logger import TensorBoardLogger
 
 WORLDS = ("w0", "w1")
 LIFESPAN = 10
@@ -65,11 +64,10 @@ SCENARIOS: dict[str, tuple[dict[str, Any], list[list[tuple[int, str]]], list[int
 
 
 def test_scenarios_cover_every_native_ending_reason() -> None:
-    # ``checkpoint`` has no producer inside ``DemoRunner.run``; it is reconciled at the sink boundary.
     reached = {reason for _, endings, _, _ in SCENARIOS.values() for lanes in endings for _, reason in lanes}
-    # ``shutdown`` discards its open episode, so no sink ever observes that reason.
-    assert not reached & {"checkpoint", "shutdown"}
-    assert reached | {"checkpoint", "shutdown"} == set(get_args(NativeCompletionReason))
+    # These scenarios cover clean shutdown. Keyboard interrupts publish a prefix in test_runner_interrupted_episode.
+    assert not reached & {"shutdown"}
+    assert reached | {"shutdown"} == set(get_args(NativeCompletionReason))
 
 
 @dataclass
@@ -356,18 +354,3 @@ def test_joint_owned_output_pipeline(tmp_path: Path, scenario: str) -> None:
         corrupt[-1] ^= 0xFF
         artifact_path.write_bytes(bytes(corrupt))
         assert not replay.load_episode(index_rows[0]["episode_id"])
-
-    # The ``checkpoint`` ending reaches the same three real sinks from this run's own ledger.
-    cut = replace(
-        batch, lanes=tuple(replace(lane, completion_reason="checkpoint", terminal_id=None, terminal_outcome=None) for lane in batch.lanes)
-    )
-    with DemoDatabase(tmp_path / "boundary.db") as db, TensorBoardLogger(tmp_path / "boundary-events", segment=0, flush_every=10) as logger:
-        db.insert_owned_batch(cut)
-        logger.log_owned_batch(cut, episode_metrics=None)
-        logger.flush()
-        registry.record_owned_batch(cut, survival_by_agent={lane.agent_id: lane.survival_time for lane in cut.lanes})
-        replayed = EventAccumulator(str(tmp_path / "boundary-events"), size_guidance={"tensors": 0}).Reload()
-        receipt = verify_owned_sink_reconciliation(
-            cut, sql=owned_batch(db, 0), tensorboard=_tensorboard_payload(replayed, 0), registry=registry.get_owned_batch(0)
-        )
-    assert {lane["completion_reason"] for lane in receipt["lanes"]} == {"checkpoint"}

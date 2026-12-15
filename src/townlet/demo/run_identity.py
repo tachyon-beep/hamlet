@@ -25,6 +25,46 @@ def run_identity_path(db_path: Path) -> Path:
     return db_path.with_name(f"{db_path.name}.run.json")
 
 
+def transfer_report_path(db_path: Path) -> Path:
+    """A transfer report follows the metrics run even when its checkpoint store changes."""
+    db_path = db_path.resolve()
+    return db_path.with_name(f"{db_path.name}.transfer.json")
+
+
+def publish_transfer_report(db_path: Path, run: TrainingRun, report: str) -> None:
+    """Record the transfer before publishing a run that must never restart from a seed."""
+    path = transfer_report_path(db_path)
+    record = {"schema": "policy-transfer-v1", "run_id": run.run_id, "report": json.loads(report)}
+    if not _publish_new_file(path, canonical_bytes(record) + b"\n"):
+        raise ValueError(f"Policy transfer report already exists at {path}. Use an unused metrics database.")
+
+
+def require_transfer_checkpoint(db_path: Path, *, run_id: str, has_checkpoint: bool) -> None:
+    """Never admit an interrupted transfer as an ordinary random initialization."""
+    path = transfer_report_path(db_path)
+    if not os.path.lexists(path):
+        return
+    if not has_checkpoint:
+        raise ValueError(
+            f"Policy transfer at {path} has no published receiver checkpoint. "
+            "Restore the receiver checkpoint and digest, or repeat the transfer with a new metrics database."
+        )
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Invalid policy transfer report at {path}")
+    try:
+        record = json.loads(path.read_bytes())
+        if (
+            type(record) is not dict
+            or record.keys() != {"schema", "run_id", "report"}
+            or record["schema"] != "policy-transfer-v1"
+            or record["run_id"] != run_id
+            or type(record["report"]) is not dict
+        ):
+            raise ValueError("Transfer report does not identify the receiver")
+    except (ValueError, OSError) as error:
+        raise ValueError(f"Invalid or mismatched policy transfer report at {path}") from error
+
+
 def training_event_directory(db_path: Path, *, run_id: str) -> Path:
     return run_directory(db_path.resolve().parent / "tensorboard", run_id)
 
@@ -55,16 +95,15 @@ def stage_training_run(db_path: Path, *, world_roster: WorldRosterDeclaration) -
 def publish_training_run(db_path: Path, run: TrainingRun) -> None:
     """Publish the exact staged run while the owner holds both writer locks."""
     if not run_identity_path(db_path).exists() and not db_path.exists():
-        _create_declaration(db_path, run)
+        _publish_new_file(run_identity_path(db_path), run.encode())
     if read_training_run(db_path) != run:
         raise ValueError("training run declaration changed")
 
 
-def _create_declaration(db_path: Path, proposed: TrainingRun) -> bool:
-    path = run_identity_path(db_path)
+def _publish_new_file(path: Path, content: bytes) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}-") as temp:
-        temp.write(proposed.encode())
+        temp.write(content)
         temp.flush()
         os.fsync(temp.fileno())
         try:

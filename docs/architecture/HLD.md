@@ -167,7 +167,8 @@ only. Do not count hash fields in a document: read them from `families.py` (COMP
 2. **Transfer across levels.** The observation is a set of typed tokens with a fixed payload
    width per type and a per-level capacity. `token_type_schema_hash` is the transfer contract and
    is equal across every compilable shipped level; the flat width and `layout_hash` belong to
-   each level (VFS.md §5). Weight transfer exists but is reachable only from tests (BAC.md §2.10).
+   each level (VFS.md §5). The [training command](../../README.md#transfer-a-policy)
+   transfers weights to a compatible new run (BAC.md §2.10).
 3. **Leaving Hamlet.** The same token and action contract is what an outside game must produce to
    run a Hamlet-trained network. There is no export path yet (EXPORT.md).
 

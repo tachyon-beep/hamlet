@@ -143,7 +143,7 @@ measures:
 
 Training takes one reading per world at batch completion. A world that ended
 early retains its last live values. An authored terminal or a cap contributes a
-sample. A budget, checkpoint or shutdown cut contributes none. Training publishes
+sample. A budget or shutdown cut contributes none. Training publishes
 the readings, aggregate and sample count with the committed episode, alongside
 the exact declarations and their hash. Evaluation applies the same rules.
 `check` validates the declaration and samples one seeded trajectory.

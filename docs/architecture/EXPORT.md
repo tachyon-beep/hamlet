@@ -32,7 +32,7 @@ exists for each and what the guide would need.
 | Token identity per level: twin rule and run-record stamps (`history_only`, `sums_only`) | Built (#121) | 00f971ec: `universe/compilers/observation.py:240-292`; stamps recorded in run records and recomputed on load |
 | Learned identity keyed by declaration; traits as shared learned vectors | Built (#121) | 00f971ec: `identity_table_keys` (`universe/dto/token_spec.py:1989-1993`), `agent/networks.py:134-169`; transfer carries table rows by identity key and trait vectors by name (`training/transfer.py:348-356`) |
 | Action vocabulary with a fixed ordering contract (movement, INTERACT, custom, item actions) | Built | STRATA.md §6 |
-| Weight transfer between Hamlet levels | Built, reachable only from tests | `training/transfer.py:349` (`transfer_artifact`); BAC.md §2.10. *Landed since (#124, 00f971ec):* transfer names its level, and the receiving brain must be the level's own (`brain_hash` check, `training/transfer.py:338`; `transfer_artifact` at `:363`) |
+| Weight transfer between Hamlet levels | Built | [Training command](../../README.md#transfer-a-policy) through `training/transfer.py` (`transfer_artifact`). Each level names its own brain (BAC.md §2.10). |
 | Export of a trained network for use outside Hamlet | Not built | no export path in `src/townlet` |
 | A written observation contract (beyond the August design note) | Not built | `docs/design/2026-08-22-token-observation-representation-design.md` is the only prose; `token_spec.py` is 2,229 lines (2,166 at 00f971ec) |
 | The guide | Not written | |
@@ -118,6 +118,9 @@ design intent. Nothing has measured it.
 > train big".
 
 > **John's ruling (12 Dec 2026, CHANGES.md q36):** a command for `transfer_artifact` can wait.
+
+The [training command](../../README.md#transfer-a-policy) now supports transfer within
+Hamlet. Export to another engine remains open.
 
 ## Related
 

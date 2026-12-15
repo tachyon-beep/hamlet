@@ -302,7 +302,7 @@ class Rig:
                     agent_idx=index,
                     terminal=None,
                     terminal_outcome=None,
-                    reason="checkpoint",
+                    reason="budget",
                     survival_time=int(self.env.step_counts[index]),
                     final_observation=self.observation[index],
                     final_state=self.env.vfs_registry.agent_state()[index],

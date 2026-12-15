@@ -243,7 +243,7 @@ def test_owned_sink_refuses_invalid_loaded_run_identity(run_id):
         replace(batch, loaded_model_run_id=run_id)
 
 
-@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "checkpoint"])
+@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget"])
 def test_owned_sink_refuses_synthetic_native_ending(reason):
     with pytest.raises(ValueError, match="Synthetic"):
         _owned_batch(0, [("world", 1, False, reason)], ClockLedger(vector_ticks=1, eligible_transitions=1))
@@ -256,11 +256,16 @@ def test_owned_sink_accepts_synthetic_prefix_ending(reason):
     assert batch.to_payload()["lanes"][0]["completion_reason"] == reason
 
 
+def test_owned_sink_refuses_checkpoint_as_an_ending():
+    with pytest.raises(ValueError, match="completion reason"):
+        _owned_batch(0, [("world", 1, True, "checkpoint")], ClockLedger(vector_ticks=1, eligible_transitions=1))
+
+
 def test_owned_clock_preserves_wide_integer_tensor(tmp_path):
     wide = 2**53 + 1
     batch = _owned_batch(
         0,
-        [("world", 1, True, "checkpoint")],
+        [("world", 1, True, "budget")],
         ClockLedger(vector_ticks=1, eligible_transitions=1, optimizer_updates=wide),
     )
     with TensorBoardLogger(tmp_path, segment=0, flush_every=10) as logger:

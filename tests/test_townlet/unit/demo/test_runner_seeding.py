@@ -91,22 +91,14 @@ def test_checkpoint_carries_the_seed(tmp_path: Path) -> None:
     assert set(checkpoint) == DEMO_CHECKPOINT_KEYS
 
 
-def test_checkpoint_save_requires_initialized_components_before_flushing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_checkpoint_save_requires_native_boundary_before_publication(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path)
-    flushed = False
-
-    def _record_flush() -> None:
-        nonlocal flushed
-        flushed = True
-
-    monkeypatch.setattr(runner, "flush_all_agents", _record_flush)
     try:
         with pytest.raises(RuntimeError, match="No genuine native boundary"):
             runner.save_checkpoint()
     finally:
         runner._cleanup()
 
-    assert flushed is False
     assert not runner.checkpoint_dir.exists()
 
 

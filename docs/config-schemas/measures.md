@@ -68,7 +68,7 @@ last value while other worlds continue. Nothing evaluates the expression twice.
 
 - Set `aggregate.over` to `worlds`. Each completed episode produces one result
   across its eligible worlds. Each world has equal weight regardless of duration.
-- Set `empty` to a finite number or `null`. Budget, checkpoint and shutdown cuts
+- Set `empty` to a finite number or `null`. Budget and shutdown cuts
   contribute `null` per world and leave the denominator unchanged. If all worlds
   were cut in a committed batch, the result is `empty` with zero samples. An
   uncommitted or discarded batch publishes no measure.

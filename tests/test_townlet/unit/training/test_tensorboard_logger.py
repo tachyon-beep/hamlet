@@ -270,7 +270,7 @@ def test_canonical_episode_refuses_bad_later_row_without_partial_publication(tem
         assert logger.episodes_logged == 0
 
 
-@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("reason", ["authored_terminal", "cap", "budget", "shutdown"])
 def test_canonical_episode_forwards_components_and_shared_reason(temp_test_dir, reason):
     data = {**_canonical_agent(), "completion_reason": reason}
     with logger_with_writer(temp_test_dir) as (logger, writer, _):
