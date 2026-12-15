@@ -3,7 +3,7 @@ items:
   item_types:
   - id: apple
     exclusive: true
-    vfs_profile: default_item
+    item_profile: default_item
     description: Restores energy when used
     duration: null
     cooldown: null

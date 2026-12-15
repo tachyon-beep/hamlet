@@ -44,14 +44,17 @@ def run_lane_runner(
     level_dir = config / "levels" / LEVEL_NAME
     training = read_level_documents(level_dir)
     training["learner"]["replay"]["batch_size"] = 128
-    training["run"]["envelope"]["recording"] = {
-        "enabled": recording,
-        "output_dir": "recordings",
-        "max_queue_size": 100,
-        "compression": "lz4",
-        "criteria": {"periodic": {"interval": 1}},
-        "lane": recorded_lane,
-    }
+    training["run"]["envelope"]["recording"] = (
+        {
+            "output_dir": "recordings",
+            "max_queue_size": 100,
+            "compression": "lz4",
+            "criteria": {"periodic": {"interval": 1}},
+            "lane": recorded_lane,
+        }
+        if recording
+        else None
+    )
     if real_dac:
         drive_path = config / "levels" / LEVEL_NAME / "drive.yaml"
         drive = yaml.safe_load(drive_path.read_text())

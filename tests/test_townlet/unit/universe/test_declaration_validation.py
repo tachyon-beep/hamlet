@@ -52,7 +52,6 @@ def test_affordance_scope_variable_refuses_in_a_drive_term(tmp_path):
             type="scalar",
             lifetime="episode",
             expression=None,
-            semantic_type="custom",
             exposed_to=[],
             bounds=None,
             initial_value=1.0,
@@ -124,7 +123,7 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
                 "name": "Tool",
                 "icon": "t",
                 "exclusive": True,
-                "vfs_profile": "tool",
+                "item_profile": "tool",
                 "duration": None,
                 "cooldown": None,
                 "interactions": {"on_pickup": [], "on_use": [], "on_drop": [], "local_commands": [], "inventory_commands": []},
@@ -212,9 +211,8 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
             "initial_value": 0.0,
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "exposed_to": [],
-            **({"profile": profile} if profile is not None else {}),
+            **({"item_profile": profile} if profile is not None else {}),
         }
         for identifier, scope, profile in (
             ("world", "global", None),
@@ -239,7 +237,7 @@ def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path
     origins = []
     for index, declaration in enumerate(raw.variables.declarations, start=1):
         path = tmp_path / "variables" / f"{index}.yml"
-        source_map.record(variable_location_key(declaration.profile, declaration.id), path, 8)
+        source_map.record(variable_location_key(declaration.item_profile, declaration.id), path, 8)
         origins.append(f"{path}:8")
 
     def fail_registration(self, config):

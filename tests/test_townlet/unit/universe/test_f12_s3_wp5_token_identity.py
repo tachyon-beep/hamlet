@@ -495,7 +495,7 @@ def test_exposed_item_variable_without_item_capacity_is_a_located_capacity_refus
             {
                 "id": "freshness",
                 "scope": "item",
-                "profile": "food",
+                "item_profile": "food",
                 "type": "scalar",
                 "lifetime": "episode",
                 "expression": None,

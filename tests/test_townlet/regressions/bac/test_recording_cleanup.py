@@ -29,7 +29,6 @@ def _configure_recording(data):
     data["level"]["episode"]["time_limit"] = 3
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,

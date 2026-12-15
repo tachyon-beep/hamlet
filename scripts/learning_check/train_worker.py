@@ -26,6 +26,7 @@ def main() -> int:
     import torch
 
     from townlet.demo.runner import DemoRunner
+    from townlet.training.load_modes import publications, run_directory
 
     a.out.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
@@ -45,9 +46,10 @@ def main() -> int:
         runner.run()
         episodes_done = runner.current_episode
         worlds = runner.level.run.identity.worlds
+        folder = run_directory(runner.checkpoint_dir, runner.training_run.run_id)
     wall = time.monotonic() - t0
 
-    checkpoints = sorted((a.out / "checkpoints").glob("**/checkpoint_ep*.pt"))
+    checkpoints = [path for _, path in sorted(publications(folder).items())]
     summary = {
         "level": a.level,
         "pack": str(a.pack),

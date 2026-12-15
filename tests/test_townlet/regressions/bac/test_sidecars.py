@@ -14,7 +14,6 @@ from townlet.universe.errors import CompilationError
 
 LEVEL = "L0_0_minimal"
 RECORDING = {
-    "enabled": True,
     "output_dir": "recordings",
     "max_queue_size": 1000,
     "lane": 0,
@@ -122,7 +121,9 @@ def test_unexecuted_recording_criterion_in_a_compiled_pack_refuses_at_its_line(a
 @pytest.mark.parametrize(
     "key,malformed,authored,needle",
     [
-        ("recording", {**RECORDING, "enabled": "not-a-boolean"}, "enabled: not-a-boolean", "recording.enabled"),
+        ("recording", {**RECORDING, "output_dir": "checkpoint_saves.pt"}, "output_dir: checkpoint_saves.pt", "recording.output_dir"),
+        ("recording", {**RECORDING, "enabled": True}, "enabled: true", "recording.enabled"),
+        ("recording", {**RECORDING, "enabled": False}, "enabled: false", "recording.enabled"),
         ("recording", {**RECORDING, "invalid_option": True}, "invalid_option: true", "recording.invalid_option"),
         ("output_subdir", "", "output_subdir: ''", "envelope.output_subdir"),
     ],

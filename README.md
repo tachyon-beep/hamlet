@@ -154,6 +154,12 @@ Outputs go under `runs/<output_subdir>/<timestamp>/`: `checkpoints/` (each check
 SHA-256 sidecar), `metrics.db`, its roster record `metrics.db.run.json`, `tensorboard/`, `training.log` and
 a `config_snapshot/` of the pack. Ctrl+C stops gracefully and writes a checkpoint.
 
+Each [checkpoint name](docs/config-schemas/run.md#checkpoints-and-recordings)
+shows both its save sequence and the next zero-based batch episode.
+For example, `checkpoint_save00002_next00040.pt` is save 2 after 40
+episodes. Use the save number for `--rewind-to-sequence`. Keep its
+matching `.pt.sha256` file beside it.
+
 ### Resume
 
 `--episodes` is the **total** episode count for the run, not the number to add. To continue,
@@ -192,11 +198,12 @@ uv run python -m townlet.demo.live_inference \
 ```
 
 To measure one checkpoint on the experiment's held-out worlds, run the evaluator.
+Use the run directory and filename from your own checkpoint store.
 It writes each world's actions, duration, terminal outcome and reward components to JSON.
 
 ```bash
 uv run scripts/evaluate_policy.py --config configs/default_curriculum --level L0_0_minimal \
-    --checkpoint runs/L0_0_minimal/<timestamp>/checkpoints/run-<id>/checkpoint_ep00002.pt \
+    --checkpoint runs/L0_0_minimal/<timestamp>/checkpoints/run-<id>/checkpoint_save00002_next00040.pt \
     --episodes 2 --output eval.json
 ```
 
@@ -387,6 +394,8 @@ The token type schema is the transfer contract: every compilable shipped level, 
 | Checkpoints and exact resume | Shipped | A run stopped by Ctrl+C or killed outright resumes to the same results as an uninterrupted run (tested on CPU for each brain family). Checkpoints carry SHA-256 sidecars and are refused on any identity mismatch. |
 | Determinism | Shipped | The same seed on the same device gives a bit-identical observation and reward trace. Equality between CPU and CUDA is not claimed. A checkpoint can be evaluated and served under `fresh` curiosity on another device (results are not bitwise equal across devices); resume and `source_snapshot` need the training device. |
 | Evaluator | Shipped | `scripts/evaluate_policy.py` measures a checkpoint or named baseline on the same held-out worlds. Each record includes actions, winning terminal, declared outcome and duration. |
+| Run comparison | Shipped | [Compare two published policies](docs/config-schemas/comparison.md) on one declared measure. The report pairs the same held-out worlds and shows each episode's readings. |
+| Reference experiments | Shipped | [Six examples](configs/reference/README.md) cover a counter, two dispatch incentives, a lunchbox, a workshop and one empire per galaxy. |
 | Metrics | Shipped | A SQLite metrics database and TensorBoard logs per run, with reward components logged separately. |
 | Recording | Partial | `run.envelope.recording` records selected episodes for replay. Video export (`python -m townlet.recording export`) draws 2-D grids only. No shipped level enables recording. |
 | Live viewer | Partial | A Vue app that follows training or a saved run over WebSocket. It draws 2-D grids and aspatial worlds; for 3-D, N-dimensional and continuous worlds it shows no map. |
@@ -403,7 +412,6 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | Model export | No export path. |
 | Mixed discrete/continuous substrates, authored position writes, declared observation gates | Proposals without a design. Mixed axes are refused until a reference experiment needs one (q63); rules read location but do not write it (q31). |
 | Variables created at run time | Every variable is fixed at compile time. Ruling q6 fixes instance capacity at compile, which withdraws this promise. |
-| A second demonstration world in a different domain | The only demonstration is the survival world. |
 | Entry paths for learners, gamers and researchers | A direction in the vision; nothing is designed. |
 
 ## Unmeasured
@@ -413,7 +421,7 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested. In the learning check, trained agents in both arms kept energy above 0.2 for the whole evaluation, so the predicted difference had no room to appear: the contrast is untested, not refuted. Training stopped at the step budget with exploration still at about 0.5. |
 | Economic balance of WORK | WORK pays a fixed amount of money per interaction. Whether that sustains an agent is unmeasured. |
 | Token networks match the earlier baseline | Unmeasured. The [vision](docs/vision.md) records a single-seed regression gate from September 2026 that does not discriminate: a policy that only waits survives as long as the baseline. It has not been re-run since its brain templates changed, and it is not a convergence study. |
-| How often an idea can be authored without Python | No corpus of mechanic ideas has been attempted and scored. |
+| How often an idea can be authored without Python | The [mechanics catalogue](configs/reference/README.md) exercises eight examples with fixed sequences of declared operations. It does not estimate a success rate for other ideas. |
 
 The pedagogical stance applies: reward hacking and other emergent failures are documented as
 teaching material rather than patched out. An engine defect is fixed even when the fix changes

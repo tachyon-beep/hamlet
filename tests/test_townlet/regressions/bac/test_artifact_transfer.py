@@ -96,6 +96,16 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, changed_field, mean
     assert all(torch.equal(before[k], v) for k, v in net.named_parameters())
 
 
+def test_transfer_checks_the_next_episode_in_the_publication_name(donor, tmp_path):
+    runner, path, run_id = donor
+    copied = tmp_path / path.parent.name / "checkpoint_save00001_next00014.pt"
+    copied.parent.mkdir()
+    copied.write_bytes(path.read_bytes())
+    copied.with_suffix(".pt.sha256").write_bytes(path.with_suffix(".pt.sha256").read_bytes())
+    with pytest.raises(ValueError, match="filename.*episode"):
+        _artifact((runner, copied, run_id))
+
+
 def test_clean_transfer_stages_only_learned_state(donor):
     runner, _, _ = donor
     net = runner.population.q_network

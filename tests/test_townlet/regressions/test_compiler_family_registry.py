@@ -106,7 +106,6 @@ def test_substitution_depth_checked_at_consuming_action_expression(pack: Path, e
                 "    scope: agent\n"
                 "    type: scalar\n"
                 "    lifetime: tick\n"
-                "    semantic_type: custom\n"
                 "    exposed_to: []\n"
                 "    initial_value: 0.0\n"
                 "    bounds: null\n"

@@ -137,6 +137,7 @@ def test_an_unexposed_affordance_scope_variable_adds_no_row(universe: CompiledUn
     declaration = next(d for d in document["variables"]["declarations"] if d["id"] == "yield_amount")
     declaration["exposed_to"] = []
     del declaration["normalization"]
+    del declaration["semantic_type"]
     path.write_text(yaml.safe_dump(document, sort_keys=False))
     hidden = UniverseCompiler().compile(pack, use_cache=False).get_level(PARTIAL).token_spec
     exposed = universe.get_level(PARTIAL).token_spec

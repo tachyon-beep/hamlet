@@ -107,10 +107,9 @@ A pull request that breaks these will be asked to change.
   DTOs in `src/townlet/config/` use `extra="forbid"`, so unknown keys fail at parse time.
   `scripts/no_defaults_lint.py` enforces the rule. The few remaining whitelisted defaults are
   counted in `.defaults-ratchet`, and the check fails if the count rises **or falls**: when you
-  remove a default, lower the number in `.defaults-ratchet` in the same commit. Ruling q18
-  moves enforcement into the compiler, landed with starters (q17), so that an omitted field is
-  a compile error rather than a lint finding *(not built yet: the lint is the enforcement today,
-  and some item, action and rule DTO fields still have defaults)*.
+  remove a default, lower the number in `.defaults-ratchet` in the same commit. Use an exception
+  only for a specific field or function and explain its purpose in the whitelist.
+  Ruling q18 schedules compiler enforcement with starters (q17).
 - **No backwards compatibility before 1.0.** Breaking changes are expected. Delete old code paths
   rather than keeping fallbacks, aliases or migration shims, and let old configs fail loudly with
   a clear error.

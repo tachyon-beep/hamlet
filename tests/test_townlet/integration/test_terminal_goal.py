@@ -175,7 +175,7 @@ def test_terminal_precedence(tmp_path, lethal_first):
 def test_terminal_predicate_refusals_are_located(tmp_path, expression, message):
     pack = shutil.copytree(PACK, tmp_path / "pack")
     if expression.startswith("item."):
-        _add_variable(pack, {"id": "x", "scope": "item", "profile": "default_item", "exposed_to": [], "initial_value": 0.0})
+        _add_variable(pack, {"id": "x", "scope": "item", "item_profile": "default_item", "exposed_to": [], "initial_value": 0.0})
     elif expression.startswith("score"):
         _add_variable(pack, {"id": "score", "scope": "affordance", "exposed_to": [], "initial_value": 0.0})
     mutate(pack, "terminals", lambda terminals: terminals["conditions"][0].update(when=expression))
@@ -255,7 +255,6 @@ async def test_terminal_runner_and_live_replay_frame_share_ending(tmp_path, monk
         "run",
         lambda run: run["envelope"].update(
             recording={
-                "enabled": True,
                 "output_dir": "recordings",
                 "max_queue_size": 100,
                 "lane": 0,
@@ -363,7 +362,6 @@ def _add_variable(pack, fields):
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "bounds": None,
             **fields,
         }

@@ -23,7 +23,7 @@ class CompiledItemType:
     """
 
     id: str
-    vfs_profile: str
+    item_profile: str
     duration: int | None
     cooldown: int | None
     name: str | None

@@ -134,7 +134,7 @@ class ItemTypeConfig(BaseModel):
 
     id: str = Field(..., description="Unique item type identifier")
 
-    vfs_profile: str = Field(
+    item_profile: str = Field(
         ...,
         description="Named item schema from the canonical variables declaration (item scope)",
     )

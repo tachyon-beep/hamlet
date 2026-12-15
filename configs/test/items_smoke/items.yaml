@@ -3,7 +3,7 @@ items:
   item_types:
   - id: apple
     exclusive: true
-    vfs_profile: food
+    item_profile: food
     description: Restores energy when used
     duration: null
     cooldown: null
@@ -19,7 +19,7 @@ items:
     icon: "\U0001F34E"
   - id: medkit
     exclusive: true
-    vfs_profile: medical
+    item_profile: medical
     description: Restores health when used
     duration: 100
     cooldown: 50
@@ -37,7 +37,7 @@ items:
     icon: "\U0001F48A"
   - id: coin
     exclusive: true
-    vfs_profile: currency
+    item_profile: currency
     description: Adds money when picked up
     duration: null
     cooldown: null

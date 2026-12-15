@@ -224,9 +224,10 @@ are the working reference (README).
 
 The pack-scope `variables` declaration lists each variable's `id`, `scope`, `type`,
 `lifetime`, access policy (`readable_by`, `writable_by` and `exposed_to`),
-`semantic_type`, `bounds`, initial value or tensor initializer, and `expression`.
-For stored state write `expression: null`. An exposed variable also declares
-`normalization`. Only `engine` may write. An agent changes state through
+`bounds`, initial value or tensor initializer, and `expression`.
+For stored state write `expression: null`. Only exposed variables declare
+`semantic_type` and `normalization`. Each item variable selects an `item_profile`
+from `variables.item_profiles`. Only `engine` may write. An agent changes state through
 actions. See the [variable contract](../config-schemas/variables.md) and [VFS](VFS.md).
 
 Access control has two actors only, `engine` and `agent` (`vfs/registry.py:1080-1083`). Engine
@@ -468,7 +469,7 @@ No level of `configs/default_curriculum` uses an effect; its catalog is empty. E
 ### 6.1 What is built
 
 The pack-scope `items` catalog declares item types: `id`, `name`, `icon`, `exclusive`,
-`vfs_profile` (the item-profile whose variables are its state), nullable `duration` and
+`item_profile` (a name in `variables.item_profiles`), nullable `duration` and
 `cooldown`, and five required interaction lists (`on_pickup`, `on_use`, `on_drop`, plus named
 `local_commands` and `inventory_commands` that become custom verbs), together with
 `max_items_per_agent` and `max_items_in_world` (`config/items_config.py:124-226`). A level's

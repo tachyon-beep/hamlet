@@ -60,7 +60,6 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "type": type_,
         "lifetime": lifetime,
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -476,6 +475,7 @@ def test_v6_a_deployed_affordance_compiles_exposed_and_reads_a_finite_distance(t
     declaration = _decl(
         "to_cook",
         expression='distance_to_affordance("COOK")',
+        semantic_type="custom",
         exposed_to=["agent"],
         normalization={"kind": "minmax", "min": 0.0, "max": 16.0, "clip": True},
     )

@@ -30,7 +30,6 @@ def _copy_l5_pack(tmp_path: Path, name: str) -> Path:
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],

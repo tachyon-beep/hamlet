@@ -12,7 +12,7 @@ items:
       name: Coat
       icon: "C"
       exclusive: true
-      vfs_profile: garment_stats
+      item_profile: garment_stats
       duration: null
       cooldown: null
       description: "A garment carrying an item-scoped insulation value; wearing it reduces how much cold lands"

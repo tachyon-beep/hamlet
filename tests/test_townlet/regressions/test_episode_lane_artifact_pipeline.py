@@ -420,7 +420,9 @@ async def test_observer_refuses_contradictory_completed_checkpoint_before_public
     else:
         payload["population_state"]["vector_step_progress"]["accepted_identity"][field][0] += 1
         expected = "disagree with the last closed world episode"
-    path = checkpoint_path(tmp_path, run_id=runner.training_run.run_id, sequence=publication.sequence)
+    path = checkpoint_path(
+        tmp_path, run_id=runner.training_run.run_id, sequence=publication.sequence, next_episode=publication.next_episode
+    )
     path.parent.mkdir()
     torch.save(payload, path)
     persist_checkpoint_digest(path)
@@ -568,7 +570,7 @@ async def test_training_and_viewer_inspect_latest_numeric_sequence(persisted_run
     runner = persisted_run.runner
     # Distinct invalid versions identify which artifact each loader verified and read.
     for sequence, version in ((99999, 2), (100000, 3)):
-        path = checkpoint_path(tmp_path, run_id=runner.training_run.run_id, sequence=sequence)
+        path = checkpoint_path(tmp_path, run_id=runner.training_run.run_id, sequence=sequence, next_episode=1)
         path.parent.mkdir(exist_ok=True)
         torch.save({"version": version}, path)
         persist_checkpoint_digest(path)

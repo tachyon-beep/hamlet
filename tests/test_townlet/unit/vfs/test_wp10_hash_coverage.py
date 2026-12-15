@@ -95,7 +95,6 @@ def _declaration(var_id: str, **extra: Any) -> dict[str, Any]:
         "type": "scalar",
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -126,7 +125,7 @@ def _moved(base: CompiledUniverse, other: CompiledUniverse) -> set[str]:
 R8_LINES = {
     # scaled_public is a HIDDEN agent expression: public_state * immutable_scale
     "hidden_expression_text": _set_field("scaled_public", expression="public_state * 10.0"),
-    "hidden_semantic_type": _set_field("hidden_score", semantic_type="temporal"),
+    "exposed_semantic_type": _set_field("public_state", semantic_type="temporal"),
     "hidden_initial_value": _set_field("hidden_score", initial_value=3.0),
     "exposed_norm_kind_minmax_to_log": _set_field(
         "public_state", normalization={"kind": "log_scaled", "min": 0.0, "max": 4.0, "clip": True}
@@ -161,7 +160,7 @@ def test_r8_exposed_rewarded_expression_x1_to_x3_moves_hashes_and_changes_reward
         _edit_variables(
             pack,
             lambda variables, expression=expression: variables["declarations"].append(
-                _declaration("bonus", exposed_to=["agent"], normalization=MINMAX, expression=expression)
+                _declaration("bonus", semantic_type="custom", exposed_to=["agent"], normalization=MINMAX, expression=expression)
             ),
         )
         _edit_yaml(
@@ -242,7 +241,7 @@ def test_exposed_declaration_reorder_moves_layout_and_variables_identity(tmp_pat
     reordered_pack = _pack(tmp_path, "reordered")
     # The witness exposes one variable; a permutation needs two. `bonus` binds a second
     # variable-element slot after `public_state` in the base pack.
-    second_exposed = _declaration("bonus", exposed_to=["agent"], normalization=MINMAX)
+    second_exposed = _declaration("bonus", semantic_type="custom", exposed_to=["agent"], normalization=MINMAX)
     _edit_variables(base_pack, lambda variables: variables["declarations"].append(second_exposed))
 
     def second_exposed_first(variables: dict[str, Any]) -> None:

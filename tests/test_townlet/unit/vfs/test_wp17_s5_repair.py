@@ -54,7 +54,6 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", **extra: o
         "type": type,
         "lifetime": "episode",
         "expression": None,
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -178,7 +177,7 @@ def test_item_state_may_reuse_a_reserved_name(tmp_path: Path) -> None:
     pack = tmp_path / "items"
     shutil.copytree(ITEMS, pack, ignore=shutil.ignore_patterns(".compiled"))
     variables = _yaml(pack / "variables.yaml")
-    variables["variables"]["declarations"].append(_decl("intensity", scope="item", profile="food"))
+    variables["variables"]["declarations"].append(_decl("intensity", scope="item", item_profile="food"))
     _dump(pack / "variables.yaml", variables)
     _compile(pack)
 

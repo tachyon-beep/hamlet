@@ -80,7 +80,7 @@ def test_item_vfs_profile_driven_end_to_end():
     # Spawn apple (food profile with freshness=100.0)
     apple = env.item_manager.spawn_item(0, "apple", position=(2, 2), current_tick=0)
     assert apple is not None, "Failed to spawn apple"
-    assert apple.vfs_profile == "food", f"Expected food profile, got {apple.vfs_profile}"
+    assert apple.item_profile == "food", f"Expected food profile, got {apple.item_profile}"
 
     # Verify: Item VFS state initialized with default values
     apple_vfs_index = apple.vfs_index
@@ -192,7 +192,7 @@ def test_item_profile_switch_updates_vfs_layout():
     # Exercise: Spawn apple (food profile)
     apple = env.item_manager.spawn_item(0, "apple", position=(2, 2), current_tick=0)
     assert apple is not None, "Failed to spawn apple"
-    assert apple.vfs_profile == "food", f"Expected food profile, got {apple.vfs_profile}"
+    assert apple.item_profile == "food", f"Expected food profile, got {apple.item_profile}"
 
     # Verify: Apple VFS storage uses food profile map
     apple_vfs_index = apple.vfs_index
@@ -210,7 +210,7 @@ def test_item_profile_switch_updates_vfs_layout():
     # Exercise: Spawn medkit (medical profile) - reuses the same VFS slot
     medkit = env.item_manager.spawn_item(0, "medkit", position=(3, 3), current_tick=0)
     assert medkit is not None, "Failed to spawn medkit"
-    assert medkit.vfs_profile == "medical", f"Expected medical profile, got {medkit.vfs_profile}"
+    assert medkit.item_profile == "medical", f"Expected medical profile, got {medkit.item_profile}"
 
     # Verify: Medkit VFS storage uses medical profile map
     medkit_vfs_index = medkit.vfs_index

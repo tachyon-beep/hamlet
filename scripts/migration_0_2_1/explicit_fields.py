@@ -1,6 +1,5 @@
 """Spell out existing behavior and retire redundant catalog and write fields."""
 
-import json
 from collections.abc import Callable, Iterator
 from functools import partial
 from pathlib import Path
@@ -12,7 +11,7 @@ from pydantic import NonNegativeInt, TypeAdapter
 from townlet.universe.declarations import config_documents
 from townlet.vfs.schema import MAX_WRITE_PRIORITY
 
-from .yaml_edit import insert_fields, remove_field, value_end
+from .yaml_edit import insert_fields, remove_field, render_flow_value, value_end
 
 Row = dict[str, Any]
 _OLD_PRIORITY = TypeAdapter(NonNegativeInt)
@@ -104,7 +103,7 @@ def _upgrade(family: str, fields: Row) -> None:
 
 def _replace(text: str, node: yaml.ScalarNode, value: object) -> str:
     separator = " " if text[node.start_mark.index - 1] == ":" else ""
-    return text[: node.start_mark.index] + separator + json.dumps(value, ensure_ascii=False) + text[value_end(text, node) :]
+    return text[: node.start_mark.index] + separator + render_flow_value(value) + text[value_end(text, node) :]
 
 
 def _edits(node: yaml.Node, before: Any, after: Any) -> Iterator[tuple[tuple[int, int], Callable[[str], str]]]:

@@ -376,7 +376,7 @@ async def test_manual_refresh_waits_for_suspended_episode_after_pause(live_serve
         # The loader must discover the directory after the episode ends.
         folder = run_directory(live_server.checkpoint_dir, live_server.source_run_id)
         folder.mkdir()
-        (folder / "checkpoint_epinvalid.pt").touch()
+        (folder / "checkpoint_saveinvalid.pt").touch()
     finally:
         finish.set()
         await episode

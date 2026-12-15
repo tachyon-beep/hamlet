@@ -276,8 +276,6 @@ class RecordingWriter:
     def __init__(
         self, queue: queue.Queue, config: RecordingConfig, output_dir: Path, database, curriculum, *, run_id, lane, recordings_root
     ):
-        if config.criteria is None:
-            raise ValueError("Recording requires declared criteria")
         self.queue, self.config, self.output_dir = queue, config, Path(output_dir).absolute()
         self.periodic = config.criteria.periodic
         self.codec = RecordingCodec(config.compression)

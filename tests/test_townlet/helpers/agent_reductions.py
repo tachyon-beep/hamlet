@@ -72,7 +72,6 @@ def var(var_id: str, scope: str, vtype: str, initial: Any, *, bounds: Any = None
         "scope": scope,
         "type": vtype,
         "lifetime": "episode",
-        "semantic_type": "custom",
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -315,7 +314,8 @@ def add_items(pack: Path, *, when: str) -> None:
     """A periodic item whose spawn predicate is ``when``: duration 1, period 1, one per spawn."""
     edit(pack / "variables.yaml", lambda v: v["variables"].update(item_profiles=["tok"]))
     edit(
-        pack / "variables.yaml", lambda v: v["variables"]["declarations"].append({**var("charge", "item", "scalar", 0.0), "profile": "tok"})
+        pack / "variables.yaml",
+        lambda v: v["variables"]["declarations"].append({**var("charge", "item", "scalar", 0.0), "item_profile": "tok"}),
     )
     dump(
         pack / "items.yaml",
@@ -326,7 +326,7 @@ def add_items(pack: Path, *, when: str) -> None:
                     {
                         "id": "token",
                         "exclusive": True,
-                        "vfs_profile": "tok",
+                        "item_profile": "tok",
                         "description": "Spawn-predicate observable",
                         "duration": 1,
                         "cooldown": None,

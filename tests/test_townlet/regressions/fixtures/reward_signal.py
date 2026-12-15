@@ -21,7 +21,6 @@ def author_test_extrinsic(pack: Path, reward: float) -> list[dict[str, object]]:
             "type": "scalar",
             "lifetime": "episode",
             "expression": None,
-            "semantic_type": "custom",
             "exposed_to": [],
             "bounds": None,
             "initial_value": reward,

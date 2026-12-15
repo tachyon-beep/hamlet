@@ -163,7 +163,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                         0.0,
                     ],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -204,7 +203,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                         0.0,
                     ],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -219,7 +217,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": [0.0, 0.0],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -233,7 +230,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -246,7 +242,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 0.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -259,7 +254,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 1.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -272,7 +266,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 0.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -285,7 +278,6 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 0.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
             ],
@@ -407,7 +399,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                         0.0,
                     ],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -448,7 +439,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                         0.0,
                     ],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -463,7 +453,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": [0.0, 0.0],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -477,7 +466,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -490,7 +478,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 0.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -503,7 +490,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 1.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -516,7 +502,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 0.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
                 {
@@ -529,7 +514,6 @@ def task001_config_12meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
                     "bounds": None,
                     "initial_value": 0.0,
                     "expression": None,
-                    "semantic_type": "custom",
                     "exposed_to": [],
                 },
             ],

@@ -228,3 +228,15 @@ def test_drop_empty_compiler_products_but_never_guess_an_authored_predicate(tmp_
     with pytest.raises(ValueError, match=r"combined\.yml.*when_ast"):
         migrate(source, tmp_path / "two")
     assert not (tmp_path / "two").exists()
+
+
+@pytest.mark.parametrize("escape", [r"\N", r"\L", r"\P", r"\x90"])
+def test_flow_replacement_keeps_escaped_unicode_in_labels(tmp_path: Path, escape: str) -> None:
+    effect = f'"before{escape}after🍎"'
+    source = f"rules: {{rules: [{{id: heat, writes: [{{effect: {effect}, telemetry_label: null}}]}}]}}\n"
+    file = _pack(tmp_path, source)
+    migrate(tmp_path / "source", tmp_path / "out")
+    output = (tmp_path / "out" / file.relative_to(tmp_path / "source")).read_bytes()
+    row = yaml.safe_load(output)["rules"]["rules"][0]
+    assert row["writes"][0]["telemetry_label"] == "heat:" + yaml.safe_load(effect)
+    assert b"\n" not in output.replace(b"\r\n", b"")

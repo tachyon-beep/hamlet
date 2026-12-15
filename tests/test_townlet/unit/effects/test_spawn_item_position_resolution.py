@@ -40,7 +40,7 @@ def test_spawn_item_resolves_self_position():
                 id="health_potion",
                 name="Health Potion",
                 icon="🧪",
-                vfs_profile="consumable",
+                item_profile="consumable",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
@@ -113,7 +113,7 @@ def test_spawn_item_resolves_target_position():
                 id="loot_drop",
                 name="Loot Drop",
                 icon="🎁",
-                vfs_profile="loot",
+                item_profile="loot",
                 duration=100,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
@@ -181,7 +181,7 @@ def test_spawn_item_with_explicit_position():
                 id="treasure",
                 name="Treasure",
                 icon="💰",
-                vfs_profile="rare",
+                item_profile="rare",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
@@ -273,7 +273,7 @@ def test_spawn_item_with_initial_state():
                 id="damaged_sword",
                 name="Damaged Sword",
                 icon="🗡️",
-                vfs_profile="weapon",
+                item_profile="weapon",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(
@@ -323,7 +323,7 @@ def test_spawn_item_with_initial_state():
 
     # Verify custom initial_state applied
     item = items[0]
-    durability = vfs_registry.read_item(item.vfs_profile, "durability", item.vfs_index, reader="engine")
+    durability = vfs_registry.read_item(item.item_profile, "durability", item.vfs_index, reader="engine")
     assert durability == 25.0
 
 
@@ -336,7 +336,7 @@ def test_spawn_item_random_fails_when_blocked():
                 id="blocked_item",
                 name="Blocked Item",
                 icon="🚫",
-                vfs_profile="loot",
+                item_profile="loot",
                 duration=None,
                 cooldown=None,
                 interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),

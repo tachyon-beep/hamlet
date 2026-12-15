@@ -96,7 +96,6 @@ def _run(tmp_path: Path, *, end_ticks, interval=2, cap=None, budget=None, interr
     path = pack / "levels" / LEVEL_NAME / "run.yaml"
     authored = yaml.safe_load(path.read_text())
     authored["run"]["envelope"]["recording"] = {
-        "enabled": True,
         "output_dir": "recordings",
         "max_queue_size": 100,
         "lane": 0,
