@@ -96,6 +96,55 @@ def test_same_shape_schema_mismatch_refuses(donor, tmp_path, changed_field, mean
     assert all(torch.equal(before[k], v) for k, v in net.named_parameters())
 
 
+def test_action_heads_bind_checked_operands_and_command_targets_by_name(tmp_path):
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    path = pack / "actions.yaml"
+    document = yaml.safe_load(path.read_text())
+    actions = document["actions"]["custom_actions"]
+    # Both action names and command parameter keys may contain colons.
+    # WAIT must not inherit WAIT:more's operands or lose any of its own.
+    params = {"min": "0.0", "max": "1.0", "extra:field": "0.5"}
+    actions[0]["commands"] = [{"sample": "uniform", "params": params, "store_in": "health"}]
+    action = dict(actions[0], name="WAIT:more", when="energy > 0.0")
+    actions.append(action)
+    _change_yaml(pack / "levels" / LEVEL / "level.yaml", lambda d: d["level"]["enabled_actions"]["custom"].append(action["name"]))
+    write = dict(
+        variable_id="energy",
+        expression="0.25",
+        condition="true",
+        composition="overwrite",
+        phase="after_interactions",
+        priority=0,
+        clamp=None,
+        telemetry_label="wait",
+    )
+    command = {"modify": "health", "value": "0.5"}
+    action.update(writes=[write], commands=[{"if": "true", "then": [command], "else": []}])
+
+    def heads():
+        path.write_text(yaml.safe_dump(document))
+        compiled = UniverseCompiler().compile(pack, use_cache=False)
+        return {h.action: h.action_identity for h in TransferIdentity.from_universe(compiled, LEVEL).heads}
+
+    original = heads()
+    params["extra:field"] = "(0.5)"
+    action.update(description="Wait a little longer", when="(energy > 0.0)")
+    write.update(expression="(0.25)", condition="(true)", telemetry_label="rest")
+    command.update(value="(0.5)")
+    assert heads() == original
+    for field, key, value in [
+        (command, "modify", "energy"),
+        (command, "value", "0.0"),
+        (write, "expression", "0.0"),
+        (write, "condition", "false"),
+    ]:
+        previous = field[key]
+        field[key] = value
+        changed = heads()
+        assert {name for name in original if original[name] != changed[name]} == {"WAIT:more"}, key
+        field[key] = previous
+
+
 def test_transfer_checks_the_next_episode_in_the_publication_name(donor, tmp_path):
     runner, path, run_id = donor
     copied = tmp_path / path.parent.name / "checkpoint_save00001_next00014.pt"

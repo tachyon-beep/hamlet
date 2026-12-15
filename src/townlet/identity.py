@@ -39,11 +39,20 @@ def resolve_value(value: object, *, site: str, operands: Mapping[str, Expr]) -> 
     Site names locate operands during lowering and do not enter the resulting value.
     A resolver site that cannot be tied back to a field is a compiler error.
     """
+    return resolve_values({site: value}, operands=operands)[site]
+
+
+def resolve_values(values: Mapping[str, object], *, operands: Mapping[str, Expr]) -> dict[str, ResolvedValue]:
+    """Resolve declarations by site, keeping each snapshot separate.
+
+    The field walk assigns each operand to its declaration. Both member names
+    and nested mapping keys can contain the separators used in site strings.
+    """
     consumed: set[str] = set()
-    tree = _freeze(value, site, operands, consumed)
+    resolved = {site: ResolvedValue(_freeze(value, site, operands, consumed)) for site, value in values.items()}
     if missing := operands.keys() - consumed:
         raise ValueError(f"Identity has no declaration field for checked operand {min(missing)!r}")
-    return ResolvedValue(tree)
+    return resolved
 
 
 def _member_site(site: str, member: object) -> str:

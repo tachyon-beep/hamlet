@@ -149,6 +149,25 @@ def test_failure_during_first_episode_resumes_from_transferred_weights(donor, tm
     assert torch.equal(resumed.population.q_network.q_head[-1].bias, source.population.q_network.q_head[-1].bias)
 
 
+@pytest.mark.parametrize("policy", ["partial", "strict_complete"])
+@pytest.mark.parametrize(
+    "change", [{"when": "energy > 0.5"}, {"commands": [{"modify": "energy", "value": "0.0"}]}], ids=["when", "command"]
+)
+def test_transfer_refuses_changed_custom_action_before_creating_run(donor, tmp_path, policy, change):
+    checkpoint, source = donor
+    pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
+    path = pack / "actions.yaml"
+    document = yaml.safe_load(path.read_text())
+    (wait,) = document["actions"]["custom_actions"]
+    wait.update(change)
+    path.write_text(yaml.safe_dump(document))
+    output = tmp_path / "receiver"
+    result = _run(pack, output, _options(checkpoint, source.db_path, policy, "fresh_target"), 0)
+    assert result.returncode == 1 and "action_mismatch" in result.stderr, result.stderr
+    assert "Transfer report: " not in result.stderr
+    assert not output.exists()
+
+
 def test_partial_transfer_refuses_incompatible_reward_before_creating_run(donor, tmp_path):
     checkpoint, source = donor
     pack = copytree(PACK, tmp_path / "pack", ignore=ignore_patterns(".compiled"))
