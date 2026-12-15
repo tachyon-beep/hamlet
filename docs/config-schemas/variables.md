@@ -107,8 +107,9 @@ entry remains a valid schema group for item types with no state variables.
 - **Expression:** optional for global/agent variables; it must have an explicit initial
   value, which is also the history seed a `lag` of it reads before the episode has history
   ([history operators](#history-operators)). Dependencies are resolved and ordered before
-  execution; a cycle refuses unless a `lag` read closes it. Scalar expressions use
-  the expression DSL's numeric types; they do not promise integer registry storage.
+  execution; a cycle refuses unless a `lag` read closes it. Scalar expressions can produce integers or floats.
+  A read of that scalar has type float32, including when the compiler substitutes its
+  formula into a rule or command.
   The compiler proves output shape: global scalar/bool expressions produce a scalar,
   agent scalar/bool expressions produce an agent batch. An agent expression may read
   any global variable by bare name; the global profile evaluates before the agent profile

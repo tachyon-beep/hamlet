@@ -31,6 +31,8 @@ Validate each converted pack, recompile it and start a new training run.
 - In-world reductions now require a filter and an empty value. Replace the six `*_agents`
   calls with `*_over(value, where: predicate, empty: fallback)`. A filter can exclude the
   world's only agent. A reduction never pools worlds.
+- Inlined scalar variables now keep their float32 storage type. A delay that read a
+  scalar with an integer formula must supply an [integer expression](docs/config-schemas/effects.md#delayed-work).
 - `time_in_window(time, start, end)` uses the active level's `day_length`. Reconcile any
   conflicting fourth argument before migration. Use `perlin_noise` for the gradient field
   previously also named `simplex_noise`. Clock periods and integer literals must fit in

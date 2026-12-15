@@ -347,6 +347,10 @@ the new episode); it starts fresh, with full `duration` and `elapsed_ticks = 0`.
 
 #### Delayed work
 
+The tick count must be an integer expression. A scalar variable is read as float32,
+even if its formula is an integer literal. To choose a delay using a scalar, return
+integers on both branches, for example `delay: "where(energy > 0.0, 2, 0)"`.
+
 A `delay` block, from any pipeline, waits in the environment's schedule and runs at its due
 tick, before effects tick that tick; a zero-delay block runs later in the same tick. It runs
 with the context it was scheduled in, narrowed to the worlds still live. A pending block is
