@@ -99,10 +99,10 @@ def test_an_overflowing_world_does_not_kill_the_batch(tmp_path: Path, monkeypatc
     pack = tmp_path / "model-pack"
     shutil.copytree(MODEL_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     place_start_item_at_origin(pack, LEVEL, "apple")
-    training_path = pack / "levels" / LEVEL / "curriculum.yaml"
+    training_path = pack / "levels" / LEVEL / "level.yaml"
     training = yaml.safe_load(training_path.read_text())
     # Adding item actions makes this a complete action set. Keep the grid connected.
-    training["curriculum"]["enabled_actions"]["custom"].extend(["UP", "DOWN", "LEFT", "RIGHT", "GET", "USE_SLOT_0"])
+    training["level"]["enabled_actions"]["custom"].extend(["UP", "DOWN", "LEFT", "RIGHT", "GET", "USE_SLOT_0"])
     training_path.write_text(yaml.safe_dump(training, sort_keys=False))
     env = make_vectorized_env_from_pack(pack, level_name=LEVEL, num_agents=2, device="cpu")
     place_agents_at_origin(env, monkeypatch)

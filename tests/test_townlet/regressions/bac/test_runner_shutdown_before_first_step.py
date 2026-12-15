@@ -29,7 +29,7 @@ def _make_pack(root):
     level_dir = pack / "levels" / LEVEL
     data = read_level_documents(level_dir)
     data["run"]["identity"]["worlds"] = 1
-    data["curriculum"]["episode"]["time_limit"] = 4
+    data["level"]["episode"]["time_limit"] = 4
     data["learner"]["update"]["train_frequency"] = 2
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["learner"]["replay"].update(batch_size=2, min_size=2)

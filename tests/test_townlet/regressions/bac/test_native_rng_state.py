@@ -244,7 +244,7 @@ def test_native_restore_setter_failure_quarantines_real_receiver(tmp_path, cut):
     document["run"]["identity"]["worlds"] = 2
     document["learner"]["replay"].update(capacity=64, batch_size=2, min_size=2)
     document["run"]["identity"]["episodes"] = 1
-    document["curriculum"]["episode"]["time_limit"] = 3
+    document["level"]["episode"]["time_limit"] = 3
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, document)

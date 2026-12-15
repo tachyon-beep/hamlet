@@ -1,4 +1,4 @@
-"""Checkpoint content gates for authored learner, curriculum and run identity changes.
+"""Checkpoint content gates for authored learner, level and run identity changes.
 
 Each runtime content edit can be witnessed in behaviour and in the exact hashes it
 moves. The corresponding gate refuses it, but accepts an unmodified checkpoint.
@@ -191,7 +191,7 @@ def test_affordances_edit_is_caught(tmp_path: Path) -> None:
     )
 
 
-def test_curriculum_affordance_selection_edit_is_caught(tmp_path: Path) -> None:
+def test_level_affordance_selection_edit_is_caught(tmp_path: Path) -> None:
     """Drop `DOCTOR` from L1 `enabled_affordances`.
 
     Plan §0.3 correction 17 claimed this edit is "compile-time inert" and specified no runtime
@@ -205,7 +205,7 @@ def test_curriculum_affordance_selection_edit_is_caught(tmp_path: Path) -> None:
     """
 
     def mutate(data: dict) -> None:
-        enabled = data["curriculum"]["enabled_affordances"]
+        enabled = data["level"]["enabled_affordances"]
         assert "DOCTOR" in enabled, "fixture drifted: DOCTOR is not in enabled_affordances"
         enabled.remove("DOCTOR")
 
@@ -217,11 +217,11 @@ def test_curriculum_affordance_selection_edit_is_caught(tmp_path: Path) -> None:
     def drop_placement(doc: dict) -> None:
         del doc["arena"]["placement"]["affordances"]["DOCTOR"]
 
-    _six_legs(tmp_path, L1, "curriculum.yaml", mutate, "curriculum_hash", frozenset(), runtime, arena_mutator=drop_placement)
+    _six_legs(tmp_path, L1, "level.yaml", mutate, "level_hash", frozenset(), runtime, arena_mutator=drop_placement)
 
 
-def test_curriculum_edit_is_caught(tmp_path: Path) -> None:
-    """Partial-vision radius changes runtime perception and the curriculum guard."""
+def test_level_edit_is_caught(tmp_path: Path) -> None:
+    """Partial-vision radius changes runtime perception and the level guard."""
 
     def runtime(base_env: VectorizedHamletEnv, mut_env: VectorizedHamletEnv) -> None:
         assert base_env.vision_range == 0.5
@@ -230,25 +230,25 @@ def test_curriculum_edit_is_caught(tmp_path: Path) -> None:
     _six_legs(
         tmp_path,
         L2,
-        "curriculum.yaml",
-        lambda d: d["curriculum"].__setitem__("vision_range", 0.25),
-        "curriculum_hash",
+        "level.yaml",
+        lambda d: d["level"].__setitem__("vision_range", 0.25),
+        "level_hash",
         frozenset(),
         runtime,
     )
 
 
-def test_global_vision_radius_edit_refuses_instead_of_moving_curriculum_hash(tmp_path: Path) -> None:
-    """A global level has no radius to edit: a value refuses at load rather than moving `curriculum_hash`.
+def test_global_vision_radius_edit_refuses_instead_of_moving_level_hash(tmp_path: Path) -> None:
+    """A global level has no radius to edit: a value refuses at load rather than moving `level_hash`.
 
     Global vision passes every entity, so a radius there is inert. Were it accepted, an edit
-    that changes nothing at runtime would still move the resume-gating `curriculum_hash`.
+    that changes nothing at runtime would still move the resume-gating `level_hash`.
     """
     pack = _pack(tmp_path)
     level = _compile(pack).get_level(L1)
-    assert level.curriculum.curriculum.active_vision == "global", "fixture drifted: L1 is not a global-vision level"
+    assert level.settings.active_vision == "global", "fixture drifted: L1 is not a global-vision level"
 
-    _edit(pack, L1, "curriculum.yaml", lambda d: d["curriculum"].__setitem__("vision_range", 0.25))
+    _edit(pack, L1, "level.yaml", lambda d: d["level"].__setitem__("vision_range", 0.25))
     with pytest.raises(CompilationError, match=r"vision_range must be null when active_vision=global.*vision_range: null"):
         _compile(pack)
 
@@ -275,9 +275,9 @@ def test_target_sync_cadence_moves_learner_hash_not_brain_hash(tmp_path: Path) -
 
 def test_episode_time_limit_edit_is_caught(tmp_path: Path) -> None:
     def extend_limit(data: dict) -> None:
-        data["curriculum"]["episode"]["time_limit"] += 100
+        data["level"]["episode"]["time_limit"] += 100
 
-    base, edited = _six_legs(tmp_path, L1, "curriculum.yaml", extend_limit, "curriculum_hash", frozenset(), None)
+    base, edited = _six_legs(tmp_path, L1, "level.yaml", extend_limit, "level_hash", frozenset(), None)
     original = base.exploration_policy_for_level(L1)
     updated = edited.exploration_policy_for_level(L1)
     assert original.strategy == updated.strategy == "adaptive_rnd"

@@ -190,7 +190,7 @@ class LiveInferenceServer:
 
         Args:
             checkpoint_dir: Directory containing training checkpoints
-            level_name: Which curriculum level to run. Required.
+            level_name: Which level to run. Required.
             world_roster: Authored identities for the selected run.
             port: WebSocket port
             step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
@@ -374,7 +374,7 @@ class LiveInferenceServer:
             evaluation_hash=evaluation_hash,
             policy_identity=self.compiled_universe.resume_hash_for_level(self.level_name),
             exploration_policy=policy,
-            time_limit=level_meta.curriculum.curriculum.episode.time_limit,
+            time_limit=level_meta.settings.episode.time_limit,
             overrides=self.viewer_overrides,
             world_identity=self.env.semantic_execution_identity,
         )
@@ -1364,7 +1364,7 @@ def run_server(
         step_delay: Delay between steps in seconds
         total_episodes: Expected total training episodes
         config_dir: Config directory (compiled universe source)
-        level_name: Explicit curriculum level to run
+        level_name: Explicit level to run
         source_db_path: The run's metrics database (checkpoint identity, recording index and roots)
         host: Interface to listen on; loopback unless a caller explicitly asks for another
         extra_origins: Browser origins allowed by CORS besides ``FRONTEND_DEV_ORIGINS``
@@ -1376,7 +1376,7 @@ def run_server(
     if config_dir is None:
         raise ValueError("config_dir is required for live inference. Provide the path to the config pack directory.")
     if level_name is None:
-        raise ValueError("level_name is required for live inference. Provide the curriculum level to run.")
+        raise ValueError("level_name is required for live inference. Provide the level to run.")
 
     source_run = read_training_run(Path(source_db_path))
     server = LiveInferenceServer(

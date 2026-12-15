@@ -257,7 +257,7 @@ def _make_pack(
     learner = document["learner"]
     learner["optimizer"].update(learning_rate=0.001, schedule={"type": "step_decay", "step_size": 2, "gamma": 0.5})
     document["run"]["identity"].update(worlds=1, episodes=budget + 14)
-    document["curriculum"]["episode"]["time_limit"] = 2
+    document["level"]["episode"]["time_limit"] = 2
     learner["algorithm"].update(gamma=gamma, target_sync_updates=2)
     learner["update"]["train_frequency"] = frequency
     replay = learner["replay"]

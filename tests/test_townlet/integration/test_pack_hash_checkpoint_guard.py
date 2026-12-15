@@ -29,7 +29,7 @@ COMPARED = frozenset(
         "token_type_schema_hash",
         "drive_hash",
         "brain_hash",
-        "curriculum_hash",
+        "level_hash",
         "affordances_hash",
         "items_appearance_hash",
         "learner_hash",

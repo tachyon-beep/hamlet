@@ -1,0 +1,9 @@
+level:
+  active_vision: global
+  vision_range: null
+  active_temporal: true
+  day_length: {period_of: day_phase}
+  episode: {time_limit: 100}
+  enabled_affordances: [WORK_HOURS, WORK_WHEN, WORK_EXPOSED]
+  enabled_actions:
+    custom: [WAIT]

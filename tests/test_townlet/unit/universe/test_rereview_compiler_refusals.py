@@ -139,7 +139,7 @@ def test_n2_stage_seven_wraps_a_bare_value_error_with_the_level_location(tmp_pat
 def test_n3_custom_action_named_after_a_substrate_action_refuses_at_its_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: UP")
-    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[WAIT]")
+    _edit(pack, f"levels/{SEA[1]}/level.yaml", "[WAIT, ADVANCE]", "[WAIT]")
     error = _refused(pack, SEA[1], ErrorCode.ACTION_NAME_RESERVED, "actions.yaml")
     assert "Custom action 'UP'" in str(error) and "substrate" in str(error)
     line = int(next(issue.location for issue in error.issues if issue.code == ErrorCode.ACTION_NAME_RESERVED).rpartition(":")[2])
@@ -227,7 +227,7 @@ def test_green_call_custom_action_type_comes_from_its_declaration_not_its_name(t
     pack = _pack(tmp_path, SEA[0])
     _edit(pack, "actions.yaml", "  - name: WAIT", "  - name: IDLE")
     _edit(pack, "actions.yaml", "  - name: ADVANCE", "  - name: WAIT")
-    _edit(pack, f"levels/{SEA[1]}/curriculum.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
+    _edit(pack, f"levels/{SEA[1]}/level.yaml", "[WAIT, ADVANCE]", "[IDLE, WAIT]")
     types = {action.name: action.type for action in _compile(pack).get_level(SEA[1]).action_metadata.actions}
     assert types["IDLE"] == "passive"  # writes nothing, binds no affordance
     assert types["WAIT"] == "interaction"  # the name WAIT, but it declares writes
@@ -288,7 +288,7 @@ def test_n6_shipped_packs_declare_only_identifiers() -> None:
 def test_opening_hours_on_the_clocks_period_compile_and_step(tmp_path: Path, day_length: int) -> None:
     """Hours read `time_in_window` with the period written out, so any day length compiles."""
     pack = _pack(tmp_path, ACTION_MASKING[0])
-    _edit(pack, "levels/L0_masking/curriculum.yaml", "day_length: 24", f"day_length: {day_length}")
+    _edit(pack, "levels/L0_masking/level.yaml", "day_length: 24", f"day_length: {day_length}")
     _edit(
         pack,
         "levels/L0_masking/affordances.yaml",

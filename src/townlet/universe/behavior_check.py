@@ -218,10 +218,10 @@ def _identity_reports(universe: CompiledUniverse, level: CompiledUniverse.LevelM
         level.token_spec,
         level.brain,
         declared=declared_traits(variables, effects, level.affordances),
-        deployed=level.curriculum.curriculum.enabled_affordances,
+        deployed=level.settings.enabled_affordances,
         random_placement=random_placement,
         observable_effects=observable_effect_ids(universe.compiled_effect_catalog),
-        partial_vision=level.curriculum.curriculum.active_vision == "partial",
+        partial_vision=level.settings.active_vision == "partial",
     )
 
 
@@ -260,7 +260,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
     """Sample every pre-action state on one random legal trajectory."""
     level = universe.get_level(level_name)
     names = {index: name for name, index in level.runtime_action_space.action_ids.items()}
-    cap = level.curriculum.curriculum.episode.time_limit
+    cap = level.settings.episode.time_limit
     entries = level.terminal_program.entries
     world_ids = ("check",)
     roster = WorldRosterDeclaration(world_ids)

@@ -16,7 +16,7 @@ from typing import Any
 HAMLET_ROOT = Path(__file__).parent.parent.parent.parent.parent
 CONFIGS_DIR = HAMLET_ROOT / "configs"
 
-# Config v2.1: Only active curriculum levels
+# Config v2.1: Only active levels
 PRODUCTION_CONFIG_PACKS = {
     "L0_0_minimal": CONFIGS_DIR / "default_curriculum" / "levels" / "L0_0_minimal",
     "L0_5_dual_resource": CONFIGS_DIR / "default_curriculum" / "levels" / "L0_5_dual_resource",
@@ -36,10 +36,10 @@ VALID_ENVIRONMENT_PARAMS = {
     "enabled_affordances": [],  # Explicit empty list deploys no affordances.
 }
 
-VALID_CURRICULUM_PARAMS = {
+VALID_LEVEL_PARAMS = {
     "episode": {"time_limit": 1000},
     "enabled_affordances": [],
-    "enabled_actions": None,
+    "enabled_actions": {"custom": []},
     "active_vision": "global",
     "vision_range": None,
     "active_temporal": False,
@@ -99,15 +99,15 @@ def make_temp_yaml(tmp_path: Path, section: str, data: dict[str, Any]) -> Path:
 
     Args:
         tmp_path: pytest tmp_path fixture
-        section: Section name (e.g., "curriculum", "bars")
+        section: Section name (e.g., "level", "bars")
         data: Data to write to section
 
     Returns:
         Path to created YAML file
 
     Example:
-        >>> path = make_temp_yaml(tmp_path, "curriculum", VALID_CURRICULUM_PARAMS)
-        >>> # Creates tmp_path/curriculum.yaml with curriculum: {...}
+        >>> path = make_temp_yaml(tmp_path, "level", VALID_LEVEL_PARAMS)
+        >>> # Creates tmp_path/level.yaml with level: {...}
     """
     import yaml
 

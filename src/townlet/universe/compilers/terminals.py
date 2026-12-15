@@ -7,7 +7,7 @@ import torch
 
 from townlet.config.terminals_config import TerminalOutcome
 from townlet.universe.ast_codec import encode_ast
-from townlet.universe.raw_configs_v21 import CurriculumLevel
+from townlet.universe.raw_configs_v21 import RawLevel
 from townlet.vfs.namespace import TERMINAL_PREDICATE, Namespace, bind_reads
 from townlet.vfs.registry import VariableRegistry
 from townlet.vfs.schema import VariableScope
@@ -90,7 +90,7 @@ def _row_value(evaluator: Evaluator, ast: ASTNode, active: torch.Tensor, *, site
     raise ValueError(f"Terminal expression returned {tuple(value.shape)}, expected one value per world")
 
 
-def lower_terminals(level: CurriculumLevel, checked: Mapping[str, Expr]) -> CompiledTerminals:
+def lower_terminals(level: RawLevel, checked: Mapping[str, Expr]) -> CompiledTerminals:
     entries: list[AuthoredTerminal] = []
     if level.terminals is not None:
         prefix = f"levels/{level.name}/"

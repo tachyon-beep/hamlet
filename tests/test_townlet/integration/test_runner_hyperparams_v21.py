@@ -28,7 +28,7 @@ def test_demorunner_threads_training_loop_hyperparameters(tmp_path: Path) -> Non
     documents["learner"]["update"].update(train_frequency=7, max_grad_norm=3.5)
     documents["learner"]["loss"] = {"type": "huber", "huber_delta": 1.0}
     documents["learner"]["replay"].update(batch_size=4, min_size=4)
-    documents["curriculum"]["episode"]["time_limit"] = 15
+    documents["level"]["episode"]["time_limit"] = 15
     write_level_documents(level, documents)
 
     db_path = tmp_path / "test.db"

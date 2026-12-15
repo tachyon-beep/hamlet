@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class AffordanceDefinition(BaseModel):
     """Global affordance registry entry (environment.yaml).
 
-    Declares the canonical affordance name. Curriculum-level parameters (costs,
+    Declares the canonical affordance name. Level-specific parameters (costs,
     effects, deployment) are defined in levels/*/affordances.yaml using
     AffordanceParamConfig.
     """

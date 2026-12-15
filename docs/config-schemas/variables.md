@@ -203,7 +203,7 @@ number form stays for a value every row shares:
 The mapping is pack scope and each level lowers it onto its own affordance rows, so a reset
 writes every row its declared value. The compiler refuses (`VARIABLE-AFFORDANCE-INITIAL`, at
 the declaration) a key that names no affordance any level of the pack declares, and a level
-that deploys (`curriculum.enabled_affordances`) an affordance the mapping does not name. A
+that deploys (`level.enabled_affordances`) an affordance the mapping does not name. A
 row the level declares but neither deploys nor names is padding and holds `0.0`: its
 affordance is never placed, its commands never run and its token is absent. A mapping on any
 other scope or type fails at parse.

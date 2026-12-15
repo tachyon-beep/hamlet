@@ -82,7 +82,8 @@ _DIGEST_BUFFER_SIZE = 1024 * 1024  # 1 MiB chunks keep memory bounded
 # 33: no `bars` family hash; the gated family set derives from the registry.
 # 34: the level's binding degradations (`degraded:` lines) are recorded, never compared.
 # 35: the trained level is stamped as `level_name` (was `primary_level`); there is no primary level.
-CHECKPOINT_FORMAT_VERSION = 35
+# 36: the 0.2.1 schema migration changes the level, Q head and token identities together.
+CHECKPOINT_FORMAT_VERSION = 36
 
 
 class _NonFailureHorizonVerdict(TypedDict):
@@ -215,7 +216,9 @@ def _validate_checkpoint_format_version(checkpoint: Mapping[str, Any]) -> None:
     version = checkpoint.get("version")
     if type(version) is not int or version != CHECKPOINT_FORMAT_VERSION:
         raise ValueError(
-            f"Unsupported checkpoint version: {version}\n" f"Expected version {CHECKPOINT_FORMAT_VERSION}. Please retrain from scratch."
+            f"Unsupported checkpoint version: {version}\nExpected version {CHECKPOINT_FORMAT_VERSION}. "
+            "The 0.2.1 migration replaces curriculum_hash with level_hash and changes Q head and token identities. "
+            "Please retrain from scratch."
         )
 
 

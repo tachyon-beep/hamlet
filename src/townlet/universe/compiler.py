@@ -29,7 +29,7 @@ from townlet.universe.families import (
     level_hashes,
     pack_hashes,
 )
-from townlet.universe.raw_configs_v21 import CurriculumLevel, RawConfigsV21
+from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
     compute_token_layout_hash,
@@ -477,7 +477,7 @@ class UniverseCompiler:
         self,
         raw: RawConfigsV21,
         level_name: str,
-        level: CurriculumLevel,
+        level: RawLevel,
         *,
         substrate: SpatialSubstrate,
         compiled_vfs_profiles: CompiledVFSProfiles | None,
@@ -488,7 +488,7 @@ class UniverseCompiler:
         action_metadata = self._action_compiler.build_action_space_metadata(
             substrate,
             raw.actions,
-            level.curriculum.curriculum.enabled_actions,
+            level.settings.enabled_actions,
             level.affordances,
             raw.items,
             raw.action_label_overrides,
@@ -507,7 +507,7 @@ class UniverseCompiler:
         vfs_variables = self._vfs_compiler.build_runtime_variables(
             raw.variables,
             affordances=[affordance.name for affordance in level.affordances.affordances],
-            deployed=level.curriculum.curriculum.enabled_affordances,
+            deployed=level.settings.enabled_affordances,
         )
 
         # The token observation artifact IS the compiler's observation product
@@ -526,8 +526,8 @@ class UniverseCompiler:
             # The level's effective brain determines whether the token identity check applies.
             brain,
             traits=declared_traits(raw.variables, raw.effects, level.affordances),
-            enabled_affordances=level.curriculum.curriculum.enabled_affordances,
-            partial_vision=level.curriculum.curriculum.active_vision == "partial",
+            enabled_affordances=level.settings.enabled_affordances,
+            partial_vision=level.settings.active_vision == "partial",
             level_name=level_name,
             source_map=raw.source_map,
         )
@@ -626,7 +626,7 @@ class UniverseCompiler:
         )
         return CompiledUniverse.LevelMetadata(
             family_values=level_values,
-            curriculum=level.curriculum,
+            settings=level.settings,
             substrate=substrate,
             level_expressions=level_expressions,
             level_commands=level_commands,

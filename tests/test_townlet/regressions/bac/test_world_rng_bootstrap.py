@@ -132,7 +132,7 @@ def _selection(compiled: Any, family: str, scope: str) -> tuple[Any, WorldCurios
         declare_intrinsic(family, scope=scope, max_entries=4),
         behaviour=level.learner.behaviour,
         worlds=level.run.identity.worlds,
-        max_episode_length=level.curriculum.curriculum.episode.time_limit,
+        max_episode_length=level.settings.episode.time_limit,
     )
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy,

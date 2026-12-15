@@ -161,8 +161,8 @@ def test_admitted_one_cell_world_can_act(tmp_path, wait):
     spec = grid(width=1)
     spec["arena"]["axes"][1]["size"] = 1
     pack = pack_at(tmp_path, spec)
-    with edit(pack / f"levels/{LEVEL}/curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "UP", "DOWN"] + (["WAIT"] if wait else [])}
+    with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["LEFT", "RIGHT", "UP", "DOWN"] + (["WAIT"] if wait else [])}
     if not wait:
         with pytest.raises(CompilationError, match="no legal action"):
             session(pack)
@@ -211,8 +211,8 @@ def test_state_dependent_empty_initial_mask_refuses_activation(tmp_path):
     # A continuous arena admits the configuration, leaving the inventory guard to activation.
     pack = pack_at(tmp_path, continuous(), 1)
     # An empty inventory makes DROP_SLOT_0 illegal.
-    with edit(pack / f"levels/{LEVEL}/curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["DROP_SLOT_0"]}
+    with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["DROP_SLOT_0"]}
     with pytest.raises(ValueError, match="nonterminal reset has no legal action"):
         session(pack)
 
@@ -341,8 +341,8 @@ def test_clamp_wall_legality_in_each_lane(tmp_path, spec, dim, axis, lo, hi, neg
 @pytest.mark.parametrize("mode", ["clamp", "sticky"])
 def test_gridnd_rejects_level_with_only_singleton_axis_moves(tmp_path, mode):
     pack = pack_at(tmp_path, grid_nd([2, 3, 4, 1], mode), 4)
-    with edit(pack / f"levels/{LEVEL}/curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["DIM3_NEG", "DIM3_POS"]}
+    with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["DIM3_NEG", "DIM3_POS"]}
     with pytest.raises(CompilationError, match="Spawn zone: null is not connected"):
         UniverseCompiler().compile(pack, use_cache=False)
 
@@ -424,8 +424,8 @@ def test_singleton_axis_diagonals_follow_boundary_contract(tmp_path, mode):
     spec = grid(boundary=mode, width=1)
     spec["grid"]["diagonals"] = True
     pack = pack_at(tmp_path, spec)
-    with edit(pack / f"levels/{LEVEL}/curriculum.yaml") as doc:
-        doc["curriculum"]["enabled_actions"] = {"custom": ["UP_LEFT", "DOWN_LEFT"]}
+    with edit(pack / f"levels/{LEVEL}/level.yaml") as doc:
+        doc["level"]["enabled_actions"] = {"custom": ["UP_LEFT", "DOWN_LEFT"]}
     if mode == "clamp":
         with pytest.raises(CompilationError, match="Spawn zone: null is not connected"):
             session(pack)

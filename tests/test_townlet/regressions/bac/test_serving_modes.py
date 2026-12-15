@@ -35,7 +35,7 @@ def _pack(tmp_path, family, mode, items):
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 2
-    config["curriculum"]["episode"]["time_limit"] = 2
+    config["level"]["episode"]["time_limit"] = 2
     config["evaluation"].update(seed=137, epsilon=0.0, reward_metric="intrinsic", policy_mode=mode)
     write_level_documents(level_dir, config)
     drop_lethal_terminals(pack / "levels" / LEVEL)

@@ -239,7 +239,7 @@ def test_direct_cache_load_rejects_missing_metadata_collection_fields(tmp_path: 
 
 @pytest.mark.parametrize(
     "missing_field",
-    ["drive_hash", "curriculum_hash", "affordances_hash", "learner_hash", "run_hash", "evaluation_hash"],
+    ["drive_hash", "level_hash", "affordances_hash", "learner_hash", "run_hash", "evaluation_hash"],
 )
 def test_direct_cache_load_rejects_missing_level_provenance_fields(tmp_path: Path, missing_field: str) -> None:
     config_dir = _copy_experiment(tmp_path)
@@ -312,13 +312,13 @@ def test_compile_cache_fast_path_recovers_from_missing_required_fields(tmp_path:
     assert recompiled.get_level("L0_test").token_spec.total_dims > 0
 
 
-def test_compile_rejects_null_enabled_affordances_in_curriculum(tmp_path: Path) -> None:
+def test_compile_rejects_null_enabled_affordances_in_level(tmp_path: Path) -> None:
     """Null is not an alias for all affordances; the required field is an exact list."""
     config_dir = _copy_experiment(tmp_path)
 
-    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "level.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["curriculum"]["enabled_affordances"] = None
+    training["level"]["enabled_affordances"] = None
     training_path.write_text(yaml.safe_dump(training))
 
     with pytest.raises((CompilationError, ValueError), match="enabled_affordances"):
@@ -329,9 +329,9 @@ def test_cache_preserves_explicit_empty_enabled_affordances(tmp_path: Path) -> N
     """An explicit empty list means deploy no affordances on compile and cache load."""
     config_dir = _copy_experiment(tmp_path)
 
-    training_path = config_dir / "levels" / "L0_test" / "curriculum.yaml"
+    training_path = config_dir / "levels" / "L0_test" / "level.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["curriculum"]["enabled_affordances"] = []
+    training["level"]["enabled_affordances"] = []
     training_path.write_text(yaml.safe_dump(training))
     arena_path = config_dir / "levels" / "L0_test" / "arena.yaml"
     arena = yaml.safe_load(arena_path.read_text())
@@ -347,5 +347,5 @@ def test_cache_preserves_explicit_empty_enabled_affordances(tmp_path: Path) -> N
     compiled = compiler.compile(config_dir, use_cache=True)
     cached = compiler.compile(config_dir, use_cache=True)
 
-    assert compiled.get_level("L0_test").curriculum.curriculum.enabled_affordances == []
-    assert cached.get_level("L0_test").curriculum.curriculum.enabled_affordances == []
+    assert compiled.get_level("L0_test").settings.enabled_affordances == []
+    assert cached.get_level("L0_test").settings.enabled_affordances == []

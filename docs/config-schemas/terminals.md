@@ -2,7 +2,7 @@
 
 A level can end an episode when a declared condition becomes true. Both success and
 failure set `done` and prevent a learner from bootstrapping from that step. The
-curriculum time limit remains a truncation. A terminal that fires on the cap step
+level time limit remains a truncation. A terminal that fires on the cap step
 takes precedence over the cap.
 
 ```yaml

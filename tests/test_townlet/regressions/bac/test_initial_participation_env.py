@@ -109,7 +109,7 @@ class ComponentPopulation:
             drive_intrinsic=declare_intrinsic("none", scope="shared"),
             behaviour=learner.behaviour,
             worlds=len(IDS),
-            max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+            max_episode_length=selected.settings.episode.time_limit,
         )
         self.policy = policy
         descriptor = WorldCuriosityDescriptor.from_policy(

@@ -69,7 +69,7 @@ def _pack(root, *, encoder, memory, head, sequential, slot_identity="none", aggr
     docs = read_level_documents(level)
     docs["run"]["identity"].update(worlds=len(_WORLDS), episodes=6)
     docs["run"]["envelope"]["checkpoint_interval"] = 2
-    docs["curriculum"]["episode"]["time_limit"] = 8
+    docs["level"]["episode"]["time_limit"] = 8
     docs["learner"]["replay"].update(batch_size=2, min_size=2)
     docs["learner"]["update"]["train_frequency"] = 1
     if sequential:

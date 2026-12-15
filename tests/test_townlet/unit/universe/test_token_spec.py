@@ -170,7 +170,7 @@ def _l0_0_reset_observation() -> _LevelObservation:
     level = universe.get_level(level_name)
     affordance_type = level.token_spec.get_type("affordance")
     assert affordance_type is not None
-    enabled = set(level.curriculum.curriculum.enabled_affordances)
+    enabled = set(level.settings.enabled_affordances)
     deployed = frozenset(binding.slot_index for binding in affordance_type.slot_bindings if binding.filler_ref in enabled)
     env = create_world_environment(universe, level=level_name, worlds=("w0", "w1"), device="cpu")
     observation, _ = start_manual_episode(env)

@@ -58,13 +58,13 @@ def _count_curiosity() -> dict[str, Any]:
     }
 
 
-def _pack(tmp_path: Path, *, drive: Edit | None = None, variables: Edit | None = None, curriculum: Edit | None = None) -> Path:
+def _pack(tmp_path: Path, *, drive: Edit | None = None, variables: Edit | None = None, settings: Edit | None = None) -> Path:
     pack = tmp_path / "pack"
     shutil.copytree(SOURCE_PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     for path, key, edit in (
         (pack / "levels" / LEVEL / "drive.yaml", "drive", drive),
         (pack / "variables.yaml", "variables", variables),
-        (pack / "levels" / LEVEL / "curriculum.yaml", "curriculum", curriculum),
+        (pack / "levels" / LEVEL / "level.yaml", "level", settings),
     ):
         if edit is not None:
             document = yaml.safe_load(path.read_text())
@@ -120,9 +120,9 @@ def test_a_variable_scaled_term_pays_its_authored_branch(tmp_path: Path, value: 
 
 
 def _undeploy_sleep(pack: Path) -> Path:
-    training_path = pack / "levels" / LEVEL / "curriculum.yaml"
+    training_path = pack / "levels" / LEVEL / "level.yaml"
     training = yaml.safe_load(training_path.read_text())
-    training["curriculum"]["enabled_affordances"].remove("SLEEP")
+    training["level"]["enabled_affordances"].remove("SLEEP")
     training_path.write_text(yaml.safe_dump(training, sort_keys=False))
     arena_path = training_path.with_name("arena.yaml")
     arena = yaml.safe_load(arena_path.read_text())
@@ -281,8 +281,8 @@ def test_misspelt_term_reference_names_the_spelling_to_use(tmp_path: Path, spell
 
 
 def test_approach_reward_on_an_aspatial_substrate_is_refused(tmp_path: Path) -> None:
-    training = yaml.safe_load((CONFIGS / "aspatial_test" / "levels" / "L0" / "curriculum.yaml").read_text())
-    target = training["curriculum"]["enabled_affordances"][0]
+    training = yaml.safe_load((CONFIGS / "aspatial_test" / "levels" / "L0" / "level.yaml").read_text())
+    target = training["level"]["enabled_affordances"][0]
 
     def drive(d: dict[str, Any]) -> None:
         d["shaping"] = [_term("approach", f'clamp(1.0 * (1.0 - distance_to_affordance("{target}") / 4.0), 0.0, 1.0)')]
@@ -317,7 +317,7 @@ def test_a_rounded_run_completes_and_every_sink_sums_to_the_delivered_total(tmp_
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 1
-    document["curriculum"]["episode"]["time_limit"] = steps
+    document["level"]["episode"]["time_limit"] = steps
     document["run"]["envelope"]["recording"] = {
         "enabled": True,
         "output_dir": "recordings",
@@ -393,7 +393,7 @@ def test_replay_checkpoint_stores_only_the_delivered_reward(
     level_dir = pack / "levels" / LEVEL
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 1
-    config["curriculum"]["episode"]["time_limit"] = 1
+    config["level"]["episode"]["time_limit"] = 1
     write_level_documents(level_dir, config)
     brain_path = pack / "brain.yaml"
     brain = yaml.safe_load(brain_path.read_text())["brain"]
@@ -452,7 +452,7 @@ def test_interrupted_run_publishes_the_prefix_without_a_native_outcome(tmp_path:
     drop_lethal_terminals(level_dir)
     config = read_level_documents(level_dir)
     config["run"]["identity"]["worlds"] = 1
-    config["curriculum"]["episode"]["time_limit"] = 101
+    config["level"]["episode"]["time_limit"] = 101
     write_level_documents(level_dir, config)
     steps = 0
     real_step = VectorizedPopulation.step_population
@@ -522,7 +522,7 @@ def test_rounded_vfs_reward_with_first_visit_curiosity_publishes_the_exact_resid
     level_dir = pack / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["worlds"] = 1
-    document["curriculum"]["episode"]["time_limit"] = 1
+    document["level"]["episode"]["time_limit"] = 1
     document["run"]["envelope"]["recording"] = {
         "enabled": True,
         "output_dir": "recordings",
@@ -602,7 +602,7 @@ def recorded_vfs_runner(tmp_path: Path):
         level_dir = pack / "levels" / LEVEL
         config = read_level_documents(level_dir)
         config["run"]["identity"]["worlds"] = 1
-        config["curriculum"]["episode"]["time_limit"] = len(values)
+        config["level"]["episode"]["time_limit"] = len(values)
         config["run"]["envelope"]["recording"] = {
             "enabled": True,
             "output_dir": "recordings",

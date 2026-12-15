@@ -387,10 +387,10 @@ class TestVectorizedHamletEnvStep:
         for level_name in DEFAULT_CURRICULUM_LEVELS:
             level = pack / "levels" / level_name
             _set_initial_energy(level, 0.5)
-            curriculum_path = level / "curriculum.yaml"
-            curriculum = yaml.safe_load(curriculum_path.read_text())
-            curriculum["curriculum"]["enabled_actions"]["custom"].append(action_name)
-            curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+            level_path = level / "level.yaml"
+            level_doc = yaml.safe_load(level_path.read_text())
+            level_doc["level"]["enabled_actions"]["custom"].append(action_name)
+            level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
         actions_doc = yaml.safe_load((pack / "actions.yaml").read_text())
         fixture_action = {"name": action_name, "description": "Test energy write", "when": "true", "writes": [], "commands": []}
@@ -462,7 +462,7 @@ class TestVectorizedHamletEnvStep:
 
     def test_step_cap_neither_ends_the_world_nor_pays(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"curriculum": {"episode": {"time_limit": 5}}},
+            overrides={"level": {"episode": {"time_limit": 5}}},
         )
         _, step = start_manual_episode(env)
 
@@ -849,7 +849,7 @@ class TestGetActionMasks:
 
     def test_get_action_masks_temporal_mechanics_masks_closed_affordances(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"curriculum": {"active_temporal": True, "day_length": 24}},
+            overrides={"level": {"active_temporal": True, "day_length": 24}},
         )
         start_manual_episode(env)
 
@@ -870,7 +870,7 @@ class TestGetActionMasks:
 
     def test_get_action_masks_respect_training_enabled_actions(self, custom_env_builder):
         env = custom_env_builder(
-            overrides={"curriculum": {"enabled_actions": {"custom": ["UP", "DOWN", "LEFT", "RIGHT", "WAIT"]}}},
+            overrides={"level": {"enabled_actions": {"custom": ["UP", "DOWN", "LEFT", "RIGHT", "WAIT"]}}},
             num_agents=2,
         )
         start_manual_episode(env)
@@ -882,14 +882,14 @@ class TestGetActionMasks:
         for disabled_id in disabled_ids:
             assert torch.all(~masks[:, disabled_id]), f"Action {disabled_id} should be masked for all agents"
 
-    def test_get_action_masks_curriculum_disabled_cardinal_stays_masked_when_geometrically_possible(self, custom_env_builder):
+    def test_get_action_masks_level_disabled_cardinal_stays_masked_when_geometrically_possible(self, custom_env_builder):
         # The wrap-boundary pack keeps every spawn and placement cell in the spawn's two-way
         # component over the enabled moves (DOWN cycles through the rows) even with UP disabled,
         # so the compiler accepts the level although UP is not enabled.
         env = custom_env_builder(
             source_pack=Path("configs/test/substrate_variants/boundary_wrap"),
             level_name="L1_full_observability",
-            overrides={"curriculum": {"enabled_actions": {"custom": ["DOWN", "LEFT", "RIGHT", "WAIT"]}}},
+            overrides={"level": {"enabled_actions": {"custom": ["DOWN", "LEFT", "RIGHT", "WAIT"]}}},
         )
         start_manual_episode(env)
 
@@ -900,7 +900,7 @@ class TestGetActionMasks:
         assert down_id not in disabled_ids
 
         # Interior cell of the arena: the UP and DOWN targets are both free cells, so geometry
-        # alone would allow either move; only the curriculum distinguishes them.
+        # alone would allow either move; only the level distinguishes them.
         interior = torch.tensor([size // 2 for size in env.substrate.sizes], device=env.device, dtype=env.positions.dtype)
         env.positions[0] = interior
 
@@ -941,7 +941,7 @@ class TestHandleInteractions:
 
     def test_handle_interactions_multi_tick_when_temporal_enabled(self, custom_env_builder):
         """Should use multi-tick interactions when temporal mechanics enabled."""
-        env = custom_env_builder(overrides={"curriculum": {"active_temporal": True, "day_length": 24}})
+        env = custom_env_builder(overrides={"level": {"active_temporal": True, "day_length": 24}})
         start_manual_episode(env)
 
         # Multi-tick mode should initialize progress tracking
@@ -1101,9 +1101,9 @@ class TestAffordancePlacement:
         shutil.copytree(test_config_pack_path, target)
 
         level_dir = target / "levels" / "L0_test"
-        training_path = level_dir / "curriculum.yaml"
+        training_path = level_dir / "level.yaml"
         training_data = yaml.safe_load(training_path.read_text())
-        training_block = training_data["curriculum"]
+        training_block = training_data["level"]
         training_block["enabled_affordances"] = ["EAT", "SLEEP"]
         training_path.write_text(yaml.safe_dump(training_data, sort_keys=False))
         arena_path = level_dir / "arena.yaml"

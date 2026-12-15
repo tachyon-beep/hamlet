@@ -58,7 +58,7 @@ def _copy_pack(tmp_path: Path, name: str) -> Path:
     level_dir = dest / "levels" / LEVEL
     document = read_level_documents(level_dir)
     document["run"]["identity"]["episodes"] = 7
-    document["curriculum"]["episode"]["time_limit"] = 2
+    document["level"]["episode"]["time_limit"] = 2
     document["run"]["envelope"]["checkpoint_interval"] = 7
     document["learner"]["behaviour"].update(start=0.73, end=0.73)
     document["evaluation"]["epsilon"] = 0.73

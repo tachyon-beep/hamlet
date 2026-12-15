@@ -493,7 +493,6 @@ def test_a_global_target_rule_reduces_this_steps_interactions_and_actions(tmp_pa
 
 
 def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, universe: CompiledUniverse) -> None:
-    assert COMPILED_SCHEMA_VERSION == "1.93"
     path = tmp_path / "universe.msgpack"
     universe.save_to_cache(path)
     restored = CompiledUniverse.load_from_cache(path)
@@ -512,7 +511,8 @@ def test_39_pack_r_round_trips_and_a_stale_artifact_is_refused(tmp_path: Path, u
             else:
                 assert x == y, field.name
     payload = universe.to_dict()
-    payload["compiled_schema_version"] = "1.91"
+    assert payload["compiled_schema_version"] == COMPILED_SCHEMA_VERSION
+    payload["compiled_schema_version"] = f"stale-{COMPILED_SCHEMA_VERSION}"
     with pytest.raises(ValueError, match="Compiled universe schema mismatch"):
         CompiledUniverse.from_dict(payload)
 

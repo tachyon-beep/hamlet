@@ -27,7 +27,7 @@ class TestDoubleDoubleTraining:
 
         def modifier(data: dict) -> None:
             data["run"]["identity"].update(worlds=len(WORLDS.world_ids), episodes=10)
-            data["curriculum"]["episode"]["time_limit"] = 50
+            data["level"]["episode"]["time_limit"] = 50
             learner = data["learner"]
             learner["algorithm"]["double"] = use_double_dqn
             learner["replay"].update(min_size=16, batch_size=8)

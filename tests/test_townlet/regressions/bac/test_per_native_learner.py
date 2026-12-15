@@ -66,7 +66,7 @@ def _authored_pack(destination: Path, *, base: float, alpha: float) -> tuple[Pat
     training_document["learner"]["algorithm"]["target_sync_updates"] = 1000
     training_document["learner"]["replay"].update(capacity=2, batch_size=2, min_size=2)
     training_document["run"]["identity"]["episodes"] = 1
-    training_document["curriculum"]["episode"]["time_limit"] = 20
+    training_document["level"]["episode"]["time_limit"] = 20
     training_document["learner"]["update"]["train_frequency"] = 1
     training_document["learner"]["update"]["max_grad_norm"] = 10.0
     with_priority(training_document["learner"], alpha=alpha, beta=1.0, annealing=False, sampling_mode="successive_without_replacement")
@@ -234,7 +234,7 @@ def test_public_learner_two_finite_priority_updates(
             assert learner.loss.type == "huber" and learner.loss.huber_delta == 0.25
             assert learner.optimizer.learning_rate == 0.0001
             assert loop.max_grad_norm == 10.0 and loop.train_frequency == 1
-            assert selected.curriculum.curriculum.episode.time_limit == 20
+            assert selected.settings.episode.time_limit == 20
             _report(
                 record_property,
                 "admitted_config",

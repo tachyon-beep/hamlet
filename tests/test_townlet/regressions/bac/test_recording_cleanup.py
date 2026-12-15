@@ -27,7 +27,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 
 def _configure_recording(data):
     data["run"]["identity"]["worlds"] = 1
-    data["curriculum"]["episode"]["time_limit"] = 3
+    data["level"]["episode"]["time_limit"] = 3
     data["run"]["envelope"]["checkpoint_interval"] = 100
     data["run"]["envelope"]["recording"] = {
         "enabled": True,

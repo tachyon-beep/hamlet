@@ -201,7 +201,7 @@ def _acted_pack(tmp_path: Path) -> Path:
     pack = _copy(tmp_path, COLOCATED, "acted")
     probe = {"name": "PROBE", "when": "money >= 1.0", "description": "Legal only when rich", "commands": []}
     _edit(pack / "actions.yaml", lambda doc: doc["actions"]["custom_actions"].append(probe))
-    _edit(pack / "levels" / LEVEL / "curriculum.yaml", lambda doc: doc["curriculum"]["enabled_actions"]["custom"].append("PROBE"))
+    _edit(pack / "levels" / LEVEL / "level.yaml", lambda doc: doc["level"]["enabled_actions"]["custom"].append("PROBE"))
     include_end_lane_action(pack, LEVEL)
     _declare(
         pack,
@@ -319,7 +319,7 @@ def test_acted_on_a_declared_but_disabled_action_compiles_and_reads_false(tmp_pa
         _rule("count_wait", "after_effects", "waited", 'waited + where(acted("WAIT"), 1.0, 0.0)'),
     )
     universe = _compile(pack)
-    assert "NAP" not in universe.get_level(LEVEL).curriculum.curriculum.enabled_actions.custom
+    assert "NAP" not in universe.get_level(LEVEL).settings.enabled_actions.custom
     env, step = start_vector_action_episode(universe, level=LEVEL, worlds=("a", "b"))
     _step_named(env, step, ("WAIT", "WAIT"))
     assert env.vfs_registry.get("napped", reader="engine").tolist() == [0.0, 0.0]

@@ -51,9 +51,9 @@ def _pack(directory, transport):
         moved.parent.mkdir()
         (target / "experiment.yaml").replace(moved)
     elif transport == "multidocument":
-        curriculum = training.parent / "curriculum.yaml"
-        training.write_text(training.read_text() + "\n---\n" + curriculum.read_text())
-        curriculum.unlink()
+        settings_path = training.parent / "level.yaml"
+        training.write_text(training.read_text() + "\n---\n" + settings_path.read_text())
+        settings_path.unlink()
     else:
         assert transport == "conventional"
     resolved = _resolve(target, LEVEL)
@@ -61,10 +61,10 @@ def _pack(directory, transport):
     selected = resolved.compiled.get_level(LEVEL)
     original = baseline.compiled.get_level(LEVEL)
     assert selected.run.identity.episodes == 100000
-    assert (selected.learner_hash, selected.run_hash, selected.curriculum_hash) == (
+    assert (selected.learner_hash, selected.run_hash, selected.level_hash) == (
         original.learner_hash,
         original.run_hash,
-        original.curriculum_hash,
+        original.level_hash,
     )
     return target, resolved
 

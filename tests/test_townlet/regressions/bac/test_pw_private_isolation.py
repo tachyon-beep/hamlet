@@ -295,7 +295,7 @@ def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path):
         declare_intrinsic("rnd", scope="shared", predictor_batch_size=64),
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        max_episode_length=selected.settings.episode.time_limit,
     )
     output = []
     with torch.random.fork_rng(devices=[]):
@@ -325,7 +325,7 @@ def test_count_lru_anneal_and_idle_worlds_are_private(monkeypatch, tmp_path):
         declare_intrinsic("count_based", scope="per_world", max_entries=2),
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+        max_episode_length=selected.settings.episode.time_limit,
     )
     adaptive = resolve_exploration_policy(
         declare_intrinsic("adaptive_rnd", scope="per_world", min_survival_fraction=0.15),

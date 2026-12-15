@@ -160,7 +160,7 @@ def _construct(family, compiled):
             declare_intrinsic("icm", scope="shared", base_weight=1.0),
             behaviour=selected.learner.behaviour,
             worlds=selected.run.identity.worlds,
-            max_episode_length=selected.curriculum.curriculum.episode.time_limit,
+            max_episode_length=selected.settings.episode.time_limit,
         )
         provider = dict(policy.provider_parameters)
         provider["training_batch_size"] = provider.pop("predictor_batch_size")

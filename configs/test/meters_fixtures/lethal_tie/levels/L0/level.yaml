@@ -1,0 +1,9 @@
+level:
+  active_vision: global
+  vision_range: null
+  active_temporal: false
+  day_length: null
+  episode: {time_limit: 10}
+  enabled_affordances: []
+  enabled_actions:
+    custom: [WAIT, ADVANCE]

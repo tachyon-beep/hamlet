@@ -22,9 +22,9 @@ from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPol
 def _parent(tmp_path, *, partial=False):
     pack = copy_authored_config(tmp_path / "lanes", lifespan=20, num_agents=2)
     if partial:
-        path = pack / "levels" / LEVEL_NAME / "curriculum.yaml"
+        path = pack / "levels" / LEVEL_NAME / "level.yaml"
         config = yaml.safe_load(path.read_text())
-        config["curriculum"].update(active_vision="partial", vision_range=0.5)
+        config["level"].update(active_vision="partial", vision_range=0.5)
         path.write_text(yaml.safe_dump(config))
         brain = pack / "brain.yaml"
         config = yaml.safe_load(brain.read_text())["brain"]

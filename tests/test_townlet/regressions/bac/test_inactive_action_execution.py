@@ -80,7 +80,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                     "zones": {},
                     "placement": {
                         "resample": "every_episode",
-                        "affordances": {name: {"type": "random", "zone": None} for name in documents["curriculum"]["enabled_affordances"]},
+                        "affordances": {name: {"type": "random", "zone": None} for name in documents["level"]["enabled_affordances"]},
                     },
                     "spawn": {"type": "random", "zone": None, "avoid_affordances": True},
                 }

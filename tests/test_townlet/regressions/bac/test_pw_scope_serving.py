@@ -36,7 +36,7 @@ def _pack(root, seed):
     config["run"]["identity"]["seed"] = seed
     config["run"]["identity"]["worlds"] = len(WORLDS)
     config["learner"]["replay"].update(batch_size=2, min_size=1)
-    config["curriculum"]["episode"]["time_limit"] = 4
+    config["level"]["episode"]["time_limit"] = 4
     config["learner"]["update"]["train_frequency"] = 1
     drive_path = level_dir / "drive.yaml"
     drive = yaml.safe_load(drive_path.read_text())

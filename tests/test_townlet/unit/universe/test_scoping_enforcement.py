@@ -79,9 +79,9 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     shutil.copytree(level_dir, other_level)
     defaults = config_dir / "mechanics"
     defaults.mkdir()
-    for family in ("rules", "arena", "curriculum", "drive"):
+    for family in ("rules", "arena", "drive"):
         (level_dir / f"{family}.yaml").rename(defaults / f"{family}.yml")
-    for family in ("arena", "curriculum", "drive"):
+    for family in ("arena", "drive"):
         (other_level / f"{family}.yaml").unlink()
     drive = other_level / "drive.yml"
     override_drive = yaml.safe_load((defaults / "drive.yml").read_text())
@@ -95,7 +95,7 @@ def test_pack_families_supply_only_levels_without_a_replacement(config_dir: Path
     compiled = compiler.compile(config_dir, use_cache=False)
     inherited = compiled.get_level("L0_test")
     override = compiled.get_level("L1_override")
-    for family in ("rules", "arena", "curriculum"):
+    for family in ("rules", "arena"):
         key = f"{family}_hash"
         assert inherited.family_hashes[key] == original.get_level("L0_test").family_hashes[key]
     inherited_ids = {term.id for term in inherited.drive.shaping}

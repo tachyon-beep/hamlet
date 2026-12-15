@@ -18,7 +18,7 @@ Every field is required. `epsilon` is in [0, 1]. Policy mode is `greedy_eval`
 reward metric from `extrinsic`, `intrinsic`, `shaping` or `total`. Curiosity
 starts `fresh` or from a `source_snapshot`. The available update policies are
 `reward_statistics_only`, `read_only` and `local_learning`.
-The episode cap comes from `curriculum.episode.time_limit` unless explicitly
+The episode cap comes from `level.episode.time_limit` unless explicitly
 overridden for evaluation.
 
 > **Not held out.** An evaluation runs on the checkpoint's own training roster
@@ -26,9 +26,6 @@ overridden for evaluation.
 > on. Ruling q56: each experiment declares one held-out world set, disjoint from training, that
 > scores every run in it. That set is ruled but not built; nothing in this declaration names
 > one.
->
-> The `curriculum.episode.time_limit` above is the level's `curriculum` declaration, which
-> ruling q46 folds into one `level.yaml` per level (not built yet).
 
 The compiled `evaluation_hash` identifies the declaration and is not a learner
 resume gate. Evaluation reports include the authored evaluation hash and the

@@ -29,8 +29,8 @@ def _structure_rows(observation: torch.Tensor, level) -> dict[str, torch.Tensor]
 def _universe(tmp_path: Path, *, vision: str):
     pack = tmp_path / "two_rooms"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
-    curriculum = pack / "levels" / LEVEL / "curriculum.yaml"
-    curriculum.write_text(curriculum.read_text().replace("active_vision: global\n  vision_range: null", vision))
+    level_doc = pack / "levels" / LEVEL / "level.yaml"
+    level_doc.write_text(level_doc.read_text().replace("active_vision: global\n  vision_range: null", vision))
     return UniverseCompiler().compile(pack, use_cache=False)
 
 

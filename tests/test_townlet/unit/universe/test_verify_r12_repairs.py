@@ -347,10 +347,10 @@ def test_d3_a_same_phase_rule_reads_the_snapshot_and_the_action_write_commits_cl
         }
     )
     (pack / "actions.yaml").write_text(yaml.safe_dump(actions, sort_keys=False))
-    curriculum_path = pack / "levels" / L1 / "curriculum.yaml"
-    curriculum = yaml.safe_load(curriculum_path.read_text())
-    curriculum["curriculum"]["enabled_actions"]["custom"].append("DRAIN")
-    curriculum_path.write_text(yaml.safe_dump(curriculum, sort_keys=False))
+    level_path = pack / "levels" / L1 / "level.yaml"
+    level_doc = yaml.safe_load(level_path.read_text())
+    level_doc["level"]["enabled_actions"]["custom"].append("DRAIN")
+    level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     universe = _compile(pack)
     env, step = _env(universe, L1, num_agents=2)
     drain = next(index for index, action in enumerate(env.action_space.actions) if action.name == "DRAIN")
@@ -526,8 +526,8 @@ def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(t
 def test_p3b_clock_reference_refusal_points_at_the_period_of_line(tmp_path: Path) -> None:
     level = "L3_temporal_mechanics"
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, f"levels/{level}/curriculum.yaml", "period_of: day_phase", "period_of: nosuch")
-    error = _refused(pack, level, ErrorCode.CLOCK_REFERENCE, "curriculum.yaml")
+    _edit(pack, f"levels/{level}/level.yaml", "period_of: day_phase", "period_of: nosuch")
+    error = _refused(pack, level, ErrorCode.CLOCK_REFERENCE, "level.yaml")
     assert _located_line(pack, error, ErrorCode.CLOCK_REFERENCE).startswith("period_of: nosuch")
 
 
