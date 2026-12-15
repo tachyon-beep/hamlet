@@ -143,10 +143,10 @@ def compile_population(tmp_path, size, *, aspatial=False, items=False, delayed=F
     level = root / "levels/L0_test"
     if aspatial:
         (root / "levels/L0").rename(level)
-        drive = level / "drive.yaml"
-        authored = yaml.safe_load(drive.read_text())
-        authored["drive"]["intrinsic"]["base_weight"] = 0.1
-        drive.write_text(yaml.safe_dump(authored))
+        learner = level / "learner.yaml"
+        authored = yaml.safe_load(learner.read_text())
+        authored["learner"]["intrinsic"]["base_weight"] = 0.1
+        learner.write_text(yaml.safe_dump(authored))
         # The pack's energy recovers nothing; drain it by 0.01 a tick.
         set_meter_tick_rates(level, "energy", passive=0.01, natural=0.0)
         variables = root / "variables.yaml"
@@ -295,7 +295,8 @@ def test_shared_novelty_is_explicitly_coupled(monkeypatch, tmp_path):
         declare_intrinsic("rnd", scope="shared", predictor_batch_size=64),
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.settings.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     output = []
     with torch.random.fork_rng(devices=[]):
@@ -325,13 +326,15 @@ def test_count_lru_anneal_and_idle_worlds_are_private(monkeypatch, tmp_path):
         declare_intrinsic("count_based", scope="per_world", max_entries=2),
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.settings.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     adaptive = resolve_exploration_policy(
-        declare_intrinsic("adaptive_rnd", scope="per_world", min_survival_fraction=0.15),
+        declare_intrinsic("adaptive_rnd", scope="per_world", target=3.0),
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=20,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     samples = []
     with torch.random.fork_rng(devices=[]):
@@ -376,7 +379,7 @@ def test_count_lru_anneal_and_idle_worlds_are_private(monkeypatch, tmp_path):
     assert left[2]["eviction_count"] != right[2]["eviction_count"]
     assert left[3] == right[3]
     endings = [sample[4][-1] for sample in samples]
-    completion = [(item["survival_history"], item["min_survival_for_annealing"], item["current_intrinsic_weight"]) for item in endings]
+    completion = [(item["measure_history"], item["target"], item["current_intrinsic_weight"]) for item in endings]
     assert endings[0]["current_intrinsic_weight"] != endings[1]["current_intrinsic_weight"], completion
     target_weight = left[3][-1][1]["backend"]["backend"]["current_intrinsic_weight"]
     assert target_weight < adaptive.initial_intrinsic_weight
@@ -398,8 +401,14 @@ def test_private_updates_after_world_owned_delayed_draw(tmp_path, monkeypatch, f
     expanded = compile_population(tmp_path, len(moved), aspatial=True, items=True, delayed=True)
     # 32 hidden units: at the shared fixture's 8, ICM's encoder can be inactive on every row the draw
     # changes, so its losses (and the optimizer state compared below) coincide by initialisation.
-    drive = declare_intrinsic(family, scope="per_world", min_survival_fraction=0.01, max_entries=4, hidden_dim=32)
-    selected = resolve_exploration_policy(drive, behaviour=original.get_level("L0_test").learner.behaviour, worlds=2, max_episode_length=20)
+    drive = declare_intrinsic(family, scope="per_world", target=0.0, max_entries=4, hidden_dim=32)
+    selected = resolve_exploration_policy(
+        drive,
+        behaviour=original.get_level("L0_test").learner.behaviour,
+        worlds=2,
+        progress_measure="episode_length",
+        progress_better="higher",
+    )
     samples = []
     with torch.random.fork_rng(devices=[]):
         for universe, roster, active in ((original, IDS, True), (expanded, moved, True), (expanded, moved, False)):

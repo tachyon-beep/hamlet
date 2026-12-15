@@ -1,4 +1,5 @@
 level:
+  progress_measure: null
   active_vision: partial
   vision_range: 0.25
   active_temporal: false

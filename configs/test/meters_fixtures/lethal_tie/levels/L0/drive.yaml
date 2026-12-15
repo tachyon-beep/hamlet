@@ -6,4 +6,3 @@ drive:
   - {id: goal_reward, kind: terminal, terminal: goal, when: 'true', value: 1.0 + 0.25 * fuel}
   - {id: fuel_lethal_min_pay, kind: terminal, terminal: fuel_lethal_min, when: "true", value: "0.0"}
   shaping: []
-  intrinsic: {strategy: none}

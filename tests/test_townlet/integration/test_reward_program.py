@@ -158,10 +158,10 @@ def test_delirium_pair_stays_authored_and_contrasting():
     bug, fix = (curriculum.get_level(name) for name in ("L0_0_minimal", "L0_5_dual_resource"))
     for name in ("L0_0_minimal", "L0_5_dual_resource"):
         assert Path(f"configs/default_curriculum/levels/{name}/drive.yaml").is_file()
-    assert bug.drive.intrinsic.strategy == fix.drive.intrinsic.strategy == "adaptive_rnd"
-    assert (bug.drive.intrinsic.base_weight, fix.drive.intrinsic.base_weight) == (0.5, 0.1)
-    assert bug.drive.intrinsic.weight == "1.0"
-    assert fix.drive.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
+    assert bug.learner.intrinsic.strategy == fix.learner.intrinsic.strategy == "adaptive_rnd"
+    assert (bug.learner.intrinsic.base_weight, fix.learner.intrinsic.base_weight) == (0.5, 0.1)
+    assert bug.learner.intrinsic.weight == "1.0"
+    assert fix.learner.intrinsic.weight == "where(energy >= 0.2, 1.0, 0.0)"
     # Both pay a lethal ending nothing.
     lethal = [("terminal", "energy_lethal_min", "0.0"), ("terminal", "health_lethal_min", "0.0")]
     assert [(term.kind, getattr(term, "terminal", None), term.value) for term in bug.drive.extrinsic] == [
@@ -174,7 +174,7 @@ def test_delirium_pair_stays_authored_and_contrasting():
     ]
     # The bug side's unit weight folds away; the fix side keeps its crisis expression.
     assert bug.reward_program.weight is None
-    assert fix.reward_program.weight is not None and fix.reward_program.weight.origin.pointer.endswith("drive:intrinsic.weight")
+    assert fix.reward_program.weight is not None and fix.reward_program.weight.origin.pointer.endswith("learner:intrinsic.weight")
 
 
 def test_reward_program_is_relowered_on_load(universe):

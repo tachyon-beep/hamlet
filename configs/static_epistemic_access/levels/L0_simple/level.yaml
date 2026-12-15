@@ -4,6 +4,7 @@ level:
   # 8×8 grid, 2 bars (energy, health), 2 affordances (SLEEP, DOCTOR)
   # Focus: Learn that SLEEP increases energy and DOCTOR increases health (basic credit assignment)
 
+  progress_measure: null
   active_vision: global # Full grid observable
   vision_range: null
   active_temporal: false # No time-based dynamics

@@ -37,11 +37,8 @@ def _pack(root, seed):
     config["learner"]["replay"].update(batch_size=2, min_size=1)
     config["level"]["episode"]["time_limit"] = 4
     config["learner"]["update"]["train_frequency"] = 1
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = "per_world"
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    config["learner"]["intrinsic"]["scope"] = "per_world"
+    config["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
     write_level_documents(level_dir, config)
     drop_lethal_terminals(pack / "levels" / LEVEL)
     return pack

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator, model_validator
 
+from townlet.config.measures_config import Identifier
+
 
 class EnabledActionsConfig(BaseModel):
     """Level action control configuration.
@@ -55,6 +57,7 @@ class ClockReference(BaseModel):
 class AuthoredLevelConfig(BaseModel):
     """The level declaration as written, including any link to a clock variable."""
 
+    progress_measure: Identifier | None
     episode: EpisodeConfig
     enabled_affordances: list[str]
     enabled_actions: EnabledActionsConfig

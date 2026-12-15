@@ -1,18 +1,19 @@
 """Completion-driven lane clocks and atomic handoffs."""
 
+import math
 import os
 import threading
 import weakref
 from abc import abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from typing import Any
 
 import torch
 
-from townlet.curriculum.base import CurriculumManager, PreparedCurriculumOutcomes, PreparedNativeCurriculum
+from townlet.config.measures_config import EpisodeLength, MeasureConfig, OutcomeRate, TerminalRate
+from townlet.curriculum.base import CurriculumManager, NativeLaneProgress, PreparedCurriculumOutcomes, PreparedNativeCurriculum
 from townlet.training.episode import (
-    EXTERNAL_TRUNCATION_REASONS,
     FrozenLaneOutcome,
     LaneOutcome,
     completion_success,
@@ -21,11 +22,11 @@ from townlet.training.episode import (
     lane_outcome_state,
 )
 
-CURRICULUM_STATE_VERSION = 6
+CURRICULUM_STATE_VERSION = 7
 
 
 def nonnegative_integer(value: Any) -> bool:
-    """Curriculum clocks are exact integer counts."""
+    """Generation and episode counters are exact integers."""
     return type(value) is int and value >= 0
 
 
@@ -59,8 +60,8 @@ class CompletionCurriculum(CurriculumManager):
         raise NotImplementedError
 
     @abstractmethod
-    def _advance_lane(self, lane: dict[str, Any], event: LaneOutcome) -> None:
-        """Apply one counted outcome; externally truncated outcomes never reach this."""
+    def _advance_lane(self, lane: dict[str, Any], sample: float) -> None:
+        """Apply one sample from the selected progress measure."""
         raise NotImplementedError
 
     def initialize_population(self, num_agents: int) -> None:
@@ -92,7 +93,8 @@ class CompletionCurriculum(CurriculumManager):
             raise ValueError("Completion lane outside initialized population")
         previous = latest.get(index)
         if (
-            lane_by_world.get(event.world_id, index) != index
+            event.world_id in lane_by_world
+            and lane_by_world[event.world_id] != index
             or previous is not None
             and (
                 event.world_id != previous.world_id
@@ -113,14 +115,28 @@ class CompletionCurriculum(CurriculumManager):
         known = {row["identity"]: row["fingerprint"] for row in body["last_commit"]}
         latest = {index: lane_outcome_from_state(metric["event"]) for index, metric in enumerate(body["metrics"]) if metric is not None}
         lane_by_world = {event.world_id: index for index, event in latest.items()}
+        selected = {(event.progress_measure, event.progress_better) for event in latest.values()}
+        # Simulate only the numeric clocks before the runner freezes an episode.
+        preview = [lane.copy() for lane in body["lanes"]]
+        last = {index: metric["measure_value"] for index, metric in enumerate(body["metrics"]) if metric is not None}
         for reading in frozen:
             event = reading.to_outcome()
+            selected.add((event.progress_measure, event.progress_better))
+            if len(selected) > 1:
+                raise ValueError("A curriculum clock cannot combine different progress measures or directions")
             identity = (event.batch_episode, event.outcome.agent_idx)
             if identity in known:
                 if known[identity] != reading.fingerprint:
                     raise ValueError("Completion identity reused with changed content")
                 continue
             self._advance_history_cursor(event, latest, lane_by_world)
+            if event.progress_value is not None:
+                index = event.outcome.agent_idx
+                previous = last.get(index)
+                if previous is not None and not math.isfinite(event.progress_value - previous):
+                    raise ValueError("Curriculum learning progress must be finite")
+                self._advance_lane(preview[index], event.progress_value)
+                last[index] = event.progress_value
             known[identity] = reading.fingerprint
         return PreparedCurriculumOutcomes(owner_token=self._owner_token, generation=body["generation"], outcomes=frozen)
 
@@ -167,20 +183,17 @@ class CompletionCurriculum(CurriculumManager):
             index = event.outcome.agent_idx
             self._advance_history_cursor(event, latest, lane_by_world)
             metric = next_body["metrics"][index]
-            counted, previous_fraction = None, 0.0
+            counted = previous = None
             if metric is not None:
-                counted, previous_fraction = metric["counted_fraction"], metric["previous_fraction"]
-            # A cut made by the operator or the step budget says nothing about survival:
-            # it moves the world cursor without advancing the lane clock.
-            if event.outcome.reason not in EXTERNAL_TRUNCATION_REASONS:
-                if counted is not None:
-                    previous_fraction = counted
-                counted = event.outcome.survival_time / event.planned_horizon
-                self._advance_lane(next_body["lanes"][index], event)
+                counted, previous = metric["measure_value"], metric["previous_value"]
+            # A cut or an unselected measure moves the cursor without a sample.
+            if event.progress_value is not None:
+                previous, counted = counted, event.progress_value
+                self._advance_lane(next_body["lanes"][index], counted)
             next_body["metrics"][index] = {
                 "event": lane_outcome_state(event),
-                "counted_fraction": counted,
-                "previous_fraction": previous_fraction,
+                "measure_value": counted,
+                "previous_value": previous,
             }
             next_body["last_commit"].append({"identity": identity, "fingerprint": reading.fingerprint, "payload": reading.payload})
             known[identity] = reading.fingerprint
@@ -235,7 +248,7 @@ class CompletionCurriculum(CurriculumManager):
             raise ValueError("Latest commit group contradicts the completion generation")
         initial = self._initial_lane()
         latest: dict[int, LaneOutcome] = {}
-        worlds: set[str] = set()
+        lane_by_world: dict[str, int] = {}
         for index, (lane, metric) in enumerate(zip(lanes, metrics, strict=True)):
             if (
                 type(lane) is not dict
@@ -248,22 +261,37 @@ class CompletionCurriculum(CurriculumManager):
                 if lane != initial:
                     raise ValueError("Untouched lane cannot invent completed clocks")
                 continue
-            if type(metric) is not dict or set(metric) != {"event", "counted_fraction", "previous_fraction"}:
+            if not rows or type(metric) is not dict or set(metric) != {"event", "measure_value", "previous_value"}:
                 raise ValueError("Invalid curriculum lane metrics")
             event = lane_outcome_from_state(metric["event"])
-            counted, previous = metric["counted_fraction"], metric["previous_fraction"]
+            counted, previous = metric["measure_value"], metric["previous_value"]
+            samples = lane["episodes_at_stage"]
+            # Standalone callers may use zero-based sequences. Native boundaries
+            # additionally correlate against the positive ENV sequence below.
+            available = min(event.world_episode_seq, event.batch_episode) + int(event.progress_value is not None)
             if (
-                event.outcome.agent_idx != index
-                or event.world_id in worlds
-                or type(previous) is not float
-                or not 0.0 <= previous <= 1.0
-                or (counted is not None and (type(counted) is not float or not 0.0 <= counted <= 1.0))
-                or (counted is None and (previous != 0.0 or lane != initial))
+                event.outcome.agent_idx >= self.num_agents
+                or event.world_id in lane_by_world
+                or samples > available
+                or any(value is not None and (type(value) is not float or not math.isfinite(value)) for value in (counted, previous))
+                or (counted is None) != (samples == 0)
+                or (previous is None) != (samples < 2)
+                or (previous is not None and not math.isfinite(counted - previous))
+                or (event.progress_measure is None and samples != 0)
+                or (event.progress_value is not None and counted != event.progress_value)
+                or (samples == 0 and lane != initial)
+                or (samples == 1 and lane["measure_total"] != counted)
+                or (samples == 2 and lane["measure_total"] != previous + counted)
             ):
                 raise ValueError("Curriculum metrics contradict their lane")
-            worlds.add(event.world_id)
+            lane_by_world[event.world_id] = index
             latest[index] = event
+        if len({(event.progress_measure, event.progress_better) for event in latest.values()}) > 1:
+            raise ValueError("Curriculum lanes have different progress measures or directions")
         committed: dict[int, FrozenLaneOutcome] = {}
+        retained: dict[int, list[float]] = {}
+        cursors: dict[int, LaneOutcome] = {}
+        retained_worlds: dict[str, int] = {}
         identities: set[tuple[int, int]] = set()
         for row in rows:
             if type(row) is not dict or set(row) != {"identity", "fingerprint", "payload"}:
@@ -279,12 +307,30 @@ class CompletionCurriculum(CurriculumManager):
                 or any(type(value) is not int for value in identity)
                 or identity != (event.batch_episode, event.outcome.agent_idx)
                 or freeze_lane_outcome(event) != reading
-                or event.outcome.agent_idx not in latest
+                or event.world_id not in lane_by_world
                 or identity in identities
             ):
                 raise ValueError("Latest commit entry contradicts canonical event content")
+            # The receipt keeps its original physical row. Live clocks may
+            # have been rebound to another row by a completed-world restore.
+            index = lane_by_world[event.world_id]
+            self._advance_history_cursor(event, cursors, retained_worlds)
+            if (event.progress_measure, event.progress_better) != (latest[index].progress_measure, latest[index].progress_better):
+                raise ValueError("Curriculum receipt has a different progress measure or direction")
+            if event.progress_value is not None:
+                if index not in retained:
+                    retained[index] = []
+                retained[index].append(event.progress_value)
             identities.add(identity)
-            committed[event.outcome.agent_idx] = reading
+            committed[index] = reading
+        for index, samples_in_group in retained.items():
+            if (
+                len(samples_in_group) > lanes[index]["episodes_at_stage"]
+                or metrics[index]["measure_value"] != samples_in_group[-1]
+                or len(samples_in_group) >= 2
+                and metrics[index]["previous_value"] != samples_in_group[-2]
+            ):
+                raise ValueError("Curriculum samples contradict the latest commit group")
         if any(freeze_lane_outcome(latest[index]) != reading for index, reading in committed.items()):
             raise ValueError("Curriculum metrics contradict the latest commit group")
 
@@ -396,6 +442,54 @@ class CompletionCurriculum(CurriculumManager):
             raise ValueError("Native curriculum preparation is stale")
         return record
 
+    def bind_native_boundary(
+        self,
+        *,
+        prepared: PreparedNativeCurriculum,
+        parent_plan: Any,
+        world: Mapping[str, Any],
+        destination_world_ids: tuple[str, ...],
+        measure: MeasureConfig | None,
+    ) -> dict[str, NativeLaneProgress]:
+        """Bind producer clocks by world ID without rewriting the historical receipts."""
+        body = self._native_state_record(prepared, parent_plan)["state"]["completion"]
+        # POP separately verifies this successor against completed_batch_episodes.
+        if body["generation"] != world["next_batch_episode"]:
+            raise ValueError("Curriculum generation disagrees with the completed batch count")
+        last = world["last_closed_episode"]
+        if last is not None:
+            content = tuple((row["payload"].hex(), row["fingerprint"]) for row in body["last_commit"])
+            if content != last["completion_content"]:
+                raise ValueError("Curriculum receipts disagree with the completed world content")
+        producer = tuple(world["destination_lane_binding"]["world_ids"])
+        rows = {name: index for index, name in enumerate(producer)}
+        if set(rows) != set(destination_world_ids) or len(producer) != self.num_agents:
+            raise ValueError("Curriculum world membership differs from the receiving population")
+        progress = {}
+        for name, lane, metric in zip(producer, body["lanes"], body["metrics"], strict=True):
+            count = lane["episodes_at_stage"]
+            latest: tuple[float, ...] = ()
+            if metric is not None:
+                event = metric["event"]
+                available = event["world_episode_seq"] - int(event["progress_value"] is None)
+                if event["world_id"] != name or count > available:
+                    raise ValueError("Curriculum lane history disagrees with its accepted world sequence")
+                latest = tuple(value for value in (metric["previous_value"], metric["measure_value"]) if value is not None)
+            if measure is not None and count:
+                total = lane["measure_total"]
+                older_count = count - len(latest)
+                older_total = total - sum(latest)
+                if isinstance(measure.source, (OutcomeRate, TerminalRate)):
+                    if not total.is_integer() or not 0 <= older_total <= older_count or any(value not in (0.0, 1.0) for value in latest):
+                        raise ValueError("Curriculum rate total contradicts the retained samples")
+                elif isinstance(measure.source, EpisodeLength):
+                    if not total.is_integer() or older_total < older_count or any(not value.is_integer() or value < 1 for value in latest):
+                        raise ValueError("Curriculum duration total contradicts the retained samples")
+            progress[name] = NativeLaneProgress(count=count, latest=latest)
+        for key in ("lanes", "metrics"):
+            body[key] = [body[key][rows[name]] for name in destination_world_ids]
+        return progress
+
     def install_native_state(self, *, prepared: PreparedNativeCurriculum, parent_plan: Any, attempt: Any, restored: Any) -> None:
         """Assignment-publish owned data without replacing this registered owner."""
         from townlet.environment.restore_attempt import validate_restore_finalizer
@@ -413,10 +507,11 @@ class CompletionCurriculum(CurriculumManager):
         metric = body["metrics"][agent_idx]
         info: dict[str, Any] = {
             "current_stage": lane["stage"],
-            "steps_at_stage": lane["dwell"],
+            "measure_total": lane["measure_total"],
             "episodes_at_stage": lane["episodes_at_stage"],
-            "survival_rate": 0.0,
-            "survival_baseline": 0.0,
+            "measure_name": None,
+            "measure_better": None,
+            "measure_value": None,
             "learning_progress": 0.0,
             "completion_reason": None,
             "survival_time": None,
@@ -428,22 +523,22 @@ class CompletionCurriculum(CurriculumManager):
         if metric is not None:
             event = lane_outcome_from_state(metric["event"])
             ending = event.outcome
-            # Report the actual latest episode separately from the duration history.
-            # A cut has a duration but leaves the last counted fraction untouched.
+            # A cut has a duration but leaves the last counted sample untouched.
             info.update(
+                measure_name=event.progress_measure,
+                measure_better=event.progress_better,
+                measure_value=metric["measure_value"],
                 completion_reason=ending.reason,
                 survival_time=ending.survival_time,
                 terminal_id=ending.terminal,
                 terminal_outcome=ending.terminal_outcome,
                 success=completion_success(ending.reason, ending.terminal, ending.terminal_outcome),
             )
-            fraction = metric["counted_fraction"]
-            if fraction is not None:
-                info.update(
-                    survival_rate=fraction,
-                    survival_baseline=fraction,
-                    learning_progress=fraction - metric["previous_fraction"],
-                )
+            if metric["previous_value"] is not None:
+                delta = metric["measure_value"] - metric["previous_value"]
+                if event.progress_better == "lower":
+                    delta = -delta
+                info["learning_progress"] = delta
             info.update(
                 {
                     key: getattr(event, key)

@@ -1,9 +1,9 @@
 # Declared episode measures
 
 A measure scores a completed batch episode. For example, a pack can report how often
-agents reached a goal and how much fuel they had left. The [drive](drive.md) still
-determines reward. Agents never observe a measure, and scoring changes neither the
-world nor the learner.
+agents reached a goal and how much fuel they had left. Agents never observe a measure.
+A level can select one measure to track training progress and adjust
+[learner curiosity](learner.md#annealing). Remaining measures are for reporting.
 
 The optional `measures:` declaration is a user setting. A pack declaration applies
 to each level without its own declaration. A level replaces the whole mapping.
@@ -51,6 +51,7 @@ four fields shown above. Choose one source per entry.
 | --- | --- | --- |
 | `{terminal: goal, stat: rate}` | 1 if `goal` was the winning terminal, 0 otherwise | `mean` |
 | `{outcome: success, stat: rate}` | 1 if the winning terminal declared `success`, 0 otherwise. Choose `failure` to count losses. | `mean` |
+| `{episode: live_transitions, stat: final}` | Number of live steps, including the ending step | `mean`, `min`, `max` |
 | `{variable: fuel, stat: final}` | The raw scalar at that world's last live step, before observation normalization | `mean`, `min`, `max` |
 
 A named terminal or outcome must occur in the level's [terminal declarations](terminals.md).
@@ -79,6 +80,41 @@ out. The example reports 0.5 for both measures, with two samples each. If a
 budget cut interrupts the second world before it finishes, both results are 1
 with one sample each.
 
+## Measure progress
+
+Set `level.progress_measure` to a measure name or explicit `null`. A name
+selects the per-world values that drive the curriculum clock. Only
+`learner.intrinsic.strategy: adaptive_rnd` requires a name. With `null` the
+clock has no progress samples, though the run still records outcomes.
+
+To track success, include these fields in the corresponding declarations.
+
+```yaml
+# doc-guard: skip
+level:
+  progress_measure: goals
+measures:
+  goals:
+    source: {outcome: success, stat: rate}
+    aggregate: {over: worlds, by: mean}
+    better: higher
+    empty: null
+```
+
+A world that reaches the goal in three transitions scores 1. Failure in
+three transitions scores 0. A time cap with no winner also scores 0.
+A cut contributes no sample, even if the batch declares a numeric `empty`.
+For a task where lasting longer is the objective, choose
+`{episode: live_transitions, stat: final}` and `better: higher` instead.
+The same three-transition success and failure both score 3 under that rule.
+
+The clock records the world's latest value, total and sample count.
+`learning_progress` is the improvement from its previous eligible sample,
+with a positive change for a decrease on a lower-is-better measure.
+[Adaptive RND](learner.md#annealing) uses the same individual scores.
+`aggregate.by` controls the reported batch result. It never replaces the
+individual samples in the clock or the annealing window.
+
 ## Read the results
 
 Training records the following fields in the same receipt as the world outcomes.
@@ -100,11 +136,11 @@ WHERE key = 'townlet.owned-batch:0';
 
 The live registry and TensorBoard's `Owned/Batch` text carry that same receipt.
 TensorBoard plots each numeric result under `Measures/<name>` and skips nulls.
-An edit changes the declaration hash independently of the checkpoint resume
-identity. Earlier receipts keep their own declarations. Rewind removes later
+The selected progress measure and its declaration are part of the level's
+resume identity. Other measure edits change only the reporting identity.
+Earlier receipts keep their own declarations. Rewind removes later
 scores with their episodes. Compare hashes before interpreting a chart that
 spans a change.
 
 [Policy evaluation](evaluation.md#declared-measures) uses the same sources and
 aggregation for each episode. It adds no rolling window across episodes.
-Neither curriculum progress nor curiosity annealing consumes these scores yet.

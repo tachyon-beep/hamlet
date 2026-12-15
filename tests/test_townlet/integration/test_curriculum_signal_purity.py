@@ -1,4 +1,4 @@
-"""Curriculum records survival at completion and keeps the reward channels independent."""
+"""This pack selects episode length for progress. The reward channels stay independent."""
 
 import pytest
 
@@ -42,7 +42,7 @@ class TestCurriculumUpdateFrequency:
     def test_curriculum_tracker_state_updated_after_single_call(self, parent):
         first = commit_signal(parent, 150)
         assert first["episodes_at_stage"] == 1
-        assert first["steps_at_stage"] == 150
+        assert first["measure_total"] == 150
         assert commit_signal(parent, 150) == first
 
 
@@ -54,13 +54,13 @@ class TestCurriculumSignalPurity:
     def test_survival_signal_not_contaminated_by_intrinsic_rewards(self, parent):
         first = commit_signal(parent, 200, intrinsic=1)
         second = commit_signal(parent, 200, batch=2, intrinsic=10000)
-        assert first["survival_rate"] == second["survival_rate"] == 0.4
+        assert first["measure_value"] == second["measure_value"] == 200.0
         assert first["reward_total"] != second["reward_total"]
         assert stored_survival(parent) == 200
 
     def test_max_steps_survival_sends_done_signal(self, parent):
         reading = commit_signal(parent, 500, reason="cap")
-        assert reading["survival_rate"] == 1.0
+        assert reading["measure_value"] == 500.0
         assert reading["completion_reason"] == "cap"
 
 
@@ -90,16 +90,16 @@ class TestCurriculumUpdateTiming:
 class TestCurriculumSignalInterpretability:
     def test_short_episode_has_low_signal(self, parent):
         reading = commit_signal(parent, 10)
-        assert stored_survival(parent) == 10 and reading["survival_rate"] == 0.02
+        assert stored_survival(parent) == 10 and reading["measure_value"] == 10.0
 
     def test_long_episode_has_high_signal(self, parent):
         reading = commit_signal(parent, 400)
-        assert stored_survival(parent) == 400 and reading["survival_rate"] == 0.8
+        assert stored_survival(parent) == 400 and reading["measure_value"] == 400.0
 
     def test_signal_is_monotonic_with_survival_time(self, parent):
         first = commit_signal(parent, 50)
         second = commit_signal(parent, 150, batch=2)
-        assert first["survival_rate"] == 0.1 < second["survival_rate"] == 0.3
+        assert first["measure_value"] == 50 < second["measure_value"] == 150
 
     def test_signal_purity_across_multiple_episodes_with_active_rnd(self, parent):
         for episode in range(10):
@@ -116,12 +116,12 @@ class TestCurriculumSignalInterpretability:
             reading = parent.population.curriculum.get_stage_info(0)
             assert event.reward_intrinsic > 0
             assert stored_survival(parent) == expected_steps
-            assert reading["survival_rate"] == expected_steps / 100
+            assert reading["measure_value"] == expected_steps
             assert reading["reward_intrinsic"] == event.reward_intrinsic
         assert parent.population.clock_ledger.predictor_consumed_minibatches > 0
         assert parent.population.clock_ledger.completed_batch_episodes == 10
 
-    def test_curriculum_clock_uses_survival_time_not_rewards(self, parent):
+    def test_curriculum_clock_sums_declared_duration_across_reward_changes(self, parent):
         dwell = 0
         for batch, steps in enumerate([90] * 5 + [20] * 5):
             if batch:
@@ -132,8 +132,8 @@ class TestCurriculumSignalInterpretability:
             (event,) = parent.complete()
             reading = parent.population.curriculum.get_stage_info(0)
             assert stored_survival(parent) == steps
-            assert reading["survival_rate"] == steps / 100
+            assert reading["measure_value"] == steps
             assert reading["reward_intrinsic"] == event.reward_intrinsic > 0
             dwell += steps
-            assert reading["steps_at_stage"] == dwell
+            assert reading["measure_total"] == dwell
             assert reading["episodes_at_stage"] == batch + 1

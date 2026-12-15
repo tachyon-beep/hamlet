@@ -10,6 +10,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.curiosity import adaptive_provider
 from tests.test_townlet.regressions.fixtures.episode_lanes import (
     UNEQUAL_ENDINGS,
     build_authored_parent,
@@ -17,7 +18,6 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
     copy_authored_config,
     observe_environment_steps,
 )
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.training.replay_contract import FlatReplayRequest, UniformReplayPolicy
 
 CLOCKS = (
@@ -35,20 +35,18 @@ WORLDS = ("world-cedar", "world-elm")  # Explicit caller-owned world-instance na
 def _population(tmp_path, *, worlds=WORLDS, overflow=None, predictor_batch=None, warmup=True):
     config = copy_authored_config(tmp_path / "pack", lifespan=10, num_agents=len(worlds))
     path = config / "levels/L0_test/learner.yaml"
-    drive_path = path.with_name("drive.yaml")
-    data, drive = yaml.safe_load(path.read_text()), yaml.safe_load(drive_path.read_text())
+    data = yaml.safe_load(path.read_text())
     learner = data["learner"]
     if predictor_batch is None:
-        drive["drive"]["intrinsic"] = {"strategy": "none"}
+        learner["intrinsic"] = {"strategy": "none"}
     else:
-        drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = predictor_batch
+        learner["intrinsic"]["rnd_config"]["predictor_batch_size"] = predictor_batch
     if overflow is not None:
         learner["replay"].update(batch_size=2, min_size=10)
         learner["update"]["train_frequency"] = 2
         learner["algorithm"]["target_sync_updates"] = 2
         learner["optimizer"]["schedule"] = {"type": "step_decay", "step_size": 1, "gamma": 0.5}
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     parent = build_authored_parent(config, worlds)
     parent.enter(batch=0)
     pop = parent.population
@@ -333,13 +331,13 @@ def test_receipts_and_unequal_train_target_lr_clocks(tmp_path, monkeypatch, over
     parent.complete()
     pop.commit_episode_outcomes(pop.completed_outcomes)
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 1
-    assert _shared_native(parent)["survival_history"] == initial["survival_history"] + [2, 5]
+    assert _shared_native(parent)["measure_history"] == initial["measure_history"] + [2, 5]
 
 
 def test_direct_predictor_services_one_minibatch(tmp_path):
     parent = _population(tmp_path)
     pop = parent.population
-    adaptive = AdaptiveIntrinsicExploration(
+    adaptive = adaptive_provider(
         cardinality=256,
         obs_dim=pop.env.observation_dim,
         rnd_training_batch_size=1,
@@ -405,13 +403,13 @@ def test_partial_commit_then_closed_boundary_and_reordered_replay(tmp_path, part
     if partial:
         pop.commit_episode_outcomes(originals[:1])
     assert pop.clock_ledger.completed_batch_episodes == before[3]
-    assert _shared_native(parent)["survival_history"] == [2, 5]
+    assert _shared_native(parent)["measure_history"] == [2, 5]
     # A fresh physical reset needs the completed BANK and parent release.
     with pytest.raises((RuntimeError, ValueError)):
         parent.env.prepare_episode(batch_episode=2, release=parent.release)
     parent.complete()
     # The cut lanes ended by an external reason, which is not a survival reading.
-    assert _shared_native(parent)["survival_history"] == [2, 5]
+    assert _shared_native(parent)["measure_history"] == [2, 5]
     parent.enter(2)
     assert pop.completed_outcomes == ()
     pop.commit_episode_outcomes(tuple(reversed(originals)))
@@ -428,7 +426,7 @@ def test_partial_commit_then_closed_boundary_and_reordered_replay(tmp_path, part
         pop.flush_episode(lane, "cap")
     parent.complete()
     assert pop.clock_ledger.completed_batch_episodes == before[3] + 2
-    assert _shared_native(parent)["survival_history"] == [2, 5, 1, 1]
+    assert _shared_native(parent)["measure_history"] == [2, 5, 1, 1]
 
 
 def test_duplicate_begin_owned_reset_and_held_ledger_reading(tmp_path):
@@ -488,7 +486,7 @@ def test_population_occupancy_service_counts_short_tail_and_real_updates(tmp_pat
     for lane in range(2):
         pop.flush_episode(lane, "cap")
     parent.complete()
-    assert _shared_native(parent)["survival_history"] == [3, 3]
+    assert _shared_native(parent)["measure_history"] == [3, 3]
 
 
 def _singleton_population(tmp_path):

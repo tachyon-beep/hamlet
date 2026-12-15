@@ -54,10 +54,10 @@ def _pack(root: Path, *, epsilon: float, min_size: int, zoned: bool) -> Path:
             arena["placement"]["affordances"]["EAT"] = {"type": "random", "zone": "home"}
             arena["placement"]["affordances"]["SLEEP"] = {"type": "fixed", "at": [0, 0]}
             arena["spawn"]["zone"] = "home"
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["scope"] = "per_world"
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["scope"] = "per_world"
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     return pack
 
 

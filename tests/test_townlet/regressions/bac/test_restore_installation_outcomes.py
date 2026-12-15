@@ -75,7 +75,8 @@ def owners(compiled, scope="shared"):
         drive,
         behaviour=selected.learner.behaviour,
         worlds=selected.run.identity.worlds,
-        max_episode_length=selected.settings.episode.time_limit,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy,

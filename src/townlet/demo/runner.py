@@ -41,7 +41,7 @@ from townlet.environment.reward_ledger import NonFiniteRewardError, derive_compo
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
 from townlet.exploration.curiosity_checkpoint import require_device_profile
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
-from townlet.measures import WorldEnding, measure_episode
+from townlet.measures import WorldEnding, measure_episode, validate_progress
 from townlet.population.runtime_registry import OwnedSinkBatch, OwnedSinkLane, TrainingStatus
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.data_structures import EpisodeMetadata, RecordedPosition
@@ -181,6 +181,8 @@ def _restore_training_boundary(
     world_roster: WorldRosterDeclaration,
     native_rng: NativeRNGState,
 ) -> WorldRecord:
+    from townlet.exploration.curiosity_checkpoint import validate_curriculum_samples
+
     env, curriculum = population.env, population.curriculum
     native = checkpoint["native_boundary"]
     if native["kind"] == "INITIAL":
@@ -205,6 +207,13 @@ def _restore_training_boundary(
         destination_world_ids=env.world_ids,
         semantic_execution_identity=env.semantic_execution_identity,
     )
+    progress = curriculum.bind_native_boundary(
+        prepared=curriculum_data,
+        parent_plan=plan,
+        world=world_prepared.state,
+        destination_world_ids=env.world_ids,
+        measure=env.universe.get_level(env.level_name).progress_declaration,
+    )
     producer = {world_id: lane for lane, world_id in enumerate(world_prepared.state["destination_lane_binding"]["world_ids"])}
     persistent_data = env.vfs_registry.prepare_native_persistent_state(
         checkpoint["vfs_persistent_state"], env=env, parent_plan=plan, producer_rows=tuple(producer[world_id] for world_id in env.world_ids)
@@ -214,6 +223,7 @@ def _restore_training_boundary(
         if prepared is not world_prepared:
             raise ValueError("Native parent comparator received another world preparation")
         population.validate_native_parent_restore(plan=plan, prepared=prepared, curiosity_state=curiosity_state)
+        validate_curriculum_samples(curiosity_state, progress)
 
     def finalize_component(*, restored: Any) -> None:
         population.install_native_model_data(plan=plan, attempt=attempt, restored=restored)
@@ -724,10 +734,17 @@ class DemoRunner:
             # Snapshot final rows once, while every world's outcome and the VFS still refer to this episode.
             # A retry reuses this reading. Only a committed batch publishes it.
             endings = (
-                WorldEnding(event.world_id, event.outcome.reason, event.outcome.terminal, event.outcome.terminal_outcome)
+                WorldEnding(
+                    event.world_id,
+                    event.outcome.reason,
+                    event.outcome.terminal,
+                    event.outcome.terminal_outcome,
+                    event.outcome.survival_time,
+                )
                 for event in events
             )
             measurements = measure_episode(self.level, env, endings)
+            validate_progress(self.level, measurements, events)
             curriculum_prepared = curriculum.prepare_episode_outcomes(events)
             with env.episode_close_preflight(), runtime.completion_preflight():
                 bank_prepared = runtime.prepare_completion(
@@ -2020,7 +2037,7 @@ class DemoRunner:
                     for event in transitions:
                         logger.info(
                             f"🎓 Curriculum {event['reason'].upper()}: Stage {event['from_stage']} → {event['to_stage']} "
-                            f"(Survival: {event['survival_rate']:.1%}, Entropy: {event['entropy']:.3f})"
+                            f"({event['measure_name']}={event['measure_value']:.6g}, entropy={event['entropy']:.3f})"
                         )
                     transitions.clear()
 

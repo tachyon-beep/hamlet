@@ -1,4 +1,8 @@
 learner:
+  intrinsic:
+    strategy: none
+  reward_transform:
+    type: none
   algorithm: {type: dqn, gamma: 0.99, double: true, target_sync_updates: 50}
   optimizer:
     type: adam

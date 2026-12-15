@@ -606,6 +606,16 @@ class VariableRegistry:
             )
         raise ValueError(f"Unsupported variable scope: {var_def.scope}")
 
+    def read_world_scalar(self, variable_id: str, *, world: int, reader: str) -> float:
+        """Read one final sample without copying a full vector for each closing world."""
+        self.authorize_read(variable_id, reader=reader)
+        if type(world) is not int or not 0 <= world < self.num_worlds:
+            raise ValueError(f"Invalid world row {world!r}")
+        tensor = self._storage[variable_id]
+        if tensor.shape != (self.num_worlds,) or tensor.dtype != torch.float32:
+            raise ValueError(f"Variable {variable_id!r} must hold one float32 scalar per world")
+        return float(tensor[world].item())
+
     def get(self, variable_id: str, reader: str) -> torch.Tensor:
         """Get variable value with access control.
 

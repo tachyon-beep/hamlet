@@ -11,7 +11,7 @@ import pytest
 import torch
 import yaml
 
-from tests.test_townlet._fixtures.curiosity import declare_intrinsic
+from tests.test_townlet._fixtures.curiosity import set_transfer_curiosity
 from tests.test_townlet.helpers.config_builder import mutate_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_sequences
 from townlet.demo.run_identity import read_training_run
@@ -44,12 +44,7 @@ def _publish(root, scope):
 
     _update(pack / "brain.yaml", brain_update)
     mutate_level_documents(level, training_update)
-    _update(
-        level / "drive.yaml",
-        lambda doc: doc["drive"].update(
-            intrinsic=declare_intrinsic("adaptive_rnd", scope=scope, base_weight=0.2, initial_weight=0.2).model_dump()
-        ),
-    )
+    set_transfer_curiosity(level, scope)
     runner = DemoRunner(pack, root / "run.db", root / "checkpoints", level_name=LEVEL, max_episodes=2)
     captured = []
     stamp = DemoRunner._stamp_capture

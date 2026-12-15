@@ -63,13 +63,13 @@ def adaptive_reward_parent(tmp_path, test_config_pack_path):
     document["run"]["identity"]["worlds"] = 1
     document["learner"]["replay"].update(capacity=100, batch_size=16, min_size=16)
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    intrinsic = drive["drive"]["intrinsic"]
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    intrinsic = learner_doc["learner"]["intrinsic"]
     intrinsic["initial_weight"] = 0.5
-    intrinsic["adaptive_config"]["survival_window"] = 50
+    intrinsic["adaptive_config"]["measure_window"] = 50
     intrinsic["rnd_config"].update(feature_dim=64, predictor_batch_size=16)
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     rig = build_authored_parent(pack, ("reward-world",))
     assert rig.bank.policy.strategy == "adaptive_rnd"
     rig.enter()

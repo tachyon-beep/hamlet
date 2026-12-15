@@ -13,7 +13,7 @@ import pytest
 import torch
 
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
+from tests.test_townlet._fixtures.declaration_docs import learner_dto
 from townlet.config.exploration_policy import IntrinsicTransitionContext, ResolvedExplorationPolicy, resolve_exploration_policy
 from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.exploration.count_based import CountExploration
@@ -57,7 +57,8 @@ def _policy(strategy: str, scope: str, *, feature_dim: int = 5) -> ResolvedExplo
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=2,
-        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 
@@ -135,7 +136,7 @@ def test_factory_fixture_prerequisites() -> None:
                 _equal(restored.snapshot(), rng.snapshot())
 
 
-@pytest.mark.parametrize("strategy,expected_class", zip(FAMILIES, CLASSES, strict=True))
+@pytest.mark.parametrize("strategy,expected_class", tuple(zip(FAMILIES, CLASSES, strict=True)))
 @pytest.mark.parametrize("scope", ("shared", "per_world"))
 def test_factory_reuses_all_five_backends(strategy: str, expected_class: type, scope: str) -> None:
     policy = _policy(strategy, scope)
@@ -149,14 +150,15 @@ def test_factory_reuses_all_five_backends(strategy: str, expected_class: type, s
             "initial_intrinsic_weight",
             "min_intrinsic_weight",
             "variance_threshold",
-            "min_survival_fraction",
-            "max_episode_length",
-            "survival_window",
+            "target",
+            "progress_measure",
+            "progress_better",
+            "measure_window",
             "decay_rate",
         ):
             expected = (
                 getattr(policy, key)
-                if key in ("initial_intrinsic_weight", "max_episode_length")
+                if key in ("initial_intrinsic_weight", "progress_measure", "progress_better")
                 else (policy.provider_parameters[{"min_intrinsic_weight": "min_weight", "variance_threshold": "threshold"}.get(key, key)])
             )
             assert state[key] == expected
@@ -240,7 +242,7 @@ def test_private_factory_returns_disjoint_mutable_instances(strategy: str) -> No
     elif strategy == "count_based":
         first.compute_intrinsic_rewards(torch.ones(1, OBS_DIM), update_stats=True)
     if strategy == "adaptive_rnd":
-        assert first.survival_history is not second.survival_history
+        assert first.measure_history is not second.measure_history
         first.update_on_episode_end(123.0)
     _equal(second.checkpoint_state(), before_second)
 
@@ -317,11 +319,11 @@ def test_private_binding_refuses_before_draws(strategy: str, case: str, monkeypa
     elif case == "wrong_config":
         payload = policy.to_dict()
         if strategy in ("rnd", "adaptive_rnd"):
-            payload["authored_parameters"]["drive_intrinsic"]["rnd_config"]["learning_rate"] = 0.007
+            payload["authored_parameters"]["learner_intrinsic"]["rnd_config"]["learning_rate"] = 0.007
         elif strategy == "icm":
-            payload["authored_parameters"]["drive_intrinsic"]["icm_config"]["hidden_dim"] = 13
+            payload["authored_parameters"]["learner_intrinsic"]["icm_config"]["hidden_dim"] = 13
         else:
-            payload["authored_parameters"]["drive_intrinsic"]["count_config"]["max_entries"] = 5
+            payload["authored_parameters"]["learner_intrinsic"]["count_config"]["max_entries"] = 5
         policy = ResolvedExplorationPolicy.from_dict(payload)
     elif case == "wrong_obs":
         arguments["obs_dim"] = OBS_DIM + 1

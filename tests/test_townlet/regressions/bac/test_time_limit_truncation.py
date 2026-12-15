@@ -153,10 +153,10 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
         assert torch.equal(replay.next_action_masks[row].cpu(), cap_tick["masks"][0].cpu())
         assert replay.next_action_masks[row].any()
 
-    # A lane that reaches the cap is a full-survival outcome for the curriculum.
+    # The selected duration measure counts every live transition up to the cap.
     for info in stage_info:
         assert info["completion_reason"] == "cap"
-        assert info["survival_rate"] == 1.0
+        assert info["measure_value"] == CAP
         assert info["success"] == 0.0
 
 

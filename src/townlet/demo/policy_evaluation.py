@@ -38,6 +38,7 @@ from townlet.exploration.action_selection import epsilon_greedy_action_selection
 from townlet.measures import EpisodeMeasures, WorldEnding, measure_episode
 from townlet.training.checkpoint_utils import load_checkpoint_publication
 from townlet.training.episode import completion_success
+from townlet.training.reward_identity import learner_reward_parameters
 from townlet.universe.dto.token_spec import degraded_lines
 
 # v9 records held-out policy selection and declared measures for each world and completed episode.
@@ -116,7 +117,7 @@ def _run_episode(server: LiveInferenceServer, baseline: Baseline | None) -> tupl
                 terminals[lane] = env.terminal_for_lane(lane)
             alive &= ~done
         endings = tuple(
-            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index])
+            WorldEnding(world_id, "cap" if alive[index] else "authored_terminal", *terminals[index], int(survival[index]))
             for index, world_id in enumerate(env.world_ids)
         )
         measurements = measure_episode(level, env, endings)
@@ -209,10 +210,16 @@ def evaluate_policy(
         choice = {"name": baseline, **policy.model_dump(mode="json")}
         mode = policy.kind
         epsilon = None
+    # Pair the physical worlds independently of the learner. Curiosity and the
+    # potential discount can change delivered rewards on the very same trajectory.
+    reward_identity = canonical_hash(
+        {"drive": selected.drive_hash, "learner": learner_reward_parameters(launch.compiled, launch.level_name)}
+    )
     evaluation_identity = canonical_hash(
         {
             "schema": "held-out-evaluation-v1",
             "world_identity": view.world_identity,
+            "reward_identity": reward_identity,
             "episode_cap": view.episode_cap,
             "reward_metric": view.reward_metric,
             "curiosity": curiosity,
@@ -226,6 +233,7 @@ def evaluate_policy(
         "qualification": QUALIFICATION,
         "evaluation_hash": view.evaluation_hash,
         "evaluation_identity": evaluation_identity,
+        "reward_identity": reward_identity,
         "evaluation_worlds_hash": launch.compiled.evaluation_worlds_hash,
         "curiosity": curiosity,
         # What the evaluated level's brain cannot bind, from the compiled level; `[]` when nothing.

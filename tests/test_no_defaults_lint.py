@@ -85,6 +85,23 @@ class TestWhitelistPattern:
         ctx2 = no_defaults_lint.ASTContext(module="src/agent.py", class_name="OtherClass", function_name="foo")
         assert not pattern.matches_structural("src/agent.py", ctx2, "DEF001")
 
+    @pytest.mark.parametrize(
+        ("filename", "provider"),
+        [
+            ("adaptive_intrinsic", "AdaptiveIntrinsicExploration"),
+            ("rnd", "RNDExploration"),
+            ("epsilon_greedy", "EpsilonGreedyExploration"),
+            ("future_provider", "FutureProvider"),
+        ],
+    )
+    def test_exploration_constructors_cannot_hide_defaults(self, filename, provider):
+        patterns = no_defaults_lint.load_whitelist(Path(__file__).resolve().parents[1] / ".defaults-whitelist.txt")
+        module = f"src/townlet/exploration/{filename}.py"
+        visitor = no_defaults_lint.NoDefaultsVisitor(module)
+        visitor.visit(ast.parse(f"class {provider}:\n    def __init__(self, threshold=0.1): pass"))
+        (((rule, line, _, _), context),) = visitor.violations
+        assert not no_defaults_lint.is_whitelisted(module, line, rule, context, patterns)
+
     def test_matches_line_based(self):
         pattern = no_defaults_lint.parse_whitelist_pattern("src/config.py:42:DEF001")
         assert pattern.matches_line("src/config.py", 42, "DEF001")

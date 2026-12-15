@@ -1,0 +1,10 @@
+measures:
+  episode_length:
+    source:
+      episode: live_transitions
+      stat: final
+    aggregate:
+      over: worlds
+      by: mean
+    better: higher
+    empty: null

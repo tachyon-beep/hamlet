@@ -614,7 +614,7 @@ class TestTemporalIntegrations:
     """Cross-system temporal mechanics integration."""
 
     def test_temporal_mechanics_with_curriculum(self, tmp_path):
-        """Adversarial curriculum receives the survival fraction of a real temporal episode."""
+        """Curriculum receives the declared duration of a real temporal episode."""
         pack = copy_config_pack(Path("configs/default_curriculum"), tmp_path, name="temporal-curriculum")
         level_dir = pack / "levels" / TEMPORAL_LEVEL
         data = read_level_documents(level_dir)
@@ -632,7 +632,7 @@ class TestTemporalIntegrations:
                     break
         (event,) = parent.complete()
         assert event.world_id == "temporal-world"
-        assert parent.population.curriculum.get_stage_info(0)["survival_rate"] == pytest.approx(steps / 100)
+        assert parent.population.curriculum.get_stage_info(0)["measure_value"] == steps
         parent.enter(batch=1)
         assert parent.env.time_of_day == 0
         with controlled_action_schedule(parent.runtime, parent.env, (("WAIT",),)):

@@ -246,10 +246,10 @@ def test_native_restore_setter_failure_quarantines_real_receiver(tmp_path, cut):
     document["learner"]["update"]["train_frequency"] = 1
     document["run"]["envelope"]["checkpoint_interval"] = 1
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 2
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     before = process_rng_domain().status()
     child = multiprocessing.get_context("spawn").Process(target=_run_native_setter_fault, args=(pack, tmp_path / "run", cut))
     child.start()

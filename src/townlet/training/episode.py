@@ -100,12 +100,28 @@ class LaneOutcome:
     reward_shaping: float
     reward_composition: float
     policy_entropy: float
+    progress_measure: str | None
+    progress_better: Literal["higher", "lower"] | None
+    progress_value: float | None
     world_id: str
     world_episode_seq: int
 
     def __post_init__(self) -> None:
         if not isinstance(self.outcome, EpisodeCompletion):
             raise ValueError("outcome must be an EpisodeCompletion")
+        if self.progress_measure is None:
+            if self.progress_better is not None or self.progress_value is not None:
+                raise ValueError("Progress requires a selected measure")
+        else:
+            if not isinstance(self.progress_measure, str) or not re.fullmatch(TERMINAL_ID_PATTERN, self.progress_measure):
+                raise ValueError("Invalid progress measure name")
+            if self.progress_better not in ("higher", "lower"):
+                raise ValueError("Invalid progress direction")
+            if self.outcome.reason in EXTERNAL_TRUNCATION_REASONS:
+                if self.progress_value is not None:
+                    raise ValueError("A cut cannot supply a progress value")
+            elif type(self.progress_value) is not float or not math.isfinite(self.progress_value):
+                raise ValueError("A selected measure requires a finite progress value on completion")
         for name, minimum in (("batch_episode", 0), ("planned_horizon", 1), ("world_episode_seq", 0)):
             value = getattr(self, name)
             if type(value) is not int or value < minimum:

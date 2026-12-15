@@ -22,7 +22,7 @@ from townlet.world.expression import Constant, ExpressionParser, TypeChecker, Ty
 
 # Match calls in authored expression fields only, never in descriptions or quoted
 # arguments (including an escaped quote or comma in an action name).
-_FAMILIES = {"actions", "affordances", "drive", "effects", "items", "items_appearance", "rules", "terminals", "variables"}
+_FAMILIES = {"actions", "affordances", "drive", "effects", "items", "items_appearance", "learner", "rules", "terminals", "variables"}
 _FIELDS = {
     "expression",
     "condition",

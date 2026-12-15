@@ -456,7 +456,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     ),
     Family("action_labels", CustomActionLabels, Scope.PACK, False, SINGLETON, Role.NONE, validate_input=_label_collisions),
     Family("presentation", PresentationConfig, Scope.PACK, False, SINGLETON, Role.NONE),
-    Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level),
+    Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level, verify_on_export=True),
     Family(
         "affordances",
         AffordancesV2Config,
@@ -577,8 +577,20 @@ def _scope_hashes(values: FamilyValues, ctx: HashContext, *, level: bool) -> Fam
     }
 
 
+def bind_progress_measure(values: FamilyValues, hashes: FamilyHashes, level_name: str | None) -> None:
+    """Only the selected declaration feeds training. Reporting-only changes allow resume."""
+    selected = cast(AuthoredLevelConfig, values["level"]).progress_measure
+    if selected is not None:
+        measures = cast(MeasuresConfig | None, values["measures"])
+        if measures is None or selected not in measures.measures:
+            raise ValueError(f"Missing progress_measure {selected!r} for level {level_name!r}")
+        hashes["level_hash"] = identity((hashes["level_hash"], measures.measures[selected]))
+
+
 def level_hashes(values: FamilyValues, ctx: HashContext) -> FamilyHashes:
-    return _scope_hashes(values, ctx, level=True)
+    hashes = _scope_hashes(values, ctx, level=True)
+    bind_progress_measure(values, hashes, ctx.level_name)
+    return hashes
 
 
 def pack_hashes(pack: FamilyValues, ctx: HashContext) -> FamilyHashes:

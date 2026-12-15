@@ -5,6 +5,7 @@ level:
   # 3×3 grid, 1 bar (energy), 1 affordance (RECHARGE)
   # Focus: Learn that RECHARGE increases energy (basic credit assignment)
 
+  progress_measure: episode_length
   active_vision: global       # Full grid observable
   vision_range: null
   active_temporal: false      # No time-based dynamics

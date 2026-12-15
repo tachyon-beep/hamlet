@@ -10,7 +10,7 @@ import yaml
 
 from townlet.universe.declarations import YAML_SUFFIXES, DeclarationLoader, config_documents, is_hidden
 
-from . import evaluation, expressions, levels, q_head, regions
+from . import evaluation, expressions, learner, levels, q_head, regions
 
 
 def _check_documents(root: Path) -> None:
@@ -66,7 +66,9 @@ def migrate(source: Path, destination: Path) -> None:
             q_head.migrate(stage)
             regions.migrate(stage)
             evaluation.migrate(stage)
+            learner.migrate(stage)
             expressions.migrate(stage)
+            learner.migrate_l2_template(stage)
             _check_documents(stage)
         except (FileExistsError, ValueError, yaml.YAMLError) as exc:
             # Point the author at their inputs. The staging tree is about to disappear.

@@ -625,9 +625,9 @@ def reward_parent(tmp_path, test_config_pack_path):
         training = yaml.safe_load((level / "run.yaml").read_text())
         training["run"]["identity"]["worlds"] = num_agents
         (level / "run.yaml").write_text(yaml.safe_dump(training, sort_keys=False))
-        drive = yaml.safe_load((level / "drive.yaml").read_text())
-        drive["drive"]["intrinsic"] = {"strategy": "none"}
-        (level / "drive.yaml").write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner = yaml.safe_load((level / "learner.yaml").read_text())
+        learner["learner"]["intrinsic"] = {"strategy": "none"}
+        (level / "learner.yaml").write_text(yaml.safe_dump(learner, sort_keys=False))
         _set_initial_energy(level, energy)
         worlds = tuple(f"reward-world-{index}" for index in range(num_agents))
         parent = build_authored_parent(pack, worlds, level_name="L0_test")

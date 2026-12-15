@@ -213,8 +213,7 @@ scope (`universe/validation/limits.py:27`).
 
 **Embodied assumptions still in code.** Position is substrate state, not an agent variable;
 access control knows only `engine` and `agent`; a multi-tick affordance needs the day clock
-switched on; the curriculum clock and adaptive curiosity read survival time, not the declared
-outcome (UAC.md §8; EXPERIMENTS.md §2). *Landed since (#121):* costs on meters only and the
+switched on. The clock and adaptive curiosity now use a [declared measure](../config-schemas/measures.md#measure-progress). *Landed since (#121):* costs on meters only and the
 24-tick opening hours are gone; a price is a `requires` conjunct and a command on any variable
 (q26), and hours are an `available_when` conjunct.
 

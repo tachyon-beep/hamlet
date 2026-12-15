@@ -43,11 +43,11 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     run = yaml.safe_load(run_path.read_text())
     run["run"]["envelope"]["checkpoint_interval"] = 2
     run_path.write_text(yaml.safe_dump(run, sort_keys=False))
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["initial_weight"] = 0.375
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 8
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+    learner_path = level_dir / "learner.yaml"
+    learner_doc = yaml.safe_load(learner_path.read_text())
+    learner_doc["learner"]["intrinsic"]["initial_weight"] = 0.375
+    learner_doc["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 8
+    learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
     db_path = tmp_path / "demo.db"
     with DemoRunner(
         config_dir=pack,

@@ -10,6 +10,7 @@ import pytest
 import torch
 import yaml
 
+from tests.test_townlet._fixtures.curiosity import adaptive_provider
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import _copy_pack
 from tests.test_townlet.regressions.bac.test_curriculum_events import commit, outcome
 from tests.test_townlet.regressions.bac.test_curriculum_events import curriculum as event_curriculum
@@ -24,7 +25,6 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import (
 from tests.test_townlet.regressions.fixtures.training_parent import make_configured_parent
 from townlet.config.world_roster import WorldRosterDeclaration, world_execution_identity
 from townlet.demo.runner import DemoRunner
-from townlet.exploration.adaptive_intrinsic import AdaptiveIntrinsicExploration
 from townlet.population.vectorized import POPULATION_CHECKPOINT_FORMAT_VERSION
 from townlet.training.checkpoint_utils import CHECKPOINT_FORMAT_VERSION, persist_checkpoint_digest
 from townlet.training.load_modes import run_directory, select_latest_checkpoint
@@ -316,7 +316,7 @@ class TestCurriculumCheckpointing:
         source = event_curriculum(lanes=3)
         commit(source, *(outcome(lane=lane, steps=steps) for lane, steps in enumerate((10, 5, 2))))
         before = [source.get_stage_info(lane) for lane in range(3)]
-        assert [item["steps_at_stage"] for item in before] == [10, 5, 2]
+        assert [item["measure_total"] for item in before] == [10, 5, 2]
         target = event_curriculum(lanes=3)
         target.load_state(source.checkpoint_state())
         assert [target.get_stage_info(lane) for lane in range(3)] == before
@@ -344,13 +344,13 @@ class TestExplorationCheckpointing:
 
     def test_adaptive_intrinsic_exploration_checkpoint_completeness(self, cpu_device, basic_env):
         """AdaptiveIntrinsicExploration should save all required state for restoration."""
-        exploration = AdaptiveIntrinsicExploration(
+        exploration = adaptive_provider(
             cardinality=1,
             obs_dim=basic_env.observation_dim,
             embed_dim=128,
             initial_intrinsic_weight=1.0,
             variance_threshold=100.0,
-            survival_window=50,
+            measure_window=50,
             epsilon_start=0.8,
             epsilon_min=0.05,
             epsilon_decay=0.99,
@@ -380,13 +380,13 @@ class TestExplorationCheckpointing:
         assert "current_intrinsic_weight" in state, "Should have current_intrinsic_weight"
         assert "min_intrinsic_weight" in state, "Should have min_intrinsic_weight"
         assert "variance_threshold" in state, "Should have variance_threshold"
-        assert "survival_window" in state, "Should have survival_window"
+        assert "measure_window" in state, "Should have measure_window"
         assert "decay_rate" in state, "Should have decay_rate"
-        assert "survival_history" in state, "Should have survival_history"
+        assert "measure_history" in state, "Should have measure_history"
 
     def test_exploration_checkpoint_preserves_epsilon_decay(self, cpu_device, basic_env):
         """Epsilon decay progression should be preserved across checkpoint cycle."""
-        exploration1 = AdaptiveIntrinsicExploration(
+        exploration1 = adaptive_provider(
             cardinality=1,
             obs_dim=basic_env.observation_dim,
             embed_dim=128,
@@ -409,7 +409,7 @@ class TestExplorationCheckpointing:
         state = exploration1.checkpoint_state()
 
         # Create new exploration and load
-        exploration2 = AdaptiveIntrinsicExploration(
+        exploration2 = adaptive_provider(
             cardinality=1,
             obs_dim=basic_env.observation_dim,
             embed_dim=128,

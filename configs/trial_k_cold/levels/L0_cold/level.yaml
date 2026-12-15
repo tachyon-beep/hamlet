@@ -1,5 +1,6 @@
 level:
 
+  progress_measure: null
   active_vision: global
   vision_range: null
   active_temporal: false

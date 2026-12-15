@@ -81,8 +81,10 @@ A shared snapshot copies the shared provider. For a per-world snapshot pass
 one training ID per evaluation world in declaration order, for example
 `--curiosity-source-world-ids w1 w0`. Repeated IDs produce independent copies.
 The update policy is `read_only`, `reward_statistics_only` or `local_learning`.
-Updates stay in the evaluation session. The report records the effective
-behavior and the selected sources. The Python entry point
+Updates stay in the evaluation session. A fresh provider starts at
+`initial_weight`. A snapshot copies the provider's current weight and learned
+state. Evaluation never advances the adaptive annealing window. The report
+records the effective behavior and the selected sources. The Python entry point
 `townlet.demo.policy_evaluation.evaluate_policy` accepts `baseline="random"`
 and the `curiosity_source_world_ids` override. Run concurrent training and
 evaluation in separate processes.
@@ -95,7 +97,20 @@ leaves checkpoint resume compatibility intact. The report records the
 effective `evaluation_identity`, the overrides, both seeds and the source
 checkpoint digest. `run.world_ids` are the measured worlds and
 `run.training_world_ids` identify the source roster. `run.world_identity`
-binds the evaluation seed and roster to the physical level. `policy.baseline`
+binds the evaluation seed and roster to the physical level independently of
+the reward terms. `reward_identity`
+records the drive and the learner settings that affect payout, including
+curiosity and any discount used by potential shaping. It contributes to
+`evaluation_identity`. Changing only the training target transform preserves
+these evaluation identities. The training clock selects progress separately
+from the physical world.
+
+Both `reward_identity` and `evaluation_identity` identify configuration.
+Different learned snapshots can have identical configuration hashes and pay
+different bonuses. To compare bonuses or total rewards under `source_snapshot`,
+also match `policy.checkpoint.sha256` and the source-world mapping.
+
+`policy.baseline`
 names the selected declaration or is null for a checkpoint policy. Baselines
 report null network fields and epsilon. Per-world `action_counts` count only
 live decisions, including the final transition.
@@ -125,16 +140,18 @@ and a null score. On a clean mid-episode shutdown the runner discards the
 open episode for replay, so the previous committed result stays in place.
 
 TensorBoard's `Episode/Success` includes a zero for a cap and skips external
-cuts. The duration fields `survival_rate`, `survival_baseline` and
-`learning_progress` still describe counted episodes. Use `success` to
-distinguish a win from a loss at the same step.
+cuts. In stage information, `measure_name`, `measure_better` and `measure_value`
+describe the selected progress score. `learning_progress` tracks the signed
+change from the previous eligible sample. The measure can distinguish a win
+from a loss at the same step even when the two durations agree.
 
 ## Declared measures
 
 When the selected level has a [measures declaration](measures.md), evaluation
 records its `measures_hash` and `measure_declarations` alongside the evaluation
-settings. Changing a measure moves its own hash independently of the evaluation
-protocol and the policy's checkpoint identity.
+settings. Changing a reporting-only measure changes its hash independently
+of the evaluation protocol and checkpoint identity. A measure selected by
+`level.progress_measure` also affects training and gates resume.
 
 Each `worlds[]` entry includes `measures` keyed by name. The matching
 `episode_measures[]` entry has the same `episode` number and a `measures` mapping

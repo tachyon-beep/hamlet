@@ -34,6 +34,24 @@ replace null action lists with `{custom: []}`, declare the former Q-head setting
 and set each grid's structure limit to its existing connected region count.
 Review that limit if you plan to add walls.
 
+For each effective drive and learner pair the migrator moves `intrinsic` to
+the learner and sets `reward_transform: {type: none}`. It creates a local
+learner when inherited settings differ. With `adaptive_rnd` it adds an
+`episode_length` measure, selects it in `level.progress_measure`, moves
+`survival_window` to `measure_window` and writes `target` as the old fraction
+times the level's time limit, rounded down. The target remains fixed if you
+edit the time limit later. Other levels get `progress_measure: null`.
+Use [a goal or variable measure](../docs/config-schemas/measures.md#measure-progress)
+if a longer episode would be a poor sign of progress. Review the new target
+and variance threshold in the chosen measure's units.
+
+The L2 benchmark's standalone learner template takes its new fields from
+the converted default curriculum's L2 learner. When all levels replace an
+unused pack learner and supply different local policies with no pack drive,
+remove that unused learner first. The converter refuses the ambiguity.
+Expand aliases on moved keys before converting. The tool checks that removal
+of `intrinsic` preserves every extrinsic and shaping term.
+
 The expression pass converts `sum_agents`, `min_agents`, `max_agents`,
 `mean_agents`, `any_agents` and `all_agents` to `*_over` calls. It selects the
 world's one agent with `where: true` and writes a typed fallback in the

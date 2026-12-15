@@ -31,6 +31,14 @@ class TestLevelConfigValidation:
         assert config.vision_range is None
         assert config.active_temporal is False
         assert config.day_length is None
+        assert config.progress_measure is None
+
+    def test_progress_measure_requires_explicit_selection_or_null(self):
+        selected = LevelConfig.model_validate(make_valid_params(VALID_LEVEL_PARAMS, progress_measure="goals"))
+        assert selected.progress_measure == "goals"
+        missing = {key: value for key, value in VALID_LEVEL_PARAMS.items() if key != "progress_measure"}
+        with pytest.raises(ValidationError, match=r"progress_measure\n\s+Field required"):
+            LevelConfig.model_validate(missing)
 
     def test_inactive_level_must_state_day_length(self):
         """No-defaults: an inactive level states `day_length: null`; omitting it refuses, naming the field."""

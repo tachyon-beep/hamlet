@@ -478,7 +478,9 @@ def stage_transition(*, lane, batch=1, reason="advance"):
         "from_stage": 2 if retreat else 1,
         "to_stage": 1 if retreat else 2,
         "steps_at_stage": 10,
-        "survival_rate": 0.1 if retreat else 1.0,
+        "measure_name": "effort",
+        "measure_better": "lower",
+        "measure_value": 0.1 if retreat else 1.0,
         "learning_progress": -0.9 if retreat else 1.0,
         "entropy": 0.1,
         "reason": reason,
@@ -500,7 +502,7 @@ class TestCurriculumTransitionLogging:
             prefix = f"{event['world_id']}/Curriculum/"
             for label, field in (
                 ("Stage", "to_stage"),
-                ("Survival_Rate", "survival_rate"),
+                ("Measures/effort", "measure_value"),
                 ("Learning_Progress", "learning_progress"),
                 ("Entropy", "entropy"),
             ):
@@ -511,6 +513,7 @@ class TestCurriculumTransitionLogging:
             [entry] = recorded.Tensors(prefix + "Transition/text_summary")
             text = entry.tensor_proto.string_val[0].decode()
             assert "ADVANCE" in text and "1→2" in text
+            assert "effort=" in text and "lower" in text
             assert f"lane={event['agent_idx']}" in text and f"world_episode_seq={event['world_episode_seq']}" in text
 
     def test_retreat_keeps_its_own_episode_and_negative_progress(self, tmp_path: Path):
@@ -526,10 +529,20 @@ class TestCurriculumTransitionLogging:
         assert [value for _, value in progress] == pytest.approx([1.0, -0.9])
         assert "RETREAT 2→1" in recorded.Tensors(prefix + "Transition/text_summary")[1].tensor_proto.string_val[0].decode()
 
-    @pytest.mark.parametrize("fault", ["world_id", "batch_episode", "entropy"])
+    @pytest.mark.parametrize("fault", ["world_id", "measure_name", "measure_better", "measure_value", "batch_episode", "entropy"])
     def test_invalid_late_event_refuses_before_publication(self, tmp_path: Path, fault: str):
         first, second = (stage_transition(lane=lane) for lane in range(2))
-        bad = {**second, fault: {"world_id": "", "batch_episode": 2, "entropy": float("nan")}[fault]}
+        bad = {
+            **second,
+            fault: {
+                "world_id": "",
+                "measure_name": "bad/path",
+                "measure_better": "unknown",
+                "measure_value": float("inf"),
+                "batch_episode": 2,
+                "entropy": float("nan"),
+            }[fault],
+        }
         directory = tmp_path / "events"
         with TensorBoardLogger(directory, segment=0, flush_every=10) as logger:
             with pytest.raises(ValueError, match=fault):

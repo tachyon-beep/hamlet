@@ -20,8 +20,8 @@ import torch
 import torch.nn.functional as functional
 import yaml
 
-from tests.test_townlet._fixtures.curiosity import declare_intrinsic
-from tests.test_townlet._fixtures.declaration_docs import learner_dto, yaml_document
+from tests.test_townlet._fixtures.curiosity import adaptive_provider, declare_intrinsic, rnd_provider
+from tests.test_townlet._fixtures.declaration_docs import learner_dto
 from tests.test_townlet.helpers.checkpoint_publication import copy_episode_publication, episode_publication
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
@@ -154,7 +154,8 @@ def _policy(kind: str, overflow: str, unit: str) -> ResolvedExplorationPolicy:
         drive,
         behaviour=learner_dto(level).behaviour,
         worlds=2,
-        max_episode_length=yaml_document(level / "level.yaml")["level"]["episode"]["time_limit"],
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 
@@ -176,7 +177,7 @@ def _build(kind: str, overflow: str, unit: str, **extra: Any) -> Any:
             **inputs,
         )
     if kind == "adaptive":
-        backend = AdaptiveIntrinsicExploration(
+        backend = adaptive_provider(
             obs_dim=3,
             embed_dim=3,
             rnd_learning_rate=0.01,
@@ -184,15 +185,16 @@ def _build(kind: str, overflow: str, unit: str, **extra: Any) -> Any:
             initial_intrinsic_weight=1.0,
             min_intrinsic_weight=0.1,
             variance_threshold=100.0,
-            min_survival_fraction=0.2,
-            max_episode_length=100,
-            survival_window=12,
+            progress_measure="episode_length",
+            progress_better="higher",
+            target=20.0,
+            measure_window=12,
             decay_rate=0.9,
             cardinality=1 if unit == PRIVATE else 2,
             **inputs,
         )
     else:
-        backend = RNDExploration(
+        backend = rnd_provider(
             obs_dim=3, embed_dim=3, learning_rate=0.01, training_batch_size=2, cardinality=1 if unit == PRIVATE else 2, **inputs
         )
     return backend
@@ -487,11 +489,8 @@ def test_shared_runner_checkpoint_still_roundtrips(
         )
     if architecture == "recurrent":
         document["learner"]["update"]["sequence_length"] = 3
+    document["learner"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
     write_level_documents(level_dir, document)
-    drive_path = level_dir / "drive.yaml"
-    drive = yaml.safe_load(drive_path.read_text())
-    drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
-    drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
     uninterrupted = tmp_path / "uninterrupted"
 
     def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
@@ -838,7 +837,7 @@ def test_provider_specific_native_refusal(kind: str, case: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "case", ("missing", "history_nan", "history_negative", "history_bool", "history_long", "derived", "config", "weight", "outer_schema")
+    "case", ("missing", "history_nan", "history_infinite", "history_bool", "history_long", "target", "config", "weight", "outer_schema")
 )
 def test_adaptive_outer_failure_cannot_install_valid_changed_rnd(case: str) -> None:
     backend = _make("adaptive")
@@ -852,17 +851,17 @@ def test_adaptive_outer_failure_cannot_install_valid_changed_rnd(case: str) -> N
         for key, a in _native(backend)["rnd_state"]["predictor_network"].items()
     )
     if case == "missing":
-        del candidate["survival_history"]
+        del candidate["measure_history"]
     elif case == "history_nan":
-        candidate["survival_history"][-1] = float("nan")
-    elif case == "history_negative":
-        candidate["survival_history"][-1] = -1
+        candidate["measure_history"][-1] = float("nan")
+    elif case == "history_infinite":
+        candidate["measure_history"][-1] = float("-inf")
     elif case == "history_bool":
-        candidate["survival_history"][-1] = True
+        candidate["measure_history"][-1] = True
     elif case == "history_long":
-        candidate["survival_history"].append(40.0)
-    elif case == "derived":
-        candidate["min_survival_for_annealing"] += 1
+        candidate["measure_history"].append(40.0)
+    elif case == "target":
+        candidate["target"] += 1
     elif case == "config":
         candidate["decay_rate"] = 0.7
     elif case == "weight":
@@ -899,7 +898,7 @@ def test_native_snapshot_preparation_and_two_restores_own_every_leaf(kind: str) 
     second.load_state(payload)
     _mutate_owned_tree(payload)
     if kind == "adaptive":
-        payload["survival_history"].append(999.0)
+        payload["measure_history"].append(999.0)
     _equal(pristine, _native(source))
     _equal(pristine, _native(second))
     first.install_state(prepared)
@@ -1095,11 +1094,11 @@ def test_shared_direct_training_and_native_lr_offset_remain_real(kind: str) -> N
     backend.update({"observations": _rows(3, 340)})
     destination.update({"observations": _rows(3, 340)})
     _equal(_native(backend), _native(destination))
-    # Unconfigured direct training remains a current substantive operation.
+    # Direct training remains a current substantive operation.
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(19)
         direct = (
-            AdaptiveIntrinsicExploration(
+            adaptive_provider(
                 obs_dim=3,
                 embed_dim=3,
                 rnd_learning_rate=0.01,
@@ -1109,7 +1108,7 @@ def test_shared_direct_training_and_native_lr_offset_remain_real(kind: str) -> N
                 cardinality=4,
             )
             if kind == "adaptive"
-            else RNDExploration(
+            else rnd_provider(
                 obs_dim=3, embed_dim=3, learning_rate=0.01, training_batch_size=2, rng=None, service_clock_unit=SHARED, cardinality=4
             )
         )
@@ -1156,7 +1155,7 @@ def test_selected_unit_is_immutable_and_shared_calls_are_explicit(kind: str) -> 
     _conserved(shared)
 
 
-@pytest.mark.parametrize("bad", (float("nan"), float("inf"), -1.0, True, 1e100))
+@pytest.mark.parametrize("bad", (float("nan"), float("inf"), float("-inf"), True, 1e200))
 def test_adaptive_completion_preflights_history_before_append(bad: Any) -> None:
     backend = _make("adaptive")
     _warm(backend)
@@ -1252,7 +1251,7 @@ def test_owned_malformed_backend_refuses_before_rng_or_live_install(kind: str) -
     damaged = deepcopy(saved)
     _corrupt(damaged["backend"], "moment_nan")
     if kind == "adaptive":
-        damaged["backend"]["survival_history"][-1] = float("nan")
+        damaged["backend"]["measure_history"][-1] = float("nan")
     ambient = _ambient()
     with pytest.raises(ValueError):
         owner.prepare_restore(
@@ -1337,8 +1336,8 @@ def test_current_adaptive_snapshot_history_is_not_a_live_alias() -> None:
     backend = _current_adaptive_with_learning()
     pristine = deepcopy(backend.checkpoint_state())
     snapshot = backend.checkpoint_state()
-    snapshot["survival_history"][-1] = 999.0
-    snapshot["survival_history"].append(888.0)
+    snapshot["measure_history"][-1] = 999.0
+    snapshot["measure_history"].append(888.0)
     _equal(pristine, backend.checkpoint_state())
 
 
@@ -1348,8 +1347,8 @@ def test_current_adaptive_restore_history_does_not_alias_payload() -> None:
     pristine = deepcopy(payload)
     destination = _build("adaptive", "service_before_admit", SHARED)
     destination.load_state(payload)
-    payload["survival_history"][-1] = 777.0
-    payload["survival_history"].append(666.0)
+    payload["measure_history"][-1] = 777.0
+    payload["measure_history"].append(666.0)
     _equal(pristine, destination.checkpoint_state())
 
 
@@ -1361,7 +1360,7 @@ def test_current_adaptive_late_outer_refusal_preserves_nested_learning() -> None
     donor.update({"observations": _rows(3, 420)})
     candidate = donor.checkpoint_state()
     _learned(before, candidate)
-    del candidate["survival_history"]
+    del candidate["measure_history"]
     with pytest.raises((KeyError, ValueError)):
         backend.load_state(candidate)
     _equal(before, backend.checkpoint_state())

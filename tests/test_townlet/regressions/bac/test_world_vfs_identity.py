@@ -81,10 +81,11 @@ class LocalProducerOwners:
         self.curriculum = build_curriculum()
         self.curriculum.initialize_population(env.num_agents)
         self.policy = resolve_exploration_policy(
-            drive_intrinsic=declare_intrinsic("none", scope="shared"),
+            learner_intrinsic=declare_intrinsic("none", scope="shared"),
             behaviour=learner.behaviour,
             worlds=env.num_agents,
-            max_episode_length=level.settings.episode.time_limit,
+            progress_measure="episode_length",
+            progress_better="higher",
         )
         descriptor = WorldCuriosityDescriptor.from_policy(
             self.policy, world_ids=env.world_ids, observation_dim=env.observation_dim, action_dim=env.action_dim, training_seed=seed
@@ -809,6 +810,9 @@ def completed_snapshot(owners, accepted):
                 *(float(owners.rewards[name][row]) for name in ("total", "extrinsic", "intrinsic", "shaping"))
             ),
             policy_entropy=0.0,
+            progress_measure="episode_length",
+            progress_better="higher",
+            progress_value=float(owners.counts[row]),
             world_id=wid,
             world_episode_seq=accepted.world_episode_seqs[row],
         )

@@ -32,7 +32,7 @@ In the Proof column, `recipes[id]` is short for
 | `vfs_variable` (extrinsic) | `value: 'v'`, or `'where(v, 1.0, 0.0)'` for a bool variable (§6.1) | `recipes[vfs_variable]`, `recipes[vfs_variable_bool]` |
 | `hybrid` (a base plus scaled, optionally centred meter bonuses) | The constant-base recipe; several terms in one list add up | `recipes[constant_base]`, `integration/test_drive_recipes.py::test_ledgers_are_the_sum_of_their_terms` |
 | `modifiers` and `apply_modifiers` on an extrinsic strategy | A nested `where(...)`, highest range first, multiplied into the term ([§6.2](config-schemas/drive.md#62-modifiers)) | `recipes[modified]` |
-| `apply_modifiers` on curiosity, such as crisis suppression | The intrinsic `weight` expression: `'where(energy >= 0.2, 1.0, 0.0)'` ([§4](config-schemas/drive.md#4-intrinsic), §6.2) | `integration/test_drive_recipes.py::test_intrinsic_weight_is_the_modifier_recipe` |
+| `apply_modifiers` on curiosity, such as crisis suppression | The `learner.intrinsic.weight` expression `'where(energy >= 0.2, 1.0, 0.0)'` ([§4](config-schemas/drive.md#4-intrinsic), §6.2) | `integration/test_drive_recipes.py::test_intrinsic_weight_is_the_modifier_recipe` |
 | `terminal_rewards` | `kind: terminal` terms that name the terminal. Several may pay one terminal ([§6.3](config-schemas/drive.md#63-terminal-rewards)) | `recipes[rich_reward]`, `integration/test_terminal_goal.py::test_several_terms_may_pay_one_terminal` |
 | Shaping type `approach_reward` | `value: 'clamp(w * (1.0 - distance_to_affordance("A") / D), 0.0, w)'` ([§6.4](config-schemas/drive.md#64-shaping)) | `recipes[approach_eat]` |
 | `completion_bonus` | `when: 'completed("A")'`, `value: 'w'` (§6.4) | `recipes[completed_sleep]` |
@@ -99,7 +99,7 @@ A strategy-shaped drive is refused at its origin:
 
 | Removed | Why |
 | --- | --- |
-| The drive's `composition` block (`normalize`, `clip`) | No pack used it, and normalizing or clipping the summed reward breaks potential-based shaping ([drive §6.7](config-schemas/drive.md#67-what-is-not-a-recipe)). Clip one term with `clamp(...)`. A learner reward transform, declared on the learner and applied where training targets are built, is [Intended](../README.md#intended-not-built). Proof of refusal: `unit/config/test_drive_config_dto.py::TestOldShapeRefuses::test_deleted_drive_fields_refuse` |
+| The drive's `composition` block (`normalize`, `clip`) | No pack used it, and normalizing or clipping the summed reward breaks potential-based shaping ([drive §6.7](config-schemas/drive.md#67-what-is-not-a-recipe)). Clip one term with `clamp(...)`. The [learner transform](config-schemas/learner.md#reward-transforms) clips or scales training targets while keeping the delivered reward in replay and reports. Proof of refusal: `unit/config/test_drive_config_dto.py::TestOldShapeRefuses::test_deleted_drive_fields_refuse` |
 
 ## Deleted inert surface
 

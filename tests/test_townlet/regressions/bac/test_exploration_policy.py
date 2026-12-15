@@ -9,8 +9,8 @@ import torch
 from tests.test_townlet._fixtures.curiosity import declare_intrinsic
 from tests.test_townlet._fixtures.declaration_docs import learner_dto, run_dto, yaml_document
 from townlet.config import exploration_policy as boundary
-from townlet.config.drive_config import INTRINSIC_CONFIG_ADAPTER
 from townlet.config.exploration_policy import ResolvedExplorationPolicy, resolve_exploration_policy
+from townlet.config.intrinsic_config import INTRINSIC_CONFIG_ADAPTER
 
 LEVEL = Path("configs/test/token_set_smoke/levels/L0_test")
 _TIME_LIMIT = yaml_document(LEVEL / "level.yaml")["level"]["episode"]["time_limit"]
@@ -22,7 +22,8 @@ def _policy(drive, *, worlds):
         drive,
         behaviour=learner_dto(LEVEL).behaviour,
         worlds=worlds,
-        max_episode_length=_TIME_LIMIT,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
 
 
@@ -55,7 +56,7 @@ def test_capacity_follows_scope_and_declared_predictor_batch(scope, cardinality,
         (
             "adaptive_rnd",
             "adaptive_config",
-            {"min_weight": 0.02, "threshold": 17.0, "decay_rate": 0.8, "min_survival_fraction": 0.4, "survival_window": 5},
+            {"min_weight": 0.02, "threshold": 17.0, "decay_rate": 0.8, "target": 0.4, "measure_window": 5},
         ),
         ("count_based", "count_config", {"quantization_width": 0.25, "max_entries": 20}),
         ("icm", "icm_config", {"hidden_dim": 11, "inverse_weight": 0.6, "forward_weight": 0.4}),
@@ -76,11 +77,11 @@ def test_each_selected_provider_parameter_changes_identity(strategy, block, valu
 def test_portable_policy_detaches_selected_authoring_and_refuses_unselected_fields():
     policy = _policy(declare_intrinsic("rnd", scope="shared"), worlds=run_dto(LEVEL).identity.worlds)
     payload = policy.to_dict()
-    payload["authored_parameters"]["drive_intrinsic"]["rnd_config"]["feature_dim"] = 10
+    payload["authored_parameters"]["learner_intrinsic"]["rnd_config"]["feature_dim"] = 10
     assert policy.provider_parameters["feature_dim"] == 4
     with pytest.raises(TypeError):
         policy.provider_parameters["feature_dim"] = 10
-    payload["authored_parameters"]["drive_intrinsic"]["count_config"] = {"quantization_width": 0.25, "max_entries": 4}
+    payload["authored_parameters"]["learner_intrinsic"]["count_config"] = {"quantization_width": 0.25, "max_entries": 4}
     with pytest.raises(ValueError, match="count_config"):
         ResolvedExplorationPolicy.from_dict(payload)
 

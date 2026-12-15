@@ -505,15 +505,15 @@ class LiveInferenceServer:
         # A training execution hash includes the run seed, roster size and learner. A paired
         # evaluation instead identifies the same physical declarations and experiment inputs.
         families = compiled.resume_family_hashes_for_level(self.level_name)
-        # The effective evaluation cap belongs to the protocol. Two training limits
-        # can give the same physical experiment when a common cap is selected.
+        # The protocol supplies the evaluation cap. The training clock's measure
+        # and the training time limit do not change held-out world draws.
         settings = compiled.get_level(self.level_name).settings
-        families["level_hash"] = canonical_hash(settings.model_dump(mode="json", exclude={"episode"}))
+        families["level_hash"] = canonical_hash(settings.model_dump(mode="json", exclude={"episode", "progress_measure"}))
         world_identity = canonical_hash(
             {
                 "schema": "held-out-worlds-v1",
                 "level": self.level_name,
-                "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash"}},
+                "families": {k: v for k, v in families.items() if k not in {"run_hash", "brain_hash", "learner_hash", "drive_hash"}},
                 "seed": view.seed,
                 "evaluation_worlds_hash": compiled.evaluation_worlds_hash,
             }

@@ -383,11 +383,11 @@ def test_refused_crashed_family_is_byte_identical(tmp_path):
 @pytest.mark.parametrize("saved, requested", [("shared", "per_world"), ("per_world", "shared")])
 def test_resume_names_both_curiosity_scopes_and_requires_a_new_run(tmp_path, saved, requested):
     pack = _pack(tmp_path, "feedforward")
-    path = pack / "levels" / LEVEL / "drive.yaml"
+    path = pack / "levels" / LEVEL / "learner.yaml"
     config = yaml.safe_load(path.read_text())
 
     def set_scope(scope):
-        config["drive"]["intrinsic"]["scope"] = scope
+        config["learner"]["intrinsic"]["scope"] = scope
         path.write_text(yaml.safe_dump(config, sort_keys=False))
 
     root = tmp_path / "run"

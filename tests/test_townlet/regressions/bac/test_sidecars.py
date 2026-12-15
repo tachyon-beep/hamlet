@@ -156,7 +156,7 @@ def test_malformed_run_envelope_field_refuses_at_its_line(authored_pack, key, ma
             ("replay.type", "brain.memory.type", "learner.yaml:", "brain.yaml:"),
         ),
         ("learner", ("behaviour", "start"), 0.0, ("behaviour", "end")),
-        ("drive", ("intrinsic",), {"strategy": "none", "schedule": {}}, ("intrinsic", "schedule")),
+        ("learner", ("intrinsic",), {"strategy": "none", "schedule": {}}, ("intrinsic", "schedule")),
         ("evaluation", ("seed",), 42, ("evaluation.seed", "run.identity.seed", "evaluation.yaml:", "run.yaml:")),
     ],
 )

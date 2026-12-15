@@ -135,9 +135,10 @@ def construct(compiled: Any, family: str, unit: str, *, overflow: str = "drop_ol
             initial_intrinsic_weight=0.4,
             min_intrinsic_weight=0.0,
             variance_threshold=100.0,
-            min_survival_fraction=0.1,
-            max_episode_length=20,
-            survival_window=20,
+            progress_measure="episode_length",
+            progress_better="higher",
+            target=2.0,
+            measure_window=20,
             decay_rate=0.9,
             rng=None,
             service_clock_unit=unit,
@@ -177,9 +178,9 @@ def train_with_tail(backend: Any, family: str) -> None:
         backend.compute_intrinsic_rewards(rows(10, 3), update_stats=True)
         assert inner(backend).reward_rms.count > 0
     if family == "adaptive_rnd":
-        for _ in range(backend.survival_window):
+        for _ in range(backend.measure_window):
             backend.update_on_episode_end(10.0)
-        assert backend.survival_history
+        assert backend.measure_history
         assert backend.current_intrinsic_weight < backend.initial_intrinsic_weight
 
 
@@ -263,9 +264,17 @@ def test_reset_fresh_learning_retains_real_service_and_next_update(compiled: Any
         assert inner(backend).reward_rms.count == 0
         assert not any(p.requires_grad for p in inner(backend).fixed_network.parameters())
     if family == "adaptive_rnd":
-        assert backend.survival_history == []
+        assert backend.measure_history == []
         assert backend.current_intrinsic_weight == backend.initial_intrinsic_weight == before["initial_intrinsic_weight"]
-        for key in ("min_intrinsic_weight", "variance_threshold", "max_episode_length", "survival_window", "decay_rate"):
+        for key in (
+            "min_intrinsic_weight",
+            "variance_threshold",
+            "progress_measure",
+            "progress_better",
+            "target",
+            "measure_window",
+            "decay_rate",
+        ):
             assert_equal(before[key], after[key])
     model_before = [p.detach().clone() for p in parameters(backend)]
     receipt = service(backend, start=30, count=1, position=4 if unit == "world_eligible_admission" else 8, tick=8)

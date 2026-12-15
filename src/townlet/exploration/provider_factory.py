@@ -126,6 +126,7 @@ def make_backend(
             cardinality=cardinality,
         )
     else:
+        assert policy.progress_measure is not None and policy.progress_better is not None
         backend = AdaptiveIntrinsicExploration(
             obs_dim=obs_dim,
             embed_dim=parameters["feature_dim"],
@@ -134,9 +135,10 @@ def make_backend(
             initial_intrinsic_weight=policy.initial_intrinsic_weight,
             min_intrinsic_weight=policy.min_intrinsic_weight,
             variance_threshold=parameters["threshold"],
-            min_survival_fraction=parameters["min_survival_fraction"],
-            max_episode_length=policy.max_episode_length,
-            survival_window=parameters["survival_window"],
+            progress_measure=policy.progress_measure,
+            progress_better=policy.progress_better,
+            target=parameters["target"],
+            measure_window=parameters["measure_window"],
             decay_rate=parameters["decay_rate"],
             epsilon_start=policy.epsilon_start,
             epsilon_min=policy.epsilon_end,

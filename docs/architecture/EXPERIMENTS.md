@@ -29,12 +29,12 @@ gaps").
 | --- | --- | --- |
 | "Done" as authored success and failure terminals | Built | `docs/config-schemas/terminals.md`; UAC.md §4.7 |
 | Step cap, budget and shutdown as explicit cut reasons, not terminals | Built | RUNTIME.md §6; `max_steps_per_episode` bootstraps from the stored successor |
-| Reward as declared drive terms (extrinsic, shaping, potential, intrinsic) | Built | `universe/compilers/rewards.py`; `docs/config-schemas/drive.md` |
+| Reward from drive terms and learner curiosity | Built | [Drive](../config-schemas/drive.md), [learner](../config-schemas/learner.md#curiosity) |
 | Evaluation of one checkpoint or named baseline under a declared protocol, per drive term | Built | `demo/policy_evaluation.py`, `scripts/evaluate_policy.py` |
 | A held-out world set per experiment (q56) | Built in 0.2.1 | [Evaluation declarations](../config-schemas/evaluation.md), RUNTIME.md §10 |
 | Learning check (#8): trained policy against random and wait-only | Built (#125) | 00f971ec: `scripts/learning_check/`, README.md:43-56; scored on the training roster and extrinsic return, so not held out (q56) and not a declared measure (q19) |
 | Evaluation reports which terminal fired | Built in 0.2.1, including the declared outcome and success rate | [Episode results](../config-schemas/evaluation.md#episode-results) |
-| Curriculum clock and curiosity annealing read a declared measure (q19) | Ruled, not built: they read survival time | `curriculum/completion.py:172-177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` |
+| Curriculum clock and curiosity annealing read a declared measure (q19) | Built | [Clock](../config-schemas/measures.md#measure-progress), [annealing](../config-schemas/learner.md#annealing) |
 | Declared episode measures (user tier, q16) | Built for training, evaluation and `check` | [Measure declarations](../config-schemas/measures.md) |
 | Comparing two experiments of similar design | Target, not built | `policy_evaluation.py` measures one policy per invocation |
 | Settings tiers (define / operator config / user settings) | Target, not built: every setting is a pack declaration | COMPILER.md §11.2 |
@@ -81,17 +81,12 @@ success and which mean failure; the engine has no notion of survival, death or w
 the step cap is a **cut**, not a terminal: the capped transition bootstraps from its stored
 successor (RUNTIME.md §6).
 
-Survival still leaks in where the runtime judges how well an agent is doing:
-
-- The curriculum completion clock counts duration. The static curriculum has no stage transitions.
-- Adaptive RND curiosity annealing still reads survival time (`exploration/adaptive_intrinsic.py:211-244`).
-
-*Landed since (#176).* Curriculum stage info and evaluation now report the winning terminal
-and its outcome separately from duration. See [episode results](../config-schemas/evaluation.md#episode-results).
-
-> **Proposal (accepted for the clock and annealing in q19, below):** every reader that judges progress reads a **declared measure**
-> (§3), and the default report for an episode is "which terminal fired, after how many ticks".
-> Survival time becomes one measure a survival pack may declare, not the engine's yardstick.
+The [curriculum clock](../config-schemas/measures.md#measure-progress) reads
+a measure chosen by the experiment. An early successful terminal and a failure
+of the same duration therefore give different samples under a success-rate measure.
+The static curriculum stays at stage 0. Adaptive RND uses the same sample and
+the declared direction of improvement. Duration remains available as an explicit
+choice. See [episode results](../config-schemas/evaluation.md#episode-results).
 
 > **John's ruling (12 Dec 2026, CHANGES.md q19):** the completion clock and curiosity annealing
 > read a declared measure, not survival time. Each evaluation record names the terminal that
@@ -110,9 +105,9 @@ terminal or a cut.
 
 ## 3. Measures
 
-A **measure** records what the experimenter wants to assess. The simulation does not
-read the score, so measurement never changes an observation or the agent's reward.
-Only the drive defines rewards. The learner's progress clock still tracks survival time.
+A **measure** records what the experimenter wants to assess. The score is never
+an observation or a reward term. A selected progress measure can affect subsequent
+curiosity weights. Only that selection and its definition gate training resume.
 
 VFS.md §10.1 draws the line this rests on:
 
@@ -163,8 +158,10 @@ runs are possible extensions. None are part of this declaration.
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q16):** Drive and terminals are define tier; measures are user settings. With q15 and q55, the drive's term list is define and its weights are user-tier fields that a CAC step may drift.
 
 In 0.2.1 the declaration is an optional user setting with its own recorded identity.
-A level can replace the pack mapping, including with `measures: {}`. An edit does
-not gate checkpoint resume. Compare hashes before combining measurements.
+A level can replace the pack mapping, including with `measures: {}`. Reporting-only
+edits leave checkpoint resume compatible. The measure selected by
+`level.progress_measure` also contributes to `level_hash`. Changing the selection
+or its declaration requires a new run. Compare hashes before combining results.
 
 ## 4. Comparing experiments (target, not built)
 
@@ -215,7 +212,9 @@ can see and name.
 
 ### 5.2 Where it stands
 
-Measures use a recorded family with no effect on resume (§3). The broader settings tier mechanism is pending. Every setting is a pack declaration, layered only as pack
+Training and evaluation record all declared measures. Only the one selected for
+progress gates resume (§3). The broader settings tier mechanism is pending.
+Every setting is a pack declaration, layered only as pack
 default versus level replacement. Enforcement is partial (COMPILER.md §11.1): unknown keys are
 refused, required fields have no default, and a source lint counts defaults across the whole
 package (`.defaults-ratchet`, 353 at 07b865072; 324 at 00f971ec). The lint cannot see annotated

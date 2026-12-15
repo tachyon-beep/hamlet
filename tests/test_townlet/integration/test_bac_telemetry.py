@@ -113,19 +113,26 @@ def _record_updates(monkeypatch):
 
 
 @pytest.mark.parametrize("recurrent", (False, True), ids=("flat", "recurrent"))
-def test_update_statistics_are_exactly_those_of_the_real_rows(tmp_path, monkeypatch, recurrent):
+@pytest.mark.parametrize("clipped", (False, True), ids=("bootstrap", "clipped"))
+def test_update_statistics_are_exactly_those_of_the_real_rows(tmp_path, monkeypatch, recurrent, clipped):
     """Each update's TD errors and statistics, recomputed bitwise from the predictions, targets and real-row mask it used."""
-    parent = _parent(tmp_path, recurrent=recurrent)
+
+    def clip_rewards(learner):
+        learner["reward_transform"] = {"type": "clip", "min": -0.125, "max": 0.125}
+        learner["algorithm"]["gamma"] = 0.0  # Isolate the transformed reward in the measured target.
+
+    parent = _parent(tmp_path, recurrent=recurrent, learner=clip_rewards if clipped else None)
     _episode(parent, 0)
     seen = _record_updates(monkeypatch)
     operands: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor]] = []
     if recurrent:
         original = DQNLearner._recurrent_predictions
 
-        def observed(self, batch):
-            predictions, targets, real = original(self, batch)
-            operands.append((predictions.detach().clone(), targets.detach().clone(), real.clone()))
-            return predictions, targets, real
+        def observed(self, batch, rewards):
+            predictions, targets = original(self, batch, rewards)
+            real = torch.arange(targets.shape[1], device=targets.device)[None, :] < batch.lengths[:, None]
+            operands.append((predictions.detach().clone(), targets.detach().clone(), real))
+            return predictions, targets
 
         monkeypatch.setattr(DQNLearner, "_recurrent_predictions", observed)
     else:
@@ -142,6 +149,10 @@ def test_update_statistics_are_exactly_those_of_the_real_rows(tmp_path, monkeypa
         assert any(not bool(real.all()) for _, _, real in operands), "prerequisite: padded rows are excluded"
     for row, (predictions, targets, real) in zip(seen, operands, strict=True):
         real_predictions, real_targets = predictions[real].double(), targets[real].double()
+        if clipped:
+            delivered = row["batch"].rewards[real]
+            assert (delivered.abs() > 0.125).any(), "prerequisite: at least one reward must change"
+            assert torch.equal(targets[real], delivered.clamp(-0.125, 0.125))
         real_errors = real_predictions - real_targets
         expected_errors = torch.zeros_like(row["result"].errors)
         expected_errors[real] = real_errors
@@ -357,10 +368,10 @@ def test_curiosity_readings_are_kept_once_per_backend(tmp_path, strategy, scope,
     """Shared scope has one backend whichever lanes are active; per_world has one per world."""
 
     def curious(pack):
-        drive_path = pack / "levels" / LEVEL_NAME / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"] = declare_intrinsic(strategy, scope=scope, predictor_batch_size=2).model_dump()
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner_path = pack / "levels" / LEVEL_NAME / "learner.yaml"
+        learner_doc = yaml.safe_load(learner_path.read_text())
+        learner_doc["learner"]["intrinsic"] = declare_intrinsic(strategy, scope=scope, predictor_batch_size=2).model_dump()
+        learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
 
     parent = _parent(tmp_path, pack_edit=curious)
     parent.enter(batch=0)

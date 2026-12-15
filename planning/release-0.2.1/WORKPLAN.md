@@ -12,6 +12,8 @@ Keep the release branch usable while the schema changes are reviewed together.
 | T4 — Network and tokens | Require Q-head activation, layer normalization and dropout. Publish one structure token per blocked region with an explicit grid cap. Give items their own slot alongside the holder slot. | Verify the actual forward path, invalid configurations, hash changes and transfer. Exercise connected walls, cap refusal, partial vision, ground and held item joins on CPU and CUDA. Check all packs share the token schema. |
 | T1 — Expressions and run identity | Filter agents within one world, use the active level clock, keep one gradient noise function and derive training world IDs. | Test typed empty values, nonstandard day lengths, cache replay, migration, roster order and resume. |
 | T2 — Measures | Let authors declare episode scores separately from reward. | Check sources, early terminals, caps, cuts, publication failures and agreement across training and evaluation. |
+| T3 — Held-out evaluation | Score the checkpoint and declared baseline policies on one disjoint roster. | Test different training widths, world and episode draws, legal masks, baseline refusals and snapshot ownership. |
+| T8 — Measured progress and learner rewards | Select the clock measure, move curiosity to the learner and declare the target transform. | Check both directions, time caps and cuts, scaling, late provider failure, exact resume, transfer and identity. |
 
 ## Integration record
 
@@ -27,26 +29,43 @@ Keep the release branch usable while the schema changes are reviewed together.
 - **T2 (#201)** added optional [episode measures](../../docs/config-schemas/measures.md).
   A pack or level can score a terminal, an outcome or a final scalar across worlds.
   A cap contributes a sample. A cut contributes none. An uncommitted episode has
-  no score. The receipt records the declaration and its own hash. Changing it
-  leaves the reward and resume checks alone.
-- **T1** replaced the six `*_agents` calls with [filtered reductions](../../docs/config-schemas/variables.md#agent-reductions).
+  no score. The receipt records the declaration and its own hash. Only a
+  measure selected for progress in T8 also gates resume.
+- **T1 (#202)** replaced the six `*_agents` calls with [filtered reductions](../../docs/config-schemas/variables.md#agent-reductions).
   The filter and empty value are required. Each world still has one agent.
   `time_in_window` uses the executing level's clock, including after cache reload.
   `perlin_noise` is the sole gradient noise name. Training derives the ordered
   [roster](../../docs/config-schemas/run.md) from `run.identity.worlds`.
   `inspect`, the run record and checkpoints carry the same IDs.
   Issues #117 and #139 stay open until the release merge.
+- **T3 (#203)** scores a checkpoint or [named baseline](../../docs/config-schemas/evaluation.md)
+  on the same ordered, held-out worlds. Each report identifies the selected policy, action
+  counts, worlds, seed and source checkpoint. The live viewer retains its own roster.
+- **T8** assigns curiosity and [target transforms](../../docs/config-schemas/learner.md)
+  to the learner. The static clock and adaptive RND take each world's selected
+  [progress measure](../../docs/config-schemas/measures.md#measure-progress).
+  The migration gives the 46 adaptive levels an explicit duration measure.
+  Keep #88, #175, #134, #164, #177 and #128 open until the release merge.
 
-In the joint test, one world finished before dawn on a four-tick day and kept its
+In the T1 and T2 joint test, one world finished before dawn on a four-tick day and kept its
 declared empty value of −5. The other reached dawn with 0. Training and evaluation
 both reported −2.5 across two samples. In a 12-world CUDA run, resume preserved
 the first two episodes, including the order of `w9`, `w10` and `w11`. All 16
 TensorBoard measure values matched the four committed batch records.
 
+For T3 and T8, both a feedforward learner with shared curiosity and a recurrent
+learner with private curiosity ran four episodes on 12 worlds with prioritized
+replay and running reward scaling. On CPU and CUDA separately, resuming after
+episode two reproduced the uninterrupted networks, replay, optimizer, scale and
+clock. Each checkpoint and the random and WAIT baselines then ran on the same
+three held-out worlds for two episodes. The checkpoint and training receipts
+were unchanged. This tests the comparison machinery. The learning check will
+measure policy quality after the schema freezes.
+
 The [shared migrator](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
-reproduced all 1,104 YAML files from the release inputs. A second pass made no changes.
+reproduced all 1,204 YAML files from the release inputs. A second pass made no changes.
 The compiler checked 55 packs, including three expected failures. On the other 52 packs,
-231 sampled steps across all 77 levels matched the original action IDs, masks, rewards
+770 sampled steps across all 77 levels matched the original action IDs, masks, rewards
 and terminal results. The clock is now part of checked expression identity, which
 changes action and rule hashes even for expressions without a window.
 Old compiled artifacts requested a rebuild. All three checkpoint
@@ -55,17 +74,14 @@ loading modes refused the old format and requested retraining.
 The integration branch uses declaration schema `4.0.0`, compiled schema `1.94`,
 checkpoint format `36`, effective telemetry v6, TensorBoard HParams v6 and
 [`policy-evaluation-v9`](../../docs/config-schemas/evaluation.md#declared-measures).
-T3 will use the same evaluation format. Keep one version change for each format
+Keep one version change for each format
 and extend the [changelog](../../CHANGELOG.md) and shared migration as each track lands.
 
 ## Remaining dependencies
 
 Follow [the release order](NEXT-STEPS.md#c-capability-gaps-in-the-order-that-unblocks-the-most)
-and the [activity checks](ACTIVITIES.md). Two tracks can now proceed in parallel.
-T3 needs the T1 roster and T2 measures for held-out worlds and baselines (#88).
-T8 needs T2 and T7 for the measured curriculum clock and learner-owned curiosity.
-Until then, evaluation reuses the training roster and curriculum progress still
-reads survival time.
+and the [activity checks](ACTIVITIES.md). T1, T2, T3, T4, T7 and T8 share
+the integration schema. Q2 keeps float32 terminal timing with a warning.
 
 T5 removes hidden defaults and unused fields, and T6 consolidates names. Both must
 contribute to the same migration before the schema freezes.

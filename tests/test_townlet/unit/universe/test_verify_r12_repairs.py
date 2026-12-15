@@ -506,11 +506,11 @@ def test_spatial_substrate_still_admits_position_functions(tmp_path: Path) -> No
 # --- P3(b): reference refusals locate the exact child key, not the parent mapping -------
 
 
-def test_p3b_drive_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
+def test_p3b_learner_weight_refusal_points_at_the_weight_line(tmp_path: Path) -> None:
     pack = _pack(tmp_path, "default_curriculum")
-    _edit(pack, "drive.yaml", "weight: 'where(energy >= 0.2", "weight: 'where(nosuch >= 0.2")
-    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "drive.yaml")
-    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: 'where(nosuch >= 0.2, 1.0, 0.0)'"
+    _edit(pack, "learner.yaml", "weight: where(energy >= 0.2", "weight: where(nosuch >= 0.2")
+    error = _refused(pack, L1, ErrorCode.DRIVE_TERM, "learner.yaml")
+    assert _located_line(pack, error, ErrorCode.DRIVE_TERM) == "weight: where(nosuch >= 0.2, 1.0, 0.0)"
 
 
 def test_p3b_drive_term_refusal_is_exact_when_the_field_is_not_the_first_child(tmp_path: Path) -> None:

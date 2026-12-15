@@ -92,22 +92,14 @@ type system and runtime.
 The engine has no notion of survival, death, health or money. Survival is the content of the
 demonstration pack `configs/default_curriculum`, written through the same door as any other pack
 (README; `docs/vision.md`, "The judge of success"). On a zero-dimensional stratum with one meter
-called `zyjkl`, an experiment is only two declarations: what it measures (the `drive`) and what
+called `zyjkl`, an experiment is only two declarations: what it measures (`measures`) and what
 it calls done (the `terminals`, plus the level's step cap as a truncation).
 
-What still leans on survival in code, so this is not yet fully true:
-
-- The curriculum's completion clock adds `survival_time` (`curriculum/static.py:20`).
-- Curiosity annealing (`adaptive_rnd`) is driven by survival variance
-  (`exploration/adaptive_intrinsic.py`), and its authored settings are named
-  `min_survival_fraction` and `survival_window` in the drive's `adaptive_config`.
-- ~~Lethal flags on meters (`bars` `lethal_min`/`lethal_max`) are a survival-flavoured shortcut.~~
-  *Landed since (#121):* the `bars` family is deleted; a lethal bound is an authored failure
-  terminal (`configs/default_curriculum/terminals.yaml`), so the engine sees only terminals.
-
-In 0.2.1 the curriculum, evaluator and TensorBoard report
-[authored outcomes](../config-schemas/evaluation.md#episode-results). Changing what drives
-the completion clock and curiosity annealing belongs to `EXPERIMENTS.md` and `BAC.md`.
+The level selects a [progress measure](../config-schemas/measures.md#measure-progress)
+or explicit `null`. Adaptive RND requires that selection and uses an absolute target
+and a window in the measure's units. A run can still select live transitions as its
+measure. A lethal bound is an authored failure terminal. The curriculum, evaluator
+and TensorBoard report [authored outcomes](../config-schemas/evaluation.md#episode-results).
 
 ### 1.4 Agents, affordances and items as variable groups
 
@@ -142,7 +134,7 @@ How the example maps onto today's surfaces:
 | "health, money, tiredness" | Three bounded `agent` variables in `variables`; a rule write each if they drain or recover per tick (since #121) | Nine required fields per variable plus a value or expression and, when exposed, a normalization (§4.1) |
 | "a job" | An affordance whose `on_start` interaction writes `money`, with its price on `tiredness` as a `requires` conjunct and a leading command (since #121) | A spatial level must also place it in the arena |
 | "a bed" | An affordance that writes `tiredness` down | An `available_when` conjunct such as `time_in_window(tick, 9, 17)` uses the level's `day_length` (q32). |
-| what they are measuring | `drive` terms | Readable once learned; curiosity settings still speak of survival (§1.3) |
+| what they are measuring | `measures` | The level can select a progress measure (§1.3) |
 | what "done" means | `terminals` (for example `health <= 0.0` as failure) | None |
 
 The required families make the minimum pack large for a beginner: six pack families
@@ -376,12 +368,12 @@ Only test packs declare terminals (`configs/test/terminal_goal`, `check_wait`, `
 
 ### 4.8 Drive (DAC) is a UAC surface
 
-A level's reward is its `drive`: ordered `extrinsic` and `shaping` term lists and one intrinsic
-(curiosity) term. A term is a `when` gate and a `value` expression with a `kind`: `step` pays on
+A level combines ordered `extrinsic` and `shaping` term lists from its `drive` with a
+curiosity term from `learner.intrinsic`. A term is a `when` gate and a `value` expression with a `kind`: `step` pays on
 every live transition no terminal ended; `terminal` pays on the transition its named terminal
 wins; `potential` (shaping only) pays `γ·Φ(s′) − Φ(s)`, with `Φ(s′) = 0` on any ending, and γ
 bound from the level's `learner.algorithm.gamma`. The intrinsic term is the curiosity provider's
-novelty times `base_weight` times an authored `weight` expression. The compiler checks each term
+novelty times the runtime scale, `base_weight` and an authored `weight` expression. The compiler checks each term
 at its line and lowers the drive to the level's `reward_program`
 (`universe/compilers/rewards.py:549`); the runtime evaluates it once per step. Delivered reward
 is `extrinsic + intrinsic + shaping`, each logged. Reference: `docs/config-schemas/drive.md`;
@@ -560,7 +552,7 @@ For UAC this means, as design direction rather than built fact:
 
 These are places where the code assumes a creature in a place with a day, not a variable group.
 Each is a gap against "build any DRL experiment out of primitives". Rows struck through were
-removed by #121 (12 Dec); the note in each says what replaced it.
+removed in #121 or the 0.2.1 integration. Each row records its replacement.
 
 | Assumption | Where | Effect |
 | --- | --- | --- |
@@ -575,7 +567,7 @@ removed by #121 (12 Dec); the note in each says what replaced it.
 | Access actors are only `engine` and `agent` | `vfs/registry.py:1080-1083` | No role-based visibility |
 | ~~Hidden defaults on affordances~~ | `costs` and `costs_per_tick` use `default_factory=dict` (`config/affordances_v2_config.py:96-103`); `opening_hours.schedule` uses `default_factory=list` (line 58); the file is blanket-waived in `.defaults-whitelist.txt:134` | Omitting a cost silently means "no cost", against the no-defaults rule. *Landed since (#121):* the fields are gone. The file is still blanket-waived (`.defaults-whitelist.txt:133`, 00f971ec) |
 | Other hidden defaults behind blanket waivers | `config/actions_config.py` (`writes`, line 43), `config/effects_config.py`, `config/items_config.py` (whitelist lines 133-141) | Same class of problem; counted by `.defaults-ratchet` (`COMPILER.md` §11). Still true at 00f971ec (`.defaults-whitelist.txt:132, 139, 140`; ratchet 324): item, action and rule defaults remain (q18; not built) |
-| Success measured as survival | `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py` | §1.3 |
+| ~~Success measured as survival~~ | [Progress measures](../config-schemas/measures.md#measure-progress) | The clock and adaptive curiosity use the selected measure in 0.2.1 (§1.3). |
 
 > **Open question for John:** Should the affordance and item defaults above be removed before
 > the hash move, so every authored cost and schedule is explicit, or with it?

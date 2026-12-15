@@ -5,6 +5,7 @@ level:
   # A 24-tick day (variables.yaml: day_phase); EAT, WORK and DOCTOR keep opening hours
   # (this level's affordances.yaml). The agent sees the clock as one cyclical token.
 
+  progress_measure: episode_length
   active_vision: global
   vision_range: null
   active_temporal: true       # Temporal features active

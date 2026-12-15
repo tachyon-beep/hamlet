@@ -749,11 +749,4 @@ def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map:
                 location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
             )
 
-        if getattr(drive, "intrinsic", None) is None:
-            errors.add(
-                f"drive.intrinsic is required for level {level_name}.",
-                code=ErrorCode.LEVEL_DRIVE_INTRINSIC_MISSING,
-                location=locate(source_map, f"levels/{level_name}/drive", str(level_path)),
-            )
-
     errors.check_and_raise()

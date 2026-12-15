@@ -5,6 +5,7 @@ level:
   # Nearby tokens are selected by the declared visibility radius.
   # Recurrent token brains can retain information across steps.
 
+  progress_measure: episode_length
   active_vision: partial      # Radius-filtered token visibility (POMDP)
   vision_range: 0.5           # Normalized visibility radius
   active_temporal: false

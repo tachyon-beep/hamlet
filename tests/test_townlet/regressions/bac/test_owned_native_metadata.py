@@ -72,7 +72,11 @@ def setup_native(request, compiled_level):
     family = request.param
     drive = declare_intrinsic(family, scope="per_world")
     policy = resolve_exploration_policy(
-        drive, behaviour=compiled_level.learner.behaviour, worlds=compiled_level.run.identity.worlds, max_episode_length=20
+        drive,
+        behaviour=compiled_level.learner.behaviour,
+        worlds=compiled_level.run.identity.worlds,
+        progress_measure="episode_length",
+        progress_better="higher",
     )
     descriptor = WorldCuriosityDescriptor.from_policy(
         policy, world_ids=("native-world",), observation_dim=3, action_dim=2, training_seed=731

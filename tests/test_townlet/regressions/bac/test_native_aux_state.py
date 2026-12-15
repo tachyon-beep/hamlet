@@ -97,7 +97,7 @@ def test_real_curriculum_plan_refuses_invalid_lane_clock(compiled):
     genuine = producer.checkpoint_state()
     prepared = owner.prepare_native_state(genuine, parent_plan=plan)
     damaged = deepcopy(genuine)
-    damaged["completion"]["lanes"][0]["dwell"] = -1
+    damaged["completion"]["lanes"][0]["measure_total"] = float("nan")
     with pytest.raises(ValueError):
         owner.prepare_native_state(damaged, parent_plan=plan)
     assert_same(owner.checkpoint_state(), before)

@@ -166,13 +166,12 @@ def test_09_an_action_when(tmp_path: Path) -> None:
 
 
 INTRINSIC = {
-    "strategy": "adaptive_rnd",
+    "strategy": "rnd",
     "base_weight": 0.1,
     "weight": "where(sum_over(energy, where: true, empty: 0.0) >= 0.2, 1.0, 0.0)",
     "scope": "shared",
     "initial_weight": 1.0,
     "rnd_config": {"feature_dim": 16, "learning_rate": 0.0001, "predictor_batch_size": 8},
-    "adaptive_config": {"threshold": 100.0, "decay_rate": 0.995, "min_weight": 0.001, "min_survival_fraction": 0.4, "survival_window": 100},
 }
 
 
@@ -181,7 +180,7 @@ def test_10_a_drive_term_and_the_intrinsic_weight(tmp_path: Path, site: str) -> 
     if site == "step term":
         change = _level("drive.yaml", lambda d: d["drive"]["extrinsic"][0].update(value="0.01 * sum_over(energy, where: true, empty: 0.0)"))
     else:
-        change = _level("drive.yaml", lambda d: d["drive"].update(intrinsic=INTRINSIC))
+        change = _level("learner.yaml", lambda d: d["learner"].update(intrinsic=INTRINSIC))
     assert_contains(refusal(tmp_path, change), "'sum_over'", "a drive term", ROSTER_ADVICE)
 
 

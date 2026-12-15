@@ -46,10 +46,10 @@ def configure(pack, *, interval=1, steps=5, private=False):
     run["run"]["envelope"]["checkpoint_interval"] = interval
     path.write_text(yaml.safe_dump(run, sort_keys=False))
     if private:
-        drive_path = level / "drive.yaml"
-        drive = yaml.safe_load(drive_path.read_text())
-        drive["drive"]["intrinsic"]["scope"] = "per_world"
-        drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
+        learner_path = level / "learner.yaml"
+        learner_doc = yaml.safe_load(learner_path.read_text())
+        learner_doc["learner"]["intrinsic"]["scope"] = "per_world"
+        learner_path.write_text(yaml.safe_dump(learner_doc, sort_keys=False))
 
 
 def published(target):

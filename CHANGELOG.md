@@ -17,7 +17,16 @@ Validate each converted pack, recompile it and start a new training run.
 - Each level now declares `level:` in `levels/<id>/level.yaml`. Move the former
   `curriculum:` fields there, including any pack defaults, and replace `enabled_actions: null`
   with `enabled_actions: {custom: []}`. Artifacts and checkpoints use `level_hash` in place of
-  `curriculum_hash`. The runtime curriculum still tracks episode completion.
+  `curriculum_hash`. Set `level.progress_measure` to a measure name or `null`.
+  The static clock and adaptive RND consume eligible per-world samples, with
+  cuts excluded. A selected measure's declaration now gates exact resume.
+- Move `drive.intrinsic` to `learner.intrinsic`. For `adaptive_rnd` declare a
+  progress measure, `measure_window` and an absolute `target`. The migrator
+  preserves the old duration rule as an explicit live-transition measure.
+  See [annealing and provider scaling](docs/config-schemas/learner.md#annealing).
+- Declare `learner.reward_transform`. The migration writes `{type: none}`.
+  Optional `clip` and `running_scale` affect DQN targets. Replay and evaluation
+  retain the original reward. Checkpoints carry the running scale.
 - A `q` head must declare `activation`, `layer_norm` and `dropout`, even when its hidden layer
   list is empty. The migration uses `relu`, `true` and `0.0` to retain the former behavior.
   The brain identity changes. The `dueling_q` fields stay the same.
@@ -55,11 +64,13 @@ Validate each converted pack, recompile it and start a new training run.
 #### Episode measures
 
 - Packs can declare [measures](docs/config-schemas/measures.md) for terminal and outcome
-  rates or final scalar values. Training and evaluation record the declaration, its hash,
-  each world's reading and the aggregate over eligible worlds in a committed episode.
-  A level can replace the whole declaration. No pack acquires a measure automatically.
+  rates, final scalar values and live transition counts. Training and evaluation record
+  the declaration, its hash, each world's reading and the aggregate over eligible worlds.
+  A level can replace the whole declaration. The migration writes an explicit duration
+  measure for adaptive learners.
 - `python -m townlet.universe check` validates sources and prints the latest completed
-  sample. Edited measures leave rewards, observations and checkpoint compatibility unchanged.
+  sample. Reporting-only edits preserve rewards, observations and resume compatibility.
+  The selected progress measure also controls the clock and any adaptive annealing.
 
 #### Diagnostics
 

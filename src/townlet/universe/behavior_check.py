@@ -447,7 +447,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         if terminated or truncated:
             if selection is not None:
                 terminal, outcome = env.terminal_for_lane(0)
-                ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, outcome)
+                ending = WorldEnding(world_ids[0], "authored_terminal" if terminated else "cap", terminal, outcome, env.global_tick)
                 measures = measure_episode(level, env, (ending,))
                 assert measures is not None
                 last_measures = tuple((row.name, row.value) for row in measures.readings)

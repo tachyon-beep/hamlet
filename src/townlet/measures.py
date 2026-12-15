@@ -5,14 +5,14 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import torch
 
-from townlet.config.measures_config import FinalVariable, MeasureConfig, TerminalRate
+from townlet.config.measures_config import EpisodeLength, FinalVariable, MeasureConfig, TerminalRate
 from townlet.config.terminals_config import TerminalOutcome
 from townlet.identity import identity
-from townlet.training.episode import CompletionReason, completion_success
+from townlet.training.episode import CompletionReason, LaneOutcome, completion_success
 
 if TYPE_CHECKING:
     from townlet.environment.vectorized_env import VectorizedHamletEnv
@@ -25,6 +25,7 @@ class WorldEnding:
     reason: CompletionReason
     terminal_id: str | None
     terminal_outcome: TerminalOutcome | None
+    live_transitions: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +87,63 @@ def checked_measures(level: CompiledUniverse.LevelMetadata) -> tuple[str, dict[s
     return digest, declarations
 
 
+def _variable(env: VectorizedHamletEnv, name: str, source: FinalVariable) -> torch.Tensor:
+    tensor = env.vfs_registry.get(source.variable, reader="engine")
+    if tensor.shape != (len(env.world_ids),) or tensor.dtype != torch.float32:
+        raise ValueError(f"Measure '{name}' requires one float32 scalar per world from '{source.variable}'")
+    return tensor.detach()
+
+
+def _sample(declaration: MeasureConfig, end: WorldEnding, variable: float | None) -> float | None:
+    """One scoring rule for the lane at close and the published batch."""
+    if completion_success(end.reason, end.terminal_id, end.terminal_outcome) is None:
+        return None
+    source = declaration.source
+    if isinstance(source, FinalVariable):
+        assert variable is not None
+        return variable
+    if isinstance(source, EpisodeLength):
+        return float(end.live_transitions)
+    if isinstance(source, TerminalRate):
+        return float(end.terminal_id == source.terminal)
+    return float(end.terminal_outcome == source.outcome)
+
+
+def lane_progress(
+    level: CompiledUniverse.LevelMetadata, env: VectorizedHamletEnv, index: int, end: WorldEnding
+) -> tuple[str | None, Literal["higher", "lower"] | None, float | None]:
+    """Pin the selected measure alongside the owned terminal and reward readings."""
+    name = level.settings.progress_measure
+    if name is None:
+        return None, None, None
+    declaration = level.progress_declaration
+    assert declaration is not None
+    source = declaration.source
+    value = None
+    if isinstance(source, FinalVariable) and completion_success(end.reason, end.terminal_id, end.terminal_outcome) is not None:
+        value = env.vfs_registry.read_world_scalar(source.variable, world=index, reader="engine")
+    return name, declaration.better, _sample(declaration, end, value)
+
+
+def validate_progress(level: CompiledUniverse.LevelMetadata, batch: EpisodeMeasures | None, events: tuple[LaneOutcome, ...]) -> None:
+    """A stale lane reading must not train the schedule or be published under another score."""
+    name = level.settings.progress_measure
+    if name is None:
+        if any(event.progress_measure is not None for event in events):
+            raise ValueError("Lane progress disagrees with the unmeasured episode")
+        return
+    if batch is None:
+        raise ValueError(f"Missing progress reading for {name!r}")
+    row = next((reading for reading in batch.readings if reading.name == name), None)
+    if row is None:
+        raise ValueError(f"Missing progress reading for {name!r}")
+    direction = row.declaration.better
+    for index, event in enumerate(events):
+        expected = row.by_lane[index]
+        if (event.progress_measure, event.progress_better, event.progress_value) != (name, direction, expected):
+            raise ValueError(f"Lane progress disagrees with the measured episode for {event.world_id!r}")
+
+
 def measure_episode(
     level: CompiledUniverse.LevelMetadata, env: VectorizedHamletEnv, outcomes: Iterable[WorldEnding]
 ) -> EpisodeMeasures | None:
@@ -101,23 +159,16 @@ def measure_episode(
     endings = tuple(outcomes)
     if tuple(end.world_id for end in endings) != env.world_ids:
         raise ValueError("Measure outcomes must match the environment's world order")
-    counted = tuple(completion_success(end.reason, end.terminal_id, end.terminal_outcome) is not None for end in endings)
     variables: dict[str, list[float]] = {}
     readings = []
     for name, declaration in declarations.items():
         source = declaration.source
+        values = None
         if isinstance(source, FinalVariable):
             if source.variable not in variables:
-                tensor = env.vfs_registry.get(source.variable, reader="engine")
-                if tensor.shape != (len(endings),) or tensor.dtype != torch.float32:
-                    raise ValueError(f"Measure '{name}' requires one float32 scalar per world from '{source.variable}'")
-                variables[source.variable] = tensor.detach().tolist()
+                variables[source.variable] = _variable(env, name, source).tolist()
             values = variables[source.variable]
-        elif isinstance(source, TerminalRate):
-            values = [float(end.terminal_id == source.terminal) for end in endings]
-        else:
-            values = [float(end.terminal_outcome == source.outcome) for end in endings]
-        by_lane = tuple(value if include else None for value, include in zip(values, counted, strict=True))
+        by_lane = tuple(_sample(declaration, end, values[i] if values is not None else None) for i, end in enumerate(endings))
         samples = [value for value in by_lane if value is not None]
         if not all(map(math.isfinite, samples)):
             raise ValueError(f"Measure '{name}' requires finite samples")

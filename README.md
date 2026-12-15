@@ -52,14 +52,14 @@ on this branch. The capability descriptions below also flag gaps.
 | Intent (ruling) | Current behavior |
 | --- | --- |
 | Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The compiler checks [evaluation worlds](docs/config-schemas/evaluation.md) against every level's training roster. The evaluator uses the same IDs for checkpoints and named baselines. |
-| Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Both still read survival time. Training and evaluation now [report declared measures](docs/config-schemas/measures.md). |
+| Curiosity annealing and curriculum progress use an authored score (q19) | A [level selects a measure](docs/config-schemas/measures.md#measure-progress) or explicit `null`. Adaptive RND requires a selection. |
+| Curiosity belongs to the learner (q59) | [`learner.intrinsic`](docs/config-schemas/learner.md#curiosity) declares the provider, scope, weights and any adaptive settings. |
 | A training run derives its roster from its world count (q58) | [Run identity](docs/config-schemas/run.md) assigns `w0` through `wN-1` in order. Inspect the compiled roster and check the saved run record. |
 | World aggregates filter the agents in each world (q27) | [Filtered reductions](docs/config-schemas/expressions.md) require `where:` and `empty:`. Today each world has one agent. Named groups come with multiple agents per world. |
 | `time_in_window` uses the level's `day_length` (q32) | The three-argument call requires an active clock. |
 | One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Built. Each level declares its own [settings](docs/config-schemas/declarations.md#level-settings), which gate resume. |
 | The compiler enforces no hidden defaults (q18) | A source lint (`scripts/no_defaults_lint.py`) with a whitelist; some item, action and rule fields still have defaults. |
 | Config that parses but never runs is refused or cut (q25) | Item `tags`, the `clamp` and `last_write_wins` write compositions (which store exactly as `overwrite` does) and a rule write's `effect` label still parse and change no behaviour. |
-| Curiosity is declared on the learner (q59) | Not built yet: curiosity is still the drive's `intrinsic` block. |
 | Several agents per world (step B, q1) | Not started: every world holds one agent. |
 
 **Learning check** (measured 2026-12-13 on CPU: three seeds per level, 500,000 world steps per
@@ -229,7 +229,8 @@ configs/default_curriculum/
   affordances.yaml  drive.yaml     learner.yaml       evaluation.yaml terminals.yaml
   presentation.yaml
   levels/<level>/
-    level.yaml        # time limit, enabled actions and affordances, vision, clock
+    level.yaml        # time limit, actions, affordances, vision, clock, progress measure
+    measures.yaml     # declared scores, including episode length in this pack
     run.yaml          # seed, world count, episode horizon, checkpoints, recording
     ...               # any family this level replaces (arena, rules, drive, terminals, ...)
 ```
@@ -332,12 +333,13 @@ variable ([variables](docs/config-schemas/variables.md)); its rates and cascades
 | Capability | Status | What it does |
 | --- | --- | --- |
 | Reward terms | Shipped | Ordered `extrinsic` and `shaping` lists of terms. Each term is a `when` gate and a `value` expression. A `kind: step` term pays on every transition no terminal ended; a `kind: terminal` term pays when its named terminal fires. |
-| Weighted curiosity | Shipped | The intrinsic term is the curiosity provider's novelty scaled by `base_weight` and a `weight` expression, which is where crisis suppression and other modifiers go. |
+| Weighted curiosity | Shipped | The [learner](docs/config-schemas/learner.md#curiosity) selects novelty and its runtime and base weights. A successor-state expression can suppress the bonus, for example when energy is low. |
 | Potential-based shaping | Shipped | A `kind: potential` shaping term declares Φ as a `value` expression and pays γ·Φ(s′) − Φ(s) on every live transition, and −Φ(s) on any terminal, lethal included, so over a terminated episode the discounted shaping sums to −Φ(s₀) whatever the policy did. γ is the level learner's `learner.algorithm.gamma`. A potential has no `when` and may not read draws or this tick's interactions. |
 
 The delivered reward is `extrinsic + intrinsic + shaping`, and each component is logged. Every
 term is type-checked at its authored line, and a non-finite reward fails the run naming the term.
-This is the demonstration pack's drive:
+The demonstration pack declares this drive. Its [learner](configs/default_curriculum/learner.yaml)
+sets the curiosity bonus separately.
 
 ```yaml
 drive:
@@ -349,15 +351,6 @@ drive:
     when: 'true'
     value: 'clamp(0.01 * (1.0 - distance_to_affordance("EAT") / 5.0), 0.0, 0.01)'
   - {id: completed_sleep, kind: step, when: 'completed("SLEEP")', value: '0.1'}
-  intrinsic:
-    strategy: adaptive_rnd
-    base_weight: 0.1
-    weight: 'where(energy >= 0.2, 1.0, 0.0)'       # no curiosity below 0.2 energy
-    scope: per_world
-    initial_weight: 1.0
-    rnd_config: {feature_dim: 128, learning_rate: 0.0001, predictor_batch_size: 256}
-    adaptive_config: {threshold: 100.0, decay_rate: 0.995, min_weight: 0.01,
-                      min_survival_fraction: 0.4, survival_window: 100}
 ```
 
 There is no menu of reward types. Multiplicative, weighted-sum, threshold and other classic
@@ -374,9 +367,10 @@ formulas are recipes written as terms; [drive](docs/config-schemas/drive.md) lis
 | Brain slots | Shipped | `brain.yaml` declares an encoder (`flat_mlp`, or `token_set` with `mean` or `attention` pooling), memory (`none` or `lstm`) and a head (`q` or `dueling_q`). The [Q head](docs/config-schemas/brain.md) requires `activation`, `layer_norm` and `dropout` for its hidden layers. |
 | Action filters and a decision trace | Intended | The brain is to be a fixed pipeline (perceive, remember, evaluate, filter, act) whose overrides and vetoes are declared filters. None are built. |
 | Learner | Shipped | `learner.yaml` declares DQN or Double DQN, the optimizer and schedule, the loss, uniform, prioritized or sequential replay, the update cadence and epsilon-greedy behaviour. DQN is the only algorithm family. |
-| Curiosity | Shipped | `rnd`, `adaptive_rnd`, `icm`, `count_based` or `none`, with one predictor shared by every world or one per world. Declared on the learner (q59) *(not built yet: it is declared in the drive's `intrinsic` block)*. |
-| [Declared measures](docs/config-schemas/measures.md) | Shipped | Record rates for a terminal or outcome and final values of scalar variables, independently of reward. |
-| Measuring progress in the learner | Intended | Curiosity annealing and the curriculum clock still use survival time (q19). |
+| Curiosity | Shipped | `learner.intrinsic` selects `rnd`, `adaptive_rnd`, `icm`, `count_based` or `none`. Active providers can be shared or private to each world. See [provider scales](docs/config-schemas/learner.md#provider-scaling). |
+| [Declared measures](docs/config-schemas/measures.md) | Shipped | Record terminal or outcome rates, final scalar values and live transition counts. |
+| Measuring progress | Shipped | `level.progress_measure` selects a measure or explicit `null`. The static clock and adaptive curiosity use the same individual world scores. Annealing requires a selection. |
+| [Learner reward transform](docs/config-schemas/learner.md#reward-transforms) | Shipped | Keep, clip or scale the immediate reward for DQN targets. Logs, evaluation and replay keep the delivered reward. |
 | Transfer between levels | Partial | Trained weights can be carried to another level, checked against the token type schema and the encoder. Learned slot identity carries by declaration key and traits by name (`src/townlet/training/transfer.py:348`). This is a Python API (`townlet.training.transfer`); no command or config drives it. |
 
 The token type schema is the transfer contract: every compilable shipped level, across 2-D and
@@ -406,7 +400,6 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 | --- | --- |
 | Several agents per world, and communication | Not declarable; a batch is N independent single-agent worlds. |
 | Brain action filters and decision trace | No filter or trace exists; a brain is a network and a learner. |
-| Learner reward transform | Not built: clipping or running reward-scale normalisation, declared on the learner and applied where training targets are built, so the logged reward stays the authored one. The old drive `composition` block did a fixed form of this in the wrong place and is gone. |
 | Model export | No export path. |
 | Mixed discrete/continuous substrates, authored position writes, declared observation gates | Proposals without a design. Mixed axes are refused until a reference experiment needs one (q63); rules read location but do not write it (q31). |
 | Variables created at run time | Every variable is fixed at compile time. Ruling q6 fixes instance capacity at compile, which withdraws this promise. |
