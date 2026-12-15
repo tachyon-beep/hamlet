@@ -140,6 +140,15 @@ Validate each converted pack, recompile it and start a new training run.
   evaluated at spawn and renewal. The result must be a positive integer tick count.
   The [reference](docs/config-schemas/effects.md) covers capacity for all four scopes.
 
+#### Learning study
+
+- The [held-out study](docs/experiments/learning-0.2.1.md) compares checkpoint,
+  uniform legal and WAIT policies across three training seeds. It also changes
+  the reward settings in a fixed L0_0 world to test low-energy behavior.
+- The harness verifies training clocks, final checkpoints and per-world samples
+  before combining results. [The protocol](scripts/learning_check/PROTOCOL.md)
+  explains the training budgets, paired decision rules and recovery checks.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

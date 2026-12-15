@@ -62,23 +62,40 @@ on this branch. The capability descriptions below also flag gaps.
 | Config that parses but never runs is refused or cut (q25) | The loader rejects item tags, redundant write modes and separate rule effect labels. Write bounds and diagnostic labels remain. Use `check` for token advisories. |
 | Several agents per world (step B, q1) | Not started: every world holds one agent. |
 
-**Learning check** (measured 2026-12-13 on CPU: three seeds per level, 500,000 world steps per
-run, each trained policy evaluated over 10 episodes × 8 worlds against a uniform-random and a
-wait-only policy):
+### Held-out learning check
 
-| Level | Trained | Random | Wait only | Verdict |
-| --- | --- | --- | --- | --- |
-| `L0_0_minimal` | return 972–984, survives all 1,000 steps | 25–29 | 49.5 | beats both |
-| `L0_5_dual_resource` | return 64.3–65.0, survives about 98 steps | 26 | 65.0 (99 steps) | ties waiting |
-| `L1_full_observability` | return 64.1–64.4, survives about 98 steps | 25–26 | 65.0 (99 steps) | ties waiting |
+On 16 December 2026 we trained each arm on eight worlds with seeds 42, 43 and 44.
+Each run used 499,993 to 500,000 live transitions. We evaluated the final checkpoint
+and two declared baselines for ten episodes apiece on each of `eval0` and `eval1`
+with evaluation seed 1042. The primary measure is **mean episode length** in live
+transitions. Higher is better. Each entry averages three training seeds.
 
-On `L0_5_dual_resource` and `L1_full_observability` the trained policy chooses WAIT for 98–99% of
-its actions. Within this budget no agent learned to use the affordances to outlive a policy that
-only waits. Whether more training, a different reward or a different learner gets past that is
-unmeasured. The "Low Energy Delirium" contrast between `L0_0_minimal` and `L0_5_dual_resource`
-is untested (see [Unmeasured](#unmeasured)). These results predate held-out evaluation and
-declared measures. The check measured extrinsic return on each run's training roster.
-See the [harness](scripts/learning_check/) and its [protocol](scripts/learning_check/PROTOCOL.md).
+| Level | Trained | Uniform legal | Always WAIT | Trained minus WAIT | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `L0_0_minimal` | 1,000.00 | 48.45 | 101.00 | +899.00 | Reached the cap every time |
+| `L0_5_dual_resource` | 100.18 | 39.90 | 99.00 | +1.18 | Small gain on the primary measure |
+| `L1_full_observability` | 96.85 | 36.00 | 99.00 | −2.15 | Below WAIT |
+
+L0_5 cleared the [predeclared check](scripts/learning_check/PROTOCOL.md) for length.
+Its extrinsic return of 65.95 versus WAIT's 64.99 fell short of that check for return.
+The policies on L0_5 and L1 chose WAIT on 96.1% and 98.7% of live decisions respectively.
+Every trained episode on those levels ended at the energy threshold.
+
+The [follow-up checks](docs/experiments/learning-0.2.1.md#follow-up-checks) show why the
+L0_5 gain needs care. Each seed beat WAIT in the same one of 20 cases, tied six times
+and lost 13 times. With evaluation exploration turned off, every L0_5 and L1 checkpoint
+chose WAIT throughout. L0_0 reached the cap on familiar layouts. Its held-out world IDs
+used 18 distinct layouts, all of which occurred in training.
+
+**Low Energy Delirium.** We held the L0_0 world fixed and changed three reward settings
+together. Both trained arms reached the 1,000-step cap throughout. Neither encountered
+energy below 0.2 before choosing an action in 60,000 live decisions per arm. The predicted
+response to low energy remains untested.
+
+See the [study report](docs/experiments/learning-0.2.1.md) and
+[per-seed results](docs/experiments/learning-0.2.1.json). The earlier check used
+the training roster and extrinsic return. It cannot isolate the effect of changing
+the evaluation worlds.
 
 The [concept index](docs/concepts-index.md) maps each mechanic that once had its own name to how it is written now.
 
@@ -419,7 +436,7 @@ These are designed, or part of the [vision](docs/vision.md), and are not in the 
 
 | Claim | State |
 | --- | --- |
-| The "Low Energy Delirium" contrast | `L0_0_minimal` pays energy × health with unsuppressed curiosity; `L0_5_dual_resource` uses an additive reward and suppresses curiosity in an energy crisis. The reward mechanism is tested. In the learning check, trained agents in both arms kept energy above 0.2 for the whole evaluation, so the predicted difference had no room to appear: the contrast is untested, not refuted. Training stopped at the step budget with exploration still at about 0.5. |
+| Behavior in an energy crisis | The [Delirium test](docs/experiments/learning-0.2.1.md#delirium-in-the-l0_0-world) had no trained decisions below 0.2 energy in either L0_0 arm. An experiment with actual low-energy choices would be needed to test the prediction. |
 | Economic balance of WORK | WORK pays a fixed amount of money per interaction. Whether that sustains an agent is unmeasured. |
 | Token networks match the earlier baseline | Unmeasured. The [vision](docs/vision.md) records a single-seed regression gate from September 2026 that does not discriminate: a policy that only waits survives as long as the baseline. It has not been re-run since its brain templates changed, and it is not a convergence study. |
 | How often an idea can be authored without Python | The [mechanics catalogue](configs/reference/README.md) exercises eight examples with fixed sequences of declared operations. It does not estimate a success rate for other ideas. |
