@@ -21,6 +21,7 @@ import torch
 
 from townlet.config.world_roster import canonical_hash, world_execution_identity
 from townlet.demo.run_identity import read_training_run
+from townlet.identity import identity, resolve_values
 from townlet.training.checkpoint_utils import (
     TokenRosterReport,
     _demo_checkpoint_lock,
@@ -49,6 +50,23 @@ class HeadMeaning:
     action: str
     action_identity: str
     reward_identity: str
+
+
+def _head_meanings(universe: CompiledUniverse, level_name: str, reward: str) -> tuple[HeadMeaning, ...]:
+    """Bind each runtime slot to its own checked legality, commands and writes."""
+    level = universe.get_level(level_name)
+    custom = resolve_values(
+        {f"actions:{action.name}:": action for action in universe.actions.actions.custom_actions},
+        operands={key: expr for key, expr in level.level_expressions.items() if key.startswith("actions:")},
+    )
+    heads = []
+    for action in level.runtime_action_space.actions:
+        if action.source == "custom":
+            action_identity = identity((action, custom[f"actions:{action.name}:"]))
+        else:
+            action_identity = identity(action)
+        heads.append(HeadMeaning(action.id, action.name, action_identity, reward))
+    return tuple(heads)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,12 +107,7 @@ class TransferIdentity:
                 "reward_transform": level["learner"]["reward_transform"],
             }
         )
-        heads = tuple(
-            HeadMeaning(
-                action["id"], action["name"], canonical_hash({k: v for k, v in action.items() if k not in ("description", "icon")}), reward
-            )
-            for action in level["runtime_action_space"]["actions"]
-        )
+        heads = _head_meanings(universe, name, reward)
         spec = level["token_spec"]
         token_spec = universe.get_level(name).token_spec
         metadata: dict[str, Any] = {}

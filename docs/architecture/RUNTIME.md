@@ -491,8 +491,10 @@ term's sum and fire rate), Curiosity and policy entropy (`population/vectorized.
 
 **Metrics database.** In the run's SQLite database (`demo/database.py`), the `episodes` table
 records slot zero's completion reason, terminal ID and outcome alongside the batch totals.
-The owned batch in `system_state` records each lane. The database also holds the checkpoint
-frontier used by resume.
+The owned batch in `system_state` records each lane. Export validates the
+completion reason in both records, including lanes beyond slot zero. Resume
+uses the checkpoint frontier in this database and checks only the rows it
+will keep.
 
 **Recording.** Set `run.envelope.recording` to null to turn recording off.
 A [recording block](../config-schemas/run.md#checkpoints-and-recordings) records one lane on episodes

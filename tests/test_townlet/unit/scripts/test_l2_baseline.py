@@ -7,6 +7,7 @@ runs).
 
 import csv
 import importlib.util
+import json
 import sqlite3
 from argparse import Namespace
 from contextlib import closing
@@ -184,17 +185,27 @@ class TestEpisodeAccountingCurves:
         assert [row["batch_episode_steps"] for row in rows] == [str(batch)] * 2
         assert [row["live_agent_transitions"] for row in rows] == [str(survival + batch)] * 2
 
-    def test_retired_ending_is_refused_on_export_and_committed_resume(self, baseline, tmp_path):
-        from townlet.demo.database import inspect_training_database, read_metrics_identity
+    @pytest.mark.parametrize("source", ["summary", "second_lane", "missing_reason", "invalid_receipt"])
+    def test_retired_ending_is_refused_on_export_and_committed_resume(self, baseline, tmp_path, source):
+        from townlet.demo.database import OWNED_BATCH_PREFIX, inspect_training_database, read_metrics_identity
         from townlet.demo.run_identity import read_training_run
 
         run_dir = tmp_path / "run"
         _write_accounting_run(run_dir, duplicate=False, wrong_survival=False, old_columns=False)
         db = run_dir / "demo.db"
         with closing(sqlite3.connect(db)) as connection:
-            connection.execute(
-                "UPDATE episodes SET completion_reason=?, terminal_id=NULL, terminal_outcome=NULL WHERE episode_id=1", ("checkpoint",)
-            )
+            if source == "summary":
+                connection.execute(
+                    "UPDATE episodes SET completion_reason=?, terminal_id=NULL, terminal_outcome=NULL WHERE episode_id=1", ("checkpoint",)
+                )
+            else:
+                lanes = [{"completion_reason": "authored_terminal"}, {"completion_reason": "checkpoint"}]
+                if source == "missing_reason":
+                    lanes[1].clear()
+                encoded = json.dumps({"batch_episode": 1, "lanes": lanes})
+                if source == "invalid_receipt":
+                    encoded = "{"
+                connection.execute("INSERT INTO system_state (key, value) VALUES (?, ?)", (f"{OWNED_BATCH_PREFIX}1", encoded))
             connection.commit()
         original = db.read_bytes()
         with pytest.raises(ValueError, match="completion reason"):

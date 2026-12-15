@@ -189,7 +189,10 @@ together and choose both policies explicitly.
 | `--state-policy` | `fresh_target` resets the receiving learner, including replay, optimizer and curiosity state. `retain_compatible` keeps the receiver's initial learner state. Neither imports the source's training history. |
 
 Both packs need compatible token-set brains, token schemas and action and reward
-meanings. Even `partial` refuses a mismatch before opening training outputs.
+meanings. For a custom action, transfer checks its legality expression, commands
+and writes along with the action slot. Changing what WAIT does can invalidate a
+transfer even if its name is unchanged. Editing its description preserves the
+match. Even `partial` refuses a mismatch before opening training outputs.
 Check the JSON `Transfer report` in the console or the receiver's `training.log`.
 It identifies the source publication, both levels, action heads, parameter and
 state decisions. In this example `parameters.dropped_types` includes `structure`.
