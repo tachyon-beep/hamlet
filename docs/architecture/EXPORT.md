@@ -28,7 +28,7 @@ exists for each and what the guide would need.
 | --- | --- | --- |
 | Observation as typed tokens with a fixed payload width per type | Built | `universe/dto/token_spec.py:667-687` (`TokenTypeSchema`), closed type roster |
 | Per-level token layout: `row_layout()`, `total_dims`, `census` | Built | `universe/dto/token_spec.py:861-915` |
-| Transfer identity across shipped levels | Built | In 0.2.1 `token_type_schema_hash` is `2621d4b6f2450466…` for every compilable level. Capped wall regions (q30) and item slots (q53a) moved it from `1bfd0b775e0034eb…` (UAC §9). |
+| Transfer identity across shipped levels | Built | In 0.2.1 `token_type_schema_hash` is `5381c6505095d490…` for every compilable level. Capped wall regions (q30) and item slots (q53a) moved it from `1bfd0b775e0034eb…` (UAC §9). |
 | Token identity per level: twin rule and run-record stamps (`history_only`, `sums_only`) | Built (#121) | 00f971ec: `universe/compilers/observation.py:240-292`; stamps recorded in run records and recomputed on load |
 | Learned identity keyed by declaration; traits as shared learned vectors | Built (#121) | 00f971ec: `identity_table_keys` (`universe/dto/token_spec.py:1989-1993`), `agent/networks.py:134-169`; transfer carries table rows by identity key and trait vectors by name (`training/transfer.py:348-356`) |
 | Action vocabulary with a fixed ordering contract (movement, INTERACT, custom, item actions) | Built | STRATA.md §6 |

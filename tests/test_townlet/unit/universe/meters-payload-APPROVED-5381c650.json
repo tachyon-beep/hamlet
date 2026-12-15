@@ -1,9 +1,9 @@
 {
- "token_type_schema_hash": "2621d4b6f2450466195118b2cb1ff654d1969301005f1bb09ca98523fc6bd024",
+ "token_type_schema_hash": "5381c6505095d4909b9342baccfc2b6a1d3dae8bf13da056f154884e3e7daa68",
  "before_hash": "1bfd0b775e0034eb1d8ba2b1442118f7fff52d6b53fe5d4e05b33440eb967709",
  "hash_method": "townlet.universe.token_hashes._hash_payload(payload)",
  "payload": {
-  "encoding_version": "token-2.0",
+  "encoding_version": "token-2.1",
   "types": [
    {
     "type_name": "self",

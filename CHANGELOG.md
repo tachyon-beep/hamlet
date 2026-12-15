@@ -28,8 +28,8 @@ Pre-release, version 0.2.0.
   reports the position, extent and count of visible cells only.
 - **Breaking in 0.2.1.** The `item` token gains `item_slot` for joining the item's exposed
   `variable_element` rows, including on the ground. The holder's inventory slot stays in
-  `owner_slot`. Together the region and item changes move `token_type_schema_hash` from
-  `1bfd0b775e0034eb…` to `2621d4b6f2450466…`. Recompile packs and start fresh checkpoints.
+  `owner_slot`. The new encoding `token-2.1` moves `token_type_schema_hash` from
+  `1bfd0b775e0034eb…` to `5381c6505095d490…`. Recompile packs and start fresh checkpoints.
 - A pack compiles to one artifact that serves every level; there is no primary level. The cache is
   `.compiled/universe-<provenance>.msgpack`, one per pack. `compile`, `validate` and `inspect` print
   one row per level, `inspect --level` shows one level, and every consumer (environment, checkpoint,

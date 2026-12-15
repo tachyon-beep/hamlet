@@ -602,7 +602,7 @@ removed by #121 (12 Dec); the note in each says what replaced it.
 gone; the affordance token carries only its interaction type, duration and position
 (`universe/dto/token_spec.py:337-352`); `token_type_schema_hash` moved from `de093a6e9f59924e` to
 `1bfd0b775e0034eb`, equal on every compilable level. Token identity v3 landed in the same lane
-(the ruling box below). In 0.2.1 the transfer hash moves to `2621d4b6f2450466` for two changes.
+(the ruling box below). In 0.2.1 the transfer hash moves to `5381c6505095d490` for two changes.
 
 - Each connected region has one `structure` slot. The compiler enforces
   `arena.max_structure_regions` (q30, [STRATA §7.4](STRATA.md#74-walls-and-the-structure-token)).

@@ -148,7 +148,8 @@ TOKEN_TYPE_FILLER_KIND: Final[Mapping[str, FillerKind]] = {
     "structure": "static",
 }
 
-ENCODING_VERSION: Final[str] = "token-2.0"
+# 2.1 gives each wall region visible geometry and each item its own join key.
+ENCODING_VERSION: Final[str] = "token-2.1"
 TOKEN_TRANSPORT_VERSION: Final[str] = "compact-1"
 
 # --------------------------------------------------------------------------- vocabularies (read, not written)

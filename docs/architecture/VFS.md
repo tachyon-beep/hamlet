@@ -537,7 +537,7 @@ meter publishes as `variable_element` rows), the `structure` token is added, ope
 position only, with no `open_hour_*` lanes and no command summary
 (`universe/dto/token_spec.py:122, 348-353`). `token_type_schema_hash` moved once
 (`de093a6e9f59924e` to `1bfd0b775e0034eb`, unchanged by #122-#125). In 0.2.1 the transfer
-hash moves to `2621d4b6f2450466` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
+hash moves to `5381c6505095d490` for region tokens (q30, [STRATA](STRATA.md) §7.4) and
 the item slot field (§9.2, q53a).
 
 > **John's rulings (12 Dec 2026):** the identity work in this lane now includes slot identity

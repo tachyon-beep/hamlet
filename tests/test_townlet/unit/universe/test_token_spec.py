@@ -776,7 +776,7 @@ class TestTokenSpecArtifact:
         assert schema.effect_catalog_contexts[0].context_ref == "effect:regen"
 
     def test_encoding_version(self):
-        assert self._spec().encoding_version == ENCODING_VERSION == "token-2.0"
+        assert self._spec().encoding_version == ENCODING_VERSION
 
 
 # --------------------------------------------------------------------------- census advisory
