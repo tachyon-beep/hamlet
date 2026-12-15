@@ -18,8 +18,8 @@ from townlet.config.level_config import LevelConfig
 from townlet.config.run_config import RunConfig
 from townlet.config.stratum_config import StratumConfig
 
-# Version of the authored declaration contract.
-CONFIG_SCHEMA_VERSION = "3.0.0"
+# The 0.2.1 schema changes share one authored declaration contract.
+CONFIG_SCHEMA_VERSION = "4.0.0"
 
 __all__ = [
     "CONFIG_SCHEMA_VERSION",

@@ -321,7 +321,9 @@ The four vision and clock fields are defines (q62). They describe the world the 
 experiences. The compiler hashes the authored declaration as `level_hash`, which gates resume.
 The compiled level exposes the resolved values as `level.settings`.
 
-To migrate an older pack, move each `curriculum:` mapping to `level:` in that level's
+The [0.2.1 migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+applies the level, Q head and grid changes together on a copy of the pack.
+For a manual conversion, move each `curriculum:` mapping to `level:` in that level's
 `level.yaml`. Copy a pack default into each level that inherited it, keeping any complete local
 replacement. Remove the old declaration. Change `enabled_actions: null` to
 `enabled_actions: {custom: []}`. Neither the former wrapper nor the null spelling is accepted.

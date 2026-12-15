@@ -23,8 +23,10 @@ built. It is written through the same door as any other pack.
 
 ## Project status
 
-Townlet is **pre-release alpha** (version 0.2.0). There is no backwards-compatibility contract:
-removed configuration keys and old artifact versions fail loudly rather than being migrated.
+Townlet is **pre-release alpha**. The package version is still 0.2.0. This branch is
+integrating the 0.2.1 configuration changes. The compiler and checkpoint loader reject
+old formats. Use the [migration tool](scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+to convert a copy of an older pack. Validate and recompile it, then start a fresh training run.
 
 Every capability below carries one of four statuses:
 
@@ -45,11 +47,10 @@ brain and model export are not built.
 
 The design decisions are recorded in
 [OPEN_QUESTIONS](docs/architecture/OPEN_QUESTIONS.md) (each ruling by number, q1 to q66) and
-[CHANGES](docs/architecture/CHANGES.md). This README describes what Townlet is meant to do; where
-the code at main 00f971ec (13 Dec 2026) falls short of a ruling, the gap is listed here and
-marked *(not built yet: ...)* where the capability is described below.
+[CHANGES](docs/architecture/CHANGES.md). The table compares those decisions with the code
+on this branch. The capability descriptions below also flag gaps.
 
-| Intent (ruling) | Actual at main 00f971ec |
+| Intent (ruling) | Current behavior |
 | --- | --- |
 | Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The evaluator uses the checkpoint's training roster. Held-out evaluation remains open in 0.2.1. |
 | Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Not built yet: both read survival time; there is no measures family. |
@@ -105,8 +106,8 @@ uv run python -m townlet.universe compile configs/default_curriculum
 uv run python -m townlet.universe inspect configs/default_curriculum
 
 # Step sampled worlds and report actions that are never legal, actions with identical
-# outcomes, terminals that never fire, states with no legal action, and rules, variables
-# and requires that never did anything
+# outcomes, terminals that never fire, possible float32 rounding near a terminal threshold,
+# states with no legal action, and rules, variables and requires that never did anything
 uv run python -m townlet.universe check configs/default_curriculum \
     --level L0_5_dual_resource --ticks 20 --seed 0
 ```
