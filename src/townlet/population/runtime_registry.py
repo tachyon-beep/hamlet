@@ -6,13 +6,14 @@ import json
 import math
 import time
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from typing import Any, Literal, get_args
 
 import torch
 
 from townlet.config.terminals_config import TerminalOutcome
 from townlet.environment.reward_ledger import require_composition
+from townlet.measures import EpisodeMeasures
 from townlet.training.clock_ledger import ClockLedger
 from townlet.training.episode import CompletionReason, require_terminal_ending
 
@@ -78,6 +79,7 @@ class OwnedSinkBatch:
     batch_episode: int
     clocks: ClockLedger
     lanes: tuple[OwnedSinkLane, ...]
+    measurements: EpisodeMeasures | None
     curiosity: dict[str, str | int]
     committed_checkpoint_sequence: int | None
     loaded_model_run_id: str | None
@@ -129,10 +131,20 @@ class OwnedSinkBatch:
             self.clocks.completed_batch_episodes and (not self.lanes or any(not lane.native_completion for lane in self.lanes))
         ):
             raise ValueError("Committed batch count disagrees with native lane completions")
+        if self.measurements is not None and (
+            not self.clocks.completed_batch_episodes or self.measurements.world_ids != tuple(lane.world_id for lane in self.lanes)
+        ):
+            raise ValueError("Measurements require the committed batch's ordered worlds")
 
     def to_payload(self) -> dict[str, Any]:
-        payload = asdict(self)
+        payload = {field.name: getattr(self, field.name) for field in fields(self) if field.name != "measurements"}
+        payload["clocks"] = asdict(self.clocks)
+        payload["curiosity"] = dict(self.curiosity)
         payload["lanes"] = [asdict(lane) for lane in self.lanes]
+        if self.measurements is not None:
+            payload.update(self.measurements.metadata())
+            payload["measures"] = self.measurements.aggregates()
+            self.measurements.attach_worlds(payload["lanes"])
         payload["native_completions"] = sum(lane.native_completion for lane in self.lanes)
         payload["intrinsic_scale_summary"] = self.intrinsic_scale_summary()
         return payload

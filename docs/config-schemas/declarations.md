@@ -18,6 +18,10 @@ are pairwise indistinguishable wherever they were legal together. An indistingui
 makes the command exit 1. Actions not seen legal and declared terminals not seen firing
 are reported as “not observed” for that sample and do not affect the exit code.
 
+For [declared measures](measures.md), `check` validates each source against the level.
+It reports the last completed episode on the seeded path. A short sample with no complete
+episode reports validation only. Branches taken to compare actions never add samples.
+
 The other reports are advisory too. From every sampled step, branches included, `check` reports:
 
 - a scalar near a [terminal threshold susceptible to float32 rounding](terminals.md#reads-and-timing),
@@ -93,6 +97,7 @@ declarations, not required filenames.
 | [`terminals`](terminals.md) | Level or pack | No | Singleton | Resume |
 | `learner` | Level or pack | Yes | Singleton | Resume |
 | `run` | Level | Yes | Singleton | Resume (identity only) |
+| [`measures`](measures.md) | Level or pack | No | Singleton | Recorded in training and evaluation, independent of resume |
 | `evaluation` | Level or pack | Yes | Singleton | Recorded for evaluation, not resume |
 | `items_appearance` | Level or pack | No | Singleton | Resume |
 

@@ -41,6 +41,7 @@ from townlet.environment.reward_ledger import NonFiniteRewardError, derive_compo
 from townlet.environment.vectorized_env import VectorizedHamletEnv, WorldBoundaryAuthority, WorldReceiptIssuer
 from townlet.exploration.curiosity_checkpoint import require_device_profile
 from townlet.exploration.world_curiosity_state import WorldCuriosityDescriptor
+from townlet.measures import WorldEnding, measure_episode
 from townlet.population.runtime_registry import OwnedSinkBatch, OwnedSinkLane, TrainingStatus
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.recording.data_structures import EpisodeMetadata, RecordedPosition
@@ -722,6 +723,13 @@ class DemoRunner:
                 raise ValueError("Changed episode completion retry")
         else:
             population.validate_episode_outcomes(events)
+            # Snapshot final rows once, while every world's outcome and the VFS still refer to this episode.
+            # A retry reuses this reading. Only a committed batch publishes it.
+            endings = (
+                WorldEnding(event.world_id, event.outcome.reason, event.outcome.terminal, event.outcome.terminal_outcome)
+                for event in events
+            )
+            measurements = measure_episode(self.level, env, endings)
             curriculum_prepared = curriculum.prepare_episode_outcomes(events)
             with env.episode_close_preflight(), runtime.completion_preflight():
                 bank_prepared = runtime.prepare_completion(
@@ -745,6 +753,7 @@ class DemoRunner:
                     "accepted": accepted,
                     "owners": owners,
                     "events": events,
+                    "measurements": measurements,
                     "before_count": population.clock_ledger.completed_batch_episodes,
                     "before_epsilon": runtime.epsilon,
                     "after_epsilon": max(behaviour.end, runtime.epsilon * behaviour.decay),
@@ -1171,6 +1180,8 @@ class DemoRunner:
             if native_completion != (event is not None):
                 raise ValueError("Native outcome custody disagrees with the confirmed episode prefix")
             if event is not None:
+                if (event.outcome.terminal, event.outcome.terminal_outcome) != (ending.terminal, ending.terminal_outcome):
+                    raise ValueError("Native terminal disagrees with the confirmed episode prefix")
                 if (event.batch_episode, event.world_id, event.world_episode_seq, event.outcome.reason, event.outcome.survival_time) != (
                     self.current_episode,
                     world_id,
@@ -1213,8 +1224,14 @@ class DemoRunner:
         td_error: float | None = None
         if prefix.td_observation is not None:
             td_update, td_error = prefix.td_observation
+        measurements = None
+        if deltas.completed_batch_episodes:
+            if self.boundary_work["batch_episode"] != self.current_episode:
+                raise ValueError("Measurement snapshot belongs to a different batch episode")
+            measurements = self.boundary_work["measurements"]
         batch = OwnedSinkBatch(
             batch_episode=self.current_episode,
+            measurements=measurements,
             clocks=deltas,
             lanes=tuple(lanes),
             curiosity={**self.curiosity_bank.policy.ownership_telemetry(), **self.curiosity_bank.state_lineage()},
@@ -1982,8 +1999,10 @@ class DemoRunner:
                         ),
                     )
                     raise
+                # Keep the acknowledged commit even if the final telemetry observer fails.
+                prefix = replace(prefix, clocks=self.population.clock_ledger)
                 self.population.finish_episode_telemetry()
-                prefix = replace(prefix, clocks=self.population.clock_ledger, telemetry=self.population.episode_telemetry)
+                prefix = replace(prefix, telemetry=self.population.episode_telemetry)
                 stages, epsilon_value = initial_stages, entry_epsilon
                 display = stages, epsilon_value
                 owned_attempted = True

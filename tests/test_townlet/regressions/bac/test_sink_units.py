@@ -48,6 +48,7 @@ def _owned_batch(batch_episode, endings, clocks):
         batch_episode=batch_episode,
         clocks=clocks,
         lanes=lanes,
+        measurements=None,
         curiosity=SHARED_CURIOSITY,
         committed_checkpoint_sequence=4,
         loaded_model_run_id="source-run",

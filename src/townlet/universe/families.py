@@ -22,6 +22,7 @@ from townlet.config.experiment_config import ExperimentConfig
 from townlet.config.items_config import ItemsAppearanceConfig, ItemsCatalogConfig
 from townlet.config.learner_config import LearnerConfig
 from townlet.config.level_config import AuthoredLevelConfig
+from townlet.config.measures_config import MeasuresConfig
 from townlet.config.presentation_config import PresentationConfig
 from townlet.config.rules_config import RulesConfig
 from townlet.config.run_config import RunConfig
@@ -497,6 +498,17 @@ FAMILIES: tuple[Family[Any], ...] = (
         True,
         SINGLETON,
         Role.RECORDED,
+        stamp_checkpoint=False,
+        verify_on_export=True,
+    ),
+    Family(
+        "measures",
+        MeasuresConfig,
+        Scope.LEVEL_WITH_PACK_DEFAULT,
+        False,
+        SINGLETON,
+        Role.RECORDED,
+        dto_wrapper=True,
         stamp_checkpoint=False,
         verify_on_export=True,
     ),

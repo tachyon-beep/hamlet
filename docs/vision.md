@@ -151,7 +151,8 @@ the gate has not been re-run since its templates changed.
 - **Success read from declared measures.** Intrinsic-reward annealing and the curriculum's
   completion metric still judge an agent by how long it survives. Ruling q19: they read a
   measure the experiment declares, and annealing that names no measure is refused at compile
-  *(not built yet: there is no measures family)*.
+  *(pending for the learner, with [episode measures](config-schemas/measures.md) already
+  recorded during training and evaluation)*.
 - **Held-out evaluation.** Each experiment is to declare one held-out world set, disjoint from
   training, that scores every run in it (q56) *(not built yet: evaluation reuses the training
   roster)*.

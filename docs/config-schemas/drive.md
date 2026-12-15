@@ -115,9 +115,10 @@ or delivered reward raises `NonFiniteRewardError` naming the term and the world,
 Each term's own per-step contribution is also published, by term id. Training publishes each
 term's episode sum and fire rate to TensorBoard (`Drive/<ledger>/<id>`, `Drive/Fire_Rate/<id>`,
 see [TensorBoard](../manual/TENSORBOARD_INTEGRATION.md)). The evaluation report
-(`policy-evaluation-v8`) gives each world's `reward_terms`: every extrinsic and shaping term's
-sum, plus the weighted intrinsic term. Each ledger's terms sum to its reported component, to
-float32 rounding.
+(`policy-evaluation-v9`) includes each world's `reward_terms`, with the sum of each extrinsic
+and shaping term plus the weighted intrinsic term. Each ledger's terms sum to its reported
+component, to float32 rounding. [Declared measures](measures.md) score world outcomes
+separately and never contribute to the reward.
 
 ## 3. What a term may read
 
@@ -177,11 +178,10 @@ episodes have a survival variance below `threshold` and a mean survival above
 `min_survival_fraction × level.episode.time_limit`, the runtime scale is multiplied by
 `decay_rate`, never below `min_weight`.
 
-> **Rulings that change this section (12 Dec 2026), not built yet.** Annealing reads survival
-> time today (`src/townlet/exploration/adaptive_intrinsic.py:211`). Ruling q19: curiosity
-> annealing and the curriculum's completion clock read a measure the experiment declares, and
-> annealing that names no measure is refused at compile; there is no measures family yet.
-> Ruling q59: curiosity moves from the drive's `intrinsic` block to the learner.
+> **Planned changes (q19, q59).** Training and evaluation record [declared measures](measures.md).
+> Annealing and the curriculum's completion clock still read survival time. Both are due
+> to read a declared measure, with the compiler refusing annealing that names none.
+> Curiosity is due to move from the drive's `intrinsic` block to the learner.
 
 ## 5. Compile refusals
 

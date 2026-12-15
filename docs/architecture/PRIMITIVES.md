@@ -101,7 +101,7 @@ code is a compiler optimisation problem, unless the slowness changes what can be
 | Reward | drive terms: step, terminal, potential, intrinsic (UAC.md §4.8) | Built | Primitive |
 | Mind | brain slots, learner (BAC.md §2) | Built | Primitive |
 | Mind | bindings of brains to agents (AGENTS.md §4) | Target | Primitive |
-| Experiment | measures (EXPERIMENTS.md §3) | Target | Primitive |
+| Experiment | [Episode measures](../config-schemas/measures.md) (EXPERIMENTS.md §3) | Built in 0.2.1 | Primitive |
 | Experiment | evolution operators (EXPERIMENTS.md §6) | Target, not decided | Primitive (users can't write Python, so the box must hold them) |
 
 Value-add that sits in core today and, by the ruling in §1, belongs in the template layer:
