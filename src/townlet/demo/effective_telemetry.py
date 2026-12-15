@@ -11,7 +11,7 @@ from townlet.config.exploration_policy import ResolvedExplorationPolicy
 from townlet.universe.compiled import CompiledUniverse
 
 EFFECTIVE_TELEMETRY_SCHEMA_VERSION = 6  # level_name identifies the level, level records its resolved settings
-HPARAMS_SCHEMA_VERSION = 5  # 5: spawn_avoid_affordances only for a random spawn
+HPARAMS_SCHEMA_VERSION = 6  # level_hash replaces curriculum_hash among the resume-gated family keys
 TELEMETRY_CLOCK_UNITS = {
     "vector_ticks": "vector_steps",
     "eligible_transitions": "eligible_lane_transitions",
