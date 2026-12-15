@@ -22,7 +22,6 @@ import torch
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.dqn_learner import DQNLearner
@@ -315,7 +314,6 @@ def _run(
     audit = RunnerAudit(monkeypatch)
     with DemoRunner(
         config_dir=pack,
-        world_roster=WorldRosterDeclaration(("readiness-world",)),
         level_name=LEVEL,
         db_path=tmp_path / "demo.db",
         checkpoint_dir=tmp_path / "checkpoints",

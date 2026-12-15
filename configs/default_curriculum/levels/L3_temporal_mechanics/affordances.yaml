@@ -9,7 +9,7 @@ affordances:
   affordances:
   - name: EAT
     interaction_type: instant
-    available_when: "time_in_window(day_phase, 6, 22, 24)"
+    available_when: "time_in_window(day_phase, 6, 22)"
     requires: "energy >= 0.05 and money >= 5.0"
     interactions:
       on_start:
@@ -37,7 +37,7 @@ affordances:
       on_completion: []
   - name: WORK
     interaction_type: instant
-    available_when: "time_in_window(day_phase, 9, 17, 24)"
+    available_when: "time_in_window(day_phase, 9, 17)"
     requires: "energy >= 0.3 and mood >= 0.1"
     interactions:
       on_start:
@@ -200,7 +200,7 @@ affordances:
       on_completion: []
   - name: DOCTOR
     interaction_type: instant
-    available_when: "time_in_window(day_phase, 8, 18, 24)"
+    available_when: "time_in_window(day_phase, 8, 18)"
     requires: "energy >= 0.1 and money >= 20.0"
     interactions:
       on_start:

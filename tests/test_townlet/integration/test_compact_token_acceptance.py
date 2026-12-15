@@ -152,7 +152,6 @@ def _assert_outer_checkpoint_roundtrip(case: _SubstrateCase, tmp_path: Path) -> 
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
             level_name=case.level_name,
-            world_roster=WorldRosterDeclaration(("substrate-left", "substrate-right")),
         )
 
     with runner() as producer:

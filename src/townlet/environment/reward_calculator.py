@@ -65,6 +65,7 @@ class RewardCalculator:
             None,
             substrate=env.substrate,
             variable_bounds=env._variable_bounds_by_name,
+            day_length=env.vfs_registry.day_length,
             interactions=(
                 InteractionSlots(env._action_executor.completed_slot, env._action_executor.interacted_slot, env.affordance_slots, None)
                 if interactions

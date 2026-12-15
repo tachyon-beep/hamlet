@@ -2,6 +2,7 @@
 
 import copy
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -174,7 +175,7 @@ def uninterrupted(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempP
         _probe_duplicates(patch, record)
         _trace_third_episode(patch, record["trace"], request.param)
         pack = _private(root, request.param)
-        private_rig._run(pack, root / "uninterrupted", IDS, 3)
+        private_rig._run(pack, root / "uninterrupted", 3)
     record.update(pack=pack, directory=root / "uninterrupted", items=request.param)
     return record
 
@@ -210,7 +211,7 @@ def test_private_two_episode_and_tail_resume(uninterrupted: dict[str, Any], tmp_
     copy_episode_publication(original, resumed, 2)
     private_rig._mixed_survival(monkeypatch)
     _trace_third_episode(monkeypatch, trace, uninterrupted["items"])
-    private_rig._run(uninterrupted["pack"], resumed, IDS, 3)
+    private_rig._run(uninterrupted["pack"], resumed, 3)
     continued = _published(resumed, 3)
     for key in (*PUBLISHED, "completed_live_agent_steps"):
         equal(continued[key], third[key])
@@ -283,7 +284,7 @@ def test_malformed_world_state_refuses_without_partial_mutation(
         corrupt(last)
         _republish(published, broken)
         with pytest.raises(ValueError, match=reason):
-            private_rig._run(pack, receiver, IDS, 3)
+            private_rig._run(pack, receiver, 3)
         error, before, after = refusals[-1]
         equal(after, before)
         assert before["curiosity"]["bank"]["worlds"][0]["world_id"] == SHORT
@@ -297,12 +298,18 @@ def test_malformed_world_state_refuses_without_partial_mutation(
         config_dir=pack,
         db_path=receiver / "run.db",
         checkpoint_dir=receiver / "checkpoints",
-        world_roster=intruder,
         level_name="L0_0_minimal",
         max_episodes=3,
     )
-    with rejected, pytest.raises(ValueError, match="training run world roster differs"):
-        rejected.run()
+    manifest = run_identity_path(receiver / "run.db")
+    wrong_run = replace(read_training_run(receiver / "run.db"), world_roster=intruder)
+    manifest.write_bytes(wrong_run.encode())
+    try:
+        with rejected, pytest.raises(ValueError, match="training run world roster differs"):
+            rejected.run()
+        assert manifest.read_bytes() == wrong_run.encode()
+    finally:
+        manifest.write_bytes(identity)
     assert rejected.env is None and rejected.population is None
     with pytest.raises(ValueError, match="disagrees with the requested run or roster"):
         LiveInferenceServer(
@@ -320,7 +327,7 @@ def test_malformed_world_state_refuses_without_partial_mutation(
 
     # The corrected same-destination retry, republished through the same mechanics, continues the uninterrupted trace.
     _republish(published, valid)
-    private_rig._run(pack, receiver, IDS, 3)
+    private_rig._run(pack, receiver, 3)
     continued, expected = _published(receiver, 3), _published(original, 3)
     for key in (*PUBLISHED, "completed_live_agent_steps"):
         equal(continued[key], expected[key])

@@ -54,9 +54,9 @@ on this branch. The capability descriptions below also flag gaps.
 | --- | --- |
 | Evaluation scores a run on a held-out world set, declared once per experiment and disjoint from training (q56) | The evaluator uses the checkpoint's training roster. Held-out evaluation remains open in 0.2.1. |
 | Curiosity annealing and the curriculum's completion clock read a declared measure (q19) | Both still read survival time. Training and evaluation now [report declared measures](docs/config-schemas/measures.md). |
-| A training run may derive its roster `w0..wN-1`, shown by `inspect` and kept in the run (q58) | `scripts/run_demo.py` requires a separate `--world-roster` JSON file. This landed against the ruling and is to be replaced. |
-| World aggregates of agent values are general filtered reductions, `*_over(group, var, where:, empty:)` (q27) | `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`, unfiltered. Landed 13 Dec against the ruling; to be replaced. |
-| `time_in_window` takes its period from the clock's `day_length` (q32) | It takes an explicit `period` argument. To be replaced. |
+| A training run derives its roster from its world count (q58) | [Run identity](docs/config-schemas/run.md) assigns `w0` through `wN-1` in order. Inspect the compiled roster and check the saved run record. |
+| World aggregates filter the agents in each world (q27) | [Filtered reductions](docs/config-schemas/expressions.md) require `where:` and `empty:`. Today each world has one agent. Named groups come with multiple agents per world. |
+| `time_in_window` uses the level's `day_length` (q32) | The three-argument call requires an active clock. |
 | One `level.yaml` per level, with vision and clock facts as defines (q46, q62) | Built. Each level declares its own [settings](docs/config-schemas/declarations.md#level-settings), which gate resume. |
 | The compiler enforces no hidden defaults (q18) | A source lint (`scripts/no_defaults_lint.py`) with a whitelist; some item, action and rule fields still have defaults. |
 | Config that parses but never runs is refused or cut (q25) | Item `tags`, the `clamp` and `last_write_wins` write compositions (which store exactly as `overwrite` does) and a rule write's `effect` label still parse and change no behaviour. |
@@ -136,21 +136,15 @@ print([a.name for a in level.action_metadata.actions])  # the composed action sp
 
 ### Train
 
-A run trains several independent worlds in one batch. Name them in a world roster, one ID per
-world, as many as the level's `run.identity.worlds` (eight in every `default_curriculum`
-level):
+A run trains independent worlds in one batch. The level's `run.identity.worlds` fixes their
+number and order. With eight worlds the IDs are `w0` through `w7`. Inspect the compiled pack to
+see the [roster](docs/config-schemas/run.md), then launch training.
 
 ```bash
-cat > world-roster.json <<'EOF'
-{"schema": "world-roster-v1", "world_ids": ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"]}
-EOF
+uv run python -m townlet.universe inspect configs/default_curriculum --level L0_0_minimal
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
-    --world-roster world-roster.json --episodes 20 --inference-port 8766
+    --episodes 20 --inference-port 8766
 ```
-
-By ruling q58 a training run may derive its roster `w0..wN-1` from the world count, shown by
-`inspect` and kept in the run, so this file is only needed to name worlds yourself *(not built
-yet: `scripts/run_demo.py` requires `--world-roster` today; the file is to be dropped)*.
 
 `L0_0_minimal` is the smallest level: a 3×3 room with one bed, where only energy moves. Twenty
 episodes take about a minute on CPU and run several hundred optimizer updates. The run exits
@@ -158,8 +152,8 @@ when it reaches the episode count. Without `--episodes`, a run uses the level's 
 `run.identity.episodes` (10,000 for `L0_0_minimal`).
 
 Outputs go under `runs/<output_subdir>/<timestamp>/`: `checkpoints/` (each checkpoint with a
-SHA-256 sidecar), `metrics.db`, `tensorboard/`, `training.log` and a `config_snapshot/` of the
-pack. Ctrl+C stops gracefully and writes a checkpoint.
+SHA-256 sidecar), `metrics.db`, its roster record `metrics.db.run.json`, `tensorboard/`, `training.log` and
+a `config_snapshot/` of the pack. Ctrl+C stops gracefully and writes a checkpoint.
 
 ### Resume
 
@@ -168,7 +162,7 @@ point at the run and raise the total:
 
 ```bash
 uv run scripts/run_demo.py --config configs/default_curriculum --level L0_0_minimal \
-    --world-roster world-roster.json --episodes 40 --inference-port 8766 \
+    --episodes 40 --inference-port 8766 \
     --checkpoint-dir runs/L0_0_minimal/<timestamp>/checkpoints \
     --metrics-db runs/L0_0_minimal/<timestamp>/metrics.db
 ```

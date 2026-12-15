@@ -41,7 +41,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 
 pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="a cross-device read needs a CUDA device")
 
-ROSTER = WorldRosterDeclaration(tuple(f"xdev-{index}" for index in range(8)))
+ROSTER = WorldRosterDeclaration(tuple(f"w{index}" for index in range(8)))
 REFUSING = ("evaluate-source_snapshot", "serve-source_snapshot", "resume")
 POLICIES = ("reward_statistics_only", "read_only", "local_learning")
 VARIANTS = ("shared-adaptive_rnd", "per_world-icm")
@@ -53,7 +53,6 @@ def _runner(pack: Path, root: Path, episodes: int) -> DemoRunner:
         max_episodes=episodes,
         checkpoint_dir=root / "checkpoints",
         db_path=root / "training.db",
-        world_roster=ROSTER,
         level_name=LEVEL,
     )
 

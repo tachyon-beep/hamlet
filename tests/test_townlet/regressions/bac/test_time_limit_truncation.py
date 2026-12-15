@@ -19,7 +19,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.fixtures.replay_config import with_priority, with_sequences
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
@@ -108,7 +107,6 @@ def test_episode_cap_is_a_truncation_with_the_declared_reward(tmp_path: Path, mo
         config_dir=_pack(tmp_path, mode),
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=2,
     ) as runner:
@@ -182,7 +180,6 @@ def test_a_budget_spent_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tmp_path
         config_dir=_pack(tmp_path, "flat"),
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=2,
         max_environment_steps=len(WORLDS) * CAP,
@@ -219,7 +216,6 @@ def test_a_shutdown_requested_on_the_cap_tick_still_ends_the_lanes_at_the_cap(tm
         config_dir=_pack(tmp_path, "flat"),
         db_path=tmp_path / "run.db",
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=3,
     ) as runner:

@@ -1,17 +1,31 @@
 """Run identity and launch envelope. Only identity gates resume."""
 
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+
+from townlet.config.world_roster import WorldRosterDeclaration
+
+
+@lru_cache(maxsize=16)
+def _training_roster(worlds: int) -> WorldRosterDeclaration:
+    """Share immutable rosters by count, including across levels and identity copies."""
+    return WorldRosterDeclaration(tuple(f"w{lane}" for lane in range(worlds)))
 
 
 class RunIdentityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     seed: int = Field(ge=0)
-    worlds: int = Field(gt=0)
+    worlds: StrictInt = Field(gt=0)
     episodes: int = Field(gt=0)
+
+    @property
+    def world_roster(self) -> WorldRosterDeclaration:
+        """The compiled training lanes. Only the count is authored and hashed."""
+        return _training_roster(self.worlds)
 
 
 class RecordingPeriodicCriterionConfig(BaseModel):

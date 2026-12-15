@@ -25,7 +25,6 @@ import yaml
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.population.vectorized import VectorizedPopulation
@@ -104,7 +103,6 @@ def _run(
         config_dir=pack,
         db_path=root / "run.db",
         checkpoint_dir=root / "checkpoints",
-        world_roster=WorldRosterDeclaration(WORLDS),
         level_name=LEVEL,
         max_episodes=2,
     ) as runner:

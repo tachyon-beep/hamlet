@@ -28,6 +28,29 @@ class TestSplitConfigLoading:
         assert learner.algorithm.gamma == pytest.approx(0.99)
         assert learner.replay.capacity == 100_000
 
+    @pytest.mark.parametrize("key", ["world_roster", "world_ids"])
+    def test_run_declares_a_count_only(self, key):
+        data = run_dto(LEVEL).model_dump()
+        data["identity"][key] = ["custom-world"]
+        with pytest.raises(ValidationError, match=f"identity.{key}"):
+            RunConfig.model_validate(data)
+
+    @pytest.mark.parametrize("worlds", [True, 1.0, "2", 0, -1])
+    def test_roster_count_requires_a_positive_yaml_integer(self, worlds):
+        data = run_dto(LEVEL).model_dump()
+        data["identity"]["worlds"] = worlds
+        with pytest.raises(ValidationError, match=r"identity.worlds"):
+            RunConfig.model_validate(data)
+
+    def test_copied_identity_rebinds_its_roster_when_the_count_changes(self):
+        identity = run_dto(LEVEL).identity
+        original = identity.world_roster
+        assert len(original.world_ids) == 8
+        changed = identity.model_copy(update={"worlds": 3})
+        assert changed.world_roster.world_ids == ("w0", "w1", "w2")
+        assert changed.world_roster is changed.world_roster
+        assert identity.world_roster is original
+
     def test_seed_is_required(self):
         data = run_dto(LEVEL).model_dump()
         del data["identity"]["seed"]

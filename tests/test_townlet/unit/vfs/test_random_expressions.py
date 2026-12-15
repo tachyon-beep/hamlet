@@ -464,6 +464,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
+            day_length=None,
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),
@@ -474,6 +475,7 @@ def test_a_rule_program_refuses_to_sample_without_the_world_streams() -> None:
         VTCTransitionRuleProgram(program.rules, program.symbols).apply(
             literals=program.bind_literals(torch.device("cpu")),
             variable_bounds={},
+            day_length=None,
             vfs_state={"g": torch.zeros(2)},
             active_mask=torch.tensor([True, True]),
             device=torch.device("cpu"),

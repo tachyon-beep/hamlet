@@ -26,7 +26,7 @@ from townlet.exploration.world_curiosity_state import (
     derive_world_seed,
 )
 
-# A session binding rather than compiled policy: the world roster is chosen at launch.
+# Each viewer session selects its curiosity sources from the recorded training worlds.
 SOURCE_WORLD_IDS = "curiosity_source_world_ids"
 
 

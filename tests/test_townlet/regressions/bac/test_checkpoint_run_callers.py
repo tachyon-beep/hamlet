@@ -25,7 +25,6 @@ def train(pack, root, db, *, episodes):
         db_path=db,
         max_episodes=episodes,
         level_name="L0_0_minimal",
-        world_roster=WorldRosterDeclaration(IDS),
     ) as runner:
         capture = runner._capture_native_boundary
 
@@ -132,7 +131,6 @@ def test_selected_run_training_restart_publication_and_viewer(tmp_path, monkeypa
         db_path=selected_db,
         max_episodes=2,
         level_name="L0_0_minimal",
-        world_roster=selected_run.world_roster,
     ) as receiver:
         with pytest.raises(ValueError, match="native world execution identity"):
             receiver.run()

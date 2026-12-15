@@ -68,6 +68,8 @@ class ExecutionContext:
     substrate: SpatialSubstrate | None = field(kw_only=True)
     variable_bounds: VariableBounds | None = field(kw_only=True)
     interactions: InteractionSlots | None = field(kw_only=True)
+    #: Resolved day length in ticks. A context without a level clock cannot evaluate a window.
+    day_length: int | None = field(kw_only=True)
 
     def __post_init__(self) -> None:
         for symbol, value in self.reads.values():

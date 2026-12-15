@@ -191,7 +191,7 @@ class LiveInferenceServer:
         Args:
             checkpoint_dir: Directory containing training checkpoints
             level_name: Which level to run. Required.
-            world_roster: Authored identities for the selected run.
+            world_roster: World identities recorded for the selected run.
             port: WebSocket port
             step_delay: Delay between steps in seconds (0.2 = 5 steps/sec)
             total_episodes: Expected total episodes for training run (for progress gauge)

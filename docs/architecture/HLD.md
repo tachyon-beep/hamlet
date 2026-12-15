@@ -242,19 +242,16 @@ holder's inventory slot (q53a, [VFS §9.2](VFS.md)).
 > constant baselines. Step B follows them; step A follows step B. The first cut of step B ships a shared network only, with separate networks per agent
 > next (AGENTS.md §5).
 
-**Landed against a ruling (the ruling stands; the code is to be undone, ruled 13 Dec 2026).**
-*Not built yet* as ruled, at main 00f971ec:
+**0.2.1 integration.** Three changes supersede the interfaces on main at 00f971ec.
 
-- q27: general filtered reductions `*_over(group, var, where:, empty:)`. Main has unfiltered
-  `sum_agents`, `min_agents`, `max_agents`, `mean_agents`, `any_agents` and `all_agents`
-  (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123), to be replaced.
-- q32: `time_in_window` takes its period from `day_length`. Main takes it as a fourth argument,
-  `time_in_window(time, start, end, period)` (`world/expression/functions.py:2408-2420`).
-- q58: the training roster may be derived as `w0..wN-1`, shown by `inspect` and kept in the run.
-  Main requires a separate `--world-roster` JSON file (`scripts/run_demo.py:56-61`).
+- The [six reductions](../config-schemas/expressions.md) select agents in one world with
+  `where:` and require an explicit `empty:` result (q27). Under S1 the world has one agent.
+- `time_in_window(time, start, end)` reads the active level's `day_length` (q32).
+- The [training roster](../config-schemas/run.md) comes from the declared world count, appears
+  in `inspect` and is recorded in the run (q58).
 
 **Target, not built.** Several agents per world; several brains with scoping and pairings;
-filtered cross-agent reductions (`*_over`, q27); held-out evaluation world sets (q56; evaluation
+named groups for cross-agent reductions (q27); held-out evaluation world sets (q56; evaluation
 today takes the checkpoint's training roster, `demo/policy_evaluation.py:109-114`, 00f971ec);
 experiment comparison on [declared measures](../config-schemas/measures.md); settings tiers and starters; templates; CAC; the
 brain's filter pipeline (perceive, remember, evaluate, filter, act); model export; evolutionary primitives (an evolution set after per-brain learners, q21; outside

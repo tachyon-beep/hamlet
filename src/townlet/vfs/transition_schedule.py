@@ -62,6 +62,7 @@ class VTCTransitionContext:
     # The registry's declared bounds by variable id (``VariableRegistry.variable_bounds``): what
     # a ``fraction()`` in a write or rule scales by.
     variable_bounds: VariableBounds
+    day_length: int | None
     actions: torch.Tensor | None = None
 
 
@@ -148,6 +149,7 @@ class VTCTransitionRunner:
                 device=context.device,
                 draws=context.draws,
                 variable_bounds=context.variable_bounds,
+                day_length=context.day_length,
             )
             writes.extend(action_writes)
             attempted.update(action_targets)
@@ -160,6 +162,7 @@ class VTCTransitionRunner:
             draws=context.draws,
             interactions=context.interactions,
             variable_bounds=context.variable_bounds,
+            day_length=context.day_length,
             literals=self._literals,
         )
         writes.extend(rule_writes)
@@ -263,10 +266,16 @@ def lower_transition_schedule(
         affordance_ids,
         phase_graph,
         checked,
+        day_length=level.settings.day_length,
     )
     interaction_progress = compile_vtc_interaction_progress_with_phase_graph(level.affordances.affordances, phase_graph)
     rule_program = lower_vtc_transition_rules(
-        effective_rule_sources(level.rules), targets, phase_graph, checked, scope_key=f"levels/{level_name}/rules"
+        effective_rule_sources(level.rules),
+        targets,
+        phase_graph,
+        checked,
+        scope_key=f"levels/{level_name}/rules",
+        day_length=level.settings.day_length,
     )
     refuse_unknown_acted_actions(
         rule_program, tuple(action.name for action in runtime_action_space.actions), scope_key=f"levels/{level_name}/rules"

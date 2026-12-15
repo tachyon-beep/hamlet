@@ -12,7 +12,6 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from tensorboard.util.tensor_util import make_ndarray
 
 from tests.test_townlet.helpers.config_builder import use_fixed_survival_arena
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.effective_telemetry import EFFECTIVE_TELEMETRY_SCHEMA_VERSION, HPARAMS_SCHEMA_VERSION
 from townlet.demo.runner import DemoRunner
 from townlet.training.checkpoint_utils import attach_universe_metadata
@@ -49,13 +48,11 @@ def test_effective_hparams(tmp_path, monkeypatch, avoid_affordances):
     drive["drive"]["intrinsic"]["initial_weight"] = 0.375
     drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 8
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    roster = WorldRosterDeclaration(tuple(f"world-{lane}" for lane in range(8)))
     db_path = tmp_path / "demo.db"
     with DemoRunner(
         config_dir=pack,
         db_path=db_path,
         checkpoint_dir=tmp_path / "checkpoints",
-        world_roster=roster,
         max_episodes=2,
         level_name=LEVEL,
     ) as runner:

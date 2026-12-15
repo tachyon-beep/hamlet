@@ -400,6 +400,9 @@ class _Lowering:
         self.experiment_dir = experiment_dir
         self.source_map = source_map
         self.prefix = f"levels/{level}/drive:"
+        self.day_length: int | None = None
+        if namespace.function_facts is not None:
+            self.day_length = namespace.function_facts.day_lengths[level]
         self.problems: list[CompilationMessage] = []
 
     def locate(self, key: str) -> tuple[Origin, str]:
@@ -443,7 +446,7 @@ class _Lowering:
         when = self.check(term.when, key, REWARD_TERM, "bool")
         if when is None:
             return None
-        truth = _constant_truth(when)
+        truth = _constant_truth(when, day_length=self.day_length)
         if truth is True:
             return _UNCONDITIONAL
         if truth is False:
@@ -482,7 +485,7 @@ class _Lowering:
         return None
 
 
-def _constant_truth(expr: Expr) -> bool | None:
+def _constant_truth(expr: Expr, *, day_length: int | None) -> bool | None:
     """The value of a gate that reads nothing and draws nothing, or None when it depends on the world."""
     if isinstance(expr.ast, Constant):
         return bool(expr.ast.value)
@@ -490,7 +493,18 @@ def _constant_truth(expr: Expr) -> bool | None:
         return None
     frame = Frame(1, ())
     context = ExecutionContext(
-        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        frame,
+        {},
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        variable_bounds=None,
+        interactions=None,
+        day_length=day_length,
     )
     try:
         value = Evaluator(frame, context).settled(expr.ast)

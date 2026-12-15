@@ -4,19 +4,15 @@ The unified server starts a training thread and a separate live inference proces
 
 ## Start a run
 
-From the repository root, choose a configuration pack, level, WebSocket port and world roster. Each roster entry names one training lane. The example level has eight lanes. Save this declaration as `world-roster.json` and keep it with the run.
-
-```json
-{
-  "schema": "world-roster-v1",
-  "world_ids": ["world-a", "world-b", "world-c", "world-d", "world-e", "world-f", "world-g", "world-h"]
-}
-```
+From the repository root, choose a configuration pack, level and WebSocket port.
+The compiler gives each training lane an ID using the level's
+[declared world count](../config-schemas/run.md). This level has eight lanes,
+`w0` through `w7`.
 
 ```bash
 uv run python scripts/run_demo.py \
   --config configs/default_curriculum --level L1_full_observability \
-  --world-roster world-roster.json --inference-port 8766 \
+  --inference-port 8766 \
   --metrics-db runs/l1-demo/metrics.db --checkpoint-dir runs/l1-demo/checkpoints
 ```
 
@@ -33,7 +29,11 @@ and writes `config_snapshot-<config_hash>/` beside it. A repeated configuration 
 verified copy. The training log names the active snapshot. A failed copy or verification
 stops launch before a rewind can remove earlier output.
 
-Repeat the launch command with the same metrics database, checkpoint root, roster and configuration to continue from the latest publication. The run declaration beside the database supplies the persistent run ID. Keep the declaration, database, checkpoint files and their SHA-256 sidecars together when moving a run, along with the recording index beside the database when recording is enabled; replay needs it.
+Repeat the launch command with the same metrics database, checkpoint root and configuration
+to continue from the latest publication. The run declaration beside the database records the
+persistent run ID and ordered world roster. Resume checks those worlds against the compiled
+run. When moving a run, keep the declaration, database, checkpoints and SHA-256 sidecars
+together. If recording is enabled, keep the recording index beside the database for replay.
 
 The checkpoint filename contains a positive publication sequence. The payload records the next training episode and the save reason. A periodic save and a final save can share an episode boundary while having distinct sequences. The runner selects the greatest numeric sequence inside the selected run, checks its digest and validates its source and boundary before restoring the learner for a fresh episode. To go back to an earlier publication instead, add `--rewind-to-sequence N`: the runner resumes from sequence N and discards every later checkpoint, metrics row, recording and TensorBoard event. `training.log` keeps every launch.
 

@@ -459,7 +459,6 @@ def test_shared_runner_checkpoint_still_roundtrips(
     import hashlib
     import shutil
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
     from townlet.training.checkpoint_utils import safe_torch_load
 
@@ -493,7 +492,6 @@ def test_shared_runner_checkpoint_still_roundtrips(
     drive = yaml.safe_load(drive_path.read_text())
     drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    roster = WorldRosterDeclaration(("roundtrip-world-A", "roundtrip-world-B"))
     uninterrupted = tmp_path / "uninterrupted"
 
     def read_checkpoint(directory: Path, completed_episodes: int) -> dict[str, Any]:
@@ -509,7 +507,6 @@ def test_shared_runner_checkpoint_still_roundtrips(
         config_dir=pack,
         db_path=uninterrupted / "run.db",
         checkpoint_dir=uninterrupted / "checkpoints",
-        world_roster=roster,
         level_name="L0_0_minimal",
         max_episodes=3,
     ) as runner:
@@ -554,7 +551,6 @@ def test_shared_runner_checkpoint_still_roundtrips(
         config_dir=pack,
         db_path=resumed / "run.db",
         checkpoint_dir=resumed / "checkpoints",
-        world_roster=roster,
         level_name="L0_0_minimal",
         max_episodes=3,
     ) as fresh:

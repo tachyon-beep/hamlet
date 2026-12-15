@@ -14,7 +14,6 @@ from tests.test_townlet.regressions.fixtures.episode_lanes import build_authored
 from tests.test_townlet.regressions.test_arena_placement import EFFECTS_LEVEL, _compile, _refuses_at
 from tests.test_townlet.regressions.test_uac_authored_world_rules import edit
 from tests.test_townlet.utils.recording_config import recording_config
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.live_inference import LiveInferenceServer
 from townlet.demo.runner import DemoRunner
 from townlet.recording.replay import ReplayManager
@@ -302,9 +301,8 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with edit(pack / "levels" / level / "run.yaml") as doc:
         doc["run"]["envelope"]["recording"] = recording_config().model_dump(mode="json")
-    roster = WorldRosterDeclaration(("a", "b"))
     db_path, checkpoints = tmp_path / "demo.db", tmp_path / "checkpoints"
-    with DemoRunner(pack, db_path, checkpoints, max_episodes=1, level_name=level, world_roster=roster) as runner:
+    with DemoRunner(pack, db_path, checkpoints, max_episodes=1, level_name=level) as runner:
         runner.run()
         run_id, recordings = runner.training_run.run_id, runner.recordings_root
     replay = ReplayManager(db_path, recordings, run_id=run_id, lane=0)
@@ -335,7 +333,7 @@ def test_worked_two_room_pack_records_and_serves(tmp_path, monkeypatch):
         checkpoints,
         config_dir=pack,
         level_name=level,
-        world_roster=roster,
+        world_roster=runner.world_roster,
         source_run_id=run_id,
         source_db_path=db_path,
     )
@@ -621,9 +619,7 @@ def test_reordered_meters_keep_recorded_values_under_compiled_meter_names(tmp_pa
         doc["run"]["envelope"]["recording"] = recording_config().model_dump(mode="json")
     monkeypatch.chdir(tmp_path)
     db = tmp_path / "demo.db"
-    with DemoRunner(
-        pack, db, tmp_path / "checkpoints", max_episodes=1, level_name=level, world_roster=WorldRosterDeclaration(("a", "b"))
-    ) as runner:
+    with DemoRunner(pack, db, tmp_path / "checkpoints", max_episodes=1, level_name=level) as runner:
         runner.run()
         run_id, recordings = runner.training_run.run_id, runner.recordings_root
 

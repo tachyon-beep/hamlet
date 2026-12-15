@@ -13,7 +13,7 @@ from townlet.demo.runner import DemoRunner
 from townlet.population.vectorized import VectorizedPopulation
 from townlet.training.checkpoint_utils import publish_next_checkpoint
 
-REPORTING_ROSTER = WorldRosterDeclaration(("short-world", "continuing-world"))
+REPORTING_ROSTER = WorldRosterDeclaration(("w0", "w1"))
 
 
 def publish_reporting_boundary(run_dir: Path, lifetimes: tuple[tuple[int, int], ...]) -> Path:
@@ -38,7 +38,6 @@ def publish_reporting_boundary(run_dir: Path, lifetimes: tuple[tuple[int, int], 
             DemoRunner(
                 config_dir=pack,
                 level_name=LEVEL_NAME,
-                world_roster=REPORTING_ROSTER,
                 db_path=work / "demo.db",
                 checkpoint_dir=work / "checkpoints",
                 max_episodes=len(lifetimes),

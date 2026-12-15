@@ -461,6 +461,10 @@ class CompiledUniverse:
             raise ValueError("all_levels must be a non-empty dict of LevelMetadata")
         self._validate_level_names()
         self._validate_export_stamps()
+        # Expand once per validated run, including on cache load. Parsing raw
+        # counts must not allocate lanes before the learner geometry checks.
+        for level in self.all_levels.values():
+            _ = level.run.identity.world_roster
 
     def _validate_level_names(self) -> None:
         """Keep the embedded level labels consistent before publication or export."""

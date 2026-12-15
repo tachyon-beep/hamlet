@@ -50,6 +50,7 @@ def _evaluate(source: str, substrate, agents: list[list[float]], target: list[fl
         None,
         None,
         substrate=substrate,
+        day_length=None,
         variable_bounds=None,
         interactions=None,
     )
@@ -96,6 +97,7 @@ FACTS = FunctionFacts(
     aspatial=False,
     affordances=frozenset({"A", "B"}),
     deployed={"L0": frozenset({"A"})},
+    day_lengths={"L0": None},
     widths={},
     bounds={"energy": (0.0, 1.0)},
 )
@@ -158,7 +160,15 @@ def test_each_affordance_function_refuses_an_affordance_the_pack_never_declares(
 
 @pytest.mark.parametrize("source", ['completed("B")', 'interacted("B")'])
 def test_interaction_functions_accept_an_undeployed_affordance_on_an_aspatial_substrate(source: str) -> None:
-    aspatial = FunctionFacts(item_bounds={}, aspatial=True, affordances=FACTS.affordances, deployed=FACTS.deployed, widths={}, bounds={})
+    aspatial = FunctionFacts(
+        item_bounds={},
+        day_lengths=FACTS.day_lengths,
+        aspatial=True,
+        affordances=FACTS.affordances,
+        deployed=FACTS.deployed,
+        widths={},
+        bounds={},
+    )
     assert check_expr(source, Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial)).type == "bool"
     check_expr('completed("A")', Origin.synthetic("v", "p"), AGENT_EXPRESSION, _namespace(aspatial))
 

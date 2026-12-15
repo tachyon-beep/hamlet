@@ -690,7 +690,18 @@ def test_fraction_evaluated_without_its_bounds_names_the_variable(bounds: dict[s
     symbols = Namespace(variables=[("fuel", VariableScope.AGENT, "scalar", ())], item_profiles={}).entries(TERMINAL_PREDICATE)
     reads = bind_reads(frame, symbols, {"fuel": torch.tensor([2.0])})
     context = ExecutionContext(
-        frame, reads, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=bounds, interactions=None
+        frame,
+        reads,
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        day_length=None,
+        variable_bounds=bounds,
+        interactions=None,
     )
     with pytest.raises(RuntimeError, match=r"fraction\(fuel\) was evaluated without the declared bounds of 'fuel'"):
         Evaluator(frame, context).settled(ExpressionParser().parse("fraction(fuel)"))

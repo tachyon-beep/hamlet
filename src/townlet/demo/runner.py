@@ -258,7 +258,6 @@ class DemoRunner:
         checkpoint_dir: Path | str,
         max_episodes: int | None = None,
         *,
-        world_roster: WorldRosterDeclaration,
         level_name: str | None = None,
         rewind_to_sequence: int | None = None,
         max_environment_steps: int | None = None,
@@ -270,15 +269,12 @@ class DemoRunner:
             level_name: Explicit level selection; may be inferred only when unambiguous.
             db_path: Path to SQLite database
             checkpoint_dir: Directory for checkpoint files
-            world_roster: Explicit immutable declaration of the run's logical worlds.
             max_episodes: Explicit runtime limit; omission uses the selected run's declared episode count.
             rewind_to_sequence: Explicit retained checkpoint to resume from, discarding newer ones.
             max_environment_steps: Optional summed-live-agent transition budget.
                 A vector step is taken only when every currently live lane fits.
         """
         # Resolve and validate before allocating runtime files/logger resources.
-        if not isinstance(world_roster, WorldRosterDeclaration):
-            raise ValueError("world_roster requires a WorldRosterDeclaration")
         self.resolved_launch = resolve_launch(Path(config_dir), level_name=level_name)
         self.config_dir = self.resolved_launch.root
         self.level_name = self.resolved_launch.level_name
@@ -296,9 +292,6 @@ class DemoRunner:
         if rewind_to_sequence is not None and (type(rewind_to_sequence) is not int or rewind_to_sequence <= 0):
             raise ValueError("rewind_to_sequence must be a positive checkpoint sequence")
         self.rewind_to_sequence = rewind_to_sequence
-        if len(world_roster.world_ids) != self.level.run.identity.worlds:
-            raise ValueError("world roster cardinality must match run.identity.worlds")
-        self.world_roster = world_roster
         if max_environment_steps is not None and (
             not isinstance(max_environment_steps, int) or isinstance(max_environment_steps, bool) or max_environment_steps <= 0
         ):
@@ -348,6 +341,11 @@ class DemoRunner:
         # Shutdown flag; run() owns the process signal handlers only while it runs.
         self.should_shutdown = False
         self._previous_signal_handlers: dict[int, Any] = {}
+
+    @property
+    def world_roster(self) -> WorldRosterDeclaration:
+        """Use the selected level's training identities for every output and restore."""
+        return self.level.run.identity.world_roster
 
     @property
     def _checkpoint_namespace(self) -> Path:

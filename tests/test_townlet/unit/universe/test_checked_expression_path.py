@@ -187,7 +187,8 @@ def test_runtime_does_not_import_command_frontend():
     assert files and not offenders, offenders
 
 
-def test_typed_delay_uses_the_inlined_result(tmp_path):
+@pytest.mark.parametrize("formula", ["2", "2.0"])
+def test_typed_delay_preserves_scalar_storage_when_inlining(tmp_path, formula):
     pack = tmp_path / "pack"
     shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns(".compiled"))
     variables = pack / "variables.yaml"
@@ -204,13 +205,20 @@ def test_typed_delay_uses_the_inlined_result(tmp_path):
             exposed_to=[],
             bounds=None,
             initial_value=2.0,
-            expression="2",
+            expression=formula,
         )
     )
     variables.write_text(yaml.safe_dump(payload, sort_keys=False))
     effects = pack / "effects.yaml"
     payload = yaml.safe_load(effects.read_text())["effects"]
     payload["effect_definitions"][0]["on_spawn"].append({"delay": "delay_count", "do": [{"modify": "energy", "value": "0.0"}]})
+    effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
+    # A scalar has float32 storage even when its formula consists of integer literals.
+    with pytest.raises(CompilationError, match="delay ticks expression must be int"):
+        UniverseCompiler().compile(pack, use_cache=False)
+
+    # Substitution inside an expression with an integer result still works.
+    payload["effect_definitions"][0]["on_spawn"][-1]["delay"] = "where(delay_count > 0.0, 2, 0)"
     effects.write_text(yaml.safe_dump({"effects": payload}, sort_keys=False))
     UniverseCompiler().compile(pack, use_cache=False)
 

@@ -18,7 +18,6 @@ from tests.test_townlet.regressions.bac.test_intrinsic_composition import compil
 from tests.test_townlet.regressions.bac.test_intrinsic_composition import equal, make_parent
 from tests.test_townlet.regressions.bac.test_intrinsic_composition import temporal_compiled as temporal_compiled
 from townlet.config.exploration_policy import ExplorationRuntime, resolve_exploration_policy
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.training import checkpoint_utils
 
@@ -59,14 +58,12 @@ def test_staged_consumer_preserves_current_shared_native_roundtrip(tmp_path: Pat
     drive = yaml.safe_load(drive_path.read_text())
     drive["drive"]["intrinsic"]["rnd_config"]["predictor_batch_size"] = 5
     drive_path.write_text(yaml.safe_dump(drive, sort_keys=False))
-    roster = WorldRosterDeclaration(("staged-consumer-a", "staged-consumer-b"))
 
     def run(directory: Path) -> None:
         with DemoRunner(
             config_dir=pack,
             db_path=directory / "run.db",
             checkpoint_dir=directory / "checkpoints",
-            world_roster=roster,
             level_name="L0_0_minimal",
             max_episodes=3,
         ) as runner:

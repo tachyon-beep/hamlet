@@ -444,14 +444,12 @@ The stratum's `temporal_support` is a permission, not a clock. A clock runs when
 `enabled` and the level sets `active_temporal: true` with a `day_length`
 (`vectorized_env.py:418-431`).
 
-**Opening hours require a 24-tick day.** An affordance's `opening_hours` is refused at compile
-when the level's day is not 24 ticks (`AFFORDANCE_OPENING_HOURS_DAY_PERIOD`,
-`universe/validation/semantics.py:497-505`), and refused outright without an active clock. The
-reason is that the machinery hardcodes 24: opening hours lower to `time_in_window(time_of_day,
-start, end)` gates (`vfs/vtc.py:3422-3428`); `time_in_window` reduces time modulo a fixed 24
-(`world/expression/functions.py:1290`); and the affordance token carries 24 `open_hour_*` lanes
-(`token_spec.py:393`, filled by `effects/affordance_identity.py:168`). The pending hash move folds
-opening hours into `available_when` and drops those lanes.
+**Opening hours follow the level clock.** In 0.2.1 an affordance can use
+`time_in_window(tick, 9, 17)` in [`available_when`](../config-schemas/affordances.md).
+Every level that uses the expression must have an active clock. If the level's
+`day_length` is 30, the window repeats every 30 ticks. The end is exclusive and a window
+can wrap across the end of the day. The old `opening_hours` field and `open_hour_*` token
+lanes were removed in #121.
 
 > **Open question for John:** once opening hours are `available_when` expressions, should
 > `time_in_window` take the period from the level's `day_length` (so a 10-tick or 1,000-tick day
@@ -460,13 +458,8 @@ opening hours into `available_when` and drops those lanes.
 
 > **John's ruling (12 Dec 2026, CHANGES.md q32):** `time_in_window` takes its period from the level's `day_length`.
 
-*Landed since (#121, 12 Dec; 00f971ec), against q32:* `opening_hours` is removed, and an authored
-`opening_hours` key is refused with the replacement named: "hours are an `available_when`
-conjunct: `time_in_window(<clock>, start, end, <period>)`" (`config/affordances_v2_config.py:35-39`).
-The 24-tick refusal and the `open_hour_*` token lanes are gone, so a day of any length works.
-But `time_in_window(time, start, end, period)` takes the period as an **explicit argument**
-(`world/expression/functions.py:1326-1341, 2408-2420`). *Not built yet:* the ruled form, which
-reads the period from the level's `day_length`; the explicit argument is to be replaced (lane 3).
+The [migration tool](../../scripts/README.md#migrate-020-packs-to-the-021-integration-schema)
+checks the former explicit period against each affected clock before removing it.
 
 ---
 

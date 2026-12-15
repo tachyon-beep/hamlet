@@ -768,5 +768,6 @@ class CommandExecutor:
             None,
             substrate=context.substrate,
             variable_bounds=bounds,
+            day_length=None if registry is None else registry.day_length,
             interactions=None,
         )

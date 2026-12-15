@@ -201,6 +201,7 @@ def test_agent_id_and_null_are_the_agent_ref_writes() -> None:
     program = compile_vtc_action_writes([_ref_write("agent_id")], _REF_TARGETS)
     values = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([3, 0, 3]),
         vfs_state={"buddy": torch.full((3,), -1)},
         active_mask=torch.ones(3, dtype=torch.bool),

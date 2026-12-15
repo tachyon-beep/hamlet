@@ -33,7 +33,7 @@ the note is current.
 >   replacement (`config/affordances_v2_config.py:36-40` at 00f971ec): a price is a `requires`
 >   conjunct (`m >= c`) plus a leading command (`modify: m, value: m - c`) in `on_start` or
 >   `per_tick`, on any bounded variable; opening hours are an `available_when` conjunct
->   `time_in_window(<clock>, start, end, <period>)`. See `configs/default_curriculum/affordances.yaml`.
+>   `time_in_window(tick, start, end)` on the level clock in 0.2.1.
 > - **Affordance `modulations` is deleted** (`config/affordances_v2_config.py:172-180` at
 >   00f971ec): a scaling is a `let` in the affordance's command list, read by the commands it
 >   scales, and it scales a benefit, never a cost.
@@ -95,7 +95,7 @@ for what ships.
 | A declared measure separate from reward | Built for terminal and outcome rates and final scalar values (q16) | [Measures](../config-schemas/measures.md) |
 | Success-based curriculum clock and curiosity annealing | Target (not built; ruled in q19): both read survival time | `curriculum/static.py:20`, `curriculum/completion.py:177`, `exploration/adaptive_intrinsic.py:211-244` |
 | Several agents per world | Target (not built): S1 ruling | `docs/remediation/STATUS.md` §3 (deleted in #125; the rule is `CONTRIBUTING.md:120-123` at 00f971ec); `vfs/schema.py:51-53` |
-| Reductions across agents (filtered `*_over`, q27) | Target (not built). *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27), unfiltered; they are to be replaced by filtered `*_over` reductions* | 00f971ec: `world/expression/functions.py:1602-1638, 2092-2151` |
+| Filtered reductions (`*_over`, q27) | Built in 0.2.1 for the world's one agent. Multiple agents per world remain pending. | [VFS §10](VFS.md) |
 | Brain scoping and agent/brain pairings | Target (not built) | `universe/families.py:340-349`; `population/vectorized.py:404` |
 | Comparing two experiments | Target (not built; minimal run-against-run ruled in q20) | `demo/policy_evaluation.py:15-16` ("makes no learning-quality claim; that needs a declared cohort") |
 | A starter tier for brain, learner, evaluation and run | Target (not built) | every field of all four is required with no default |
@@ -406,7 +406,7 @@ These are the edits a student makes in the second hour. Each is checked against 
 
 | Variation | Verdict | Evidence |
 | --- | --- | --- |
-| "The Job is only open 9 to 5" | Friction. Needs `temporal_support: enabled` in the stratum, `active_temporal: true` and a `day_length` in the level, and that day must be exactly 24 ticks. | `universe/validation/semantics.py:466-503`; `time_in_window` fixes the period at 24 (`world/expression/functions.py:1290`); 24 opening-hour lanes in the affordance token (`universe/dto/token_spec.py:393`). *Landed since (#121, 00f971ec):* hours are an `available_when` conjunct, `time_in_window(time, start, end, period)` with an explicit period (`world/expression/functions.py:2408-2420`), and the opening-hour lanes are gone. *Not built yet: q32 rules that the period comes from `day_length`; the explicit period landed against it and is to be replaced.* |
+| "The Job is only open 9 to 5" | Expressible on an active clock. Use `time_in_window(tick, 9, 17)` as an `available_when` conjunct. | [STRATA §9](STRATA.md) describes how the period follows the level's `day_length` (q32). |
 | "The Bed costs 5 money a night" (`costs: {money: 5.0}`) | Expressible, because `money` is a meter. If the student had declared money as a plain variable, refused. | `universe/validation/semantics.py:840-843`. *Landed since (#121, 00f971ec):* `costs` is deleted; the price is `requires: "money >= 5.0"` plus a leading `modify: money, value: money - 5.0`, on any bounded variable (q26; `configs/default_curriculum/affordances.yaml:8-16`) |
 | "Being very tired hurts health" written as a cascade | Blocked as meant. A cascade fires only while its source is *below* the threshold, so a "high is bad" meter like tiredness cannot drive one. Use a rule, as the sketch does. | `vfs/vtc.py:2908` (`condition = f"{source} < {threshold}"`). *Landed since (#121, 00f971ec):* cascades are authored rules with any comparison |
 | A cascade or modulation from money, threshold 20 | Blocked: thresholds are capped at 1.0 though compared with the raw value. | `config/bars_v2_config.py:131`; `config/affordances_v2_config.py:216`; `vfs/vtc.py:2908`. *Landed since (#121, 00f971ec):* both are gone; a rule condition or a `let` factor reads the raw value (q26) |
@@ -624,12 +624,10 @@ empire), or the galaxy's total alloys reaching zero (failure for everyone).
 > conjunct plus a leading command, on any bounded variable, so `galaxy_credit` is no longer
 > refused for not being a meter), `modulations: []`, and the `bars:` block with its cascade (now a
 > rule such as `condition: "alloys > 50.0"` writing `influence`, with a raw threshold, q26).
-> Removed on 13 Dec (#125): `for_each ... as:`. `sum_agents` exists at 00f971ec (landed 13 Dec
-> against q27), admitted only in global expression variables and in rules with a global or
-> affordance target, so `galaxy_alloys` would be accepted and the `galaxy_collapse` terminal would
-> read `galaxy_alloys` by name. Under S1 each reduction equals its argument. The ruled spelling is
-> a filtered reduction, `sum_over(empire, alloys, where: ..., empty: 0.0)`, not built. The landed
-> `mean_agents` takes no `where:`, so the measure line's spelling has no landed form either.
+> #125 removed `for_each ... as:`. In 0.2.1 `galaxy_alloys` can use the filtered
+> `sum_over` in a global expression. The terminal reads that global by name. Under S1
+> the sum only sees the world's one empire. The comparison below still requires
+> multiple empires per world and aggregation by brain.
 > YAML comments below that cite `docs/remediation/STATUS.md` §3 name a file deleted in #125; the S1
 > rule is `CONTRIBUTING.md:120-123` at 00f971ec.
 
@@ -657,7 +655,7 @@ variables:
     lifetime: episode
   - id: galaxy_alloys
     scope: global
-    expression: "sum_agents(alloys)"   # BLOCKED: no reduction across agents (#117); no sum_agents in src/
+    expression: "sum_over(alloys, where: true, empty: 0.0)"   # S1 has one empire per world
   - id: rival_minerals_seen
     readable_by: [engine, agent, ally] # BLOCKED: readers are engine and agent only, writers engine only (vfs/access_policy.py:16-21; config/variables_config.py:64-66)
 
@@ -712,10 +710,10 @@ effects:
 terminals:
   conditions:
   - {id: dominance, when: "minerals >= 5000.0", outcome: success}            # expressible, per empire
-  - {id: galaxy_collapse, when: "sum_agents(alloys) <= 0.0", outcome: failure}   # BLOCKED: #117
+  - {id: galaxy_collapse, when: "galaxy_alloys <= 0.0", outcome: failure}
 
 measures:                         # Proposed per-brain extension, outside the current episode schema
-  - {id: mean_wealth_in_game, value: "mean_agents(minerals, where: in_game)", per: brain}
+  - {id: mean_wealth_in_game, value: "mean_over(minerals, where: in_game, empty: 0.0)", per: brain}
 
 evolution:                        # BLOCKED, and itself only a proposal: population/base.py:4-5 promises "genetic reproduction"; nothing implements it
   - {select: tournament, fitness: mean_wealth_in_game, elite: 1}
@@ -742,7 +740,7 @@ the interaction between empires.
 | Several empires in one world | No | S1: the batch is N independent single-agent worlds (`docs/remediation/STATUS.md` §3, deleted in #125, now `CONTRIBUTING.md:120-123`; `vfs/schema.py:51-53`); `configs/L5_multi_agent/experiment.yaml` says so of itself | `AGENTS.md` (agent model, path from S1), `RUNTIME.md` (batch layout, population), `STRATA.md` (placement of several agents) |
 | Different kinds of agent (empires, fleets) with their own variables and actions | No | `scope: agent` gives every agent every agent variable; one action set per pack (`universe/families.py:330-339`) | `AGENTS.md` (agent = instanced variable group + brain + action set) |
 | A planet owned by an empire | No | `agent_ref` is world-local (`config/variables_config.py:230-235`) | `AGENTS.md`, `VFS.md` |
-| Galaxy totals and group fitness | No | no cross-agent reduction, #117. *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27; meaningless under S1); they are to be replaced by filtered `*_over` reductions* | `EXPERIMENTS.md` (group reductions), `VFS.md` (expression language) |
+| Galaxy totals and group fitness | No | The filter works, but only one empire lives in a world (S1). | `EXPERIMENTS.md`, `VFS.md` |
 | Competing brains; brain scoped to all, half, one or a random set; explicit pairings | No | brain and learner are level singletons; one Q-network (`population/vectorized.py:404`) | `AGENTS.md` (binding, scoping, pairings), `BAC.md` |
 | Each brain optimising only its own agents' reward | No (ruled in q3: each agent's reward from its own row; team terms only where declared) | as above | `BAC.md`, `EXPERIMENTS.md` |
 | Allies seeing each other's resources | No | access roles are `engine` and `agent` only (`vfs/access_policy.py:16-21`) | `VFS.md` |
@@ -773,13 +771,13 @@ cannot be written as intended; "friction" means it can, at a cost to the author.
 | Curriculum clock and curiosity annealing read survival time | 3 (any pack with a success terminal) | Latent for the clock (static curriculum, no transitions); live for `adaptive_rnd` curiosity; would block a real curriculum | `curriculum/completion.py:177`; `curriculum/static.py:20`; `exploration/adaptive_intrinsic.py:211-244` | `EXPERIMENTS.md` (done), `RUNTIME.md` (clock and curiosity runtime) |
 | Meter vocabulary assumes an embodied "high is good" need: required move and interact rates, `recovery` as the only per-tick rise, `lethal_*` flags, cascades that fire below a threshold, thresholds capped at 1.0 | 3 (Schoolyard tiredness, zyjkl rates, Stellaris cascades) | Friction; blocks cascades on wide resources. *Landed since (#121, 00f971ec):* closed: meters are variables, rates and cascades are rules, lethal bounds are terminals (q12 still wants a template to bring a survival vocabulary back, not built) | `config/bars_v2_config.py:46-69, 131`; `vfs/vtc.py:2908` | `UAC.md` |
 | One agent per world (S1) | 1 (Stellaris; also the Schoolyard "two students" variation) | Blocks | `docs/remediation/STATUS.md` §3 (deleted in #125; `CONTRIBUTING.md:120-123` at 00f971ec) | `AGENTS.md`, `RUNTIME.md`, `STRATA.md` |
-| No reductions across agents (#117) | 1 | Blocks | no `sum_agents` in `src/`. *Not built yet: `sum_agents` and family landed 13 Dec against q27 (`world/expression/functions.py:1602-1638`), unfiltered; to be replaced by filtered `*_over`* | `EXPERIMENTS.md`, `VFS.md` |
+| Reducing several empires' values together | 1 | Blocks | Filtered reductions (#117) work for one agent. Step B supplies the other agents. | `EXPERIMENTS.md`, `VFS.md` |
 | No brain scoping or pairings; one learner | 1 | Blocks | `universe/families.py:340-349, 420`; `population/vectorized.py:404` | `AGENTS.md`, `BAC.md` |
 | Binary access control | 1 | Blocks | `vfs/access_policy.py:16-21` | `VFS.md` |
 | Costs name only meters | 1 (2 if a Schoolyard student declares money as a plain variable) | Blocks. *Landed since (#121, 00f971ec):* closed (q26) | `universe/validation/semantics.py:840-843` | `UAC.md` |
 | No evolution primitives | 1 | Blocks (operator set ruled in q21, not built) | `population/base.py:4-5` | `EXPERIMENTS.md` |
 | Aspatial `INTERACT` takes the first eligible affordance | 1 (Schoolyard aspatial variant) | Friction | `environment/action_executor.py:243`; `substrate/aspatial.py:101-110` | `STRATA.md`, `UAC.md` |
-| Opening hours need a 24-tick day | 1 (Schoolyard variation) | Friction. *Landed since (#121, 00f971ec):* `time_in_window` takes an explicit period (`world/expression/functions.py:2408-2420`). *Not built yet: q32 rules the period comes from `day_length`* | `universe/validation/semantics.py:466-503`; `world/expression/functions.py:1290` | `STRATA.md`, `UAC.md` |
+| Opening hours | 1 (Schoolyard variation) | Resolved | The level clock supplies the period in 0.2.1. | `STRATA.md`, `UAC.md` |
 
 All three experiments benefit from separate measurements, comparisons and a starter
 tier. Episode measures are built in 0.2.1. The world half of the kit is

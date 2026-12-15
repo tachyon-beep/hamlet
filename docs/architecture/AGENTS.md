@@ -27,7 +27,7 @@ EXPERIMENTS.md owns how agents and brains are measured, compared and evolved.
 | Several agents per world | Target, not built (S1 forbids it); next on the path by John's ruling of 11 Dec 2026 | `CONTRIBUTING.md` "Worlds are independent"; §5 |
 | Several brains in one experiment | Target, not built | `brain` and `learner` are singleton families per level, `universe/families.py:340-346, 420` |
 | Brain scoping (all, half, one, random set) and explicit pairings | Target, not built | none in `src/` |
-| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Target, not built | *Not built yet:* main 00f971ec has unfiltered `sum_agents` and family (`world/expression/functions.py:2092-2150`, landed 13 Dec in #123 against q27); they are to be replaced by filtered `*_over` reductions. VFS.md §10 |
+| Filtered reductions across agents (`*_over` with `where:` and `empty:`, q27) | Built for S1. Step B adds the group argument. | [VFS §10](VFS.md) |
 
 ---
 
@@ -309,8 +309,8 @@ brain the level already declares (shared parameters, one replay, one learner). W
 - a reward per agent instance, evaluated per agent row, so the one brain learns from each agent's
   own outcome (RUNTIME.md §13.3 keeps this training signal apart from group measures);
 - reductions across instances with filters (VFS.md §10; `*_over`, q27), for group measures such
-  as "average health of every living agent". The unfiltered `sum_agents` family on main (#123)
-  goes against q27 and is to be replaced;
+  as "average health of every living agent". Step B extends the existing filter and fallback
+  to a group of agents within a world.
 - a decision on what each agent observes of the others: one brain sees every agent through its
   own agent's eyes, so the question in VFS.md §11 is about observation, not yet about rival
   brains;

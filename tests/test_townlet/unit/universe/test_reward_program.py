@@ -437,7 +437,13 @@ class TestPotentialAdmission:
     @pytest.mark.parametrize("text", ['where(completed("Bed"), 1.0, 0.0)', 'where(interacted("Bed"), 1.0, 0.0)', "uniform(0.0, 1.0)"])
     def test_potential_refuses_interactions_and_draws(self, text):
         facts = FunctionFacts(
-            item_bounds={}, aspatial=False, affordances=frozenset({"Bed"}), deployed={"test": frozenset({"Bed"})}, widths={}, bounds={}
+            item_bounds={},
+            day_lengths={"test": None},
+            aspatial=False,
+            affordances=frozenset({"Bed"}),
+            deployed={"test": frozenset({"Bed"})},
+            widths={},
+            bounds={},
         )
         namespace = Namespace(variables=[("energy", "agent", "scalar", ())], item_profiles={}).with_function_facts(facts)
         origin = Origin(Path("."), 1, 1, "test:phi")

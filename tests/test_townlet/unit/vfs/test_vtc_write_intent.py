@@ -20,6 +20,7 @@ def test_same_value_write_is_still_an_attempt(composition, expression):
     )
     result = compile_vtc_action_writes([action], STATE_SCOPES).apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([2]),
         vfs_state={"state": torch.tensor([5.0])},
         active_mask=torch.tensor([True]),
@@ -39,6 +40,7 @@ def test_unselected_action_write_has_no_intent(action, active, condition):
     )
     result = compile_vtc_action_writes([config], STATE_SCOPES).apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([action]),
         vfs_state={"state": torch.tensor([5.0])},
         active_mask=torch.tensor([active]),
@@ -65,6 +67,7 @@ def test_scalar_social_write_respects_active_selection(active, condition, attemp
     # A global holds one row per world (S1): one world here.
     result = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"state": torch.tensor([5.0])},
         active_mask=torch.tensor([active]),
         device=torch.device("cpu"),

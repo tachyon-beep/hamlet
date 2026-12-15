@@ -107,6 +107,7 @@ def _evaluator(expression: str, device: torch.device, *, marks: bool = False):
         context = expression_context(
             Frame(worlds, ()),
             schema=SCHEMA,
+            day_length=24,
             bars=bars,
             vfs=vfs,
             temporal={},
@@ -163,8 +164,7 @@ FLOAT_CASES = {
     "normal_dist": "normal_dist(f, 2.0)",
     "uniform": "uniform(f, g + 7.0)",
     "perlin_noise": "perlin_noise(f * 9.0, g * 9.0)",
-    "simplex_noise": "simplex_noise(f * 9.0, g * 9.0, 3)",
-    "time_in_window": "time_in_window(f * 30.0, 22.5, 3.25, 24)",
+    "time_in_window": "time_in_window(f * 30.0, 22.5, 3.25)",
     "phase_sin": "phase_sin(f * 40.0, 24.0)",
     "phase_cos": "phase_cos(f * 40.0, 7.0)",
     "moving_average": "moving_average(f, 3)",

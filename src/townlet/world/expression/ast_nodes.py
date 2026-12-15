@@ -26,6 +26,9 @@ class OperatorType(enum.Enum):
     MOD = "%"
     POW = "**"  # Python syntax for power
 
+    # Internal lowering only. The parser has no spelling for this operator.
+    STORAGE_FLOAT32 = "storage_float32"
+
     # Logical
     AND = "and"
     OR = "or"
@@ -119,6 +122,17 @@ class Constant(ASTNode):
 
     def accept(self, visitor: Any) -> Any:
         return visitor.visit_constant(self)
+
+
+@dataclass(frozen=True)
+class WindowBound(Constant):
+    """A decimal window bound whose literal partner is an integral number of ticks away.
+
+    Keep the exact span with the authored pair before inlining or float32 storage.
+    A pair of float literals can span more ticks than MessagePack's integer range.
+    """
+
+    span_ticks: str
 
 
 @dataclass(frozen=True)

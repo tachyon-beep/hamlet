@@ -5,7 +5,7 @@ affordances:
   affordances:
   - name: NIGHT
     interaction_type: instant
-    available_when: 'time_in_window(day_phase, 22, 6, 24)'
+    available_when: 'time_in_window(day_phase, 22, 6)'
     requires: "true"
     interactions:
       on_start:
@@ -14,7 +14,7 @@ affordances:
       on_completion: []
   - name: LATE
     interaction_type: instant
-    available_when: 'time_in_window(day_phase, 20, 28, 24)'
+    available_when: 'time_in_window(day_phase, 20, 28)'
     requires: "true"
     interactions:
       on_start:
@@ -23,7 +23,7 @@ affordances:
       on_completion: []
   - name: DAY
     interaction_type: instant
-    available_when: 'time_in_window(day_phase, 9, 17, 24)'
+    available_when: 'time_in_window(day_phase, 9, 17)'
     requires: "true"
     interactions:
       on_start:

@@ -26,7 +26,6 @@ import torch
 from tensorboard.backend.event_processing.event_file_loader import EventFileLoader
 
 from tests.test_townlet.helpers.config_builder import read_level_documents, write_level_documents
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.run_identity import read_training_run, training_event_directory
 from townlet.demo.runner import DemoRunner
@@ -37,7 +36,6 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 
 REPO = Path(__file__).resolve().parents[4]
-ROSTER = WorldRosterDeclaration(("world-a",))
 SUMS_ONLY_LINES = [
     "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which affordance token holds which value",
     "degraded: a linear row encoder under aggregator mean reads sums: it cannot tell which variable_element token holds which value",
@@ -64,7 +62,7 @@ def _pack(tmp_path: Path, source: str, level: str) -> Path:
 
 
 def _train(tmp_path: Path, pack: Path, level: str, *, episodes: int):
-    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=episodes, level_name=level, world_roster=ROSTER) as runner:
+    with DemoRunner(pack, tmp_path / "run.db", tmp_path / "models", max_episodes=episodes, level_name=level) as runner:
         runner.run()
     run_id = read_training_run(tmp_path / "run.db").run_id
     ref = select_latest_checkpoint(tmp_path / "models", run_id=run_id)
@@ -201,7 +199,7 @@ def test_a_transfer_made_checkpoint_carries_the_receiving_levels_lines(tmp_path,
         source_level=level,
     )
     pack = _pack(receiver_dir, source, level)
-    runner = DemoRunner(pack, receiver_dir / "run.db", receiver_dir / "models", max_episodes=1, level_name=level, world_roster=ROSTER)
+    runner = DemoRunner(pack, receiver_dir / "run.db", receiver_dir / "models", max_episodes=1, level_name=level)
     runner.run()
     runner._last_native_checkpoint = None
     transfer_artifact(runner.population, artifact, parameter_policy="strict_complete", state_policy="fresh_target")

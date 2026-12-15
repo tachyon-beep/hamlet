@@ -86,7 +86,7 @@ def _mutate_energy_passive(pack: Path) -> None:
 
 
 def _make_server(pack: Path, checkpoint_dir: Path) -> LiveInferenceServer:
-    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
+    roster = WorldRosterDeclaration(tuple(f"w{i}" for i in range(8)))
     run = declare_training_run(checkpoint_dir.parent / "training.db", world_roster=roster)
     server = LiveInferenceServer(
         world_roster=roster,
@@ -109,7 +109,6 @@ def _train_checkpoint(checkpoint_dir: Path, server: LiveInferenceServer, *, epis
         max_episodes=episode,
         checkpoint_dir=checkpoint_dir,
         db_path=checkpoint_dir.parent / "training.db",
-        world_roster=server.world_roster,
         level_name=LEVEL,
     ) as runner:
         runner.run()
@@ -480,7 +479,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
     # UnifiedServer's viewer inherits the trainer's device visibility, so it serves on the
     # trainer's device. A reader on another device is test_cross_device_checkpoints.py.
     pack = _copy_pack(tmp_path, "paired-pack")
-    roster = WorldRosterDeclaration(tuple(f"viewer-{i}" for i in range(8)))
     parent, child = multiprocessing.get_context("spawn").Pipe()
     viewer = unified_server.UnifiedServer(
         config_dir=str(pack),
@@ -489,7 +487,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
         checkpoint_dir=str(tmp_path / "training-alone/checkpoints"),
         metrics_db=tmp_path / "training-alone/run.db",
         inference_port=8799,  # never bound: the headless child replaces only the listener
-        world_roster=roster,
     )
     monkeypatch.setattr(inference_worker, "_child_main", partial(_serve_headless_policy, connection=child))
 
@@ -499,7 +496,6 @@ def test_viewer_selection_between_training_ticks_preserves_next_checkpoint(tmp_p
             config_dir=pack,
             db_path=directory / "run.db",
             checkpoint_dir=directory / "checkpoints",
-            world_roster=roster,
             level_name=LEVEL,
         ) as runner:
             if interleave:
@@ -570,7 +566,6 @@ def test_spawned_viewer_startup_preserves_training_rng(tmp_path: Path, monkeypat
         total_episodes=2,
         checkpoint_dir=str(checkpoints),
         inference_port=0,
-        world_roster=roster,
         metrics_db=metrics_db,
     )
     python_rng = random.Random()

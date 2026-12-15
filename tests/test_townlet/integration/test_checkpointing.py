@@ -441,10 +441,8 @@ class TestExplorationCheckpointing:
 @pytest.fixture
 def completed_demo(tmp_path):
     pack = _copy_pack(tmp_path, "checkpoint-training")
-    roster = WorldRosterDeclaration(tuple(f"checkpoint-{lane}" for lane in range(8)))
     with DemoRunner(
         config_dir=pack,
-        world_roster=roster,
         checkpoint_dir=tmp_path / "checkpoints",
         db_path=tmp_path / "training.db",
         level_name=LEVEL_NAME,
@@ -459,7 +457,6 @@ def completed_demo(tmp_path):
 def _new_checkpoint_receiver(producer):
     return DemoRunner(
         config_dir=producer.config_dir,
-        world_roster=producer.world_roster,
         checkpoint_dir=producer.checkpoint_dir,
         db_path=producer.db_path,
         level_name=LEVEL_NAME,
@@ -781,7 +778,6 @@ class TestDemoRunnerResourceManagement:
             db_path=tmp_path / "test.db",
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
-            world_roster=WorldRosterDeclaration(tuple(f"cleanup-{lane}" for lane in range(8))),
             level_name=LEVEL_NAME,
         ) as runner:
             assert not runner.db_path.exists()
@@ -811,7 +807,6 @@ class TestDemoRunnerResourceManagement:
             db_path=tmp_path / "test.db",
             checkpoint_dir=checkpoint_dir,
             max_episodes=1,
-            world_roster=WorldRosterDeclaration(tuple(f"cleanup-{lane}" for lane in range(8))),
             level_name=LEVEL_NAME,
         )
 
@@ -833,7 +828,6 @@ class TestDemoRunnerResourceManagement:
                 db_path=tmp_path / "test.db",
                 checkpoint_dir=checkpoint_dir,
                 max_episodes=1,
-                world_roster=WorldRosterDeclaration(tuple(f"cleanup-{lane}" for lane in range(8))),
                 level_name=LEVEL_NAME,
             ) as runner:
                 assert runner is not None  # Runner created successfully

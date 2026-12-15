@@ -134,7 +134,7 @@ def _apply_temporal_pack(data: dict) -> None:
         name = affordance["name"]
 
         if name == WRAPAROUND_AFFORDANCE:
-            affordance["available_when"] = f"time_in_window(day_phase, {WRAPAROUND_START}, {WRAPAROUND_END}, 24)"
+            affordance["available_when"] = f"time_in_window(day_phase, {WRAPAROUND_START}, {WRAPAROUND_END})"
 
         elif name == REST_AFFORDANCE:
             affordance["interaction_type"] = "multi_tick"

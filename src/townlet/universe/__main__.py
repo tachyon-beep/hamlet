@@ -86,9 +86,16 @@ def _print_summary(metadata: UniverseMetadata) -> None:
         print(line)
 
 
+def _world_roster_summary(ids: tuple[str, ...]) -> str:
+    """Keep multi-level tables readable. Level detail and JSON always list every ID."""
+    if len(ids) > 16:
+        return f"{ids[0]}..{ids[-1]} ({len(ids)} worlds)"
+    return ", ".join(ids)
+
+
 def _print_level_table(compiled: CompiledUniverse) -> None:
     """One row per level: its shape and the hashes a checkpoint or a transfer compares."""
-    header = ("Level", "Affordances", "Actions", "Obs Dim", "Cells", "VFS Hash", "Token Type Schema", "Layout Hash")
+    header = ("Level", "Affordances", "Actions", "Obs Dim", "Cells", "VFS Hash", "Token Type Schema", "Layout Hash", "World Roster")
     rows = [header]
     for name in compiled.available_levels:
         summary = compiled.level_summary(name)
@@ -103,6 +110,7 @@ def _print_level_table(compiled: CompiledUniverse) -> None:
                 level.vfs_hash[:16],
                 level.token_type_schema_hash[:16],
                 level.layout_hash[:16],
+                _world_roster_summary(level.run.identity.world_roster.world_ids),
             )
         )
     widths = [max(len(row[column]) for row in rows) for column in range(len(header))]
@@ -124,6 +132,7 @@ def _print_level_detail(compiled: CompiledUniverse, level_name: str) -> None:
             ("Actions", summary.action_count),
             ("Observation Dim", summary.observation_dim),
             ("Grid Cells", "N/A" if summary.grid_cells is None else summary.grid_cells),
+            ("World Roster", ", ".join(level.run.identity.world_roster.world_ids)),
             ("Agent State", ", ".join(agent_state_roster(level.vfs_variables))),
             ("VFS Hash", level.vfs_hash[:16]),
             ("Action Schema Hash", level.action_schema_hash[:16]),
@@ -268,6 +277,7 @@ def _level_payload(compiled: CompiledUniverse, level_name: str) -> dict:
     level = compiled.get_level(level_name)
     return {
         "summary": _metadata_to_dict(compiled.level_summary(level_name)),
+        "world_roster": level.run.identity.world_roster.to_dict(),
         "vfs_hash": level.vfs_hash,
         "action_schema_hash": level.action_schema_hash,
         "observation_schema_hash": level.observation_schema_hash,

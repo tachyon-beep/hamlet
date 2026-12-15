@@ -63,7 +63,7 @@ name `00f971ec`.
 The runtime's job is narrow: execute one compiled level, train one policy on it, and publish
 what happened so that one run can be compared with another.
 
-**Inputs.** A run has four inputs and no others:
+**Inputs.** A training run takes three inputs.
 
 1. the compiled artifact and the level the run trains on, produced by `resolve_launch`
    (`config/resolved_launch.py:38`), which discovers the pack and runs the compiler once.
@@ -71,15 +71,13 @@ what happened so that one run can be compared with another.
    level; `resolve_launch` compiles the whole pack and returns the selected `level_name` beside it
    (`config/resolved_launch.py:38-100`), and a checkpoint stamps that level as `level_name`
    (`training/checkpoint_utils.py:84,418`);
-2. a world roster, a small JSON file naming the run's logical worlds
-   (`config/world_roster.py:49-64`, passed as `--world-roster` in `scripts/run_demo.py:56-61`).
-   q58 rules that the training roster may instead be derived as `w0..wN-1` from the world count,
-   shown by `inspect` and kept in the run. *Not built yet: main 00f971ec still requires the
-   separate `--world-roster` JSON file (`scripts/run_demo.py:56-61`), against q58; the file is to be
-   dropped and the roster derived in the run.*
-3. command-line limits: `--episodes`, a step budget, `--rewind-to-sequence`
-   (`demo/runner.py:250-300`);
-4. the output directories (checkpoints, metrics database, event files, recordings).
+2. command-line limits such as `--episodes` and `--rewind-to-sequence`
+   (`demo/runner.py`).
+3. the output directories (checkpoints, metrics database, event files, recordings).
+
+The compiled [run](../config-schemas/run.md) expands `run.identity.worlds` in numeric order,
+starting with `w0`. See the roster in `inspect`. The run records it in
+`<metrics-db>.run.json` and checkpoint state. Resume verifies the same IDs and order.
 
 Everything about the world, the brain, the learner and the run envelope (seed, world count,
 episode count, checkpoint interval, recording) comes from the artifact. After compile, nothing
@@ -91,15 +89,12 @@ declaration is missing the compiler refuses before the runtime starts. The runti
 constants are limited to logging cadence (`HEARTBEAT_INTERVAL`, `SUMMARY_INTERVAL`,
 `demo/runner.py:247-248`) and one unused constant (section 12).
 
-> **Open question for John:** which settings tier does each runtime family belong to? A first
-> guess: `run.identity` (seed, worlds, episodes) and `learner.yaml` are user-level settings;
-> `run.envelope` (checkpoint interval, recording), the world roster, step budgets and rewind are
-> operator config; nothing in the runtime is a define. The world roster is the odd one: it is
-> required, lives outside the pack, and must match `run.identity.worlds`
-> (`demo/runner.py:295-296`), so the world count is stated twice.
+The level declares the seed, count and episode horizon in `run.identity`. Its
+envelope carries recording and checkpoint settings. The run has one source for
+the world count.
 
 > **John's ruling (12 Dec 2026, RUNTIME.md §14 q1):** The world roster is kept in the run (`run.identity.worlds`), not in a separate file, so the world count is stated once.
-> *Not built yet: at 00f971ec the separate `--world-roster` file is still required (q58, above).*
+> Implemented in 0.2.1 (q58).
 
 ---
 
@@ -548,9 +543,8 @@ counts and identity-keyed worlds, even with the same `evaluation.yaml`.
 > way.*
 
 > **John's ruling (12 Dec 2026, [OBVIOUS] default accepted, CHANGES.md q58):** The training roster may be derived from the world count (`w0..wN-1`), expanded at compile and shown by `inspect`; a value derived visibly from a declared one is not a hidden default.
-> *Not built yet: main 00f971ec requires a separate `--world-roster` JSON file
-> (`scripts/run_demo.py:56-61`), against q58; the roster is to be derived in the run and the file
-> dropped.*
+> The training roster is derived in 0.2.1 (§2). The evaluator still reuses the training
+> worlds until the separate q56 change.
 
 **Live viewer.** The unified server runs training in a thread and the viewer in a spawned child
 process, so building the viewer's policy and resetting its worlds never touch the trainer's RNG
@@ -686,7 +680,7 @@ section says what the runtime must change to run that. None of it is built, and 
 | Selection | one network forward for all rows | one forward per brain over the rows bound to it, scattered back into a joint action |
 | Physics | one actor per world | all agents' actions resolved in the same tick; contention (two agents, one affordance, one item) needs a declared rule |
 | Terminals and done | per world | per agent (an agent can finish while its world runs) and per world (the episode ends) |
-| Reward | `[N]` | per agent row; a group term (a filtered reduction such as `sum_over(group, var, where:, empty:)`, q27) evaluated per world and broadcast or credited. *Not built yet: main 00f971ec has `sum_agents` and family (landed 13 Dec against q27, `world/expression/functions.py:1602-1638`); they are to be replaced by filtered `*_over` reductions.* |
+| Reward | `[N]` | per agent row; a group term (a filtered reduction such as `sum_over(group, var, where:, empty:)`, q27) evaluated per world and broadcast or credited. 0.2.1 implements filters for S1. Team credit and named groups are pending. |
 | Replay | one buffer | one per brain, holding only its agents' rows |
 | Learner, optimizer, target net, epsilon | one | one set per brain |
 | Lane outcome | one per world | one per agent per episode, plus one per world for group measures |
@@ -723,8 +717,8 @@ With several agents there are two different signals:
 - the **selection signal**: a group measure, such as John's example "average health of every living
   agent in the box", which needs a reduction across agents with an authored filter ("living" is a
   predicate the pack declares, not an engine concept). q27 rules general filtered `*_over`
-  reductions for this. *Not built yet: the unfiltered `sum_agents` family at 00f971ec has no
-  `where:` or `empty:` and is to be replaced.*
+  reductions for this. S1 supports `mean_over(health, where: alive, empty: 0.0)` in a
+  global variable. A future group parameter selects among multiple agents.
 
 > **Proposal (not decided):** keep the two separate. The runtime computes declared group measures at
 > each batch commit from the lane outcomes and the final world state, and publishes them beside the
@@ -773,7 +767,7 @@ in the item's `owner_slot` (q53a, [item reference](../config-schemas/items.md#ac
 
 ## 14. Open questions for John (collected)
 
-1. **Decided 12 Dec 2026: tier is per field (CHANGES.md q15), and the world roster is kept in the run, not in a separate file (q58; not built yet: 00f971ec still requires `--world-roster`).** Was: Settings tiers for the runtime families (section 2), and whether the world roster file should
+1. **Decided 12 Dec 2026: tier is per field (CHANGES.md q15), and the world roster is kept in the run, not in a separate file (q58, implemented in 0.2.1).** Was: Settings tiers for the runtime families (section 2), and whether the world roster file should
    stay separate from `run.identity.worlds`.
 2. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the completion clock and curiosity annealing read a declared measure, not survival time.** (CHANGES.md q19) Was: Should the completion clock and curiosity annealing read a declared measure instead of survival
    time (section 7)?

@@ -12,17 +12,29 @@ run:
     recording: null
 ```
 
-`seed` is nonnegative. `worlds` and `episodes` are positive. The launch must
-supply a world-roster declaration of exactly that size. Per-world seeds use the
-authored roster IDs, not an index synthesized from the world count. The declared
+`seed` is nonnegative. `episodes` is positive. Write `worlds` as a positive YAML
+integer. Booleans, quoted counts and floating-point numbers are refused. The declared
 episode horizon controls PER beta annealing and the end-of-horizon learner
 verdict. An explicit `--episodes` changes the launch stop bound only.
 
-> **Ruling q58 (12 Dec 2026): to be replaced.** A training run may derive its roster
-> `w0..wN-1` from `worlds`, shown by `inspect` and kept in the run. The separate
-> `--world-roster` JSON file that `scripts/run_demo.py` requires today (`scripts/run_demo.py:57`)
-> landed against that ruling and is to be dropped; per-world seeds will then use the derived
-> IDs.
+The compiler expands each level's `run.identity.worlds` into an ordered training
+roster. The example above has eight lanes, `w0` through `w7`. Lane 10 in a
+larger batch is `w10`. Per-world random streams use these IDs. The count is
+the only roster input.
+
+To see every ID, compile the pack and inspect the saved artifact.
+
+```bash
+uv run python -m townlet.universe compile configs/default_curriculum
+uv run python -m townlet.universe inspect configs/default_curriculum --level L1_full_observability
+```
+
+The table shows **World Roster** for each level. Above 16 worlds it shows
+the range and count. Select a level to see every ID. With `--format json`, IDs
+are in `world_roster.world_ids` for the selected level or
+`levels.<level>.world_roster.world_ids` for the whole pack. Training records
+the same ordered roster in `<metrics-db>.run.json` and in the native checkpoint
+world state. Resume checks the saved roster against the compiled run.
 
 `checkpoint_interval` counts completed batch episodes. `output_subdir` names
 the folder for a new server launch without explicit output locations.

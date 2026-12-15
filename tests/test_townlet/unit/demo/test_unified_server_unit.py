@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.unified_server import UnifiedServer
 
 
@@ -34,7 +33,6 @@ def unified_server(minimal_config_dir: Path) -> UnifiedServer:
         config_dir=str(minimal_config_dir),
         total_episodes=10,
         checkpoint_dir=str(minimal_config_dir / "checkpoints"),
-        world_roster=WorldRosterDeclaration(("server-test-world",)),
     )
 
 
@@ -73,7 +71,7 @@ def test_resume_with_changed_envelope_preserves_both_configurations(unified_serv
     data = yaml.safe_load(original)
     data["run"]["envelope"]["checkpoint_interval"] = 17
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    resumed = UnifiedServer(str(unified_server.config_dir), 20, str(root / "checkpoints"), world_roster=unified_server.world_roster)
+    resumed = UnifiedServer(str(unified_server.config_dir), 20, str(root / "checkpoints"))
     resumed._persist_config_snapshot(root)
     assert (root / "config_snapshot" / relative).read_text() == original
     digest = resumed.resolved_launch.compiled.metadata.config_hash

@@ -322,12 +322,13 @@ class VFSProfileCompiler:
             expected_shape = "agent" if var.scope == VariableScope.AGENT else "scalar"
             assert expr is not None
             if expr.rows != expected_shape:
-                raise TypeCheckError(self._scope_shape_refusal(var, expr.rows))
+                raise TypeCheckError(self._scope_shape_refusal(var, expr))
         return compiled
 
     @staticmethod
-    def _scope_shape_refusal(var: VariableDeclaration, output_shape: str) -> str:
+    def _scope_shape_refusal(var: VariableDeclaration, expr: Expr) -> str:
         """Why an expression's row shape does not fit its declared scope, and what to declare instead."""
+        output_shape = expr.rows
         if var.scope == VariableScope.AGENT:
             return (
                 f"Variable '{var.id}' is agent-scope but its expression '{var.expression}' reads no per-agent state: "
@@ -336,8 +337,7 @@ class VFSProfileCompiler:
             )
         reduce = ""
         if output_shape == "agent":
-            reduce = reduction_suggestion(str(var.expression), "bool" if var.type == "bool" else "float")
-            reduce = reduce.replace(" Reduce it over this world's agents:", " Or reduce it over this world's agents:")
+            reduce = reduction_suggestion(str(var.expression), expr.type)
         return (
             f"Variable '{var.id}' is global-scope but its expression '{var.expression}' is {output_shape}-shaped, "
             f"one value per agent (it reads agent state or calls a position function). Declare '{var.id}' with "

@@ -20,7 +20,6 @@ import torch
 
 from tests.test_townlet.integration.test_checkpointing import _new_checkpoint_receiver, write_unbound_checkpoint
 from tests.test_townlet.integration.test_live_inference_checkpoint_identity import _copy_pack
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.runner import DemoRunner
 from townlet.determinism import seed_all
 from townlet.training.checkpoint_utils import (
@@ -37,7 +36,6 @@ PACK_SEED = 42  # declared in configs/test/model_config/levels/L0_test/run.yaml
 def _make_runner(tmp_path: Path) -> DemoRunner:
     return DemoRunner(
         config_dir=_copy_pack(tmp_path, "pack"),
-        world_roster=WorldRosterDeclaration(tuple(f"seed-world-{lane}" for lane in range(8))),
         db_path=tmp_path / "test.db",
         checkpoint_dir=tmp_path / "checkpoints",
         max_episodes=7,
@@ -217,7 +215,6 @@ def test_checkpoint_publication_survives_interrupted_save(completed, tmp_path, m
         db_path=completed.db_path,
         checkpoint_dir=completed.checkpoint_dir,
         max_episodes=7,
-        world_roster=completed.world_roster,
         level_name=LEVEL,
     ) as receiver:
         receiver.run()

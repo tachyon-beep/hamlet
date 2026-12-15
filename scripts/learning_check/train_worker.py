@@ -19,14 +19,12 @@ def main() -> int:
     p.add_argument("--pack", type=Path, required=True)
     p.add_argument("--level", required=True)
     p.add_argument("--episodes", type=int, required=True)
-    p.add_argument("--roster", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--max-world-steps", type=int, help="DemoRunner max_environment_steps: summed live-world transition budget")
     a = p.parse_args()
 
     import torch
 
-    from townlet.config.world_roster import WorldRosterDeclaration
     from townlet.demo.runner import DemoRunner
 
     a.out.mkdir(parents=True, exist_ok=True)
@@ -35,19 +33,18 @@ def main() -> int:
         format="[%(asctime)s] %(message)s",
         handlers=[logging.FileHandler(a.out / "training.log"), logging.StreamHandler(sys.stdout)],
     )
-    roster = WorldRosterDeclaration.from_dict(json.loads(a.roster.read_text()))
     t0 = time.monotonic()
     with DemoRunner(
         config_dir=a.pack,
         db_path=a.out / "metrics.db",
         checkpoint_dir=a.out / "checkpoints",
         max_episodes=a.episodes,
-        world_roster=roster,
         level_name=a.level,
         max_environment_steps=a.max_world_steps,
     ) as runner:
         runner.run()
         episodes_done = runner.current_episode
+        worlds = runner.level.run.identity.worlds
     wall = time.monotonic() - t0
 
     checkpoints = sorted((a.out / "checkpoints").glob("**/checkpoint_ep*.pt"))
@@ -61,7 +58,7 @@ def main() -> int:
         "device": torch.cuda.get_device_name(torch.cuda.current_device()) if torch.cuda.is_available() else "cpu",
         "checkpoints": [str(c) for c in checkpoints],
         "final_checkpoint": str(checkpoints[-1]) if checkpoints else None,
-        "training_view": training_view(a.out / "metrics.db", len(roster.world_ids)),
+        "training_view": training_view(a.out / "metrics.db", worlds),
     }
     summary["world_steps"] = summary["training_view"].get("world_steps")
     if summary["world_steps"]:

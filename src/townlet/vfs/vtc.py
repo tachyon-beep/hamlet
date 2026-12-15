@@ -42,13 +42,14 @@ from townlet.world.expression import ASTNode, FunctionCall, IfThenElse, PathAcce
 from townlet.world.expression.ast_nodes import BinaryOp, Constant, OperatorType, UnaryOp
 from townlet.world.expression.checked import Expr, Origin, check_expr, reduction_calls
 from townlet.world.expression.context import ExecutionContext, InteractionSlots, VariableBounds
-from townlet.world.expression.domain import require_written_in_domain
+from townlet.world.expression.domain import ExpressionDomainError, require_written_in_domain
 from townlet.world.expression.evaluator import BoundLiterals, Evaluator, FoldedEvaluator
 from townlet.world.expression.frame import Frame
 from townlet.world.expression.functions import (
     EVERY_REQUIREMENT,
     FUNCTION_SPECS,
     REQUIRES_ACTIONS,
+    REQUIRES_DAY_LENGTH,
     REQUIRES_INTERACTIONS,
     REQUIRES_RANDOM,
     checked_int_arithmetic,
@@ -681,6 +682,7 @@ def _write_type_refusal(
     schema: Mapping[str, str],
     *,
     checked_expression: Expr,
+    day_length: int | None,
     expression: str,
     condition_type: str | None,
     condition: str | None,
@@ -718,14 +720,14 @@ def _write_type_refusal(
             "write it with overwrite, or compose it with min (and) or max (or)."
         )
     if target_type in BATCH_ROW_REFERENCE_TYPES and _is_constant(expression_ast):
-        constant = _constant_value(expression_ast)
-        if constant != -1:
+        constant = _constant_value(expression_ast, day_length)
+        if constant is not None and constant != -1:
             return (
                 f"{prefix} assigns the constant {constant} to {target_type} '{target_id}'. A constant is the same "
                 "batch row in every world, and the batch is independent worlds (S1), so in every other world it names "
                 "another world's entity. Write -1 (null), or a reference this world holds (agent_id for its agent)."
             )
-    if target_type in BATCH_ROW_REFERENCE_TYPES and not _world_local_reference(expression_ast, target_type, schema):
+    if target_type in BATCH_ROW_REFERENCE_TYPES and not _world_local_reference(expression_ast, target_type, schema, day_length):
         own = ""
         if target_type == "agent_ref":
             own = "agent_id (the acting agent), "
@@ -849,13 +851,13 @@ def _draw_site(site: str, expression_ast: ASTNode, condition_ast: ASTNode | None
 
 
 def _runtime_state_calls(ast: ASTNode) -> tuple[str, ...]:
-    """The functions ``ast`` calls that declare a requirement on their execution context, in call order."""
+    """Calls needing runtime state, excluding facts fixed for the whole level."""
     names: list[str] = []
 
     def visit(value: Any) -> None:
         if isinstance(value, FunctionCall):
             spec = FUNCTION_SPECS.get(value.function_name)
-            if spec is not None and spec.requires:
+            if spec is not None and any(req != REQUIRES_DAY_LENGTH for req in spec.requires):
                 names.append(value.function_name)
         if isinstance(value, ASTNode):
             for ast_field in fields(value):
@@ -874,24 +876,39 @@ def _is_constant(ast: ASTNode) -> bool:
 
     "Reads nothing" alone is not constancy: ``uniform()`` draws, and ``acted()``,
     ``interacted()`` and ``completed()`` read this step's actions and interactions, without
-    naming a variable. A function's declared requirements decide it, never its name: any
-    requirement on the execution context makes the expression per row, so it is never
-    spread over a vector's elements nor folded at compile time.
+    naming a variable. The level clock's period is shared by every row and tick.
+    A window that reads the current tick still has that variable in its read paths.
     """
     return not read_paths(ast) and not _runtime_state_calls(ast)
 
 
-def _constant_value(ast: ASTNode) -> int:
-    """The integer a constant expression (``_is_constant``) evaluates to."""
+def _constant_value(ast: ASTNode, day_length: int | None) -> int | None:
+    """A constant integer, or no proof if a standalone caller has no clock or the value is undefined."""
     assert _is_constant(ast), "only a constant folds at compile time"
+    if day_length is None and _calls_requiring(ast, REQUIRES_DAY_LENGTH):
+        return None
     frame = Frame(1, ())
     context = ExecutionContext(
-        frame, {}, torch.device("cpu"), None, None, None, None, None, substrate=None, variable_bounds=None, interactions=None
+        frame,
+        {},
+        torch.device("cpu"),
+        None,
+        None,
+        None,
+        None,
+        None,
+        substrate=None,
+        variable_bounds=None,
+        interactions=None,
+        day_length=day_length,
     )
-    return int(Evaluator(frame, context).settled_live(ast, site="constant fold", live=None)[0])
+    try:
+        return int(Evaluator(frame, context).settled_live(ast, site="constant fold", live=None)[0])
+    except ExpressionDomainError:
+        return None  # An undefined value cannot prove the reference is null.
 
 
-def _world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, str]) -> bool:
+def _world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, str], day_length: int | None) -> bool:
     """Whether ``ast`` provably names an entity of the writing world, or null, for a ``target_type`` reference.
 
     A syntactic rule, since the type system cannot prove row membership: null (a
@@ -902,7 +919,7 @@ def _world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, 
     ``agent_id * 0``, can name another world's row and is refused.
     """
     if _is_constant(ast):
-        return _constant_value(ast) == -1
+        return _constant_value(ast, day_length) == -1
     if not read_paths(ast):
         return False  # a draw reads nothing and is no world's entity
     if isinstance(ast, Variable | PathAccess):
@@ -917,7 +934,7 @@ def _world_local_reference(ast: ASTNode, target_type: str, schema: Mapping[str, 
         branches = list(ast.arguments[1:])
     else:
         return False
-    return all(_world_local_reference(branch, target_type, schema) for branch in branches)
+    return all(_world_local_reference(branch, target_type, schema, day_length) for branch in branches)
 
 
 class VTCWriteRefusalError(ValueError):
@@ -1008,6 +1025,7 @@ class VTCActionWriteProgram:
         device: torch.device,
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
     ) -> VTCWriteResult:
         """Apply compiled VTC writes to a VFS state snapshot using action and active-agent masks.
 
@@ -1041,6 +1059,7 @@ class VTCActionWriteProgram:
                 device=device,
                 draws=draws,
                 variable_bounds=variable_bounds,
+                day_length=day_length,
             )
             attempted_targets.update(attempted)
             for name, cells in written.items():
@@ -1059,6 +1078,7 @@ class VTCActionWriteProgram:
         device: torch.device,
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
     ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
         """``phase``'s writes computed from ``phase_snapshot``, uncommitted: the writes, the targets
         any of them fired on, and each target's fired cells in its own shape."""
@@ -1073,6 +1093,7 @@ class VTCActionWriteProgram:
             device=device,
             draws=draws,
             variable_bounds=variable_bounds,
+            day_length=day_length,
         )
         attempted = frozenset(effect.write.variable_id for effect in effects if bool(effect.write_mask.any()))
         written: dict[str, torch.Tensor] = {}
@@ -1135,6 +1156,7 @@ class VTCActionWriteProgram:
         device: torch.device,
         draws: DrawInstant | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
     ) -> tuple[_VTCActionWriteEffect, ...]:
         phase_effects: list[_VTCActionWriteEffect] = []
         context_vfs = dict(phase_snapshot)
@@ -1151,6 +1173,7 @@ class VTCActionWriteProgram:
             None,
             substrate=None,
             variable_bounds=variable_bounds,
+            day_length=day_length,
             interactions=None,
         )
         evaluator = Evaluator(frame, context)
@@ -1656,6 +1679,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
         literals: BoundLiterals,
     ) -> VTCWriteResult:
         """Apply compiled transition-rule writes using phase snapshots and masked commits.
@@ -1700,6 +1724,7 @@ class VTCTransitionRuleProgram:
                 draws=draws,
                 interactions=interactions,
                 variable_bounds=variable_bounds,
+                day_length=day_length,
                 literals=literals,
             )
             attempted_targets.update(attempted)
@@ -1719,6 +1744,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
         literals: BoundLiterals,
     ) -> tuple[list[PhaseWrite], frozenset[str], dict[str, torch.Tensor]]:
         """``phase``'s rule writes computed from ``phase_snapshot``, uncommitted: the writes, the
@@ -1734,6 +1760,7 @@ class VTCTransitionRuleProgram:
             draws=draws,
             interactions=interactions,
             variable_bounds=variable_bounds,
+            day_length=day_length,
             literals=literals,
         )
         attempted = frozenset(effect.rule.variable_id for effect in effects if bool(effect.write_mask.any()))
@@ -1798,6 +1825,7 @@ class VTCTransitionRuleProgram:
         draws: DrawInstant | None,
         interactions: InteractionSlots | None,
         variable_bounds: VariableBounds,
+        day_length: int | None,
         literals: BoundLiterals,
     ) -> tuple[_VTCTransitionRuleEffect, ...]:
         phase_effects: list[_VTCTransitionRuleEffect] = []
@@ -1833,6 +1861,7 @@ class VTCTransitionRuleProgram:
                     None,
                     substrate=None,
                     variable_bounds=variable_bounds,
+                    day_length=day_length,
                     interactions=frame_interactions,
                 )
                 evaluators[frame] = FoldedEvaluator(frame, context, literals)
@@ -2042,7 +2071,7 @@ def compile_vtc_transition_rules_with_phase_graph(
     targets: Mapping[str, VTCWriteTarget],
     phase_graph: TransitionPhaseGraph,
 ) -> VTCTransitionRuleProgram:
-    return lower_vtc_transition_rules(rules, targets, phase_graph, None, scope_key="rules")
+    return lower_vtc_transition_rules(rules, targets, phase_graph, None, scope_key="rules", day_length=None)
 
 
 def lower_vtc_transition_rules(
@@ -2052,6 +2081,7 @@ def lower_vtc_transition_rules(
     checked: Mapping[str, Expr] | None,
     *,
     scope_key: str,
+    day_length: int | None,
 ) -> VTCTransitionRuleProgram:
     """Compile relationship/social-state rules using an explicit transition phase graph.
 
@@ -2150,6 +2180,7 @@ def lower_vtc_transition_rules(
             type_refusal = _write_type_refusal(
                 schema,
                 checked_expression=expression_expr,
+                day_length=day_length,
                 expression=write["expression"],
                 condition_type=next((operand.type for operand in predicates if operand.type != "bool"), None),
                 condition=condition,
@@ -2424,7 +2455,9 @@ def compile_vtc_action_writes_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCActionWriteProgram:
     """Compile ActionConfig writes using an explicit VTC transition phase graph."""
-    return _compile_vtc_action_writes_with_phase_graph(actions, targets, phase_graph, affordance_index_by_name=None, checked=None)
+    return _compile_vtc_action_writes_with_phase_graph(
+        actions, targets, phase_graph, affordance_index_by_name=None, checked=None, day_length=None
+    )
 
 
 def compile_vtc_affordance_occupancy(
@@ -2443,7 +2476,7 @@ def compile_vtc_affordance_occupancy_with_phase_graph(
     phase_graph: TransitionPhaseGraph,
 ) -> VTCActionWriteProgram:
     """Compile affordance occupancy writes using an explicit VTC transition phase graph."""
-    return lower_vtc_affordance_occupancy(actions, targets, affordance_ids, phase_graph, None)
+    return lower_vtc_affordance_occupancy(actions, targets, affordance_ids, phase_graph, None, day_length=None)
 
 
 def lower_vtc_affordance_occupancy(
@@ -2452,10 +2485,12 @@ def lower_vtc_affordance_occupancy(
     affordance_ids: Sequence[str],
     phase_graph: TransitionPhaseGraph,
     checked: Mapping[str, Expr] | None,
+    *,
+    day_length: int | None,
 ) -> VTCActionWriteProgram:
     affordance_index_by_name = _affordance_index_by_name(affordance_ids)
     return _compile_vtc_action_writes_with_phase_graph(
-        actions, targets, phase_graph, affordance_index_by_name=affordance_index_by_name, checked=checked
+        actions, targets, phase_graph, affordance_index_by_name=affordance_index_by_name, checked=checked, day_length=day_length
     )
 
 
@@ -2560,6 +2595,7 @@ def _compile_vtc_action_writes_with_phase_graph(
     *,
     affordance_index_by_name: Mapping[str, int] | None,
     checked: Mapping[str, Expr] | None,
+    day_length: int | None,
 ) -> VTCActionWriteProgram:
     namespace = _write_namespace(targets)
     sources = _expression_sources_of(targets)
@@ -2616,6 +2652,7 @@ def _compile_vtc_action_writes_with_phase_graph(
             type_refusal = _write_type_refusal(
                 schema,
                 checked_expression=expression_expr,
+                day_length=day_length,
                 expression=write.expression,
                 condition_type=None if condition_expr is None else condition_expr.type,
                 condition=write.condition,

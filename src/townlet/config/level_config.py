@@ -88,6 +88,8 @@ class AuthoredLevelConfig(BaseModel):
     def validate_day_length(self):
         if self.active_temporal and self.day_length is None:
             raise ValueError("day_length is required when active_temporal=true")
+        if isinstance(self.day_length, int) and self.day_length >= 1 << 63:
+            raise ValueError("day_length must fit the signed int64 tick range (at most 9223372036854775807)")
         if not self.active_temporal and self.day_length is not None:
             raise ValueError("day_length must be null when active_temporal=false")
         return self

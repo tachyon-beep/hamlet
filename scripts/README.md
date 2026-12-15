@@ -32,9 +32,30 @@ fixtures, so successful conversion alone does not establish that a pack compiles
 The current steps materialize inherited level settings in each `level.yaml`,
 replace null action lists with `{custom: []}`, declare the former Q-head settings
 and set each grid's structure limit to its existing connected region count.
-Review that limit if you plan to add walls. Explicit choices are retained on a
-second run. Recompile packs and start new checkpoints. The tool only converts
-configuration files. Further 0.2.1 changes will join these steps before release.
+Review that limit if you plan to add walls.
+
+The expression pass converts `sum_agents`, `min_agents`, `max_agents`,
+`mean_agents`, `any_agents` and `all_agents` to `*_over` calls. It selects the
+world's one agent with `where: true` and writes a typed fallback in the
+unreachable `empty:` branch (numeric zero, `false` for any, `true` for all).
+Choose the empty value deliberately when you add a filter. For example, a
+count of live agents can use `"sum_over(where(alive, 1, 0), where: true, empty: 0)"`.
+The old `simplex_noise` alias becomes `perlin_noise`.
+
+The tool removes the fourth argument of `time_in_window` only when its literal
+period agrees with the `day_length` of every level using that declaration.
+Resolve a different or computed period before migrating. If a pack declaration
+needs different expressions per level, override the family on those levels.
+The compiler requires an active clock for every window, including
+`stratum.temporal_support: enabled` and `level.active_temporal: true`.
+
+Remove `--world-roster` from scripts that launch training. The [run](../docs/config-schemas/run.md)
+supplies the ordered IDs from its world count. Write `run.identity.worlds` as a
+positive YAML integer. Existing files with custom IDs cannot choose the new
+training streams.
+
+A second pass keeps explicit choices. Recompile packs and start fresh checkpoints.
+The tool only converts configuration files. Further 0.2.1 changes will join these steps before release.
 
 ### `validate_compiler_cli.py`
 
@@ -72,22 +93,24 @@ Renders the function table in `docs/config-schemas/expressions.md` from the regi
 
 **Unified demo server** for training, inference, and live visualization.
 
-Single-command interface for running Townlet training with a live inference server.
+Training derives the world IDs from the selected level's `run.identity.worlds`.
+Use [the compiler's inspect command](../docs/config-schemas/run.md) to view them.
+The run saves the IDs beside the metrics database and checks them on resume.
 
 ```bash
 # Start training + inference (then run frontend separately)
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --episodes 10000 --inference-port 8766 --world-roster /path/to/world-roster.json
+    --episodes 10000 --inference-port 8766
 
 # In another terminal: cd frontend && npm run dev
 
 # Resume from checkpoint
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766 --world-roster /path/to/world-roster.json
+    --checkpoint-dir runs/L1_full_observability/2025-11-02_123456/checkpoints --inference-port 8766
 
 # Custom inference port
 python scripts/run_demo.py --config configs/default_curriculum --level L1_full_observability \
-    --episodes 5000 --inference-port 8800 --world-roster /path/to/world-roster.json
+    --episodes 5000 --inference-port 8800
 ```
 
 The metrics database selects a persistent training run. By default it is the

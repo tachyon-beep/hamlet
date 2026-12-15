@@ -231,6 +231,7 @@ def test_an_affordance_rule_reading_a_global_reads_its_own_world(expression: str
     pressure = torch.tensor([0.0, 1.0, 2.0])
     updated = program.apply(
         variable_bounds={},
+        day_length=None,
         vfs_state={"wear": torch.zeros(3, 3), "pressure": pressure},
         active_mask=torch.tensor([True, True, True]),
         device=torch.device("cpu"),
@@ -269,6 +270,7 @@ def test_a_failed_claim_is_still_an_attempt_and_moves_nothing() -> None:
     held = torch.tensor([[0.0], [1.0]])
     result = program.apply(
         variable_bounds={},
+        day_length=None,
         actions=torch.tensor([20, 0]),
         vfs_state={"occupied_by": held.clone()},
         active_mask=torch.tensor([True, True]),

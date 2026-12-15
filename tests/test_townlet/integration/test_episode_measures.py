@@ -12,7 +12,6 @@ import yaml
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 from tensorboard.util.tensor_util import make_ndarray
 
-from townlet.config.world_roster import WorldRosterDeclaration
 from townlet.demo.database import OWNED_BATCH_PREFIX
 from townlet.demo.policy_evaluation import evaluate_policy
 from townlet.demo.runner import DemoRunner
@@ -23,7 +22,6 @@ from townlet.training.load_modes import select_latest_checkpoint
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLE = ROOT / "docs/config-schemas/examples/terminal_goal/measures.yaml"
 LEVEL = "L0_goal"
-ROSTER = WorldRosterDeclaration(("first", "second"))
 
 
 @pytest.fixture
@@ -93,7 +91,6 @@ def train(pack, *, episodes=1, budget=None, rewind=None):
         pack.parent / "metrics.db",
         pack.parent / "models",
         level_name=LEVEL,
-        world_roster=ROSTER,
         max_episodes=episodes,
         max_environment_steps=budget,
         rewind_to_sequence=rewind,
@@ -127,7 +124,7 @@ def test_early_terminal_owns_its_final_expression_and_stored_scalar_in_all_sinks
         "failures": {"value": 0.5, "samples": 2},
     }
     first, second = batch["lanes"]
-    assert [first["world_id"], second["world_id"]] == list(ROSTER.world_ids)
+    assert [first["world_id"], second["world_id"]] == ["w0", "w1"]
     assert [first["terminal_id"], second["terminal_id"]] == ["goal", "out_of_fuel"]
     assert first["measures"] == dict(goal_rate=1.0, fuel_left=1.0, fastest=6.0, slowest=6.0, failures=0.0)
     assert second["measures"] == dict(goal_rate=0.0, fuel_left=0.0, fastest=8.0, slowest=8.0, failures=1.0)
@@ -219,9 +216,7 @@ def test_uncommitted_prefix_including_a_terminal_does_not_publish_measures(pack,
         raise RuntimeError("before commitment")
 
     monkeypatch.setattr(VectorizedPopulation, "commit_episode_outcomes", refuse)
-    with DemoRunner(
-        pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, world_roster=ROSTER, max_episodes=1
-    ) as runner:
+    with DemoRunner(pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, max_episodes=1) as runner:
         with pytest.raises(RuntimeError, match="before commitment"):
             runner.run()
     (batch,) = receipts(runner)
@@ -239,9 +234,7 @@ def test_failure_after_commit_preserves_the_episode_and_measures(pack, monkeypat
         raise RuntimeError("after commitment")
 
     monkeypatch.setattr(VectorizedPopulation, operation, fail)
-    with DemoRunner(
-        pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, world_roster=ROSTER, max_episodes=1
-    ) as runner:
+    with DemoRunner(pack, pack.parent / "metrics.db", pack.parent / "models", level_name=LEVEL, max_episodes=1) as runner:
         with pytest.raises(RuntimeError, match="after commitment") as error:
             runner.run()
     assert error.value.__cause__ is None
@@ -280,3 +273,43 @@ def test_changed_user_declaration_survives_resume_and_rewind_without_relabelling
     events = EventAccumulator(str(replayed._event_directory)).Reload()
     assert "Measures/least_fuel" not in events.Tags()["tensors"]
     assert [event.step for event in events.Tensors("Measures/goal_rate")] == [0]
+
+
+def test_declared_worlds_report_their_own_final_filtered_value(pack, capsys):
+    """A filtered-out agent supplies the authored fallback. Its world still counts."""
+    from townlet.universe.__main__ import main
+
+    stratum = pack / "stratum.yaml"
+    stratum.write_text(stratum.read_text().replace("temporal_support: disabled", "temporal_support: enabled"))
+    path = pack / "levels" / LEVEL / "level.yaml"
+    settings = yaml.safe_load(path.read_text())
+    settings["level"].update(active_temporal=True, day_length=4)
+    path.write_text(yaml.safe_dump(settings))
+    path = pack / "variables.yaml"
+    variables = yaml.safe_load(path.read_text())
+    declarations = variables["variables"]["declarations"]
+    elapsed = next(var for var in declarations if var["id"] == "elapsed")
+    declarations.append(dict(elapsed, id="at_dawn", expression="mean_over(fuel, where: time_in_window(tick, 0, 1), empty: -5.0)"))
+    path.write_text(yaml.safe_dump(variables, sort_keys=False))
+    path = pack / "measures.yaml"
+    measures = yaml.safe_load(path.read_text())
+    measures["measures"]["dawn_fuel"] = dict(measures["measures"]["fuel_left"], source={"variable": "at_dawn", "stat": "final"})
+    path.write_text(yaml.safe_dump(measures))
+
+    assert main(["compile", str(pack)]) == 0
+    capsys.readouterr()
+    assert main(["inspect", str(pack), "--level", LEVEL, "--format", "json"]) == 0
+    roster = json.loads(capsys.readouterr().out)["world_roster"]
+    assert roster["world_ids"] == ["w0", "w1"]
+    runner = train(pack)
+    (batch,) = receipts(runner)
+    assert json.loads((pack.parent / "metrics.db.run.json").read_text())["world_roster"] == roster
+
+    # w0 finishes at tick three and keeps its empty value. Only w1 reaches dawn on tick four.
+    expected = [("w0", -5.0), ("w1", 0.0)]
+    assert [(row["world_id"], row["measures"]["dawn_fuel"]) for row in batch["lanes"]] == expected
+    assert batch["measures"]["dawn_fuel"] == {"value": -2.5, "samples": 2}
+    report = evaluate_policy(config=pack, level=LEVEL, checkpoint=publication(runner).path, episodes=1, overrides={})
+    assert report["run"]["world_ids"] == roster["world_ids"]
+    assert [(row["world_id"], row["measures"]["dawn_fuel"]) for row in report["worlds"]] == expected
+    assert report["episode_measures"][0]["measures"] == batch["measures"]

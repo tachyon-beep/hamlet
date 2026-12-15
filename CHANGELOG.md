@@ -28,6 +28,19 @@ Validate each converted pack, recompile it and start a new training run.
 - The `item` token gains `item_slot` for joining the item's exposed `variable_element` rows,
   including on the ground. The holder's inventory slot stays in `owner_slot`. The new encoding
   `token-2.1` moves `token_type_schema_hash` from `1bfd0b775e0034eb…` to `5381c6505095d490…`.
+- In-world reductions now require a filter and an empty value. Replace the six `*_agents`
+  calls with `*_over(value, where: predicate, empty: fallback)`. A filter can exclude the
+  world's only agent. A reduction never pools worlds.
+- Inlined scalar variables now keep their float32 storage type. A delay that read a
+  scalar with an integer formula must supply an [integer expression](docs/config-schemas/effects.md#delayed-work).
+- `time_in_window(time, start, end)` uses the active level's `day_length`. Reconcile any
+  conflicting fourth argument before migration. Use `perlin_noise` for the gradient field
+  previously also named `simplex_noise`. Clock periods and integer literals must fit in
+  signed 64 bits. The clock capability enters the identity of checked expressions, so
+  action and rule hashes can change even where no window is used.
+- Training derives world IDs in order from the positive integer `run.identity.worlds`.
+  Strings, floats and booleans are refused. Remove `--world-roster`
+  from launch and resume commands. See the roster in `inspect` and `<metrics-db>.run.json`.
 - The declaration schema is now `4.0.0`, the compiled schema is `1.94` and the checkpoint
   format is `36`. Effective telemetry v6 records `settings.level_name` and the resolved
   `settings.level`. TensorBoard HParams v6 uses `level_hash`.

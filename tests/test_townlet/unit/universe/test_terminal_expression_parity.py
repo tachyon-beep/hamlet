@@ -70,6 +70,8 @@ def _function_cases():
 
 def _operator_cases():
     for op in OperatorType:
+        if op is OperatorType.STORAGE_FLOAT32:
+            continue  # Only the compiler inserts this conversion in expanded variable reads.
         if op is OperatorType.NOT:
             yield pytest.param("not (progress > 0.0)", True, id="not")
         elif op in {OperatorType.AND, OperatorType.OR}:
@@ -86,7 +88,12 @@ def _operator_cases():
 
 @pytest.fixture(scope="module")
 def terminal_pack():
-    return RawConfigsV21.from_experiment_dir(Path("configs/test/terminal_goal"))
+    raw = RawConfigsV21.from_experiment_dir(Path("configs/test/terminal_goal"))
+    # The generated cases include windows. Give both their compiler and their evaluator a live clock.
+    stratum = raw.stratum.model_copy(update={"stratum": raw.stratum.stratum.model_copy(update={"temporal_support": "enabled"})})
+    level = raw.levels[_LEVEL]
+    settings = level.settings.model_copy(update={"active_temporal": True, "day_length": 7})
+    return replace(raw, levels={_LEVEL: replace(level, settings=settings)}, family_values={**raw.family_values, "stratum": stratum})
 
 
 @pytest.mark.parametrize("expression,boolean", [*_operator_cases(), *_function_cases()])
@@ -152,6 +159,7 @@ def test_terminal_expression_batch_matches_single_world(terminal_pack, expressio
             bars={"fuel": fuel[selection]},
             temporal={},
             schema=schema,
+            day_length=level.settings.day_length,
             variable_bounds={"fuel": (torch.tensor(0.0), torch.tensor(10.0))},
         )
         return Evaluator(frame, context).settled(ast)

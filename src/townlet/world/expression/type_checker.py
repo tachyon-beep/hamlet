@@ -150,6 +150,8 @@ class TypeChecker(ASTVisitor):
             # Check bool BEFORE int (bool is subclass of int in Python)
             return "bool"
         elif isinstance(value, int):
+            if not -(1 << 63) <= value < (1 << 63):
+                raise TypeCheckError(f"Integer literal {value!r} is outside the int64 range")
             return "int"
         elif isinstance(value, float):
             if not math.isfinite(value) or abs(value) > _FLOAT32_MAX:

@@ -138,6 +138,14 @@ def test_results_separate_success_and_failure_from_time_caps(learning_check, com
     assert metrics["failure_rate"]["mean"] == 0.25
 
 
+def test_training_uses_only_the_prepared_pack_for_world_identities(experiment):
+    assert experiment.run() == 0
+    train = experiment.worker.call_args_list[0]
+    assert train.args[1] == "train_worker.py"
+    assert "--roster" not in train.args[2]
+    assert not (experiment.base / "world-roster.json").exists()
+
+
 def test_same_experiment_resumes(completed_experiment):
     experiment = completed_experiment
     path = experiment.out / "experiment.json"

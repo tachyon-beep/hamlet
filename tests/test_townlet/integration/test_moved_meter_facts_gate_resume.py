@@ -77,8 +77,8 @@ FACTS = (
         "hours_window",
         L3,
         f"levels/{L3}/affordances.yaml",
-        "time_in_window(day_phase, 9, 17, 24)",
-        "time_in_window(day_phase, 9, 18, 24)",
+        "time_in_window(day_phase, 9, 17)",
+        "time_in_window(day_phase, 9, 18)",
         "affordances_hash",
     ),
     MovedFact(
