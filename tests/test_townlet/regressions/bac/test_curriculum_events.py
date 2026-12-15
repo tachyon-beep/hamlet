@@ -34,7 +34,7 @@ def outcome(*, lane=0, batch=1, steps=10, horizon=10, entropy=0.1, reason="cap",
         ),
         progress_measure="episode_length",
         progress_better="higher",
-        progress_value=None if reason in ("budget", "checkpoint", "shutdown") else float(steps),
+        progress_value=None if reason in ("budget", "shutdown") else float(steps),
         batch_episode=batch,
         planned_horizon=horizon,
         reward_total=extrinsic + intrinsic + shaping,
@@ -131,7 +131,7 @@ def test_success_score_distinguishes_equal_durations_and_survives_restore():
     assert [restored.get_stage_info(i) for i in range(2)] == [manager.get_stage_info(i) for i in range(2)]
 
 
-@pytest.mark.parametrize("cut", ["budget", "shutdown", "checkpoint"])
+@pytest.mark.parametrize("cut", ["budget", "shutdown"])
 def test_success_includes_caps_and_excludes_external_cuts(cut):
     manager = curriculum()
     assert manager.get_stage_info(0)["success"] is None

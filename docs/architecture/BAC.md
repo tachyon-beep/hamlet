@@ -224,7 +224,7 @@ population.commit_episode_outcomes(events)
 (`population/vectorized.py:1167`). Each completed lane yields one `LaneOutcome`
 (`training/episode.py:75`): the world ID and episode sequence, reward sums by component (total,
 extrinsic, intrinsic, shaping), policy entropy, and an explicit reason: `authored_terminal`, or a
-runner cut (`cap`, `budget`, `shutdown`, `checkpoint`). A cut is not a terminal: reaching the
+runner cut (`cap`, `budget`, `shutdown`). A cut is not a terminal: reaching the
 episode cap bootstraps from the stored successor. `ClockLedger` (`training/clock_ledger.py`)
 counts vector ticks, eligible transitions, successful optimizer updates and completed batch
 episodes, each in its own unit.

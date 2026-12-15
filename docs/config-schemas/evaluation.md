@@ -137,7 +137,7 @@ without inventing a failure terminal.
 
 During training, `get_stage_info` reports the latest committed episode's
 `completion_reason`, `survival_time` in steps, `terminal_id`, `terminal_outcome`
-and `success`. A recorded budget, checkpoint or shutdown cut has a duration
+and `success`. A recorded budget or shutdown cut has a duration
 and a null score. On a clean mid-episode shutdown the runner discards the
 open episode for replay, so the previous committed result stays in place.
 

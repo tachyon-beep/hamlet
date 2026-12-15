@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from numbers import Real
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, cast, get_args
 
 import numpy as np
 import torch
@@ -1988,6 +1988,8 @@ class VectorizedPopulation(PopulationManager):
 
     def flush_episode(self, agent_idx: int, reason: RunnerCompletionReason) -> EpisodeCompletion | None:
         """Complete a surviving lane for an explicit external stop without changing replay done."""
+        if type(reason) is not str or reason not in get_args(RunnerCompletionReason):
+            raise ValueError(f"Unknown runner completion reason {reason!r}")
         self._require_operation_idle()
         if self._preparing_checkpoint is not None or self._step_active or self._failed_step or self._pending_batch_commit is not None:
             raise RuntimeError("Cannot flush during running, restoring or failed population work")

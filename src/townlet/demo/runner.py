@@ -696,15 +696,6 @@ class DemoRunner:
             self._cleanup_after_error(exc_val)
         return False
 
-    def flush_all_agents(self):
-        """Flush unfinished, participating lanes without repeating completed effects."""
-        if not self.population:
-            return
-
-        for agent_idx in range(self.population.num_agents):
-            if int(self.population.episode_step_counts[agent_idx]) > 0 and not bool(self.population.episode_completed[agent_idx]):
-                self.population.flush_episode(agent_idx, reason="checkpoint")
-
     def _complete_training_episode(self) -> None:
         """Commit actual learner effects before granting the next ENV boundary."""
         population, runtime, curriculum, env = self.population, self.exploration, self.curriculum, self.env

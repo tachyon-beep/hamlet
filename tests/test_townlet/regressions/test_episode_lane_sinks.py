@@ -255,7 +255,7 @@ def test_budget_six_retains_terminal_and_once_only_survivor_truncation(tmp_path:
     assert replay.dones[:6].sum() == 1
     assert not replay.dones[5]
     with pytest.raises(ValueError, match="released-completed"):
-        runner.population.flush_episode(1, reason="checkpoint")
+        runner.population.flush_episode(1, reason="budget")
     assert tuple(runner.population.episode_completions) == outcomes
     assert len(replay) == 6 and runner.completed_live_agent_steps == 6
 

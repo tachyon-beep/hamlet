@@ -277,8 +277,9 @@ ID and episode sequence, planned horizon, reward totals by component, policy ent
 `EpisodeCompletion`: the reason, the count of live transitions (named `survival_time`), the final
 observation and state, and, for `authored_terminal`, the terminal's ID and declared outcome
 (`success` or `failure`). The reasons are `authored_terminal`, `cap`, `budget`, `shutdown`,
-`checkpoint` and, for an unsuccessful run, `failure` (`training/episode.py:16-21`). `budget`,
-`shutdown` and `checkpoint` are external cuts and no learning statistic reads them.
+and, for an unsuccessful run, `failure` (`training/episode.py:16-21`). Learning statistics
+exclude the external cuts `budget` and `shutdown`. Saving a checkpoint preserves the episode
+boundary. Recording and telemetry readers reject a synthetic `checkpoint` ending.
 
 **A stop mid-episode discards the episode.** A shutdown or a failed tick abandons the open batch;
 nothing of it reaches the learner, curriculum or sinks, and resume replays it from the last
@@ -608,11 +609,7 @@ reasonable acceptance test for the agent arena (§13.1).
   (`vectorized_env.py:681-715`, `environment/manual_physical.py`, 288 lines; still without a `src/`
   caller at 00f971ec, `vectorized_env.py:686`)
 - `VectorizedPopulation.select_greedy_actions`, `update_curriculum_tracker` (`population/vectorized.py:2012,2408`)
-- `DemoRunner.flush_all_agents` (`demo/runner.py:662-669`), so the `checkpoint` completion reason is
-  unreachable in production
 - replay adapters `ReplayBuffer.push`, `PrioritizedReplayBuffer.push` (`prioritized_replay_buffer.py:466`)
-- transfer: `training/transfer.py` and the population's two transfer entry points
-  (`population/vectorized.py:3462,3523`)
 
 **Accepted but inert:** `ExplorationStrategy.update(batch)` and `compute_intrinsic_rewards(obs)` are
 abstract on the base class (`exploration/base.py:52-77`); ICM raises on both (`icm.py:204-208`) and

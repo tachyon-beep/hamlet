@@ -163,7 +163,7 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
         assert len(published) == 2
         assert pop.total_steps == pop.clock_ledger.vector_ticks
         assert tuple(now - old for now, old in zip(_clocks(pop), before)) == (5, 7, 0, 0, 0, 0, 0)
-        assert all(pop.flush_episode(lane, "checkpoint") is None for lane in range(2))
+        assert all(pop.flush_episode(lane, "budget") is None for lane in range(2))
         parent.complete()
         committed = _clocks(pop)
         assert committed[3] == before[3] + 1  # Batch commitment is distinct from two lane events.
@@ -175,7 +175,7 @@ def test_lengths2_5_owned_events_and_clock_units(tmp_path, reverse):
             published[0].outcome.reason = "shutdown"
 
 
-@pytest.mark.parametrize("reason", ["cap", "budget", "checkpoint"])
+@pytest.mark.parametrize("reason", ["cap", "budget"])
 def test_external_cuts_keep_owned_reason_and_nonterminal_successor(tmp_path, reason):
     parent = _population(tmp_path)
     pop = parent.population
@@ -359,7 +359,7 @@ def _cut_owned(parent):
         pop.step_population(pop.env)
         pop.step_population(pop.env)
     for lane in range(2):
-        assert pop.flush_episode(lane, "checkpoint") is not None
+        assert pop.flush_episode(lane, "budget") is not None
     assert len(pop.completed_outcomes) == 2
     return pop.completed_outcomes
 
@@ -529,7 +529,7 @@ def test_actual_singleton_tick_and_owned_entropy_are_finite_zero(tmp_path):
     assert pop.episode_step_counts.tolist() == [1]
     assert not state.dones.any()
     assert state.info["successor_action_masks"].shape == (1, 1)
-    pop.flush_episode(0, "checkpoint")
+    pop.flush_episode(0, "budget")
     assert len(pop.completed_outcomes) == 1
     event = pop.completed_outcomes[0]
     assert torch.isfinite(torch.tensor(event.policy_entropy))
