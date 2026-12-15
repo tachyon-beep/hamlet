@@ -35,7 +35,15 @@ class TestASTContext:
 
     def test_module_and_function(self):
         ctx = no_defaults_lint.ASTContext(module="foo.py", function_name="my_func")
-        assert ctx.to_path() == "foo.py::my_func"
+        assert ctx.to_path() == "foo.py::::my_func"
+
+    def test_class_field_context_round_trips_as_a_whitelist_pattern(self):
+        context = no_defaults_lint.ASTContext("foo.py", class_name="Rule", variable_name="label")
+        pattern = no_defaults_lint.parse_whitelist_pattern(f"{context.to_path()}:CALL003")
+        assert pattern.matches_structural("foo.py", context, "CALL003")
+        method_local = no_defaults_lint.ASTContext("foo.py", "Rule", "render", "label")
+        assert not pattern.matches_structural("foo.py", method_local, "CALL003")
+        assert not pattern.matches_structural("foo.py", no_defaults_lint.ASTContext("foo.py", "Rule", "label"), "CALL003")
 
 
 class TestWhitelistPattern:
@@ -101,6 +109,49 @@ class TestWhitelistPattern:
         visitor.visit(ast.parse(f"class {provider}:\n    def __init__(self, threshold=0.1): pass"))
         (((rule, line, _, _), context),) = visitor.violations
         assert not no_defaults_lint.is_whitelisted(module, line, rule, context, patterns)
+
+    @pytest.mark.parametrize(
+        ("module", "owner", "allowed"),
+        [
+            ("config/items_config", "ItemTypeConfig", "description"),
+            ("config/effects_config", "EffectDefinitionConfig", "description"),
+            ("config/effects_config", "CommandConfig", "quantity"),
+            ("universe/dto/action_metadata", "RuntimeAction", "icon"),
+        ],
+    )
+    def test_metadata_exception_does_not_authorize_other_fields(self, module, owner, allowed):
+        patterns = no_defaults_lint.load_whitelist(Path(__file__).resolve().parents[1] / ".defaults-whitelist.txt")
+        path = f"src/townlet/{module}.py"
+        visitor = no_defaults_lint.NoDefaultsVisitor(path)
+        visitor.visit(ast.parse(f"class {owner}:\n    {allowed}: str = Field(default=None)\n    rate = Field(default_factory=int)"))
+        allowed_fields = {
+            context.variable_name: no_defaults_lint.is_whitelisted(path, line, rule, context, patterns)
+            for (rule, line, _, _), context in visitor.violations
+        }
+        assert allowed_fields == {allowed: True, "rate": False}
+
+    @pytest.mark.parametrize(
+        "module",
+        [
+            "config/actions_config",
+            "config/items_config",
+            "config/effects_config",
+            "config/rules_config",
+            "effects/manager",
+            "effects/compiler",
+            "universe/compiler",
+            "universe/compilers/effects",
+            "universe/compilers/future",
+            "universe/validation/limits",
+        ],
+    )
+    def test_new_defaults_in_compiler_and_effects_are_visible(self, module):
+        patterns = no_defaults_lint.load_whitelist(Path(__file__).resolve().parents[1] / ".defaults-whitelist.txt")
+        path = f"src/townlet/{module}.py"
+        visitor = no_defaults_lint.NoDefaultsVisitor(path)
+        visitor.visit(ast.parse("class Future:\n    def step(self, threshold=0.1): pass"))
+        (((rule, line, _, _), context),) = visitor.violations
+        assert not no_defaults_lint.is_whitelisted(path, line, rule, context, patterns)
 
     def test_matches_line_based(self):
         pattern = no_defaults_lint.parse_whitelist_pattern("src/config.py:42:DEF001")

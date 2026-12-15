@@ -123,3 +123,23 @@ def test_sample_missing_param_rejected():
     compiler = command_compiler({"energy": "float"})
     with pytest.raises(TypeCheckError):
         compiler.compile_command(cmd)
+
+
+def test_sample_requires_distribution_parameters_before_compilation():
+    command = CommandNode(type=CommandType.SAMPLE, sample_distribution="uniform", sample_store_path="energy")
+    with pytest.raises(TypeCheckError, match="sample_params"):
+        _compile(command, {"energy": "float"})
+
+
+def test_sample_refuses_uncompiled_parameters_before_reading_state_or_drawing():
+    command = CommandNode(
+        type=CommandType.SAMPLE, sample_distribution="uniform", sample_store_path="energy", sample_params={"min": 0.0, "max": 1.0}
+    )
+    store, bars = meter_registry({"energy": torch.ones(1)})
+    generator = torch.Generator().manual_seed(77)
+    before = generator.get_state()
+    context = ExecutionContext(vfs_registry=store, rng=generator, target_index=0)
+    with pytest.raises(ValueError, match="compiled sample parameters"):
+        CommandExecutor().execute(command, context)
+    assert bars["energy"].item() == 1
+    assert torch.equal(before, generator.get_state())

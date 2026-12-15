@@ -55,6 +55,8 @@ actions:
     - name: REST
       when: "true"
       description: "Rest to recover energy"
+      source_affordance: null
+      writes: []
       commands: []
       costs:
         energy: -0.1
@@ -83,6 +85,8 @@ actions:
     - name: MEDITATE
       when: "true"
       description: "Meditate to improve mood"
+      source_affordance: null
+      writes: []
       commands: []
       effects:
         mood: 0.3
@@ -112,6 +116,8 @@ actions:
     - name: REST
       when: "true"
       description: "Do nothing"
+      source_affordance: null
+      writes: []
       commands: []
   labels:
     preset: gaming

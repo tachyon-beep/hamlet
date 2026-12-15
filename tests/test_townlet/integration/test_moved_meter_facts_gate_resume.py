@@ -44,8 +44,8 @@ FACTS = (
         "rate",
         L1,
         "rules.yaml",
-        '- {variable_id: energy, expression: "-0.01",',
-        '- {variable_id: energy, expression: "-0.02",',
+        'variable_id: energy, expression: "-0.01",',
+        'variable_id: energy, expression: "-0.02",',
         "rules_hash",
     ),
     MovedFact(
@@ -61,8 +61,8 @@ FACTS = (
         "cost",
         L1,
         "rules.yaml",
-        '- {variable_id: energy, expression: "-0.05",',
-        '- {variable_id: energy, expression: "-0.06",',
+        'variable_id: energy, expression: "-0.05",',
+        'variable_id: energy, expression: "-0.06",',
         "rules_hash",
     ),
     MovedFact(

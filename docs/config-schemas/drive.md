@@ -291,7 +291,9 @@ interaction or another affordance. Every progress tick of a multi-tick interacti
   expression: where(interacted("SLEEP"), lag(sleep_streak, 1) + 1, 0)
   initial_value: 0.0
   bounds: null
-  # (plus readable_by, writable_by, exposed_to, semantic_type)
+  readable_by: [engine]
+  writable_by: [engine]
+  exposed_to: []
 # drive
 - id: sleep_streak_bonus
   kind: step

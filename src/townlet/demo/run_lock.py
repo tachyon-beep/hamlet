@@ -8,6 +8,8 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from threading import Lock
 
+from townlet.training.load_modes import CHECKPOINT_WRITER_LOCK
+
 _descriptors: set[int] = set()
 _guard = Lock()
 
@@ -73,5 +75,5 @@ def run_writer_lock(db_path: Path, *, checkpoint_namespace: Callable[[], Path]) 
     """Lock metrics first, then resolve and lock the namespace under that lock."""
     db_path = db_path.resolve()
     with _lock_path(db_path.with_name(f"{db_path.name}.writer.lock")):
-        with _lock_path(checkpoint_namespace() / "writer.lock"):
+        with _lock_path(checkpoint_namespace() / CHECKPOINT_WRITER_LOCK):
             yield

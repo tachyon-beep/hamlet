@@ -166,6 +166,7 @@ class CheckFindings:
     requires_never_failed: tuple[str, ...]
     # Read from the compiled level:
     structure_tokens: int
+    token_advisories: tuple[str, ...]
     saturating_observations: tuple[CheckSaturation, ...]
     commands_and_writes: tuple[tuple[str, str], ...]
     sums_only: SumsOnlyReport | None
@@ -478,6 +479,7 @@ def check(universe: CompiledUniverse, *, level_name: str, ticks: int, seed: int)
         requires_never_held=tuple(name for name in required if name in requires_evaluated and name not in requires_held),
         requires_never_failed=tuple(name for name in required if name in requires_held and name not in requires_failed),
         structure_tokens=level.token_spec.census["structure"],
+        token_advisories=level.token_advisories,
         saturating_observations=_saturating_observations(variables),
         commands_and_writes=_commands_and_writes(universe, level),
         sums_only=identity.sums_only,

@@ -158,6 +158,7 @@ def test_only_per_world_scalar_variables_are_admitted(pack, scope, kind, initial
             type=kind,
             scope=scope,
             lifetime="episode",
+            expression=None,
             initial_value=initial,
             readable_by=["engine"],
             writable_by=["engine"],

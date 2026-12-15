@@ -261,7 +261,9 @@ class CommandCompiler:
             if dist not in required_params:
                 raise TypeCheckError(f"Unsupported sample distribution '{dist}'")
 
-            params = node.sample_params or {}
+            params = node.sample_params
+            if params is None:
+                raise TypeCheckError(f"SAMPLE '{dist}' requires sample_params")
             missing = [p for p in required_params[dist] if p not in params]
             if missing:
                 raise TypeCheckError(f"SAMPLE '{dist}' missing params: {missing}")
@@ -415,7 +417,7 @@ class CommandCompiler:
             )
 
         elif node.type == CommandType.PARALLEL:
-            branches = node.parallel_commands or []
+            branches = node.parallel_commands
             if not branches:
                 raise TypeCheckError("PARALLEL command requires at least one branch")
 

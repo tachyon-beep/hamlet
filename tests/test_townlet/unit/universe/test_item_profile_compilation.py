@@ -22,6 +22,7 @@ def _item_variable(profile: str, identifier: str, initial: float) -> dict:
         "item_profile": profile,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial,
@@ -38,12 +39,11 @@ def _item(identifier: str, profile: str) -> dict:
         "id": identifier,
         "name": identifier,
         "icon": "item",
-        "tags": ["test"],
         "exclusive": True,
         "item_profile": profile,
         "duration": None,
         "cooldown": None,
-        "interactions": {"on_pickup": [], "on_use": [], "on_drop": []},
+        "interactions": {"local_commands": [], "inventory_commands": [], "on_pickup": [], "on_use": [], "on_drop": []},
     }
 
 
@@ -123,6 +123,7 @@ def test_compiler_handles_empty_item_profile_inventory(tmp_path: Path) -> None:
                 "scope": "global",
                 "type": "scalar",
                 "lifetime": "persistent",
+                "expression": None,
                 "exposed_to": [],
                 "bounds": None,
                 "initial_value": 0.0,
@@ -228,3 +229,11 @@ def test_valid_repeated_item_binding_still_reports_the_qualified_duplicate(tmp_p
     _write_variables(pack, ["fruit"], [row, row.copy()])
     with pytest.raises(CompilationError, match="Duplicate variables identifier 'fruit:age'"):
         UniverseCompiler().compile(pack, use_cache=False)
+
+
+def test_artifact_refuses_undeclared_item_profile_before_expression_binding(tmp_path: Path) -> None:
+    pack = copytree("configs/test/items_smoke", tmp_path / "items", ignore=ignore_patterns(".compiled"))
+    payload = UniverseCompiler().compile(pack, use_cache=False).to_dict()
+    payload["items_catalog"]["item_types"][0]["item_profile"] = "fruit"
+    with pytest.raises(ValueError, match=r"items_catalog:item_types\[0\]\.item_profile"):
+        CompiledUniverse.from_dict(payload)

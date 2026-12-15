@@ -4,6 +4,7 @@ variables:
   item_profiles: []
   declarations:
   - id: fuel
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent

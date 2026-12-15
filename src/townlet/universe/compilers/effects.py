@@ -240,7 +240,6 @@ class EffectsCompiler:
                     cooldown=item.cooldown,
                     name=item.name,
                     icon=item.icon,
-                    tags=tuple(item.tags),
                     exclusive=item.exclusive,
                     compiled_on_pickup=programs[item_key(position, "on_pickup")],
                     compiled_on_use=programs[item_key(position, "on_use")],

@@ -422,6 +422,9 @@ class CommandExecutor:
         dist = (command.sample_distribution or "").lower()
         if not dist:
             raise ValueError("sample command missing distribution")
+        param_asts = command.sample_param_asts
+        if not param_asts:
+            raise ValueError("sample command requires compiled sample parameters")
 
         eval_ctx = self._make_eval_context(context, effect=context.effect)
         evaluator = Evaluator(eval_ctx.frame, eval_ctx)
@@ -444,8 +447,6 @@ class CommandExecutor:
 
         target_tensor = context.get_path(command.sample_store_path)
         shape = tuple(target_tensor.shape)
-
-        param_asts = command.sample_param_asts or {}
 
         if dist == "uniform":
             min_val = _eval_ast(param_asts["min"])

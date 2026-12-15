@@ -73,6 +73,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
         "scope": scope,
         "type": type_,
         "lifetime": lifetime,
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -86,6 +87,7 @@ def _decl(var_id: str, *, scope: str = "agent", type_: str = "scalar", lifetime:
 def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | None = None, composition: str = "overwrite") -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": condition,
         "writes": [
@@ -95,7 +97,9 @@ def _rule(rule_id: str, variable_id: str, expression: str, *, condition: str | N
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

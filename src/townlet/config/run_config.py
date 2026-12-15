@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from townlet.config.world_roster import WorldRosterDeclaration
-from townlet.training.load_modes import is_checkpoint_member
+from townlet.training.load_modes import is_reserved_checkpoint_name
 
 
 @lru_cache(maxsize=16)
@@ -69,9 +69,17 @@ class RecordingConfig(BaseModel):
                 f"run.envelope.recording.output_dir {value!r} must be a relative path of plain names "
                 "(no absolute path, '..', or dot-prefixed component; those are reserved for checkpoint staging)"
             )
-        if is_checkpoint_member(path.parts[0]):
-            raise ValueError(f"run.envelope.recording.output_dir {value!r} uses a name reserved for checkpoint files and digests")
+        if is_reserved_checkpoint_name(path.parts[0]):
+            raise ValueError(f"run.envelope.recording.output_dir {value!r} uses a name reserved for the checkpoint writer")
         return value
+
+    def validate_lane(self, worlds: int) -> None:
+        """Use the roster of the launch or saved boundary that owns this recording."""
+        if self.lane >= worlds:
+            raise ValueError(
+                f"run.envelope.recording.lane {self.lane} is not a world of this run "
+                f"(run.identity.worlds is {worlds}; lanes are 0..{worlds - 1})"
+            )
 
 
 class RunEnvelopeConfig(BaseModel):
@@ -100,9 +108,6 @@ class RunConfig(BaseModel):
     def validate_recorded_lane_is_a_world(self) -> RunConfig:
         """The recorded lane names one of the run's worlds."""
         recording = self.envelope.recording
-        if recording is not None and recording.lane >= self.identity.worlds:
-            raise ValueError(
-                f"run.envelope.recording.lane {recording.lane} is not a world of this run "
-                f"(run.identity.worlds is {self.identity.worlds}; lanes are 0..{self.identity.worlds - 1})"
-            )
+        if recording is not None:
+            recording.validate_lane(self.identity.worlds)
         return self

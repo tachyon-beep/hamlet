@@ -84,6 +84,7 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
     pack = _pack(tmp_path)
     rule = {
         "id": "boost",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -93,7 +94,9 @@ def test_transition_rule_write_to_an_expression_variable_refuses_at_compile(tmp_
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

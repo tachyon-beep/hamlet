@@ -38,6 +38,7 @@ def test_agent_expression_static_dependency_retains_batched_shape():
             scope="agent",
             type="scalar",
             lifetime="episode",
+            expression=None,
             exposed_to=[],
             bounds=None,
             initial_value=2.0,
@@ -65,6 +66,7 @@ def test_build_dependency_graph_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="day_count",
             type="scalar",
             bounds=None,
@@ -76,6 +78,7 @@ def test_build_dependency_graph_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="hour",
             type="scalar",
             bounds=None,
@@ -103,6 +106,7 @@ def test_build_dependency_graph_with_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="hour",
             type="scalar",
             bounds=None,
@@ -135,6 +139,7 @@ def test_build_dependency_graph_nested_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -258,6 +263,7 @@ def test_topological_sort_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -269,6 +275,7 @@ def test_topological_sort_no_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="b",
             type="scalar",
             bounds=None,
@@ -301,6 +308,7 @@ def test_topological_sort_linear_deps():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -355,6 +363,7 @@ def test_compile_variable_with_initial_value():
     var = VariableDeclaration(
         readable_by=["engine", "agent"],
         writable_by=["engine"],
+        expression=None,
         id="day_count",
         type="scalar",
         bounds=None,
@@ -411,6 +420,7 @@ def test_compile_global_profile():
         VariableDeclaration(
             readable_by=["engine", "agent"],
             writable_by=["engine"],
+            expression=None,
             id="a",
             type="scalar",
             bounds=None,
@@ -471,6 +481,7 @@ def test_agent_static_dependency_proves_a_batched_output():
             scope="agent",
             type="scalar",
             lifetime="episode",
+            expression=None,
             exposed_to=[],
             bounds=None,
             initial_value=2.0,
@@ -500,6 +511,7 @@ def _declaration(identifier: str, *, scope: str, expression: str | None = None, 
         "scope": scope,
         "type": type,
         "lifetime": "episode",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": False if type == "bool" else 0.0,

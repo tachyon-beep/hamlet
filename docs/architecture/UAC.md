@@ -222,14 +222,13 @@ are the working reference (README).
 
 ### 4.1 Variables
 
-One required pack-scope `variables` declaration lists every registry variable. Each must
-declare `id`, `scope`, `type`, `lifetime` (`tick`, `episode` or `persistent`), `semantic_type`,
-the access policy (`readable_by`, `writable_by`, `exposed_to`) and `bounds` (`[low, high]` or
-`null`), and in practice an `initial_value` or a defining `expression` and, when exposed, a
-`normalization` (`config/variables_config.py:59-81`). `writable_by` admits only `engine`: an
-agent changes state through actions, never by writing a variable directly. A variable reaches the
-observation only if it declares `exposed_to: [agent]`. Contract: `docs/config-schemas/variables.md`;
-semantics: `VFS.md`.
+The pack-scope `variables` declaration lists each variable's `id`, `scope`, `type`,
+`lifetime`, access policy (`readable_by`, `writable_by` and `exposed_to`),
+`bounds`, initial value or tensor initializer, and `expression`.
+For stored state write `expression: null`. Only exposed variables declare
+`semantic_type` and `normalization`. Each item variable selects an `item_profile`
+from `variables.item_profiles`. Only `engine` may write. An agent changes state through
+actions. See the [variable contract](../config-schemas/variables.md) and [VFS](VFS.md).
 
 Access control has two actors only, `engine` and `agent` (`vfs/registry.py:1080-1083`). Engine
 dynamics (movement and affordance costs, meter rates, effect admission) write the store directly
@@ -434,11 +433,8 @@ duration feature as for a literal, and catalogs of literals retain their compact
 - **`for_each: all_agents`** always yields one row, the pipeline's own world's agent
   (`effects/collections.py:13-15`). This is correct under S1, and it is the only way a `global`
   or `affordance` effect addresses agents (`effects/manager.py:474-479`).
-- **A zero budget** for a scope silently refuses every spawn at run time; it is not refused at
-  compile (still true at 00f971ec; q25 refuses it). **There is no ceiling** on
-  `max_active_effects` (`Field(ge=0)`, `config/effects_config.py:320`); effect token capacity grows
-  with it (the remediation record, since deleted, measured a budget of 1e6 taking 21 s and 3.9 GB
-  to compile). *Landed since (#125):* capped at 64 per scope (§5.1).
+- A scope with a declared effect needs a budget from 1 to 64. A scope
+  without a declared effect can use zero.
 - **An effect cannot name affordance state** (`docs/config-schemas/variables.md`, affordance
   scope).
 
@@ -480,9 +476,9 @@ No level of `configs/default_curriculum` uses an effect; its catalog is empty. E
 
 ### 6.1 What is built
 
-The pack-scope `items` catalog declares item types: `id`, `name`, `icon`, `tags`, `exclusive`,
-`vfs_profile` (the item-profile whose variables are its state), optional `duration` and
-`cooldown`, and interaction hooks (`on_pickup`, `on_use`, `on_drop`, plus named
+The pack-scope `items` catalog declares item types: `id`, `name`, `icon`, `exclusive`,
+`item_profile` (a name in `variables.item_profiles`), nullable `duration` and
+`cooldown`, and five required interaction lists (`on_pickup`, `on_use`, `on_drop`, plus named
 `local_commands` and `inventory_commands` that become custom verbs), together with
 `max_items_per_agent` and `max_items_in_world` (`config/items_config.py:124-226`). A level's
 `items_appearance` declares one rule per item type: `spawn_count`, placement (`random`, `fixed`,
@@ -494,8 +490,8 @@ the observation as `item` tokens. Runtime: `items/manager.py`, `items/inventory.
 
 ### 6.2 Parses but inert, and missing
 
-- **`tags`** is required and never read: it is copied onto the compiled item type and the live
-  instance (`universe/compilers/effects.py:215`, `items/manager.py:447`) and nothing consumes it.
+- Item `tags` were removed in 0.2.1. The interaction lists declare `[]` when
+  unused. A level with no spawns declares `items: []` in `items_appearance`.
 - **Expressions cannot read an inventory:** there is no `has_item` or `count_items`. To end an
   episode on an item fact, an item hook must write an agent variable that a terminal reads
   (`docs/config-schemas/terminals.md`).
@@ -574,7 +570,7 @@ removed in #121 or the 0.2.1 integration. Each row records its replacement.
 | ~~Cascades fire only below a threshold capped at 1~~ (triage of the Gemini review, 11 Dec 2026) | `config/bars_v2_config.py:131` (`threshold` in `[0, 1]`); lowered as `source < threshold` on the raw value (`vfs/vtc.py:2908`) | "Too tired hurts health" (above a threshold) and any meter with bounds beyond `[0, 1]` cannot be written as a cascade; a rule can. *Landed since (#121):* every cascade is a rule |
 | Access actors are only `engine` and `agent` | `vfs/registry.py:1080-1083` | No role-based visibility |
 | ~~Hidden defaults on affordances~~ | `costs` and `costs_per_tick` use `default_factory=dict` (`config/affordances_v2_config.py:96-103`); `opening_hours.schedule` uses `default_factory=list` (line 58); the file is blanket-waived in `.defaults-whitelist.txt:134` | Omitting a cost silently means "no cost", against the no-defaults rule. *Landed since (#121):* the fields are gone. The file is still blanket-waived (`.defaults-whitelist.txt:133`, 00f971ec) |
-| Other hidden defaults behind blanket waivers | `config/actions_config.py` (`writes`, line 43), `config/effects_config.py`, `config/items_config.py` (whitelist lines 133-141) | Same class of problem; counted by `.defaults-ratchet` (`COMPILER.md` §11). Still true at 00f971ec (`.defaults-whitelist.txt:132, 139, 140`; ratchet 324): item, action and rule defaults remain (q18; not built) |
+| Defaults in actions, items, variables and rules | [No-defaults checks](COMPILER.md#111-how-no-hidden-defaults-is-enforced-today) | 0.2.1 requires explicit fields and scopes source exceptions by field or function. |
 | ~~Success measured as survival~~ | [Progress measures](../config-schemas/measures.md#measure-progress) | The clock and adaptive curiosity use the selected measure in 0.2.1 (§1.3). |
 
 > **Open question for John:** Should the affordance and item defaults above be removed before
@@ -695,8 +691,8 @@ tokens with per-token presence are its natural carrier. README lists it as "Inte
 2. **Decided 12 Dec 2026 (John accepted the lean): the on-ramp is starters (q17); the written acceptance test is the Schoolyard reference experiment compiled in CI (q22).** (CHANGES.md q17) Was: Should the high-school example be a written acceptance test, and should there be a shorter,
    still explicit, on-ramp (§2)?
 3. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): thresholds are raw values, and costs may name any bounded variable.** (CHANGES.md q26) Was: Thresholds as fractions or raw values; costs on any bounded variable (§4.2)? *Built in #121.*
-4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): surface that parses but never runs is refused at compile or cut.** (CHANGES.md q25) Was: `for_each … as:`, zero effect budget, unbounded budget: build, refuse or cut (§5)? *Partly built in #125:* `as:` deleted and the budget capped at 64; a zero budget still compiles.
-5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): surface that parses but never runs is refused at compile or cut.** (CHANGES.md q25) Was: Item `tags`: give it a reader or cut it (§6)? *Not built yet:* `tags` still parses and is never read.
+4. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): surface that parses but never runs is refused at compile or cut.** (CHANGES.md q25) Was: `for_each … as:`, zero effect budget, unbounded budget: build, refuse or cut (§5)? The binder is gone. A declared effect needs a positive scope budget, up to 64.
+5. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): surface that parses but never runs is refused at compile or cut.** (CHANGES.md q25) Was: Item `tags`: give it a reader or cut it (§6)? 0.2.1 removes `tags`.
 6. **Decided 12 Dec 2026 ([OBVIOUS] default accepted by John): the compiler, not a source lint, enforces no hidden defaults; the affordance and item hidden defaults go with the hash move, so packs break once (no backward compatibility, HLD.md §1).** (CHANGES.md q18) Was: Remove the affordance/item hidden defaults before or with the hash move (§8)? *Partly built:* the affordance defaults went with #121; item, action and rule defaults remain, and the check is still a source lint.
 7. **Decided 12 Dec 2026 (John accepted the lean): the meter vocabulary becomes neutral (per-tick rate, per-action rates keyed by action, authored terminals for lethal, cascades with a comparison), with the token hash move; and a meter may be hidden from the agent, since existence and exposure are separate.** (CHANGES.md q28) Was: May a meter be hidden from the agent once the meter token is folded (§9)? *Built in #121.*
 

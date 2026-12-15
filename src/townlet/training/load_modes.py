@@ -127,7 +127,7 @@ def recording_root_locator(value: object, *, context: str) -> Path:
     if type(value) is not str or "\0" in value:
         raise ValueError(f"Invalid recording root locator in {context}: {value!r}")
     path = Path(value)
-    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value:
+    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value or is_reserved_checkpoint_name(path.parts[0]):
         raise ValueError(f"Invalid recording root locator in {context}: {value!r}")
     return path
 
@@ -135,11 +135,18 @@ def recording_root_locator(value: object, *, context: str) -> Path:
 # Discovery, recording sinks and evaluation reports share this reserved namespace.
 # The old spelling is discovered only to refuse it, including in mixed stores.
 CHECKPOINT_GLOBS = ("checkpoint_save*.pt", "checkpoint_ep*.pt")
+CHECKPOINT_WRITER_LOCK = "writer.lock"
+CHECKPOINT_STAGING_PREFIX = ".checkpoint-"
 
 
 def is_checkpoint_member(name: str) -> bool:
     """Reserve every name matched by discovery, including malformed checkpoints and digests."""
     return any(fnmatchcase(name, pattern) or fnmatchcase(name, pattern + ".sha256") for pattern in CHECKPOINT_GLOBS)
+
+
+def is_reserved_checkpoint_name(name: str) -> bool:
+    """Top-level members the checkpoint writer creates, replaces or removes."""
+    return name == CHECKPOINT_WRITER_LOCK or name.startswith(CHECKPOINT_STAGING_PREFIX) or is_checkpoint_member(name)
 
 
 def check_checkpoint_sequence(sequence: object) -> None:

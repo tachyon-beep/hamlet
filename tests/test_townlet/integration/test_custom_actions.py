@@ -35,6 +35,8 @@ def custom_actions_pack(tmp_path):
                 "name": name,
                 "description": f"Test action {name}",
                 "when": "true",
+                "source_affordance": None,
+                "writes": [],
                 "commands": [],
             }
         )

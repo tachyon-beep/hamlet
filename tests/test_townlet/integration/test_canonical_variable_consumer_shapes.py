@@ -35,6 +35,7 @@ def _declaration(scope: str, variable_type: str, initial: float | bool, expressi
         "scope": scope,
         "type": variable_type,
         "lifetime": "episode",
+        "expression": None,
         "exposed_to": [],
         "bounds": None,
         "initial_value": initial,

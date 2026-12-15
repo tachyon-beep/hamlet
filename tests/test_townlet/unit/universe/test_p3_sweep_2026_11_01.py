@@ -173,6 +173,7 @@ def _action_write_site(pack: Path) -> tuple[Path, str]:
 def _transition_rule_site(pack: Path) -> tuple[Path, str]:
     rule = {
         "id": "probe_rule",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -182,7 +183,9 @@ def _transition_rule_site(pack: Path) -> tuple[Path, str]:
                 "composition": "overwrite",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

@@ -73,7 +73,14 @@ def test_unknown_item_refuses_before_installing_rules_or_spawning() -> None:
     manager = _manager(_catalog())
     appearance = _appearance(
         *(
-            {"item_type": name, "spawn_count": 1, "placement": {"mode": "random"}, "schedule": {"type": "periodic", "period": 4}}
+            {
+                "item_type": name,
+                "spawn_count": 1,
+                "placement": {"mode": "random"},
+                "max_total": None,
+                "when": None,
+                "schedule": {"type": "periodic", "period": 4},
+            }
             for name in ("apple", "missing_item")
         )
     )
@@ -90,7 +97,14 @@ def test_scripted_events_after_tick_zero_fire() -> None:
     manager = _manager(_catalog())
     script = [{"tick": 0, "position": [0, 0]}, {"tick": 5, "position": [1, 1]}, {"tick": 10, "position": [2, 2]}]
     appearance = _appearance(
-        {"item_type": "apple", "spawn_count": 0, "placement": {"mode": "scripted", "script": script}, "schedule": None}
+        {
+            "item_type": "apple",
+            "spawn_count": 0,
+            "placement": {"mode": "scripted", "script": script},
+            "max_total": None,
+            "when": None,
+            "schedule": None,
+        }
     )
     history = _run(manager, appearance, horizon=15)
     for world in range(WORLDS):
@@ -102,7 +116,14 @@ def test_scripted_events_fire_in_tick_order_whatever_the_authored_order() -> Non
     manager = _manager(_catalog())
     script = [{"tick": 10, "position": [2, 2]}, {"tick": 0, "position": [0, 0]}, {"tick": 5, "position": [1, 1]}]
     appearance = _appearance(
-        {"item_type": "apple", "spawn_count": 0, "placement": {"mode": "scripted", "script": script}, "schedule": None}
+        {
+            "item_type": "apple",
+            "spawn_count": 0,
+            "placement": {"mode": "scripted", "script": script},
+            "max_total": None,
+            "when": None,
+            "schedule": None,
+        }
     )
     history = _run(manager, appearance, horizon=15)
     assert [history[tick][0] for tick in (0, 5, 10, 15)] == [1, 2, 3, 3]
@@ -118,6 +139,8 @@ def test_a_despawn_between_script_ticks_does_not_displace_the_script() -> None:
             "item_type": "apple",
             "spawn_count": 0,
             "placement": {"mode": "scripted", "script": script},
+            "max_total": None,
+            "when": None,
             "schedule": None,
         }
     )
@@ -139,6 +162,8 @@ def test_a_normal_schedule_spawns_at_level_start_and_keeps_respawning() -> None:
             "item_type": "apple",
             "spawn_count": 1,
             "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
             "schedule": {"type": "normal", "mean": 5.0, "std_dev": 1.0},
         }
     )
@@ -155,6 +180,8 @@ def test_a_normal_respawn_is_armed_relative_to_the_despawn_tick() -> None:
             "item_type": "apple",
             "spawn_count": 1,
             "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
             "schedule": {"type": "normal", "mean": 5.0, "std_dev": 0.01},
         }
     )
@@ -178,7 +205,14 @@ def test_a_poisson_rules_level_start_batch_is_not_a_draw() -> None:
     """rate 0.05 admits a tick with probability 0.049: the level-start batch must not hang on it."""
     manager = _manager(_catalog(), worlds=8)
     appearance = _appearance(
-        {"item_type": "apple", "spawn_count": 2, "placement": {"mode": "random"}, "schedule": {"type": "poisson", "rate": 0.05}}
+        {
+            "item_type": "apple",
+            "spawn_count": 2,
+            "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
+            "schedule": {"type": "poisson", "rate": 0.05},
+        }
     )
     manager.spawn_initial_items(appearance, current_tick=0)
     assert [len(manager.items_in_world(world)) for world in range(8)] == [2] * 8
@@ -187,7 +221,14 @@ def test_a_poisson_rules_level_start_batch_is_not_a_draw() -> None:
 def test_a_poisson_schedule_keeps_respawning() -> None:
     manager = _manager(_catalog(apple=2))
     appearance = _appearance(
-        {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": {"type": "poisson", "rate": 2.0}}
+        {
+            "item_type": "apple",
+            "spawn_count": 1,
+            "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
+            "schedule": {"type": "poisson", "rate": 2.0},
+        }
     )
     history = _run(manager, appearance, horizon=40)
     # rate 2 admits a tick with probability 0.86; a cycle is 2 ticks of life plus the wait.
@@ -201,7 +242,14 @@ def test_a_periodic_respawn_is_armed_from_the_despawn_tick() -> None:
     its third aging), respawned at t + 8. Ticks 0, 8, 16, 24 over a 30-tick horizon."""
     manager = _manager(_catalog(apple=3))
     appearance = _appearance(
-        {"item_type": "apple", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": {"type": "periodic", "period": 4}}
+        {
+            "item_type": "apple",
+            "spawn_count": 1,
+            "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
+            "schedule": {"type": "periodic", "period": 4},
+        }
     )
     history = _run(manager, appearance, horizon=30)
     for world in range(WORLDS):
@@ -233,13 +281,24 @@ def test_spawn_draws_are_world_local() -> None:
             "item_type": "apple",
             "spawn_count": 2,
             "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
             "schedule": {"type": "normal", "mean": 3.0, "std_dev": 2.0},
         },
-        {"item_type": "medkit", "spawn_count": 1, "placement": {"mode": "random"}, "schedule": {"type": "poisson", "rate": 0.4}},
+        {
+            "item_type": "medkit",
+            "spawn_count": 1,
+            "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
+            "schedule": {"type": "poisson", "rate": 0.4},
+        },
         {
             "item_type": "coin",
             "spawn_count": 0,
             "placement": {"mode": "scripted", "script": [{"tick": t, "position": [t % 5, 0]} for t in (0, 6, 12, 18)]},
+            "max_total": None,
+            "when": None,
             "schedule": None,
         },
     )
@@ -268,7 +327,14 @@ def test_every_due_script_event_fires_one_item() -> None:
     manager = _manager(_catalog())
     script = [{"tick": 4, "position": [0, 0]}, {"tick": 4, "position": [1, 1]}, {"tick": 4, "position": [2, 2]}]
     appearance = _appearance(
-        {"item_type": "apple", "spawn_count": 0, "placement": {"mode": "scripted", "script": script}, "schedule": None}
+        {
+            "item_type": "apple",
+            "spawn_count": 0,
+            "placement": {"mode": "scripted", "script": script},
+            "max_total": None,
+            "when": None,
+            "schedule": None,
+        }
     )
     history = _run(manager, appearance, horizon=6)
     for world in range(WORLDS):
@@ -283,6 +349,8 @@ def test_an_open_ended_time_window_spawns_from_its_start_and_keeps_respawning() 
             "item_type": "apple",
             "spawn_count": 1,
             "placement": {"mode": "random"},
+            "max_total": None,
+            "when": None,
             "schedule": {"type": "time_window", "start_tick": 5, "end_tick": None},
         }
     )

@@ -54,9 +54,18 @@ def _with_expression(pack, site, expression):
         document["rules"]["rules"].append(
             {
                 "id": "witness",
+                "priority": None,
                 "phase": "after_effects",
                 "condition": expression if site == "rule" else None,
-                "writes": [{**write, "effect": None, "condition": expression if site == "rule_write" else None}],
+                "writes": [
+                    {
+                        **write,
+                        "phase": None,
+                        "priority": None,
+                        "telemetry_label": None,
+                        "condition": expression if site == "rule_write" else None,
+                    }
+                ],
             }
         )
     else:
@@ -243,7 +252,9 @@ def test_artifact_keeps_transition_rule_grouping_and_draw_sites(tmp_path):
     write = {
         "variable_id": "inventory_weight",
         "expression": "uniform(0.0, 1.0)",
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
         "clamp": None,
         "composition": "overwrite",
     }
