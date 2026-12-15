@@ -1,4 +1,4 @@
-"""Guardrail tests for v2.1 config size limits."""
+"""Guardrail tests for config size limits."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from tests.test_townlet.helpers.config_builder import prepare_config_dir
 from tests.test_townlet.helpers.meter_variables import keep_pack_meters
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
-from townlet.universe.loaders.v21 import load_v21_configs
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.validation import limits
 from townlet.universe.validation.limits import MAX_ACTIVE_EFFECTS_PER_SCOPE, MAX_ITEM_TYPES, MAX_VFS_PROFILES
 
@@ -99,10 +99,10 @@ def test_item_catalog_limit_is_enforced_by_limits_validation_after_dto_load(tmp_
     _write_variables(config_dir, profile_count=1)
     _write_items_catalog(config_dir, item_types=_make_item_types(MAX_ITEM_TYPES + 1))
 
-    raw = load_v21_configs(config_dir)
+    raw = ParsedPack.from_experiment_dir(config_dir)
 
     with pytest.raises(CompilationError, match="item_types exceeds safety limit"):
-        limits.validate_v21_limits(raw, config_dir, source_map=None)
+        limits.validate_pack_limits(raw, config_dir, source_map=None)
 
 
 def test_item_profile_group_count_is_capped(tmp_path: Path) -> None:

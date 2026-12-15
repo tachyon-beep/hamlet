@@ -34,7 +34,7 @@ def test_compiler_returns_compiled_universe() -> None:
     compiled = compiler.compile(Path("configs/default_curriculum"))
 
     assert isinstance(compiled, CompiledUniverse)
-    # v2.1: universe_name comes from experiment.yaml metadata.name
+    # universe_name comes from experiment.yaml metadata.name
     assert compiled.metadata.universe_name == "Complete Reference Example"
     assert compiled.get_level("L0_0_minimal").token_spec.total_dims == compiled.level_summary("L0_0_minimal").observation_dim
 

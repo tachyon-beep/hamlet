@@ -76,7 +76,7 @@ def test_compile_rejects_unknown_enabled_affordance(tmp_path: Path) -> None:
         UniverseCompiler().compile(config_dir, use_cache=False)
 
 
-def test_compile_accepts_valid_v21_config_pack(tmp_path: Path) -> None:
+def test_compile_accepts_valid_config_pack(tmp_path: Path) -> None:
     config_dir = _copy_experiment(tmp_path)
 
     compiled = UniverseCompiler().compile(config_dir, use_cache=False)

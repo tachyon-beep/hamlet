@@ -15,7 +15,7 @@ from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage, compilation_advisories
 from townlet.universe.loaders.preflight import validate_config_dir
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import variable_location_key
 from townlet.universe.stages import CompilationStage
 from townlet.universe.validation.references import item_profile_error
@@ -98,7 +98,7 @@ _CONTEXTS = {
 EXPRESSION_CONTEXTS = (*_CONTEXTS, "item_hook", "effect_hook", "effect_duration")
 
 
-def _read_context(raw: RawConfigsV21, context: str, owner: str | None) -> ReadContext:
+def _read_context(raw: ParsedPack, context: str, owner: str | None) -> ReadContext:
     if context == "item_hook":
         if raw.items is not None:
             for position, item in enumerate(raw.items.item_types):
@@ -137,7 +137,7 @@ _INLINE_CONTEXTS = {
 }
 
 
-def _filter_inline_reads(raw: RawConfigsV21, namespace: Namespace, reads: ReadContext, symbols: dict[str, str]) -> None:
+def _filter_inline_reads(raw: ParsedPack, namespace: Namespace, reads: ReadContext, symbols: dict[str, str]) -> None:
     """Use the profile compiler's expansion rules before suggesting a read at an early consumer."""
     checked = {}
     for index, declaration in enumerate(raw.variables.declarations):
@@ -178,7 +178,7 @@ def expression_symbols(experiment_dir: Path, *, level: str, context: str, owner:
     """
     directory = Path(experiment_dir).resolve()
     validate_config_dir(directory)
-    raw = RawConfigsV21.from_experiment_dir(directory)
+    raw = ParsedPack.from_experiment_dir(directory)
     if level not in raw.levels:
         raise ValueError(f"Unknown level {level!r} in {directory}")
     reads = _read_context(raw, context, owner)

@@ -118,7 +118,7 @@ def test_l0_needs_policy_survives_the_horizon_where_wait_only_dies(compile_unive
 
 def test_env_loads_substrate_config(cpu_env_factory):
     """Environment should load substrate.yaml and create substrate instance."""
-    # Use canonical v2.1 test config pack via cpu_env_factory default
+    # Use canonical test config pack via cpu_env_factory default
     env = cpu_env_factory(num_agents=1)
 
     # Verify substrate loaded

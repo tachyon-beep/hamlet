@@ -11,12 +11,12 @@ from typing import Any
 import pydantic
 import torch
 
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.dto import AffordanceInfo, AffordanceMetadata, UniverseMetadata
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import locate
 from townlet.universe.stages import CompilationStage
 
@@ -38,13 +38,13 @@ class MetadataCompiler:
         self._get_git_sha = get_git_sha
 
     @staticmethod
-    def build_affordance_metadata(affordances: AffordancesV2Config) -> AffordanceMetadata:
+    def build_affordance_metadata(affordances: AffordancesConfig) -> AffordanceMetadata:
         """Affordance metadata derived from per-level affordances.yaml."""
         return AffordanceMetadata(affordances=tuple(AffordanceInfo(id=aff.name, name=aff.name) for aff in affordances.affordances))
 
     def build_universe_metadata(
         self,
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         all_levels: Mapping[str, CompiledUniverse.LevelMetadata],
         *,
         experiment_dir: Path,
@@ -69,7 +69,7 @@ class MetadataCompiler:
 
     @staticmethod
     def derive_universe_summary(
-        raw: RawConfigsV21,
+        raw: ParsedPack,
         all_levels: Mapping[str, CompiledUniverse.LevelMetadata],
         *,
         experiment_dir: Path,

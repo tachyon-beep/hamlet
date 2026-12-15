@@ -1,4 +1,4 @@
-"""Immutable CompiledUniverse artifact with multi-level support (v2.1)."""
+"""Immutable CompiledUniverse artifact with multi-level support."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 import msgpack  # type: ignore[import]
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.environment_config import EnvironmentConfig
@@ -91,7 +91,7 @@ from townlet.universe.families import (
     resume_gate_hash,
     scoped_families,
 )
-from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.token_hashes import (
     compute_observation_schema_hash,
@@ -425,7 +425,7 @@ class CompiledUniverse:
         arena_hash = FamilyHash("arena_hash")
 
         brain = RequiredConfig("brain", BrainConfig)
-        affordances = RequiredConfig("affordances", AffordancesV2Config)
+        affordances = RequiredConfig("affordances", AffordancesConfig)
         rules = OptionalConfig("rules", RulesConfig)
         drive = RequiredConfig("drive", DriveConfig)
         learner = RequiredConfig("learner", LearnerConfig)
@@ -680,15 +680,15 @@ class CompiledUniverse:
             clock_errors.check_and_raise()
         except CompilationError as exc:
             raise ValueError(str(exc)) from exc
-        levels: dict[str, RawLevel] = {}
+        levels: dict[str, ParsedLevel] = {}
         for name, (values, _, _) in level_families.items():
             authored = AUTHORED_LEVEL.read(values)
             try:
                 resolved = clocks.resolve(authored)
             except ValueError as exc:
                 raise ValueError(f"Compiled universe cache field 'all_levels.{name}.level': {exc}") from exc
-            levels[name] = RawLevel(name, values, resolved)
-        declarations = RawConfigsV21(
+            levels[name] = ParsedLevel(name, values, resolved)
+        declarations = ParsedPack(
             family_values=pack_values,
             levels=levels,
             experiment_dir=Path(".") if experiment_dir is None else experiment_dir,

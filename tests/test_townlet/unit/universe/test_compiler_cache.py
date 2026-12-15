@@ -18,11 +18,11 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 def _copy_experiment(tmp_path: Path, source: Path | None = None) -> Path:
-    """Copy a v2.1 experiment directory into tmp_path."""
+    """Copy an experiment directory into tmp_path."""
     experiment_src = source or Path("configs/test/model_config")
     dest = tmp_path / experiment_src.name
     shutil.copytree(experiment_src, dest, ignore=shutil.ignore_patterns(".compiled"))
@@ -45,7 +45,7 @@ def test_typed_family_views_survive_pack_defaults_replacements_and_cache(tmp_pat
     compiler = UniverseCompiler()
     fresh = compiler.compile(pack, use_cache=True)
     cached = CompiledUniverse.load_from_cache(compiler.cache_artifact_path(pack, fresh.metadata.provenance_id))
-    authored = RawConfigsV21.from_experiment_dir(pack)
+    authored = ParsedPack.from_experiment_dir(pack)
     for compiled in (fresh, cached):
         assert compiled.declared_variables == authored.variables
         assert compiled.declared_effects == authored.effects
@@ -122,11 +122,11 @@ def test_compile_uses_cache_when_hash_matches(tmp_path: Path, monkeypatch: pytes
 
     flag = {"lowering_called": False}
 
-    def _fail_lowering(_cls: type[RawConfigsV21], _store: DeclarationStore):
+    def _fail_lowering(_cls: type[ParsedPack], _store: DeclarationStore):
         flag["lowering_called"] = True
         raise AssertionError("DTO lowering should not run when loading from cache")
 
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_fail_lowering))
+    monkeypatch.setattr(ParsedPack, "from_declarations", classmethod(_fail_lowering))
 
     cached_compiler = UniverseCompiler()
     compiled = cached_compiler.compile(config_dir, use_cache=True)
@@ -209,14 +209,14 @@ def test_compile_rebuilds_cache_when_hash_changes(tmp_path: Path, monkeypatch: p
     builder = UniverseCompiler()
     builder.compile(config_dir, use_cache=True)
 
-    original_lowering = RawConfigsV21.from_declarations
+    original_lowering = ParsedPack.from_declarations
     counter = {"calls": 0}
 
-    def _wrapped_lowering(_cls: type[RawConfigsV21], store: DeclarationStore):
+    def _wrapped_lowering(_cls: type[ParsedPack], store: DeclarationStore):
         counter["calls"] += 1
         return original_lowering(store)
 
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped_lowering))
+    monkeypatch.setattr(ParsedPack, "from_declarations", classmethod(_wrapped_lowering))
 
     UniverseCompiler().compile(config_dir, use_cache=True)
     assert counter["calls"] == 0, "control: an unedited pack is served from the cache"
@@ -388,16 +388,16 @@ def test_invalid_yaml_is_refused_before_cache_lookup(tmp_path: Path, invalid: st
 def test_cache_write_refuses_source_changed_after_discovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_dir = _copy_experiment(tmp_path)
     run = config_dir / "levels" / "L0_test" / "run.yaml"
-    lower = RawConfigsV21.from_declarations
+    lower = ParsedPack.from_declarations
 
-    def edit_during_compile(cls: type[RawConfigsV21], store: DeclarationStore) -> RawConfigsV21:
+    def edit_during_compile(cls: type[ParsedPack], store: DeclarationStore) -> ParsedPack:
         raw = lower(store)
         stat = run.stat()
         run.write_text("# Changed while compiling\n" + run.read_text())
         os.utime(run, ns=(stat.st_atime_ns, stat.st_mtime_ns))
         return raw
 
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(edit_during_compile))
+    monkeypatch.setattr(ParsedPack, "from_declarations", classmethod(edit_during_compile))
     with pytest.raises(CompilationError) as refused:
         UniverseCompiler().compile(config_dir)
     assert [issue.code for issue in refused.value.issues] == [ErrorCode.CONFIG_CHANGED]
@@ -430,15 +430,15 @@ def test_compile_rebuilds_cache_when_compiler_provenance_changes(tmp_path: Path,
     builder = UniverseCompiler()
     builder.compile(config_dir, use_cache=True)
 
-    original_lowering = RawConfigsV21.from_declarations
+    original_lowering = ParsedPack.from_declarations
     counter = {"calls": 0}
 
-    def _wrapped_lowering(_cls: type[RawConfigsV21], store: DeclarationStore):
+    def _wrapped_lowering(_cls: type[ParsedPack], store: DeclarationStore):
         counter["calls"] += 1
         return original_lowering(store)
 
     monkeypatch.setattr(compiler_module, "COMPILER_VERSION", "99.0-test")
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped_lowering))
+    monkeypatch.setattr(ParsedPack, "from_declarations", classmethod(_wrapped_lowering))
 
     UniverseCompiler().compile(config_dir, use_cache=True)
 
@@ -453,14 +453,14 @@ def test_compile_recovers_from_corrupted_cache(tmp_path: Path, monkeypatch: pyte
     cache_path = compiler.cache_artifact_path(config_dir, compiled.metadata.provenance_id)
     cache_path.write_bytes(b"corrupted")
 
-    original_lowering = RawConfigsV21.from_declarations
+    original_lowering = ParsedPack.from_declarations
     counter = {"calls": 0}
 
-    def _wrapped_lowering(_cls: type[RawConfigsV21], store: DeclarationStore):
+    def _wrapped_lowering(_cls: type[ParsedPack], store: DeclarationStore):
         counter["calls"] += 1
         return original_lowering(store)
 
-    monkeypatch.setattr(RawConfigsV21, "from_declarations", classmethod(_wrapped_lowering))
+    monkeypatch.setattr(ParsedPack, "from_declarations", classmethod(_wrapped_lowering))
 
     UniverseCompiler().compile(config_dir, use_cache=True)
 

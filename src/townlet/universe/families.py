@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast, overload
 from pydantic import BaseModel, ConfigDict, StrictInt, ValidationError
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.arena_config import ArenaConfig, GridArena
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
@@ -501,7 +501,7 @@ FAMILIES: tuple[Family[Any], ...] = (
     Family("level", AuthoredLevelConfig, Scope.LEVEL, True, SINGLETON, Role.GATES_RESUME, lower=_lower_level, verify_on_export=True),
     Family(
         "affordances",
-        AffordancesV2Config,
+        AffordancesConfig,
         Scope.LEVEL_WITH_PACK_DEFAULT,
         True,
         Catalog({"affordances": _field("name")}, frozenset({"version"}), frozenset({"traits"})),

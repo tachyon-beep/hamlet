@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from townlet.config.actions_config import ActionsConfig
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig
 from townlet.config.drive_config import DriveConfig
 from townlet.config.environment_config import EnvironmentConfig
@@ -37,14 +37,14 @@ from townlet.universe.source_map import SourceMap
 
 
 @dataclass(frozen=True)
-class RawLevel:
+class ParsedLevel:
     """The effective level declarations, retaining authored brain replacement separately from its pack baseline."""
 
     name: str
     family_values: FamilyValues
     settings: LevelConfig
     arena = LEVEL_ARENA
-    affordances = RequiredConfig("affordances", AffordancesV2Config)
+    affordances = RequiredConfig("affordances", AffordancesConfig)
     rules = OptionalConfig("rules", RulesConfig)
     terminals = OptionalConfig("terminals", TerminalsConfig)
     drive = RequiredConfig("drive", DriveConfig)
@@ -61,11 +61,11 @@ class RawLevel:
 
 
 @dataclass(frozen=True)
-class RawConfigsV21:
+class ParsedPack:
     """A parsed pack. Run-time projections do not determine its declaration roster."""
 
     family_values: FamilyValues
-    levels: dict[str, RawLevel]
+    levels: dict[str, ParsedLevel]
     experiment_dir: Path
     source_map: SourceMap
     experiment = RequiredConfig("experiment", ExperimentConfig)
@@ -91,22 +91,22 @@ class RawConfigsV21:
     def action_label_overrides(self) -> dict[int, str] | None:
         return self._labels.custom if self._labels is not None else None
 
-    def brain_for_level(self, level: RawLevel) -> BrainConfig:
+    def brain_for_level(self, level: ParsedLevel) -> BrainConfig:
         brain = self.brain if level.brain is None else level.brain
         assert brain is not None  # Declaration admission requires an effective brain.
         return brain
 
     @classmethod
-    def from_experiment_dir(cls, experiment_dir: Path) -> RawConfigsV21:
+    def from_experiment_dir(cls, experiment_dir: Path) -> ParsedPack:
         return cls.from_declarations(DeclarationStore.discover(experiment_dir))
 
     @classmethod
-    def from_declarations(cls, store: DeclarationStore) -> RawConfigsV21:
+    def from_declarations(cls, store: DeclarationStore) -> ParsedPack:
         parsed, lowered = store.load()
         return cls(
             family_values=scope_values(parsed, None),
             levels={
-                name: RawLevel(name, scope_values(parsed, name), typed_decl(lowered[name, "level"], LevelConfig).value)
+                name: ParsedLevel(name, scope_values(parsed, name), typed_decl(lowered[name, "level"], LevelConfig).value)
                 for name in store.level_names
             },
             experiment_dir=store.experiment_dir,

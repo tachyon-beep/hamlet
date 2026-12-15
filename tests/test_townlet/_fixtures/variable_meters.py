@@ -4,7 +4,7 @@ These fixtures intentionally construct synthetic config packs that exercise
 the variable-meter and VFS plumbing without claiming to be production packs.
 
 Key design points:
-    - Base packs are cloned from the canonical v2.1 test config
+    - Base packs are cloned from the canonical test config
       (configs/test/model_config) via the shared test_config_pack_path fixture.
     - The dedicated 4- and 12-meter model packs supply each meter's rules and terminals.
     - variables.yaml is generated with the 4 or 12 meters (bounded agent scalars); this
@@ -75,7 +75,7 @@ def task001_config_4meter(tmp_path: Path, test_config_pack_path: Path) -> Path:
     source_pack = repo_root / "configs" / "test" / "model_config_4meter"
     shutil.copytree(source_pack, config_4m)
 
-    # NOTE: 4-meter pack now uses dedicated v2.1 model_config_4meter affordances.yaml;
+    # NOTE: 4-meter pack now uses dedicated model_config_4meter affordances.yaml;
     # we no longer override per-level affordances here.
 
     # Generate matching variables.yaml for 4 meters

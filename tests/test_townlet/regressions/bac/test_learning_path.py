@@ -25,7 +25,7 @@ from townlet.training.load_modes import select_latest_checkpoint
 from townlet.training.q_targets import legal_td_target
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import RawLevel
+from townlet.universe.parsed_pack import ParsedLevel
 from townlet.universe.validation.semantics import _learner_cross_checks
 
 PACKS = Path(__file__).resolve().parents[4] / "configs/test/bac_remediation"
@@ -588,7 +588,7 @@ def test_flat_replay_diagnostic_accounts_for_retention_capacity(tmp_path):
     learner = level.learner.model_copy(update={"replay": buffer})
 
     errors = CompilationErrorCollector(stage="semantics")
-    raw_level = RawLevel(name=LEVEL, family_values={**level.family_values, "learner": learner}, settings=level.settings)
+    raw_level = ParsedLevel(name=LEVEL, family_values={**level.family_values, "learner": learner}, settings=level.settings)
     _learner_cross_checks(raw_level, brain=level.brain, directory=pack, source_map=None, errors=errors)
     with pytest.raises(CompilationError, match="6 retained transitions at most .*fewer than learner.replay.min_size \\(7\\)"):
         errors.check_and_raise()

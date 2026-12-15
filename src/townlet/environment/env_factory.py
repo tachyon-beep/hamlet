@@ -46,10 +46,7 @@ def from_universe[Env: VectorizedHamletEnv](
 ) -> Env:
     """Instantiate an environment using metadata from a compiled universe."""
     if level_name is None:
-        raise ValueError(
-            "VectorizedHamletEnv.from_universe requires an explicit level_name; "
-            "implicit default level selection is not allowed in v2.1 runtime."
-        )
+        raise ValueError("VectorizedHamletEnv.from_universe requires an explicit level_name.")
 
     if isinstance(device, str):
         torch_device = torch.device(device)

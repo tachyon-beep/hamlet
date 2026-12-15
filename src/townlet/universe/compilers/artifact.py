@@ -15,8 +15,8 @@ from townlet.universe.ast_codec import decode_expr, encode_commands, encode_expr
 from townlet.universe.compilers.expressions import CheckedExpressions, resolve_expressions
 from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
-from townlet.universe.raw_configs_v21 import RawConfigsV21
-from townlet.universe.validation.limits import validate_v21_limits
+from townlet.universe.parsed_pack import ParsedPack
+from townlet.universe.validation.limits import validate_pack_limits
 from townlet.universe.validation.references import validate_item_profiles, validate_measure_sources
 from townlet.universe.validation.semantics import (
     validate_arena_placement,
@@ -33,10 +33,10 @@ if TYPE_CHECKING:
     from townlet.universe.compiled import CompiledVFSProfiles
 
 
-def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
+def recheck_declarations(raw: ParsedPack, substrates: Mapping[str, SpatialSubstrate]) -> CheckedExpressions:
     arena_errors = CompilationErrorCollector(stage="Compiled universe arena placement")
     try:
-        validate_v21_limits(raw, raw.experiment_dir, None)
+        validate_pack_limits(raw, raw.experiment_dir, None)
     except CompilationError as exc:
         raise ValueError(str(exc)) from exc
     # Item cells are checked against the stored arena too, so a stored item never lands on a wall.
@@ -120,14 +120,14 @@ def validate_stored_commands(
             raise ValueError(f"Compiled universe cache command tree '{field_name}.{key}' disagrees with its declaration")
 
 
-def rebuild_profiles(raw: RawConfigsV21, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
+def rebuild_profiles(raw: ParsedPack, sites: Mapping[str, Expr]) -> CompiledVFSProfiles:
     try:
         return VFSCompiler().compile_profiles(raw.variables, sites)
     except (CircularDependencyError, TypeCheckError) as exc:
         raise ValueError(f"Compiled universe cache field 'compiled_vfs_profiles': {exc}") from exc
 
 
-def pack_registry_variables(raw: RawConfigsV21) -> tuple[VariableDeclaration, ...]:
+def pack_registry_variables(raw: ParsedPack) -> tuple[VariableDeclaration, ...]:
     """The registry roster pack-scope commands resolve against: every non-item declaration.
 
     A level's runtime roster differs from it only in per-level initial values, which a

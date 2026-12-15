@@ -428,7 +428,7 @@ class TestVariableElementBindings:
         # Identical declarations apart from the id: identical static signatures. Binding
         # is not where that is refused (a flat brain reads the two slots apart); the
         # identity roster is, for a permutation-invariant brain.
-        from townlet.config.affordances_v2_config import AffordancesV2Config
+        from townlet.config.affordances_config import AffordancesConfig
         from townlet.universe.dto.token_spec import DeclaredTraits, token_identities, twin_groups
 
         defs = (_variable_def("twin_a", normalization=_BOUNDED), _variable_def("twin_b", normalization=_BOUNDED))
@@ -437,7 +437,7 @@ class TestVariableElementBindings:
             "twin_b",
         ]
         identities = token_identities(
-            affordances=AffordancesV2Config(version="1.0", traits={}, affordances=[]),
+            affordances=AffordancesConfig(version="1.0", traits={}, affordances=[]),
             enabled_affordances=(),
             position_rank=2,
             compiled_effect_catalog=None,
@@ -529,13 +529,13 @@ class TestMeanCensusAdvisoryWiring:
         return BrainConfig.model_validate(payload)
 
     def _build(self, l1_universe, variables, brain):
-        from townlet.config.affordances_v2_config import AffordancesV2Config
+        from townlet.config.affordances_config import AffordancesConfig
         from townlet.universe.dto.token_spec import DeclaredTraits
         from townlet.universe.source_map import SourceMap
 
         return ObservationCompiler().build_token_spec(
             l1_universe.get_level(L1).substrate,
-            AffordancesV2Config(version="1.0", traits={}, affordances=[]),
+            AffordancesConfig(version="1.0", traits={}, affordances=[]),
             None,
             None,
             None,

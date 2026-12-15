@@ -32,7 +32,7 @@ from townlet.universe.compilers.expressions import level_namespace
 from townlet.universe.compilers.terminals import CompiledTerminals
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap
 from townlet.universe.stages import CompilationStage
 from townlet.vfs.namespace import REWARD_POTENTIAL, REWARD_TERM, Namespace, ReadContext, Symbol
@@ -519,7 +519,7 @@ def _constant_truth(expr: Expr, *, day_length: int | None) -> bool | None:
     return bool(value.item())
 
 
-def lower_rewards(raw: RawConfigsV21, level_name: str, terminals: CompiledTerminals, *, source_map: SourceMap | None) -> CompiledRewards:
+def lower_rewards(raw: ParsedPack, level_name: str, terminals: CompiledTerminals, *, source_map: SourceMap | None) -> CompiledRewards:
     """The level's drive as a reward program, every term checked at its authored origin.
 
     A potential term's discount is the level learner's: both families are level families, in

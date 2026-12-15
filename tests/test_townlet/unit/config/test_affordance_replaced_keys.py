@@ -16,7 +16,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
+from townlet.config.affordances_config import AffordanceParamConfig, AffordancesConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
 
@@ -60,7 +60,7 @@ def test_a_replaced_affordance_key_refuses_naming_its_replacement(key: str, valu
 def test_modulations_refuse_naming_the_let() -> None:
     modulation = {"bar": "energy", "affordances": ["SHOP"], "type": "linear_multiplier", "threshold": 0.3, "min_multiplier": 0.5}
     with pytest.raises(ValidationError) as caught:
-        AffordancesV2Config.model_validate({"version": "1.0", "affordances": [_affordance()], "modulations": [modulation]})
+        AffordancesConfig.model_validate({"version": "1.0", "affordances": [_affordance()], "modulations": [modulation]})
     message = str(caught.value)
     assert "`modulations` is not an affordances field" in message
     assert "let: eff" in message

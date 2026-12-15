@@ -21,7 +21,7 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compilers.rewards import CompiledRewards, lower_drive, lower_rewards
 from townlet.universe.compilers.terminals import AuthoredTerminal, CompiledTerminals
 from townlet.universe.declarations import DeclarationStore
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.vfs.namespace import Namespace
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.context import ExecutionContext, InteractionSlots
@@ -78,7 +78,7 @@ def authored_drive(
 def lower_level_drive(universe: CompiledUniverse, level: str, drive: RewardInputs) -> CompiledRewards:
     """``drive`` lowered as if ``level`` of the universe's pack declared it."""
     assert universe.experiment_dir is not None
-    raw = RawConfigsV21.from_declarations(DeclarationStore.discover(Path(universe.experiment_dir)))
+    raw = ParsedPack.from_declarations(DeclarationStore.discover(Path(universe.experiment_dir)))
     declared = raw.levels[level]
     learner = declared.learner.model_copy(update={"intrinsic": drive.intrinsic})
     raw.levels[level] = replace(declared, family_values={**declared.family_values, "drive": drive.drive, "learner": learner})

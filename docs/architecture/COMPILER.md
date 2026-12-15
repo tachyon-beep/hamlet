@@ -15,7 +15,7 @@ that artifact and nothing else: "compile once, execute many". It is the fifth pi
 must be refused here, with its `file:line`, before a world is built.
 
 - **Source:** `src/townlet/universe/` (`compiler.py`, `families.py`, `declarations.py`,
-  `raw_configs_v21.py`, `stages.py`, `errors.py`, `error_codes.py`, `source_map.py`,
+  `parsed_pack.py`, `stages.py`, `errors.py`, `error_codes.py`, `source_map.py`,
   `symbol_table.py`, `compilers/`, `validation/`, `loaders/`, `dto/`, `behavior_check.py`).
 - **Artifact:** `src/townlet/universe/compiled.py` (`CompiledUniverse`).
 - **CLI:** `python -m townlet.universe {compile,inspect,validate,check}` (`universe/__main__.py`).
@@ -24,6 +24,16 @@ must be refused here, with its `file:line`, before a world is built.
   declarations the compiler will need to own). README is the status authority for what ships.
 
 ---
+
+## Parsing a pack in 0.2.1
+
+Use [`ParsedPack.from_experiment_dir`](../../src/townlet/universe/parsed_pack.py)
+for validated declarations, including one `ParsedLevel` per level. The
+[authoring API](../config-schemas/authoring.md) returns diagnostics or a
+compiled universe. The [affordance declaration](../../src/townlet/config/affordances_config.py)
+retains its stored hash tag so changing the Python name preserves resume
+and transfer identity. The older source locations below refer to the
+historical commits named at the top of this document.
 
 ## Status at a glance
 

@@ -10,7 +10,7 @@ from townlet.universe.compiled import CompiledUniverse
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.declarations import DeclarationStore
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.validation.references import build_symbol_table
 
 
@@ -33,13 +33,13 @@ def test_malformed_clock_shapes_are_structured(pack: Path, field: str) -> None:
         next(var for var in data["variables"]["declarations"] if var["id"] == "day_phase")[field] = 1 if field == "expression" else ["oops"]
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
     assert str(path) in str(caught.value)
 
 
 def test_optional_catalog_can_be_absent(pack: Path) -> None:
     (pack / "items.yaml").unlink()
-    assert RawConfigsV21.from_experiment_dir(pack).items is None
+    assert ParsedPack.from_experiment_dir(pack).items is None
 
 
 @pytest.mark.parametrize("invalid_fragment", [0, 1])
@@ -120,7 +120,7 @@ def test_variable_identity_preserves_profile_and_identifier_components(
             yaml.safe_dump({"variables": {"traits": {}, "declarations": declarations[1:]}}, sort_keys=False)
         )
 
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
 
     assert raw.variables is not None
     discovered = {(variable.item_profile, variable.id) for variable in raw.variables.declarations}
@@ -169,7 +169,7 @@ def test_clock_diagnostic_distinguishes_ordinary_variable_from_item_identity(pac
     level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
     with pytest.raises(CompilationError) as caught:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
 
     assert f"{source}:{clock_line}" in str(caught.value)
 
@@ -220,7 +220,7 @@ def test_effect_fragments_accept_equal_budget_headers(tmp_path: Path) -> None:
     (root / "z_effects.yml").write_text(
         yaml.safe_dump({"effects": {**data, "effect_definitions": data["effect_definitions"][1:]}}, sort_keys=False)
     )
-    assert len(RawConfigsV21.from_experiment_dir(root).effects.effect_definitions) == len(data["effect_definitions"])
+    assert len(ParsedPack.from_experiment_dir(root).effects.effect_definitions) == len(data["effect_definitions"])
 
 
 def test_duplicate_entity_in_one_document_names_both_lines(pack: Path) -> None:
@@ -312,7 +312,7 @@ def test_clock_reference_refusals_have_the_authored_origin(pack: Path, failure: 
     profile_path.write_text(yaml.safe_dump(profiles, sort_keys=False))
     level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
     with pytest.raises(CompilationError) as caught:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
     message = str(caught.value)
     assert str(level_path) in message
     if failure in {"wrong_semantic_type", "noncyclical", "fractional", "boolean", "boolean_period", "equal_literal", "unequal_literal"}:
@@ -344,7 +344,7 @@ def test_clock_reference_selects_global_identity_among_profiles_and_clocks(pack:
     level_doc = yaml.safe_load(level_path.read_text())
     level_doc["level"]["day_length"] = {"period_of": "other_clock"}
     level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
     assert raw.levels["L3_temporal_mechanics"].settings.day_length == 30
 
 

@@ -87,7 +87,13 @@ def _freeze(value: object, site: str, operands: Mapping[str, Expr], consumed: se
                     _freeze_field(getattr(value, name), _member_site(site, field.alias or name), operands, consumed, options),
                 )
             )
-        return ("model", type(value).__qualname__, tuple(members))
+        # A model can pin a persisted identity tag across Python renames. Subclasses keep their own identity.
+        attributes = vars(type(value))
+        if "_identity_tag" in attributes:
+            tag = attributes["_identity_tag"]
+        else:
+            tag = type(value).__qualname__
+        return ("model", tag, tuple(members))
     if is_dataclass(value) and not isinstance(value, type):
         return (
             "record",

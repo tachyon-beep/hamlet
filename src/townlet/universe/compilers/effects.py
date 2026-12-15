@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from pyparsing import ParseBaseException
 
 from townlet.config.actions_config import CustomActionConfig
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.config.effects_config import CommandConfig, EffectsConfig, EffectScope
 from townlet.config.items_config import ItemsCatalogConfig
 from townlet.config.variables_config import VariableDeclaration

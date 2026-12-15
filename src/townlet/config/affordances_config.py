@@ -1,14 +1,15 @@
-"""Affordances configuration DTO for Config v2.1 (level-specific).
+"""Level-specific affordance declarations.
 
 PARSE-TIME DTO: This module validates affordances.yaml structure during compilation.
 Philosophy: All behavioral parameters must be explicitly specified.
 No implicit defaults. Operator accountability.
 
-Design: Validates affordances.yaml structure from v2.1 hierarchical configs.
+Design: Validates affordances.yaml structure from hierarchical configs.
 
 Structure:
     affordances:
       version: "1.0"
+      traits: {}
       affordances: [...]    # How affordances behave in this level
 
 An affordance is its availability (``available_when``), its gate (``requires``) and its
@@ -18,7 +19,7 @@ it, hours an ``available_when`` conjunct (``docs/config-schemas/affordances.md``
 """
 
 from collections.abc import Mapping
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
@@ -30,7 +31,7 @@ from townlet.config.trait_roles import TraitRoles
 
 __all__ = [
     "AffordanceParamConfig",
-    "AffordancesV2Config",
+    "AffordancesConfig",
 ]
 
 
@@ -149,8 +150,8 @@ class AffordanceParamConfig(BaseModel):
         return self
 
 
-class AffordancesV2Config(BaseModel):
-    """Affordances configuration for Config v2.1.
+class AffordancesConfig(BaseModel):
+    """Affordances and their trait roles for one level.
 
     ALL FIELDS REQUIRED (no defaults) - enforces operator accountability.
 
@@ -158,13 +159,17 @@ class AffordancesV2Config(BaseModel):
     - All affordances from environment.yaml MUST be present
 
     Example:
-        >>> config = AffordancesV2Config(
+        >>> config = AffordancesConfig(
         ...     version="1.0",
-        ...     affordances=[...],
+        ...     traits={},
+        ...     affordances=[],
         ... )
     """
 
     model_config = ConfigDict(extra="forbid")
+
+    # This tag is part of the affordances_hash stored in artifacts and checkpoints.
+    _identity_tag: ClassVar[str] = "AffordancesV2Config"
 
     version: Literal["1.0"] = Field(description="Config version")
     affordances: list[AffordanceParamConfig] = Field(description="Affordance parameters for this level")

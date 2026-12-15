@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
+from townlet.config.affordances_config import AffordanceParamConfig, AffordancesConfig
 from townlet.universe.compilers.metadata import MetadataCompiler
 from townlet.universe.dto import AffordanceInfo
 
@@ -20,8 +20,8 @@ def _metadata_compiler() -> MetadataCompiler:
     )
 
 
-def _affordances(*named_requirements: tuple[str, str]) -> AffordancesV2Config:
-    return AffordancesV2Config.model_construct(
+def _affordances(*named_requirements: tuple[str, str]) -> AffordancesConfig:
+    return AffordancesConfig.model_construct(
         affordances=[AffordanceParamConfig.model_construct(name=name, requires=requires) for name, requires in named_requirements]
     )
 

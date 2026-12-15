@@ -15,7 +15,7 @@ from townlet.demo.runner import DemoRunner
 def test_demorunner_threads_training_loop_hyperparameters(tmp_path: Path) -> None:
     """DemoRunner should honor update hyperparameters from learner.yaml."""
 
-    # Prepare v2.1 experiment: copy default_curriculum into a temp directory.
+    # Copy default_curriculum into a temporary experiment directory.
     project_root = Path(__file__).parent.parent.parent.parent
     src_experiment = project_root / "configs" / "default_curriculum"
     experiment_dir = tmp_path / "experiment"

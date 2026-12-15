@@ -1,7 +1,7 @@
-"""Affordance mechanics tests (v2.1-native).
+"""Affordance mechanics tests.
 
 These tests avoid legacy config layouts by building minimal packs via the
-shared config builder and mutating only the v2.1 YAMLs we care about.
+shared config builder and mutating only the YAML files under test.
 Coverage focuses on:
 - Opening hours (an ``available_when`` on ``time_in_window``)
 - Instant effects application on meters

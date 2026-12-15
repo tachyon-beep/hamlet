@@ -1,4 +1,4 @@
-"""Strict semantic helpers for v2.1 universe compilation."""
+"""Strict semantic helpers for universe compilation."""
 
 from __future__ import annotations
 
@@ -25,13 +25,13 @@ from townlet.substrate.grid_geometry import DiscreteGridSubstrate
 from townlet.training.per_sampling import SUCCESSIVE
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationErrorCollector, CompilationMessage
-from townlet.universe.raw_configs_v21 import RawConfigsV21, RawLevel
+from townlet.universe.parsed_pack import ParsedLevel, ParsedPack
 from townlet.universe.source_map import SourceMap, locate, variable_location_key
 from townlet.universe.stages import CompilationStage
 
 
 def validate_item_placements(
-    raw: RawConfigsV21,
+    raw: ParsedPack,
     experiment_dir: Path,
     source_map: SourceMap | None,
     errors: CompilationErrorCollector,
@@ -90,7 +90,7 @@ def validate_item_placements(
                     )
 
 
-def _validate_item_arena(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def _validate_item_arena(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """An item arena needs catalog entries and a profile to store its rows in."""
     items = raw.items
     if items is None or not items.has_arena:
@@ -199,7 +199,7 @@ def _validate_grid_capacity(
             )
 
 
-def validate_arena_placement(level: RawLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
+def validate_arena_placement(level: ParsedLevel, location: str, errors: CompilationErrorCollector, *, source_map: SourceMap | None) -> None:
     """Check the arena against the level roster and its own geometry."""
     if level.arena is None:
         return
@@ -302,9 +302,9 @@ def validate_arena_placement(level: RawLevel, location: str, errors: Compilation
 
 
 def validate_level_actions(
-    level: RawLevel,
+    level: ParsedLevel,
     substrate: SpatialSubstrate,
-    raw: RawConfigsV21,
+    raw: ParsedPack,
     location: str,
     errors: CompilationErrorCollector,
 ) -> None:
@@ -456,7 +456,7 @@ def validate_level_actions(
             return
 
 
-def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def _validate_per_affordance_initial_values(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """A per-affordance initial value names affordances the pack declares, and covers every one a level deploys.
 
     Keyed by affordance name, the mapping is pack scope while the rows are a level's: each
@@ -488,7 +488,7 @@ def _validate_per_affordance_initial_values(raw: RawConfigsV21, source_map: Sour
 
 
 def _learner_cross_checks(
-    level: RawLevel,
+    level: ParsedLevel,
     *,
     brain: BrainConfig,
     directory: Path,
@@ -616,7 +616,7 @@ def _learner_cross_checks(
         )
 
 
-def validate_evaluation_inputs(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+def validate_evaluation_inputs(raw: ParsedPack, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
     """Check held-out IDs and the effective protocol for both source and artifact inputs."""
     for level in raw.levels.values():
         identity = level.run.identity
@@ -641,8 +641,8 @@ def validate_evaluation_inputs(raw: RawConfigsV21, source_map: SourceMap | None,
                 )
 
 
-def validate_v21_semantics(raw: RawConfigsV21, experiment_dir: Path, source_map: SourceMap | None) -> None:
-    """Validate v2.1 semantic constraints after typed config loading.
+def validate_pack_semantics(raw: ParsedPack, experiment_dir: Path, source_map: SourceMap | None) -> None:
+    """Validate semantic constraints after typed config loading.
 
     ``source_map`` upgrades declaration identities to their actual file:line
     origins. Filesystem discovery and scope validation belong to the frontend.

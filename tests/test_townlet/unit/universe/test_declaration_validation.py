@@ -15,12 +15,12 @@ from townlet.config.variables_config import VariablesConfig
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.loaders.v21 import load_v21_configs
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.universe.source_map import SourceMap, variable_location_key
 from townlet.universe.symbol_table import UniverseSymbolTable
 from townlet.universe.validation import limits
 from townlet.universe.validation.references import build_symbol_table, resolve_references
-from townlet.universe.validation.semantics import validate_v21_semantics
+from townlet.universe.validation.semantics import validate_pack_semantics
 
 PACK = Path("configs/test/model_config")
 LEVEL = "L0_test"
@@ -70,9 +70,9 @@ def test_affordance_scope_variable_refuses_in_a_drive_term(tmp_path):
 
 
 def test_semantics_of_loaded_declarations_do_not_recheck_transport_files(tmp_path: Path) -> None:
-    raw = load_v21_configs(PACK)
+    raw = ParsedPack.from_experiment_dir(PACK)
 
-    validate_v21_semantics(raw, tmp_path, source_map=SourceMap())
+    validate_pack_semantics(raw, tmp_path, source_map=SourceMap())
 
 
 @pytest.mark.parametrize(
@@ -84,7 +84,7 @@ def test_semantics_of_loaded_declarations_do_not_recheck_transport_files(tmp_pat
 def test_lockstep_diagnostics_name_both_relocated_declarations(
     tmp_path: Path, mismatch: str, family: str, declared_by: str, code: ErrorCode
 ) -> None:
-    raw = load_v21_configs(PACK)
+    raw = ParsedPack.from_experiment_dir(PACK)
     level = raw.levels[LEVEL]
     if mismatch == "affordances":
         level.affordances.affordances.pop()
@@ -96,7 +96,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(
     source_map.record(f"levels/{LEVEL}/{family}", level_path, 37)
 
     with pytest.raises(CompilationError) as caught:
-        validate_v21_semantics(raw, PACK, source_map)
+        validate_pack_semantics(raw, PACK, source_map)
 
     issue = next(issue for issue in caught.value.issues if issue.code == code)
     assert issue.location == f"{level_path}:37"
@@ -115,7 +115,7 @@ def test_lockstep_diagnostics_name_both_relocated_declarations(
     ],
 )
 def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypatch, limit_name: str, family: str, code: ErrorCode) -> None:
-    raw = load_v21_configs(PACK)
+    raw = ParsedPack.from_experiment_dir(PACK)
     if limit_name == "MAX_ITEM_TYPES":
         item_type = ItemTypeConfig.model_validate(
             {
@@ -142,7 +142,7 @@ def test_limit_diagnostics_use_relocated_family_origin(tmp_path: Path, monkeypat
     source_map.record(family, origin, 19)
 
     with pytest.raises(CompilationError) as caught:
-        limits.validate_v21_limits(raw, PACK, source_map=source_map)
+        limits.validate_pack_limits(raw, PACK, source_map=source_map)
 
     issue = next(issue for issue in caught.value.issues if issue.code == code)
     assert issue.location == f"{origin}:19"
@@ -154,7 +154,7 @@ def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
     from townlet.universe.compilers.rewards import lower_rewards
     from townlet.universe.compilers.terminals import CompiledTerminals
 
-    raw = load_v21_configs(PACK)
+    raw = ParsedPack.from_experiment_dir(PACK)
     raw.levels[LEVEL].drive.extrinsic[0].value = "1.0 * unknown_bar"
     origin = tmp_path / "levels" / LEVEL / "rewards" / "objective.yml"
     source_map = SourceMap()
@@ -171,7 +171,7 @@ def test_drive_term_refusal_uses_relocated_entry_origin(tmp_path: Path) -> None:
 
 
 def test_item_appearance_reference_uses_relocated_family_origin(tmp_path: Path) -> None:
-    raw = load_v21_configs(PACK)
+    raw = ParsedPack.from_experiment_dir(PACK)
     raw.levels[LEVEL] = replace(
         raw.levels[LEVEL],
         family_values={
@@ -199,7 +199,7 @@ def test_item_appearance_reference_uses_relocated_family_origin(tmp_path: Path) 
 
 def test_profile_registration_error_uses_qualified_profile_origin(tmp_path: Path, monkeypatch) -> None:
     """Same-named variables in different profiles never share diagnostic identity."""
-    raw = load_v21_configs(PACK)
+    raw = ParsedPack.from_experiment_dir(PACK)
     declarations = [
         {
             "readable_by": ["engine", "agent"],

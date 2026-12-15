@@ -235,7 +235,7 @@ class ItemsCatalogConfig(BaseModel):
         on the ground with no inventory, or inventories with nothing on the ground, are both
         legitimate shapes. Item types declared into an empty arena are refused here, never
         silently discarded. An empty `item_types` list with an empty arena declares no items at
-        all and lowers to "no catalog" (`RawConfigsV21.from_declarations`).
+        all and lowers to "no catalog" (`ParsedPack.from_declarations`).
         """
         if self.item_types and not self.has_arena:
             raise ValueError(

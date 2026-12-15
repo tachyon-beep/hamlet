@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig, AffordancesV2Config
+from townlet.config.affordances_config import AffordanceParamConfig, AffordancesConfig
 from townlet.config.arena_config import blocked_regions
 from townlet.config.brain_config import BrainConfig
 from townlet.universe.compilers.observation import (
@@ -109,7 +109,7 @@ def _declared_spec(
     walls: tuple[tuple[int, int], ...] = (),
 ) -> TokenSpec:
     """A token spec derived from declarations the way the observation compiler derives it (walls on a 3x3 grid)."""
-    config = AffordancesV2Config(version="1.0", traits={}, affordances=list(affordances))
+    config = AffordancesConfig(version="1.0", traits={}, affordances=list(affordances))
     regions = blocked_regions(walls, (3, 3), ("clamp", "clamp"))
     bindings = canonical_token_bindings(
         structure_regions=regions,

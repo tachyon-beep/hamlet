@@ -10,7 +10,7 @@ import pytest
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.compilers.metadata import MetadataCompiler
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def _metadata_compiler() -> MetadataCompiler:
 
 @pytest.mark.parametrize("failure", ["version", "day_length"])
 def test_metadata_refusals_name_relocated_declaration(relocated_pack: Path, failure: str) -> None:
-    raw = RawConfigsV21.from_experiment_dir(relocated_pack)
+    raw = ParsedPack.from_experiment_dir(relocated_pack)
     compiled = UniverseCompiler().compile(relocated_pack, use_cache=False)
     level = compiled.get_level("L0_test")
     assert raw.source_map is not None

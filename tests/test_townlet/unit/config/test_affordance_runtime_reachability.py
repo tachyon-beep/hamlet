@@ -6,7 +6,7 @@ from collections import UserDict
 
 import pytest
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 
 
 def _affordance(

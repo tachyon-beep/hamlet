@@ -382,10 +382,7 @@ class UnifiedServer:
 
             assert self.metrics_db is not None, "training requires an admitted metrics run"
 
-            # Create DemoRunner (v2.1: config_dir is experiment root, level selection handled
-            # by training config or external orchestrator; default to first level name here
-            # is handled inside DemoRunner or by caller).
-            # Call DemoRunner directly with typed arguments
+            # Pass the experiment root and the selected level to DemoRunner.
             with DemoRunner(
                 config_dir=str(self.config_dir),
                 level_name=self.level_name,

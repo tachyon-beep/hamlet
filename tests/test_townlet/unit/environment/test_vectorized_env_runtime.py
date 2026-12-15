@@ -18,7 +18,7 @@ from townlet.universe.compiler import UniverseCompiler
 def test_vectorized_env_avoids_runtime_yaml_reads(monkeypatch, config_name: str) -> None:
     """Ensure compiled environments no longer reopen bars/variables/action label YAML files."""
 
-    # v2.1: UniverseCompiler expects an experiment root directory (containing
+    # UniverseCompiler expects an experiment root directory (containing
     # experiment.yaml, stratum.yaml, environment.yaml, etc.). The param here
     # points at a specific level directory; derive experiment_dir + level_name
     # from that path instead of compiling the level folder directly.

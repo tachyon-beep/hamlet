@@ -8,11 +8,11 @@ import pytest
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.variables_config import VariablesConfig
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 def _raw():
-    raw = RawConfigsV21.from_experiment_dir(Path("configs/simple"))
+    raw = ParsedPack.from_experiment_dir(Path("configs/simple"))
     declarations = [
         dict(
             id="secret",

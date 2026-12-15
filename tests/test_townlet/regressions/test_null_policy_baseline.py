@@ -27,7 +27,7 @@ import torch
 
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from tests.test_townlet.helpers.meter_variables import action_cost, tick_drain
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.config.arena_config import grid_axis_sizes
 from townlet.environment.vectorized_env import VectorizedHamletEnv
 from townlet.universe.compiled import CompiledUniverse

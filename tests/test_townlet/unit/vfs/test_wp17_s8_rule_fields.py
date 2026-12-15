@@ -27,7 +27,7 @@ from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.dto.action_metadata import RuntimeAction
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.vfs import compile_vtc_transition_rules
 from townlet.vfs.schema import VariableScope, WriteSpec
 from townlet.vfs.vtc import VTCWriteRefusalError, VTCWriteTarget
@@ -170,7 +170,7 @@ WRITE = """      - variable_id: public_state
 
 def _issues(pack: Path) -> list:
     with pytest.raises(CompilationError) as refusal:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
     return refusal.value.issues
 
 

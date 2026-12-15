@@ -7,7 +7,7 @@ import pytest
 
 from townlet.universe.compiler import UniverseCompiler
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def test_canonical_variable_bad_shapes_are_structured(pack: Path, payload: str) 
     origin = pack / "variables.yaml"
     origin.write_text(payload)
     with pytest.raises(CompilationError) as caught:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
     assert str(origin) in str(caught.value)
     expected_code = "DECLARATION_UNKNOWN" if "this_is_a_typo" in payload else "LOAD_ERROR"
     assert expected_code in str(caught.value)
@@ -41,7 +41,7 @@ def test_numeric_label_collision_is_refused_before_coercion(pack: Path) -> None:
     origin = pack / "labels.yml"
     origin.write_text('action_labels:\n  custom:\n    "1": first\n    1: second\n')
     with pytest.raises(CompilationError) as caught:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
     assert f"{origin}:4" in str(caught.value)
     assert f"{origin}:3" in str(caught.value)
 
@@ -50,12 +50,12 @@ def test_labels_have_one_explicit_integer_identifier_shape(pack: Path) -> None:
     origin = pack / "labels.yml"
     origin.write_text('action_labels:\n  custom:\n    "1": first\n')
     with pytest.raises(CompilationError):
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
 
 
 def test_integer_labels_are_consumed(pack: Path) -> None:
     (pack / "labels.yml").write_text("action_labels:\n  custom:\n    1: first\n")
-    assert RawConfigsV21.from_experiment_dir(pack).action_label_overrides == {1: "first"}
+    assert ParsedPack.from_experiment_dir(pack).action_label_overrides == {1: "first"}
 
 
 @pytest.mark.parametrize("exists", [False, True])

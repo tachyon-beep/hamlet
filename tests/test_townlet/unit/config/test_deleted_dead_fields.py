@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from townlet.universe.errors import CompilationError
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 
 SOURCE_PACK = Path("configs/test/model_config_4meter")
 LEVEL = "L0_4meter"
@@ -101,7 +101,7 @@ def pack(tmp_path: Path) -> Path:
 
 
 def test_unmodified_source_pack_parses(pack: Path) -> None:
-    raw = RawConfigsV21.from_experiment_dir(pack)
+    raw = ParsedPack.from_experiment_dir(pack)
     assert list(raw.levels) == [LEVEL]
 
 
@@ -111,7 +111,7 @@ def test_deleted_field_refuses_at_parse_with_file_and_line(pack: Path, name: str
     inserted = _append_recording_typo(pack) if name == "recording.typo_key" else _inject(pack, dead)
 
     with pytest.raises(CompilationError) as raised:
-        RawConfigsV21.from_experiment_dir(pack)
+        ParsedPack.from_experiment_dir(pack)
 
     matching = [issue for issue in raised.value.issues if f"({dead.field_path})" in issue.message]
     assert matching, [issue.message for issue in raised.value.issues]

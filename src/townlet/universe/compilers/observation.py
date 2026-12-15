@@ -13,7 +13,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
-from townlet.config.affordances_v2_config import AffordancesV2Config
+from townlet.config.affordances_config import AffordancesConfig
 from townlet.config.brain_config import BrainConfig, TokenSetConfig
 from townlet.config.effects_config import EffectsConfig
 from townlet.config.items_config import ItemsCatalogConfig
@@ -701,7 +701,7 @@ def _anonymous_affordances(
     return tuple(AnonymousAffordancesReport(tuple(names)) for names in groups.values() if len(names) >= 2)
 
 
-def declared_traits(variables: VariablesConfig, effects: EffectsConfig | None, affordances: AffordancesV2Config) -> DeclaredTraits:
+def declared_traits(variables: VariablesConfig, effects: EffectsConfig | None, affordances: AffordancesConfig) -> DeclaredTraits:
     """The traits a level's declarations name: the pack's variables and effects, the level's
     effective affordances. A pack that declares no effects names no effect traits."""
     effect_roles: Mapping[str, list[str]] = {}
@@ -747,7 +747,7 @@ class ObservationCompiler:
     def build_token_spec(
         self,
         substrate: SpatialSubstrate,
-        affordances: AffordancesV2Config,
+        affordances: AffordancesConfig,
         items_catalog: ItemsCatalogConfig | None,
         compiled_effect_catalog: EffectCatalog | None,
         compiled_vfs_profiles: CompiledVFSProfiles | None,
@@ -804,7 +804,7 @@ class ObservationCompiler:
     def _build_token_spec(
         self,
         substrate: SpatialSubstrate,
-        affordances: AffordancesV2Config,
+        affordances: AffordancesConfig,
         items_catalog: ItemsCatalogConfig | None,
         compiled_effect_catalog: EffectCatalog | None,
         compiled_vfs_profiles: CompiledVFSProfiles | None,

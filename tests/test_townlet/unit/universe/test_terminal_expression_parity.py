@@ -11,7 +11,7 @@ from tests.test_townlet.helpers.expression import expression_context
 from townlet.config.terminals_config import TerminalConditionsConfig, TerminalConfig, TerminalsConfig
 from townlet.config.variables_config import VariableDeclaration
 from townlet.universe.compilers.expressions import level_namespace, resolve_expressions
-from townlet.universe.raw_configs_v21 import RawConfigsV21
+from townlet.universe.parsed_pack import ParsedPack
 from townlet.vfs.namespace import REWARD_TERM, TERMINAL_PREDICATE
 from townlet.world.expression.ast_nodes import OperatorType
 from townlet.world.expression.checked import Origin, check_expr
@@ -88,7 +88,7 @@ def _operator_cases():
 
 @pytest.fixture(scope="module")
 def terminal_pack():
-    raw = RawConfigsV21.from_experiment_dir(Path("configs/test/terminal_goal"))
+    raw = ParsedPack.from_experiment_dir(Path("configs/test/terminal_goal"))
     # The generated cases include windows. Give both their compiler and their evaluator a live clock.
     stratum = raw.stratum.model_copy(update={"stratum": raw.stratum.stratum.model_copy(update={"temporal_support": "enabled"})})
     level = raw.levels[_LEVEL]

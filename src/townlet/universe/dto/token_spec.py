@@ -36,7 +36,7 @@ from dataclasses import field as dataclass_field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, Literal, get_args
 
-from townlet.config.affordances_v2_config import AffordanceParamConfig
+from townlet.config.affordances_config import AffordanceParamConfig
 from townlet.config.effects_config import EffectScope, ReapplyPolicy
 from townlet.config.interaction_type import InteractionType
 from townlet.config.stratum_config import MAX_POSITION_RANK
@@ -47,7 +47,7 @@ from townlet.vfs.schema import NormalizationSpec, VariableDef, VariableScope, va
 from townlet.vfs.semantic_type import SemanticType
 
 if TYPE_CHECKING:
-    from townlet.config.affordances_v2_config import AffordancesV2Config
+    from townlet.config.affordances_config import AffordancesConfig
     from townlet.config.arena_config import GridRegion
     from townlet.config.items_config import ItemsCatalogConfig
     from townlet.effects.catalog import EffectCatalog
@@ -1294,7 +1294,7 @@ _IDENTITY_TOKEN_TYPE: Final[Mapping[str, str]] = {"variable": "variable_element"
 
 def token_identities(
     *,
-    affordances: AffordancesV2Config,
+    affordances: AffordancesConfig,
     enabled_affordances: Collection[str],
     position_rank: int,
     compiled_effect_catalog: EffectCatalog | None,
@@ -1744,7 +1744,7 @@ def effect_slot_refs(
     return tuple(refs)
 
 
-def affordance_slot_bindings(affordances: AffordancesV2Config) -> tuple[SlotBinding, ...]:
+def affordance_slot_bindings(affordances: AffordancesConfig) -> tuple[SlotBinding, ...]:
     """The affordance token's slot bindings: one static slot per declared affordance, in
     declaration order. Every affordance-bound row (an affordance-scope variable's) reuses them."""
     affordance_names = [affordance.name for affordance in affordances.affordances]
@@ -1766,7 +1766,7 @@ def structure_ref(region: GridRegion) -> str:
 def canonical_token_bindings(
     *,
     structure_regions: tuple[GridRegion, ...],
-    affordances: AffordancesV2Config,
+    affordances: AffordancesConfig,
     items_catalog: ItemsCatalogConfig | None,
     compiled_effect_catalog: EffectCatalog | None,
     compiled_vfs_profiles: CompiledVFSProfiles | None,
@@ -1865,7 +1865,7 @@ def lower_token_contexts(
     *,
     position_rank: int,
     structure_regions: tuple[GridRegion, ...],
-    affordances: AffordancesV2Config,
+    affordances: AffordancesConfig,
     items_catalog: ItemsCatalogConfig | None,
     compiled_effect_catalog: EffectCatalog | None,
     compiled_vfs_profiles: CompiledVFSProfiles | None,
