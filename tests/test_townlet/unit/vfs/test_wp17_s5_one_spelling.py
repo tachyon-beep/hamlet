@@ -88,6 +88,7 @@ def _decl(var_id: str, *, scope: str = "agent", type: str = "scalar", lifetime: 
         "scope": scope,
         "type": type,
         "lifetime": lifetime,
+        "expression": None,
         "readable_by": ["engine", "agent"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -114,6 +115,7 @@ def _write(variable_id: str, expression: str, *, condition: str | None = None, c
 def _rule(variable_id: str, expression: str, *, composition: str = "additive_delta") -> dict:
     return {
         "id": "r",
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -123,7 +125,9 @@ def _rule(variable_id: str, expression: str, *, composition: str = "additive_del
                 "composition": composition,
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

@@ -94,6 +94,7 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
             [
                 {
                     "id": "authored_early_death",
+                    "priority": None,
                     "phase": "after_effects",
                     "condition": "(agent_id < 2) and (tick >= 1)",
                     "writes": [
@@ -103,7 +104,9 @@ def _environment(tmp_path: Path, *, spatial: bool, exclusive: bool, terminal: bo
                             "composition": "overwrite",
                             "condition": None,
                             "clamp": None,
-                            "effect": None,
+                            "phase": None,
+                            "priority": None,
+                            "telemetry_label": None,
                         }
                     ],
                 }

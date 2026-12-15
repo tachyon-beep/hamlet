@@ -77,6 +77,7 @@ def _pack(
             "scope": "agent",
             "type": "scalar",
             "lifetime": "episode",
+            "expression": None,
             "readable_by": ["engine"],
             "writable_by": ["engine"],
             "exposed_to": [],
@@ -91,7 +92,7 @@ def _pack(
     _dump(pack / "effects.yaml", declared)
     actions = _yaml(pack / "actions.yaml")
     actions["actions"]["custom_actions"].append(
-        {"name": "EAT", "when": "apples > 0", "description": "Eat an apple", "writes": [], "commands": commands}
+        {"name": "EAT", "when": "apples > 0", "description": "Eat an apple", "writes": [], "source_affordance": None, "commands": commands}
     )
     _dump(pack / "actions.yaml", actions)
     level_path = pack / "levels" / LEVEL / "level.yaml"

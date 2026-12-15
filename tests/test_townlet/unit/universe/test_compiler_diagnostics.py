@@ -225,7 +225,10 @@ def test_multiline_rule_reports_each_invalid_field_at_its_own_line(tmp_path: Pat
       composition: overwrite
       condition: " "
       clamp: [2, 1]
-      effect: null
+      telemetry_label: null
+      priority: null
+      phase: null
+    priority: null
 """)
     failure = _refusal(pack)
     assert [(issue.code, issue.location) for issue in failure.issues] == [
@@ -236,7 +239,7 @@ def test_multiline_rule_reports_each_invalid_field_at_its_own_line(tmp_path: Pat
 def test_split_catalog_collision_uses_identifier_lines_even_when_they_are_not_first(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     path = pack / "levels/L0_test/rules.yaml"
-    _change(path, "- id: move_cost\n    phase: after_movement", "- phase: after_movement\n    id: move_cost")
+    _change(path, "- id: move_cost\n    priority: null", "- priority: null\n    id: move_cost")
     other = path.with_name("second.yml")
     other.write_text("""rules:
   version: '1.0'
@@ -244,8 +247,16 @@ def test_split_catalog_collision_uses_identifier_lines_even_when_they_are_not_fi
   - phase: after_movement
     id: move_cost
     condition: null
+    priority: null
     writes:
-    - {variable_id: energy, expression: energy, composition: overwrite, condition: null, clamp: null, effect: null}
+    - variable_id: energy
+      expression: energy
+      composition: overwrite
+      condition: null
+      priority: null
+      phase: null
+      clamp: null
+      telemetry_label: null
 """)
     (issue,) = _refusal(pack).issues
     assert (issue.code, issue.location) == (ErrorCode.DECLARATION_COLLISION, f"{other}:5")
@@ -300,7 +311,10 @@ def test_duplicate_members_do_not_hide_independent_validation_failures(tmp_path:
 def test_empty_writes_still_refuse(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     path = pack / "levels/L0_test/rules.yaml"
-    path.write_text("rules:\n  version: '1.0'\n  rules:\n    - id: empty\n      phase: tick\n      condition: null\n      writes: []\n")
+    path.write_text(
+        "rules:\n  version: '1.0'\n  rules:\n    - id: empty\n      phase: tick\n"
+        "      condition: null\n      writes: []\n      priority: null\n"
+    )
     (issue,) = _refusal(pack).issues
     assert (issue.code, issue.location) == (ErrorCode.LEVEL_LOAD_ERROR, f"{path}:7")
 
@@ -389,7 +403,7 @@ def test_shared_appearance_points_to_the_unknown_item_once(tmp_path: Path) -> No
 def test_source_affordance_uses_the_action_field_in_a_renamed_file(tmp_path: Path) -> None:
     pack = _pack(tmp_path)
     path = (pack / "actions.yaml").rename(pack / "verbs.yml")
-    location = _change(path, 'description: "Do nothing (pass turn)"', 'source_affordance: mystery\n      description: "Wait"')
+    location = _change(path, "source_affordance: null", "source_affordance: mystery")
     failure = _refusal(pack)
     assert failure.stage == CompilationStage.RESOLVE.label
     (issue,) = failure.issues

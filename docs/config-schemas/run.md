@@ -87,7 +87,7 @@ can start. Changing `output_subdir` does not move sinks in an existing run tree.
 
 `recording.output_dir` is relative to the run's checkpoint namespace.
 The compiler rejects absolute paths, `..` and dot-prefixed components.
-The first component must also avoid `checkpoint_save*.pt`, `checkpoint_ep*.pt`
+The first component must also avoid `writer.lock`, `checkpoint_save*.pt`, `checkpoint_ep*.pt`
 and their `.sha256` digest names. For example, `recordings/checkpoint_saves.pt`
 is allowed because only the top level holds checkpoint files.
 The runner checks these rules again after resolving symbolic links.

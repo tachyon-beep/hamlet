@@ -6,7 +6,6 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import cast
 
 from townlet.config.effects_config import CommandConfig, EffectScope
 from townlet.config.rules_config import effective_rule_sources
@@ -306,12 +305,11 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
                             checked[site] = checked.pop(key)
         for index, rule in enumerate(effective_rule_sources(level.rules)):
             key = f"levels/{name}/rules:rules[{index}]"
-            condition = cast(str | None, rule.get("condition"))
+            condition = rule.condition
             if condition is not None:
                 bind(checked, condition, f"{key}.condition", TRANSITION_RULE, level_ns, ErrorCode.VTC_WRITE_TYPE, "bool", None)
-            for write_index, write_dict in enumerate(cast(list[dict[str, str]], rule["writes"])):
-                for field in ("expression", "condition"):
-                    text = write_dict.get(field)
+            for write_index, rule_write in enumerate(rule.writes):
+                for field, text in (("expression", rule_write.expression), ("condition", rule_write.condition)):
                     if text is not None:
                         bind(
                             checked,
@@ -321,7 +319,7 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
                             level_ns,
                             ErrorCode.VTC_WRITE_TYPE,
                             "bool" if field == "condition" else None,
-                            f"Transition rule {rule['id']!r}",
+                            f"Transition rule {rule.id!r}",
                         )
         conditions: Sequence[TerminalConfig] = ()
         if level.terminals is not None:

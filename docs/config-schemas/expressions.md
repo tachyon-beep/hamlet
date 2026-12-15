@@ -429,12 +429,9 @@ transition rule with `additive_delta` (`current + value`), `multiplicative_modif
 infinite or NaN, or (on integer storage such as `vec2i`) beyond int64, on a row the write
 commits, the write raises before any `clamp`, naming the rule (or action), its composition
 and its target, and nothing is stored. A row the write does not commit, such as a done
-world's, keeps its value and never raises. `overwrite`, `last_write_wins`, `priority_write`
-and `clamp` store the expression's own value, which is already checked at the write's
-expression site. So a composed write never stores an infinity, a NaN or a wrapped integer
-for a later reader to be blamed for. (`last_write_wins` and `clamp` as compositions store
-exactly as `overwrite` does, `src/townlet/vfs/vtc.py:646`; ruling q25 cuts surface that parses
-but never runs, so they are to be removed. Not done yet.)
+world's, keeps its value and never raises. `overwrite` and `priority_write` store
+the expression's own value, which is checked at the expression site.
+Use the independent `clamp` field to limit the result.
 
 ### Function Calls
 

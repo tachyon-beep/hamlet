@@ -108,8 +108,16 @@ def item_profile_error(raw: RawConfigsV21, position: int, source_map: SourceMap 
             f"Item type '{item.id}' binds item_profile '{item.item_profile}', which the pack's variables "
             f"declaration does not declare (declared item profiles: {sorted(raw.variables.item_profiles)})."
         ),
-        location=locate(source_map, f"items:item_types[{position}].item_profile", str(raw.experiment_dir / "items")),
+        location=locate(source_map, f"items:item_types[{position}].item_profile", f"items_catalog:item_types[{position}].item_profile"),
     )
+
+
+def validate_item_profiles(raw: RawConfigsV21, source_map: SourceMap | None, errors: CompilationErrorCollector) -> None:
+    """Resolve catalog profiles before expression binding, including on cache decode."""
+    if raw.items is not None:
+        for position in range(len(raw.items.item_types)):
+            if problem := item_profile_error(raw, position, source_map):
+                errors.add(problem)
 
 
 def resolve_references(
@@ -132,10 +140,7 @@ def resolve_references(
             )
     item_ids = set(symbol_table.items.keys())
 
-    if raw.items is not None:
-        for position in range(len(raw.items.item_types)):
-            if problem := item_profile_error(raw, position, source_map):
-                errors.add(problem)
+    validate_item_profiles(raw, source_map, errors)
 
     for level_name, level in raw.levels.items():
         level_dir = experiment_dir / "levels" / level_name

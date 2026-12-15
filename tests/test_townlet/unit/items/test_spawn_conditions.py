@@ -42,6 +42,7 @@ def test_spawn_initial_items_gated_by_bar_condition() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy > 0.5",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -78,6 +79,7 @@ def test_process_respawns_respects_condition() -> None:
             {
                 "item_type": "apple",
                 "spawn_count": 1,
+                "max_total": None,
                 "schedule": {"type": "periodic", "period": 1},
                 "placement": {"mode": "random"},
                 "when": "energy > 0.5",
@@ -121,6 +123,7 @@ def test_vfs_condition_gates_spawn() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_raining",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -184,6 +187,7 @@ def test_engine_tick_condition_and_boolean_logic() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_raining and tick > 5",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -259,6 +263,7 @@ def test_comparison_variants_evaluate_per_world() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy >= 0.5",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -291,6 +296,7 @@ def test_unknown_symbol_rejected_at_compile_time() -> None:
         spawn_count=1,
         placement={"mode": "random"},
         when="unknown_flag",
+        max_total=None,
         schedule=None,
     )
 
@@ -307,6 +313,7 @@ def test_missing_ast_raises_runtime_error() -> None:
                 spawn_count=1,
                 placement={"mode": "random"},
                 when="energy > 0.5",
+                max_total=None,
                 schedule=None,
             )
         ]
@@ -340,6 +347,7 @@ def test_equality_and_inequality_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "mode == 1",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -400,6 +408,7 @@ def test_equality_and_inequality_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "mode != 0",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -430,6 +439,7 @@ def test_or_and_not_boolean_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "is_day or is_special",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -502,6 +512,7 @@ def test_or_and_not_boolean_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "not is_day",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -532,6 +543,7 @@ def test_less_than_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy < 0.3",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -569,6 +581,7 @@ def test_less_than_operators() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 "when": "energy <= 0.3",
+                "max_total": None,
                 "schedule": None,
             }
         ]
@@ -594,6 +607,8 @@ def test_unconditional_spawn_has_no_overhead() -> None:
                 "spawn_count": 1,
                 "placement": {"mode": "random"},
                 # No 'when' field,
+                "max_total": None,
+                "when": None,
                 "schedule": None,
             }
         ]

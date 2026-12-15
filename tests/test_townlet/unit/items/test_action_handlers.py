@@ -57,9 +57,12 @@ def test_get_action_picks_up_item():
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
                 item_profile="food",
+                duration=None,
+                cooldown=None,
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_pickup=[{"modify": "has_food", "value": "true"}],
                     on_use=[],
                     on_drop=[],
@@ -111,9 +114,10 @@ def test_get_action_fails_when_inventory_full():
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
                 item_profile="food",
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                duration=None,
+                cooldown=None,
+                interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
             )
         ]
     )
@@ -190,9 +194,12 @@ def test_use_slot_action_succeeds_when_slot_occupied():
                 id="medkit",
                 name="Medkit",
                 icon="💊",
-                tags=["medical"],
                 item_profile="medical",
+                duration=None,
+                cooldown=None,
                 interactions=ItemInteractionsConfig(
+                    local_commands=[],
+                    inventory_commands=[],
                     on_use=[{"modify": "health", "value": "0.5"}],
                     on_pickup=[],
                     on_drop=[],
@@ -264,9 +271,10 @@ def test_drop_slot_action_removes_from_inventory():
                 id="apple",
                 name="Apple",
                 icon="🍎",
-                tags=["food"],
                 item_profile="food",
-                interactions=ItemInteractionsConfig(on_pickup=[], on_use=[], on_drop=[]),
+                duration=None,
+                cooldown=None,
+                interactions=ItemInteractionsConfig(local_commands=[], inventory_commands=[], on_pickup=[], on_use=[], on_drop=[]),
             )
         ]
     )

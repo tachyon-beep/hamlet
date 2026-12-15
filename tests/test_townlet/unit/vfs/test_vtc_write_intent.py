@@ -57,9 +57,21 @@ def test_scalar_social_write_respects_active_selection(active, condition, attemp
         [
             dict(
                 id="global",
+                priority=None,
                 phase="after_effects",
                 condition=condition,
-                writes=[dict(variable_id="state", expression="state", composition="overwrite")],
+                writes=[
+                    dict(
+                        variable_id="state",
+                        expression="state",
+                        phase=None,
+                        priority=None,
+                        telemetry_label=None,
+                        clamp=None,
+                        condition=None,
+                        composition="overwrite",
+                    )
+                ],
             )
         ],
         {"state": VTCWriteTarget(VariableScope.GLOBAL, "scalar", (), bounds=None, expression=None)},

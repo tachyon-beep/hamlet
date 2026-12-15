@@ -44,6 +44,8 @@ def test_fixed_placement_spawns_at_given_positions() -> None:
                 item_type="apple",
                 spawn_count=2,
                 placement={"mode": "fixed", "fixed_positions": [(0, 0), (1, 1), (10, 10)]},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -69,6 +71,8 @@ def test_grid_placement_respects_spacing_and_count() -> None:
                 item_type="apple",
                 spawn_count=3,
                 placement={"mode": "grid", "grid_spacing": 2},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -97,6 +101,8 @@ def test_scripted_initial_spawns_only_matching_tick() -> None:
                 item_type="apple",
                 spawn_count=0,
                 placement={"mode": "scripted", "script": script},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -123,6 +129,8 @@ def test_time_window_gates_initial_spawn() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "time_window", "start_tick": 5, "end_tick": 10},
                 placement={"mode": "random"},
             )
@@ -149,6 +157,8 @@ def test_poisson_respawn_probabilistic_gate() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "poisson", "rate": 10.0},
                 placement={"mode": "random"},
             )
@@ -175,6 +185,8 @@ def test_normal_respawn_samples_future_tick() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "normal", "mean": 1.0, "std_dev": 0.01},
                 placement={"mode": "random"},
             )
@@ -207,6 +219,7 @@ def test_max_total_caps_spawns() -> None:
                 spawn_count=3,
                 max_total=1,
                 placement={"mode": "fixed", "fixed_positions": [(0, 0), (1, 1), (2, 2)]},
+                when=None,
                 schedule=None,
             )
         ]
@@ -229,6 +242,8 @@ def test_time_window_respawn_stops_after_end() -> None:
             ItemAppearanceRuleConfig(
                 item_type="apple",
                 spawn_count=1,
+                max_total=None,
+                when=None,
                 schedule={"type": "time_window", "start_tick": 1, "end_tick": 2},
                 placement={"mode": "random"},
             )
@@ -262,6 +277,8 @@ def test_scripted_respawn_consumes_events_by_tick() -> None:
                 item_type="apple",
                 spawn_count=0,
                 placement={"mode": "scripted", "script": script},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]
@@ -290,6 +307,8 @@ def test_fixed_placement_skips_occupied_cells() -> None:
                 item_type="apple",
                 spawn_count=2,
                 placement={"mode": "fixed", "fixed_positions": [(0, 0), (0, 0), (1, 1)]},
+                max_total=None,
+                when=None,
                 schedule=None,
             )
         ]

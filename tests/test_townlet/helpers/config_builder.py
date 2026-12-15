@@ -278,8 +278,8 @@ def _set_meter_tick_writes(level_dir: Path, meter: str, writes: list[dict] | Non
             del rules[index]
     else:
         for write in writes:
-            write.update(condition=None, clamp=None, effect=None)
-        rule = {"id": f"tick_{meter}", "phase": "tick", "condition": None, "writes": writes}
+            write.update(condition=None, clamp=None, phase=None, priority=None, telemetry_label=None)
+        rule = {"id": f"tick_{meter}", "priority": None, "phase": "tick", "condition": None, "writes": writes}
         if index is None:
             rules.append(rule)
         else:
@@ -330,13 +330,13 @@ def set_meter_action_costs(level_dir: Path, meter: str, *, move: float, interact
     for position, (rule_id, amount) in enumerate((("move_cost", move), ("interact_cost", interact))):
         index = next((i for i, rule in enumerate(rules) if rule["id"] == rule_id), None)
         if index is None:
-            rule = {"id": rule_id, "phase": "after_movement", "condition": ACTION_COST_RULES[rule_id], "writes": []}
+            rule = {"id": rule_id, "priority": None, "phase": "after_movement", "condition": ACTION_COST_RULES[rule_id], "writes": []}
             rules.insert(min(position, len(rules)), rule)
             index = rules.index(rule)
         writes = [write for write in rules[index]["writes"] if write["variable_id"] != meter]
         if amount:
             write = {"variable_id": meter, "expression": f"({-amount!r})", "composition": "additive_delta"}
-            write.update(condition=None, clamp=None, effect=None)
+            write.update(condition=None, clamp=None, phase=None, priority=None, telemetry_label=None)
             writes.append(write)
         if writes:
             rules[index]["writes"] = writes
@@ -383,8 +383,14 @@ def cascade_rule(source: str, target: str, *, threshold: float, strength: float,
     """The ``after_tick`` rule that drains ``target`` by up to ``strength`` while ``source`` is below
     ``threshold``, in proportion to the shortfall, held to ``target``'s ``bounds``."""
     write = {"variable_id": target, "expression": f"{-strength!r} * (({threshold!r} - {source}) / {threshold!r})"}
-    write.update(composition="additive_delta", condition=None, clamp=list(bounds), effect=None)
-    return {"id": f"cascade_{source}_to_{target}", "phase": "after_tick", "condition": f"{source} < {threshold!r}", "writes": [write]}
+    write.update(composition="additive_delta", condition=None, clamp=list(bounds), phase=None, priority=None, telemetry_label=None)
+    return {
+        "id": f"cascade_{source}_to_{target}",
+        "priority": None,
+        "phase": "after_tick",
+        "condition": f"{source} < {threshold!r}",
+        "writes": [write],
+    }
 
 
 def drop_lethal_terminals(level_dir: Path) -> None:

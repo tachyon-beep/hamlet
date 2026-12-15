@@ -27,6 +27,7 @@ LEVEL = "L0_simple"
 def _rule(rule_id: str, amount: float) -> dict:
     return {
         "id": rule_id,
+        "priority": None,
         "phase": "after_effects",
         "condition": None,
         "writes": [
@@ -36,7 +37,9 @@ def _rule(rule_id: str, amount: float) -> dict:
                 "composition": "additive_delta",
                 "condition": None,
                 "clamp": None,
-                "effect": None,
+                "phase": None,
+                "priority": None,
+                "telemetry_label": None,
             }
         ],
     }

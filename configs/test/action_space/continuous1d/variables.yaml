@@ -5,6 +5,7 @@ variables:
   - default_item
   declarations:
   - id: energy
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -17,6 +18,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Energy
   - id: health
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent
@@ -29,6 +31,7 @@ variables:
     normalization: {kind: minmax, clip: true, min: 0.0, max: 1.0}
     description: Health
   - id: money
+    expression: null
     readable_by: [engine, agent]
     writable_by: [engine]
     scope: agent

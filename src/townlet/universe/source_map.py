@@ -4,11 +4,54 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
+
+from pydantic_core import ErrorDetails
 
 from townlet.world.expression.checked import Origin
 
 _TRAILING_SEGMENT = re.compile(r"(\.[A-Za-z_0-9]+|\[\d+\])$")
+
+
+def member_pointer(pointer: str, key: Any) -> str:
+    if isinstance(key, int):
+        return f"{pointer}[{key}]"
+    return f"{pointer}.{key}" if pointer else str(key)
+
+
+def validation_pointer(payload: Any, segments: tuple[str | int, ...], issue: ErrorDetails) -> str:
+    """Locate a validation failure in either a source declaration or a cached family."""
+    context = issue.get("ctx")
+    pointer = ""
+    node: Any = payload
+    tagged_node = None
+    for index, segment in enumerate(segments):
+        if isinstance(node, Mapping):
+            # Consume a union tag once, even when it also names an
+            # authored field (a terminal term has a terminal key).
+            if (
+                node is not tagged_node
+                and (segment not in node or (index + 1 < len(segments) and (segments[index + 1] in node or issue["type"] == "missing")))
+                and any(node.get(key) == segment for key in ("type", "strategy", "mode", "kind"))
+            ):
+                tagged_node = node
+                continue
+            node = node.get(segment)
+        elif isinstance(node, list) and isinstance(segment, int) and segment < len(node):
+            node = node[segment]
+        else:
+            node = None
+        pointer = member_pointer(pointer, segment)
+    if issue["type"] == "union_tag_invalid" and isinstance(node, Mapping) and context:
+        # Pydantic stringifies the tag even for numbers and null.
+        # The quoted discriminator tells us which YAML key it read.
+        for key in node:
+            if repr(key) == context.get("discriminator"):
+                pointer = member_pointer(pointer, key)
+                break
+    return pointer
 
 
 def variable_location_key(profile: str | None, identifier: str) -> str:

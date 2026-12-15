@@ -113,7 +113,7 @@ def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_n
             f"{refusal.first} ({first_at}) clamps an `additive_delta` on `{refusal.target}` in `{refusal.phase}`, which "
             f"{refusal.second} ({second_at}) also writes. The deltas on one target are summed and the declared bounds "
             "clamp once when the phase commits, so a clamp between them would make the result depend on their order. "
-            f"Remove the `clamp:`, or declare bounds on `{refusal.target}`."
+            f"Set `clamp: null`. For a limit on the total, declare bounds on `{refusal.target}`."
         )
     if refusal.first.startswith("rule ") and refusal.second.startswith("rule "):
         pair = f"rules `{first_name}` ({first_at}) and `{second_name}` ({second_at})"
@@ -125,7 +125,7 @@ def _write_order_message(refusal: WriteOrderRefusal, raw: RawConfigsV21, level_n
         consequence = f"if both fire, the result depends on which of `{first_name}` and `{second_name}` composes first"
     return (
         f"{pair} both store `{refusal.target}` in `{refusal.phase}`. They read one snapshot, so {consequence}. "
-        "Use `additive_delta` with value `-c`, or give each a `priority`."
+        "Use `additive_delta` with value `-c`, or give each a numeric `priority`."
     )
 
 
@@ -542,8 +542,6 @@ class UniverseCompiler:
         )
         token_type_schema_hash = compute_token_type_schema_hash(token_spec)
         layout_hash = compute_token_layout_hash(token_spec)
-        for advisory in token_advisories:
-            logger.warning("[%s] %s", level_name, advisory)
         for line in degraded_lines(binding_degradations):
             logger.warning("[%s] %s", level_name, line)
 

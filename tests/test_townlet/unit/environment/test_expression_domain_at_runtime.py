@@ -54,6 +54,7 @@ def _variable(variable_id: str, scope: str, *, initial: float = 0.0, expression:
         "scope": scope,
         "type": "scalar",
         "lifetime": "episode",
+        "expression": None,
         "readable_by": ["engine"],
         "writable_by": ["engine"],
         "exposed_to": [],
@@ -72,12 +73,14 @@ def _write(variable_id: str, expression: str, composition: str) -> dict[str, Any
         "composition": composition,
         "condition": None,
         "clamp": None,
-        "effect": None,
+        "phase": None,
+        "priority": None,
+        "telemetry_label": None,
     }
 
 
 def _rule(rule_id: str, write: dict[str, Any], *, condition: str | None = None) -> dict[str, Any]:
-    return {"id": rule_id, "phase": "after_effects", "condition": condition, "writes": [write]}
+    return {"id": rule_id, "priority": None, "phase": "after_effects", "condition": condition, "writes": [write]}
 
 
 def _start(pack: Path, worlds: tuple[str, ...]):
@@ -209,7 +212,7 @@ def test_a_selecting_composition_that_keeps_a_non_finite_current_raises(
         step(torch.tensor([env.action_ids["WAIT"]]))
 
 
-@pytest.mark.parametrize("composition", ["overwrite", "last_write_wins", "priority_write", "clamp"])
+@pytest.mark.parametrize("composition", ["overwrite", "priority_write"])
 def test_a_storing_composition_writes_its_checked_expression(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, composition: str) -> None:
     """These store the expression itself, which is checked at its own site: it replaces a
     non-finite current value, and its own overflow raises at the rule's expression."""
@@ -259,6 +262,7 @@ def test_an_action_write_whose_composition_overflows_raises_at_the_action(tmp_pa
                         "telemetry_label": "grow",
                     }
                 ],
+                "source_affordance": None,
                 "commands": [],
             }
         )

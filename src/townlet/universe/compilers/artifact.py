@@ -17,7 +17,7 @@ from townlet.universe.compilers.vfs import VFSCompiler
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
 from townlet.universe.validation.limits import validate_v21_limits
-from townlet.universe.validation.references import validate_measure_sources
+from townlet.universe.validation.references import validate_item_profiles, validate_measure_sources
 from townlet.universe.validation.semantics import (
     validate_arena_placement,
     validate_evaluation_inputs,
@@ -61,6 +61,7 @@ def recheck_declarations(raw: RawConfigsV21, substrates: Mapping[str, SpatialSub
         reference_errors = CompilationErrorCollector(stage="Compiled universe references")
         validate_evaluation_inputs(raw, None, reference_errors)
         validate_measure_sources(raw, None, reference_errors)
+        validate_item_profiles(raw, None, reference_errors)
         reference_errors.check_and_raise()
         checked = resolve_expressions(raw, None)
     except CompilationError as exc:

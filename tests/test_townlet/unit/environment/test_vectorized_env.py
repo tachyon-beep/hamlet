@@ -393,7 +393,14 @@ class TestVectorizedHamletEnvStep:
             level_path.write_text(yaml.safe_dump(level_doc, sort_keys=False))
 
         actions_doc = yaml.safe_load((pack / "actions.yaml").read_text())
-        fixture_action = {"name": action_name, "description": "Test energy write", "when": "true", "writes": [], "commands": []}
+        fixture_action = {
+            "name": action_name,
+            "description": "Test energy write",
+            "when": "true",
+            "writes": [],
+            "source_affordance": None,
+            "commands": [],
+        }
         actions_doc["actions"]["custom_actions"].append(fixture_action)
         (pack / "actions.yaml").write_text(yaml.safe_dump(actions_doc, sort_keys=False))
 

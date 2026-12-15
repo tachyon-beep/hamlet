@@ -85,7 +85,7 @@ def test_split_declaration_cache_roundtrip(pack, tmp_path):
         ("learner", "learner_hash", "0" * 64),
         ("run", "run_hash", "0" * 64),
         ("evaluation", "evaluation_hash", "0" * 64),
-        ("BrainConfig", "brain", {"undeclared": True}),
+        ("brain:undeclared", "brain", {**before["all_levels"]["L0_test"]["brain"], "undeclared": True}),
     ):
         corrupted = deepcopy(before)
         corrupted["all_levels"]["L0_test"][field] = replacement
