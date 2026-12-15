@@ -15,7 +15,7 @@ from townlet.effects.parser import CommandParser
 from townlet.effects.schema import CommandNode
 from townlet.effects.sites import CommandSite
 from townlet.identity import identity
-from townlet.universe.compilers.effects import EFFECT_HOOKS, interaction_pipelines
+from townlet.universe.compilers.effects import EFFECT_HOOKS, effect_key, interaction_pipelines
 from townlet.universe.error_codes import ErrorCode
 from townlet.universe.errors import CompilationError, CompilationErrorCollector
 from townlet.universe.raw_configs_v21 import RawConfigsV21
@@ -25,6 +25,7 @@ from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
     AGENT_EXPRESSION,
     ANY_ITEM,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     GLOBAL_EXPRESSION,
     SPAWN_PREDICATE,
@@ -260,11 +261,22 @@ def resolve_expressions(raw: RawConfigsV21, source_map: SourceMap | None) -> Che
     if raw.effects is not None:
         for index, effect in enumerate(raw.effects.effect_definitions):
             context = EFFECT_PIPELINE.with_item(ANY_ITEM if effect.scope == EffectScope.ITEM else None)
+            if isinstance(effect.duration, str):
+                bind(
+                    sites,
+                    effect.duration,
+                    effect_key(index, "duration"),
+                    EFFECT_DURATION.with_item(context.item),
+                    pack_namespace,
+                    ErrorCode.EFFECT_COMPILE,
+                    None,
+                    f"Effect {effect.id!r} duration",
+                )
             for hook in EFFECT_HOOKS:
                 pipeline(
                     sites,
                     getattr(effect, hook),
-                    f"effects:effect_definitions[{index}].{hook}",
+                    effect_key(index, hook),
                     f"Effect {effect.id!r}",
                     context,
                     pack_namespace,

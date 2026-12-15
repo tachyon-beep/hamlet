@@ -278,7 +278,9 @@ class EffectDefinitionConfig(BaseModel):
     scope: EffectScope = Field(..., description="Where effect can attach")
 
     # Lifecycle parameters (REQUIRED - no defaults to prevent surprises)
-    duration: int = Field(..., description="Ticks until auto-despawn", gt=0)
+    duration: Annotated[int, Field(strict=True, gt=0, lt=1 << 63)] | str = Field(
+        description="Positive integer ticks or an expression evaluated at spawn and renewal"
+    )
 
     # Stacking policy (REQUIRED - must be explicit)
     reapply_policy: ReapplyPolicy = Field(..., description="Policy for multiple spawns")

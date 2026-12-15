@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
@@ -9,11 +10,13 @@ from typing import Any
 import torch
 
 from townlet.config.effects_config import EffectScope
+from townlet.effects.catalog import DurationProgram
 from townlet.effects.context import ExecutionContext
 from townlet.effects.scheduler import EffectInstanceId
 from townlet.effects.schema import CommandNode, CommandType
 from townlet.vfs.namespace import (
     AFFORDANCE_PIPELINE,
+    EFFECT_DURATION,
     EFFECT_PIPELINE,
     INTERACTION_PIPELINE,
     ItemBinding,
@@ -25,6 +28,7 @@ from townlet.vfs.schema import VariableScope
 from townlet.world.affordance_layout import AffordanceLayout
 from townlet.world.expression.ast_nodes import ASTNode
 from townlet.world.expression.context import ExecutionContext as ExprExecutionContext
+from townlet.world.expression.domain import ExpressionDomainError
 from townlet.world.expression.evaluator import Evaluator
 from townlet.world.expression.frame import Frame
 
@@ -321,7 +325,8 @@ class CommandExecutor:
                 effect_id=command.effect_id,
                 target_entity_id=target_idx,
                 intensity=command.intensity,
-                current_step=context.effect_manager.current_step,
+                # Actions and due work can spawn before the manager advances to this tick.
+                current_step=context.current_tick,
                 vfs_registry=context.vfs_registry,
                 spawn_depth=context.spawn_depth,  # manager increments for the spawned effect's on_spawn
                 agent_positions=context.agent_positions,
@@ -704,7 +709,41 @@ class CommandExecutor:
             return context.streams.world_rng(context.world_row(), device)
         return None
 
+    @staticmethod
+    def evaluate_duration(program: DurationProgram, context: ExecutionContext) -> int:
+        """Settle once in the admitted target's world, without the caller's lets or lifecycle counters."""
+        assert context.effect is not None
+        row = CommandExecutor._bind_eval_context(context, EFFECT_DURATION, {"intensity": context.effect.intensity}, {})
+        evaluator = Evaluator(row.frame, row)
+        result = evaluator.evaluate(program.ast)
+        world = context.world_row()
+        evaluator.check_live(result, site=program.site, live=None, world_offset=world)
+        if result.kind not in {"int", "float"} or result.rank != 0 or not isinstance(result.value, torch.Tensor):
+            raise ExpressionDomainError(program.site, (world,))
+        ticks = result.value.item()
+        if not 0 < ticks < (1 << 63) or (isinstance(ticks, float) and (not math.isfinite(ticks) or not ticks.is_integer())):
+            raise ExpressionDomainError(program.site, (world,))
+        return int(ticks)
+
     def _make_eval_context(self, context: ExecutionContext, effect: Any | None) -> ExprExecutionContext:
+        read_context: ReadContext
+        counters: dict[str, float] = {}
+        if effect is not None:
+            read_context = EFFECT_PIPELINE
+            counters.update(intensity=effect.intensity, elapsed_ticks=effect.elapsed_ticks, duration_remaining=effect.duration_remaining)
+        elif context.affordance_row is not None:
+            read_context = AFFORDANCE_PIPELINE
+        else:
+            read_context = INTERACTION_PIPELINE
+        return self._bind_eval_context(context, read_context, counters, self._scopes[-1] if self._scopes else {})
+
+    @staticmethod
+    def _bind_eval_context(
+        context: ExecutionContext,
+        read_context: ReadContext,
+        counters: dict[str, float],
+        lets: dict[str, tuple[str, torch.Tensor]],
+    ) -> ExprExecutionContext:
         """Bind and place the pipeline's one world, preserving its leading axis."""
         world = context.world_row()
         selection = slice(world, world + 1)
@@ -715,13 +754,6 @@ class CommandExecutor:
             () if registry is None else registry.variables.values(),
             item_profiles={} if registry is None else registry.item_profiles,
         )
-        read_context: ReadContext
-        if effect is not None:
-            read_context = EFFECT_PIPELINE
-        elif context.affordance_row is not None:
-            read_context = AFFORDANCE_PIPELINE
-        else:
-            read_context = INTERACTION_PIPELINE
         item = context.bound_item()
         values: dict[str, torch.Tensor] = {}
         # Every bounded variable's declared bounds, for fraction(): the registry's, and the bound
@@ -744,14 +776,9 @@ class CommandExecutor:
                 read_context = read_context.with_item(ItemBinding.of_profile(profile))
                 values.update({f"item.{name}": value.unsqueeze(0) for name, value in context.read_item_state(item).items()})
                 bounds.update({f"item.{name}": bound for name, bound in registry.item_bounds[profile].items()})
-        if effect is not None:
-            values.update(
-                intensity=torch.tensor([effect.intensity], device=device),
-                elapsed_ticks=torch.tensor([effect.elapsed_ticks], device=device, dtype=torch.float32),
-                duration_remaining=torch.tensor([effect.duration_remaining], device=device, dtype=torch.float32),
-            )
-        if self._scopes and self._scopes[-1]:
-            lets = self._scopes[-1]
+        for name, counter in counters.items():
+            values[name] = torch.tensor([counter], device=device, dtype=torch.float32)
+        if lets:
             read_context = replace(read_context, locals={**read_context.locals, **{name: kind for name, (kind, _) in lets.items()}})
             values.update({name: value for name, (_, value) in lets.items()})
         layout = context.affordance_layout
@@ -764,7 +791,7 @@ class CommandExecutor:
             None if positions is None else positions[selection].to(dtype=torch.float32, device=device),
             None if layout is None else AffordanceLayout(layout.positions[selection].to(dtype=torch.float32, device=device), layout.slots),
             None,
-            self._random_stream(context, device),
+            CommandExecutor._random_stream(context, device),
             None,
             substrate=context.substrate,
             variable_bounds=bounds,
