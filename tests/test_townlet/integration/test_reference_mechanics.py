@@ -2,16 +2,18 @@
 
 from pathlib import Path
 
+import pytest
 import torch
 
+from tests.test_townlet.helpers.config_builder import copy_config_pack
 from tests.test_townlet.helpers.manual_episode import start_vector_action_episode
 from townlet.universe.compiler import UniverseCompiler
 
 REFERENCE = Path(__file__).resolve().parents[3] / "configs/reference"
 
 
-def episode(pack):
-    compiled = UniverseCompiler().compile(REFERENCE / pack, write_cache=False)
+def episode(pack: Path):
+    compiled = UniverseCompiler().compile(pack, write_cache=False)
     worlds = compiled.get_level("L0").run.identity.world_roster.world_ids
     env, step = start_vector_action_episode(compiled, level="L0", worlds=worlds)
 
@@ -32,7 +34,7 @@ def values(env, *names):
 
 
 def test_lunchbox_eats_one_serving_and_times_out_without_removing_the_box():
-    env, play = episode("lunchbox")
+    env, play = episode(REFERENCE / "lunchbox")
     eat = "ITEM_INVENTORY_LUNCHBOX_EAT"
     assert not allowed(env, eat)
     play("GET")
@@ -55,8 +57,22 @@ def test_lunchbox_eats_one_serving_and_times_out_without_removing_the_box():
     assert values(env, "energy", "boost") == [3, 0]
 
 
+@pytest.mark.parametrize(("waits", "energy"), [(1, [1, 2, 3]), (2, [1, 1, 1])])
+def test_lunchbox_duration_is_set_at_the_eating_step(tmp_path, waits, energy):
+    pack = copy_config_pack(REFERENCE / "lunchbox", tmp_path)
+    meal = pack / "meal.yaml"
+    meal.write_text(meal.read_text().replace("duration: 3", 'duration: "where(tick < 3, 3, 1)"'))
+    env, play = episode(pack)
+    play("GET")
+    for _ in range(waits):
+        play("WAIT")
+    for action, expected in zip(("ITEM_INVENTORY_LUNCHBOX_EAT", "WAIT", "WAIT"), energy, strict=True):
+        play(action)
+        assert values(env, "energy") == [expected]
+
+
 def test_workshop_harvest_cooldown_regrowth_and_wages_keep_separate_clocks():
-    env, play = episode("workshop")
+    env, play = episode(REFERENCE / "workshop")
     assert not allowed(env, "BUY_BLANK")
     play("HARVEST")
     assert values(env, "branches", "wood", "coins") == [1, 1, 0]
@@ -75,7 +91,7 @@ def test_workshop_harvest_cooldown_regrowth_and_wages_keep_separate_clocks():
 
 
 def test_workshop_spends_two_ingredients_once_and_requires_a_key_to_open_the_door():
-    env, play = episode("workshop")
+    env, play = episode(REFERENCE / "workshop")
     assert not allowed(env, "OPEN_DOOR")
     play("WAIT")
     play("WAIT")
@@ -94,7 +110,7 @@ def test_workshop_spends_two_ingredients_once_and_requires_a_key_to_open_the_doo
 
 
 def test_solitaire_planet_yields_and_builds_are_local_to_each_of_four_galaxies():
-    env, play = episode("orbital_foundry")
+    env, play = episode(REFERENCE / "orbital_foundry")
     assert not allowed(env, "SMELT") and not allowed(env, "BUILD")
     play("RIGHT", "WAIT", "WAIT", "WAIT")
     play("INTERACT", "INTERACT", "INTERACT", "INTERACT")

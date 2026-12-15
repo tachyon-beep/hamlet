@@ -128,6 +128,18 @@ Validate each converted pack, recompile it and start a new training run.
   shows recording progress during replay and restores checkpoint progress on return
   to live inference.
 
+#### Expression capabilities
+
+- Test references with `is_null`, use [integer indices](docs/config-schemas/variables.md#integer-indices)
+  for `gather` and `scatter`, and catch known vector width mismatches during compilation.
+  Integer storage is exact. Use a separate scalar expression for observations.
+- Supply a fallback for a declared affordance's position in levels without that
+  deployment. Read [unfinished interactions](docs/config-schemas/variables.md#observe-an-unfinished-interaction)
+  with `interaction_progress`.
+- [Effect duration](docs/config-schemas/effects.md#duration) accepts an expression
+  evaluated at spawn and renewal. The result must be a positive integer tick count.
+  The [reference](docs/config-schemas/effects.md) covers capacity for all four scopes.
+
 ### 0.2.0 pre-release
 
 - Added the learning-check harness and reproducibility protocol in `scripts/learning_check/`.

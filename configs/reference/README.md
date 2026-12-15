@@ -53,8 +53,17 @@ remains selectable while the empty box is held. Its guard prevents another
 benefit. Eating leaves the box in its slot until DROP. General held-item
 queries and removing an item on consumption remain separate work
 ([#108](https://github.com/tachyon-beep/hamlet/issues/108)).
-The effect has a fixed duration. Scaling that duration from state is a
-separate probe ([#90](https://github.com/tachyon-beep/hamlet/issues/90)).
+To make the meal less nourishing as it cools, copy the pack and replace
+`duration: 3` on the `nourished` effect in `meal.yaml` with the following field.
+
+```yaml
+duration: "where(tick < 3, 3, 1)"
+```
+
+Use GET on tick 0, then EAT on tick 1 for three ticks of energy. If you wait
+twice between the actions, eating on tick 3 gives just one tick. The runtime chooses
+the [duration](../../docs/config-schemas/effects.md#duration) when the meal
+is eaten. Crossing tick 3 afterward cannot shorten an existing boost.
 
 The [workshop](workshop/world.yaml) represents materials, the key and
 the door with bounded scalar counts and flags. It uses no item slots.
