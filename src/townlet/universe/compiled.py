@@ -348,7 +348,7 @@ class CompiledUniverse:
     actions = RequiredConfig("actions", ActionsConfig)
     declared_variables = PACK_VARIABLES
     declared_effects = PACK_EFFECTS
-    pack_brain = RequiredConfig("brain", BrainConfig)
+    pack_brain = OptionalConfig("brain", BrainConfig)
     _items = OptionalConfig("items", ItemsCatalogConfig)
     presentation = OptionalConfig("presentation", PresentationConfig)
 
